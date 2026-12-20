@@ -56,7 +56,7 @@ Phone layout is its own design, not the desktop squeezed. Screenshots are lazy-l
 | Configuration | How settings are read (files, environment variables, `__` for `:`); the generated reference; worked examples: choosing a model provider, Google sign-in, a blob store | self-hoster |
 | Connect Claude or ChatGPT | Make an access token; add the MCP server in Claude and in ChatGPT; what the tools can do; revoking | member |
 | Architecture | The shape (domain, application, interactors, web); vertical slices and the message bus; data sources; the model gateway; the Kitchen quantity engine; the web app; links to the ADR index | contributor |
-| Contributing | Setup (.NET 11, Node 26, Docker, Aspire); `build.ps1` and its targets; how a slice goes from issue to PR; the hard rules in plain words; the AGPL | contributor |
+| Contributing | Setup (.NET 11, Node 26, Docker, Aspire); `build.ps1` and its targets; how a slice goes from issue to PR; a link to the hard rules in `CLAUDE.md`; the AGPL | contributor |
 | Testing | The tiers and what goes in each; one behaviour once; goldens and fixtures; acceptance journeys | contributor |
 | API reference | `src/web/openapi.json`, rendered with Scalar's Docusaurus plugin (the API already uses Scalar) and read at build time | integrator |
 

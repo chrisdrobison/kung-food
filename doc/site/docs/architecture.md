@@ -5,11 +5,11 @@ description: How Kung Food is put together, and why.
 
 # Architecture
 
-Kung Food is one .NET API, a Vue web app and a Postgres database. The API is built as ports and adapters, cut into vertical slices.
+Kung Food is a .NET API, a Vue web app and a Postgres database. The API uses ports and adapters, organized into vertical slices.
 
 ```mermaid
 flowchart TB
-    subgraph In["Ways in"]
+    subgraph In["Entry points"]
         direction LR
         UI["Web app"] --> API["HTTP API"] ~~~ MCP["MCP server"]
     end
@@ -30,63 +30,61 @@ flowchart TB
     In --> BUS --> Core --> Out
 ```
 
-## Layers point inward
+## Layers
 
-The projects form rings: Domain in the middle, then Application and Repositories, then Interactors, then the Web host. Each ring may use only the rings inside it.
+Dependencies point inward: Domain, then Application and Repositories, then Interactors, then the Web host. A project may reference only projects in the rings inside it, and an architecture test fails the build otherwise. Domain logic has no dependency on the database, web framework or model providers, so it is tested directly and adapters can be replaced without touching it.
 
-So the rules of cooking never depend on a database, a web framework or a model provider. They can be tested by calling them directly, and an outside system can be swapped without touching them. An architecture test fails the build when a reference points the wrong way.
-
-| Project | Holds |
+| Project | Contains |
 |---|---|
-| Domain | Recipes, plans, households and their rules. No IO. |
-| Kitchen | Quantities, units, scaling, rounding and reading ingredient lines. No IO. |
-| Application | The commands, queries and refusals of each slice. |
-| Repositories | The ports: interfaces for everything outside, such as storing a recipe or calling a model. |
-| Interactors | The handlers that carry out each command and query. |
-| Web | The only host: controllers, the MCP server and the wiring. |
+| Domain | Recipes, plans, households and their rules. No I/O. |
+| Kitchen | Quantities, units, scaling, rounding and ingredient-line parsing. No I/O. |
+| Application | Each slice's commands, queries and error types. |
+| Repositories | Port interfaces for everything external: persistence, blob storage, models. |
+| Interactors | Command and query handlers. |
+| Web | The host: controllers, the MCP server and composition. |
 
 The [project map](https://github.com/chrisdrobison/kung-food/blob/main/doc/architecture/projects.md) shows every reference.
 
 ## Slices and the message bus
 
-The code is cut by feature, not by layer type. A slice such as Recipes or Shopping has its messages in Application and one handler class in Interactors, with one `Handle` method per message.
+Code is organized by feature. A slice such as Recipes or Shopping has its messages in Application and a single handler class in Interactors, with one `Handle` method per message.
 
-A request travels one way: a controller or MCP tool, then the Wolverine message bus, then the slice's handler, then a port, then its adapter. Controllers and MCP tools only translate and send. They hold no logic, so the web app and an assistant get the same behaviour.
+Requests flow one way: controller or MCP tool → Wolverine → slice handler → port → adapter. Controllers and MCP tools only map and dispatch, so the web app and MCP clients get identical behaviour.
 
-Background work, such as sizing a photo or reading an import, is a message too. Its queue is kept in Postgres, so it survives a restart.
+Background work, such as resizing a photo or processing an import, is also a message. The queue is durable in Postgres.
 
-## Households
+## Household scoping
 
-Every command and query is scoped to one household. A message carries who is asking and for which household, and every port method takes the household. Tests fail on a message or a table that is not scoped.
+Every command and query is scoped to a household. Messages carry the caller and the household, and every port method takes the household. Tests fail on any message or table that isn't scoped.
 
 ## Data sources
 
-Each kind of outside system has its own library under `src/DataSources`: Postgres, the blob store, image processing, page fetching, document reading, the model providers and live notices. Adapters are internal, so the rest of the code sees only the ports.
+Each type of external system has its own library under `src/DataSources`: Postgres, the blob store, image processing, page fetching, document parsing, model providers and SignalR notices. Adapters are internal; the rest of the code sees only the ports.
 
-## Models: AI proposes, people approve
+## AI models
 
-Handlers reach a model only through one model gateway, which works with several providers. A wrapper around it enforces each household's monthly spending cap and records the cost of every call.
+Handlers call models only through a single model gateway that supports several providers. A decorator enforces each household's monthly spending cap and records the cost of every call.
 
-Code reads first, and a model only fills gaps. What a model gives is marked as such and saved only when a member accepts it. A model never does quantity arithmetic.
+Deterministic code runs first; models fill gaps. Model output is flagged as such and saved only when a member accepts it. Models never do quantity arithmetic.
 
-## The Kitchen engine
+## Kitchen engine
 
-Kitchen does the quantity maths: exact fractions, unit conversion, scaling and rounding to measures a cook owns. Amounts are stored exactly and rounded only when shown.
+Kitchen handles quantity maths: exact fractions, unit conversion, scaling, and rounding to practical kitchen measures. Quantities are stored exactly and rounded only for display.
 
-The web app has a TypeScript port of Kitchen, so scaling works offline. The C# engine is the authority. Both must pass the same golden fixtures: tables of inputs and expected outputs in `src/fixtures/kitchen`. A change to the maths changes the fixtures first.
+The web app has a TypeScript port of Kitchen so scaling works offline. The C# engine is authoritative; both implementations run the same golden fixtures in `src/fixtures/kitchen`. Changes to the maths start with the fixtures.
 
-## The web app
+## Web app
 
-The web app is Vue 3 with TypeScript, Vite and Nuxt UI. It is a progressive web app: it installs on a phone and reads recipes you have opened while offline.
+Vue 3, TypeScript, Vite and Nuxt UI, packaged as an installable PWA that caches opened recipes for offline reading.
 
-It calls the API only through a client generated from the API's OpenAPI document. Features use the project's own UI wrappers, never Nuxt UI directly. Live changes, such as another member ticking the shopping list, arrive as SignalR notices.
+The web app calls the API through a client generated from the OpenAPI document. Feature code uses the project's UI wrapper components, not Nuxt UI directly. Live updates, such as another member checking off a shopping item, arrive over SignalR.
 
-## Aspire runs everything
+## Aspire
 
-The Aspire AppHost declares and starts the whole system: Postgres, a local S3 emulator, Mailpit to catch email, the migrator, the API and the web app. The integration and acceptance tests start the same AppHost, so tests run what developers run.
+The Aspire AppHost defines and starts the whole system: Postgres, an S3 emulator, Mailpit, the migrator, the API and the web app. Integration and acceptance tests start the same AppHost.
 
-## Read more
+## Further reading
 
-- [Architecture overview](https://github.com/chrisdrobison/kung-food/blob/main/doc/architecture/README.md): the rules every change meets.
-- [Decisions](https://github.com/chrisdrobison/kung-food/blob/main/doc/decisions/README.md): every architecture decision record, with its reasons.
-- [Architecture plan](https://github.com/chrisdrobison/kung-food/blob/main/doc/plans/01-architecture.md): the original design.
+- [Architecture overview](https://github.com/chrisdrobison/kung-food/blob/main/doc/architecture/README.md)
+- [Architecture decision records](https://github.com/chrisdrobison/kung-food/blob/main/doc/decisions/README.md)
+- [Original architecture plan](https://github.com/chrisdrobison/kung-food/blob/main/doc/plans/01-architecture.md)

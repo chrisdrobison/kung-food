@@ -5,22 +5,22 @@ description: The test tiers, what goes in each, and why each behaviour is tested
 
 # Testing
 
-Kung Food tests behaviour, not code. Each behaviour is tested once, in the tier where the test is worth most.
+Tests target behaviour rather than implementation, and each behaviour is tested once, in the cheapest tier that can prove it.
 
-## One behaviour, one home
+## Where tests go
 
-| Behaviour | Where its test goes |
+| Behaviour | Tier |
 |---|---|
-| A pure rule, such as how a recipe scales or which meals a plan warns about | Specs (Kitchen tests for quantity maths), calling the domain directly |
-| A use case: a command or query over stored data | Integration: the real handlers on real Postgres |
-| The HTTP edge: a route, its access policy, its status codes and wire shape | Web host: one test per endpoint and mapping, never a domain rule again |
-| A person's journey through the app | Acceptance, in a real browser |
+| A pure rule, such as recipe scaling or meal-plan warnings | Specs (Kitchen for quantity maths), calling the domain directly |
+| A use case: a command or query over stored data | Integration: real handlers on real Postgres |
+| The HTTP edge: routing, authorization policy, status codes, wire format | Web host: one test per endpoint and mapping; no domain rules |
+| A user journey | Acceptance, in a real browser |
 
-There are no fakes of our own repositories. A stand-in is used only for what a test cannot run for real: a model, a fetched web page, the clock. Write the failing test first, and see it fail.
+Our own repositories are never faked. Fakes are used only for what a test can't run for real: models, fetched web pages, the clock. Write the failing test first.
 
 ## The tiers
 
-Fastest first. All .NET tiers run with TUnit; the web app uses Vitest.
+Fastest first. .NET tiers use TUnit; the web app uses Vitest.
 
 | Tier | What it proves | Docker | Target |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Fastest first. All .NET tiers run with TUnit; the web app uses Vitest.
 | Food weights | The USDA weights script, on an invented USDA-shaped folder | no | `Test-FoodWeights` |
 | Specs | The domain's pure rules, with no host and no fakes | no | `Test-Specs` |
 | Imaging | The image processor on real photos and hostile files | no | `Test-Imaging` |
-| Models | The model gateway and providers against stand-ins, with no model call | no | `Test-Models` |
+| Models | The model gateway and providers against fakes; no real model calls | no | `Test-Models` |
 | Page fetcher | The guards on fetching a page, against a local server | no | `Test-PageFetcher` |
 | Recipe pages | Reading a recipe from saved pages | no | `Test-RecipePages` |
 | Documents | The PDF, Word and Paprika readers, on files the tests build | no | `Test-Documents` |
@@ -38,19 +38,19 @@ Fastest first. All .NET tiers run with TUnit; the web app uses Vitest.
 | Integration | Use cases and adapters on the AppHost's real Postgres and blob store | yes | `Test-Integration` |
 | Acceptance | A person's journey in Chromium, against the whole system | yes | `Test-Acceptance` |
 
-`./build.ps1 Test-Fast` runs every tier without Docker. `./build.ps1 Test-Docker` runs Integration, then Acceptance. Stop a system you started with `Run` before either, since they start their own.
+`./build.ps1 Test-Fast` runs every tier that doesn't need Docker. `./build.ps1 Test-Docker` runs Integration, then Acceptance; both start their own AppHost, so stop any system started with `Run` first.
 
-The [tests README](https://github.com/chrisdrobison/kung-food/blob/main/tests/README.md) has the rules for each tier and where each slice's tests live.
+The [tests README](https://github.com/chrisdrobison/kung-food/blob/main/tests/README.md) has per-tier rules and where each slice's tests live.
 
 ## Goldens and fixtures
 
-- **Kitchen fixtures.** Tables of inputs and expected outputs in `src/fixtures/kitchen`, each row with a reason. The C# engine and its TypeScript port both run every row, so they cannot drift apart. A change to the maths changes a row first.
-- **The OpenAPI golden.** `src/web/openapi.json` is the API's contract. The Web host tier fails when the API changes and the file does not; `./build.ps1 Test-Web --update-golden` rewrites it.
-- **Invented data.** The repository is public, so recipes, pages and households in tests are made up for them, never taken from anyone's own.
+- **Kitchen fixtures.** Input/expected-output tables in `src/fixtures/kitchen`, each row with a reason. Both the C# engine and the TypeScript port run every row. Changes to the maths start with a fixture row.
+- **OpenAPI golden file.** `src/web/openapi.json` is the API contract. The Web host tier fails when the API and the file disagree; `./build.ps1 Test-Web --update-golden` rewrites it.
+- **Test data.** The repository is public, so all recipes, pages and households in tests are invented.
 
 ## Acceptance journeys
 
-A journey is a Gherkin feature written in the glossary's words:
+Journeys are Gherkin features written in glossary terms:
 
 ```gherkin
 Scenario: Two recipes that both need flour make one item that stays ticked after a reload
@@ -59,6 +59,6 @@ Scenario: Two recipes that both need flour make one item that stays ticked after
   ...
 ```
 
-The AppHost starts the whole system and Playwright drives Chromium, signing in with a virtual passkey. The tests never read the database: they see only what a person sees. There are few journeys, because every rule under them is already tested lower down.
+The AppHost starts the system and Playwright drives Chromium, signing in with a virtual passkey. Tests assert only on what the UI shows, never on the database. Journeys are few, since the rules beneath them are covered in lower tiers.
 
-Run `./build.ps1 Install-Browser` once, then `./build.ps1 Test-Acceptance`. Set `ACCEPTANCE_HEADED=1` to watch it.
+Run `./build.ps1 Install-Browser` once, then `./build.ps1 Test-Acceptance`. Set `ACCEPTANCE_HEADED=1` to watch the browser.

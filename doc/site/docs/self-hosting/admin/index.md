@@ -1,56 +1,62 @@
 ---
 title: Admin
-description: The instance admin, who gets the role, how to get it back after a lockout, and where the back office is.
+description: The instance admin role, how it is assigned and recovered, and the admin pages.
 ---
 
 # Admin
 
-An **instance admin** is an account with authority over the whole server, above every household. It is not the same as a household owner, who runs one household only. An admin never sees a household's recipes, plans, lists or photos.
+An **instance admin** manages the server as a whole. This is separate from a household owner, who manages one household. Admins can't see any household's recipes, plans, lists or photos.
 
 ## Who the first admin is
 
-The first account created on a server with no admin becomes one. A person signing in on their own machine needs to do nothing.
+On a server with no admin, the first account created becomes the admin.
 
-On a server open to the public, set `Admin:FirstAdminEmail` so a stranger who signs up first gains nothing. Only an account with that email, in any case, then becomes the first admin:
+On a publicly reachable server, set `Admin:FirstAdminEmail` so that only the account with that email (case-insensitive) can become the first admin:
 
 ```bash
 Admin__FirstAdminEmail=ana@example.com
 ```
 
-Put it in `api.env` beside `compose.yaml` and run `docker compose up -d` again. Every setting is in the [configuration reference](../../configuration/reference.md).
+With Compose, put it in `api.env` and run `docker compose up -d`.
 
-## Getting the role back
+## Recovering admin access
 
-If every admin has lost access, make an existing account an admin from the server. This needs database access, which is the proof that you run the server:
+If every admin is locked out, grant the role from the server using the migrator image:
 
 ```bash
 docker compose run --rm migrator grant-admin ana@example.com
 ```
 
-It answers `ana@example.com is now an instance admin.`, or `ana@example.com is already an instance admin.`, or `No account uses ana@example.com.` It runs no migration.
+It reports whether the account was promoted, was already an admin, or doesn't exist. It doesn't run migrations.
 
-## Opening the back office
+## Admin pages
 
-An admin sees an **Admin** link at the bottom of the side bar on a wide screen, and on **Your account** on every screen. Both open `/admin`.
+Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Your account** on all screen sizes. Both open `/admin`.
 
 ![The admin Overview page](@site/screenshots/451-instance-admin/overview-desktop.webp)
 
-Nobody else is told it exists: `/admin` and `/api/admin` answer "not found" to everyone who is not an admin. The Overview has the count of admins; [Accounts](accounts.md) lists everyone who has signed up, [Households](households.md) lists every household with its size and model spend, and [Sign-ups](sign-ups.md) says who may.
+`/admin` and `/api/admin` return 404 to non-admins. The pages are:
+
+- **Overview**: admin count.
+- [Accounts](accounts.md): every account.
+- [Households](households.md): every household with size and model spend.
+- [Sign-ups](sign-ups.md): who can create an account.
+- [Settings](#settings) and [Activity](#activity), below.
 
 ## Settings
 
-**Settings** holds what applies to the whole server and can change without a restart. Today that is **Model budget per household**: what each household may spend on AI a month, unless it has its own budget. Type a dollar amount from $0 to $10,000, in whole cents, and choose **Save**. A message says **Saved.** and every household without its own [budget](households.md#a-households-own-budget) has it on its next model call.
+**Settings** holds server-wide settings that apply without a restart. Currently that is **Model budget per household**: the monthly AI spend limit for households without their own [budget](households.md#a-households-own-budget). Enter $0 to $10,000 in whole cents; it applies from each household's next model call.
 
 ![The admin Settings page](@site/screenshots/457-admin-households/settings-desktop.webp)
 
-`Models:MonthlyCapUsd` is only the starting value: until an admin saves one, it is the default; once saved, the saved value wins. The page can change the default but not clear it. Saving the amount already saved changes and records nothing; a change is recorded in [Activity](#activity) as **Set the model budget default**.
+`Models:MonthlyCapUsd` is the default until a value is saved here; after that the saved value wins and can be changed but not cleared. Changes are recorded in [Activity](#activity).
 
 ## Activity
 
-**Activity** lists what admins did, newest first: when, which admin, what, and to whom. That is **Granted admin**, **Revoked admin**, **Disabled account**, **Enabled account**, **Made sign-ups invite only**, **Opened sign-ups**, **Made a sign-up invite**, **Revoked a sign-up invite**, **Set the model budget default**, **Set a household budget**, **Cleared a household budget**, **Suspended household** and **Resumed household**; a budget entry shows its amount beside it. The emails are kept as they were, so an entry still reads right after an account is gone. Click an admin's email or a target's name to filter by it; the filters show as chips you can remove. Fifty entries fit on a page.
+**Activity** is the admin audit log, newest first: time, admin, action and target. It records admin grants and revocations, account disabling and enabling, sign-up mode changes, sign-up invites, budget changes, and household suspension. Emails are stored as they were at the time, so entries stay readable after an account is deleted. Click an admin or target to filter by it. Actions that change nothing, such as granting admin to an existing admin, aren't recorded.
 
 ![The admin Activity page](@site/screenshots/453-audit-log-grant-admin/activity-desktop.webp)
 
 ## Storage
 
-The server counts what each household has stored and checks the count against the bucket every day. See [Storage used](storage.md).
+The server tracks each household's storage and reconciles it against the bucket daily. See [Storage used](storage.md).

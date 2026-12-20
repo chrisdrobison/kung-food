@@ -1,53 +1,49 @@
 ---
 title: Self-hosting
-description: What you run to host Kung Food yourself, what you need, and where the images come from.
+description: Components, requirements and container images for hosting Kung Food.
 ---
 
 # Self-hosting
 
-Kung Food runs on your own server, and your recipes stay there. This guide takes you from an empty machine to a site your household signs in to.
+Kung Food runs on your own server; your data never leaves it.
 
 :::caution[Early days]
 
-Kung Food is in active development. The compose file below is started and checked on every change, but nobody has yet run this whole guide on a real server with a real domain. Expect rough edges, and [open an issue](https://github.com/chrisdrobison/kung-food/issues) when you hit one.
+Kung Food is in active development. CI starts the compose file on every change, but this guide hasn't yet been run end to end on a real server with a real domain. [Open an issue](https://github.com/chrisdrobison/kung-food/issues) if you hit a problem.
 
 :::
 
-## What you run
+## Components
 
-| Part | What it does |
+| Component | Role |
 |---|---|
-| **API** | Serves the web app, the HTTP API and the MCP server, from one address. |
-| **Migrator** | Brings the database up to date, then exits. It runs before every start of the API. |
-| **Postgres** | Holds everything except files. |
-| **A blob store** | Holds photos and uploads. An S3-compatible store, or a Google Cloud Storage or Firebase Storage bucket. |
-| **A reverse proxy** | Gives the site HTTPS. You bring this one. |
+| **API** | Serves the web app, HTTP API and MCP server on one origin. |
+| **Migrator** | Applies database migrations and exits. Runs before each API start. |
+| **Postgres** | All data except files. |
+| **Blob store** | Photos and uploads. Any S3-compatible store, or Google Cloud Storage / Firebase Storage. |
+| **Reverse proxy** | TLS termination. Not included. |
 
-## What you need
+## Requirements
 
-- A Linux machine on x86-64 with Docker Engine and Docker Compose 2.24 or later.
-- A domain name, such as `recipes.example.com`, that points at the machine.
-- A reverse proxy that gets a TLS certificate for it, such as [Caddy](https://caddyserver.com).
+- Linux on x86-64 with Docker Engine and Docker Compose 2.24+.
+- A domain name, such as `recipes.example.com`, pointing at the machine.
+- A reverse proxy that obtains a TLS certificate, such as [Caddy](https://caddyserver.com).
 
-Memory and disk needs have not been measured yet.
+Images are `linux/amd64` only; ARM hosts such as a Raspberry Pi need emulation. Memory and disk requirements haven't been measured.
 
-The images are built for `linux/amd64` only. An ARM machine, such as a Raspberry Pi, runs them only under emulation.
+## Container images
 
-## The images
+Two public images, built from the same commit with the same tag:
 
-Two images, built from the same commit and given the same tag:
-
-- `ghcr.io/chrisdrobison/kung-food`: the API with its web app.
+- `ghcr.io/chrisdrobison/kung-food`: the API and web app.
 - `ghcr.io/chrisdrobison/kung-food-migrator`: the migrator.
 
-A tag is the build date and a run number, such as `2026.12.18.1`. There is no `latest`, so you always name the build you run. Find the newest tag on the [package page](https://github.com/chrisdrobison/kung-food/pkgs/container/kung-food).
+Tags are the build date plus a run number, such as `2026.12.18.1`. There is no `latest` tag. The newest tag is on the [package page](https://github.com/chrisdrobison/kung-food/pkgs/container/kung-food). Images are published manually, not on every merge ([ADR 0107](https://github.com/chrisdrobison/kung-food/blob/main/doc/decisions/0107-container-images.md)).
 
-Both packages are public: pulling needs no login. Images are published by hand, not on every change ([ADR 0107](https://github.com/chrisdrobison/kung-food/blob/main/doc/decisions/0107-container-images.md)).
-
-## The steps
+## Installation
 
 1. [Run it with Docker Compose](./compose.md).
 2. [Put it behind HTTPS](./proxy.md).
 3. [Plan backups and upgrades](./backups-and-upgrades.md).
 
-Not using Compose? [The parts, one by one](./without-compose.md) says what each program needs.
+Not using Compose? See [Deploying without Compose](./without-compose.md).

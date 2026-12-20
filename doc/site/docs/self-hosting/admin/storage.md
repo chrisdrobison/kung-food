@@ -1,33 +1,33 @@
 ---
 title: Storage used
-description: How storage used is counted per household, what members see on their account page, and the backfill and daily check that keep the count true.
+description: Per-household storage accounting, the backfill and the daily reconciliation.
 ---
 
 # Storage used
 
-The server keeps a ledger of every photo, imported file and uploaded archive a household stores, with its exact size. A household's storage used is the sum of its rows. Removing a photo removes its row at once, so the space is freed at once.
+The server keeps a ledger of every photo, imported file and uploaded archive, with its exact size. A household's storage used is the sum of its entries. Deleting a file removes its entry immediately.
 
-## What members see
+## Member view
 
-**Your account** has a **Storage** section with one row, **Photos and files**, such as `212 MB`. It is the household's total, rounded only for display, in units of 1024 (1 KB is 1024 bytes). A household that has stored nothing sees `Nothing yet`.
+**Your account** → **Storage** shows the household total under **Photos and files**, such as `212 MB`, in binary units (1 KB = 1024 bytes).
 
 ![The Storage section of Your account](@site/screenshots/459-storage-used/storage-desktop.webp)
 
-## The backfill
+## Backfill
 
-Files stored before the ledger existed have no row. The first time the server starts after an upgrade it lists the bucket and adds a row for each such file, with a kind of `Unknown` and the time the file was last changed. Running it again adds nothing, so it is safe whenever it happens. It only adds rows, and only for households that exist.
+On the first start after upgrading, the server lists the bucket and adds a ledger entry, of kind `Unknown`, for each file stored before the ledger existed. It is idempotent and only adds entries for existing households.
 
-## The daily check
+## Daily reconciliation
 
-Once a day the server compares the bucket with the ledger, and reports:
+Once a day the server compares the bucket with the ledger and reports:
 
-- **Unrecorded**: a file in the bucket with no row.
-- **Missing**: a row whose file is not in the bucket.
+- **Unrecorded**: a file in the bucket with no ledger entry.
+- **Missing**: a ledger entry with no file in the bucket.
 
-Each finding is looked at again on its own before it is reported, so a file stored or removed while the check ran is not. **The check deletes nothing and changes no row.** It only reports.
+Each finding is re-checked individually before being reported, to exclude files written or deleted during the run. **The check is report-only; it never deletes files or changes the ledger.**
 
-The server checks when it starts and then every hour, and runs the reconcile when none ran in the last 24 hours, so a server that restarts often still checks once a day.
+The server checks hourly (and at startup) whether a reconciliation ran in the last 24 hours, so frequent restarts don't skip it.
 
-A clean check logs one line at `Information`. A check with findings logs a `Warning` with the counts and bytes and the first 20 findings, each as a household id, a file id and which kind. For now the log is the place to look; the admin Overview will show the latest check later.
+A clean run logs at `Information`. A run with findings logs a `Warning` with counts, bytes and the first 20 findings (household id, file id, kind). Results aren't shown in the admin UI yet.
 
-Each run is also kept in the `StorageChecks` table: when it ran, how many files it listed, how many rows it added, and the count and bytes of each kind of finding.
+Each run is also stored in the `StorageChecks` table: time, files listed, entries added, and count and bytes per finding kind.

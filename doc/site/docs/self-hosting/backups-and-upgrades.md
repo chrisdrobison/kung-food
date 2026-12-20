@@ -1,49 +1,49 @@
 ---
 title: Backups and upgrades
-description: What to back up, how each member can download their own data, and how to move to a new build.
+description: What to back up, household exports, and upgrading to a new build.
 ---
 
 # Backups and upgrades
 
-Kung Food has no backup command of its own yet. Back up its three stores: the database, the blob store and your `.env`.
+Kung Food has no built-in backup command. Back up the database, the blob store and `.env`.
 
 :::caution[Restores are untested]
 
-The commands below are the standard tools for each store. Nobody has yet restored a Kung Food server from them. Try a restore on a spare machine before you rely on one.
+The commands below use each store's standard tools but haven't been tested in a full Kung Food restore. Test a restore on a spare machine before relying on it.
 
 :::
 
-## The database
+## Database
 
-Dump the whole server, roles included, from the folder with `compose.yaml`:
+From the directory containing `compose.yaml`, dump the whole cluster including roles:
 
 ```bash
 docker compose exec -T postgres pg_dumpall -U postgres > kung-food.sql
 ```
 
-`pg_dumpall` keeps the `kungfood_app` role, which a plain `pg_dump` of the database leaves out. To restore, start only Postgres on an empty volume and feed the file back:
+Use `pg_dumpall` rather than `pg_dump` so the `kungfood_app` role is included. To restore, start only Postgres on an empty volume and load the dump:
 
 ```bash
 docker compose up -d postgres
 docker compose exec -T postgres psql -U postgres < kung-food.sql
 ```
 
-## The blob store
+## Blob store
 
-The compose file's blob store keeps each photo as a plain file in the `blobs` volume, with its content type in an extended attribute. Copy the volume with a `tar` that keeps those attributes:
+The compose blob store keeps each blob as a file in the `blobs` volume, with its content type in an extended attribute. Archive the volume with `tar`, preserving extended attributes:
 
 ```bash
 docker run --rm -v kung-food_blobs:/data -v "$PWD":/backup debian:stable-slim \
   tar --xattrs --xattrs-include='user.*' -czf /backup/blobs.tgz -C /data .
 ```
 
-Take the database and the blobs at the same time, ideally with the API stopped (`docker compose stop api`), so no photo is missing from one or the other.
+Back up the database and blobs together, ideally with the API stopped (`docker compose stop api`), so they stay consistent.
 
-On another store, use its own backup or replication.
+For other stores, use the provider's backup or replication.
 
-## Each member's own download
+## Household exports
 
-Every member can download their household on **Account**, under **Your data**: a zip of every recipe, saved version, photo and cookbook. Bringing that zip into a household on any Kung Food server adds the recipes, photos and cookbooks back. It is a copy of one household's recipes, not of the server: meal plans, the shopping list, the pantry and accounts stay behind.
+Any member can export their household from **Account** → **Your data**: a zip of every recipe, version, photo and cookbook. Importing it into a household on any Kung Food server restores those. Meal plans, the shopping list, the pantry and accounts are not included, so this is not a server backup.
 
 ## Upgrades
 
@@ -53,8 +53,8 @@ Every member can download their household on **Account**, under **Your data**: a
 4. Set `KUNG_FOOD_TAG` to the new tag in `.env`.
 5. Pull and start: `docker compose pull && docker compose up -d`.
 
-Compose runs the new migrator before it starts the new API. A migration has no way back but your backup, so do not skip step 2.
+Compose runs the new migrator before starting the new API. Migrations can't be rolled back except by restoring a backup.
 
-Read the [roadmap](https://github.com/chrisdrobison/kung-food/blob/main/doc/plans/08-roadmap.md) and the recent [pull requests](https://github.com/chrisdrobison/kung-food/pulls?q=is%3Apr+is%3Amerged) for what changed; there are no release notes yet.
+There are no release notes yet; see the [roadmap](https://github.com/chrisdrobison/kung-food/blob/main/doc/plans/08-roadmap.md) and [merged pull requests](https://github.com/chrisdrobison/kung-food/pulls?q=is%3Apr+is%3Amerged).
 
-When `compose.yaml` itself changes, download it again before step 5.
+If `compose.yaml` has changed, download it again before step 5.
