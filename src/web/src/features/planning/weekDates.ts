@@ -37,6 +37,8 @@ const shown = (date: string, options: Intl.DateTimeFormatOptions) =>
 
 export const weekdayName = (date: string) => shown(date, { weekday: 'long' })
 export const dayMonth = (date: string) => shown(date, { day: 'numeric', month: 'long' })
+/** "Fri 25 Dec". */
+export const dayMonthShort = (date: string) => `${shown(date, { weekday: 'short' })} ${shown(date, { day: 'numeric', month: 'short' })}`
 /** "Mon 14": the weekday's three letters and the day of the month. */
 export const dayShort = (date: string) => `${shown(date, { weekday: 'short' })} ${shown(date, { day: 'numeric' })}`
 export const dayInWords = (date: string) => `${weekdayName(date)} ${dayMonth(date)}`

@@ -13,6 +13,7 @@ using KungFood.DataSources.Postgres.Foods;
 using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
+using KungFood.DataSources.Postgres.Menus;
 using KungFood.DataSources.Postgres.Models;
 using KungFood.DataSources.Postgres.OAuth;
 using KungFood.DataSources.Postgres.Pantry;
@@ -111,6 +112,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<WeekPlan> WeekPlans => Set<WeekPlan>();
 
     public DbSet<PlannedMeal> PlannedMeals => Set<PlannedMeal>();
+
+    public DbSet<Menu> Menus => Set<Menu>();
+
+    public DbSet<MenuDish> MenuDishes => Set<MenuDish>();
 
     public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
 
@@ -957,6 +962,50 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             meal.HasOne<WeekPlan>()
                 .WithMany()
                 .HasForeignKey(m => new { m.HouseholdId, m.Monday })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Menu>(menu =>
+        {
+            menu.ToTable("Menus");
+            menu.HasKey(m => new { m.HouseholdId, m.Id });
+            menu.Property(m => m.Name).HasMaxLength(Domain.Menus.MenuRules.NameMaxLength);
+            menu.HasIndex(m => new
+            {
+                m.HouseholdId,
+                m.Date,
+                m.ServeTime,
+            });
+            menu.HasOne<Household>()
+                .WithMany()
+                .HasForeignKey(m => m.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MenuDish>(dish =>
+        {
+            dish.ToTable("MenuDishes", table =>
+            {
+                table.HasCheckConstraint("CK_MenuDishes_Position", "\"Position\" >= 0");
+                table.HasCheckConstraint(
+                    "CK_MenuDishes_Scale",
+                    "\"ScaleNumerator\" > 0 AND \"ScaleDenominator\" > 0"
+                );
+            });
+            dish.HasKey(d => new { d.HouseholdId, d.Id });
+            dish.Property(d => d.RecipeTitle)
+                .HasMaxLength(Domain.Recipes.RecipeRules.TitleMaxLength);
+            dish.Property(d => d.ScaleNumerator).HasColumnType("numeric");
+            dish.Property(d => d.ScaleDenominator).HasColumnType("numeric");
+            dish.HasIndex(d => new
+            {
+                d.HouseholdId,
+                d.MenuId,
+                d.Position,
+            });
+            dish.HasOne<Menu>()
+                .WithMany()
+                .HasForeignKey(d => new { d.HouseholdId, d.MenuId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

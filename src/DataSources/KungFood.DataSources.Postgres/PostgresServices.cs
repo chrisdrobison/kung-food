@@ -13,6 +13,7 @@ using KungFood.DataSources.Postgres.Foods;
 using KungFood.DataSources.Postgres.Households;
 using KungFood.DataSources.Postgres.Imports;
 using KungFood.DataSources.Postgres.Invitations;
+using KungFood.DataSources.Postgres.Menus;
 using KungFood.DataSources.Postgres.Models;
 using KungFood.DataSources.Postgres.OAuth;
 using KungFood.DataSources.Postgres.Pantry;
@@ -83,6 +84,7 @@ public static class PostgresServices
         builder.Services.AddScoped<IPantryRepository, PantryRepository>();
         builder.Services.AddScoped<IHouseholdFoodWeightRepository, HouseholdFoodWeightRepository>();
         builder.Services.AddScoped<IWeekPlanRepository, WeekPlanRepository>();
+        builder.Services.AddScoped<IMenuRepository, MenuRepository>();
         builder.Services.AddScoped<ICalendarFeedRepository, CalendarFeedRepository>();
         builder.Services.AddScoped<IAccessTokenRepository, AccessTokenRepository>();
         builder.Services.AddScoped<IImportRepository, ImportRepository>();

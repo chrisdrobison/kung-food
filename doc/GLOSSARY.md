@@ -134,6 +134,8 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | MCP server | The `/mcp` endpoint of the main host, for a member's own assistant ([ADR 0061](decisions/0061-mcp-server-with-access-tokens.md)). |
 | Eating out | A planned meal with no recipe and scale 1: a place in the plan with who eats and a note. |
 | Week plan | A household's planned meals for a week, named by its Monday ([ADR 0051](decisions/0051-week-plan-by-hand.md)). |
+| Menu | The planned meal for one day: a name, a day, a serving time and its dishes, with a timeline counted back from serving ([ADR 0155](decisions/0155-menus-with-a-timeline.md)). Not a screen's dropdown menu. Type: `Menu`. |
+| Dish | A recipe on a menu at a scale. It keeps the recipe's title from when it was added and reads as gone when the recipe is deleted. Type: `MenuDish`. |
 
 ## Pantry and shopping
 
