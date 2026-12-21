@@ -1,3 +1,4 @@
+using KungFood.Domain.Imports;
 using KungFood.Domain.Text;
 
 namespace KungFood.Domain.Recipes;
@@ -82,14 +83,16 @@ public static class RecipeTags
 
     /// <summary>
     /// The labels a page's structured data offers as tags: its keywords, then its categories, then its cuisines, each split at commas,
-    /// cleaned, without a repeat (by key), without any empty or over <see cref="LabelMaxLength"/>, at most <see cref="SuggestedMax"/>.
+    /// cleaned, without a repeat (by key), without any empty, over <see cref="LabelMaxLength"/> or only repeating the title, at most <see cref="SuggestedMax"/>.
     /// </summary>
     public static IReadOnlyList<string> Suggest(
+        string? title,
         IEnumerable<string> keywords,
         IEnumerable<string> categories,
         IEnumerable<string> cuisines
     )
     {
+        var titleWords = ContentSimilarity.TitleWords(title);
         var seen = new HashSet<string>();
         var suggested = new List<string>();
         foreach (
@@ -104,6 +107,7 @@ public static class RecipeTags
             if (
                 label.Length > LabelMaxLength
                 || label.Any(char.IsControl)
+                || RepeatsTitle(label, titleWords)
                 || !seen.Add(TagKey.Of(label))
             )
                 continue;
@@ -113,4 +117,8 @@ public static class RecipeTags
         }
         return suggested;
     }
+
+    // One word is a kind of dish ("brownies" for "Easy Brownies"), which other recipes share.
+    private static bool RepeatsTitle(string label, IReadOnlySet<string> titleWords) =>
+        titleWords.Count > 1 && titleWords.SetEquals(ContentSimilarity.TitleWords(label));
 }
