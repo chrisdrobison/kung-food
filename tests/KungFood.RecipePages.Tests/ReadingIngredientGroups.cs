@@ -314,4 +314,39 @@ public class ReadingIngredientGroups
 
         await Assert.That(shape).IsEqualTo("-: a | Then: b");
     }
+
+    [Test]
+    public async Task Plain_lists_under_bold_paragraphs_are_grouped_without_a_recipe_plugin()
+    {
+        var shape = Grouped(
+            ["a", "b", "c"],
+            """
+            <ul><li>Home</li><li>Recipes</li></ul>
+            <article>
+              <p><strong>Note:</strong> A riff on toast.</p>
+              <p>&zwj;<strong>Ground pork:</strong> </p>
+              <ul><li>a</li><li>b</li></ul>
+              <p>&zwj;<strong>Soup base:</strong> </p>
+              <ul><li>c</li></ul>
+            </article>
+            <article><p><strong>For the pork:</strong></p><ol><li>Fry.</li></ol></article>
+            """
+        );
+
+        await Assert.That(shape).IsEqualTo("Ground pork: a / b | Soup base: c");
+    }
+
+    [Test]
+    public async Task Plain_lists_that_differ_from_the_structured_lines_keep_them_in_one_group()
+    {
+        var shape = Grouped(
+            ["a", "b"],
+            """
+            <p><strong>One</strong></p><ul><li>a</li></ul>
+            <p><strong>Two</strong></p><ul><li>b</li><li>extra</li></ul>
+            """
+        );
+
+        await Assert.That(shape).IsEqualTo("-: a / b");
+    }
 }
