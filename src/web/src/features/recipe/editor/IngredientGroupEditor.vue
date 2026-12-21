@@ -75,7 +75,7 @@ function remove(line: LineDraft, at: number) {
       />
       <span v-else class="min-w-(--kf-control-sm)" />
     </div>
-    <AppSortable tag="ul" kind="ingredient" :list-id="group.key" class="min-h-2 space-y-2" @move="ingredients.dropItem">
+    <AppSortable tag="ul" kind="ingredient" :list-id="group.key" class="min-h-2 space-y-2 pl-6" @move="ingredients.dropItem">
       <IngredientLineEditor
         v-for="(line, at) in group.lines"
         :key="line.key"
@@ -92,7 +92,7 @@ function remove(line: LineDraft, at: number) {
         @remove="remove(line, at)"
       />
     </AppSortable>
-    <div class="ml-8">
+    <div class="ml-14">
       <AppButton variant="quiet" icon="lucide:plus" label="Add a line" :name="`${path}.add-line`" @click="addLine" />
     </div>
   </section>
