@@ -12,6 +12,8 @@ No project reference (`DependencyRules`). It adds projects by path, for example 
 2. The API starts only after the Migrator has finished, the bucket exists and Mailpit is ready.
 3. Tests that need infrastructure start this same host through `Aspire.Hosting.Testing` (`RunningSystem` in `KungFood.Integration.Tests`, `SystemUnderTest` in `KungFood.Acceptance`).
 
+4. Postgres and the S3 emulator keep their data in named volumes between runs ([ADR 0008](../../doc/decisions/0008-s3-emulator-and-blob-keys.md)). A test host passes `--PersistData=false`. To start again from nothing, stop the system and remove both volumes: `docker volume ls` lists them, named `kungfood.apphost-…-postgres-data` and `kungfood.apphost-…-s3-data`.
+
 ## Where things go
 
 `Program.cs` declares the resources. `s3/create-buckets.sh` creates the `blobs` bucket in the S3 emulator and `gcs/create-buckets.sh` in the Cloud Storage one.

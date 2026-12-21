@@ -1,10 +1,19 @@
+using Microsoft.Extensions.Configuration;
+
 var builder = DistributedApplication.CreateBuilder(args);
+
+// The tests turn this off, so they start empty and never touch a developer's data.
+var persistData = builder.Configuration.GetValue("PersistData", true);
 
 var postgres = builder
     .AddPostgres("postgres")
     .WithImage("pgvector/pgvector")
     .WithImageTag("pg18")
     .WithPgWeb();
+
+// The folder is named because WithDataVolume picks one from the image tag, and this tag is not a plain version.
+if (persistData)
+    postgres.WithVolume(VolumeNameGenerator.Generate(postgres, "data"), "/var/lib/postgresql");
 
 var database = postgres.AddDatabase("kungfood");
 
@@ -56,6 +65,11 @@ var storage = builder
     )
     // Healthy once the bucket exists, not when the emulator first answers.
     .WithHttpHealthCheck($"/{blobBucket}", endpointName: "edge");
+
+if (persistData)
+    storage
+        .WithVolume(VolumeNameGenerator.Generate(storage, "data"), "/app/data")
+        .WithEnvironment("FLOCI_STORAGE_MODE", "persistent");
 
 // Cloud Storage stand-in for the Cloud Storage adapter's contracts; the API stays on S3.
 builder
