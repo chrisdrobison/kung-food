@@ -1,6 +1,10 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-var postgres = builder.AddPostgres("postgres").WithImage("pgvector/pgvector").WithImageTag("pg18");
+var postgres = builder
+    .AddPostgres("postgres")
+    .WithImage("pgvector/pgvector")
+    .WithImageTag("pg18")
+    .WithPgWeb();
 
 var database = postgres.AddDatabase("kungfood");
 

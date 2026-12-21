@@ -1,6 +1,6 @@
 # KungFood.AppHost
 
-The Aspire app host. It starts the whole system: Postgres (`pgvector/pgvector`, tag `pg18`), an S3 emulator (`floci/floci`), a Cloud Storage emulator (`floci/floci-gcp`, only for the integration tier's blob contracts; the API stays on S3), Mailpit (`axllent/mailpit`, which catches the email the API sends: its inbox is the `Inbox` link on the `mailpit` resource in the dashboard and its REST API is the same address under `/api/v1`), the Migrator, the API and the Vite dev server for the web app. Start the system through it, never by hand ([hard rule 7](../../CLAUDE.md#hard-rules)).
+The Aspire app host. It starts the whole system: Postgres (`pgvector/pgvector`, tag `pg18`), pgweb (a SQL page for the database: the `Manage (pgweb)` link on the `postgres` resource in the dashboard; it signs in as the server's own role, not the API's restricted one), an S3 emulator (`floci/floci`), a Cloud Storage emulator (`floci/floci-gcp`, only for the integration tier's blob contracts; the API stays on S3), Mailpit (`axllent/mailpit`, which catches the email the API sends: its inbox is the `Inbox` link on the `mailpit` resource in the dashboard and its REST API is the same address under `/api/v1`), the Migrator, the API and the Vite dev server for the web app. Start the system through it, never by hand ([hard rule 7](../../CLAUDE.md#hard-rules)).
 
 ## References
 
