@@ -187,13 +187,13 @@ describe('opening a recipe', () => {
 
   it('on a 1360 px window shows ingredients and method side by side, and no Cooked heading for a recipe never cooked', async () => {
     const app = await openRecipe(1360, 1120)
-    expect([...app.root.querySelectorAll('main h2')].map((h) => h.textContent?.trim())).toEqual(['Ingredients', 'Method'])
+    expect([...app.root.querySelectorAll('main h2')].map((h) => h.textContent?.trim())).toEqual(['Ingredients', 'Instructions'])
     expect(app.root.querySelector('main [role="tablist"]')).toBeNull()
   })
 
   it('on a 390 px window shows ingredients, method and notes as tabs, with the bottom bar visible', async () => {
     const app = await openRecipe(390, 390)
-    expect([...app.root.querySelectorAll('main [role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Ingredients', 'Method'])
+    expect([...app.root.querySelectorAll('main [role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Ingredients', 'Instructions'])
     expect([...app.root.querySelectorAll('[data-shell="phone"] nav a')].map((a) => a.getAttribute('aria-label') ?? a.textContent?.trim())).toEqual(['Recipes', 'Plan', 'Pantry', 'Shopping', 'You, Cook'])
   })
 

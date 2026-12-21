@@ -143,7 +143,7 @@ async function tryAgain() {
         </div>
         <DuplicateNotice v-if="duplicates" :notice="duplicates" />
         <AppAlert v-if="detail!.draft!.unsplit" tone="caution" title="This text could not be split" data-unsplit-notice>
-          No Ingredients or Method heading was found, so all the text is in the first step.
+          No Ingredients or Instructions heading was found, so all the text is in the first step.
         </AppAlert>
       </template>
       <template #aside>
