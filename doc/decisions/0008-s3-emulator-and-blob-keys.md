@@ -22,3 +22,4 @@ The plan chose MinIO as the local S3-compatible store. On this date MinIO's comm
 3. Another household's id reads as missing and removes as false, not as forbidden, so the store does not reveal that an id exists elsewhere (ADR 0007, item 3).
 4. Added later: an interactor reaches the store only through `HouseholdFiles`, which also keeps each blob's size in a ledger; see [0137](0137-storage-ledger.md).
 5. Added later: a second store, Google Cloud Storage, uses the same keys; see [0139](0139-google-cloud-storage-blob-store.md).
+6. Added later: both emulators come from the floci family, each pinned in the AppHost; see [0159](0159-floci-gcp-as-the-cloud-storage-emulator.md).

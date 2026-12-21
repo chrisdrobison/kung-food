@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using Google;
 using Google.Cloud.Storage.V1;
@@ -26,22 +25,16 @@ internal sealed class GoogleCloudStorageBlobInventory(
         )
             if (BlobKeys.TryParse(entry.Name, out var household, out var id))
                 listed.Add(
-                    new ListedBlob(household, id, (long)(entry.Size ?? 0), LastModifiedOf(entry))
+                    new ListedBlob(
+                        household,
+                        id,
+                        (long)(entry.Size ?? 0),
+                        entry.UpdatedDateTimeOffset!.Value
+                    )
                 );
 
         return listed;
     }
-
-    // The client's own parser refuses the six fractional digits fake-gcs-server writes.
-    private static DateTimeOffset LastModifiedOf(Google.Apis.Storage.v1.Data.Object entry) =>
-        DateTimeOffset.TryParse(
-            entry.UpdatedRaw,
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal,
-            out var updated
-        )
-            ? updated
-            : DateTimeOffset.UnixEpoch;
 
     public async Task<long?> SizeOfAsync(
         Guid householdId,
