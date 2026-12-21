@@ -127,7 +127,7 @@ export function checkFacts(facts: FactsDraft): FactsProblem[] {
   else if (to.value && amount.ok && amount.value && compare(to.value, amount.value) <= 0)
     problems.push({ field: 'yield.amountTo', message: 'Enter an amount above the first one, or leave it empty.' })
   if (facts.yield.unit.trim().length > UNIT_MAX_LENGTH)
-    problems.push({ field: 'yield.unit', message: `Keep what it makes to ${UNIT_MAX_LENGTH} characters or fewer.` })
+    problems.push({ field: 'yield.unit', message: `Keep the unit to ${UNIT_MAX_LENGTH} characters or fewer.` })
 
   for (const [field, label] of timeFields)
     if (!readMinutes(facts[field]).ok)

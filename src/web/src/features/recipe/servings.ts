@@ -45,14 +45,14 @@ export const servingsBase = (recipeYield: RecipeYield | undefined): Ratio | null
 
 const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** What the stepper is called: the yield's unit, or "Makes" when it has none. */
-export const servingsLabel = (recipeYield: RecipeYield) => (recipeYield.unit ? capitalised(recipeYield.unit) : 'Makes')
+/** What the stepper is called: the yield's unit, or "Servings" when it has none. */
+export const servingsLabel = (recipeYield: RecipeYield) => (recipeYield.unit ? capitalised(recipeYield.unit) : 'Servings')
 
 /** The yield for the facts row at a scale: its label and text. Words only when it has no amount. */
 export function yieldFact(recipeYield: RecipeYield, factor: Ratio): { label: string; text: string } {
   if (!recipeYield.amount) return { label: 'Yield', text: recipeYield.unit ?? '' }
   const amount = yieldText(scaleYield(recipeYield.amount, recipeYield.amountTo, factor))
-  return recipeYield.unit ? { label: 'Yield', text: `${amount} ${recipeYield.unit}` } : { label: 'Makes', text: amount }
+  return recipeYield.unit ? { label: 'Yield', text: `${amount} ${recipeYield.unit}` } : { label: 'Servings', text: amount }
 }
 
 /** The servings a factor gives: the yield's amount times the factor. */

@@ -46,13 +46,13 @@ function setServings(wanted: Ratio) {
     <ServingsStepper v-if="recipeYield && servings" :label="servingsLabel(recipeYield)" :servings="servings" @set="setServings" />
     <AppSegmentedControl v-model="choice" label="Scale" :options="scaleOptions" :large="large" />
     <p v-if="words" class="text-sm text-ink-muted" data-scale-words>Scaled by {{ words }}</p>
-    <div v-if="lines.length || recipePan" class="flex flex-wrap gap-x-3">
+    <div v-if="lines.length || recipePan" class="flex flex-wrap gap-2">
       <template v-if="lines.length">
-        <AppButton variant="quiet" label="Scale from what you have" data-scale-from @click="fromOpen = true" />
+        <AppButton class="flex-auto" variant="secondary" label="Scale from what you have" data-scale-from @click="fromOpen = true" />
         <ScaleFromIngredientDialog v-model:open="fromOpen" :lines="lines" :portal="portal" @scale="(value) => (scale = ratioToString(value))" />
       </template>
       <template v-if="recipePan">
-        <AppButton variant="quiet" label="Scale to your pan" data-scale-to-pan @click="panOpen = true" />
+        <AppButton class="flex-auto" variant="secondary" label="Scale to your pan" data-scale-to-pan @click="panOpen = true" />
         <ScaleToPanDialog v-model:open="panOpen" :recipe-pan="recipePan" :portal="portal" @scale="(value) => (scale = ratioToString(value))" />
       </template>
     </div>

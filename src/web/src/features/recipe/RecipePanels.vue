@@ -90,7 +90,6 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
   <AppPanels :panels="panels" columns="minmax(20rem, 2fr) minmax(0, 3fr)">
     <template #ingredients>
       <div class="mb-5 grid max-w-md gap-3">
-        <RecipeScale v-model="scale" :recipe-yield="recipe.yield" :groups="recipe.groups" :step-groups="recipe.stepGroups" />
         <div class="flex items-center gap-1">
           <AppSegmentedControl v-model="units" class="min-w-0 flex-1" label="Units" :options="unitOptions" />
           <AppInfo v-if="hasEstimate" label="About estimated weights"
@@ -98,6 +97,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
           >
         </div>
         <AppSegmentedControl v-if="units === 'weight'" v-model="weightUnit" label="Weight in" :options="weightUnitOptions" />
+        <RecipeScale v-model="scale" :recipe-yield="recipe.yield" :groups="recipe.groups" :step-groups="recipe.stepGroups" />
       </div>
       <div v-if="fit" class="mb-3">
         <div class="flex items-center gap-1">
@@ -111,8 +111,8 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
         <p v-if="noSuggestion" class="mt-2 text-sm text-ink-muted" role="status" data-suggest-none>No suggestion for these foods.</p>
         <p v-if="refusal" class="mt-2 text-sm text-error" role="alert" data-suggest-refusal>{{ refusal }}</p>
       </div>
-      <section v-for="group in recipe.groups" :key="group.id" :role="group.title ? 'group' : undefined" :aria-label="group.title || undefined" class="mb-5">
-        <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>
+      <section v-for="group in recipe.groups" :key="group.id" :role="group.title ? 'group' : undefined" :aria-label="group.title || undefined" class="mb-8">
+        <h3 v-if="group.title" class="mb-1 rounded-md bg-sunken px-3 py-1.5 font-semibold">{{ group.title }}</h3>
         <ul class="divide-y divide-line">
           <li
             v-for="ingredient in group.ingredients"

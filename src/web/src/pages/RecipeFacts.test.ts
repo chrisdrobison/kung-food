@@ -118,10 +118,10 @@ describe('the facts of a recipe', () => {
     expect(stepper(app)).toBeNull()
   })
 
-  it('shows a yield with no unit as "Makes"', async () => {
+  it('shows a yield with no unit as "Servings"', async () => {
     const app = await openRecipe(withFacts({ yield: { amount: frac(6), amountTo: null, unit: null } }))
 
-    expect(facts(app)[0]).toEqual(['yield', 'Makes', '6'])
+    expect(facts(app)[0]).toEqual(['yield', 'Servings', '6'])
   })
 
   it('shows a range as the page gave it', async () => {
@@ -161,7 +161,7 @@ describe('scaling by servings', () => {
     expect(checked(app)).toEqual(['1×'])
   })
 
-  it('takes its label from the yield, and "Makes" when the yield has no unit', async () => {
+  it('takes its label from the yield, and "Servings" when the yield has no unit', async () => {
     const cookies = await openRecipe(withFacts({ yield: { amount: frac(24), amountTo: null, unit: 'cookies' } }))
     const label = (app: Mounted) => [...app.root.querySelectorAll('label')].find((l) => l.getAttribute('for') === stepper(app)!.id)!.textContent!.trim()
     expect(label(cookies)).toBe('Cookies')
@@ -169,7 +169,7 @@ describe('scaling by servings', () => {
     cookies.root.remove()
 
     const bare = await openRecipe(withFacts({ yield: { amount: frac(6), amountTo: null, unit: null } }))
-    expect(label(bare)).toBe('Makes')
+    expect(label(bare)).toBe('Servings')
   })
 
   it('makes every amount one and a half times its base when the servings are set from 6 to 9, and the yield reads 9 servings', async () => {

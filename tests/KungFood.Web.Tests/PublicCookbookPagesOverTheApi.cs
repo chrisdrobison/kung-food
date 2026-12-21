@@ -282,6 +282,17 @@ public partial class PublicCookbookPagesOverTheApi
     }
 
     [Test]
+    public async Task A_yield_with_no_unit_is_called_servings()
+    {
+        using var site = Site();
+        RecipeIs(site, PieRecipe() with { Yield = new RecipeYield(new Rational(6), null, null) });
+
+        var html = await Html(await site.Client().GetAsync($"/c/{Token}/{PieId}"));
+
+        await Assert.That(html).Contains("<dt>Servings</dt><dd>6</dd>");
+    }
+
+    [Test]
     public async Task The_recipe_page_has_the_facts_the_ingredients_in_sections_the_numbered_steps_the_notes_and_a_link_back()
     {
         using var site = Site();
@@ -295,7 +306,7 @@ public partial class PublicCookbookPagesOverTheApi
         await Assert.That(html).Contains($"href=\"/c/{Token}\"").And.Contains("Weeknights</a>");
         await Assert
             .That(html)
-            .Contains("<dt>Makes</dt><dd>4 servings</dd>")
+            .Contains("<dt>Yield</dt><dd>4 servings</dd>")
             .And.Contains("<dt>Prep</dt><dd>15 min</dd>")
             .And.Contains("<dt>Cook</dt><dd>45 min</dd>")
             .And.Contains("<dt>Total</dt><dd>1 hr</dd>");

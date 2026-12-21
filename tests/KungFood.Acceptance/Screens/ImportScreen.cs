@@ -247,8 +247,8 @@ public sealed class ImportScreen(Device device)
         int total
     )
     {
-        await Expect(Main.GetByLabel("Makes", new() { Exact = true })).ToHaveValueAsync(amount);
-        await Expect(Main.GetByLabel("What it makes")).ToHaveValueAsync(unit);
+        await Expect(Main.GetByLabel("Servings", new() { Exact = true })).ToHaveValueAsync(amount);
+        await Expect(Main.GetByLabel("Unit (optional)")).ToHaveValueAsync(unit);
         await Expect(Main.GetByLabel("Prep, minutes")).ToHaveValueAsync($"{prep}");
         await Expect(Main.GetByLabel("Cook, minutes")).ToHaveValueAsync($"{cook}");
         await Expect(Main.GetByLabel("Total, minutes")).ToHaveValueAsync($"{total}");
