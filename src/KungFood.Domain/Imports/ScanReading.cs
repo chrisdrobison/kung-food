@@ -12,8 +12,18 @@ public static class ScanReading
     public static GapFill? Apply(PageGapsAnswer answer)
     {
         var title = Tidy(answer.Title, RecipeRules.TitleMaxLength);
-        var lines = Quotes(answer.Ingredients, RecipeRules.LineTextMaxLength, GapFilling.MaxLines);
-        var steps = Quotes(answer.Steps, RecipeRules.StepTextMaxLength, GapFilling.MaxSteps);
+        var lines = QuotedGroups.Of(
+            (answer.Ingredients ?? []).Select(group => (group.Heading, group.Lines)),
+            RecipeRules.LineTextMaxLength,
+            GapFilling.MaxLines,
+            Tidy
+        );
+        var steps = QuotedGroups.Of(
+            (answer.Steps ?? []).Select(group => (group.Heading, group.Steps)),
+            RecipeRules.StepTextMaxLength,
+            GapFilling.MaxSteps,
+            Tidy
+        );
         if (title is null && lines.Count == 0 && steps.Count == 0)
             return null;
 
@@ -21,16 +31,26 @@ public static class ScanReading
             new ExtractedRecipe
             {
                 Title = title,
-                Ingredients = lines,
-                StepSections = steps.Count == 0 ? [] : [new ExtractedStepSection(null, steps)],
+                Ingredients = [.. lines.SelectMany(group => group.Entries)],
+                IngredientGroups =
+                [
+                    .. lines.Select(group => new ExtractedIngredientGroup(
+                        group.Heading,
+                        group.Entries
+                    )),
+                ],
+                StepSections =
+                [
+                    .. steps.Select(group => new ExtractedStepSection(
+                        group.Heading,
+                        group.Entries
+                    )),
+                ],
                 Method = ExtractedMethod.ImageRead,
             },
             new AiFilledParts(title is not null, lines.Count > 0, steps.Count > 0)
         );
     }
-
-    private static List<string> Quotes(IReadOnlyList<string>? parts, int maxLength, int maxCount) =>
-        [.. (parts ?? []).Select(part => Tidy(part, maxLength)).OfType<string>().Take(maxCount)];
 
     private static string? Tidy(string? part, int maxLength) =>
         part is not null

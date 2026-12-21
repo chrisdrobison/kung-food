@@ -46,11 +46,9 @@ public static class GapFilling
         var title = false;
         var ingredients = false;
         var steps = false;
+        string? Quote(string? part, int maxLength) => Quoted(part, maxLength, text);
 
-        if (
-            missing.Title
-            && Quoted(answer.Title, RecipeRules.TitleMaxLength, text) is { } quotedTitle
-        )
+        if (missing.Title && Quote(answer.Title, RecipeRules.TitleMaxLength) is { } quotedTitle)
         {
             filled = filled with { Title = quotedTitle };
             title = true;
@@ -58,22 +56,48 @@ public static class GapFilling
 
         if (missing.Ingredients)
         {
-            var lines = Quotes(answer.Ingredients, RecipeRules.LineTextMaxLength, MaxLines, text);
-            if (lines.Count > 0)
+            var groups = QuotedGroups.Of(
+                (answer.Ingredients ?? []).Select(group => (group.Heading, group.Lines)),
+                RecipeRules.LineTextMaxLength,
+                MaxLines,
+                Quote
+            );
+            if (groups.Count > 0)
             {
-                filled = filled with { Ingredients = lines };
+                filled = filled with
+                {
+                    Ingredients = [.. groups.SelectMany(group => group.Entries)],
+                    IngredientGroups =
+                    [
+                        .. groups.Select(group => new ExtractedIngredientGroup(
+                            group.Heading,
+                            group.Entries
+                        )),
+                    ],
+                };
                 ingredients = true;
             }
         }
 
         if (missing.Steps)
         {
-            var found = Quotes(answer.Steps, RecipeRules.StepTextMaxLength, MaxSteps, text);
-            if (found.Count > 0)
+            var groups = QuotedGroups.Of(
+                (answer.Steps ?? []).Select(group => (group.Heading, group.Steps)),
+                RecipeRules.StepTextMaxLength,
+                MaxSteps,
+                Quote
+            );
+            if (groups.Count > 0)
             {
                 filled = filled with
                 {
-                    StepSections = [new ExtractedStepSection(null, found)],
+                    StepSections =
+                    [
+                        .. groups.Select(group => new ExtractedStepSection(
+                            group.Heading,
+                            group.Entries
+                        )),
+                    ],
                     Unsplit = false,
                 };
                 steps = true;
@@ -90,19 +114,6 @@ public static class GapFilling
 
         return new GapFill(filled, parts);
     }
-
-    private static List<string> Quotes(
-        IReadOnlyList<string>? quoted,
-        int maxLength,
-        int maxCount,
-        string text
-    ) =>
-        [
-            .. (quoted ?? [])
-                .Select(part => Quoted(part, maxLength, text))
-                .OfType<string>()
-                .Take(maxCount),
-        ];
 
     private static string? Quoted(string? part, int maxLength, string text) =>
         part is not null

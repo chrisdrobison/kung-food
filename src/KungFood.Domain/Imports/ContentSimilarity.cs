@@ -18,6 +18,7 @@ public static class ContentSimilarity
     private static readonly HashSet<string> NoiseWords =
     [
         "recipe",
+        "recipes",
         "the",
         "best",
         "easy",

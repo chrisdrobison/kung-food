@@ -7,12 +7,13 @@ public class SuggestingTagsFromAPage
     private static ImportDraft Draft(
         string[]? keywords = null,
         string[]? categories = null,
-        string[]? cuisines = null
+        string[]? cuisines = null,
+        string title = "Lentil Stew"
     ) =>
         ImportDraft.From(
             new ExtractedRecipe
             {
-                Title = "Lentil Stew",
+                Title = title,
                 Ingredients = ["1 cup lentils"],
                 StepSections = [new(null, ["Cook."])],
                 Keywords = keywords ?? [],
@@ -64,6 +65,28 @@ public class SuggestingTagsFromAPage
 
         await Assert.That(draft.SuggestedTags.Count).IsEqualTo(10);
         await Assert.That(draft.SuggestedTags[9]).IsEqualTo("tag10");
+    }
+
+    [Test]
+    [Arguments("Easy Creamy Ramen (Tantanmen-Style)", "Easy Creamy Ramen (Tantanmen-Style)")]
+    [Arguments("Easy Creamy Ramen (Tantanmen-Style)", "creamy ramen tantanmen style recipe")]
+    [Arguments("Crème Brûlée", "The Best Creme Brulee Recipes")]
+    public async Task A_label_that_only_repeats_the_title_is_not_offered(string title, string label)
+    {
+        var draft = Draft([label, "Chef Joshua Weissman recipe"], title: title);
+
+        await Assert.That(Joined(draft)).IsEqualTo("Chef Joshua Weissman recipe");
+    }
+
+    [Test]
+    [Arguments("Easy Creamy Ramen", "ramen")]
+    [Arguments("Easy Brownies", "brownies")]
+    public async Task A_label_that_names_the_kind_of_dish_in_the_title_is_offered(
+        string title,
+        string label
+    )
+    {
+        await Assert.That(Joined(Draft([label], title: title))).IsEqualTo(label);
     }
 
     [Test]

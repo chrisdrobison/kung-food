@@ -38,8 +38,8 @@ public class UsingAModelOnAnImport
     private static PageGapsAnswer WholePage(string title) =>
         new(
             title,
-            ["1½ cups brown lentils, rinsed", "2 tbsp olive oil"],
-            ["Heat the oil in a pot.", "Add the lentils and simmer for 25 minutes."]
+            [new(null, ["1½ cups brown lentils, rinsed", "2 tbsp olive oil"])],
+            [new(null, ["Heat the oil in a pot.", "Add the lentils and simmer for 25 minutes."])]
         );
 
     private static ModelUsage Used() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
@@ -262,8 +262,8 @@ public class UsingAModelOnAnImport
             ModelAsk.Mentioning(title),
             new PageGapsAnswer(
                 title,
-                ["2 tbsp olive oil", "3 cloves of invented garlic"],
-                ["Heat the oil in a pot.", "Garnish with parsley."]
+                [new(null, ["2 tbsp olive oil", "3 cloves of invented garlic"])],
+                [new(null, ["Heat the oil in a pot.", "Garnish with parsley."])]
             ),
             Used()
         );
@@ -286,7 +286,7 @@ public class UsingAModelOnAnImport
         var title = $"Smoky Lentil Stew {ImportFlows.Tag()}";
         App.Models.Answer(
             ModelAsk.Mentioning(title),
-            new PageGapsAnswer("Invented", ["invented"], ["invented"]),
+            new PageGapsAnswer("Invented", [new(null, ["invented"])], [new(null, ["invented"])]),
             Used()
         );
 
@@ -472,7 +472,11 @@ public class UsingAModelOnAnImport
         var line = $"– 2 cups flour {tag}";
         App.Models.Answer(
             ModelAsk.Mentioning(tag),
-            new PageGapsAnswer($"Flatbread {tag}", [line], ["Mix and knead."]),
+            new PageGapsAnswer(
+                $"Flatbread {tag}",
+                [new(null, [line])],
+                [new(null, ["Mix and knead."])]
+            ),
             Used()
         );
         App.Models.Answer(

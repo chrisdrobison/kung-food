@@ -82,6 +82,7 @@ public sealed record ImportDraft
             ],
             Notes = [.. recipe.Notes],
             SuggestedTags = Recipes.RecipeTags.Suggest(
+                recipe.Title,
                 recipe.Keywords,
                 recipe.Categories,
                 recipe.Cuisines
