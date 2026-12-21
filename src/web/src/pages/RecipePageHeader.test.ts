@@ -228,7 +228,7 @@ describe('the ingredients and method of a recipe', () => {
     close(wide)
 
     const narrow = await open(soup, {}, 360)
-    expect([...narrow.root.querySelectorAll('[role="tab"]')].map((tab) => text(tab))).toEqual(['Ingredients', 'Method'])
+    expect([...narrow.root.querySelectorAll('[role="tab"]')].map((tab) => text(tab))).toEqual(['Ingredients', 'Instructions'])
   })
 
   it('put the notes under the method on a wide page and in a third tab on a narrow one', async () => {
@@ -239,7 +239,7 @@ describe('the ingredients and method of a recipe', () => {
     close(wide)
 
     const narrow = await open(withNotes, {}, 360)
-    expect([...narrow.root.querySelectorAll('[role="tab"]')].map((tab) => text(tab))).toEqual(['Ingredients', 'Method', 'Notes'])
+    expect([...narrow.root.querySelectorAll('[role="tab"]')].map((tab) => text(tab))).toEqual(['Ingredients', 'Instructions', 'Notes'])
   })
 
   it('keep the ingredients in view on a wide page and let them scroll by themselves when tall', async () => {

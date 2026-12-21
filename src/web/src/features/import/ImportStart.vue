@@ -125,7 +125,7 @@ async function submit() {
         <p v-if="source === 'file'" data-import-formats>
           PDF, Word .docx or photo, up to 10 MB, or a Paprika .paprikarecipes file, up to 50 MB.
         </p>
-        <p v-else-if="source === 'text'" data-import-headings>Use an Ingredients heading and a Method heading.</p>
+        <p v-else-if="source === 'text'" data-import-headings>Use an Ingredients heading and an Instructions heading.</p>
       </AppInfo>
     </div>
     <form ref="form" class="mt-4 max-w-3xl space-y-4" novalidate @submit.prevent="submit">

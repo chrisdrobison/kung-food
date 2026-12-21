@@ -145,10 +145,10 @@ describe('the Nutrition panel of a recipe', () => {
     return wrapper
   }
 
-  it('is a Nutrition tab beside Method, with the texts of the lines not counted in the info', async () => {
+  it('is a Nutrition tab beside Instructions, with the texts of the lines not counted in the info', async () => {
     const wrapper = await mountPanels(recipe({ nutrition: nutrition({ notCounted: ['salt'] }) }))
 
-    expect([...wrapper.root.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim())).toEqual(['Method', 'Nutrition'])
+    expect([...wrapper.root.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim())).toEqual(['Instructions', 'Nutrition'])
     await openNutritionTab(wrapper)
     await openInfo(wrapper)
     expect(info()!.textContent).toContain('salt to taste')

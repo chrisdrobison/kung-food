@@ -7,7 +7,7 @@ Mock-ups: https://claude.ai/artifact/Te3FPQ1fXSwoW2atW5vnfP (a design canvas, pr
 ## Layout principles, whichever direction wins
 
 1. **Desktop shows three things at once**: ingredients, method, and context (photo, verdicts, pantry fit, this week). Nothing is hidden behind tabs that fits on screen.
-2. **Phone uses tabs within a recipe** (Ingredients, Method, Notes) and a bottom bar for the four places you go while standing in a kitchen: Recipes, Plan, Pantry, List.
+2. **Phone uses tabs within a recipe** (Ingredients, Instructions, Notes) and a bottom bar for the four places you go while standing in a kitchen: Recipes, Plan, Pantry, List.
 3. **Ingredient groups are visible structure**, with a heading per group and steps labelled by the group they belong to.
 4. **Scale and unit controls sit on the ingredient panel**, not in a menu: half, one, double, a custom factor, and "scale by ingredient".
 5. **Pantry status is on every ingredient line**: have, substitute available, buy. Status is a labelled chip, never colour alone.
@@ -54,7 +54,7 @@ Saffron means caution only (the chip tones). The side bar, current destination a
 
 - Window 64 rem (1024 px) and wider: left sidebar of 15 rem with the four destinations as icon and label rows, and the content to its right. Narrower: a bottom bar with the four destinations as icon over label, padded for the device's safe areas. Both show the same items in the same order: Recipes, Plan, Pantry, List, then the account entry (see below).
 - The current destination has `aria-current="page"`, bold text on the soft accent ground, so it never relies on colour alone. The desktop side bar has its own ground (side bar). A recipe page keeps Recipes current.
-- Recipe panels follow their container, not the window: from 900 px of content width two columns, the ingredients (20 rem, kept in view while the page scrolls) and the method with the notes under it; tabs (Ingredients, Method and, when there are notes, Notes) below. At 1360 px the sidebar leaves about 1120 px, so two columns; at 390 px, tabs with the bottom bar showing. See [ADR 0086](../decisions/0086-ingredients-first-and-one-line-editor.md).
+- Recipe panels follow their container, not the window: from 900 px of content width two columns that share the width 2 to 3, the ingredients (at least 20 rem, kept in view while the page scrolls) and the instructions with the notes under them; tabs (Ingredients, Instructions and, when there are notes, Notes) below. At 1360 px the sidebar leaves about 1120 px, so two columns; at 390 px, tabs with the bottom bar showing. See [ADR 0086](../decisions/0086-ingredients-first-and-one-line-editor.md).
 - A "Skip to content" link is the first focus stop and moves focus to `main`.
 
 ### Light theme

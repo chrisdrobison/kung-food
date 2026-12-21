@@ -356,7 +356,7 @@ describe('an import of a file', () => {
   it('says in the unsplit notice, for a file too, that all the text is in the first step', async () => {
     const app = await view({ draft: draft({ method: 'DocumentText', sourceUrl: null, unsplit: true }) })
 
-    expect(app.root.querySelector('[data-unsplit-notice]')!.textContent).toContain('No Ingredients or Method heading was found, so all the text is in the first step.')
+    expect(app.root.querySelector('[data-unsplit-notice]')!.textContent).toContain('No Ingredients or Instructions heading was found, so all the text is in the first step.')
   })
 
   it('shows why it failed and offers Choose another file in place of Try again', async () => {
