@@ -582,9 +582,7 @@ public static class ImportsHandlers
         }
         else if (import.Kind == ImportSourceKind.Text)
         {
-            var text = Encoding.UTF8.GetString(page.Content);
-            recipe = PastedTextReader.Read(text);
-            readableText = () => ReadableText.Cut(text);
+            (recipe, readableText) = PastedReading(page);
         }
         else if (import.Kind == ImportSourceKind.File)
         {
@@ -632,16 +630,12 @@ public static class ImportsHandlers
             }
             else
             {
-                var text = outcome.Text;
-                recipe = PastedTextReader.Read(text) with { Method = ExtractedMethod.DocumentText };
-                readableText = () => ReadableText.Cut(text);
+                (recipe, readableText) = DocumentReading(outcome.Text);
             }
         }
         else
         {
-            var html = PageText.Decode(page.Content, snapshot.Charset);
-            recipe = reader.Read(html, snapshot.FinalUrl!);
-            readableText = () => readable.Of(html);
+            (recipe, readableText) = PageReading(page, snapshot, reader, readable);
         }
 
         if (!(import.Kind == ImportSourceKind.File && IsPaprika(snapshot)))
@@ -655,19 +649,13 @@ public static class ImportsHandlers
             );
         if (draft is not null)
         {
-            var known = await recipes.ListFingerprintsAsync(
+            draft = await WithDuplicatesAsync(
                 householdId,
-                DuplicateCheck.RecipesCompared,
+                draft,
+                import,
+                recipes,
                 cancellationToken
             );
-            draft = draft with
-            {
-                Duplicates = DuplicateCheck.Find(
-                    draft,
-                    new[] { import.SourceUrl, snapshot.FinalUrl }.OfType<Uri>(),
-                    known
-                ),
-            };
             var wantsImage =
                 import is { Image: null }
                 && (
@@ -693,6 +681,122 @@ public static class ImportsHandlers
             cancellationToken
         );
         return [];
+    }
+
+    public static async Task<Result> Handle(
+        ReadImportWithAi command,
+        IImportRepository imports,
+        IRecipeRepository recipes,
+        HouseholdFiles blobs,
+        IRecipePageReader reader,
+        IReadableText readable,
+        IDocumentText documents,
+        ModelCaller models,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await imports.FindAsync(householdId, command.ImportId, cancellationToken)
+            is not { } import
+        )
+            return Result.Fail(new NoSuchImport());
+        if (import.Status == ImportStatus.Saved)
+            return Result.Fail(new ImportAlreadySaved());
+        if (
+            import
+            is not { Status: ImportStatus.Drafted, Draft: { } current, Snapshot: { } snapshot }
+        )
+            return Result.Fail(new ImportHasNoDraft());
+        if (current.Method is ExtractedMethod.ImageRead or ExtractedMethod.PaprikaFile)
+            return Result.Fail(new ImportHasNoText());
+
+        var page = await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"The snapshot of import {command.ImportId} is missing from the blob store."
+            );
+        ExtractedRecipe? recipe;
+        Func<string> readableText;
+        if (import.Kind == ImportSourceKind.Text)
+            (recipe, readableText) = PastedReading(page);
+        else if (import.Kind == ImportSourceKind.Url)
+            (recipe, readableText) = PageReading(page, snapshot, reader, readable);
+        else if (TextOf(documents, page, snapshot) is { IsFailed: false } outcome)
+            (recipe, readableText) = DocumentReading(outcome.Text);
+        else
+            return Result.Fail(new ImportHasNoText());
+
+        var read = await ImportModelFallback.RereadAsync(
+            command.Caller,
+            recipe,
+            readableText(),
+            snapshot.FinalUrl,
+            models,
+            cancellationToken
+        );
+        if (read.IsFailed)
+            return Result.Fail(read.Errors);
+
+        var draft = await WithDuplicatesAsync(
+            householdId,
+            read.Value,
+            import,
+            recipes,
+            cancellationToken
+        );
+        return await imports.MarkDraftedAsync(
+            householdId,
+            command.ImportId,
+            draft,
+            cancellationToken: cancellationToken
+        )
+            ? Result.Ok()
+            : Result.Fail(new ImportHasNoDraft());
+    }
+
+    private static (ExtractedRecipe?, Func<string>) PastedReading(Blob page)
+    {
+        var text = Encoding.UTF8.GetString(page.Content);
+        return (PastedTextReader.Read(text), () => ReadableText.Cut(text));
+    }
+
+    private static (ExtractedRecipe?, Func<string>) DocumentReading(string text) =>
+        (PastedTextReader.Read(text) with { Method = ExtractedMethod.DocumentText }, () =>
+            ReadableText.Cut(text)
+        );
+
+    private static (ExtractedRecipe?, Func<string>) PageReading(
+        Blob page,
+        PageSnapshot snapshot,
+        IRecipePageReader reader,
+        IReadableText readable
+    )
+    {
+        var html = PageText.Decode(page.Content, snapshot.Charset);
+        return (reader.Read(html, snapshot.FinalUrl!), () => readable.Of(html));
+    }
+
+    private static async Task<ImportDraft> WithDuplicatesAsync(
+        Guid householdId,
+        ImportDraft draft,
+        Import import,
+        IRecipeRepository recipes,
+        CancellationToken cancellationToken
+    )
+    {
+        var known = await recipes.ListFingerprintsAsync(
+            householdId,
+            DuplicateCheck.RecipesCompared,
+            cancellationToken
+        );
+        return draft with
+        {
+            Duplicates = DuplicateCheck.Find(
+                draft,
+                new[] { import.SourceUrl, import.Snapshot?.FinalUrl }.OfType<Uri>(),
+                known
+            ),
+        };
     }
 
     public static async Task<OutgoingMessages> Handle(

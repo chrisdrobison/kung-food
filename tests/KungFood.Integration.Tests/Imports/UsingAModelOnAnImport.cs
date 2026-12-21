@@ -567,4 +567,81 @@ public class UsingAModelOnAnImport
         await Assert.That(saved.IsSuccess).IsTrue();
         await Assert.That(saved.Value.Provenance!.AiModel).IsNull();
     }
+
+    [Test]
+    public async Task A_member_can_have_a_model_read_a_complete_page_again_and_it_replaces_the_ingredients_and_steps_only()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var title = $"Buttermilk Pancakes {ImportFlows.Tag()}";
+        var first = await ImportedAsync(
+            sam,
+            WithText(RecipePageHtml.Of(title, Eggs, Steps, image: Photo), BareLines(title)[1..])
+        );
+        App.Models.Answer(
+            ModelAsk.Mentioning(title),
+            new PageGapsAnswer(
+                "Smoky Lentil Stew",
+                [
+                    new("Ingredients", ["1½ cups brown lentils, rinsed"]),
+                    new("Method", ["2 tbsp olive oil"]),
+                ],
+                [new(null, ["Heat the oil in a pot."])]
+            ),
+            Used()
+        );
+
+        var read = await App.Send<Result>(new ReadImportWithAi(sam, first.Id));
+
+        await Assert.That(read.IsSuccess).IsTrue();
+        var again = await ImportFlows.ReadAsync(App, sam, first.Id);
+        var draft = again.Draft!;
+        await Assert.That(again.Status).IsEqualTo(ImportStatus.Drafted);
+        await Assert.That(draft.Title).IsEqualTo(title);
+        await Assert.That(draft.ImageUrl).IsEqualTo(Photo);
+        await Assert.That(draft.IngredientGroups.Count).IsEqualTo(2);
+        await Assert
+            .That(draft.StepGroups.Single().Steps)
+            .IsEquivalentTo(["Heat the oil in a pot."]);
+        await Assert.That(draft.AiFilled).IsEqualTo(new AiFilledParts(false, true, true));
+        await Assert.That(draft.AiModels).IsEquivalentTo(["a-model"]);
+        await Assert.That((await UsageOfAsync(sam)).Calls).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_model_that_is_refused_or_quotes_nothing_leaves_the_draft_as_it_was()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var title = $"Buttermilk Pancakes {ImportFlows.Tag()}";
+        var first = await ImportedAsync(sam, RecipePageHtml.Of(title, Eggs, Steps));
+
+        var unavailable = await App.Send<Result>(new ReadImportWithAi(sam, first.Id));
+        App.Models.Answer(
+            ModelAsk.Mentioning(title),
+            new PageGapsAnswer(title, [new(null, ["invented"])], [new(null, ["invented"])]),
+            Used()
+        );
+        var invented = await App.Send<Result>(new ReadImportWithAi(sam, first.Id));
+
+        await Assert.That(unavailable.Errors.Single()).IsTypeOf<ModelUnavailable>();
+        await Assert.That(invented.Errors.Single()).IsTypeOf<ModelAnswerNotUsable>();
+        var draft = (await ImportFlows.ReadAsync(App, sam, first.Id)).Draft!;
+        await Assert.That(draft.HasAiMarks).IsFalse();
+        await Assert
+            .That(draft.IngredientGroups.Single().Lines.Select(line => line.Text))
+            .IsEquivalentTo(Eggs);
+    }
+
+    [Test]
+    public async Task An_import_a_recipe_was_saved_from_is_not_read_again()
+    {
+        var sam = await App.NewHouseholdAsync();
+        var title = $"Buttermilk Pancakes {ImportFlows.Tag()}";
+        var first = await ImportedAsync(sam, RecipePageHtml.Of(title, Eggs, Steps));
+        await App.Send<Result<Recipe>>(Reviewed(sam, first.Id, false));
+
+        var read = await App.Send<Result>(new ReadImportWithAi(sam, first.Id));
+
+        await Assert.That(read.Errors.Single()).IsTypeOf<ImportAlreadySaved>();
+        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(title))).IsEmpty();
+    }
 }

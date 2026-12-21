@@ -315,6 +315,49 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
             : Refused(chosen);
     }
 
+    /// <summary>Has a model read a drafted import's page or text again.</summary>
+    /// <remarks>
+    /// For a draft the page's own data gave badly. The model copies the ingredients and the steps, with their headings, from the kept page or text, and they replace the draft's; a part it does not give keeps what it was, and so do the title, the times and the photo.
+    /// The replaced parts are marked in `aiFilled`, so saving needs `aiReviewed`. A refusal leaves the draft as it was. Read the import again for the new draft.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="importId">The import's id.</param>
+    /// <response code="204">The draft was replaced.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such import in it.</response>
+    /// <response code="409">The import has no draft, a recipe was already saved from it, or it has no text to read: a scan, a photo or a Paprika recipe.</response>
+    /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.</response>
+    /// <response code="502">The model did not answer in the form asked for, or nothing it answered is in the text (`model-answer-not-usable`).</response>
+    /// <response code="503">No model is available (`model-unavailable`).</response>
+    [HttpPost("{importId:guid}/ai-reading", Name = "ReadImportWithAi")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status429TooManyRequests,
+        Problems.ContentType
+    )]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status503ServiceUnavailable,
+        Problems.ContentType
+    )]
+    public async Task<ActionResult> ReadWithAi(
+        Guid householdId,
+        Guid importId,
+        CancellationToken cancellationToken
+    )
+    {
+        var read = await bus.InvokeAsync<Result>(
+            new ReadImportWithAi(HttpContext.Caller(), importId),
+            cancellationToken
+        );
+        return read.IsSuccess ? NoContent() : Refused(read);
+    }
+
     /// <summary>Discards an import that is waiting for a choice, waiting for review or failed.</summary>
     /// <remarks>Its stored file or text, and the copy of the page's photo if it holds one, are removed and it leaves the queue; the record stays. Recipes already chosen from a discarded document are not touched. If the stored copy cannot be removed at that moment the import is still discarded and the failure is logged.</remarks>
     /// <param name="householdId">The household's id.</param>
@@ -441,8 +484,16 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
             ImportAlreadySaved => StatusCode(
                 Problems.ImportAlreadySaved.Status,
                 Problems.ImportAlreadySaved.Refusing(
-                    "A recipe was already saved from this import, so it cannot be discarded. Delete the recipe instead."
+                    "A recipe was already saved from this import. Change or delete the recipe instead."
                 )
+            ),
+            ImportHasNoDraft => StatusCode(
+                Problems.ImportHasNoDraft.Status,
+                Problems.ImportHasNoDraft.Refusing("This import has no draft to read again.")
+            ),
+            ImportHasNoText => StatusCode(
+                Problems.ImportHasNoText.Status,
+                Problems.ImportHasNoText.Refusing("This import has no text for AI to read.")
             ),
             ImportNotDiscardable => StatusCode(
                 Problems.ImportNotDiscardable.Status,
@@ -458,6 +509,8 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
                 Problems.NoSuchImport.Status,
                 Problems.NoSuchImport.Refusing("There is no import with that id in this household.")
             ),
-            _ => StatusCode(StatusCodes.Status500InternalServerError),
+            var error => ModelRefusals.ToProblem(error) is { Status: { } status } model
+                ? StatusCode(status, model)
+                : StatusCode(StatusCodes.Status500InternalServerError),
         };
 }

@@ -1,4 +1,7 @@
 using System.Text.Json;
+using FluentResults;
+using KungFood.Application.Imports;
+using KungFood.Application.Models;
 using KungFood.Domain.Households;
 using KungFood.Domain.Imports;
 using KungFood.Domain.Models;
@@ -51,13 +54,7 @@ internal static class ImportModelFallback
 
         if (GapFilling.Missing(recipe).Any && readableText() is { Length: > 0 } text)
         {
-            var asked = await models.AskAsync<PageGapsAnswer>(
-                caller,
-                ModelCapability.ExtractRecipe,
-                GapInstructions,
-                $"The page text follows.\n\n{text}",
-                cancellationToken
-            );
+            var asked = await AskForRecipeAsync(caller, text, models, cancellationToken);
             if (
                 asked.IsSuccess
                 && GapFilling.Apply(recipe, asked.Value.Value, text, pageUrl)
@@ -70,7 +67,70 @@ internal static class ImportModelFallback
             }
         }
 
-        if (extracted is null || ImportDraft.From(extracted) is not { } draft)
+        return extracted is null
+            ? null
+            : await ReadAsync(caller, extracted, filled, used, models, cancellationToken);
+    }
+
+    /// <summary>The draft with its ingredients and steps read by a model, whether or not the reading had them; or why there is none.</summary>
+    public static async Task<Result<ImportDraft>> RereadAsync(
+        Caller caller,
+        ExtractedRecipe? recipe,
+        string readableText,
+        Uri? pageUrl,
+        ModelCaller models,
+        CancellationToken cancellationToken
+    )
+    {
+        if (readableText.Length == 0)
+            return Result.Fail<ImportDraft>(new ImportHasNoText());
+
+        var asked = await AskForRecipeAsync(caller, readableText, models, cancellationToken);
+        if (asked.IsFailed)
+            return Result.Fail<ImportDraft>(asked.Errors);
+
+        var fill = GapFilling.Replace(recipe, asked.Value.Value, readableText, pageUrl);
+        var draft = fill.Parts is { Ingredients: false, Steps: false }
+            ? null
+            : await ReadAsync(
+                caller,
+                fill.Recipe,
+                fill.Parts,
+                [asked.Value.Usage.Model],
+                models,
+                cancellationToken
+            );
+        return draft is null
+            ? Result.Fail<ImportDraft>(
+                new ModelAnswerNotUsable("none of its ingredients or steps is in the text")
+            )
+            : Result.Ok(draft);
+    }
+
+    private static Task<Result<ModelAnswer<PageGapsAnswer>>> AskForRecipeAsync(
+        Caller caller,
+        string text,
+        ModelCaller models,
+        CancellationToken cancellationToken
+    ) =>
+        models.AskAsync<PageGapsAnswer>(
+            caller,
+            ModelCapability.ExtractRecipe,
+            GapInstructions,
+            $"The page text follows.\n\n{text}",
+            cancellationToken
+        );
+
+    private static async Task<ImportDraft?> ReadAsync(
+        Caller caller,
+        ExtractedRecipe extracted,
+        AiFilledParts filled,
+        IReadOnlyList<string> used,
+        ModelCaller models,
+        CancellationToken cancellationToken
+    )
+    {
+        if (ImportDraft.From(extracted) is not { } draft)
             return null;
 
         draft = draft with { AiFilled = filled, AiModels = used };

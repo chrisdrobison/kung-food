@@ -785,7 +785,7 @@ internal static class Problems
         "urn:kungfood:problem:no-such-import",
         "No such import",
         StatusCodes.Status404NotFound,
-        "The household has no import with that id, whether reading it, choosing recipes from it, discarding it or saving a recipe from it (`importId` of a new recipe). Another household's import is the same response."
+        "The household has no import with that id, whether reading it, choosing recipes from it, having a model read it again, discarding it or saving a recipe from it (`importId` of a new recipe). Another household's import is the same response."
     );
 
     internal static readonly Problem NoSuchImportImage = new(
@@ -797,16 +797,23 @@ internal static class Problems
 
     internal static readonly Problem ImportHasNoDraft = new(
         "urn:kungfood:problem:import-has-no-draft",
-        "The import has no draft to save",
+        "The import has no draft",
         StatusCodes.Status409Conflict,
-        "A recipe was to be saved from an import that has no draft: it is still queued or fetched, or it failed. Nothing is saved."
+        "A recipe was to be saved from an import that has no draft, or a model was to read one again: it is still queued or fetched, it failed, or it was discarded. Nothing is saved or changed."
     );
 
     internal static readonly Problem ImportAlreadySaved = new(
         "urn:kungfood:problem:import-already-saved",
         "The import was already saved",
         StatusCodes.Status409Conflict,
-        "A recipe was to be saved from an import that was already saved, or an import that was saved was to be discarded (delete its recipe instead), whether by this request losing a race or by an earlier one. Nothing is saved; the import's `recipeId` says which recipe it made."
+        "A recipe was to be saved from an import that was already saved, or an import that was saved was to be discarded (delete its recipe instead) or read again by a model, whether by this request losing a race or by an earlier one. Nothing is saved; the import's `recipeId` says which recipe it made."
+    );
+
+    internal static readonly Problem ImportHasNoText = new(
+        "urn:kungfood:problem:import-has-no-text",
+        "The import has no text for a model to read",
+        StatusCodes.Status409Conflict,
+        "`POST .../imports/{importId}/ai-reading` named an import with no text of its own: a scan or photo, which a model has read already, a Paprika recipe, or a page with nothing visible. No model was asked and the draft is unchanged."
     );
 
     internal static readonly Problem ImportNeedsAiReview = new(

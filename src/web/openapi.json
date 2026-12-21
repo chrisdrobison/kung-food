@@ -7922,6 +7922,113 @@
         }
       }
     },
+    "/api/households/{householdId}/imports/{importId}/ai-reading": {
+      "post": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Has a model read a drafted import\u0027s page or text again.",
+        "description": "For a draft the page\u0027s own data gave badly. The model copies the ingredients and the steps, with their headings, from the kept page or text, and they replace the draft\u0027s; a part it does not give keeps what it was, and so do the title, the times and the photo.\nThe replaced parts are marked in \u0060aiFilled\u0060, so saving needs \u0060aiReviewed\u0060. A refusal leaves the draft as it was. Read the import again for the new draft.",
+        "operationId": "ReadImportWithAi",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "importId",
+            "in": "path",
+            "description": "The import\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The draft was replaced."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such import in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The import has no draft, a recipe was already saved from it, or it has no text to read: a scan, a photo or a Paprika recipe.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The household has spent its model budget for the month (\u0060model-budget-spent\u0060), or every household together has reached the server\u0027s model ceiling (\u0060model-ceiling-reached\u0060); the model was not asked.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model did not answer in the form asked for, or nothing it answered is in the text (\u0060model-answer-not-usable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/import-sources/google-drive": {
       "get": {
         "tags": [

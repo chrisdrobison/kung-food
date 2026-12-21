@@ -17,6 +17,7 @@ import { duplicateNoticeOf } from './duplicateNotice'
 import { startImportOf } from './importSource'
 import ImportSourcePanel from './ImportSourcePanel.vue'
 import { hostOf, linkable } from './sourceFacts'
+import RetryWithAi from './RetryWithAi.vue'
 import { useImport } from './useImport'
 
 const props = defineProps<{ importId: string }>()
@@ -45,6 +46,8 @@ const bookmarkable = computed(
     ['NotAllowedByRobots', 'BadStatus', 'Unreachable', 'TimedOut'].includes(detail.value?.failure?.code ?? ''),
 )
 const scan = computed(() => detail.value?.draft?.method === 'ImageRead')
+const textToRead = computed(() => !['ImageRead', 'PaprikaFile'].includes(detail.value?.draft?.method ?? ''))
+const aiReadings = ref(0)
 const fileName = computed(() => detail.value?.fileName ?? '')
 const progress = computed(() =>
   file.value
@@ -71,7 +74,7 @@ const announcement = computed(() => {
     case 'discarded':
       return 'This import was discarded.'
     case 'drafted':
-      return `The recipe was read. ${duplicates.value ? `${duplicates.value.title}. ` : ''}${scan.value ? 'Check it against your file, then save it.' : `Review it beside the ${file.value ? "file's text" : pasted.value ? 'text' : 'page'} and save it.`}`
+      return `${aiReadings.value > 0 ? 'AI read the recipe again.' : 'The recipe was read.'} ${duplicates.value ? `${duplicates.value.title}. ` : ''}${scan.value ? 'Check it against your file, then save it.' : `Review it beside the ${file.value ? "file's text" : pasted.value ? 'text' : 'page'} and save it.`}`
     case 'saved':
       return 'A recipe was already saved from this import.'
     case 'recipeDeleted':
@@ -101,6 +104,13 @@ watch(phase, async () => {
   root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
 })
 
+async function readWithAi() {
+  await retry()
+  aiReadings.value++
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
+}
+
 async function tryAgain() {
   if (!detail.value?.url) return
   retrying.value = true
@@ -122,12 +132,15 @@ async function tryAgain() {
   <div ref="root">
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
 
-    <RecipeEditor v-if="phase === 'drafted' && imported" :imported="imported" heading="Review the imported recipe">
-      <template v-if="duplicates || detail!.draft!.unsplit || parentLink || photo" #notice>
+    <RecipeEditor v-if="phase === 'drafted' && imported" :key="aiReadings" :imported="imported" heading="Review the imported recipe">
+      <template v-if="duplicates || detail!.draft!.unsplit || parentLink || photo || textToRead" #notice>
         <div v-if="parentLink">
           <AppButton variant="quiet" :label="`Back to the other recipes in this ${file ? 'file' : 'text'}`" :to="parentLink" data-back-to-choice />
         </div>
         <ImportPhoto v-if="photo" v-model:keep="keepPhoto" :photo="photo" :of-file="file" />
+        <div v-if="textToRead">
+          <RetryWithAi :import-id="importId" @read="readWithAi" />
+        </div>
         <DuplicateNotice v-if="duplicates" :notice="duplicates" />
         <AppAlert v-if="detail!.draft!.unsplit" tone="caution" title="This text could not be split" data-unsplit-notice>
           No Ingredients or Method heading was found, so all the text is in the first step.
