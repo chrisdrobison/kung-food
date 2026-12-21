@@ -104,7 +104,7 @@ describe('the recipes list', () => {
     const app = await open({ ...online, [listPath]: () => Response.json([]) })
     const paths = app.requests.map((r) => new URL(r.url).pathname)
     expect(paths.filter((p) => p.includes('/recipes'))).toEqual(expect.arrayContaining([`/api/households/${householdId}/recipes`]))
-    expect(paths.filter((p) => p.includes('/households/') && !p.includes(householdId))).toEqual([])
+    expect(paths.filter((p) => p.includes('/households/') && !p.includes(householdId) && p !== '/api/households/deletion-notices')).toEqual([])
   })
 })
 

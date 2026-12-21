@@ -62,7 +62,12 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
         var ids = await db
             .HouseholdMembers.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(m => m.AccountId == accountId)
+            .Where(m =>
+                m.AccountId == accountId
+                && !db
+                    .Households.IgnoreQueryFilters()
+                    .Any(h => h.Id == m.HouseholdId && h.DeletingAt != null)
+            )
             .Select(m => m.HouseholdId)
             .OrderBy(id => id)
             .ToListAsync(cancellationToken);
@@ -93,7 +98,14 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
                 if (
                     await db
                         .HouseholdMembers.IgnoreQueryFilters()
-                        .AnyAsync(m => m.AccountId == accountId, cancellationToken)
+                        .AnyAsync(
+                            m =>
+                                m.AccountId == accountId
+                                && !db
+                                    .Households.IgnoreQueryFilters()
+                                    .Any(h => h.Id == m.HouseholdId && h.DeletingAt != null),
+                            cancellationToken
+                        )
                 )
                     return false;
 

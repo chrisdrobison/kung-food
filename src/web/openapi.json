@@ -6946,6 +6946,224 @@
         }
       }
     },
+    "/api/households/deletion-notices": {
+      "get": {
+        "tags": [
+          "Households"
+        ],
+        "summary": "Lists the notices of households an owner deleted that the signed-in account belonged to and has not dismissed, newest first.",
+        "operationId": "ListHouseholdDeletionNotices",
+        "responses": {
+          "200": {
+            "description": "The notices.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HouseholdDeletionNotice"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/deletion-notices/{id}": {
+      "delete": {
+        "tags": [
+          "Households"
+        ],
+        "summary": "Removes one of the signed-in account\u0027s own deletion notices. Another account\u0027s notice, or none, is left as it is.",
+        "operationId": "DismissHouseholdDeletionNotice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The notice\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The notice is gone, or was not the account\u0027s to remove."
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/deletion": {
+      "get": {
+        "tags": [
+          "Households"
+        ],
+        "summary": "Says what deleting the household would delete. Only an owner may ask.",
+        "operationId": "GetHouseholdDeletionPreview",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The household\u0027s name and what it holds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdDeletionPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in account is a member but not an owner.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Households"
+        ],
+        "summary": "Deletes the household and everything in it: its recipes, photos, files, cookbooks, plans, lists and pantry. Only an owner may. Its members keep their accounts, are told on their next visit, and copies other households saved stay. It cannot be undone. The household is marked as being deleted and a background job does the work; asking again for one being deleted starts the job again. Needs a sign-in of the last 5 minutes.",
+        "operationId": "DeleteOwnHousehold",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The household\u0027s name, to confirm.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdDeletion"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdDeletion"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdDeletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The household is being deleted."
+          },
+          "400": {
+            "description": "The name is not the household\u0027s name.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session\u0027s sign-in is older than 5 minutes or of unknown time (sign in again and repeat), or the signed-in account is a member but not an owner.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/imports": {
       "post": {
         "tags": [
@@ -17383,6 +17601,102 @@
           }
         },
         "description": "What a household becomes."
+      },
+      "HouseholdDeletion": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The household\u0027s name, to confirm, letter for letter and case included."
+          }
+        },
+        "description": "Asks to delete the household."
+      },
+      "HouseholdDeletionNotice": {
+        "required": [
+          "id",
+          "householdName",
+          "deletedBy",
+          "deletedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The notice\u0027s id, to dismiss it with.",
+            "format": "uuid"
+          },
+          "householdName": {
+            "type": "string",
+            "description": "The household\u0027s name when it was deleted."
+          },
+          "deletedBy": {
+            "type": "string",
+            "description": "The owner\u0027s display name, else their email."
+          },
+          "deletedAt": {
+            "type": "string",
+            "description": "When the owner asked.",
+            "format": "date-time"
+          }
+        },
+        "description": "A household the signed-in account belonged to, which its owner deleted."
+      },
+      "HouseholdDeletionPreview": {
+        "required": [
+          "name",
+          "members",
+          "recipes",
+          "photos",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The household\u0027s name."
+          },
+          "members": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many accounts belong to it.",
+            "format": "int32"
+          },
+          "recipes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many recipes it holds.",
+            "format": "int32"
+          },
+          "photos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many recipe photos it holds.",
+            "format": "int32"
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "What the storage ledger counts for its files.",
+            "format": "int64"
+          }
+        },
+        "description": "What deleting the household would delete."
       },
       "HouseholdFoodWeightChange": {
         "required": [

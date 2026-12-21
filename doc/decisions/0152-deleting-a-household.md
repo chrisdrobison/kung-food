@@ -19,6 +19,7 @@ Issue 461, the eleventh slice of epic 450 ([the plan](../plans/11-instance-admin
 9. **A job already running when the household was suspended may leave an object.** An upload or an import that started before suspension can store a blob after `RemoveAllAsync` listed the prefix; its ledger row goes with the household row, so the next reconcile of the storage checks reports the object as unrecorded.
 
 Added later: see [ADR 0157](0157-deleting-an-account.md): the job also carries the actor's email, and an account's deletion marks the households it was the only member of as suspended and deleting and sends the same job.
+Added later: see [ADR 0158](0158-an-owner-deletes-their-household.md): an owner deletes their own household through the same job, with no suspension first, and the household list leaves out a household marked deleting.
 
 ## Costs accepted
 

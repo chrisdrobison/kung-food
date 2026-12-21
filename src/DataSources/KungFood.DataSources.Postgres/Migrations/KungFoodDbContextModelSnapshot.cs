@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220225827_AddMemberJoinedAt";
+    public override string LastMigrationId => "20261221002000_AddHouseholdDeletionNotices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -998,6 +998,33 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_Households_StorageQuotaMb", "\"StorageQuotaMb\" BETWEEN 0 AND 1048576");
                     });
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Households.HouseholdDeletionNotice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("DeletedBy")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("HouseholdName")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId");
+
+                b.ToTable("HouseholdDeletionNotices");
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Households.Member", b =>
@@ -2620,6 +2647,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Households.Household", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Households.HouseholdDeletionNotice", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("AccountId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

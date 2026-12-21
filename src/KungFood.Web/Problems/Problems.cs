@@ -841,7 +841,7 @@ internal static class Problems
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",
         StatusCodes.Status403Forbidden,
-        "A member who is not an owner of the household tried to rename the household, to change who is an owner, or to create, list or revoke its invitations."
+        "A member who is not an owner of the household tried to rename the household, to change who is an owner, to delete it or to see what deleting it would delete, or to create, list or revoke its invitations."
     );
 
     internal static readonly Problem LastOwner = new(
@@ -1086,7 +1086,7 @@ internal static class Problems
         "urn:kungfood:problem:sign-in-again",
         "Sign in again to continue",
         StatusCodes.Status403Forbidden,
-        "Someone tried to grant or revoke admin, or to delete a household or an account, on a session whose sign-in is older than 5 minutes, or whose sign-in time is unknown (made before it was kept, or not by a sign-in). Nothing changed and nothing was recorded. Signing in again with any method makes a session that works."
+        "Someone tried to grant or revoke admin, or to delete a household (an admin's, or an owner's own) or an account, on a session whose sign-in is older than 5 minutes, or whose sign-in time is unknown (made before it was kept, or not by a sign-in). Nothing changed and nothing was recorded. Signing in again with any method makes a session that works."
     );
 
     internal static readonly Problem HouseholdNotSuspended = new(
@@ -1100,7 +1100,7 @@ internal static class Problems
         "urn:kungfood:problem:household-name-mismatch",
         "That is not the household's name",
         StatusCodes.Status400BadRequest,
-        "An instance admin asked to delete a household with a name that is not the household's name, letter for letter and case included. Nothing changed."
+        "An instance admin or an owner asked to delete a household with a name that is not the household's name, letter for letter and case included. Nothing changed."
     );
 
     internal static readonly Problem AccountEmailMismatch = new(

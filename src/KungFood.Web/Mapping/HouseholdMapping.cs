@@ -22,6 +22,14 @@ internal static class HouseholdMapping
             household.IsSuspended
         );
 
+    public static HouseholdDeletionPreview ToContract(
+        this Domain.Households.HouseholdDeletionPreview preview
+    ) => new(preview.Name, preview.Members, preview.Recipes, preview.Photos, preview.Bytes);
+
+    public static HouseholdDeletionNotice ToContract(
+        this Domain.Households.HouseholdDeletionNotice notice
+    ) => new(notice.Id, notice.HouseholdName, notice.DeletedBy, notice.DeletedAt);
+
     private static HouseholdRole ToContract(this Domain.Households.HouseholdRole role) =>
         role switch
         {

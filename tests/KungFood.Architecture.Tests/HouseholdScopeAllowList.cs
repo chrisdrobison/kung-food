@@ -139,6 +139,10 @@ public static class HouseholdScopeAllowList
                 "Deletes the account it names, the caller's own or, for an instance admin, another's; an account belongs to no one household, and the households it leaves or takes with it are settled in the transaction.",
             [typeof(GetAccountDeletionPreview)] =
                 "Names the households deleting the account would delete, by the account's own request or an instance admin's; household names only, never what is inside.",
+            [typeof(ListHouseholdDeletionNotices)] =
+                "Lists what an account is told about households that no longer exist, so it cannot start inside one.",
+            [typeof(DismissHouseholdDeletionNotice)] =
+                "Removes one of the account's own notices about a household that no longer exists, so it cannot start inside one.",
             [typeof(StartHouseholdIfNone)] =
                 "Starts a household for an account that belongs to none, so it cannot start inside one.",
             [typeof(CheckSignIn)] =
@@ -167,6 +171,11 @@ public static class HouseholdScopeAllowList
             typeof(IAccountDeletionRepository),
             null,
             "Deletes an account and settles the households it belonged to, in one transaction, so it reads and writes across households by design; it keeps what the account made and reads no household content."
+        ),
+        new(
+            typeof(IHouseholdDeletionNotices),
+            null,
+            "Keeps what accounts are told about households that no longer exist; each notice belongs to an account, not to a household."
         ),
         new(
             typeof(IAdminHouseholdRepository),
