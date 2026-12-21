@@ -61,3 +61,13 @@ A page with no ingredients or steps in its data lost its sub-headings: the answe
 2. **The limits are for the whole recipe,** 150 lines and 150 steps, not for each group.
 3. **Which line belongs under which heading is the model's reading** and is not checked, as its order is not (cost 4). The member sees the groups at review.
 4. **Not chosen: finding the headings in the text by code.** Page text has no mark that sets a heading apart from a note or a line the model left out. The model already reads the page, and grouping adds no call.
+
+## Addendum, 2026-12-21: retry with AI
+
+A page's data can be complete and still poor: a flat ingredient list where the page has three groups, for example. Nothing was missing, so no model ran and the member had no way to ask for one. The review screen now has "Retry with AI" (`POST .../imports/{id}/ai-reading`).
+
+1. **Only when the member asks.** The page's own data is still read first, and a complete reading still costs no model call. Decision 2's rule that a part the data gave is never replaced holds for the automatic run.
+2. **It replaces the ingredients and the steps, no more.** Both come from job A's call, with the same checks. A part the answer does not give keeps what it was. The title, times, tags and photo are the page's: they are seldom wrong and the model is not asked for most of them.
+3. **A refusal changes nothing.** No model, a spent budget, or an answer with nothing that is in the text leaves the draft as it was and says why. This is unlike decision 9's rerun of `DraftImport`.
+4. **The member confirms twice:** before the call, because edits on the screen are lost and it spends budget, and before saving, as for any AI-marked part (decision 7).
+5. **Not for scans, photos or Paprika recipes** (`import-has-no-text`). A model has read the first two already, and the last holds fields a person separated.

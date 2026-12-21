@@ -290,6 +290,21 @@ public class ImportsOverTheApi
     }
 
     [Test]
+    public async Task Having_a_model_read_an_import_again_is_a_204_with_no_body()
+    {
+        using var site = Site();
+        site.Bus.WhenInvokedMessageOf<ReadImportWithAi>(c =>
+                c.Caller.HouseholdId == Household && c.ImportId == ImportId
+            )
+            .RespondWith(Result.Ok());
+
+        var response = await site.Client(Sam).PostAsync($"{ImportPath}/ai-reading", null);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert.That(await response.Content.ReadAsStringAsync()).IsEmpty();
+    }
+
+    [Test]
     [Arguments(
         "StartImport",
         "import-url-invalid",
@@ -343,7 +358,7 @@ public class ImportsOverTheApi
         "DiscardImport",
         "import-already-saved",
         409,
-        "A recipe was already saved from this import, so it cannot be discarded. Delete the recipe instead."
+        "A recipe was already saved from this import. Change or delete the recipe instead."
     )]
     [Arguments(
         "DiscardImport",
@@ -356,6 +371,24 @@ public class ImportsOverTheApi
         "no-such-import",
         404,
         "There is no import with that id in this household."
+    )]
+    [Arguments(
+        "ReadImportWithAi",
+        "import-has-no-draft",
+        409,
+        "This import has no draft to read again."
+    )]
+    [Arguments(
+        "ReadImportWithAi",
+        "import-has-no-text",
+        409,
+        "This import has no text for AI to read."
+    )]
+    [Arguments(
+        "ReadImportWithAi",
+        "model-unavailable",
+        503,
+        "No model is available right now. Everything that does not need one still works."
     )]
     public async Task Each_refusal_is_its_problem_with_its_status_and_its_sentence(
         string endpoint,
@@ -411,6 +444,7 @@ public class ImportsOverTheApi
             "ListImports",
             "ChooseImportRecipes",
             "DiscardImport",
+            "ReadImportWithAi",
         ];
 
     internal static HttpRequestMessage Request(string endpoint)
@@ -432,6 +466,7 @@ public class ImportsOverTheApi
                 JsonContent.Create(new { indexes = new[] { 0 } })
             ),
             "DiscardImport" => (HttpMethod.Delete, ImportPath, null),
+            "ReadImportWithAi" => (HttpMethod.Post, $"{ImportPath}/ai-reading", null),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         };
         return new HttpRequestMessage(method, path) { Content = body };
@@ -467,6 +502,9 @@ public class ImportsOverTheApi
             case "DiscardImport":
                 site.Bus.WhenInvokedMessageOf<DiscardImport>().RespondWith(Result.Fail(refusal));
                 break;
+            case "ReadImportWithAi":
+                site.Bus.WhenInvokedMessageOf<ReadImportWithAi>().RespondWith(Result.Fail(refusal));
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(endpoint));
         }
@@ -484,6 +522,9 @@ public class ImportsOverTheApi
             "import-has-no-choice" => new ImportHasNoChoice(),
             "import-already-saved" => new ImportAlreadySaved(),
             "import-not-discardable" => new ImportNotDiscardable(),
+            "import-has-no-draft" => new ImportHasNoDraft(),
+            "import-has-no-text" => new ImportHasNoText(),
+            "model-unavailable" => new Application.Models.ModelUnavailable("no provider"),
             _ => throw new ArgumentOutOfRangeException(nameof(slug)),
         };
 }

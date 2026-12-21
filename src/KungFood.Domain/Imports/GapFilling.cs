@@ -4,7 +4,7 @@ namespace KungFood.Domain.Imports;
 
 /// <summary>
 /// Takes from a model's answer only the parts an extraction lacked, and only what the page's text says word for word.
-/// A part the structured data gave is never replaced; anything the answer says that is not on the page is dropped.
+/// A part the structured data gave is replaced only when a member asks for it; anything the answer says that is not on the page is dropped.
 /// </summary>
 public static class GapFilling
 {
@@ -113,6 +113,48 @@ public static class GapFilling
             filled = filled with { Method = ExtractedMethod.PageText };
 
         return new GapFill(filled, parts);
+    }
+
+    /// <summary>
+    /// Takes the ingredients and the steps from the answer also where the extraction had them. A part the answer does not
+    /// give keeps the extraction's, and a title the extraction had is kept.
+    /// </summary>
+    public static GapFill Replace(
+        ExtractedRecipe? recipe,
+        PageGapsAnswer answer,
+        string readableText,
+        Uri? pageUrl
+    )
+    {
+        if (recipe is null)
+            return Apply(null, answer, readableText, pageUrl);
+
+        var fill = Apply(
+            recipe with
+            {
+                Ingredients = [],
+                IngredientGroups = [],
+                StepSections = [],
+                Unsplit = false,
+            },
+            answer,
+            readableText,
+            pageUrl
+        );
+        var read = fill.Recipe;
+        if (!fill.Parts.Ingredients)
+            read = read with
+            {
+                Ingredients = recipe.Ingredients,
+                IngredientGroups = recipe.IngredientGroups,
+            };
+        if (!fill.Parts.Steps)
+            read = read with { StepSections = recipe.StepSections, Unsplit = recipe.Unsplit };
+
+        return fill with
+        {
+            Recipe = read,
+        };
     }
 
     private static string? Quoted(string? part, int maxLength, string text) =>

@@ -25,6 +25,8 @@ internal static partial class TextCleaner
         "h6",
     };
 
+    private static readonly char[] InvisibleEdges = [' ', '\u200B', '\u200D', '\uFEFF'];
+
     [GeneratedRegex(
         @"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);",
         RegexOptions.None,
@@ -74,5 +76,6 @@ internal static partial class TextCleaner
                 BlockTags.Contains(match.Groups[1].Value) ? blockSeparator : ""
             );
 
-    private static string Collapse(string text) => Whitespace().Replace(text, " ").Trim();
+    private static string Collapse(string text) =>
+        Whitespace().Replace(text, " ").Trim(InvisibleEdges);
 }

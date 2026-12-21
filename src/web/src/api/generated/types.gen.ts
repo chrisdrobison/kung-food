@@ -9517,6 +9517,64 @@ export type ChooseImportRecipesResponses = {
 
 export type ChooseImportRecipesResponse = ChooseImportRecipesResponses[keyof ChooseImportRecipesResponses];
 
+export type ReadImportWithAiData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The import's id.
+         */
+        importId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/imports/{importId}/ai-reading';
+};
+
+export type ReadImportWithAiErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such import in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The import has no draft, a recipe was already saved from it, or it has no text to read: a scan, a photo or a Paprika recipe.
+     */
+    409: ProblemDetails;
+    /**
+     * The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.
+     */
+    429: ProblemDetails;
+    /**
+     * The model did not answer in the form asked for, or nothing it answered is in the text (`model-answer-not-usable`).
+     */
+    502: ProblemDetails;
+    /**
+     * No model is available (`model-unavailable`).
+     */
+    503: ProblemDetails;
+};
+
+export type ReadImportWithAiError = ReadImportWithAiErrors[keyof ReadImportWithAiErrors];
+
+export type ReadImportWithAiResponses = {
+    /**
+     * The draft was replaced.
+     */
+    204: void;
+};
+
+export type ReadImportWithAiResponse = ReadImportWithAiResponses[keyof ReadImportWithAiResponses];
+
 export type GetGoogleDriveSettingsData = {
     body?: never;
     path?: never;

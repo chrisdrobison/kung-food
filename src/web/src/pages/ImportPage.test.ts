@@ -427,6 +427,58 @@ describe('a draft', () => {
     expect(app.root.querySelector('iframe')).toBeNull()
   })
 
+  const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+  const confirmRetry = async (app: App) => {
+    app.button('Retry with AI').click()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    dialog()!.querySelector<HTMLElement>('[data-retry-with-ai-confirm]')!.click()
+    await later(app)
+  }
+
+  it('has AI read the page again on request and shows the new draft in place of the edited one', async () => {
+    let read = false
+    const again = draft({
+      ingredientGroups: [{ name: 'Batter', lines: [pageLine()] }],
+      aiFilled: { title: false, ingredients: true, steps: true },
+      needsAiReview: true,
+    })
+    const app = await open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () => Response.json(detail(read ? { draft: again } : {})),
+      [`POST ${imports}/${importId}/ai-reading`]: () => {
+        read = true
+        return new Response(null, { status: 204 })
+      },
+    })
+    app.type(app.input('Ingredient 1'), 'something else')
+
+    await confirmRetry(app)
+
+    await vi.waitFor(() => expect(app.input('Name of ingredient group 1').value).toBe('Batter'))
+    expect(app.input('Ingredient 1').value).toBe('1 1/2 cups flour, sifted')
+    expect(app.root.querySelector('[data-ai-notice]')).not.toBeNull()
+  })
+
+  it('says why AI could not read the page again and keeps what the member changed', async () => {
+    const app = await open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () => Response.json(detail()),
+      [`POST ${imports}/${importId}/ai-reading`]: () => refusal(503, 'model-unavailable', 'No model is available right now.'),
+    })
+    app.type(app.input('Ingredient 1'), 'something else')
+
+    await confirmRetry(app)
+
+    await vi.waitFor(() => expect(dialog()!.textContent).toContain('No model is available right now.'))
+    expect(app.input('Ingredient 1').value).toBe('something else')
+  })
+
+  it('offers no AI retry for a scan, which AI has read already', async () => {
+    const app = await open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () => Response.json(detail({ draft: draft({ method: 'ImageRead' }) })),
+    })
+
+    expect(app.button('Retry with AI')).toBeUndefined()
+  })
+
   it('gives the review editor no photo picker of its own', async () => {
     const app = await open_()
 

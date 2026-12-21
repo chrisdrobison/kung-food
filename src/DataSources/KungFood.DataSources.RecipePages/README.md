@@ -1,6 +1,6 @@
 # KungFood.DataSources.RecipePages
 
-The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from schema.org JSON-LD first and microdata second, then gives its ingredient lines the headings of a WP Recipe Maker or Tasty Recipes card when the card's lines match exactly, using AngleSharp for the HTML and a hand-written walker over `System.Text.Json` for JSON-LD ([ADR 0021](../../../doc/decisions/0021-recipe-page-reader.md)). `DraftImport` in the `Imports` slice calls it on the decoded snapshot of a fetched page.
+The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from schema.org JSON-LD first and microdata second, then gives its ingredient lines the headings of a WP Recipe Maker or Tasty Recipes card, or of plain lists, when their lines match exactly, using AngleSharp for the HTML and a hand-written walker over `System.Text.Json` for JSON-LD ([ADR 0021](../../../doc/decisions/0021-recipe-page-reader.md)). `DraftImport` in the `Imports` slice calls it on the decoded snapshot of a fetched page.
 
 ## References
 
@@ -19,7 +19,7 @@ The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from s
 
 ## Where things go
 
-`AngleSharpRecipePageReader.cs` is the adapter. `JsonLdRecipeReader.cs` finds the Recipe node, `JsonLdRecipeMapper.cs` reads its parts and `JsonLdNodes.cs` holds the `@type` and `@id` conventions. `MicrodataRecipeReader.cs` is the microdata walker. `IngredientGroupRecovery.cs` matches a plugin card with the structured lines; `WprmIngredientGroups.cs` and `TastyIngredientGroups.cs` read the two plugins' markup into `PageIngredientGroup`s. `TextCleaner.cs`, `IsoDuration.cs`, `PageUrls.cs` and `StepSectionsBuilder.cs` are the shared helpers. `AngleSharpReadableText.cs` is the visible-text reader. `RecipePagesServices.cs` is the registration.
+`AngleSharpRecipePageReader.cs` is the adapter. `JsonLdRecipeReader.cs` finds the Recipe node, `JsonLdRecipeMapper.cs` reads its parts and `JsonLdNodes.cs` holds the `@type` and `@id` conventions. `MicrodataRecipeReader.cs` is the microdata walker. `IngredientGroupRecovery.cs` matches a plugin card with the structured lines; `WprmIngredientGroups.cs` and `TastyIngredientGroups.cs` read the two plugins' markup into `PageIngredientGroup`s, and `PlainIngredientGroups.cs` any other page's lists; `HeadedLists.cs` is the list under a bold paragraph that the last two share. `TextCleaner.cs`, `IsoDuration.cs`, `PageUrls.cs` and `StepSectionsBuilder.cs` are the shared helpers. `AngleSharpReadableText.cs` is the visible-text reader. `RecipePagesServices.cs` is the registration.
 
 ## Tests
 

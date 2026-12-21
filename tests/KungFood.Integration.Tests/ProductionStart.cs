@@ -12,7 +12,7 @@ public class ProductionStart
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(
-            ["--Models:Provider=None"],
+            ["--PersistData=false", "--Models:Provider=None"],
             cts.Token
         );
         builder

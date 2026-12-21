@@ -302,4 +302,17 @@ public class FillingGapsFromThePageText
         await Assert.That(lines[0].SuggestedByAi).IsFalse();
         await Assert.That(lines[1].Food).IsEqualTo("olive oil");
     }
+
+    [Test]
+    public async Task Replacing_takes_the_parts_the_answer_gives_and_keeps_the_rest_of_the_extraction()
+    {
+        var onlyIngredients = Everything() with { Steps = null };
+
+        var fill = GapFilling.Replace(Pancakes(), onlyIngredients, Text, Page);
+
+        await Assert.That(fill.Parts).IsEqualTo(new AiFilledParts(false, true, false));
+        await Assert.That(fill.Recipe.Title).IsEqualTo("Buttermilk Pancakes");
+        await Assert.That(fill.Recipe.Ingredients[0]).IsEqualTo("1½ cups brown lentils, rinsed");
+        await Assert.That(fill.Recipe.Steps).IsEquivalentTo(["Whisk.", "Fry."]);
+    }
 }

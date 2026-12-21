@@ -4,7 +4,7 @@ using KungFood.Domain.Imports;
 namespace KungFood.DataSources.RecipePages;
 
 /// <summary>
-/// Gives the structured ingredient lines the headings of the page's recipe plugin. All or nothing: the page's lines must
+/// Gives the structured ingredient lines the headings of the page's recipe plugin or plain lists. All or nothing: the page's lines must
 /// be the structured lines, in the same order and number, or no grouping is recovered.
 /// </summary>
 internal static class IngredientGroupRecovery
@@ -21,6 +21,7 @@ internal static class IngredientGroupRecovery
             var candidate in WprmIngredientGroups
                 .Read(document)
                 .Concat(TastyIngredientGroups.Read(document))
+                .Concat(PlainIngredientGroups.Read(document))
         )
             if (Assign(candidate, ingredients) is { } groups)
                 return groups;

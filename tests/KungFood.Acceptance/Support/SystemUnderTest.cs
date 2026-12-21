@@ -24,6 +24,7 @@ internal sealed class SystemUnderTest : IAsyncDisposable
         _google = await StandInGoogle.StartAsync();
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(
             [
+                "--PersistData=false",
                 $"--Parameters:google-client-id={StandInGoogle.ClientId}",
                 $"--Parameters:google-client-secret={StandInGoogle.ClientSecret}",
                 $"--Google:Authority={_google.Authority}",
