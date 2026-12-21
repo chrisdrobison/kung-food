@@ -14,6 +14,7 @@ It does not import .NET code. It talks to the API through `src/api/`, generated 
 - `src/layout/`: the shell, the side bar and the tab bar (`navItems.ts`).
 - `src/api/`: the generated client (`generated/`, committed).
 - `src/kitchen/`: the TypeScript port of the Kitchen engine.
+- `index.html`: also holds the splash. `src/mountWhenReady.ts` keeps it up until the session guard has settled on a first page, so no page is drawn before we know who is asking.
 - `src/router.ts`: routes. A route needs a signed-in session unless it has `meta.public`; `meta.fullscreen` drops the shell, as cook mode does.
 
 A test sits beside the file it tests as `*.test.ts`.
