@@ -1,6 +1,6 @@
 # KungFood.DataSources.GoogleCloudStorage
 
-The blob store adapter over a Google Cloud Storage bucket, which a Firebase Storage bucket is. In development it talks to the `fake-gcs-server` emulator the AppHost starts.
+The blob store adapter over a Google Cloud Storage bucket, which a Firebase Storage bucket is. In development it talks to the `floci-gcp` emulator the AppHost starts.
 
 ## References
 

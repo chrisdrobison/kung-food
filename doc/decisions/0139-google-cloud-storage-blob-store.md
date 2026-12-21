@@ -21,3 +21,5 @@ Issue 476. A self-hoster on Google Cloud or Firebase should keep photos in a buc
 3. The two stores share keys, so a bucket-to-bucket copy should work; it is not tried or documented.
 
 Added later: see [ADR 0152](0152-deleting-a-household.md).
+
+Added later: `floci/floci-gcp` replaced fake-gcs-server; see [ADR 0159](0159-floci-gcp-as-the-cloud-storage-emulator.md).

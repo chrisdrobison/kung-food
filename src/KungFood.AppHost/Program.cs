@@ -38,7 +38,7 @@ var dataProtectionKeySecret = builder.AddParameter(
 );
 
 var storage = builder
-    .AddContainer("s3", "floci/floci", "2.6.0-compat")
+    .AddContainer("s3", "floci/floci", "2.7.0-compat")
     .WithHttpEndpoint(targetPort: 4566, name: "edge")
     .WithEnvironment("BLOB_BUCKET", blobBucket)
     // Credentials for the init script's CLI. Any non-empty pair is accepted, except a twelve-digit key.
@@ -53,12 +53,16 @@ var storage = builder
     // Healthy once the bucket exists, not when the emulator first answers.
     .WithHttpHealthCheck($"/{blobBucket}", endpointName: "edge");
 
-// Cloud Storage stand-in for the Cloud Storage adapter's contracts; the API stays on S3. The seed folder makes the bucket.
+// Cloud Storage stand-in for the Cloud Storage adapter's contracts; the API stays on S3.
 builder
-    .AddContainer("gcs", "fsouza/fake-gcs-server", "1.56.1")
-    .WithHttpEndpoint(targetPort: 4443, name: "api")
-    .WithArgs("-scheme", "http", "-backend", "memory", "-data", "/seed")
-    .WithBindMount("gcs/seed", "/seed", isReadOnly: true)
+    .AddContainer("gcs", "floci/floci-gcp", "0.16.0-compat")
+    .WithHttpEndpoint(targetPort: 4588, name: "api")
+    .WithEnvironment("BLOB_BUCKET", blobBucket)
+    .WithBindMount(
+        "gcs/create-buckets.sh",
+        "/etc/floci-gcp/init/ready.d/create-buckets.sh",
+        isReadOnly: true
+    )
     .WithHttpHealthCheck($"/storage/v1/b/{blobBucket}", endpointName: "api");
 
 // Catches every email the API sends; nothing leaves the machine. The inbox and its REST API are the http endpoint.
