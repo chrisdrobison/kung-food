@@ -18,9 +18,66 @@
       } catch (e) {}
     </script>
     <title>Kung Food</title>
+    <style>
+      /* Drawn before the stylesheet loads, so the colours repeat theme.css. */
+      .kf-splash {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 24px;
+        background: #fbfcfa;
+        color: #173f30;
+      }
+      .dark .kf-splash {
+        background: #101412;
+        color: #b8e8d0;
+      }
+      .kf-splash-logo {
+        width: 88px;
+        height: 88px;
+        border-radius: 20px;
+      }
+      .kf-splash-spinner {
+        width: 28px;
+        height: 28px;
+        box-sizing: border-box;
+        border: 3px solid;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation:
+          kf-splash-show 200ms 300ms ease-out backwards,
+          kf-splash-turn 900ms linear infinite;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .kf-splash-spinner {
+          animation: kf-splash-show 1ms 300ms backwards;
+        }
+      }
+      @keyframes kf-splash-show {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes kf-splash-turn {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="app" class="isolate"></div>
+    <div id="app" class="isolate">
+      <div class="kf-splash" role="status" aria-label="Loading Kung Food">
+        <svg class="kf-splash-logo" viewBox="0 0 512 512" aria-hidden="true">
+          <rect width="512" height="512" fill="#173f30" />
+          <path d="M146 232h220a110 110 0 0 1-220 0z" fill="#f5f6f1" />
+          <circle cx="256" cy="176" r="46" fill="#f2b632" />
+        </svg>
+        <div class="kf-splash-spinner"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
