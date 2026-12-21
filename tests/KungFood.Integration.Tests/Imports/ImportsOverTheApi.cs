@@ -44,7 +44,7 @@ public class ImportsOverTheApi
         System.Model.Answer(
             "PageGapsAnswer",
             flatbreads,
-            $$"""{"title":"{{flatbreads}}","ingredients":["– 2 cups plain flour","1 tsp fine salt"],"steps":["Mix and knead.","Cook in a hot pan."]}"""
+            $$"""{"title":"{{flatbreads}}","ingredients":[{"heading":null,"lines":["– 2 cups plain flour","1 tsp fine salt"]}],"steps":[{"heading":null,"steps":["Mix and knead.","Cook in a hot pan."]}]}"""
         );
         System.Model.Answer(
             "IngredientLinesAnswer",
@@ -216,7 +216,7 @@ public class ImportsOverTheApi
         System.Model.Answer(
             "PageGapsAnswer",
             "The attached pages are one recipe",
-            """{"title":"Photographed Soup","ingredients":["2 cups stock","1 onion, diced"],"steps":["Simmer the stock.","Add the onion."]}"""
+            """{"title":"Photographed Soup","ingredients":[{"heading":null,"lines":["2 cups stock","1 onion, diced"]}],"steps":[{"heading":null,"steps":["Simmer the stock.","Add the onion."]}]}"""
         );
         using var browser = NewBrowser();
         await Register(browser, "Sam");

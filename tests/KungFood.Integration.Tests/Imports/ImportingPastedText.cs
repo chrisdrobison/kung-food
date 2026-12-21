@@ -142,7 +142,7 @@ public class ImportingPastedText
         var text = $"{title}\nIngredients\n2 tbsp olive oil\nHeat the oil in a pot.";
         App.Models.Answer(
             ModelAsk.Mentioning(title),
-            new PageGapsAnswer(null, [], ["Heat the oil in a pot.", "Invented step."]),
+            new PageGapsAnswer(null, [], [new(null, ["Heat the oil in a pot.", "Invented step."])]),
             Used(500, 100)
         );
 
@@ -170,8 +170,8 @@ public class ImportingPastedText
             ModelAsk.Mentioning(title),
             new PageGapsAnswer(
                 null,
-                ["1 cup lentils", "2 tbsp olive oil", "3 bay leaves"],
-                ["Simmer 1 cup lentils with 2 tbsp olive oil for 25 minutes."]
+                [new(null, ["1 cup lentils", "2 tbsp olive oil", "3 bay leaves"])],
+                [new(null, ["Simmer 1 cup lentils with 2 tbsp olive oil for 25 minutes."])]
             ),
             Used(500, 100)
         );

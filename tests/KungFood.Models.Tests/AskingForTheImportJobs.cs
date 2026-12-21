@@ -14,7 +14,7 @@ public class AskingForTheImportJobs
     public async Task The_page_text_answer_is_asked_for_by_its_schema_and_read_strictly()
     {
         var client = ScriptedChatClient.Replying(
-            """{"title":"Flatbread","ingredients":["2 cups flour"],"steps":null}"""
+            """{"title":"Flatbread","ingredients":[{"heading":"Dough","lines":["2 cups flour"]}],"steps":null}"""
         );
         var gateway = GatewayHost.Gateway(client, Bedrock);
 
@@ -26,6 +26,9 @@ public class AskingForTheImportJobs
 
         await Assert.That(outcome.Kind).IsEqualTo(ModelOutcomeKind.Answered);
         await Assert.That(outcome.Answer!.Value.Title).IsEqualTo("Flatbread");
+        var group = outcome.Answer.Value.Ingredients!.Single();
+        await Assert.That(group.Heading).IsEqualTo("Dough");
+        await Assert.That(group.Lines!).IsEquivalentTo(["2 cups flour"]);
         await Assert.That(outcome.Answer.Value.Steps).IsNull();
         var format = (ChatResponseFormatJson)client.Requests.Single().Options!.ResponseFormat!;
         await Assert

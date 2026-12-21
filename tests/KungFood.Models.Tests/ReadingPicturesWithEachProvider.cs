@@ -15,7 +15,7 @@ namespace KungFood.Models.Tests;
 public class ReadingPicturesWithEachProvider
 {
     private const string Answer =
-        """{\"title\":\"Soup\",\"ingredients\":[\"1 onion\"],\"steps\":null}""";
+        """{\"title\":\"Soup\",\"ingredients\":[{\"heading\":null,\"lines\":[\"1 onion\"]}],\"steps\":null}""";
 
     private static readonly byte[] PdfBytes = [1, 2, 3];
     private static readonly byte[] JpegBytes = [4, 5];
@@ -39,7 +39,7 @@ public class ReadingPicturesWithEachProvider
 
     // Bedrock answers a typed request as a call of the tool the adapter offers.
     private const string BedrockReply =
-        """{"output":{"message":{"role":"assistant","content":[{"toolUse":{"toolUseId":"t1","name":"generate_response","input":{"title":"Soup","ingredients":["1 onion"],"steps":null}}}]}},"stopReason":"tool_use","usage":{"inputTokens":1000000,"outputTokens":0,"totalTokens":1000000},"metrics":{"latencyMs":1}}""";
+        """{"output":{"message":{"role":"assistant","content":[{"toolUse":{"toolUseId":"t1","name":"generate_response","input":{"title":"Soup","ingredients":[{"heading":null,"lines":["1 onion"]}],"steps":null}}}]}},"stopReason":"tool_use","usage":{"inputTokens":1000000,"outputTokens":0,"totalTokens":1000000},"metrics":{"latencyMs":1}}""";
 
     private static Task<ModelOutcome<PageGapsAnswer>> AskAsync(
         IModelGateway gateway,
@@ -56,7 +56,9 @@ public class ReadingPicturesWithEachProvider
     {
         await Assert.That(outcome.Kind).IsEqualTo(ModelOutcomeKind.Answered);
         await Assert.That(outcome.Answer!.Value.Title).IsEqualTo("Soup");
-        await Assert.That(outcome.Answer.Value.Ingredients).IsEquivalentTo(["1 onion"]);
+        await Assert
+            .That(outcome.Answer.Value.Ingredients!.Single().Lines!)
+            .IsEquivalentTo(["1 onion"]);
         await Assert.That(outcome.Usage!.Model).IsEqualTo(model);
         await Assert.That(outcome.Usage.InputTokens).IsEqualTo(1_000_000);
     }

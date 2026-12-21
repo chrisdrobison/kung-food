@@ -53,3 +53,11 @@ The lines that really go wrong are not the ones the parser gave up on but the on
 5. **Cost.** More lines go to the one batched call, still one call per import and still capped.
 6. **Two more rules, from one real call on eight invented lines (Haiku, about $0.0003).** The model answered `juice of ½ lemon` with amount `½` and food `juice of ½ lemon`, which passed every check, and it answered `2 cups 00 flour, sifted` exactly as the parser had read it, which put an AI mark on a line nothing had changed in. So: an answer whose food still holds an amount the answer gave is refused; and an answer that reads a line the parser had read with the same quantity, food and note changes nothing, so the line keeps the parser's reading, stays doubtful and carries no AI mark. The instruction now says the food excludes the amount and the unit, with that line as its example.
 
+## Addendum, 2026-12-21: headings
+
+A page with no ingredients or steps in its data lost its sub-headings: the answer had one flat list for each, so three groups of ingredients became one. `PageGapsAnswer` now gives ingredient lines and steps in groups, each with an optional heading, and the draft keeps them. This holds for scans too ([ADR 0031](0031-reading-scans-and-photos-with-a-model.md)), which share the answer.
+
+1. **A heading is checked like a line.** From a page it must be in the text that was sent; anywhere it must fit `RecipeRules.GroupNameMaxLength`. A heading that fails is dropped and its lines are kept without a name, so a wrong heading never costs a line.
+2. **The limits are for the whole recipe,** 150 lines and 150 steps, not for each group.
+3. **Which line belongs under which heading is the model's reading** and is not checked, as its order is not (cost 4). The member sees the groups at review.
+4. **Not chosen: finding the headings in the text by code.** Page text has no mark that sets a heading apart from a note or a line the model left out. The model already reads the page, and grouping adds no call.

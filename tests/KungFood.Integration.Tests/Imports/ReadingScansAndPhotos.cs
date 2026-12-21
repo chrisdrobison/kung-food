@@ -22,8 +22,8 @@ public class ReadingScansAndPhotos
 
     private static readonly PageGapsAnswer Card = new(
         "Smoky Lentil Stew",
-        ["1½ cups brown lentils, rinsed", "2 tbsp olive oil"],
-        ["Heat the oil in a pot.", "Add the lentils and simmer for 25 minutes."]
+        [new(null, ["1½ cups brown lentils, rinsed", "2 tbsp olive oil"])],
+        [new(null, ["Heat the oil in a pot.", "Add the lentils and simmer for 25 minutes."])]
     );
 
     private static ModelUsage Used() => new("a-model", 3_000, 400, new ModelPrice(1m, 5m));
@@ -357,6 +357,31 @@ public class ReadingScansAndPhotos
     }
 
     [Test]
+    public async Task Ingredients_and_steps_keep_the_headings_the_model_read()
+    {
+        var sam = await App.NewHouseholdAsync();
+        App.Models.Answer(
+            SendingPictures((410, 290)),
+            new PageGapsAnswer(
+                "Stew",
+                [new("The base:", ["2 onions"]), new("To finish", ["1 lemon"])],
+                [new("For the base", ["Fry the onions."]), new(null, ["Serve."])]
+            ),
+            Used()
+        );
+
+        var photo = await UploadedAsync(sam, await JpegAsync(410, 290), "groups.jpg");
+
+        var draft = photo.Draft!;
+        await Assert
+            .That(draft.IngredientGroups.Select(group => group.Name ?? "-"))
+            .IsEquivalentTo(["The base", "To finish"], CollectionOrdering.Matching);
+        await Assert
+            .That(draft.StepGroups.Select(group => group.Name ?? "-"))
+            .IsEquivalentTo(["For the base", "-"], CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task What_the_model_gave_that_is_too_long_is_dropped_and_never_cut()
     {
         var sam = await App.NewHouseholdAsync();
@@ -364,7 +389,7 @@ public class ReadingScansAndPhotos
             SendingPictures((390, 280)),
             new PageGapsAnswer(
                 "Stew",
-                ["2 onions", new string('x', RecipeRules.LineTextMaxLength + 1)],
+                [new(null, ["2 onions", new string('x', RecipeRules.LineTextMaxLength + 1)])],
                 null
             ),
             Used()
