@@ -1361,6 +1361,64 @@ export type HouseholdChanges = {
 };
 
 /**
+ * Asks to delete the household.
+ */
+export type HouseholdDeletion = {
+    /**
+     * The household's name, to confirm, letter for letter and case included.
+     */
+    name: string;
+};
+
+/**
+ * A household the signed-in account belonged to, which its owner deleted.
+ */
+export type HouseholdDeletionNotice = {
+    /**
+     * The notice's id, to dismiss it with.
+     */
+    id: string;
+    /**
+     * The household's name when it was deleted.
+     */
+    householdName: string;
+    /**
+     * The owner's display name, else their email.
+     */
+    deletedBy: string;
+    /**
+     * When the owner asked.
+     */
+    deletedAt: string;
+};
+
+/**
+ * What deleting the household would delete.
+ */
+export type HouseholdDeletionPreview = {
+    /**
+     * The household's name.
+     */
+    name: string;
+    /**
+     * How many accounts belong to it.
+     */
+    members: number | string;
+    /**
+     * How many recipes it holds.
+     */
+    recipes: number | string;
+    /**
+     * How many recipe photos it holds.
+     */
+    photos: number | string;
+    /**
+     * What the storage ledger counts for its files.
+     */
+    bytes: number | string;
+};
+
+/**
  * What one measure of a food weighs in the household's kitchen.
  */
 export type HouseholdFoodWeightChange = {
@@ -8923,6 +8981,142 @@ export type StepDownResponses = {
 };
 
 export type StepDownResponse = StepDownResponses[keyof StepDownResponses];
+
+export type ListHouseholdDeletionNoticesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/households/deletion-notices';
+};
+
+export type ListHouseholdDeletionNoticesErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+};
+
+export type ListHouseholdDeletionNoticesError = ListHouseholdDeletionNoticesErrors[keyof ListHouseholdDeletionNoticesErrors];
+
+export type ListHouseholdDeletionNoticesResponses = {
+    /**
+     * The notices.
+     */
+    200: Array<HouseholdDeletionNotice>;
+};
+
+export type ListHouseholdDeletionNoticesResponse = ListHouseholdDeletionNoticesResponses[keyof ListHouseholdDeletionNoticesResponses];
+
+export type DismissHouseholdDeletionNoticeData = {
+    body?: never;
+    path: {
+        /**
+         * The notice's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/households/deletion-notices/{id}';
+};
+
+export type DismissHouseholdDeletionNoticeErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+};
+
+export type DismissHouseholdDeletionNoticeError = DismissHouseholdDeletionNoticeErrors[keyof DismissHouseholdDeletionNoticeErrors];
+
+export type DismissHouseholdDeletionNoticeResponses = {
+    /**
+     * The notice is gone, or was not the account's to remove.
+     */
+    204: void;
+};
+
+export type DismissHouseholdDeletionNoticeResponse = DismissHouseholdDeletionNoticeResponses[keyof DismissHouseholdDeletionNoticeResponses];
+
+export type GetHouseholdDeletionPreviewData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/deletion';
+};
+
+export type GetHouseholdDeletionPreviewErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The signed-in account is a member but not an owner.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetHouseholdDeletionPreviewError = GetHouseholdDeletionPreviewErrors[keyof GetHouseholdDeletionPreviewErrors];
+
+export type GetHouseholdDeletionPreviewResponses = {
+    /**
+     * The household's name and what it holds.
+     */
+    200: HouseholdDeletionPreview;
+};
+
+export type GetHouseholdDeletionPreviewResponse = GetHouseholdDeletionPreviewResponses[keyof GetHouseholdDeletionPreviewResponses];
+
+export type DeleteOwnHouseholdData = {
+    /**
+     * The household's name, to confirm.
+     */
+    body: HouseholdDeletion;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/deletion';
+};
+
+export type DeleteOwnHouseholdErrors = {
+    /**
+     * The name is not the household's name.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The session's sign-in is older than 5 minutes or of unknown time (sign in again and repeat), or the signed-in account is a member but not an owner.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteOwnHouseholdError = DeleteOwnHouseholdErrors[keyof DeleteOwnHouseholdErrors];
+
+export type DeleteOwnHouseholdResponses = {
+    /**
+     * The household is being deleted.
+     */
+    202: unknown;
+};
 
 export type ListImportsData = {
     body?: never;

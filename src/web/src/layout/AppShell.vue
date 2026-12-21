@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
+import HouseholdDeletionNotices from '@/features/household/HouseholdDeletionNotices.vue'
 import SuspendedHousehold from '@/features/household/SuspendedHousehold.vue'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
@@ -91,6 +92,7 @@ const tabItems = computed(() =>
             : 'pr-[env(safe-area-inset-right)] pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)]'
       "
     >
+      <HouseholdDeletionNotices v-if="signedIn && !route.meta.public && !route.meta.fullscreen" />
       <SuspendedHousehold v-if="suspended" />
       <RouterView v-else />
     </main>

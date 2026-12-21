@@ -109,6 +109,18 @@ A background job then removes every file the household stored, followed by all o
 
 A failed job is retried, first within minutes and then over hours. If it gives up, `POST /api/admin/households/{id}/deletion` with the household's name starts it again; running it again is safe. An upload that was in progress when the household was suspended can leave one file behind, which the daily storage check reports as unrecorded.
 
+### Deleted by its owner
+
+An owner can delete the household in use without an admin. **Your account** shows an owner **Delete this household**; members who are not owners do not see it. The dialog states what goes, offers **Download everything** first, and asks for the household's name and a sign-in within the last 5 minutes. The household doesn't need to be suspended first.
+
+![An owner's Delete this household section](@site/screenshots/465-owner-deletes-household/account-section-desktop.webp)
+
+![The dialog before the owner types the name](@site/screenshots/465-owner-deletes-household/delete-dialog-desktop.webp)
+
+The same job then removes it, and Activity records **Deleted household** with the owner as the person who did it. Until it ends, the household is left out of its members' lists, so they move to another household, or get a new empty one, at once. Every other member sees a notice the next time they open the app until they dismiss it.
+
+![The notice a member sees](@site/screenshots/465-owner-deletes-household/notice-desktop.webp)
+
 ### What is kept
 
 - Members' accounts. A member whose only household was deleted gets a new empty household the next time the app lists their households, right after sign-in.

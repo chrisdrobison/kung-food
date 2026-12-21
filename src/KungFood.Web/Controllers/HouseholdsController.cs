@@ -1,4 +1,5 @@
 using FluentResults;
+using KungFood.Application.Admin;
 using KungFood.Application.Households;
 using KungFood.Application.Invitations;
 using KungFood.Contracts;
@@ -170,6 +171,106 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
         return stepped.IsSuccess ? Ok(stepped.Value.ToSummary(caller.AccountId)) : Refused(stepped);
     }
 
+    /// <summary>Lists the notices of households an owner deleted that the signed-in account belonged to and has not dismissed, newest first.</summary>
+    /// <response code="200">The notices.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    [HttpGet("deletion-notices", Name = "ListHouseholdDeletionNotices")]
+    [Authorize(Policy = SignedInPolicy.Name)]
+    [ProducesResponseType<IReadOnlyList<Contracts.HouseholdDeletionNotice>>(
+        StatusCodes.Status200OK
+    )]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    public async Task<
+        ActionResult<IReadOnlyList<Contracts.HouseholdDeletionNotice>>
+    > ListDeletionNotices(CancellationToken cancellationToken)
+    {
+        var listed = await bus.InvokeAsync<
+            Result<IReadOnlyList<Domain.Households.HouseholdDeletionNotice>>
+        >(new ListHouseholdDeletionNotices(User.AccountId()), cancellationToken);
+        return listed.IsSuccess
+            ? Ok(
+                (IReadOnlyList<Contracts.HouseholdDeletionNotice>)
+                    [.. listed.Value.Select(n => n.ToContract())]
+            )
+            : Refused(listed);
+    }
+
+    /// <summary>Removes one of the signed-in account's own deletion notices. Another account's notice, or none, is left as it is.</summary>
+    /// <param name="id">The notice's id.</param>
+    /// <response code="204">The notice is gone, or was not the account's to remove.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    [HttpDelete("deletion-notices/{id:guid}", Name = "DismissHouseholdDeletionNotice")]
+    [Authorize(Policy = SignedInPolicy.Name)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    public async Task<ActionResult> DismissDeletionNotice(
+        Guid id,
+        CancellationToken cancellationToken
+    )
+    {
+        var dismissed = await bus.InvokeAsync<Result>(
+            new DismissHouseholdDeletionNotice(User.AccountId(), id),
+            cancellationToken
+        );
+        return dismissed.IsSuccess ? NoContent() : Refused(dismissed);
+    }
+
+    /// <summary>Says what deleting the household would delete. Only an owner may ask.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <response code="200">The household's name and what it holds.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="403">The signed-in account is a member but not an owner.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    [HttpGet("{householdId:guid}/deletion", Name = "GetHouseholdDeletionPreview")]
+    [Authorize(Policy = HouseholdMemberPolicy.Name)]
+    [ProducesResponseType<Contracts.HouseholdDeletionPreview>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<Contracts.HouseholdDeletionPreview>> DeletionPreview(
+        Guid householdId,
+        CancellationToken cancellationToken
+    )
+    {
+        var read = await bus.InvokeAsync<Result<Domain.Households.HouseholdDeletionPreview>>(
+            new GetHouseholdDeletionPreview(HttpContext.Caller()),
+            cancellationToken
+        );
+        return read.IsSuccess ? Ok(read.Value.ToContract()) : Refused(read);
+    }
+
+    /// <summary>Deletes the household and everything in it: its recipes, photos, files, cookbooks, plans, lists and pantry. Only an owner may. Its members keep their accounts, are told on their next visit, and copies other households saved stay. It cannot be undone. The household is marked as being deleted and a background job does the work; asking again for one being deleted starts the job again. Needs a sign-in of the last 5 minutes.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="request">The household's name, to confirm.</param>
+    /// <response code="202">The household is being deleted.</response>
+    /// <response code="400">The name is not the household's name.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="403">The session's sign-in is older than 5 minutes or of unknown time (sign in again and repeat), or the signed-in account is a member but not an owner.</response>
+    /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
+    [HttpPost("{householdId:guid}/deletion", Name = "DeleteOwnHousehold")]
+    [Authorize(Policy = HouseholdMemberPolicy.Name)]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> DeleteOwn(
+        Guid householdId,
+        HouseholdDeletion request,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result>(
+            new DeleteOwnHousehold(
+                HttpContext.Caller(),
+                request.Name,
+                await HttpContext.SignedInAtAsync()
+            ),
+            cancellationToken
+        );
+        return result.IsSuccess ? Accepted() : Refused(result);
+    }
+
     private ActionResult Refused(ResultBase result) =>
         result.Errors[0] switch
         {
@@ -186,8 +287,16 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
             NotAnOwner => StatusCode(
                 Problems.OwnerOnly.Status,
                 Problems.OwnerOnly.Refusing(
-                    "Only an owner of the household may rename it or change who is an owner."
+                    "Only an owner of the household may rename it, change who is an owner or delete it."
                 )
+            ),
+            SignInAgain => StatusCode(
+                Problems.SignInAgain.Status,
+                Problems.SignInAgain.Refusing("Sign in again to continue.")
+            ),
+            HouseholdNameMismatch => StatusCode(
+                Problems.HouseholdNameMismatch.Status,
+                Problems.HouseholdNameMismatch.Refusing("That is not the household's name.")
             ),
             LastOwner => StatusCode(
                 Problems.LastOwner.Status,

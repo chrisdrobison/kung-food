@@ -1,8 +1,11 @@
 using FluentResults;
+using KungFood.Application.Admin;
 using KungFood.Application.Households;
 using KungFood.Application.Invitations;
+using KungFood.Domain.Admin;
 using KungFood.Domain.Households;
 using KungFood.Repositories;
+using Wolverine;
 using Wolverine.Attributes;
 
 namespace KungFood.Interactors.Households;
@@ -141,5 +144,79 @@ public static class HouseholdHandlers
             return Result.Fail<Household>(new LastOwner());
 
         return Result.Ok(household.SteppedDown(command.Caller.AccountId));
+    }
+
+    public static async Task<Result<HouseholdDeletionPreview>> Handle(
+        GetHouseholdDeletionPreview query,
+        IHouseholdRepository households,
+        IHouseholdDeletionRepository deletions,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            await households.FindAsync(query.Caller.HouseholdId, cancellationToken)
+            is not { } household
+        )
+            return Result.Fail<HouseholdDeletionPreview>(new NoSuchHousehold());
+        if (!household.IsOwnedBy(query.Caller.AccountId))
+            return Result.Fail<HouseholdDeletionPreview>(new NotAnOwner());
+
+        return await deletions.PreviewAsync(household.Id, cancellationToken) is { } preview
+            ? Result.Ok(preview)
+            : Result.Fail<HouseholdDeletionPreview>(new NoSuchHousehold());
+    }
+
+    public static async Task<(Result, OutgoingMessages)> Handle(
+        DeleteOwnHousehold command,
+        IHouseholdRepository households,
+        IAccountRepository accounts,
+        IHouseholdDeletionRepository deletions,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = time.GetUtcNow();
+        if (!RecentSignIn.Holds(command.SignedInAt, now))
+            return (Result.Fail(new SignInAgain()), []);
+        if (
+            await households.FindAsync(command.Caller.HouseholdId, cancellationToken)
+                is not { } household
+            || await accounts.FindAsync(command.Caller.AccountId, cancellationToken)
+                is not { } owner
+        )
+            return (Result.Fail(new NoSuchHousehold()), []);
+        if (!household.IsOwnedBy(owner.Id))
+            return (Result.Fail(new NotAnOwner()), []);
+        if (!string.Equals(household.Name, command.Name, StringComparison.Ordinal))
+            return (Result.Fail(new HouseholdNameMismatch()), []);
+
+        var deletedBy = string.IsNullOrWhiteSpace(owner.DisplayName)
+            ? owner.Email
+            : owner.DisplayName;
+        return await deletions.RequestAsync(
+            household.Id,
+            owner.Id,
+            deletedBy,
+            now,
+            cancellationToken
+        )
+            ? (Result.Ok(), [new DeleteHouseholdData(household.Id, owner.Id, owner.Email)])
+            : (Result.Fail(new NotAnOwner()), []);
+    }
+
+    public static async Task<Result<IReadOnlyList<HouseholdDeletionNotice>>> Handle(
+        ListHouseholdDeletionNotices query,
+        IHouseholdDeletionNotices notices,
+        CancellationToken cancellationToken
+    ) => Result.Ok(await notices.ListAsync(query.AccountId, cancellationToken));
+
+    public static async Task<Result> Handle(
+        DismissHouseholdDeletionNotice command,
+        IHouseholdDeletionNotices notices,
+        CancellationToken cancellationToken
+    )
+    {
+        await notices.DismissAsync(command.AccountId, command.NoticeId, cancellationToken);
+        return Result.Ok();
     }
 }

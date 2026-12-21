@@ -72,6 +72,8 @@ public static class PostgresServices
         builder.Services.AddScoped<IServerSettingsRepository, ServerSettingsRepository>();
         builder.Services.AddScoped<ISignUpInviteRepository, SignUpInviteRepository>();
         builder.Services.AddScoped<IHouseholdRepository, HouseholdRepository>();
+        builder.Services.AddScoped<IHouseholdDeletionRepository, HouseholdDeletionRepository>();
+        builder.Services.AddScoped<IHouseholdDeletionNotices, HouseholdDeletionNotices>();
         builder.Services.AddScoped<IEaterRepository, EaterRepository>();
         builder.Services.AddScoped<IInvitationRepository, InvitationRepository>();
         builder.Services.AddScoped<IRecipeRepository, RecipeRepository>();

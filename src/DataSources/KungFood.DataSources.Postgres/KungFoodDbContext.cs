@@ -55,6 +55,9 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<Member> HouseholdMembers => Set<Member>();
 
+    public DbSet<HouseholdDeletionNotice> HouseholdDeletionNotices =>
+        Set<HouseholdDeletionNotice>();
+
     public DbSet<Eater> Eaters => Set<Eater>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
@@ -254,6 +257,18 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             action.HasIndex(a => a.At);
             action.HasIndex(a => a.AdminAccountId);
             action.HasIndex(a => a.TargetId);
+        });
+
+        modelBuilder.Entity<HouseholdDeletionNotice>(notice =>
+        {
+            notice.ToTable("HouseholdDeletionNotices");
+            notice.HasKey(n => n.Id);
+            notice.HasIndex(n => n.AccountId);
+            notice
+                .HasOne<Account>()
+                .WithMany()
+                .HasForeignKey(n => n.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Passkey>(passkey =>

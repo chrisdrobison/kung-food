@@ -37,6 +37,8 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminActions>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminHouseholdRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAccountDeletionRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IHouseholdDeletionRepository>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IHouseholdDeletionNotices>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminOverviewRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IModelBudgetRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IModelCeilingRepository>();
