@@ -245,7 +245,6 @@ public class KeepingThePagesPhoto
 
     [Test]
     [Arguments(ImportFailure.BlockedAddress, ImportImageFailure.BlockedAddress)]
-    [Arguments(ImportFailure.NotAllowedByRobots, ImportImageFailure.NotAllowedByRobots)]
     [Arguments(ImportFailure.TooLarge, ImportImageFailure.TooLarge)]
     [Arguments(ImportFailure.TimedOut, ImportImageFailure.TimedOut)]
     [Arguments(ImportFailure.Unreachable, ImportImageFailure.Unreachable)]

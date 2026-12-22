@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
-using System.Text;
 using KungFood.Domain.Imports;
 using KungFood.Repositories;
 
@@ -9,12 +8,10 @@ namespace KungFood.DataSources.PageFetcher;
 
 /// <summary>
 /// Fetches a public page and nothing else. The address is checked on the IP the socket connects to, redirects are followed by
-/// hand and each hop is checked again, and size, time, content type and robots.txt are enforced here ([ADR 0020](../../../doc/decisions/0020-guarded-page-fetch.md)).
+/// hand and each hop is checked again, and size, time and content type are enforced here ([ADR 0020](../../../doc/decisions/0020-guarded-page-fetch.md)).
 /// </summary>
 internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
 {
-    private const int RobotsMaxBytes = 512 * 1024;
-
     private static readonly string[] HtmlTypes = ["text/html", "application/xhtml+xml"];
 
     private static readonly string[] OctetTypes =
@@ -36,7 +33,6 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
     private readonly PageFetcherOptions _options;
     private readonly bool _allowLoopback;
     private readonly HttpClient _http;
-    private readonly string _productToken;
     private readonly Wanted _pageKind;
 
     public GuardedPageFetcher(PageFetcherOptions options, LoopbackAccess loopback)
@@ -49,7 +45,6 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
             ImportFailure.NotAWebPage,
             options.MaxBytes
         );
-        _productToken = options.UserAgent.Split('/')[0];
         _http = new HttpClient(
             new SocketsHttpHandler
             {
@@ -134,7 +129,6 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
         for (var redirects = 0; ; redirects++)
         {
             CheckFetchable(current);
-            await CheckRobotsAsync(current, cancellationToken);
 
             using var response = await SendAsync(current, wanted.Accept, cancellationToken);
             if (IsRedirect(response.StatusCode))
@@ -153,66 +147,11 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
                 throw new PageFetchException(wanted.WrongType);
 
             return new Got(
-                await ReadBodyAsync(
-                    response,
-                    wanted.MaxBytes,
-                    ImportFailure.TooLarge,
-                    cancellationToken
-                ),
+                await ReadBodyAsync(response, wanted.MaxBytes, cancellationToken),
                 current,
                 mediaType,
                 response.Content.Headers.ContentType?.CharSet?.Trim('"')
             );
-        }
-    }
-
-    private async Task CheckRobotsAsync(Uri page, CancellationToken cancellationToken)
-    {
-        var robots = await ReadRobotsAsync(new Uri(page, "/robots.txt"), cancellationToken);
-        if (robots is not null && !robots.Allows(page.PathAndQuery))
-            throw new PageFetchException(ImportFailure.NotAllowedByRobots);
-    }
-
-    // A robots.txt that is missing, unreadable or slow allows the fetch; one that answers from a blocked address does not.
-    private async Task<RobotsRules?> ReadRobotsAsync(Uri url, CancellationToken cancellationToken)
-    {
-        using var shortDeadline = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken
-        );
-        shortDeadline.CancelAfter(_options.Timeout / 4);
-        try
-        {
-            var current = url;
-            for (var redirects = 0; ; redirects++)
-            {
-                CheckFetchable(current);
-                using var response = await SendAsync(
-                    current,
-                    _pageKind.Accept,
-                    shortDeadline.Token
-                );
-                if (IsRedirect(response.StatusCode))
-                {
-                    if (redirects >= _options.MaxRedirects)
-                        return null;
-                    current = RedirectTarget(current, response);
-                    continue;
-                }
-
-                if (!response.IsSuccessStatusCode)
-                    return null;
-
-                var body = await ReadBodyAsync(response, RobotsMaxBytes, null, shortDeadline.Token);
-                return RobotsRules.Parse(Encoding.UTF8.GetString(body), _productToken);
-            }
-        }
-        catch (PageFetchException refused) when (refused.Failure != ImportFailure.BlockedAddress)
-        {
-            return null;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
         }
     }
 
@@ -251,12 +190,11 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
     private static async Task<byte[]> ReadBodyAsync(
         HttpResponseMessage response,
         long limit,
-        ImportFailure? overLimit,
         CancellationToken cancellationToken
     )
     {
-        if (response.Content.Headers.ContentLength > limit && overLimit is { } declared)
-            throw new PageFetchException(declared);
+        if (response.Content.Headers.ContentLength > limit)
+            throw new PageFetchException(ImportFailure.TooLarge);
 
         try
         {
@@ -267,12 +205,7 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
             while ((read = await stream.ReadAsync(buffer, cancellationToken)) > 0)
             {
                 if (body.Length + read > limit)
-                {
-                    if (overLimit is { } exceeded)
-                        throw new PageFetchException(exceeded);
-                    body.Write(buffer, 0, (int)(limit - body.Length));
-                    break;
-                }
+                    throw new PageFetchException(ImportFailure.TooLarge);
 
                 body.Write(buffer, 0, read);
             }

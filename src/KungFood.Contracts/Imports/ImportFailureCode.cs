@@ -9,7 +9,7 @@ public enum ImportFailureCode
     /// <summary>The address, or one it redirects to, is private, loopback, link-local or otherwise not public, or not on the default port.</summary>
     BlockedAddress,
 
-    /// <summary>The site's robots.txt disallows the page for this fetcher.</summary>
+    /// <summary>Only on imports from before robots.txt was ignored; trying again fetches the page.</summary>
     NotAllowedByRobots,
 
     /// <summary>The page is larger than the size limit.</summary>

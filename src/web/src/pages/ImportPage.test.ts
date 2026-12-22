@@ -645,7 +645,7 @@ describe('an import of a web address that failed where the bookmark helps', () =
     detail({ state: 'Failed', draft: null, failure: { code, message: 'It failed.' }, ...over })
   const hint = (app: App) => app.root.querySelector('[data-import-bookmark-hint]')
 
-  it.each(['NotAllowedByRobots', 'BadStatus', 'Unreachable', 'TimedOut'] as const)('points to the bookmark after %s', async (code) => {
+  it.each(['BadStatus', 'Unreachable', 'TimedOut'] as const)('points to the bookmark after %s', async (code) => {
     const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(failedWith(code)) })
 
     expect(hint(app)!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Open the page yourself and use the bookmark.')

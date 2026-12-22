@@ -42,7 +42,7 @@ It has no built-in chatbot. AI appears in two ways:
 
 1. **Alexa and Google Home cannot be integrated the way they used to be.** Amazon removed its list API in July 2024 and Google ended third-party list providers in 2023. No app can be "the Alexa shopping list" any more. The realistic routes are MCP voice, a CalDAV feed (Siri and Apple Reminders), Home Assistant as a bridge, and possibly an Alexa custom skill. Detail in [06](06-shopping-pantry-collaboration.md).
 2. **ReciMe and Skylight have no real export.** ReciMe gives a PDF per recipe; Skylight gives nothing. Their migration path is PDF or screenshot import, or re-import from the original URL.
-3. **Instagram cannot be fetched server-side within its terms.** Import from social video starts as user-initiated capture: pasted caption, screenshots, share sheet.
+3. **Instagram cannot be fetched server-side within its terms.** Import from social video starts as user-initiated capture: pasted caption, screenshots, share sheet. A post a member imports by its address is fetched all the same ([ADR 0162](../decisions/0162-an-import-ignores-robots-txt.md)).
 4. **JSON-LD does not carry ingredient groups.** Sites publish a flat ingredient list. Groups have to be recovered from page HTML or by an LLM. This is one reason other apps lose your groupings.
 5. **Nobody has a good open-source practical-measure scaler.** We found none in any language. Building it well is a real differentiator, not a reinvention.
 6. **None of the big apps ships an official MCP server.** Small newcomers do (Meal Plan Vault, Ration). The field is open.

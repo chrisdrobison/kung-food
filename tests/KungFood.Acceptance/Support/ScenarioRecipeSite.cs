@@ -15,7 +15,7 @@ public sealed class ScenarioRecipeSite
     public async Task PublishAsync(
         string fixture,
         bool withPhoto = false,
-        bool refusingRobots = false
+        bool refusingTheImporter = false
     )
     {
         var html = await File.ReadAllTextAsync(
@@ -36,7 +36,7 @@ public sealed class ScenarioRecipeSite
                     ),
                 }
                 : null,
-            refusingRobots ? "User-agent: *\nDisallow: /\n" : null
+            refusingTheImporter
         );
     }
 

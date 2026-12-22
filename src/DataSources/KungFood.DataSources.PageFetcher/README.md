@@ -10,8 +10,8 @@ The page fetcher behind `IPageFetcher`: it fetches the web page of an import and
 
 1. `GuardedPageFetcher` implements `IPageFetcher`. It is `internal sealed`, registered by `AddKungFoodPageFetcher`, and it returns a typed `ImportFailure` for every page it cannot get; it throws only for the caller's own cancellation.
 2. The address is checked on the IP the socket connects to (`ConnectCallback` and `AddressPolicy`), never only on the URL. Redirects are followed by hand, at most five, and every hop is checked again. Only `http` and `https` on their default ports, with no user-info.
-3. One time limit covers robots.txt, redirects and body. The body is counted while it is read, after decompression. The content type must be HTML for a page. A page's picture goes through the same guards by `FetchImageAsync` (ADR 0034): the content type may be `image/*`, `application/octet-stream`, `binary/octet-stream` or missing (the picture is judged by its bytes later), the body is capped at `PageFetcher:ImageMaxBytes` (15 MiB) while it is read and the whole fetch at `PageFetcher:ImageTimeout` (20 s). A wrong type or an over-size body is a typed failure, never an exception.
-4. robots.txt is honoured for `KungFoodImporter` and `*` (`RobotsRules`). A missing or unreadable file allows the fetch.
+3. One time limit covers redirects and body. The body is counted while it is read, after decompression. The content type must be HTML for a page. A page's picture goes through the same guards by `FetchImageAsync` (ADR 0034): the content type may be `image/*`, `application/octet-stream`, `binary/octet-stream` or missing (the picture is judged by its bytes later), the body is capped at `PageFetcher:ImageMaxBytes` (15 MiB) while it is read and the whole fetch at `PageFetcher:ImageTimeout` (20 s). A wrong type or an over-size body is a typed failure, never an exception.
+4. robots.txt is not read: a member asks for each page ([ADR 0162](../../../doc/decisions/0162-an-import-ignores-robots-txt.md)).
 5. No cookies, credentials or proxy. The `User-Agent` carries a product name and no contact details.
 6. Loopback is refused unless a test fixture allows it through `LoopbackAccess`. It is not a setting and is never bound from configuration: this library's tests register it, and the systems the integration and acceptance tests start as processes get it from the environment variables `KUNGFOOD_TEST_ALLOW_LOOPBACK` and `KUNGFOOD_TEST_CLIENT_METADATA_ORIGIN`. They are read only in the Development environment; Production ignores them ([ADR 0148](../../../doc/decisions/0148-loopback-for-tests-is-not-a-setting.md)).
 
@@ -23,7 +23,7 @@ The `PageFetcher` section, bound to `PageFetcherOptions`: `MaxBytes` (5 MiB), `T
 
 ## Where things go
 
-`GuardedPageFetcher.cs` is the adapter, `AddressPolicy.cs` the address classification (a pure function), `RobotsRules.cs` the robots.txt reader, `PageFetcherOptions.cs` the settings, `PageFetcherServices.cs` the registration. `PageFetchException.cs` and `BlockedAddressException.cs` are internal and never leave the adapter.
+`GuardedPageFetcher.cs` is the adapter, `AddressPolicy.cs` the address classification (a pure function), `PageFetcherOptions.cs` the settings, `PageFetcherServices.cs` the registration. `PageFetchException.cs` and `BlockedAddressException.cs` are internal and never leave the adapter.
 
 ## Tests
 
