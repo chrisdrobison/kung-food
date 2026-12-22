@@ -6,7 +6,7 @@ using static KungFood.Integration.Tests.Calendar.CalendarScenes;
 
 namespace KungFood.Integration.Tests.Calendar;
 
-// Only the hash is stored (HouseholdsApart/CalendarFeedsKeptApart); the secret and window rules are in Specs/Rules/Calendar.
+/// <summary>Turning the calendar feed on and off.</summary>
 public class TurningTheCalendarFeedOnAndOff
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

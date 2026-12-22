@@ -6,7 +6,7 @@ public static class NutritionLabel
     private static readonly Rational Half = new(1, 2);
 
     /// <summary>The amount as the label shows it: <c>240</c>, <c>2.5</c>. Halves round up.</summary>
-    public static string Shown(Nutrient nutrient, Rational amount)
+    public static string FormatAmount(Nutrient nutrient, Rational amount)
     {
         if (Step(nutrient, amount) is not { } step)
             return "0";

@@ -4,7 +4,7 @@ using KungFood.Domain.Pantry;
 
 namespace KungFood.Domain.Planning;
 
-/// <summary>The words a proposal gives for a pick. They are made from the same facts the points are, and are the only place that wording is written.</summary>
+/// <summary>Words the reasons for a proposed pick.</summary>
 public static class WeekProposalReasons
 {
     public const int Max = 3;
@@ -19,7 +19,7 @@ public static class WeekProposalReasons
         (Verdict.Refused, "refused it"),
     ];
 
-    public static IReadOnlyList<string> For(
+    public static IReadOnlyList<string> BuildReasons(
         IReadOnlyList<ProposalVerdict> verdicts,
         DateOnly? lastCooked,
         DateOnly today,

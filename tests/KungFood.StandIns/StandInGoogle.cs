@@ -13,9 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.StandIns;
 
-// A minimal OpenID Connect provider: discovery, signing keys, authorize and token endpoints. A test plays the person
-// at its sign-in page by adding `as=<person id>` to the authorize URL; a browser gets a small form instead.
-// It checks PKCE and the client secret.
+/// <summary>A minimal OpenID Connect provider that checks PKCE and the client secret.</summary>
 public sealed class StandInGoogle : IAsyncDisposable
 {
     public const string ClientId = "kungfood-test-client";
@@ -51,7 +49,7 @@ public sealed class StandInGoogle : IAsyncDisposable
         return person;
     }
 
-    // The URL a browser goes to once this person has signed in at the provider.
+    /// <summary>Builds the authorize URL that signs this person in.</summary>
     public static Uri Approve(Uri authorizeUrl, GooglePerson person) =>
         new($"{authorizeUrl}&as={Uri.EscapeDataString(person.Id)}");
 
@@ -141,7 +139,7 @@ public sealed class StandInGoogle : IAsyncDisposable
         return Results.Redirect(back);
     }
 
-    // Either a person a test made (`as`), or one a browser typed into the form. The same email is the same Google account.
+    /// <summary>Picks the person named by `as` or typed into the form; one email is one account.</summary>
     private bool TryChoosePerson(HttpRequest request, out GooglePerson person)
     {
         var query = request.Query;

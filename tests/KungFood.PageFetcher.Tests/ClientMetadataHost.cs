@@ -5,8 +5,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace KungFood.PageFetcher.Tests;
 
-// Builds the client metadata source the way a host does. The document host is a local server: every allowed host is answered by it,
-// as only a test may arrange, by registering it directly.
+/// <summary>Builds the client metadata source as a host does, answering every allowed host from a local server.</summary>
 internal static class ClientMetadataHost
 {
     public const string ClientId = "https://claude.ai/oauth/client.json";

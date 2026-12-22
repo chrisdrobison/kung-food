@@ -14,7 +14,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -41,7 +41,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         Guid cookbookId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -93,7 +93,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         string nameKey,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -112,7 +112,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
     {
         try
         {
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                 {
@@ -187,7 +187,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
     {
         try
         {
-            return await db.InHouseholdAsync(
+            return await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -216,7 +216,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         Guid cookbookId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -233,7 +233,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         Guid? addedBy = null,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -278,7 +278,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -311,7 +311,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -372,7 +372,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
     {
         try
         {
-            return await db.InHouseholdTransactionAsync(
+            return await db.RunInHouseholdTransactionAsync(
                 householdId,
                 async () =>
                 {
@@ -423,7 +423,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
     {
         try
         {
-            return await db.InHouseholdTransactionAsync(
+            return await db.RunInHouseholdTransactionAsync(
                 householdId,
                 async () =>
                 {
@@ -506,7 +506,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
     {
         try
         {
-            return await db.InHouseholdTransactionAsync(
+            return await db.RunInHouseholdTransactionAsync(
                 householdId,
                 async () =>
                 {
@@ -522,7 +522,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                         .ExecuteUpdateAsync(
                             set =>
                                 set.SetProperty(x => x.Name, name)
-                                    .SetProperty(x => x.NameKey, TextKey.Of(name)),
+                                    .SetProperty(x => x.NameKey, TextKey.BuildTextKey(name)),
                             cancellationToken
                         );
                     if (renamed == 0)
@@ -547,7 +547,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -592,7 +592,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         (
@@ -613,7 +613,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                 .ThenBy(c => c.Id),
         ];
 
-    // Holds the cookbook row until the transaction ends, so two changes to one cookbook's places take turns.
+    /// <summary>Locks the cookbook row until the transaction ends; false when it is gone.</summary>
     private async Task<bool> LockAsync(
         Guid householdId,
         Guid cookbookId,
@@ -630,7 +630,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
         );
     }
 
-    // The sections by position and the places in the cookbook's whole order: those in no section, then each section's.
+    /// <summary>Reads sections by position and recipes in the cookbook's whole order.</summary>
     private async Task<(List<CookbookSection> Sections, List<CookbookRecipe> Rows)> ReadPlacesAsync(
         Guid householdId,
         Guid cookbookId,

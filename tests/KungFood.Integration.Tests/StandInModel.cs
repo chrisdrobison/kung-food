@@ -3,9 +3,7 @@ using KungFood.StandIns;
 
 namespace KungFood.Integration.Tests;
 
-// A model the API talks to over the chat completions wire shape, on a loopback port in this process. It never reaches a provider.
-// A test says what to answer for a schema when the user text holds some words; any other request gets the answer that says
-// "nothing found", so a test that does not script it sees the model fall through.
+/// <summary>A loopback chat-completions model that answers as scripted, else "nothing found".</summary>
 public sealed class StandInModel : IAsyncDisposable
 {
     private const string NothingForPage = """{"title":null,"ingredients":[],"steps":[]}""";

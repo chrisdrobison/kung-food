@@ -1,9 +1,8 @@
 import type { HouseholdSummary } from '@/api'
 
 /**
- * The household to work in. `seen` is the ids the device has met before, or null when it has met none.
- * A household not seen before wins (someone just joined it); otherwise the chosen one; otherwise the first.
- * A suspended household is passed over for one that is not, and used only when every household is suspended.
+ * Picks the household to work in: one not in `seen` (someone just joined it), else the chosen one, else the first. A suspended one only
+ * when all are.
  */
 export function chooseHousehold(list: HouseholdSummary[], chosen: string | null, seen: string[] | null): HouseholdSummary {
   const open = list.filter((h) => !h.suspended)

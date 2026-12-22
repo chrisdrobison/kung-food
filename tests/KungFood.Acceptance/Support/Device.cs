@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 
 namespace KungFood.Acceptance.Support;
 
-// A person's phone or laptop: one browser profile with its own passkey, trace and screenshot.
+/// <summary>A person's phone or laptop: a browser profile with its own passkey, trace and screenshot.</summary>
 public sealed class Device
 {
     public const float PatienceMs = 20_000;
@@ -42,12 +42,12 @@ public sealed class Device
 
     public Task<IPage> NewPageAsync() => _context.NewPageAsync();
 
-    // The tab the person is now working in.
+    /// <summary>Makes this the tab the person works in.</summary>
     public void Use(IPage page) => Page = page;
 
     public Task SetOfflineAsync(bool offline) => _context.SetOfflineAsync(offline);
 
-    // The page and the live connection still work: only the shopping list's requests cannot get through.
+    /// <summary>Blocks only the shopping list's requests.</summary>
     public Task CutOffShoppingListAsync() =>
         _context.RouteAsync(ShoppingListApi, route => route.AbortAsync());
 

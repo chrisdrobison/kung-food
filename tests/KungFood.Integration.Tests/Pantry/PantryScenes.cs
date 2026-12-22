@@ -6,7 +6,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Pantry;
 
-// What the pantry tests do over and over, each through the bus.
+/// <summary>Pantry steps the tests share, through the bus.</summary>
 internal static class PantryScenes
 {
     public static async Task<PantryView> Pantry(this UseCaseSystem app, Caller who) =>

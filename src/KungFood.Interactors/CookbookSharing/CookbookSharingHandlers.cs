@@ -247,7 +247,7 @@ public static class CookbookSharingHandlers
                 cookbook.Description,
                 owner.Name,
                 access.Role,
-                [.. listed.Select(SharedRecipe.Listed)],
+                [.. listed.Select(SharedRecipe.HideListingPrivateParts)],
                 cookbook.Sections
             )
         );
@@ -343,7 +343,7 @@ public static class CookbookSharingHandlers
 
         var householdId = command.Caller.HouseholdId;
         var now = clock.GetUtcNow();
-        var copy = RecipeCopy.Of(
+        var copy = RecipeCopy.CopyRecipe(
             original,
             Guid.CreateVersion7(),
             owner.Name,
@@ -594,7 +594,7 @@ public static class CookbookSharingHandlers
             eaters,
             cancellationToken
         );
-        return SharedRecipe.Of(
+        return SharedRecipe.HidePrivateParts(
             RecipeReading.Marked(recipe, await foods.GetAsync(cancellationToken), roster, []) with
             {
                 Photo = await photos.FindAsync(ownerHouseholdId, recipe.Id, cancellationToken),

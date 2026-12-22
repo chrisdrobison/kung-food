@@ -37,7 +37,7 @@ public static partial class RawSqlStatements
 
     private static bool IsBuildOutput(string part) => part is "bin" or "obj";
 
-    // Anything but a string literal is returned as "<not a literal>", which the guard refuses.
+    /// <summary>Reads the string literal at a position, or says that it is not a literal.</summary>
     private static string LiteralAfter(string source, int at)
     {
         while (at < source.Length && char.IsWhiteSpace(source[at]))

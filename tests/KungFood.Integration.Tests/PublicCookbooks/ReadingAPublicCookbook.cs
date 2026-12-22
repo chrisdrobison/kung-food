@@ -17,7 +17,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.PublicCookbooks;
 
-// Scenario numbers are those of issue 370. The reader is signed in nowhere: every message carries the token and nothing else.
+/// <summary>Reading a published cookbook signed in nowhere (issue 370).</summary>
 public class ReadingAPublicCookbook
 {
     private const string Origin = "https://kung.example";
@@ -183,7 +183,7 @@ public class ReadingAPublicCookbook
                     ),
                     Provenance: new RecipeProvenance(
                         null,
-                        ExtractedMethod.DocumentText,
+                        ExtractionSource.DocumentText,
                         null,
                         DateTimeOffset.UtcNow,
                         1,
@@ -242,7 +242,7 @@ public class ReadingAPublicCookbook
                     [new StepGroupDraft(null, [new StepDraft("Bake </script>.")])],
                     Provenance: new RecipeProvenance(
                         new Uri("https://example.com/pie"),
-                        ExtractedMethod.JsonLd,
+                        ExtractionSource.JsonLd,
                         null,
                         DateTimeOffset.UtcNow,
                         1

@@ -30,18 +30,18 @@ internal static class RecipeParts
         return facts;
     }
 
-    public static IReadOnlyList<SectionView> Ingredients(Recipe recipe) =>
+    public static IReadOnlyList<RecipeGroupView> Ingredients(Recipe recipe) =>
         [
             .. recipe
                 .IngredientGroups.Where(g => g.Lines.Count > 0)
-                .Select(g => new SectionView(g.Name, [.. g.Lines.Select(l => l.Text)])),
+                .Select(g => new RecipeGroupView(g.Name, [.. g.Lines.Select(l => l.Text)])),
         ];
 
-    public static IReadOnlyList<SectionView> Steps(Recipe recipe) =>
+    public static IReadOnlyList<RecipeGroupView> Steps(Recipe recipe) =>
         [
             .. recipe
                 .StepGroups.Where(g => g.Steps.Count > 0)
-                .Select(g => new SectionView(g.Name, [.. g.Steps.Select(s => s.Text)])),
+                .Select(g => new RecipeGroupView(g.Name, [.. g.Steps.Select(s => s.Text)])),
         ];
 
     /// <summary>The address the recipe came from, only when it is http or https.</summary>

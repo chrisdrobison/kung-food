@@ -9,7 +9,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Archives;
 
-// What the archive tests do over and over: bring an upload in through the bus and wait for the work to end.
+/// <summary>Archive restore steps the tests share, through the bus.</summary>
 internal static class BringingIn
 {
     public static Task<Result<ArchiveRestore>> Start(

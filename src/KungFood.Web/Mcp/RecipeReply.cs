@@ -116,7 +116,7 @@ internal static class RecipeReply
         provenance switch
         {
             null => null,
-            { Method: ExtractedMethod.AssistantSaved } assistant =>
+            { Method: ExtractionSource.AssistantSaved } assistant =>
                 $"saved by an assistant through the access token {assistant.AssistantTokenName}"
                     + (assistant.SourceUrl is { } from ? $", from {from.AbsoluteUri}" : ""),
             { SourceUrl: { } url } => url.AbsoluteUri,

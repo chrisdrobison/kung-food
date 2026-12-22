@@ -10,7 +10,10 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The sign-up invite endpoints and nothing behind them (EdgeOnlySite). The rules are tested on Postgres in KungFood.Integration.Tests/Admin.
+/// <summary>
+/// The sign-up invite endpoints and nothing behind them (EdgeOnlySite). The rules are tested on Postgres in
+/// KungFood.Integration.Tests/Admin.
+/// </summary>
 public class SignUpInvitesOverTheApi
 {
     private static readonly Guid Ana = Guid.NewGuid();

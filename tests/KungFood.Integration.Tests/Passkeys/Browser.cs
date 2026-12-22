@@ -4,8 +4,7 @@ using System.Text;
 
 namespace KungFood.Integration.Tests.Passkeys;
 
-// A browser tab as far as the API can tell: it keeps cookies and sends the request header our own page sends.
-// The session cookie is Secure, which a plain-http client would drop, so this jar keeps whatever it is given.
+/// <summary>A browser tab to the API: keeps all cookies and sends our request header.</summary>
 internal sealed class Browser : IDisposable
 {
     private readonly CookieJar _jar;

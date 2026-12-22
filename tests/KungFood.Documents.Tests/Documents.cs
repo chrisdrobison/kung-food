@@ -18,7 +18,7 @@ internal static class Documents
         .GetRequiredService<IDocumentPictures>();
 
     public static DocumentPicturesOutcome PicturesOf(byte[] content, ImportFileKind kind) =>
-        PictureReader.Of(content, kind);
+        PictureReader.ReadPictures(content, kind);
 
     private static readonly IPaprikaRecipes Paprika = Services()
         .GetRequiredService<IPaprikaRecipes>();

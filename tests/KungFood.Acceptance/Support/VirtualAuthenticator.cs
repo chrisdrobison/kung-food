@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace KungFood.Acceptance.Support;
 
-// A passkey on the device, played by Chromium's virtual authenticator over the DevTools protocol.
+/// <summary>Attaches Chromium's virtual passkey authenticator to a page.</summary>
 internal static class VirtualAuthenticator
 {
     public static async Task AttachAsync(IBrowserContext context, IPage page)

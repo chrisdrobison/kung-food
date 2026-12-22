@@ -22,7 +22,7 @@ public class SharedRecipes
     [Test]
     public async Task A_shared_recipe_keeps_its_content_and_loses_its_cook_log_and_tags()
     {
-        var shared = SharedRecipe.Of(Pancakes(null));
+        var shared = SharedRecipe.HidePrivateParts(Pancakes(null));
 
         await Assert.That(shared.Title).IsEqualTo("Pancakes");
         await Assert.That(shared.Notes).IsEquivalentTo(["Rest the batter."]);
@@ -37,7 +37,7 @@ public class SharedRecipes
     {
         var imported = new RecipeProvenance(
             Page,
-            ExtractedMethod.JsonLd,
+            ExtractionSource.JsonLd,
             Guid.NewGuid(),
             Now,
             4,
@@ -45,7 +45,7 @@ public class SharedRecipes
             FileName: "scan.pdf"
         );
 
-        var provenance = SharedRecipe.Of(Pancakes(imported)).Provenance!;
+        var provenance = SharedRecipe.HidePrivateParts(Pancakes(imported)).Provenance!;
 
         await Assert.That(provenance.SourceUrl).IsEqualTo(Page);
         await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.Url);
@@ -61,7 +61,7 @@ public class SharedRecipes
     {
         var saved = new RecipeProvenance(
             Page,
-            ExtractedMethod.AssistantSaved,
+            ExtractionSource.AssistantSaved,
             null,
             Now,
             0,
@@ -69,7 +69,7 @@ public class SharedRecipes
             AssistantTokenId: Guid.NewGuid()
         );
 
-        var provenance = SharedRecipe.Of(Pancakes(saved)).Provenance!;
+        var provenance = SharedRecipe.HidePrivateParts(Pancakes(saved)).Provenance!;
 
         await Assert.That(provenance.SourceUrl).IsEqualTo(Page);
         await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.Url);
@@ -80,9 +80,15 @@ public class SharedRecipes
     [Test]
     public async Task A_recipe_from_a_file_or_pasted_text_has_no_source_to_show()
     {
-        var pasted = new RecipeProvenance(null, ExtractedMethod.PastedText, Guid.NewGuid(), Now, 1);
+        var pasted = new RecipeProvenance(
+            null,
+            ExtractionSource.PastedText,
+            Guid.NewGuid(),
+            Now,
+            1
+        );
 
-        await Assert.That(SharedRecipe.Of(Pancakes(pasted)).Provenance).IsNull();
+        await Assert.That(SharedRecipe.HidePrivateParts(Pancakes(pasted)).Provenance).IsNull();
     }
 
     [Test]
@@ -97,7 +103,7 @@ public class SharedRecipes
             TotalMinutes: 20
         );
 
-        var shared = SharedRecipe.Listed(listing);
+        var shared = SharedRecipe.HideListingPrivateParts(listing);
 
         await Assert.That(shared.Title).IsEqualTo("Pancakes");
         await Assert.That(shared.TotalMinutes).IsEqualTo(20);

@@ -12,24 +12,24 @@ public class SolvingTheWeek
 {
     private static readonly Eater Sam = new(Guid.NewGuid(), "Sam", null, []);
 
-    private sealed record Dish(ProposalRecipe Recipe, params LineFood[] Lines);
+    private sealed record Dish(CandidateRecipe Recipe, params LineFood[] Lines);
 
     private static LineFood Food(string name, FoodCategory category) =>
         new(Guid.NewGuid(), new Food(name, name, [], category, FoodAisle.Produce));
 
     private static Dish Poultry(string title) =>
-        new(new ProposalRecipe(Guid.NewGuid(), title), Food("chicken", FoodCategory.Poultry));
+        new(new CandidateRecipe(Guid.NewGuid(), title), Food("chicken", FoodCategory.Poultry));
 
     private static Dish Fish(string title) =>
-        new(new ProposalRecipe(Guid.NewGuid(), title), Food("salmon", FoodCategory.Seafood));
+        new(new CandidateRecipe(Guid.NewGuid(), title), Food("salmon", FoodCategory.Seafood));
 
     private static Dish Greens(string title, params string[] foods) =>
         new(
-            new ProposalRecipe(Guid.NewGuid(), title),
+            new CandidateRecipe(Guid.NewGuid(), title),
             [.. foods.Select(f => Food(f, FoodCategory.Vegetable))]
         );
 
-    private static Dish Plain(string title) => new(new ProposalRecipe(Guid.NewGuid(), title));
+    private static Dish Plain(string title) => new(new CandidateRecipe(Guid.NewGuid(), title));
 
     private static IEnumerable<Dish> Decoys(int count) =>
         Enumerable.Range(0, count).Select(i => Greens($"Decoy {i}", $"decoy-food-{i}"));
@@ -111,7 +111,7 @@ public class SolvingTheWeek
         var dishes = Enumerable
             .Range(0, 60)
             .Select(i => new Dish(
-                new ProposalRecipe(new Guid(i + 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), $"Recipe {i:00}")
+                new CandidateRecipe(new Guid(i + 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), $"Recipe {i:00}")
             ))
             .ToList();
 
@@ -197,7 +197,7 @@ public class SolvingTheWeek
         var staples = new[] { "rice", "quinoa", "barley", "oats" };
         var pair = new[] { "Rice one", "Rice two" }
             .Select(t => new Dish(
-                new ProposalRecipe(Guid.NewGuid(), t),
+                new CandidateRecipe(Guid.NewGuid(), t),
                 [.. staples.Select(f => Food(f, FoodCategory.Grain))]
             ))
             .ToList();

@@ -2,10 +2,7 @@ using static KungFood.Kitchen.Tests.DisplayReading;
 
 namespace KungFood.Kitchen.Tests;
 
-/// <summary>
-/// Random cases rarely land exactly on a tolerance edge, so these sweep a fine grid and every edge of every
-/// measure a kitchen owns, up to 3 cups.
-/// </summary>
+/// <summary>Sweeps a fine grid and every tolerance edge of every kitchen measure up to 3 cups.</summary>
 public class UsVolumeSweepTests
 {
     private static readonly Rational[] Tolerances =

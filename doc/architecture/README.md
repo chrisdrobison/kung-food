@@ -110,7 +110,7 @@ A handler never calls `IModelGateway` ([ADR 0023](../decisions/0023-model-gatewa
 
 ## Live notices
 
-After a kept change a handler calls the port `IHouseholdNotices` with the entity and its new version ([ADR 0049](../decisions/0049-live-shopping-list.md)). The SignalR adapter sends only that notice to the household's group, and each device reads the data again through the API. The hub has no client-callable methods and carries the `HouseholdMember` policy. One instance, in-memory SignalR, no backplane.
+After a kept change a handler calls the port `ILiveNotices` with the entity and its new version ([ADR 0049](../decisions/0049-live-shopping-list.md)). The SignalR adapter sends only that notice to the household's group, and each device reads the data again through the API. The hub has no client-callable methods and carries the `HouseholdMember` policy. One instance, in-memory SignalR, no backplane.
 
 ## Web app
 

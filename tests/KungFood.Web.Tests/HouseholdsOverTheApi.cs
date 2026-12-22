@@ -7,8 +7,10 @@ using KungFood.Domain.Households;
 
 namespace KungFood.Web.Tests;
 
-// The household endpoints and nothing behind them (EdgeOnlySite).
-// What a household is and who may act in it is tested on Postgres in KungFood.Integration.Tests/Households.
+/// <summary>
+/// The household endpoints and nothing behind them (EdgeOnlySite). What a household is and who may act in it is tested on Postgres in
+/// KungFood.Integration.Tests/Households.
+/// </summary>
 public class HouseholdsOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

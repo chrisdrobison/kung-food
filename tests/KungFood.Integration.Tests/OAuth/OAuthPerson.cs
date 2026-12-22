@@ -6,7 +6,7 @@ using KungFood.Integration.Tests.Passkeys;
 
 namespace KungFood.Integration.Tests.OAuth;
 
-// A member signed in with a passkey, in a browser that does not follow redirects, so a test sees every Location the server gives.
+/// <summary>A passkey-signed-in member in a browser that does not follow redirects.</summary>
 internal sealed class OAuthPerson : IDisposable
 {
     private OAuthPerson(Browser browser, Guid household)

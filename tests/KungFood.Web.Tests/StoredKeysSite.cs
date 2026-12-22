@@ -7,8 +7,10 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The API host with data protection keeping its keys through the bus, as Program.cs wires it. The bus answers the list of keys
-// from what the test hands in (what an earlier site kept) and records what this site keeps.
+/// <summary>
+/// The API host with data protection keeping its keys through the bus, as Program.cs wires it. The bus answers the list of keys from what
+/// the test hands in (what an earlier site kept) and records what this site keeps.
+/// </summary>
 internal sealed class StoredKeysSite : IDisposable
 {
     private readonly BuiltSite _built;

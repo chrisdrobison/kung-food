@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace KungFood.DataSources.Postgres;
 
-// Lets `dotnet ef` build the context without the AppHost. Migration scaffolding never connects.
+/// <summary>Builds the context for <c>dotnet ef</c> without the AppHost.</summary>
 internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<KungFoodDbContext>
 {
     public KungFoodDbContext CreateDbContext(string[] args)

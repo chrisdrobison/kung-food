@@ -39,7 +39,7 @@ public static class GapFilling
         var filled = recipe
             ?? new ExtractedRecipe
             {
-                Method = ExtractedMethod.PageText,
+                Method = ExtractionSource.PageText,
                 SourceUrl = pageUrl?.AbsoluteUri,
             };
         var text = ReadableText.Normalise(readableText);
@@ -108,9 +108,9 @@ public static class GapFilling
         if (
             parts.Any
             && missing is { Title: true, Ingredients: true, Steps: true }
-            && filled.Method is not (ExtractedMethod.PastedText or ExtractedMethod.DocumentText)
+            && filled.Method is not (ExtractionSource.PastedText or ExtractionSource.DocumentText)
         )
-            filled = filled with { Method = ExtractedMethod.PageText };
+            filled = filled with { Method = ExtractionSource.PageText };
 
         return new GapFill(filled, parts);
     }

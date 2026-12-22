@@ -49,7 +49,7 @@ public class ReadingPagesShapedLikeRealSites
     {
         var recipe = SavedPages.Read("site-smittenkitchen-com");
 
-        await Assert.That(recipe!.Method).IsEqualTo(ExtractedMethod.Microdata);
+        await Assert.That(recipe!.Method).IsEqualTo(ExtractionSource.Microdata);
         await Assert.That(recipe.Title).IsEqualTo(LentilStew.Title);
         await Assert
             .That(recipe.Ingredients)

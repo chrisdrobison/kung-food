@@ -81,7 +81,7 @@ public sealed class ShoppingScreen(Device device)
         await Toasts.ShouldSayAsync(device, "in the pantry.");
     }
 
-    // A finger lands on whatever is at the point, so a tap here is by position, as a person's is.
+    /// <summary>Taps the row by screen position, as a finger does.</summary>
     public async Task TapAsync(string foodId, string part)
     {
         var item = ItemOf(foodId);
@@ -159,7 +159,7 @@ public sealed class ShoppingScreen(Device device)
         await Expect(Page.Locator("[data-shopping-item]").Filter(new() { HasText = text }))
             .ToBeVisibleAsync();
 
-    // A reload makes a new document, which loses this marker.
+    /// <summary>Marks the document so a later reload can be detected.</summary>
     public async Task MarkThePageAsync() =>
         await device.Page.EvaluateAsync("document.documentElement.keptOpen = true");
 

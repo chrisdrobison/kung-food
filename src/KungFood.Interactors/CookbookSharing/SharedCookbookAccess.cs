@@ -10,8 +10,7 @@ namespace KungFood.Interactors.CookbookSharing;
 
 internal static class SharedCookbookAccess
 {
-    // The share is found by the caller's household, then the cookbook, then the recipe in it, and the role only after,
-    // so a household that has no right to know is told nothing more than "not found".
+    /// <summary>Finds a shared cookbook and the caller's role; without a share it is not found.</summary>
     public static async Task<
         Result<(Guid OwnerHouseholdId, Cookbook Cookbook, CookbookShareRole Role)>
     > InCookbookAsync(

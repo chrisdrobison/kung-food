@@ -5,7 +5,7 @@ using Microsoft.Extensions.AI;
 
 namespace KungFood.Models.Tests;
 
-// The answer the pantry photo job asks for, and the photos it sends, through the gateway as the host builds it.
+/// <summary>The pantry photo job asked through the host-built gateway.</summary>
 public class AskingForPantryPhotos
 {
     private static readonly (string, string) Bedrock = ("Models:Provider", "Bedrock");

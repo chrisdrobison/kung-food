@@ -55,7 +55,7 @@ public class FindingDuplicatesInACookbook
                         ? null
                         : new RecipeProvenance(
                             new Uri(source),
-                            ExtractedMethod.JsonLd,
+                            ExtractionSource.JsonLd,
                             null,
                             Noon,
                             1

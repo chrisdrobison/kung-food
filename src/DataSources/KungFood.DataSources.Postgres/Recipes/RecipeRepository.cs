@@ -7,7 +7,7 @@ namespace KungFood.DataSources.Postgres.Recipes;
 internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue foods)
     : IRecipeRepository
 {
-    // Every key given must be in the recipe's keys: array containment, which the GIN index on TagKeys serves.
+    /// <summary>Lists recipes that carry every given tag key.</summary>
     public async Task<IReadOnlyList<RecipeListing>> ListAsync(
         Guid householdId,
         IReadOnlyList<string>? tagKeys = null,
@@ -19,7 +19,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         return
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -59,7 +59,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -83,12 +83,12 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                 .ThenBy(t => t.Label, StringComparer.Ordinal),
         ];
 
-    // A recipe is found by a full-text match (English stems, accents ignored) or by a word that nearly spells a word of its
-    // title or ingredient lines (trigram word similarity of at least WordSimilarity), except that a query with a quote or a
-    // minus term is exact and skips the similarity. Best first: full-text rank, then the better of title similarity and
-    // 0.8 times title-and-ingredients similarity, then newest.
     private const string WordSimilarity = "0.6";
 
+    /// <summary>
+    /// Finds recipes by full text, or by a word that nearly spells one in the title or lines; a quote or a minus term makes it exact.
+    /// Best first: full-text rank, then similarity with the title above the lines, then newest.
+    /// </summary>
     public async Task<IReadOnlyList<RecipeListing>> SearchAsync(
         Guid householdId,
         string text,
@@ -99,7 +99,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
     ) =>
         [
             .. (
-                await db.InHouseholdTransactionAsync(
+                await db.RunInHouseholdTransactionAsync(
                     householdId,
                     async () =>
                     {
@@ -275,7 +275,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         recipes
@@ -307,7 +307,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -339,7 +339,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         return
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -365,7 +365,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         Guid recipeId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -384,7 +384,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
     )
     {
         var recipe = (
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -426,7 +426,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         return
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -454,7 +454,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         if (recipeIds.Count == 0)
             return new Dictionary<Guid, Domain.Recipes.LinkedRecipe>();
         var asked = recipeIds.ToArray();
-        return await db.InHouseholdAsync<IReadOnlyDictionary<Guid, Domain.Recipes.LinkedRecipe>>(
+        return await db.RunInHouseholdAsync<IReadOnlyDictionary<Guid, Domain.Recipes.LinkedRecipe>>(
             householdId,
             async () =>
                 (
@@ -484,7 +484,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync<IReadOnlyList<Domain.Recipes.SubRecipeLink>>(
+        await db.RunInHouseholdAsync<IReadOnlyList<Domain.Recipes.SubRecipeLink>>(
             householdId,
             async () =>
                 await (
@@ -511,7 +511,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
     )
     {
         var matched = recipe.MatchedLines(await foods.GetAsync(cancellationToken));
-        await db.InHouseholdTransactionAsync(
+        await db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -542,7 +542,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
     )
     {
         var matched = recipe.MatchedLines(await foods.GetAsync(cancellationToken));
-        return await db.InHouseholdTransactionAsync(
+        return await db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -590,7 +590,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         Guid recipeId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -604,7 +604,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         Guid recipeId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync<IReadOnlyList<RecipeSave>>(
+        await db.RunInHouseholdAsync<IReadOnlyList<RecipeSave>>(
             householdId,
             async () =>
                 await db
@@ -623,7 +623,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         CancellationToken cancellationToken = default
     ) =>
         (
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -639,7 +639,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
             )
         )?.ToRecipe();
 
-    // The application builds the plain text; the database folds it and builds the weighted vector in the same statement.
+    /// <summary>Writes the recipe's search document and its weighted vector.</summary>
     private async Task KeepSearchableAsync(
         Guid householdId,
         Domain.Recipes.Recipe recipe,

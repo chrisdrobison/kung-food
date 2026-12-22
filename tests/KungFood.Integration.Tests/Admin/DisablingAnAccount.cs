@@ -14,7 +14,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// Each test empties InstanceAdmins first, as GrantingAndRevokingAdmin does, because disabling and revoking count every enabled admin on the server.
+/// <summary>Disabling and enabling an account.</summary>
 [NotInParallel("instance-admins")]
 public class DisablingAnAccount
 {
@@ -107,7 +107,7 @@ public class DisablingAnAccount
 
         var result = await App.Send<Result>(new DisableAccount(ana, ana));
 
-        await Assert.That(result.HasError<DisableOwnAccount>()).IsTrue();
+        await Assert.That(result.HasError<CannotDisableOwnAccount>()).IsTrue();
         await Assert.That((await App.Send<Result>(new CheckSignIn(ana))).IsSuccess).IsTrue();
         await Assert.That(await ActionsAsync(ana)).IsEmpty();
     }

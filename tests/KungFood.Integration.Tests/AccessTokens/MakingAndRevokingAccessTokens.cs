@@ -7,7 +7,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.AccessTokens;
 
-// The secret's form and hash and the name's rule are in Specs/Rules/AccessTokens; only the hash is stored (HouseholdsApart/AccessTokensKeptApart).
+/// <summary>Making, listing, resolving and revoking access tokens.</summary>
 public class MakingAndRevokingAccessTokens
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

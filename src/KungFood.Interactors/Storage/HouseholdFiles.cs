@@ -4,10 +4,7 @@ using KungFood.Repositories;
 
 namespace KungFood.Interactors.Storage;
 
-/// <summary>
-/// The only way an interactor reaches the blob store: every blob a household stores is also recorded in its storage ledger with its size,
-/// and removed from it with the blob. A handler takes it as a parameter, as it takes a repository.
-/// </summary>
+/// <summary>Stores, reads and removes a household's blobs, recording each in its storage ledger.</summary>
 public sealed class HouseholdFiles(
     IBlobStore blobs,
     IStoredBlobRepository ledger,

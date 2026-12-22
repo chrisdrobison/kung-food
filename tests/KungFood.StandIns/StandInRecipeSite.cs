@@ -9,9 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.StandIns;
 
-// A web site on a loopback port that serves the pages a test gives it, as UTF-8 HTML, and the images it is given under /images.
-// An image address on example.com/images in a page is rewritten to this site's own, so no page sends the API to the internet; the image is a 404 unless a test serves it.
-// The API fetches it only when the system was started with KUNGFOOD_TEST_ALLOW_LOOPBACK, which only test fixtures set.
+/// <summary>A loopback recipe site serving a test's pages and images, rewriting example.com image links to itself.</summary>
 public sealed class StandInRecipeSite : IAsyncDisposable
 {
     private readonly WebApplication _app;

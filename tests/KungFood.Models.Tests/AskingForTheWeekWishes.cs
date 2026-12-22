@@ -4,7 +4,7 @@ using Microsoft.Extensions.AI;
 
 namespace KungFood.Models.Tests;
 
-// The answer the wishes job asks for, through the gateway as the host builds it.
+/// <summary>The wishes job asked through the host-built gateway.</summary>
 public class AskingForTheWeekWishes
 {
     private static readonly (string, string) Bedrock = ("Models:Provider", "Bedrock");

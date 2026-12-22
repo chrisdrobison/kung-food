@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.DataProtection.XmlEncryption;
 
 namespace KungFood.Web.DataProtection;
 
-/// <summary>Opens what <see cref="SealedXmlEncryptor"/> sealed. Data protection makes it, so it finds the key in the services it is given. A key that does not open is skipped and a new one made.</summary>
+/// <summary>Opens what <see cref="SealedXmlEncryptor"/> sealed. A key that does not open is skipped and a new one made.</summary>
 internal sealed class SealedXmlDecryptor(IServiceProvider services) : IXmlDecryptor
 {
     public XElement Decrypt(XElement encryptedElement)

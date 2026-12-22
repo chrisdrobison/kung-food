@@ -4,7 +4,7 @@ namespace KungFood.DataSources.Documents;
 
 internal static class PlainText
 {
-    // Postgres cannot keep a NUL in jsonb text, and no other control character belongs in a recipe.
+    /// <summary>Removes control characters; Postgres cannot keep a NUL in jsonb text.</summary>
     public static string Clean(string text)
     {
         var clean = new StringBuilder(text.Length);

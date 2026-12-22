@@ -205,7 +205,7 @@ public class ImportingSeveralRecipes
                 .That(Encoding.UTF8.GetString(own!.Content))
                 .IsEqualTo(Recipe(Dish(child.PartIndex!.Value, tag)));
             await Assert.That(settled.Draft!.Title).IsEqualTo(Dish(child.PartIndex.Value, tag));
-            await Assert.That(settled.Draft.Method).IsEqualTo(ExtractedMethod.DocumentText);
+            await Assert.That(settled.Draft.Method).IsEqualTo(ExtractionSource.DocumentText);
         }
         await Assert.That(App.Models.Asked(ModelAsk.Mentioning(tag))).IsEmpty();
         await Assert

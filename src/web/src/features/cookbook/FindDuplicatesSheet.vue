@@ -81,7 +81,7 @@ const without = (id: string) =>
     .map((group) => ({ ...group, recipeIds: group.recipeIds.filter((other) => other !== id) }))
     .filter((group) => group.recipeIds.length > 1)
 
-// Recipes can be alike only through the removed one, so the server compares again.
+/** Compares again after a removal, since recipes can be alike only through the removed one. */
 async function foundAfter(id: string): Promise<DuplicatesFound> {
   try {
     return await props.find()

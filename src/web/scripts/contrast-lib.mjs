@@ -19,7 +19,7 @@ const toLinear = (v) => {
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
 }
 
-// Returns linear-light sRGB [r, g, b], or throws for anything it cannot read.
+/** Parses a colour to linear-light sRGB [r, g, b]; throws for what it cannot read. */
 export function parseColor(value) {
   const text = value.trim()
   let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text)

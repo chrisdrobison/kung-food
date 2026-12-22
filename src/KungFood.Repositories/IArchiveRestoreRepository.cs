@@ -5,7 +5,6 @@ namespace KungFood.Repositories;
 /// <summary>Where archives being brought in are kept. One of another household reads as absent.</summary>
 public interface IArchiveRestoreRepository
 {
-    /// <summary>Keeps a new restore in the household.</summary>
     Task AddAsync(
         Guid householdId,
         ArchiveRestore restore,

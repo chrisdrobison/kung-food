@@ -39,7 +39,7 @@ const gone = () => refusal(404, 'urn:kungfood:problem:no-such-shopping-item')
 
 const setOnline = (online: boolean) => vi.stubGlobal('navigator', { ...navigator, onLine: online })
 
-// A fresh copy of the modules is the app opened again: what the device kept is the only thing that carries over.
+/** Opens the app afresh: new modules, keeping only what the device kept. */
 async function open() {
   vi.resetModules()
   setActivePinia(createPinia())

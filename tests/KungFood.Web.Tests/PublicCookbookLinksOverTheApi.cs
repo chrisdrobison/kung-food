@@ -8,8 +8,10 @@ using KungFood.Domain.PublicCookbooks;
 
 namespace KungFood.Web.Tests;
 
-// The owner's endpoints for a cookbook's public page and nothing behind them: each answer is stubbed at the bus (EdgeOnlySite).
-// What the link does is tested on Postgres, in KungFood.Integration.Tests/PublicCookbooks.
+/// <summary>
+/// The owner's endpoints for a cookbook's public page and nothing behind them: each answer is stubbed at the bus (EdgeOnlySite). What the
+/// link does is tested on Postgres, in KungFood.Integration.Tests/PublicCookbooks.
+/// </summary>
 public class PublicCookbookLinksOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

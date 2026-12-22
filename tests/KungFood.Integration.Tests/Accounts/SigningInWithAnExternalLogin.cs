@@ -8,7 +8,7 @@ using static KungFood.Integration.Tests.Accounts.AccountScenes;
 
 namespace KungFood.Integration.Tests.Accounts;
 
-// The handlers behind the Google callback, with no provider: the callback itself is tested in Google/SigningInWithGoogle.
+/// <summary>The handlers behind the Google callback, without a provider.</summary>
 public class SigningInWithAnExternalLogin
 {
     private const string Google = "google";

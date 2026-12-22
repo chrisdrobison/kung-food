@@ -14,8 +14,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// Each test empties InstanceAdmins first and calls the account handler with the rule it wants; the shared host's own rule lets nobody
-// become an admin, so no other test takes the empty table in between.
+/// <summary>Who becomes an instance admin on registering or by command.</summary>
 [NotInParallel("instance-admins")]
 public class BecomingAnInstanceAdmin
 {

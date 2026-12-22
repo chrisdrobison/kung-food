@@ -24,7 +24,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// Scenario numbers are those of issue 458. The database is shared, so each test makes its own households.
+/// <summary>Suspending and resuming a household; scenario numbers are issue 458.</summary>
 public class SuspendingAHousehold
 {
     private static readonly DateTimeOffset Noon = new(2026, 12, 19, 12, 0, 0, TimeSpan.Zero);
@@ -264,7 +264,7 @@ public class SuspendingAHousehold
     private Task<Result<Caller>> Resolve(Guid account, Guid household) =>
         App.Send<Result<Caller>>(new ResolveCaller(account, household));
 
-    // What the access token handler does for every MCP and API call: find the owner, then resolve the caller.
+    /// <summary>Resolves an access token to its caller, as every MCP and API call does.</summary>
     private async Task<Result<Caller>> ResolveTokenAsync(string secret)
     {
         var owner = await App.Send<Result<AccessTokenOwner>>(new ResolveAccessToken(secret));

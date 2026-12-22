@@ -103,7 +103,7 @@ async function say(message: string) {
 const rowMenus = (locationId: string) =>
   [...(page.value?.querySelectorAll<HTMLElement>(`[data-pantry-location][data-location-id="${locationId}"] [data-pantry-stock] [data-pantry-menu]`) ?? [])]
 
-// When a row goes, focus moves to the menu of the next row, else the one before it, else the field to add a food.
+/** Removes a row and focuses the next row's menu, else the previous, else the add field. */
 async function leaving(locationId: string, stockId: string, action: () => Promise<boolean>, message: string) {
   const at = locations.value.find((location) => location.id === locationId)?.stock.findIndex((stock) => stock.id === stockId) ?? 0
   if (!(await run(action))) return

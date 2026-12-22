@@ -78,7 +78,7 @@ public sealed class ConnectClaudeScreen(Device device)
         await Expect(device.Page.Locator("[data-recipe-source-assistant]"))
             .ToContainTextAsync($"Saved by an assistant (token: {tokenName})");
 
-    // The recipe is found by the assistant's own search, and the day is a Wednesday of the week after the browser's current one.
+    /// <summary>Plans the recipe, found by assistant search, on Wednesday of next week.</summary>
     public async Task AddToNextWeeksPlanWithTheTokenAsync(string title)
     {
         var search = await CallAsync("search_recipes", new { query = title });
@@ -103,7 +103,7 @@ public sealed class ConnectClaudeScreen(Device device)
         );
     }
 
-    // The recipe and the eater are found as the assistant would, with search_recipes and get_week_plan; the day is the browser's own today.
+    /// <summary>Logs a cook for today, finding recipe and eater with assistant tools.</summary>
     public async Task LogCookWithTheTokenAsync(string title, string eaterName, string verdict)
     {
         var search = await CallAsync("search_recipes", new { query = title });

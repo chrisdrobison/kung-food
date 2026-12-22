@@ -46,7 +46,7 @@ public static class LoggingExtensions
         return builder;
     }
 
-    // One line when a request ends, in place of ASP.NET Core's several.
+    /// <summary>Logs one line when each request ends.</summary>
     public static WebApplication UseRequestLogging(this WebApplication app)
     {
         app.UseSerilogRequestLogging(options =>

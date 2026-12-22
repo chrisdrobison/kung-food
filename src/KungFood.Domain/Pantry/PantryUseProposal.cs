@@ -5,9 +5,8 @@ using KungFood.Kitchen;
 namespace KungFood.Domain.Pantry;
 
 /// <summary>
-/// What the pantry might hold after a recipe is cooked: a row for each catalogue food of the recipe's lines that is have or low
-/// somewhere, once, with the stock it would be taken from. Rows with a proposed change come first, then the others, each in recipe
-/// order. Read only; the member decides ([ADR 0104](../../../doc/decisions/0104-what-is-left-after-cooking.md)).
+/// What the pantry might hold after a recipe is cooked, for the member to decide: a row for each food in stock, those with a proposed
+/// change first (ADR 0104).
 /// </summary>
 public sealed record PantryUseProposal(IReadOnlyList<PantryUseRow> Rows)
 {
@@ -85,7 +84,7 @@ public sealed record PantryUseProposal(IReadOnlyList<PantryUseRow> Rows)
                 false
             );
 
-        var use = PantryUse.Of(
+        var use = PantryUse.Calculate(
             held,
             lines,
             [.. food.Portions.Select(p => p.ToWeightPortion())],

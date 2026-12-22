@@ -46,8 +46,8 @@ internal sealed class PasswordResetRepository(KungFoodDbContext db) : IPasswordR
             cancellationToken
         );
 
-    // The conditional update locks the row, so a second use of the token waits, then matches nothing.
-    public Task<bool> UseAsync(
+    /// <summary>Uses a reset token once to set the password.</summary>
+    public Task<bool> ResetPasswordAsync(
         byte[] tokenHash,
         string passwordHash,
         DateTimeOffset now,

@@ -8,7 +8,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Cookbooks;
 
-// What the cookbook tests do over and over, each through the bus.
+/// <summary>Cookbook steps the tests share, through the bus.</summary>
 internal static class CookbookScenes
 {
     public static async Task<Recipe> MakeRecipe(
@@ -59,7 +59,7 @@ internal static class CookbookScenes
             await app.Send<Result<CookbookSection>>(new AddCookbookSection(who, cookbook.Id, name))
         ).Value;
 
-    // The cookbook as it is stored now, as the use cases read it.
+    /// <summary>Reads the cookbook as stored now.</summary>
     public static async Task<Cookbook> Stored(
         this UseCaseSystem app,
         Caller who,
@@ -92,7 +92,7 @@ internal static class CookbookScenes
     public static string Names(this IEnumerable<CookbookSection> sections) =>
         string.Join(", ", sections.Select(s => s.Name));
 
-    // Every place in the cookbook, in order, and when it last changed; a record's own equality compares lists by reference.
+    /// <summary>Describes every place in order and the change time, for comparing as text.</summary>
     public static string Layout(this Cookbook cookbook) =>
         string.Join(
             " | ",

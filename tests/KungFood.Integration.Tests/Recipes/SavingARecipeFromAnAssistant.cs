@@ -83,7 +83,7 @@ public class SavingARecipeFromAnAssistant
         var provenance = (await AssistantRecipes.Read(App, sam, saved.Recipe.Recipe.Id))
             .Value
             .Provenance!;
-        await Assert.That(provenance.Method).IsEqualTo(ExtractedMethod.AssistantSaved);
+        await Assert.That(provenance.Method).IsEqualTo(ExtractionSource.AssistantSaved);
         await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.Assistant);
         await Assert.That(provenance.AssistantTokenName).IsEqualTo("Claude Code on my laptop");
         await Assert.That(provenance.AssistantTokenId).IsEqualTo(AssistantRecipes.Laptop.TokenId);

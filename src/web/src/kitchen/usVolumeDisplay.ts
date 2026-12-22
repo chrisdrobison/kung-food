@@ -54,7 +54,7 @@ function compareCandidates(teaspoons: Ratio) {
     compare(leadSize(b), leadSize(a))
 }
 
-// Quarter and third cups, from a quarter cup up, on either side of the given teaspoons.
+/** The quarter and third cups, from a quarter cup up, either side of the teaspoons. */
 function cupsNear(teaspoons: Ratio): Ratio[] {
   const seen = new Set<string>()
   const cups: Ratio[] = []

@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 
 namespace KungFood.Acceptance.Support;
 
-// Puts a recipe in the signed-in person's household through the API, as the person's own session.
+/// <summary>Adds recipes to the signed-in person's household through the API.</summary>
 public sealed class RecipeSeeder(Device device)
 {
     private static readonly Dictionary<string, string> Headers = new() { ["X-KF-Request"] = "1" };
@@ -54,7 +54,7 @@ public sealed class RecipeSeeder(Device device)
             "Mix."
         );
 
-    // One ingredient and a long method, for a page that has to be scrolled to read it all.
+    /// <summary>Adds a one-ingredient recipe long enough to need scrolling.</summary>
     public Task AddWithStepsAsync(string title, string ingredient, int steps) =>
         PostAsync(
             title,
@@ -86,7 +86,7 @@ public sealed class RecipeSeeder(Device device)
             ]
         );
 
-    // Four steps; the third names the olive oil of the one ingredient line, which is 2 tbsp.
+    /// <summary>Adds a four-step recipe whose third step names its 2 tbsp of olive oil.</summary>
     public Task AddCookableAsync(string title) =>
         PostAsync(
             title,
@@ -136,7 +136,7 @@ public sealed class RecipeSeeder(Device device)
             ]
         );
 
-    // Flour in cups, butter in grams and a line no food matches, for a recipe that makes the given servings.
+    /// <summary>Adds a recipe with flour in cups, butter in grams and an unmatched line.</summary>
     public Task AddWeighableAsync(
         string title,
         int servings,
@@ -184,7 +184,7 @@ public sealed class RecipeSeeder(Device device)
             }
         );
 
-    // One line with an exact amount of a catalogue food, for a recipe the shopping list can add up.
+    /// <summary>Adds a recipe with one exact amount of a catalogue food.</summary>
     public Task AddMeasuredAsync(string title, int amount, string unit, string food, string text) =>
         PostAsync(
             title,
@@ -207,7 +207,7 @@ public sealed class RecipeSeeder(Device device)
             "Mix."
         );
 
-    // Four steps; the third says to simmer for 30 minutes.
+    /// <summary>Adds a four-step recipe whose third step simmers for 30 minutes.</summary>
     public Task AddSimmeringAsync(string title) =>
         PostAsync(
             title,

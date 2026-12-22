@@ -34,7 +34,7 @@ onHouseholdChanged(forgetHeld)
 export function usePantry() {
   const live = useLiveStore()
 
-  // A read that answers after a newer one must not put the older pantry back.
+  /** Takes a pantry answer, ignoring one older than what is held. */
   function adopt(next: PantryDetail, replace = false) {
     if (replace || !pantry.value || versionOf(next) >= versionOf(pantry.value)) pantry.value = next
     status.value = 'ready'
@@ -105,7 +105,7 @@ export function usePantry() {
     }
   }
 
-  // A notice for a version we already hold, our own change's echo included, is not worth a read.
+  /** Reads again only for a notice newer than the version held. */
   function settle() {
     if (changing === 0 && !reading && behind()) void refresh()
   }

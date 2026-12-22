@@ -126,7 +126,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
 
         try
         {
-            return await db.InHouseholdAsync(
+            return await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db.InTransactionAsync(
@@ -268,7 +268,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                 )
         )?.ToDomain();
 
-    public async Task<IReadOnlyList<Domain.Accounts.Passkey>> PasskeysAsync(
+    public async Task<IReadOnlyList<Domain.Accounts.Passkey>> ListPasskeysAsync(
         Guid accountId,
         CancellationToken cancellationToken = default
     ) =>
@@ -342,7 +342,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                 )
         )?.ToDomain();
 
-    public async Task<IReadOnlyList<Domain.Accounts.ExternalLogin>> ExternalLoginsAsync(
+    public async Task<IReadOnlyList<Domain.Accounts.ExternalLogin>> ListExternalLoginsAsync(
         Guid accountId,
         CancellationToken cancellationToken = default
     ) =>
@@ -395,7 +395,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             cancellationToken
         );
 
-    public async Task<Domain.Accounts.StoredPassword?> PasswordAsync(
+    public async Task<Domain.Accounts.StoredPassword?> FindPasswordAsync(
         Guid accountId,
         CancellationToken cancellationToken = default
     ) =>
@@ -408,7 +408,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
     public async Task<(
         Guid AccountId,
         Domain.Accounts.StoredPassword Password
-    )?> PasswordByEmailAsync(string email, CancellationToken cancellationToken = default)
+    )?> FindPasswordByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         var row = await db
             .AccountPasswords.AsNoTracking()
@@ -433,7 +433,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         return true;
     }
 
-    // The increment is one statement, and its row lock is held until the transaction ends, so attempts at the same moment are all counted.
+    /// <summary>Counts a wrong password and locks the account at the limit, safely under concurrency.</summary>
     public Task<DateTimeOffset?> RecordWrongPasswordAsync(
         Guid accountId,
         DateTimeOffset now,
@@ -498,8 +498,9 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             cancellationToken
         );
 
-    // Every removal for an account takes this lock first, so the count and the delete are one step: two removals,
-    // or a passkey beside a login or a password, cannot each see the other's way in and both go.
+    /// <summary>
+    /// Removes a sign-in method under the account's lock, so two removals at once cannot both go. Never removes the last one.
+    /// </summary>
     private Task<Domain.Accounts.SignInMethodRemoval> RemoveSignInMethodAsync<T>(
         Guid accountId,
         IQueryable<T> target,

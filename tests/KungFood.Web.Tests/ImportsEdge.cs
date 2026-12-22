@@ -5,7 +5,7 @@ using KungFood.Domain.Imports;
 
 namespace KungFood.Web.Tests;
 
-// What the import tests over the API share: a household with one member, and imports to stub as the bus's answers.
+/// <summary>What the import tests over the API share: a household with one member, and imports to stub as the bus's answers.</summary>
 internal static class ImportsEdge
 {
     public static readonly Guid Household = Guid.NewGuid();
@@ -22,7 +22,7 @@ internal static class ImportsEdge
         Ingredients = ["1 1/3 cups flour, sifted", "2-3 apples", "???"],
         StepSections = [new(null, ["Bake."])],
         PrepTime = TimeSpan.FromMinutes(15),
-        Method = ExtractedMethod.JsonLd,
+        Method = ExtractionSource.JsonLd,
     };
 
     public static EdgeOnlySite Site()
@@ -34,7 +34,7 @@ internal static class ImportsEdge
 
     public static Import Queued() => new(ImportId, Page, ImportStatus.Queued, Sam, Day, null, null);
 
-    public static PageSnapshot Snapshot(
+    public static ImportSnapshot Snapshot(
         Uri? finalUrl = null,
         string contentType = "text/html",
         string? charset = null

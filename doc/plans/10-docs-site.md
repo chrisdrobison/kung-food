@@ -64,7 +64,7 @@ Phone layout is its own design, not the desktop squeezed. Screenshots are lazy-l
 
 Generated from code, like `doc/problems.md`.
 
-1. Every settings class with a `Section` constant (today `PageFetcherOptions`, `BlobStoreOptions`, `ModelsOptions`, the provider options, `ImageProcessingOptions`, `OAuthSigningKeyOptions` and others) is listed with each property's key, environment variable name, type, default and summary.
+1. Every settings class with a `Section` constant (today `PageFetcherOptions`, `BlobStoreOptions`, `ModelsOptions`, the provider options, `ImageProcessingOptions`, `ConfigureOAuthSigningKey` and others) is listed with each property's key, environment variable name, type, default and summary.
 2. Settings read by key today rather than through a class (`Passkeys:*`, `DataProtection:KeySecret`, `AppRole:Password`, the public origin, connection strings) move into settings classes first, so there is one source.
 3. The AppHost's parameters (`google-client-id`, `models-anthropic-api-key`, and so on) get their own table: they are how a developer sets things locally, not what Production reads.
 4. A test, `ConfigurationDocument`, renders the page and fails when the committed file differs; `./build.ps1 Generate-Config` rewrites it. Summaries come from the XML documentation, so `src` projects turn on `GenerateDocumentationFile`.

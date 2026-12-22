@@ -43,7 +43,7 @@ public static class PantryHandlers
     )
     {
         var stocked = await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken);
-        var onHand = PantryRules.OnHand(stocked);
+        var onHand = PantryRules.FindOnHandFoods(stocked);
         if (onHand.Count == 0)
             return Result.Ok(PantryRecipeFits.NotStocked);
         return Result.Ok(
@@ -51,7 +51,7 @@ public static class PantryHandlers
                 await recipes.ListIngredientLinesAsync(query.Caller.HouseholdId, cancellationToken),
                 await foods.GetAsync(cancellationToken),
                 onHand,
-                PantryRules.Out(stocked),
+                PantryRules.FindOutOfStockFoods(stocked),
                 Substitutes.Curated.Without(
                     await ExcludedFoodsAsync(query.Caller.HouseholdId, eaters, cancellationToken)
                 ),
@@ -75,7 +75,7 @@ public static class PantryHandlers
         )
             return Result.Fail<RecipePantryFit>(new NoSuchRecipe());
         var stocked = await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken);
-        var onHand = PantryRules.OnHand(stocked);
+        var onHand = PantryRules.FindOnHandFoods(stocked);
         if (onHand.Count == 0)
             return Result.Ok(RecipePantryFit.NotStocked);
         var excluded = await ExcludedFoodsAsync(
@@ -92,7 +92,7 @@ public static class PantryHandlers
                     .Select(l => new RecipeLineText(recipe.Id, l.Id, l.Text, l.Food)),
                 await foods.GetAsync(cancellationToken),
                 onHand,
-                PantryRules.Out(stocked),
+                PantryRules.FindOutOfStockFoods(stocked),
                 substitutes,
                 similar,
                 PantryRules.DueSoon(stocked, query.Today)
@@ -308,7 +308,7 @@ public static class PantryHandlers
             cancellationToken
         );
         var catalogue = await foods.GetAsync(cancellationToken);
-        var onHand = PantryRules.OnHand(stocked);
+        var onHand = PantryRules.FindOnHandFoods(stocked);
         var lines = recipe
             .IngredientGroups.SelectMany(g => g.Lines)
             .Select(l => new RecipeLineText(recipe.Id, l.Id, l.Text, l.Food))
@@ -317,7 +317,7 @@ public static class PantryHandlers
             lines,
             catalogue,
             onHand,
-            PantryRules.Out(stocked),
+            PantryRules.FindOutOfStockFoods(stocked),
             Substitutes.Curated.Without(excluded),
             SimilarFoods.None,
             new Dictionary<string, DateOnly>()
@@ -350,7 +350,7 @@ public static class PantryHandlers
     public static Task<Result<PantryView>> Handle(
         AddPantryLocation command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -366,7 +366,7 @@ public static class PantryHandlers
     public static Task<Result<PantryView>> Handle(
         RenamePantryLocation command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -382,7 +382,7 @@ public static class PantryHandlers
     public static Task<Result<PantryView>> Handle(
         ReorderPantryLocations command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -398,7 +398,7 @@ public static class PantryHandlers
     public static Task<Result<PantryView>> Handle(
         RemovePantryLocation command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -414,7 +414,7 @@ public static class PantryHandlers
     public static async Task<Result<PantryView>> Handle(
         StockPantryFood command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
@@ -452,7 +452,7 @@ public static class PantryHandlers
     public static async Task<Result<PantryView>> Handle(
         StockFoodsInPantry command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
@@ -484,7 +484,7 @@ public static class PantryHandlers
     public static async Task<Result<PantryView>> Handle(
         SetPantryStocks command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
@@ -519,7 +519,7 @@ public static class PantryHandlers
     public static Task<Result<PantryView>> Handle(
         SetPantryStockState command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -535,7 +535,7 @@ public static class PantryHandlers
     public static async Task<Result<PantryView>> Handle(
         SetPantryStockAmount command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
@@ -563,7 +563,7 @@ public static class PantryHandlers
     public static Task<Result<PantryView>> Handle(
         SetPantryStockUseBy command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -579,7 +579,7 @@ public static class PantryHandlers
     public static Task<Result<PantryView>> Handle(
         MovePantryStock command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -595,7 +595,7 @@ public static class PantryHandlers
     public static Task<Result<PantryView>> Handle(
         RemovePantryStock command,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -608,12 +608,12 @@ public static class PantryHandlers
             cancellationToken
         );
 
-    // A change that gives nothing to keep and no refusal found nothing to change: the pantry is read as it is, with no new version.
+    /// <summary>Applies a change to the pantry and returns its view; a no-op keeps the version.</summary>
     private static async Task<Result<PantryView>> ChangeAsync(
         Caller caller,
         Func<HouseholdPantry, PantryChange> change,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken,
         IReadOnlyList<RememberedBarcode>? remember = null
@@ -643,7 +643,7 @@ public static class PantryHandlers
                 )
             );
 
-        await notices.ChangedAsync(
+        await notices.NotifyChangedAsync(
             caller.HouseholdId,
             LiveEntity.Pantry,
             kept.Version,

@@ -15,8 +15,10 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The print page and nothing behind it: the answer is stubbed at the bus (EdgeOnlySite). What is printed, and from whom, is tested on
-// Postgres, in KungFood.Integration.Tests/Cookbooks/PrintingACookbook. Here is the HTML, its headers and its refusals.
+/// <summary>
+/// The print page and nothing behind it: the answer is stubbed at the bus (EdgeOnlySite). What is printed, and from whom, is tested on
+/// Postgres, in KungFood.Integration.Tests/Cookbooks/PrintingACookbook. Here is the HTML, its headers and its refusals.
+/// </summary>
 public partial class PrintedCookbookOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();
@@ -127,7 +129,7 @@ public partial class PrintedCookbookOverTheApi
             )
             .RespondWith(Result.Ok(printed));
 
-    // The renderer closes void elements as " />" and keeps the template's line breaks; the tests read the markup without them.
+    /// <summary>Reads the HTML with void elements and inter-tag whitespace normalised.</summary>
     private static async Task<string> Html(HttpResponseMessage response) =>
         WhitespaceBetweenTags()
             .Replace((await response.Content.ReadAsStringAsync()).Replace(" />", ">"), "><");

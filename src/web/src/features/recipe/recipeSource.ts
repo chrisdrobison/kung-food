@@ -45,7 +45,7 @@ export function failureOf(error: unknown): Failure {
   return { kind: 'unreachable', message: 'Could not reach Kung Food. Check your connection and try again.' }
 }
 
-// A server that answered with a client error is not an outage: its answer is the answer.
+/** Whether a failed read may fall back to the saved copy: not after a client error. */
 const mayUseSavedCopy = (error: unknown) => !(error instanceof ApiProblem && error.status < 500)
 
 async function fresh<T>(key: string, fetch: () => Promise<T>): Promise<Loaded<T>> {
@@ -85,7 +85,7 @@ export interface Searched {
   fromDevice: boolean
 }
 
-/** With a cookbook the server must answer: cookbooks are not kept on the device, so a saved list could not honour the filter. */
+/** Searches the recipes; with a cookbook only the server can answer. */
 export async function searchRecipeList(
   text: string,
   tags: readonly string[],
@@ -110,7 +110,7 @@ export async function searchRecipeList(
 
 const byTitle = (a: RecipeListItem, b: RecipeListItem) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
 
-// The offline copy of the recipe and of the list show what was just saved.
+/** Writes the saved recipe to the offline copies of it and of the list. */
 async function keepSaved(householdId: string, detail: RecipeDetail, since: number) {
   await writeOffline(`recipe:${householdId}:${detail.id}`, detail, since)
   const list = await readOffline<RecipeListItem[]>(`recipes:${householdId}`)
@@ -175,7 +175,7 @@ export async function loadRecipe(recipeId: string) {
   )
 }
 
-// History is read from the server every time: it is not kept for offline use.
+/** Loads a recipe's versions from the server; history is not kept offline. */
 export async function loadVersions(recipeId: string) {
   const householdId = await useHouseholdStore().resolve()
   return (await listRecipeVersions({ path: { householdId, recipeId } })).data

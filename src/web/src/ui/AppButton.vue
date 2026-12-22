@@ -9,7 +9,6 @@ const props = withDefaults(
     label?: string
     to?: ButtonProps['to']
     external?: boolean
-    /** Opens the link in a new tab. */
     newTab?: boolean
     variant?: 'primary' | 'secondary' | 'quiet' | 'danger'
     small?: boolean

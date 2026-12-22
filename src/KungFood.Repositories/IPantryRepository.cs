@@ -22,9 +22,8 @@ public interface IPantryRepository
     );
 
     /// <summary>
-    /// As the first <c>UpdateAsync</c>, for a change that may be refused or leave the pantry as it is. Unless the change is refused,
-    /// <paramref name="remember"/> is kept in the same transaction, a barcode already remembered taking the new food, and when the
-    /// change keeps nothing the pantry's version stays. Returns the pantry as kept, or null when the change kept none.
+    /// As the first <c>UpdateAsync</c>, for a change that may be refused. Unless refused, <paramref name="remember"/> is kept too. Null
+    /// when the change kept nothing.
     /// </summary>
     Task<HouseholdPantry?> UpdateAsync(
         Guid householdId,

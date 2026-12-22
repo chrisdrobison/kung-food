@@ -6,7 +6,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Invitations;
 
-// The token's form and hash are in Specs/Rules/Invitations; only the hash is stored (HouseholdsApart/InvitationsKeptApart).
+/// <summary>Creating, listing and revoking invitations.</summary>
 public class InvitingToAHousehold
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

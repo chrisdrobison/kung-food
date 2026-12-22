@@ -5,7 +5,10 @@ using KungFood.Application.Models;
 
 namespace KungFood.Web.Tests;
 
-// The usage endpoint and nothing behind it (EdgeOnlySite). The spend, the cap and the month are tested in KungFood.Integration.Tests/Models.
+/// <summary>
+/// The usage endpoint and nothing behind it (EdgeOnlySite). The spend, the cap and the month are tested in
+/// KungFood.Integration.Tests/Models.
+/// </summary>
 public class ModelUsageOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

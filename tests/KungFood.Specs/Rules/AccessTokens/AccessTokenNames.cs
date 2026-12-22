@@ -8,11 +8,11 @@ public class AccessTokenNames
     public async Task A_name_of_one_to_sixty_characters_is_kept_without_the_space_around_it()
     {
         await Assert
-            .That(AccessTokenRules.NameOf("  Claude Code on my laptop "))
+            .That(AccessTokenRules.CleanName("  Claude Code on my laptop "))
             .IsEqualTo("Claude Code on my laptop");
-        await Assert.That(AccessTokenRules.NameOf("x")).IsEqualTo("x");
+        await Assert.That(AccessTokenRules.CleanName("x")).IsEqualTo("x");
         await Assert
-            .That(AccessTokenRules.NameOf(new string('n', 60)))
+            .That(AccessTokenRules.CleanName(new string('n', 60)))
             .IsEqualTo(new string('n', 60));
     }
 
@@ -28,6 +28,6 @@ public class AccessTokenNames
         string? name
     )
     {
-        await Assert.That(AccessTokenRules.NameOf(name)).IsNull();
+        await Assert.That(AccessTokenRules.CleanName(name)).IsNull();
     }
 }

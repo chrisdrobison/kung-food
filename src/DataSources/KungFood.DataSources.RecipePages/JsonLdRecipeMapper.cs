@@ -41,7 +41,7 @@ internal sealed class JsonLdRecipeMapper(
                 ?? PageUrls.Absolute(Text(Get(node, "url")), pageUrl)
                 ?? pageUrl.ToString(),
             Description = Text(Get(node, "description")),
-            Method = ExtractedMethod.JsonLd,
+            Method = ExtractionSource.JsonLd,
         };
     }
 

@@ -12,8 +12,10 @@ using KungFood.Domain.Recipes;
 
 namespace KungFood.Web.Tests;
 
-// The endpoints of foods an eater does not eat and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What the list does is tested in KungFood.Specs/Eaters and on Postgres in KungFood.Integration.Tests (Recipes, Planning).
+/// <summary>
+/// The endpoints of foods an eater does not eat and nothing behind them: each answer a handler can give is stubbed at the bus
+/// (EdgeOnlySite). What the list does is tested in KungFood.Specs/Eaters and on Postgres in KungFood.Integration.Tests (Recipes, Planning).
+/// </summary>
 public class FoodsAnEaterDoesNotEatOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

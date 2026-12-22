@@ -86,9 +86,9 @@ internal static class ImportDraftSnapshots
             ImageUrl = snapshot.ImageUrl,
             Author = snapshot.Author,
             SourceUrl = snapshot.SourceUrl,
-            Method = Enum.TryParse<ExtractedMethod>(snapshot.Method, out var method)
+            Method = Enum.TryParse<ExtractionSource>(snapshot.Method, out var method)
                 ? method
-                : ExtractedMethod.JsonLd,
+                : ExtractionSource.JsonLd,
             Completeness = new CompletenessScore(
                 snapshot.HasName,
                 snapshot.HasIngredients,

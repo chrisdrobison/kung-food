@@ -20,10 +20,12 @@ public class RecipeTagRules
     [Test]
     public async Task The_key_ignores_case_accents_and_extra_whitespace_and_nothing_else()
     {
-        await Assert.That(TagKey.Of("Vegetarian")).IsEqualTo(TagKey.Of("vegetarian"));
-        await Assert.That(TagKey.Of("  Crème   Brûlée ")).IsEqualTo("creme brulee");
-        await Assert.That(TagKey.Of("Café")).IsEqualTo(TagKey.Of("CAFE"));
-        await Assert.That(TagKey.Of("one pot")).IsNotEqualTo(TagKey.Of("onepot"));
+        await Assert
+            .That(TagKey.BuildTagKey("Vegetarian"))
+            .IsEqualTo(TagKey.BuildTagKey("vegetarian"));
+        await Assert.That(TagKey.BuildTagKey("  Crème   Brûlée ")).IsEqualTo("creme brulee");
+        await Assert.That(TagKey.BuildTagKey("Café")).IsEqualTo(TagKey.BuildTagKey("CAFE"));
+        await Assert.That(TagKey.BuildTagKey("one pot")).IsNotEqualTo(TagKey.BuildTagKey("onepot"));
     }
 
     [Test]
@@ -76,7 +78,7 @@ public class RecipeTagRules
     {
         var renamed = RecipeTags.Rename(
             ["quick", "Dinner", "spicy"],
-            TagKey.Of("dinner"),
+            TagKey.BuildTagKey("dinner"),
             "supper"
         );
 
@@ -93,7 +95,7 @@ public class RecipeTagRules
     {
         var renamed = RecipeTags.Rename(
             ["Dinner", "quick", "supper"],
-            TagKey.Of("dinner"),
+            TagKey.BuildTagKey("dinner"),
             "Supper"
         );
 
@@ -108,7 +110,11 @@ public class RecipeTagRules
     [Test]
     public async Task Renaming_a_tag_to_its_own_key_changes_only_its_spelling()
     {
-        var renamed = RecipeTags.Rename(["quick", "dinner"], TagKey.Of("dinner"), "Dinner");
+        var renamed = RecipeTags.Rename(
+            ["quick", "dinner"],
+            TagKey.BuildTagKey("dinner"),
+            "Dinner"
+        );
 
         await Assert
             .That(renamed)
@@ -124,7 +130,7 @@ public class RecipeTagRules
         var tags = new[] { "quick", "spicy" };
 
         await Assert
-            .That(RecipeTags.Rename(tags, TagKey.Of("dinner"), "supper"))
+            .That(RecipeTags.Rename(tags, TagKey.BuildTagKey("dinner"), "supper"))
             .IsEquivalentTo(tags, TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 

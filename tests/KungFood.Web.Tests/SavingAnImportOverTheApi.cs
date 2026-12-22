@@ -10,8 +10,10 @@ using static KungFood.Web.Tests.ImportsEdge;
 
 namespace KungFood.Web.Tests;
 
-// `POST .../recipes` with an `importId`, at its edge only: how the import fields bind, the provenance on the wire and the import problems.
-// What saving does is tested on Postgres, in KungFood.Integration.Tests/Imports; the rest of the endpoint is in RecipesOverTheApi.
+/// <summary>
+/// `POST .../recipes` with an `importId`, at its edge only: how the import fields bind, the provenance on the wire and the import problems.
+/// What saving does is tested on Postgres, in KungFood.Integration.Tests/Imports; the rest of the endpoint is in RecipesOverTheApi.
+/// </summary>
 public class SavingAnImportOverTheApi
 {
     private static readonly Guid RecipeId = Guid.NewGuid();
@@ -93,7 +95,7 @@ public class SavingAnImportOverTheApi
                     Bare(
                         new RecipeProvenance(
                             new Uri("https://recipes.example/pie-final"),
-                            ExtractedMethod.PageText,
+                            ExtractionSource.PageText,
                             ImportId,
                             Day,
                             7,
@@ -117,15 +119,15 @@ public class SavingAnImportOverTheApi
     }
 
     [Test]
-    [Arguments(ExtractedMethod.JsonLd, "Url")]
-    [Arguments(ExtractedMethod.Microdata, "Url")]
-    [Arguments(ExtractedMethod.PageText, "Url")]
-    [Arguments(ExtractedMethod.PastedText, "Text")]
-    [Arguments(ExtractedMethod.DocumentText, "File")]
-    [Arguments(ExtractedMethod.ImageRead, "File")]
-    [Arguments(ExtractedMethod.AssistantSaved, "Assistant")]
+    [Arguments(ExtractionSource.JsonLd, "Url")]
+    [Arguments(ExtractionSource.Microdata, "Url")]
+    [Arguments(ExtractionSource.PageText, "Url")]
+    [Arguments(ExtractionSource.PastedText, "Text")]
+    [Arguments(ExtractionSource.DocumentText, "File")]
+    [Arguments(ExtractionSource.ImageRead, "File")]
+    [Arguments(ExtractionSource.AssistantSaved, "Assistant")]
     public async Task Each_method_a_recipe_was_read_by_has_its_name_and_source_kind_on_the_wire(
-        ExtractedMethod method,
+        ExtractionSource method,
         string kind
     )
     {

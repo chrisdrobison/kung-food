@@ -36,7 +36,7 @@ export const useHouseholdStore = defineStore('household', () => {
     },
   )
 
-  // An account whose only household was deleted gets a new empty one, once the server is asked for it.
+  /** Reads the account's households; the server makes a new one if the only one was deleted. */
   async function read(): Promise<HouseholdSummary[]> {
     const listed = (await listHouseholds()).data
     return listed.length > 0 ? listed : (await startHouseholdIfNone()).data

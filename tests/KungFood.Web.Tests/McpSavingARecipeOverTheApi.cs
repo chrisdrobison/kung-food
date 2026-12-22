@@ -7,8 +7,10 @@ using KungFood.Domain.Recipes;
 
 namespace KungFood.Web.Tests;
 
-// The tool that makes and changes recipes and the permissions of every tool, with nothing behind them: each answer a handler can give
-// is stubbed at the bus (EdgeOnlySite). What saving does is tested on Postgres, in KungFood.Integration.Tests/Recipes.
+/// <summary>
+/// The tool that makes and changes recipes and the permissions of every tool, with nothing behind them: each answer a handler can give is
+/// stubbed at the bus (EdgeOnlySite). What saving does is tested on Postgres, in KungFood.Integration.Tests/Recipes.
+/// </summary>
 public class McpSavingARecipeOverTheApi
 {
     private static readonly string[] Reading =
@@ -233,7 +235,7 @@ public class McpSavingARecipeOverTheApi
         var recipe = McpRecipes.Pancakes(
             provenance: new RecipeProvenance(
                 new Uri("https://cooks.example/stew"),
-                ExtractedMethod.AssistantSaved,
+                ExtractionSource.AssistantSaved,
                 null,
                 McpRecipes.Day,
                 1,

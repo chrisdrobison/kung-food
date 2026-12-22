@@ -10,7 +10,6 @@ import { dayInWords, weekDays } from './weekDates'
 const props = defineProps<{
   meal: PlannedMealDetail
   monday: string
-  /** Every meal of the week. */
   meals: PlannedMealDetail[]
   place: (day: string, position: number) => Promise<boolean>
 }>()
@@ -37,7 +36,7 @@ const positionOptions = computed(() => {
   ].filter((option) => allowed.includes(Number(option.value)))
 })
 
-// The wanted place when the day is chosen, or the nearest one that is allowed.
+/** Finds the wanted place on the day, or the nearest allowed one. */
 const nearest = (wanted: number) => {
   const allowed = allowedPlaces(props.meal, props.meals, day.value)
   return String(allowed.includes(wanted) ? wanted : wanted > Math.max(...allowed) ? Math.max(...allowed) : Math.min(...allowed))

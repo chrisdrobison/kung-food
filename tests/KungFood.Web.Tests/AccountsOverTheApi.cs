@@ -7,8 +7,11 @@ using KungFood.Contracts;
 
 namespace KungFood.Web.Tests;
 
-// The account endpoints that answer from the bus alone (EdgeOnlySite); the passkey ceremonies are tested over the real API in KungFood.Integration.Tests/Passkeys.
-// Registering finishes only after a passkey attestation, which this host cannot make, so the refusals after it are not tested at this edge.
+/// <summary>
+/// The account endpoints that answer from the bus alone (EdgeOnlySite); the passkey ceremonies are tested over the real API in
+/// KungFood.Integration.Tests/Passkeys. Registering finishes only after a passkey attestation, which this host cannot make, so the refusals
+/// after it are not tested at this edge.
+/// </summary>
 public class AccountsOverTheApi
 {
     private static readonly Guid Sam = Guid.NewGuid();

@@ -10,7 +10,7 @@ using KungFood.Repositories;
 
 namespace KungFood.Integration.Tests.Models;
 
-// The cap is the default one dollar the use-case system is built with; what a call costs comes from the price each test scripts.
+/// <summary>Asking the model gateway within a household budget.</summary>
 public class AskingAModel
 {
     public sealed record Proposal(string Title);

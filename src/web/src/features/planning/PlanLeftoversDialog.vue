@@ -44,7 +44,7 @@ const title = computed(() => {
 })
 const sourceName = computed(() => `${chosen.value?.title ?? ''} on ${chosen.value ? dayInWords(chosen.value.day) : ''}`)
 
-// Twice the scale now, exactly.
+/** Doubles the scale exactly. */
 function twice(scale: Fraction) {
   return scaleText({ numerator: Number(scale.numerator) * 2, denominator: Number(scale.denominator) })
 }

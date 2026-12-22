@@ -1,11 +1,12 @@
 namespace KungFood.Domain.Planning;
 
-/// <summary>
-/// One wish for the week the solver keeps. <see cref="PreferenceKind.Nights"/>: between <paramref name="Min"/> and
-/// <paramref name="Max"/> meals of <paramref name="Meal"/>. <see cref="PreferenceKind.Day"/>: the pick of <paramref name="Day"/> is of
-/// that kind. <see cref="PreferenceKind.UseFood"/> and <see cref="PreferenceKind.AvoidFood"/>: recipes that use, or never use, the
-/// catalogue food <paramref name="FoodId"/>, which <paramref name="FoodName"/> names for people.
-/// </summary>
+/// <summary>One wish for the week the solver keeps.</summary>
+/// <param name="Meal">The kind of meal wished for, for a nights or day preference.</param>
+/// <param name="Min">For a nights preference, the fewest meals of the kind.</param>
+/// <param name="Max">For a nights preference, the most meals of the kind.</param>
+/// <param name="Day">For a day preference, the day whose pick is of the kind.</param>
+/// <param name="FoodId">For a food preference, the catalogue food to use or avoid.</param>
+/// <param name="FoodName">The name of that food, for people.</param>
 public sealed record WeekPreference(
     PreferenceKind Kind,
     MealKind? Meal = null,

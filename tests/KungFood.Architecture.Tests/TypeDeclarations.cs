@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace KungFood.Architecture.Tests;
 
-// Reads type declarations from source text. Files use file-scoped namespaces, so a top-level type starts in column 0.
+/// <summary>Reads type declarations from source text; a top-level type starts in column 0.</summary>
 internal static class TypeDeclarations
 {
     private const string Modifiers =

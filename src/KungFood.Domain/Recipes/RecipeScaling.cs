@@ -2,7 +2,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Domain.Recipes;
 
-/// <summary>Works a recipe out at a scale. Every amount is the Kitchen engine's; nothing here does arithmetic of its own.</summary>
+/// <summary>Scales a recipe's amounts with the Kitchen engine.</summary>
 public static class RecipeScaling
 {
     public const int PartMax = 1_000_000;
@@ -69,7 +69,7 @@ public static class RecipeScaling
                 ' ',
                 new[]
                 {
-                    ServingsScale.Text(ServingsScale.Scale(amount, yield.AmountTo, factor)),
+                    ServingsScale.FormatYield(ServingsScale.Scale(amount, yield.AmountTo, factor)),
                     yield.Unit,
                 }.Where(part => !string.IsNullOrWhiteSpace(part))
             ),

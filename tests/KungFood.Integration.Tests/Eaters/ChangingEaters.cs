@@ -6,7 +6,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Eaters;
 
-// How a name is cleaned and flags are ordered is in Specs/Rules/Eaters.
+/// <summary>Adding, changing and removing eaters.</summary>
 public class ChangingEaters
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

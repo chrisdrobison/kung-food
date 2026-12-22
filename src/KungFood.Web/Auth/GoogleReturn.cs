@@ -2,11 +2,11 @@ namespace KungFood.Web.Auth;
 
 internal static class GoogleReturn
 {
-    // A browser navigation asks for a page; a script or a test asks for JSON or nothing.
+    /// <summary>Whether the request is a browser navigation, which accepts HTML.</summary>
     public static bool IsNavigation(HttpRequest request) =>
         request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase);
 
-    // Only a fixed app path and a refusal's fixed name, never anything the request supplied.
+    /// <summary>The app page showing a refusal; holds nothing the request supplied.</summary>
     public static string PathFor(Problem problem, bool linking) =>
         $"{(linking ? "/account" : "/sign-in")}?problem={problem.Slug}";
 }

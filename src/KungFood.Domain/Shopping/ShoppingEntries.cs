@@ -4,13 +4,12 @@ using KungFood.Kitchen;
 
 namespace KungFood.Domain.Shopping;
 
-/// <summary>Turns ingredient lines into entries for the list. The catalogue matches the food by code, never a model.</summary>
+/// <summary>Turns ingredient lines into list entries, matching foods against the catalogue.</summary>
 public static class ShoppingEntries
 {
     /// <summary>
-    /// An entry for each ingredient line of the recipe that is not in <paramref name="leftOut"/>, its amount multiplied exactly by
-    /// <paramref name="scale"/>. A line that links to one of the <paramref name="linked"/> recipes and has a factor puts that recipe's
-    /// ingredient lines on the list instead, each multiplied by the scale and the factor, and all still the outer recipe's. One level only.
+    /// Builds an entry for each line of the recipe not in <paramref name="leftOut"/>, scaled exactly. A line that links a recipe in
+    /// <paramref name="linked"/> gives that recipe's lines instead, one level only.
     /// </summary>
     public static IReadOnlyList<ShoppingEntry> FromRecipe(
         Recipe recipe,
@@ -74,7 +73,7 @@ public static class ShoppingEntries
         );
     }
 
-    // Only an exact amount or a range is kept; "to taste" has no amount and an approximate one is taken as exact.
+    /// <summary>Keeps an exact amount or a range, taking an approximate amount as exact; drops "to taste".</summary>
     private static Quantity? Stated(Quantity? quantity) =>
         quantity switch
         {

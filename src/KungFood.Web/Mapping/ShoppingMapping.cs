@@ -41,7 +41,7 @@ internal static class ShoppingMapping
             view.Item.FoodId
         );
 
-    // An amount too large for a fraction of 64-bit parts is left out rather than shown wrong.
+    /// <summary>The amount, with no parts when a fraction exceeds 64 bits.</summary>
     private static ShoppingAmountDetail ToDetail(ShoppingAmount amount)
     {
         var parts = amount.Parts.Select(Part).ToList();

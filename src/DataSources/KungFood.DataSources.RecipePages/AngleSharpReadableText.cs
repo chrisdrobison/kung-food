@@ -8,11 +8,8 @@ using KungFood.Repositories;
 namespace KungFood.DataSources.RecipePages;
 
 /// <summary>
-/// The visible text of a page: scripts, styles, templates, navigation, forms, side columns, comment sections and hidden elements
-/// are dropped, block elements end a line, and the main or article element is preferred when it holds enough text.
-/// A page-level header or footer is dropped, one inside the article is kept because the title is often there.
-/// A page that shows almost nothing gives the title and description of its video when it carries YouTube's own data, else
-/// its long description, as a social post's page does.
+/// Reads a page's visible text without its navigation, forms and comments, preferring the main or article element. A page that shows almost
+/// nothing gives its video's or its own long description.
 /// </summary>
 internal sealed class AngleSharpReadableText : IReadableText
 {
@@ -60,7 +57,7 @@ internal sealed class AngleSharpReadableText : IReadableText
         "ul",
     };
 
-    public string Of(string html)
+    public string ExtractText(string html)
     {
         if (string.IsNullOrWhiteSpace(html) || html.Length > MaxHtmlLength)
             return "";
@@ -137,7 +134,7 @@ internal sealed class AngleSharpReadableText : IReadableText
         }
     }
 
-    // Removing the document element's own ancestors is never wanted.
+    /// <summary>Whether the element is the document root or body, which are never removed.</summary>
     private static bool IsKept(IElement element) =>
         !element.LocalName.Equals("html", StringComparison.OrdinalIgnoreCase)
         && !element.LocalName.Equals("body", StringComparison.OrdinalIgnoreCase);

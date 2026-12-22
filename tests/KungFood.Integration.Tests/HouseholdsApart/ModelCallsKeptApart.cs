@@ -32,8 +32,8 @@ public class ModelCallsKeptApart
             )
         );
 
-        var spentByA = await usage.SpendAsync(seeded.HouseholdA, new UsageMonth(Now));
-        var spentByB = await usage.SpendAsync(seeded.HouseholdB, new UsageMonth(Now));
+        var spentByA = await usage.GetSpendAsync(seeded.HouseholdA, new UsageMonth(Now));
+        var spentByB = await usage.GetSpendAsync(seeded.HouseholdB, new UsageMonth(Now));
 
         await Assert.That(spentByA).IsEqualTo(new ModelSpend(0.0004069m, 1));
         await Assert.That(spentByB).IsEqualTo(ModelSpend.None);

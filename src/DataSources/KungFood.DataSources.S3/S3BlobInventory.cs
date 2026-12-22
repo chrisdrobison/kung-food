@@ -50,7 +50,7 @@ internal sealed class S3BlobInventory(IAmazonS3 s3, BlobStoreOptions options) : 
         {
             var metadata = await s3.GetObjectMetadataAsync(
                 options.Bucket,
-                BlobKeys.For(householdId, id),
+                BlobKeys.ComposeKey(householdId, id),
                 cancellationToken
             );
             return metadata.ContentLength;

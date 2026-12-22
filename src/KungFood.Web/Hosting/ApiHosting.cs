@@ -68,7 +68,7 @@ internal static class ApiHosting
         return builder;
     }
 
-    // Gives a problem details body to a 404 or 405 that routing writes with no body.
+    /// <summary>Gives a problem details body to a bodiless routing 404 or 405.</summary>
     public static WebApplication UseApi(this WebApplication app)
     {
         app.UseStatusCodePages();

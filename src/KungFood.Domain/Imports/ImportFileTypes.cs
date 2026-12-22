@@ -27,7 +27,7 @@ public static class ImportFileTypes
 
     private static readonly string[] HeicBrands = ["heic", "heix", "heim", "heis", "hevc", "hevx"];
 
-    /// <summary>A Word file has a few dozen parts; a zip with more is not read.</summary>
+    /// <summary>The most zip entries a Word file may have.</summary>
     public const int DocxMaxEntries = 1000;
 
     private static readonly byte[] LegacyOfficeHeader =
@@ -119,7 +119,7 @@ public static class ImportFileTypes
         return clean[..(ImportRules.FileNameMaxLength - tail.Length)].TrimEnd() + tail;
     }
 
-    // An ISO base media file: a size, "ftyp", a major brand, then compatible brands. AVIF shares the box and is not HEIC.
+    /// <summary>Whether the bytes are HEIC or HEIF by their ISO base media brands, not AVIF.</summary>
     private static bool IsHeic(byte[] content)
     {
         if (content.Length < 16 || !content.AsSpan(4, 4).SequenceEqual("ftyp"u8))
@@ -225,7 +225,7 @@ public static class ImportFileTypes
         }
     }
 
-    // Read before the zip is opened, so that a zip of a million tiny entries is never listed. Null for a zip64 file or one with no end record.
+    /// <summary>Reads a zip's entry count without opening it; null for zip64 or no end record.</summary>
     private static int? EntryCount(byte[] content)
     {
         var floor = Math.Max(0, content.Length - 22 - ushort.MaxValue);

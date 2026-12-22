@@ -7,7 +7,7 @@ using Wolverine;
 
 namespace KungFood.Web.Auth;
 
-// Identity's pre-sign-in check, which passkey sign-in runs, asks whether the account may sign in; the password and Google actions ask it too before they sign in.
+/// <summary>Identity's sign-in manager, refusing accounts that may not sign in.</summary>
 internal sealed class SessionSignInManager(
     UserManager<SessionAccount> userManager,
     IHttpContextAccessor contextAccessor,

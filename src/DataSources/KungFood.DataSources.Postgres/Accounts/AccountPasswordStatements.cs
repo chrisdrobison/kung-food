@@ -4,7 +4,7 @@ namespace KungFood.DataSources.Postgres.Accounts;
 
 internal static class AccountPasswordStatements
 {
-    // Gives the account this password, replacing any it had, and clears the wrong-password count and the lock.
+    /// <summary>Sets the account's password and clears the wrong-password count and lock.</summary>
     public static Task<int> SetPasswordAsync(
         this KungFoodDbContext db,
         Guid accountId,

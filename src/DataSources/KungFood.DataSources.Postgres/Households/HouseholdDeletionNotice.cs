@@ -1,6 +1,6 @@
 namespace KungFood.DataSources.Postgres.Households;
 
-// Belongs to the account that is told, not to a household: the household it names is gone.
+/// <summary>Tells an account that a household was deleted; belongs to no household.</summary>
 public sealed class HouseholdDeletionNotice
 {
     public Guid Id { get; set; }

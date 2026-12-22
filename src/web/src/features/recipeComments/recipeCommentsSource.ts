@@ -12,7 +12,7 @@ import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 
 export type { RecipeCommentItem, RecipeConversation }
 
-// Nothing said about a recipe is kept on the device: every read goes to the server and none is written to the offline store.
+/** Sends and removes comments on one recipe; none are kept on the device. */
 
 export interface CommentSource {
   send(text: string): Promise<RecipeCommentItem>

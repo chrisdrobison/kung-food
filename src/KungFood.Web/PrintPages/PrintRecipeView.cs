@@ -9,8 +9,8 @@ public sealed record PrintRecipeView(
     string Title,
     IReadOnlyList<FactView> Facts,
     PrintPhoto? Photo,
-    IReadOnlyList<SectionView> Ingredients,
-    IReadOnlyList<SectionView> Steps,
+    IReadOnlyList<RecipeGroupView> Ingredients,
+    IReadOnlyList<RecipeGroupView> Steps,
     IReadOnlyList<string> Notes,
     string? SourceHost
 );

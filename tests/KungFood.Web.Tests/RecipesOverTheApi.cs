@@ -11,8 +11,10 @@ using KungFood.Testing;
 
 namespace KungFood.Web.Tests;
 
-// The recipe endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What a recipe does is tested on Postgres, in KungFood.Integration.Tests/Recipes.
+/// <summary>
+/// The recipe endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What a recipe does is
+/// tested on Postgres, in KungFood.Integration.Tests/Recipes.
+/// </summary>
 public class RecipesOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();
@@ -944,7 +946,7 @@ public class RecipesOverTheApi
         };
     }
 
-    // The refusal the endpoint's message gets, whatever the message's result type.
+    /// <summary>The refusal the endpoint's message gets, whatever the message's result type.</summary>
     private static void Answer(EdgeOnlySite site, string endpoint, IError refusal)
     {
         switch (endpoint)

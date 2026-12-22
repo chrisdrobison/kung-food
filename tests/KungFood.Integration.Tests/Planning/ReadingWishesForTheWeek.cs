@@ -19,7 +19,6 @@ public class ReadingWishesForTheWeek
 
     private static ModelUsage Used() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
 
-    // Costs two dollars, more than the household's monthly cap.
     private static ModelUsage Costly() => new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
 
     private static WishItem Item(

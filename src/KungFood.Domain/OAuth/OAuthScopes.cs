@@ -41,10 +41,7 @@ public static class OAuthScopes
                 .Distinct(),
         ];
 
-    /// <summary>
-    /// The scopes a grant carries: those of the permissions the member chose, and always offline access. The member's Allow is consent to a
-    /// connection that lasts, whatever the client asked for; a client that sends no scope would otherwise have to sign in again every hour.
-    /// </summary>
+    /// <summary>The scopes a grant carries: those of the permissions the member chose, and always offline access.</summary>
     public static IReadOnlyList<string> GrantedFor(AccessTokenPermissions chosen) =>
         [.. ScopesOf(chosen), OfflineAccess];
 }

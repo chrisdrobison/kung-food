@@ -28,7 +28,7 @@ interface Options {
 
 const beingRead = (state: string) => state === 'Queued' || state === 'Fetched'
 
-// A document waiting for a choice is read again while any recipe chosen from it is still being read.
+/** Whether the import, or any recipe chosen from it, is still being read. */
 const running = (detail: ImportDetail) =>
   beingRead(detail.state) || (detail.state === 'NeedsChoice' && (detail.children ?? []).some((child) => beingRead(child.state)))
 

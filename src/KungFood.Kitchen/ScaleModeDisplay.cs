@@ -1,10 +1,8 @@
 namespace KungFood.Kitchen;
 
 /// <summary>
-/// Shows a scaled line by its <see cref="ScaleMode"/> (see <see cref="LineScaleMode"/>). Factor 1 changes nothing. A discrete count
-/// that scales to a fraction shows the whole numbers around it (at least 1 below), as a range. A sublinear amount shows as a
-/// linear one; <see cref="TasteAndAdjust"/> says whether to tell the cook to taste and adjust. A fixed amount is shown as written
-/// and <see cref="NotScaled"/> says so; a to-taste line reads "to taste" when scaled.
+/// Shows a scaled line by its <see cref="ScaleMode"/>. A discrete count that scales to a fraction shows as a range of the whole numbers
+/// around it.
 /// </summary>
 public static class ScaleModeDisplay
 {
@@ -39,7 +37,7 @@ public static class ScaleModeDisplay
         return Discrete(scaled, factor, mode) ?? QuantityDisplay.Display(scaled, view, tolerance);
     }
 
-    public static bool TasteAndAdjust(Quantity quantity, Rational factor, ScaleMode mode)
+    public static bool ShouldTasteAndAdjust(Quantity quantity, Rational factor, ScaleMode mode)
     {
         ArgumentNullException.ThrowIfNull(quantity);
         return mode == ScaleMode.Sublinear

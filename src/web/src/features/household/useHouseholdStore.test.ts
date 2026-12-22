@@ -16,7 +16,7 @@ let calls: string[]
 let reachable: boolean
 let suspendedAnswer = false
 
-// A new Pinia is the app opened again: only what the device kept carries over.
+/** Opens the app afresh with a new Pinia, keeping only what the device kept. */
 function open() {
   setActivePinia(createPinia())
   return useHouseholdStore()

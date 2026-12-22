@@ -10,8 +10,10 @@ using static KungFood.Web.Tests.ImportsEdge;
 
 namespace KungFood.Web.Tests;
 
-// The page-from-the-browser endpoint and nothing behind it: the multipart binding, the size limit at the edge and each refusal a handler can give.
-// What is kept and drafted is tested on Postgres, in KungFood.Integration.Tests/Imports.
+/// <summary>
+/// The page-from-the-browser endpoint and nothing behind it: the multipart binding, the size limit at the edge and each refusal a handler
+/// can give. What is kept and drafted is tested on Postgres, in KungFood.Integration.Tests/Imports.
+/// </summary>
 public class ImportPagesOverTheApi
 {
     private static readonly string PagesPath = $"{Root}/pages";

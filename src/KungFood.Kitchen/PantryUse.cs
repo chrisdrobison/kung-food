@@ -1,9 +1,6 @@
 namespace KungFood.Kitchen;
 
-/// <summary>
-/// What a recipe takes from a stock with an exact amount ([ADR 0104](../../doc/decisions/0104-what-is-left-after-cooking.md)). Pure and
-/// exact: no IO, no model, no floating point.
-/// </summary>
+/// <summary>Works out what a recipe takes from a stock with an exact amount (ADR 0104).</summary>
 /// <remarks>
 /// Each line that states an amount counts its low end, in the stock's own unit. The same dimension is converted exactly. Otherwise the
 /// line is weighed by <see cref="FoodWeigher"/> and, for a stock kept by volume, takes the same share of the stock's own weight; the
@@ -27,7 +24,7 @@ public static class PantryUse
         "pod",
     ];
 
-    public static PantryUseAmount? Of(
+    public static PantryUseAmount? Calculate(
         Quantity held,
         IReadOnlyList<ShoppingLine> lines,
         IReadOnlyList<WeightPortion> portions,

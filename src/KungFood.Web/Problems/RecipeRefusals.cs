@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace KungFood.Web;
 
-/// <summary>The refusals of saving a recipe, said once for the household's own recipes and for a shared cookbook's.</summary>
+/// <summary>Maps recipe-save errors to problems, for own and shared-cookbook recipes.</summary>
 internal static class RecipeRefusals
 {
     public static ProblemDetails? ToProblem(IError error)

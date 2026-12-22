@@ -4,7 +4,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// Recipes to stub as the bus's answers to the MCP tools.
+/// <summary>Recipes to stub as the bus's answers to the MCP tools.</summary>
 internal static class McpRecipes
 {
     public static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);

@@ -11,7 +11,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// The default is one setting for the whole server, so these tests run alone and leave it unsaved. The use-case system is built with Storage:HouseholdQuotaMb unset, which is 1024.
+/// <summary>Setting default and household storage quotas.</summary>
 [NotInParallel]
 public class SettingStorageQuotas
 {

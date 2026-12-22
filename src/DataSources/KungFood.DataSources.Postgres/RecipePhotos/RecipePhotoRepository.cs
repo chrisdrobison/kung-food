@@ -12,7 +12,7 @@ internal sealed class RecipePhotoRepository(KungFoodDbContext db) : IRecipePhoto
         CancellationToken cancellationToken = default
     ) =>
         (
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -31,7 +31,7 @@ internal sealed class RecipePhotoRepository(KungFoodDbContext db) : IRecipePhoto
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -49,7 +49,7 @@ internal sealed class RecipePhotoRepository(KungFoodDbContext db) : IRecipePhoto
         CancellationToken cancellationToken = default
     ) =>
         (
-            await db.InHouseholdTransactionAsync(
+            await db.RunInHouseholdTransactionAsync(
                 householdId,
                 async () =>
                 {
@@ -94,7 +94,7 @@ internal sealed class RecipePhotoRepository(KungFoodDbContext db) : IRecipePhoto
         CancellationToken cancellationToken = default
     ) =>
         (
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 async () =>
                 {
@@ -127,7 +127,7 @@ internal sealed class RecipePhotoRepository(KungFoodDbContext db) : IRecipePhoto
     )
     {
         var json = RecipePhotoMapping.WriteVariants(variants);
-        return await db.InHouseholdAsync(
+        return await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -154,7 +154,7 @@ internal sealed class RecipePhotoRepository(KungFoodDbContext db) : IRecipePhoto
         RecipePhotoFailure failure,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db

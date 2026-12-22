@@ -1,6 +1,6 @@
 namespace KungFood.Web.Tests;
 
-// A buffered upload as the form reader hands it over: it seeks, but a synchronous read throws.
+/// <summary>A seekable read stream that throws on synchronous reads.</summary>
 internal sealed class AsyncOnlyReadStream(byte[] content) : Stream
 {
     private readonly MemoryStream _inner = new(content, writable: false);

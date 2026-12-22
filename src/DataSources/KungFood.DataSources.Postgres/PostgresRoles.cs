@@ -8,7 +8,7 @@ public static class PostgresRoles
 {
     public const string AppRole = "kungfood_app";
 
-    // The migration creates the role without a login; the migrator, which holds the secret, lets it in.
+    /// <summary>Gives the application role its login and password.</summary>
     public static async Task EnableAppRoleLoginAsync(this IHost host, string password)
     {
         var dataSource = host.Services.GetRequiredService<NpgsqlDataSource>();

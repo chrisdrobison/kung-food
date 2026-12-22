@@ -3,17 +3,14 @@ using KungFood.Repositories;
 
 namespace KungFood.Interactors.Storage;
 
-/// <summary>
-/// The storage quota a household has, asked of here and nowhere else, and fresh on every ask: its own, else the saved server default,
-/// else the configured one. A handler that stores an upload asks <see cref="IsReachedAsync"/> first.
-/// </summary>
+/// <summary>A household's storage quota: its own, else the saved server default, else the configured one.</summary>
 public sealed class StorageQuotas(
     IStorageQuotaRepository stored,
     IStoredBlobRepository ledger,
     StorageQuota configured
 )
 {
-    public async Task<StorageQuota> ForHouseholdAsync(
+    public async Task<StorageQuota> GetHouseholdQuotaAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     )
@@ -22,7 +19,9 @@ public sealed class StorageQuotas(
         return (saved.Own ?? saved.Default) is { } mb ? StorageQuota.FromSaved(mb) : configured;
     }
 
-    public async Task<StorageQuota> DefaultAsync(CancellationToken cancellationToken = default) =>
+    public async Task<StorageQuota> GetDefaultQuotaAsync(
+        CancellationToken cancellationToken = default
+    ) =>
         await stored.SavedDefaultAsync(cancellationToken) is { } mb
             ? StorageQuota.FromSaved(mb)
             : configured;
@@ -33,7 +32,7 @@ public sealed class StorageQuotas(
         CancellationToken cancellationToken = default
     )
     {
-        var quota = await ForHouseholdAsync(householdId, cancellationToken);
+        var quota = await GetHouseholdQuotaAsync(householdId, cancellationToken);
         return quota.LimitBytes is not null
             && quota.IsReached(await ledger.TotalBytesAsync(householdId, cancellationToken));
     }
@@ -45,7 +44,7 @@ public sealed class StorageQuotas(
         CancellationToken cancellationToken = default
     )
     {
-        var quota = await ForHouseholdAsync(householdId, cancellationToken);
+        var quota = await GetHouseholdQuotaAsync(householdId, cancellationToken);
         return quota.LimitBytes is null
             || quota.Fits(
                 await ledger.TotalBytesAsync(householdId, cancellationToken),

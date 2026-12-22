@@ -9,7 +9,7 @@ internal sealed class CalendarFeedRepository(KungFoodDbContext db) : ICalendarFe
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () => ReadAsync(householdId, cancellationToken),
             cancellationToken
@@ -21,7 +21,7 @@ internal sealed class CalendarFeedRepository(KungFoodDbContext db) : ICalendarFe
         DateTimeOffset now,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db.Database.ExecuteSqlAsync(
@@ -36,7 +36,7 @@ internal sealed class CalendarFeedRepository(KungFoodDbContext db) : ICalendarFe
         byte[] secretHash,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
                 await db
@@ -54,7 +54,7 @@ internal sealed class CalendarFeedRepository(KungFoodDbContext db) : ICalendarFe
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db

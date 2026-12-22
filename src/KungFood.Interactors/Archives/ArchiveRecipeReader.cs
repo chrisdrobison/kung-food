@@ -176,7 +176,7 @@ internal static class ArchiveRecipeReader
             || aiModel?.Length > 300
             || fileName?.Length > ImportRules.FileNameMaxLength
             || tokenName?.Length > AccessTokenRules.NameMaxLength
-            || !Enum.TryParse<ExtractedMethod>(Text(provenance, "method"), out var method)
+            || !Enum.TryParse<ExtractionSource>(Text(provenance, "method"), out var method)
             || !Enum.IsDefined(method)
         )
             throw new ArchiveFileException(NotARecipeFile);
@@ -188,7 +188,7 @@ internal static class ArchiveRecipeReader
                     ? uri
                 : throw new ArchiveFileException(NotARecipeFile),
             method,
-            method == ExtractedMethod.AssistantSaved ? null : Guid.CreateVersion7(),
+            method == ExtractionSource.AssistantSaved ? null : Guid.CreateVersion7(),
             DateTimeOffset.Parse(
                 Text(provenance, "importedAt") ?? throw new FormatException(),
                 CultureInfo.InvariantCulture,
@@ -197,7 +197,7 @@ internal static class ArchiveRecipeReader
             Int(provenance, "parserVersion") ?? throw new FormatException(),
             aiModel,
             fileName,
-            method == ExtractedMethod.AssistantSaved ? tokenName : null
+            method == ExtractionSource.AssistantSaved ? tokenName : null
         );
     }
 
@@ -263,7 +263,7 @@ internal static class ArchiveRecipeReader
             ? Plain(value)
             : null;
 
-    // A NUL cannot be kept by the database.
+    /// <summary>Reads a string value, refusing other kinds and NUL characters.</summary>
     private static string Plain(JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.String)

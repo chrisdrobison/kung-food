@@ -15,7 +15,7 @@ import {
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 
-// An import is read from the server every time: it is not kept for offline use.
+/** Starts an import of a web address; imports are not kept for offline use. */
 export async function startImportOf(url: string): Promise<ImportDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await startImport({ path: { householdId }, body: { url } })).data

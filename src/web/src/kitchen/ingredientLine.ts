@@ -191,7 +191,7 @@ function splitFoodAndNote(text: string): { food: string; note?: string } {
   return { food, note: join(inner, after) }
 }
 
-// "x 400g tins chickpeas" after a count: the pack is a note, as "(400 g) tins" is, and is never multiplied.
+/** Reads a pack after a count ("x 400g tins") into the note; never multiplies it. */
 function readPack(rest: string): { note: string; rest: string } | null {
   if (rest.length < 3 || !'xX×'.includes(rest.charAt(0))) return null
   const start = rest[1] === ' ' ? 2 : 1

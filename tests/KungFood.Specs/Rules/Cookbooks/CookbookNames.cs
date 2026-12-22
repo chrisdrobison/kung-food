@@ -62,7 +62,9 @@ public class CookbookNames
     [Test]
     public async Task The_name_key_is_the_one_tags_use()
     {
-        await Assert.That(Named("  Crème   Brûlée ").NameKey).IsEqualTo(TagKey.Of("creme brulee"));
+        await Assert
+            .That(Named("  Crème   Brûlée ").NameKey)
+            .IsEqualTo(TagKey.BuildTagKey("creme brulee"));
     }
 
     [Test]

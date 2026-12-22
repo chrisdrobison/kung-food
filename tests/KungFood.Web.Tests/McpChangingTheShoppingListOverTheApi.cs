@@ -5,8 +5,11 @@ using KungFood.Domain.Shopping;
 
 namespace KungFood.Web.Tests;
 
-// The tool that changes the shopping list, with nothing behind it: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What a change does to the list is tested on Postgres, in KungFood.Integration.Tests/Shopping. Who is offered the tool is in McpSavingARecipeOverTheApi.
+/// <summary>
+/// The tool that changes the shopping list, with nothing behind it: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
+/// What a change does to the list is tested on Postgres, in KungFood.Integration.Tests/Shopping. Who is offered the tool is in
+/// McpSavingARecipeOverTheApi.
+/// </summary>
 public class McpChangingTheShoppingListOverTheApi
 {
     private static ShoppingItem Item(string text, bool isChecked = false) =>

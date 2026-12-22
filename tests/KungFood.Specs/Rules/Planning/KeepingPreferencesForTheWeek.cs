@@ -11,23 +11,23 @@ public class KeepingPreferencesForTheWeek
 {
     private static readonly Eater Sam = new(Guid.NewGuid(), "Sam", null, []);
 
-    private sealed record Dish(ProposalRecipe Recipe, params LineFood[] Lines);
+    private sealed record Dish(CandidateRecipe Recipe, params LineFood[] Lines);
 
     private static LineFood Food(string name, FoodCategory category) =>
         new(Guid.NewGuid(), new Food(name, name, [], category, FoodAisle.Produce));
 
     private static Dish Soup(string title, int? minutes = null, params LineFood[] lines) =>
-        new(new ProposalRecipe(Guid.NewGuid(), title, minutes, ["Soup"]), lines);
+        new(new CandidateRecipe(Guid.NewGuid(), title, minutes, ["Soup"]), lines);
 
     private static Dish Chicken(string title) =>
-        new(new ProposalRecipe(Guid.NewGuid(), title), Food("chicken", FoodCategory.Poultry));
+        new(new CandidateRecipe(Guid.NewGuid(), title), Food("chicken", FoodCategory.Poultry));
 
     private static Dish Salmon(string title) =>
-        new(new ProposalRecipe(Guid.NewGuid(), title), Food("salmon", FoodCategory.Seafood));
+        new(new CandidateRecipe(Guid.NewGuid(), title), Food("salmon", FoodCategory.Seafood));
 
     private static Dish Veg(string title, params string[] foods) =>
         new(
-            new ProposalRecipe(Guid.NewGuid(), title),
+            new CandidateRecipe(Guid.NewGuid(), title),
             [.. foods.Select(f => Food(f, FoodCategory.Vegetable))]
         );
 
@@ -226,7 +226,7 @@ public class KeepingPreferencesForTheWeek
         var meaty = Enumerable.Range(0, 4).Select(i => Chicken($"Chicken {i}")).ToList();
         var greens = Enumerable.Range(0, 2).Select(i => Veg($"Greens {i}", "kale")).ToList();
         var beans = new Dish(
-            new ProposalRecipe(Guid.NewGuid(), "Beans"),
+            new CandidateRecipe(Guid.NewGuid(), "Beans"),
             Food("beans", FoodCategory.Legume)
         );
         var verdicts = AllSaid(meaty, Verdict.Loved)

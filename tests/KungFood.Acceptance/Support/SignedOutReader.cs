@@ -2,7 +2,7 @@ using KungFood.Acceptance.Screens;
 
 namespace KungFood.Acceptance.Support;
 
-// Someone with a link and no account, in a browser with JavaScript off.
+/// <summary>A reader with a link, no account and JavaScript off.</summary>
 public sealed class SignedOutReader
 {
     public Device Device { get; } = new();

@@ -51,7 +51,7 @@ internal static class AddressPolicy
         return !(a[0] == 0x3F && a[1] == 0xFF && (a[2] & 0xF0) == 0);
     }
 
-    // The IPv4 address an IPv6 form wraps: mapped (::ffff:a.b.c.d), NAT64 (64:ff9b::/96) and 6to4 (2002::/16).
+    /// <summary>Extracts the IPv4 address wrapped by a mapped, NAT64 or 6to4 IPv6 address.</summary>
     private static byte[]? EmbeddedV4(byte[] a)
     {
         var upperZero = a.AsSpan(0, 10).IndexOfAnyExcept((byte)0) < 0;

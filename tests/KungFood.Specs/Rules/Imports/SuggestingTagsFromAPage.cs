@@ -19,7 +19,7 @@ public class SuggestingTagsFromAPage
                 Keywords = keywords ?? [],
                 Categories = categories ?? [],
                 Cuisines = cuisines ?? [],
-                Method = ExtractedMethod.JsonLd,
+                Method = ExtractionSource.JsonLd,
             }
         )!;
 

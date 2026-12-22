@@ -225,7 +225,7 @@ public class DraftingAnImport
         await Assert.That(after.Draft!.Title).IsNull();
     }
 
-    // A page whose recipe has no name in its data, only on the page: a model fills the title once one is scripted.
+    /// <summary>A page whose recipe title is on the page but not in its data.</summary>
     private static string UntitledPage(string visibleTitle) =>
         RecipePageHtml.Of(null, Eggs, Steps).Replace("<h1></h1>", $"<h1>{visibleTitle}</h1>");
 

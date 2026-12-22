@@ -16,7 +16,7 @@ function set(text: string) {
   if (servings) emit('set', servings)
 }
 
-// A whole number applies as it is typed; anything else waits until the field is left.
+/** Applies a typed whole number at once; other text waits for blur. */
 const typed = (text: string) => /^\d+$/.test(text.trim()) && set(text)
 </script>
 

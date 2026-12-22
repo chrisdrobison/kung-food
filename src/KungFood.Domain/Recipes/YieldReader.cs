@@ -3,11 +3,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Domain.Recipes;
 
-/// <summary>
-/// Reads the words a page gives for a yield ("Serves 6", "Makes 24 cookies", "4 to 6 servings") into a <see cref="RecipeYield"/>.
-/// Plain code, never a model. It reads an amount only when digits come first and what follows is plainly the thing counted;
-/// otherwise the whole text is kept as words with no amount.
-/// </summary>
+/// <summary>Reads a page's yield words into a <see cref="RecipeYield"/>.</summary>
 public static partial class YieldReader
 {
     private const string Fractions = "¼½¾⅓⅔⅛⅜⅝⅞";

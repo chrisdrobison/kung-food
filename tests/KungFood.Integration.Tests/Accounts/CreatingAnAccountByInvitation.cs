@@ -14,8 +14,7 @@ using static KungFood.Integration.Tests.Accounts.AccountScenes;
 
 namespace KungFood.Integration.Tests.Accounts;
 
-// The one check where an account is created, through each way of creating one. The mode is one setting for the whole
-// server, so these tests run alone and leave sign-ups open.
+/// <summary>The sign-up mode and invitation check on each way of creating an account.</summary>
 [NotInParallel]
 public class CreatingAnAccountByInvitation
 {

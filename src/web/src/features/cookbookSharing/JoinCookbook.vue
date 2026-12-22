@@ -22,7 +22,7 @@ const heading = ref<HTMLElement | null>(null)
 
 const householdName = computed(() => household.households.find((h) => h.id === household.householdId)?.name ?? null)
 
-// A link that was refused is done with; one that never reached the server can be tried again.
+/** Shows why joining failed; a refused link is discarded, an unreached one can be retried. */
 function failed(error: unknown) {
   const failure = failureOf(error)
   if (failure.kind === 'unreachable') problem.value = failureMessage(failure)

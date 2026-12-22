@@ -46,7 +46,7 @@ public static class ScanReading
                         group.Entries
                     )),
                 ],
-                Method = ExtractedMethod.ImageRead,
+                Method = ExtractionSource.ImageRead,
             },
             new AiFilledParts(title is not null, lines.Count > 0, steps.Count > 0)
         );

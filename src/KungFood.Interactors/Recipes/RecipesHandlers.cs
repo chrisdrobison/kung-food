@@ -91,13 +91,16 @@ public static class RecipesHandlers
         if (RecipeTags.NameFault(command.To) is { } fault)
             return Result.Fail<RecipeTagCount>(new TagNameInvalid(fault));
         var to = RecipeTags.Clean(command.To)!;
-        var fromKey = TagKey.Of(command.From);
-        var toKey = TagKey.Of(to);
+        var fromKey = TagKey.BuildTagKey(command.From);
+        var toKey = TagKey.BuildTagKey(to);
 
         var inUse = await recipes.ListTagsAsync(householdId, cancellationToken);
-        if (inUse.All(t => TagKey.Of(t.Label) != fromKey))
+        if (inUse.All(t => TagKey.BuildTagKey(t.Label) != fromKey))
             return Result.Fail<RecipeTagCount>(new NoSuchTag());
-        if (toKey != fromKey && inUse.FirstOrDefault(t => TagKey.Of(t.Label) == toKey) is { } kept)
+        if (
+            toKey != fromKey
+            && inUse.FirstOrDefault(t => TagKey.BuildTagKey(t.Label) == toKey) is { } kept
+        )
             to = kept.Label;
 
         foreach (
@@ -118,7 +121,7 @@ public static class RecipesHandlers
 
         return Result.Ok(
             (await recipes.ListTagsAsync(householdId, cancellationToken)).FirstOrDefault(t =>
-                TagKey.Of(t.Label) == toKey
+                TagKey.BuildTagKey(t.Label) == toKey
             ) ?? new RecipeTagCount(to, 0)
         );
     }
@@ -148,7 +151,9 @@ public static class RecipesHandlers
         foreach (var tag in command.Tags)
         {
             var label = RecipeTags.Clean(tag.Label)!;
-            label = sent.TryAdd(TagKey.Of(label), label) ? label : sent[TagKey.Of(label)];
+            label = sent.TryAdd(TagKey.BuildTagKey(label), label)
+                ? label
+                : sent[TagKey.BuildTagKey(label)];
             foreach (var id in tag.RecipeIds)
             {
                 var labels = labelsFor.TryGetValue(id, out var held) ? held : labelsFor[id] = [];
@@ -560,7 +565,7 @@ public static class RecipesHandlers
                     {
                         Title = command.Title,
                         IngredientGroups = read,
-                        Method = ExtractedMethod.AssistantSaved,
+                        Method = ExtractionSource.AssistantSaved,
                         Completeness = new CompletenessScore(true, true, true, false),
                     },
                     source is null ? [] : [source],
@@ -577,7 +582,7 @@ public static class RecipesHandlers
                         Facts: facts.Value,
                         Provenance: new RecipeProvenance(
                             source,
-                            ExtractedMethod.AssistantSaved,
+                            ExtractionSource.AssistantSaved,
                             null,
                             clock.GetUtcNow(),
                             IngredientLineParser.Version,

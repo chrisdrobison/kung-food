@@ -3,15 +3,19 @@ using KungFood.Domain.RecipePhotos;
 
 namespace KungFood.Domain.Planning;
 
-/// <summary>
-/// A planned meal as it is read. <paramref name="Title"/> is the recipe's current title, or the one kept when planned once <paramref name="RecipeGone"/>;
-/// null for eating out. <paramref name="EaterIds"/> are the planned eaters who are still in the household; <paramref name="Everyone"/> says they are all of it.
-/// For leftovers, <paramref name="Title"/>, <paramref name="RecipeId"/> and <paramref name="RecipeGone"/> are those of the meal they are of, and
-/// <paramref name="SourceDay"/> is the day it is cooked. For a recipe meal, <paramref name="LeftoverIds"/> are the leftovers of it.
-/// <paramref name="FoodConflicts"/> are the foods of the meal's recipe that its own eaters do not eat; none for eating out and a gone recipe.
-/// <paramref name="Outcome"/> is how the meal went: <paramref name="Entry"/> is the cook log entry that answers it when cooked.
-/// <paramref name="Photo"/> and <paramref name="ShownMinutes"/> are those of the recipe (for leftovers, the photo only).
-/// </summary>
+/// <summary>A planned meal as it is read, against the household's current recipes and eaters.</summary>
+/// <param name="Title">The current recipe title, or the one kept when planned once the recipe is gone; null for eating out.</param>
+/// <param name="RecipeGone">Whether the recipe was deleted.</param>
+/// <param name="EaterIds">The planned eaters still in the household.</param>
+/// <param name="Everyone">Whether they are the whole household.</param>
+/// <param name="FoodConflicts">The foods of the recipe that this meal's eaters do not eat.</param>
+/// <param name="RecipeId">The recipe; for leftovers, that of the meal they are of.</param>
+/// <param name="SourceDay">For leftovers, the day the meal they are of is cooked.</param>
+/// <param name="LeftoverIds">For a recipe meal, the leftovers of it.</param>
+/// <param name="Outcome">How the meal went.</param>
+/// <param name="Entry">The cook log entry that answers it, when cooked.</param>
+/// <param name="Photo">The recipe's photo, for leftovers too.</param>
+/// <param name="ShownMinutes">The recipe's time; null for leftovers.</param>
 public sealed record PlannedMealView(
     PlannedMeal Meal,
     string? Title,

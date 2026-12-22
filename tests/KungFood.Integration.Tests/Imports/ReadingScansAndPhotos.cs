@@ -28,7 +28,6 @@ public class ReadingScansAndPhotos
 
     private static ModelUsage Used() => new("a-model", 3_000, 400, new ModelPrice(1m, 5m));
 
-    // Costs two dollars, more than the household's monthly cap.
     private static ModelUsage Costly() => new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
 
     private async Task<Import> UploadedAsync(Caller who, byte[] file, string fileName)
@@ -37,7 +36,7 @@ public class ReadingScansAndPhotos
         return await ImportFlows.SettledAsync(App, who, started.Value.Id);
     }
 
-    // A photo whose upright size is its own: every test that sends a picture to the model uses sizes no other test uses.
+    /// <summary>Makes an upright JPEG; each test uses sizes no other does.</summary>
     private async Task<byte[]> JpegAsync(int width, int height)
     {
         var png = Pictures.Png(width, height);
@@ -51,7 +50,7 @@ public class ReadingScansAndPhotos
         });
     }
 
-    // The calls that send a picture of these sizes, one for each picture in order: the model is sent the upright JPEGs made of the files.
+    /// <summary>Matches model calls sending pictures of these sizes, in order.</summary>
     private static Func<ModelAsk, bool> SendingPictures(params (int Width, int Height)[] sizes) =>
         ask =>
             ask.Capability == ModelCapability.ReadRecipeFromImage
@@ -107,7 +106,7 @@ public class ReadingScansAndPhotos
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         var draft = import.Draft!;
-        await Assert.That(draft.Method).IsEqualTo(ExtractedMethod.ImageRead);
+        await Assert.That(draft.Method).IsEqualTo(ExtractionSource.ImageRead);
         await Assert.That(draft.Title).IsEqualTo("Smoky Lentil Stew");
         await Assert.That(draft.AiFilled).IsEqualTo(new AiFilledParts(true, true, true));
         await Assert.That(draft.AiModels).IsEquivalentTo(["a-model"]);
@@ -136,7 +135,7 @@ public class ReadingScansAndPhotos
         var import = await UploadedAsync(sam, photo, "card.jpg");
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
-        await Assert.That(import.Draft!.Method).IsEqualTo(ExtractedMethod.ImageRead);
+        await Assert.That(import.Draft!.Method).IsEqualTo(ExtractionSource.ImageRead);
         var request = App.Images.Of(photo).Requests.Single();
         await Assert.That(request.Format).IsEqualTo(ImageVariantFormat.Jpeg);
         await Assert.That(request.MaxEdge).IsEqualTo(ImportRules.ScanMaxEdge);
@@ -178,7 +177,7 @@ public class ReadingScansAndPhotos
         );
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
-        await Assert.That(import.Draft!.Method).IsEqualTo(ExtractedMethod.ImageRead);
+        await Assert.That(import.Draft!.Method).IsEqualTo(ExtractionSource.ImageRead);
         var sent = App.Models.Asked(SendingPictures(sizes)).Single().Attachments;
         await Assert.That(sent.Count).IsEqualTo(3);
         await Assert
@@ -205,7 +204,7 @@ public class ReadingScansAndPhotos
 
         var import = await UploadedAsync(sam, pdf, "stew.pdf");
 
-        await Assert.That(import.Draft!.Method).IsEqualTo(ExtractedMethod.DocumentText);
+        await Assert.That(import.Draft!.Method).IsEqualTo(ExtractionSource.DocumentText);
         await Assert.That(App.Models.Asked(ModelAsk.Sending(pdf))).IsEmpty();
         await Assert.That(App.Models.Asked(ModelAsk.Mentioning(tag))).IsEmpty();
         await Assert.That(App.Images.Of(pdf).Requests).IsEmpty();
@@ -416,7 +415,7 @@ public class ReadingScansAndPhotos
         var provenance = (await App.Send<Result<Recipe>>(new GetRecipe(sam, saved.Value.Id)))
             .Value
             .Provenance!;
-        await Assert.That(provenance.Method).IsEqualTo(ExtractedMethod.ImageRead);
+        await Assert.That(provenance.Method).IsEqualTo(ExtractionSource.ImageRead);
         await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.File);
         await Assert.That(provenance.FileName).IsEqualTo("card.jpg");
         await Assert.That(provenance.AiModel).IsEqualTo("a-model");

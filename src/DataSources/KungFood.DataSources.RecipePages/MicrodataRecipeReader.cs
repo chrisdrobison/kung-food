@@ -55,7 +55,7 @@ internal static class MicrodataRecipeReader
                 )
                 ?? pageUrl.ToString(),
             Description = Text(props, "description"),
-            Method = ExtractedMethod.Microdata,
+            Method = ExtractionSource.Microdata,
         };
     }
 
@@ -69,7 +69,7 @@ internal static class MicrodataRecipeReader
                 .Where(text => text.Length > 0),
         ];
 
-    // Jetpack's recipe block marks its directions with the h-recipe class only, not with an itemprop.
+    /// <summary>Reads Jetpack directions, which are marked only by the h-recipe class.</summary>
     private static IReadOnlyList<ExtractedStepSection> MicroformatInstructions(IElement scope) =>
         scope.QuerySelector(".e-instructions, .instructions") is { } directions
         && TextCleaner.Lines(directions.InnerHtml) is { Count: > 0 } steps

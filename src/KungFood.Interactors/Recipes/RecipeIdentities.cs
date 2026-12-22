@@ -26,9 +26,10 @@ internal sealed class RecipeIdentities
 
     public static RecipeIdentities Of(Recipe existing) => new(existing);
 
-    public Result<Guid> IngredientGroup(Guid? id, string at) => Claim(_ingredientGroups, id, at);
+    public Result<Guid> ClaimIngredientGroupId(Guid? id, string at) =>
+        Claim(_ingredientGroups, id, at);
 
-    public Result<Guid> Line(Guid? id, string at) => Claim(_lines, id, at);
+    public Result<Guid> ClaimLineId(Guid? id, string at) => Claim(_lines, id, at);
 
     public RecipeInvalid? NameLine(string reference, Guid id, string at) =>
         _lineRefs.TryAdd(reference, id)
@@ -38,9 +39,9 @@ internal sealed class RecipeIdentities
     public Guid? LineNamed(string reference) =>
         _lineRefs.TryGetValue(reference, out var id) ? id : null;
 
-    public Result<Guid> StepGroup(Guid? id, string at) => Claim(_stepGroups, id, at);
+    public Result<Guid> ClaimStepGroupId(Guid? id, string at) => Claim(_stepGroups, id, at);
 
-    public Result<Guid> Step(Guid? id, string at) => Claim(_steps, id, at);
+    public Result<Guid> ClaimStepId(Guid? id, string at) => Claim(_steps, id, at);
 
     private Result<Guid> Claim(HashSet<Guid> known, Guid? id, string at)
     {

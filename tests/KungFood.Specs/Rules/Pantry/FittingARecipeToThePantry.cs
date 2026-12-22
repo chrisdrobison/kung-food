@@ -32,8 +32,8 @@ public class FittingARecipeToThePantry
         RecipePantryFit.Of(
             lines,
             Catalogue,
-            PantryRules.OnHand(pantry),
-            PantryRules.Out(pantry),
+            PantryRules.FindOnHandFoods(pantry),
+            PantryRules.FindOutOfStockFoods(pantry),
             Substitutes.None,
             SimilarFoods.None,
             new Dictionary<string, DateOnly>()
@@ -97,7 +97,7 @@ public class FittingARecipeToThePantry
         await Assert
             .That(FitsOf(fit))
             .IsEquivalentTo([LineFit.OnHand], CollectionOrdering.Matching);
-        await Assert.That(PantryRules.Out(pantry)).IsEmpty();
+        await Assert.That(PantryRules.FindOutOfStockFoods(pantry)).IsEmpty();
     }
 
     [Test]
@@ -165,8 +165,8 @@ public class FittingARecipeToThePantry
         var fits = PantryRecipeFits.Of(
             [Line("1 leek"), new RecipeLineText(other, Guid.NewGuid(), " ", null)],
             Catalogue,
-            PantryRules.OnHand(pantry),
-            PantryRules.Out(pantry),
+            PantryRules.FindOnHandFoods(pantry),
+            PantryRules.FindOutOfStockFoods(pantry),
             Substitutes.None,
             new Dictionary<string, DateOnly>()
         );

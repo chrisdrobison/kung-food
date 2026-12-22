@@ -6,11 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace KungFood.Integration.Tests.HouseholdsApart;
 
-/// <summary>
-/// Query filters do not reach raw SQL and an entity with no filter reads every household's rows, so a new household table
-/// or statement has to be caught here ([ADR 0065](../../../doc/decisions/0065-household-scoping-without-row-level-security.md)).
-/// Needs no database, only the model and the source files.
-/// </summary>
+/// <summary>Checks that every household table and raw SQL statement is scoped (ADR 0065).</summary>
 public class HouseholdScopeGuard
 {
     // Statements allowed to touch a household table without naming "HouseholdId", by file.
@@ -90,7 +86,7 @@ public class HouseholdScopeGuard
         await Assert.That(stale).IsEmpty();
     }
 
-    // A join on the column alone does not scope a statement; the comparison with a parameter, or the inserted column, does.
+    /// <summary>Whether the SQL compares or inserts HouseholdId; a join alone does not count.</summary>
     private static bool NamesTheHousehold(string sql) =>
         Regex.IsMatch(sql, "\"HouseholdId\"\\s*=\\s*\\{")
         || (

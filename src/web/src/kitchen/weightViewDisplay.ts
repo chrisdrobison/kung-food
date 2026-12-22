@@ -42,10 +42,8 @@ function weightShown(estimate: EstimatedWeight, factor: Ratio, units: UnitSystem
 }
 
 /**
- * Shows an ingredient line by weight, in grams (`metric`) or ounces and pounds (`us`). A stated weight is shown as
- * that unit system's view shows it. A volume under one US tablespoon after scaling stays a volume. Otherwise an
- * estimated weight, linear in the amount, is scaled and shown as a weight in those units and marked as an estimate unless it is the household's own.
- * A line with no weight shows as the unit system's view shows it, a count by its scale mode. A fixed line is weighed as written; a to-taste one reads to taste.
+ * Shows a line by weight, in grams or ounces and pounds. An estimate is marked unless it is the household's own; a volume under one US
+ * tablespoon stays a volume.
  */
 export function weightViewAmount(
   quantity: Quantity,

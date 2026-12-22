@@ -67,7 +67,7 @@ public class RecipeCopies
         };
 
     private static Recipe CopyOf(Recipe original, Guid? id = null) =>
-        RecipeCopy.Of(
+        RecipeCopy.CopyRecipe(
             original,
             id ?? Guid.NewGuid(),
             "Casey Cook's household",
@@ -176,7 +176,7 @@ public class RecipeCopies
     {
         var imported = new RecipeProvenance(
             Page,
-            ExtractedMethod.AssistantSaved,
+            ExtractionSource.AssistantSaved,
             Guid.NewGuid(),
             Then,
             4,
@@ -205,7 +205,7 @@ public class RecipeCopies
         var original = Pie();
         var cookbookId = Guid.NewGuid();
 
-        var copy = RecipeCopy.Of(
+        var copy = RecipeCopy.CopyRecipe(
             original,
             Guid.NewGuid(),
             "Casey Cook's household",
@@ -224,7 +224,7 @@ public class RecipeCopies
         var first = new CopiedFrom("Alex's household", Guid.NewGuid(), Guid.NewGuid(), 2, Then);
         var original = Pie(copiedFrom: first);
 
-        var copy = RecipeCopy.Of(
+        var copy = RecipeCopy.CopyRecipe(
             original,
             Guid.NewGuid(),
             "Casey Cook's household",
@@ -273,6 +273,6 @@ public class RecipeCopies
             copiedFrom: new CopiedFrom("Alex's household", Guid.NewGuid(), Guid.NewGuid(), 2, Then)
         );
 
-        await Assert.That(SharedRecipe.Of(copied).CopiedFrom).IsNull();
+        await Assert.That(SharedRecipe.HidePrivateParts(copied).CopiedFrom).IsNull();
     }
 }

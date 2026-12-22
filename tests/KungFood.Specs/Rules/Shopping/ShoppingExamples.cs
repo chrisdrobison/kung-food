@@ -5,7 +5,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Specs.Rules.Shopping;
 
-// What the shopping rules tests build their lists from.
+/// <summary>Builds the lists the shopping rule tests use.</summary>
 internal static class ShoppingExamples
 {
     public static readonly FoodCatalogue Catalogue = FoodSeed.Catalogue();

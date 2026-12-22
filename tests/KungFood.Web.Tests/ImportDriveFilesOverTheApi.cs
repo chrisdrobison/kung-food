@@ -7,8 +7,10 @@ using static KungFood.Web.Tests.ImportsEdge;
 
 namespace KungFood.Web.Tests;
 
-// The Drive endpoints and nothing behind them: the route, the JSON binding, the settings and each refusal the handler can give.
-// What Drive's answers turn into is tested on the whole system in KungFood.Integration.Tests/Imports/ImportingFromGoogleDrive.
+/// <summary>
+/// The Drive endpoints and nothing behind them: the route, the JSON binding, the settings and each refusal the handler can give. What
+/// Drive's answers turn into is tested on the whole system in KungFood.Integration.Tests/Imports/ImportingFromGoogleDrive.
+/// </summary>
 public class ImportDriveFilesOverTheApi
 {
     private static readonly string DrivePath = $"{Root}/drive";

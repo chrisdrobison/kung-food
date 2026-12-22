@@ -56,7 +56,7 @@ public class ReadingAVideo
         await Assert
             .That(extracted.SourceUrl)
             .IsEqualTo("https://www.youtube.com/watch?v=aB3_dE-6gH9");
-        await Assert.That(extracted.Method).IsEqualTo(ExtractedMethod.PageText);
+        await Assert.That(extracted.Method).IsEqualTo(ExtractionSource.PageText);
         await Assert.That(extracted.Ingredients).IsEmpty();
         await Assert.That(extracted.StepSections).IsEmpty();
     }

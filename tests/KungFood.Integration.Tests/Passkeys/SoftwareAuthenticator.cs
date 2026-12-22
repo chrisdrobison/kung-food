@@ -6,9 +6,7 @@ using System.Text.Json.Nodes;
 
 namespace KungFood.Integration.Tests.Passkeys;
 
-// A WebAuthn authenticator in software: one ES256 key pair and one discoverable credential, "none" attestation.
-// It does what a browser plus platform authenticator do, so the server sees exactly what a real passkey sends.
-// Limits: no counter beyond a plain increment, no other algorithms, no extensions, no attestation formats.
+/// <summary>A software WebAuthn authenticator: one ES256 discoverable credential, "none" attestation.</summary>
 internal sealed class SoftwareAuthenticator
 {
     private const byte UserPresent = 0x01;

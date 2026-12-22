@@ -9,7 +9,7 @@ public class AmbientClock : TimeProvider
 
     public override DateTimeOffset GetUtcNow() => _now.Value ?? Start;
 
-    // Whole seconds only: Postgres keeps microseconds, and a time read back must equal the time set.
+    /// <summary>Whole seconds: Postgres keeps microseconds. (move inside Set)</summary>
     public void Set(DateTimeOffset now) =>
         _now.Value = new DateTimeOffset(
             now.Ticks - now.Ticks % TimeSpan.TicksPerSecond,

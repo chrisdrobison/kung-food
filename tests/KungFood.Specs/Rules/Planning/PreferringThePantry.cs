@@ -12,7 +12,7 @@ public class PreferringThePantry
     private static readonly Eater Sam = new(Guid.NewGuid(), "Sam", null, []);
 
     private sealed record Dish(
-        ProposalRecipe Recipe,
+        CandidateRecipe Recipe,
         IReadOnlyList<LineFood> Lines,
         int Unknown = 0
     );
@@ -21,13 +21,13 @@ public class PreferringThePantry
         new(Guid.NewGuid(), new Food(name, name, [], category, FoodAisle.Produce));
 
     private static Dish Made(string title, int unknown = 0, params string[] foods) =>
-        new(new ProposalRecipe(Guid.NewGuid(), title), [.. foods.Select(f => Food(f))], unknown);
+        new(new CandidateRecipe(Guid.NewGuid(), title), [.. foods.Select(f => Food(f))], unknown);
 
     private static Dish Needs(string title, int count) =>
         Made(title, 0, [.. Enumerable.Range(0, count).Select(i => $"{title}-{i}")]);
 
     private static Dish With(string title, params LineFood[] lines) =>
-        new(new ProposalRecipe(Guid.NewGuid(), title), lines);
+        new(new CandidateRecipe(Guid.NewGuid(), title), lines);
 
     private static ProposalVerdict Said(Dish dish, Verdict verdict) =>
         new(dish.Recipe.Id, Sam.Id, Sam.Name, verdict);

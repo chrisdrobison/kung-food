@@ -5,7 +5,7 @@ Named, ordered collections of a household's recipes. Decisions: [ADR 0041](../..
 ## Rules
 
 1. `Cookbook` (Domain) holds the recipe ids in no section and its `CookbookSection`s, each with its recipe ids; `RecipeIds` is the whole flat order, computed. Recipes do not know their cookbooks.
-2. `CookbookRules` checks the name and description. `TextKey.Of` (shared with `TagKey`) makes the name key, and `(HouseholdId, NameKey)` is unique.
+2. `CookbookRules` checks the name and description. `TextKey.BuildTextKey` (shared with `TagKey`) makes the name key, and `(HouseholdId, NameKey)` is unique.
 3. `ICookbookRepository` is `CookbookRepository` over `Cookbooks`, `CookbookSections` and `CookbookRecipes`: household id on all, cascade from `Recipes` and from `Cookbooks`, a dense `Position` across the whole cookbook. Every change to places or sections takes the cookbook row lock and renumbers. `CookbookRecipes.SectionId` has no delete action: `RemoveSectionAsync` moves the recipes out first.
 4. `CookbooksHandlers` answers create, update, delete, list, get, add and remove a recipe, make, rename and remove a section, set the order, and the cookbooks of a recipe. Only the household that has the cookbook makes, renames and removes a section; every such change touches `UpdatedAt`.
 5. `AddRecipeToCookbook` passes the caller's account to `AddRecipeAsync`, so the place keeps who added the recipe and when; the archive restore passes none, and a reorder keeps both ([ADR 0099](../../../doc/decisions/0099-activity-of-a-shared-cookbook.md)).

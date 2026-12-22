@@ -7,8 +7,7 @@ using KungFood.StandIns;
 
 namespace KungFood.Integration.Tests.Passwords;
 
-// One journey over the real API, the real Mailpit and a real session: what the bus tests in Accounts/ResettingAPassword and the
-// edge tests in KungFood.Web.Tests cannot show together. The link points at the page the API's public origin names.
+/// <summary>One password reset journey over the real API, Mailpit and session.</summary>
 public class ResettingAPasswordOverTheApi
 {
     private const string Old = "correct horse battery";

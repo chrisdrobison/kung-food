@@ -12,7 +12,7 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The API host with a stand-in for the web app's build output as its web root.
+/// <summary>The API host with a stand-in for the web app's build output as its web root.</summary>
 internal sealed class BuiltSite(
     string environment = "Development",
     bool storedKeys = false,

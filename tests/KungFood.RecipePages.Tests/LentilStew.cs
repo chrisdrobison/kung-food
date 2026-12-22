@@ -52,7 +52,7 @@ internal static class LentilStew
             Author = Author,
             Ingredients = Ingredients,
             StepSections = [new(null, Steps)],
-            Method = ExtractedMethod.JsonLd,
+            Method = ExtractionSource.JsonLd,
         }
     );
 }

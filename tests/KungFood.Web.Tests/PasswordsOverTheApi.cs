@@ -11,8 +11,10 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The password endpoints and what they answer for each refusal; the rules behind them are tested on Postgres,
-// and real hashing, the session and the lock end to end in KungFood.Integration.Tests/Passwords.
+/// <summary>
+/// The password endpoints and what they answer for each refusal; the rules behind them are tested on Postgres, and real hashing, the
+/// session and the lock end to end in KungFood.Integration.Tests/Passwords.
+/// </summary>
 public class PasswordsOverTheApi
 {
     private const string Right = "correct horse battery";

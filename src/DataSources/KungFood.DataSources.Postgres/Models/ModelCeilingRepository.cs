@@ -9,14 +9,14 @@ namespace KungFood.DataSources.Postgres.Models;
 
 internal sealed class ModelCeilingRepository(KungFoodDbContext db) : IModelCeilingRepository
 {
-    public Task<decimal?> SavedAsync(CancellationToken cancellationToken = default) =>
+    public Task<decimal?> FindSavedCeilingAsync(CancellationToken cancellationToken = default) =>
         db
             .ServerSettings.AsNoTracking()
             .Where(s => s.Id == 1)
             .Select(s => s.ModelCeilingUsd)
             .FirstOrDefaultAsync(cancellationToken);
 
-    public async Task<decimal> SpendAsync(
+    public async Task<decimal> GetTotalSpendAsync(
         UsageMonth month,
         CancellationToken cancellationToken = default
     )
@@ -30,7 +30,7 @@ internal sealed class ModelCeilingRepository(KungFoodDbContext db) : IModelCeili
             ?? 0m;
     }
 
-    public Task<AdminChange> SetAsync(
+    public Task<AdminActionResult> SetAsync(
         Guid adminId,
         decimal? usd,
         DateTimeOffset at,
@@ -48,9 +48,9 @@ internal sealed class ModelCeilingRepository(KungFoodDbContext db) : IModelCeili
                     cancellationToken
                 );
                 if (row?.ModelCeilingUsd == usd)
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
                 if (row is null && usd is null)
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
 
                 if (row is null)
                     db.ServerSettings.Add(new ServerSettings { ModelCeilingUsd = usd });
@@ -81,7 +81,7 @@ internal sealed class ModelCeilingRepository(KungFoodDbContext db) : IModelCeili
                     }
                 );
                 await db.SaveChangesAsync(cancellationToken);
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );

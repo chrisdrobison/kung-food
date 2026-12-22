@@ -7,7 +7,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Households;
 
-// The pure rules are in Specs/Rules/Households/HouseholdOwnerRules.
+/// <summary>Making and removing household owners.</summary>
 public class ChangingWhoOwnsAHousehold
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

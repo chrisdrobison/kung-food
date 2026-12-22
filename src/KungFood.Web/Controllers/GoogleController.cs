@@ -14,10 +14,8 @@ using Wolverine;
 namespace KungFood.Web.Controllers;
 
 /// <summary>
-/// Signs in with Google, or links Google to the signed-in account. Each flow is a pair of top-level
-/// browser navigations: one starts it and Google answers to the callback, which sends the browser to
-/// the other to finish it. A refusal answers a problem, except to a browser navigation (one that accepts
-/// HTML), which is redirected to <c>/sign-in</c> or <c>/account</c> with <c>?problem=&lt;slug&gt;</c>.
+/// Signs in with Google, or links Google to the signed-in account. A refusal answers a problem, except to a browser navigation, which is
+/// redirected with <c>?problem=&lt;slug&gt;</c>.
 /// </summary>
 [ApiController]
 [Route("/api/auth/google")]
@@ -216,7 +214,7 @@ public sealed class GoogleController(
             linking
         );
 
-    // A browser navigation goes back into the app with the refusal's fixed name; anything else gets the problem.
+    /// <summary>Redirects a browser navigation into the app; answers anything else with the problem.</summary>
     private ActionResult Refuse(Problem problem, string detail, bool linking) =>
         GoogleReturn.IsNavigation(Request)
             ? LocalRedirect(GoogleReturn.PathFor(problem, linking))

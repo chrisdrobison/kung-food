@@ -15,7 +15,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.CookbookSharing;
 
-// Scenario numbers are those of issue 364. A household B is the one that reads, A the one that has the cookbook, C a stranger.
+/// <summary>Household A sharing a cookbook with B (issue 364); C is a stranger.</summary>
 public class SharingACookbook
 {
     private static readonly DateTimeOffset Noon = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
@@ -106,7 +106,7 @@ public class SharingACookbook
         var cookbook = await App.MakeCookbook(a, "Weeknights");
         var provenance = new RecipeProvenance(
             new Uri("https://example.com/pancakes"),
-            ExtractedMethod.AssistantSaved,
+            ExtractionSource.AssistantSaved,
             null,
             Noon,
             1,

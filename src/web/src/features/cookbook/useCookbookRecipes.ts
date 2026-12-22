@@ -137,7 +137,7 @@ export function useCookbookRecipes(
     announcement.value = text
   }
 
-  // Each change waits for the ones before it. After a refusal the ones queued behind it are dropped.
+  /** Sends a change after those before it; a refusal drops the ones queued behind. */
   function enqueue(task: () => Promise<void>): Promise<boolean> {
     const mine = epoch
     waiting += 1
@@ -160,7 +160,7 @@ export function useCookbookRecipes(
     return run
   }
 
-  // A change the person is waiting on in a dialog: it takes its turn, and its refusal goes to the dialog.
+  /** Runs a dialog's change in its turn; its refusal goes to the dialog. */
   function serial<T>(task: () => Promise<T>): Promise<T> {
     const run = chain.then(task)
     chain = run.then(
@@ -176,7 +176,7 @@ export function useCookbookRecipes(
     layout.value = cloneLayout(confirmed)
   }
 
-  // Cleared first, so the same words said again are a new toast.
+  /** Shows the text as a new toast, even when the same words were just said. */
   function tell(text: string) {
     problem.value = null
     problem.value = text

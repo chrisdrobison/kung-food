@@ -5,8 +5,7 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 namespace KungFood.Web.OAuth;
 
 /// <summary>
-/// Keeps the application row of a client in step with its metadata document. A client is created on first sight and updated when
-/// its document changed. One process-wide lock serialises it, and a create that loses a race against another writer is read back and updated.
+/// Keeps a client's application row in step with its metadata document: created on first sight, updated when the document changed.
 /// </summary>
 internal sealed class ClientRegistration(
     IOpenIddictApplicationManager applications,

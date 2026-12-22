@@ -7,8 +7,10 @@ using static KungFood.Web.Tests.ImportsEdge;
 
 namespace KungFood.Web.Tests;
 
-// What `GET .../imports/{importId}` puts on the wire for an import in each state and of each kind, from the import the bus answers with.
-// What made the import that way is tested on Postgres, in KungFood.Integration.Tests/Imports.
+/// <summary>
+/// What `GET .../imports/{importId}` puts on the wire for an import in each state and of each kind, from the import the bus answers with.
+/// What made the import that way is tested on Postgres, in KungFood.Integration.Tests/Imports.
+/// </summary>
 public class ImportReadsOverTheApi
 {
     private const string Flour =
@@ -109,7 +111,7 @@ public class ImportReadsOverTheApi
                 Yield = "Serves 6",
                 PrepTime = TimeSpan.FromSeconds(601),
                 CookTime = TimeSpan.FromMinutes(30),
-                Method = ExtractedMethod.JsonLd,
+                Method = ExtractionSource.JsonLd,
             }
         )!;
 
@@ -135,7 +137,7 @@ public class ImportReadsOverTheApi
             {
                 Title = "Chili",
                 Ingredients = ["1 onion"],
-                Method = ExtractedMethod.JsonLd,
+                Method = ExtractionSource.JsonLd,
             }
         )!;
 
@@ -155,7 +157,7 @@ public class ImportReadsOverTheApi
                 Ingredients = ["1 onion"],
                 Keywords = ["weeknight, one pot"],
                 Categories = ["Dinner"],
-                Method = ExtractedMethod.JsonLd,
+                Method = ExtractionSource.JsonLd,
             }
         )!;
 
@@ -192,7 +194,7 @@ public class ImportReadsOverTheApi
     public async Task A_draft_with_nothing_from_a_model_says_so()
     {
         var draft = ImportDraft.From(
-            new ExtractedRecipe { Title = "Pie", Method = ExtractedMethod.JsonLd }
+            new ExtractedRecipe { Title = "Pie", Method = ExtractionSource.JsonLd }
         )!;
 
         var read = (await ReadAsync(Drafted(draft))).GetProperty("draft");
@@ -259,7 +261,7 @@ public class ImportReadsOverTheApi
             ImportDraft.From(
                 PastedTextReader.Read(text) with
                 {
-                    Method = ExtractedMethod.DocumentText,
+                    Method = ExtractionSource.DocumentText,
                 }
             )!,
             Kind: ImportSourceKind.File,
@@ -295,7 +297,7 @@ public class ImportReadsOverTheApi
                 Title = "Soup",
                 Ingredients = ["1 onion"],
                 StepSections = [new(null, ["Chop."])],
-                Method = ExtractedMethod.ImageRead,
+                Method = ExtractionSource.ImageRead,
             }
         )! with
         {
@@ -329,7 +331,7 @@ public class ImportReadsOverTheApi
     [Test]
     [MethodDataSource(nameof(Methods))]
     public async Task Every_method_a_draft_was_read_by_has_its_name_on_the_wire(
-        ExtractedMethod method
+        ExtractionSource method
     )
     {
         var draft = ImportDraft.From(Pie with { Method = method })!;
@@ -597,7 +599,7 @@ public class ImportReadsOverTheApi
         await Assert.That(sentences.All(s => !string.IsNullOrEmpty(s))).IsTrue();
     }
 
-    public static IEnumerable<ExtractedMethod> Methods() => Enum.GetValues<ExtractedMethod>();
+    public static IEnumerable<ExtractionSource> Methods() => Enum.GetValues<ExtractionSource>();
 
     public static IEnumerable<ImportStatus> Statuses() => Enum.GetValues<ImportStatus>();
 
@@ -609,7 +611,7 @@ public class ImportReadsOverTheApi
             {
                 Title = "Pie",
                 Ingredients = ["1 apple", "– 2 cups flour"],
-                Method = ExtractedMethod.PageText,
+                Method = ExtractionSource.PageText,
             }
         )! with
         {

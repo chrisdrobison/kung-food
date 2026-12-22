@@ -5,7 +5,10 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// EdgeOnlySite with /mcp in front: a secret answers as the token made for it, and a token's permissions are checked as the interactor checks them.
+/// <summary>
+/// EdgeOnlySite with /mcp in front: a secret answers as the token made for it, and a token's permissions are checked as the interactor
+/// checks them.
+/// </summary>
 internal sealed class McpSite : IDisposable
 {
     private readonly EdgeOnlySite _site = new();

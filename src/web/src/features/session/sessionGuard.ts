@@ -4,14 +4,14 @@ import { useSessionStore } from './useSessionStore'
 
 const entryRoutes = ['sign-in', 'register']
 
-// Only a path inside this app, and never one that leads straight back to an entry page.
+/** The path to return to after entry: inside the app and never an entry page. */
 export function returnTarget(route: Pick<RouteLocationNormalized, 'query'>) {
   const wanted = route.query.redirect
   if (typeof wanted !== 'string' || !/^\/(?![/\\])/.test(wanted)) return '/'
   return entryRoutes.some((name) => wanted === `/${name}` || wanted.startsWith(`/${name}?`)) ? '/' : wanted
 }
 
-// The not-found page at the address asked for, so a back office that is not there looks like any other missing page.
+/** Redirects to the not-found page at the requested address, hiding the back office. */
 function notFound(to: RouteLocationNormalized) {
   return { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') }, query: to.query, hash: to.hash }
 }

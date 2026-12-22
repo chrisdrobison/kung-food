@@ -174,7 +174,7 @@ Looking up the barcode of a scanned product in Open Food Facts.
 
 ### `PageFetcher`
 
-The limits of a page fetch, bound from the `PageFetcher` section. The defaults are the safe ones.
+The limits of a page fetch, bound from the `PageFetcher` section.
 
 | Key | Environment variable | Type | Default | Summary |
 |---|---|---|---|---|

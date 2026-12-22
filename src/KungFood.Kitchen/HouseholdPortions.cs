@@ -1,10 +1,6 @@
 namespace KungFood.Kitchen;
 
-/// <summary>
-/// Puts a household's own weights among a food's USDA portions ([ADR 0130](../../doc/decisions/0130-household-food-weights.md)). Pure.
-/// A household volume weight replaces every USDA volume portion with the same preparation, whatever volume measure each has. A household
-/// count weight replaces the USDA portion with the same measure and preparation. A weight with nothing to replace is added.
-/// </summary>
+/// <summary>Merges household weights into USDA portions, replacing those of the same measure kind and preparation (ADR 0130).</summary>
 public static class HouseholdPortions
 {
     public static IReadOnlyList<WeightPortion> Merge(

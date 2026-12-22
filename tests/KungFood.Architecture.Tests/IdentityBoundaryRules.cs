@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace KungFood.Architecture.Tests;
 
-// ASP.NET Core Identity runs the sign-in ceremony in the transport and nowhere else; the transport reaches storage only over the bus.
+/// <summary>Keeps ASP.NET Core Identity in the transport, and storage behind the bus.</summary>
 public partial class IdentityBoundaryRules
 {
     private const string Web = "src/KungFood.Web/";

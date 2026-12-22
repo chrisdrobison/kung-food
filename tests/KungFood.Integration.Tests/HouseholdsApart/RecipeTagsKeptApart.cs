@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KungFood.Integration.Tests.HouseholdsApart;
 
-// Tags are raw SQL, so the list, the filter, the tag list and the search each name the household themselves.
+/// <summary>Tag list, filter and search stay within one household.</summary>
 public class RecipeTagsKeptApart
 {
     private static readonly DateTimeOffset Day = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
@@ -73,10 +73,16 @@ public class RecipeTagsKeptApart
         await recipes.AddAsync(home, creme, account);
         await recipes.AddAsync(home, Sample("Toast"), account);
 
-        var one = await recipes.ListAsync(home, [TagKey.Of("WEEKNIGHT")]);
-        var accent = await recipes.ListAsync(home, [TagKey.Of("creme")]);
-        var both = await recipes.ListAsync(home, [TagKey.Of("weeknight"), TagKey.Of("vegetarian")]);
-        var neither = await recipes.ListAsync(home, [TagKey.Of("weeknight"), TagKey.Of("crème")]);
+        var one = await recipes.ListAsync(home, [TagKey.BuildTagKey("WEEKNIGHT")]);
+        var accent = await recipes.ListAsync(home, [TagKey.BuildTagKey("creme")]);
+        var both = await recipes.ListAsync(
+            home,
+            [TagKey.BuildTagKey("weeknight"), TagKey.BuildTagKey("vegetarian")]
+        );
+        var neither = await recipes.ListAsync(
+            home,
+            [TagKey.BuildTagKey("weeknight"), TagKey.BuildTagKey("crème")]
+        );
         var all = await recipes.ListAsync(home);
 
         await Assert.That(one.Select(r => r.Id)).IsEquivalentTo([chili.Id]);
@@ -187,7 +193,12 @@ public class RecipeTagsKeptApart
         await recipes.AddAsync(home, Sample("Lentil Stew", "weekend"), account);
         await recipes.AddAsync(home, Sample("Weeknight Pasta", "weeknight"), account);
 
-        var found = await recipes.SearchAsync(home, "lentil", 50, [TagKey.Of("Weeknight")]);
+        var found = await recipes.SearchAsync(
+            home,
+            "lentil",
+            50,
+            [TagKey.BuildTagKey("Weeknight")]
+        );
 
         await Assert.That(found.Select(r => r.Id)).IsEquivalentTo([chili.Id]);
     }
@@ -204,8 +215,11 @@ public class RecipeTagsKeptApart
         await recipes.AddAsync(seeded.HouseholdA, mine, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
 
-        var listedByA = await recipes.ListAsync(seeded.HouseholdA, [TagKey.Of("weeknight")]);
-        var secretForA = await recipes.ListAsync(seeded.HouseholdA, [TagKey.Of("secret")]);
+        var listedByA = await recipes.ListAsync(
+            seeded.HouseholdA,
+            [TagKey.BuildTagKey("weeknight")]
+        );
+        var secretForA = await recipes.ListAsync(seeded.HouseholdA, [TagKey.BuildTagKey("secret")]);
         var searchedByA = await recipes.SearchAsync(seeded.HouseholdA, "secret", 50);
         var tagsOfA = await recipes.ListTagsAsync(seeded.HouseholdA);
         var tagsOfB = await recipes.ListTagsAsync(seeded.HouseholdB);

@@ -11,7 +11,7 @@ internal sealed class ModelUsageRepository(KungFoodDbContext db) : IModelUsageRe
         Domain.Models.ModelCall call,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -34,12 +34,12 @@ internal sealed class ModelUsageRepository(KungFoodDbContext db) : IModelUsageRe
             cancellationToken
         );
 
-    public Task<ModelSpend> SpendAsync(
+    public Task<ModelSpend> GetSpendAsync(
         Guid householdId,
         UsageMonth month,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {

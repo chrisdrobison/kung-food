@@ -6,7 +6,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Eaters;
 
-// The order of the roster is in Specs/Rules/Eaters.
+/// <summary>Listing the eaters of a household.</summary>
 public class ListingEaters
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

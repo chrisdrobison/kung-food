@@ -9,7 +9,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Households;
 
-// An account that registered through the bus, with the caller for the household registering gave it.
+/// <summary>A registered account and the caller for its own household.</summary>
 internal sealed record SignedUp(Guid AccountId, Caller Caller)
 {
     public static async Task<SignedUp> RegisterAsync(UseCaseSystem app, string displayName)

@@ -138,7 +138,7 @@ export const blankStepGroup = (): StepGroupDraft => ({ key: nextKey(), name: '',
 
 type StepDetail = RecipeDetail['stepGroups'][number]['steps'][number]
 
-// A recipe cached before links existed has steps with no links member.
+/** A stored step's links; a copy cached before links existed has none. */
 function linksOf(step: StepDetail, lineKeys: Map<string, string>): LinkSpan[] {
   const links = (step.links as StepDetail['links'] | undefined) ?? []
   return links.flatMap((link) => {

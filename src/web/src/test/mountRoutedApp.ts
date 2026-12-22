@@ -11,7 +11,7 @@ import { mountApp } from './mountApp'
 
 type Answer = (request: Request) => Response | Promise<Response>
 
-// The real routes and guard, with the API answering from a table of "METHOD /path" to response.
+/** Mounts the real routes and guard with the API answering from a "METHOD /path" table. */
 export async function mountRoutedApp(path: string, answers: Record<string, Answer> = {}, shell = false) {
   const table: Record<string, Answer> = {
     'GET /api/auth/me': () => problem(401, 'unauthorised', 'Sign in.'),

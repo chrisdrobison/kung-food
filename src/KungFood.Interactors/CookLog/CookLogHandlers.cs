@@ -157,7 +157,7 @@ public static class CookLogHandlers
             : Result.Fail(new NoSuchCookLogEntry());
     }
 
-    // The planned meal must be a recipe meal of this recipe in the household's plan for that week, with no entry yet.
+    /// <summary>Finds the planned recipe meal of this recipe that has no cook log entry yet.</summary>
     private static async Task<Result<PlannedMeal>> CheckPlannedMealAsync(
         PlannedMealReference reference,
         Guid recipeId,
@@ -186,7 +186,7 @@ public static class CookLogHandlers
         return Result.Ok(meal);
     }
 
-    // The entry as the draft makes it, keeping what is already on `basis` (id, recipe, who recorded it and when).
+    /// <summary>Builds the entry from the draft, keeping the id, recipe, recorder and time of <paramref name="basis"/>.</summary>
     private static async Task<Result<CookLogEntry>> BuildAsync(
         CookLogEntry basis,
         CookLogDraft draft,

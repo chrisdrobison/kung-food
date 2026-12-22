@@ -11,7 +11,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () => ReadAsync(householdId, cancellationToken),
             cancellationToken
@@ -37,7 +37,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
         Barcode barcode,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -54,7 +54,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
         IReadOnlyList<RememberedBarcode> remember,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -147,7 +147,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
         );
     }
 
-    // The deletes above bypass the change tracker, which may still hold these rows from an earlier read or add.
+    /// <summary>Detaches tracked pantry rows that bulk deletes left stale.</summary>
     private void Forget()
     {
         foreach (

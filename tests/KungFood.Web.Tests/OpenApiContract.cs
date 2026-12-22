@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace KungFood.Web.Tests;
 
-// The committed document is the contract the web app generates its TypeScript client from.
+/// <summary>Checks the served OpenAPI document matches the committed one.</summary>
 public class OpenApiContract
 {
     private static readonly string GoldenFile = Path.Combine(

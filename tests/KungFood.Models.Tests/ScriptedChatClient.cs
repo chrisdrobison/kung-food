@@ -2,7 +2,7 @@ using Microsoft.Extensions.AI;
 
 namespace KungFood.Models.Tests;
 
-// A chat client that answers from a script and remembers what it was asked. It makes no network call.
+/// <summary>A chat client that answers from a script and records requests, with no network call.</summary>
 internal sealed class ScriptedChatClient(Func<CancellationToken, Task<ChatResponse>> script)
     : IChatClient
 {

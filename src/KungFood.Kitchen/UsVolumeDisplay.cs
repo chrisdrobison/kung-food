@@ -149,7 +149,7 @@ public static class UsVolumeDisplay
         return compounds;
     }
 
-    // Quarter and third cups, from a quarter cup up, on either side of the given teaspoons.
+    /// <summary>Lists the quarter and third cups, from a quarter cup up, on either side of the teaspoons.</summary>
     private static IEnumerable<Rational> CupsNear(Rational teaspoons)
     {
         var seen = new HashSet<Rational>();

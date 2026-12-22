@@ -1,6 +1,6 @@
 namespace KungFood.Application.Admin;
 
-/// <summary>An admin makes a sign-up invite and records it. Answers <c>Result&lt;MadeSignUpInvite&gt;</c>; refuses with <c>EmailInvalid</c> for a malformed email and <c>SignUpInviteNotEmailable</c> when the link is to be emailed and there is no email. The caller has already passed the instance admin policy and has checked that mail is configured when <c>SendEmail</c> is set.</summary>
+/// <summary>Makes a sign-up invite, optionally emailing its link, and records it.</summary>
 /// <param name="AdminId">The admin making it.</param>
 /// <param name="Email">The one email that may use it, as typed; null or blank for anyone.</param>
 /// <param name="SendEmail">Whether to email the link to <c>Email</c>.</param>

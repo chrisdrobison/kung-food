@@ -3,12 +3,11 @@ using KungFood.Domain.Images;
 
 namespace KungFood.Domain.Imports;
 
-/// <summary>
-/// The copy of the photo a web page gave, kept beside the import and apart from its page snapshot. The page's own address is never
-/// shown: the photo is served from the household's blob store only. <paramref name="Width"/> and <paramref name="Height"/> are the
-/// pixels a person sees once the picture is upright. <paramref name="Original"/> holds the fetched bytes as they came and
-/// <paramref name="Preview"/> a small WebP of them for the review screen; both are set only when the state is kept.
-/// </summary>
+/// <summary>The copy of a web page's photo, served from the household's blob store only.</summary>
+/// <param name="Original">The fetched bytes as they came; set only when the state is kept.</param>
+/// <param name="Preview">A small WebP for the review screen; set only when the state is kept.</param>
+/// <param name="Width">The width in pixels once the picture is upright.</param>
+/// <param name="Height">The height in pixels once the picture is upright.</param>
 public sealed record ImportImage(
     ImportImageState State,
     ImportImageFailure? Failure = null,

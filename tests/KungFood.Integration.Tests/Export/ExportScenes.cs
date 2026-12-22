@@ -11,7 +11,7 @@ using KungFood.Testing;
 
 namespace KungFood.Integration.Tests.Export;
 
-// What the export and archive tests do over and over, each through the bus.
+/// <summary>Export and archive steps the tests share, through the bus.</summary>
 internal static class ExportScenes
 {
     public static readonly DateTimeOffset Today = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
@@ -45,7 +45,7 @@ internal static class ExportScenes
             )
         ).Value;
 
-    // Keeps a recipe with the ids and times it carries, which the handlers would not give it.
+    /// <summary>Stores a recipe with the ids and times it carries.</summary>
     public static Task<bool> Keep(this UseCaseSystem app, Caller who, Recipe recipe) =>
         app.Through<IRecipeRepository, bool>(async recipes =>
         {
@@ -53,7 +53,7 @@ internal static class ExportScenes
             return true;
         });
 
-    // A picture added the way a person adds one, waited for until its sizes are made.
+    /// <summary>Adds a photo to a recipe and waits for its sizes.</summary>
     public static async Task<RecipePhoto> Photograph(
         this UseCaseSystem app,
         Caller who,

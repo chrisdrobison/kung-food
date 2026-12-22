@@ -59,7 +59,7 @@ public static class ClientMetadataRules
         foreach (var item in uris.EnumerateArray())
         {
             var text = item.ValueKind == JsonValueKind.String ? item.GetString() : null;
-            if (RedirectUriRules.Registrable(text) is null)
+            if (RedirectUriRules.ParseRegistrableUri(text) is null)
                 return ClientMetadataReading.Refused(ClientMetadataProblem.RedirectUriNotAllowed);
             redirects.Add(text!);
         }

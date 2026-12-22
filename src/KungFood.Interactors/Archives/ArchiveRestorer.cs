@@ -46,7 +46,7 @@ internal sealed class ArchiveRestorer(
         var householdId = caller.HouseholdId;
         var budget = new ReadBudget();
         var household = new HouseholdRecipes(householdId, recipes);
-        var logs = new ArchiveCookLog(
+        var logs = new CookLogRestorer(
             householdId,
             caller.AccountId,
             clock.GetUtcNow(),
@@ -141,7 +141,7 @@ internal sealed class ArchiveRestorer(
             );
         }
 
-        var books = new ArchiveCookbooks(householdId, cookbooks, clock.GetUtcNow());
+        var books = new CookbookRestorer(householdId, cookbooks, clock.GetUtcNow());
         if (layout.Cookbooks is { } cookbooksEntry)
         {
             try
@@ -178,7 +178,7 @@ internal sealed class ArchiveRestorer(
 
     private async Task AddCookLogAsync(
         ArchiveLayout layout,
-        ArchiveCookLog logs,
+        CookLogRestorer logs,
         string recipeFile,
         Guid recipeId,
         ReadBudget budget,

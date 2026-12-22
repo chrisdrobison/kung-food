@@ -3,22 +3,23 @@ using KungFood.Domain.Recipes;
 
 namespace KungFood.Domain.Planning;
 
-/// <summary>
-/// What a proposal is made from. <paramref name="Nights"/> are the days to fill, each with its eaters and budget.
-/// <paramref name="Today"/> is the caller's own date. <paramref name="Without"/> are recipes to leave out.
-/// <paramref name="FoodsByRecipe"/> are the catalogue foods of each recipe's lines. <paramref name="Verdicts"/> are those of the
-/// household's current eaters. <paramref name="PlannedThisWeek"/> are the recipe meals the week holds, which count toward the week's
-/// points. <paramref name="Monday"/> is the week's Monday, which seeds the tie-break. <paramref name="Locked"/> are picks kept on
-/// some nights, which the solver does not change. <paramref name="LeftoversNights"/> is how many nights to give to leftovers.
-/// <paramref name="Preferences"/> are the wishes for the week the solver keeps. <paramref name="PantryFirst"/> is how much to prefer
-/// recipes with little to buy; <paramref name="OnHand"/> are the catalogue food ids the pantry has and
-/// <paramref name="UnrecognisedByRecipe"/> counts each recipe's lines the catalogue does not know; neither is read when it is off.
-/// <paramref name="OutOfStock"/> are the foods the pantry lists with none anywhere, which make a staple to buy.
-/// <paramref name="UseBy"/> are the dates of each food on hand; a food is on hand on a night only up to its last day, and one dated
-/// from today to the Sunday of the week is to be used up. Neither is read when the pantry is off.
-/// </summary>
+/// <summary>What a week proposal is made from. The pantry facts are not read when <paramref name="PantryFirst"/> is off.</summary>
+/// <param name="PlannedThisWeek">The recipe meals the week already holds, which count toward its points.</param>
+/// <param name="Nights">The days to fill, each with its eaters and budget.</param>
+/// <param name="Today">The caller's own date.</param>
+/// <param name="Without">The recipes to leave out.</param>
+/// <param name="FoodsByRecipe">The catalogue foods of each recipe's lines.</param>
+/// <param name="Monday">The week's Monday, which seeds the tie-break.</param>
+/// <param name="Locked">The picks kept on some nights, which the solver does not change.</param>
+/// <param name="LeftoversNights">How many nights to give to leftovers.</param>
+/// <param name="Preferences">The wishes for the week.</param>
+/// <param name="PantryFirst">How much to prefer recipes with little to buy.</param>
+/// <param name="OnHand">The catalogue food ids the pantry has.</param>
+/// <param name="UnrecognisedByRecipe">How many of each recipe's lines the catalogue does not know.</param>
+/// <param name="OutOfStock">The foods the pantry lists with none anywhere, which make a staple to buy.</param>
+/// <param name="UseBy">The dates of the foods on hand; a food is on hand only up to its last day.</param>
 public sealed record WeekProposalFacts(
-    IReadOnlyList<ProposalRecipe> Recipes,
+    IReadOnlyList<CandidateRecipe> Recipes,
     IReadOnlyList<ProposalVerdict> Verdicts,
     IReadOnlyDictionary<Guid, DateOnly> LastCooked,
     IReadOnlyList<PlannedRecipe> PlannedThisWeek,

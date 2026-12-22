@@ -31,7 +31,7 @@ const root = ref<HTMLElement | null>(null)
 
 const anyDiffers = computed(() => drafts.value.some(differs))
 
-// Focus goes to the sheet itself so a screen reader says its name, "What is left?", and what is in it.
+/** Focuses the sheet so a screen reader reads its name and contents. */
 async function announce() {
   await nextTick()
   const sheet = root.value?.closest<HTMLElement>('[role="dialog"]')

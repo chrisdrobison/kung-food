@@ -12,8 +12,7 @@ using KungFood.Repositories;
 
 namespace KungFood.Architecture.Tests;
 
-// The only messages and port methods that work outside a household. Each says why. HouseholdScopeRules
-// fails on an entry that is blank or stale, so the list cannot rot.
+/// <summary>The messages and port methods that work outside a household, each with a reason.</summary>
 public static class HouseholdScopeAllowList
 {
     private const string AccountBelongsToAPerson =
@@ -203,7 +202,7 @@ public static class HouseholdScopeAllowList
             "Keeps the server's default storage quota, which is above every household, and a household's own, which an instance admin sets and which is always found by its id."
         ),
         new(
-            typeof(IAdminActions),
+            typeof(IAdminActionRepository),
             null,
             "Reads the audit log of what instance admins did to accounts, which is above every household."
         ),
@@ -329,7 +328,7 @@ public static class HouseholdScopeAllowList
         ),
         new(
             typeof(IHouseholdRepository),
-            nameof(IHouseholdRepository.ForAccountAsync),
+            nameof(IHouseholdRepository.ListForAccountAsync),
             "Finds the households of one account, so it cannot be given one."
         ),
         new(

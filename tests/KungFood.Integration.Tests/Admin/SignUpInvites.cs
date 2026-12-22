@@ -13,8 +13,7 @@ using static KungFood.Integration.Tests.Accounts.AccountScenes;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// A sign-up invite makes an account and a household of its own, through each way of creating an account, whatever the mode.
-// The mode is one setting for the whole server, so these tests run alone and leave sign-ups open.
+/// <summary>Sign-up invites: each makes an account with its own household, whatever the mode.</summary>
 [NotInParallel]
 public class SignUpInvites
 {

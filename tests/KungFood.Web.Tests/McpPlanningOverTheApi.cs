@@ -12,8 +12,10 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The planning tools of /mcp and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What proposing and adding meals do is tested on Postgres, in KungFood.Integration.Tests/Planning.
+/// <summary>
+/// The planning tools of /mcp and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What proposing
+/// and adding meals do is tested on Postgres, in KungFood.Integration.Tests/Planning.
+/// </summary>
 public class McpPlanningOverTheApi
 {
     private static readonly DateOnly Monday = WeekPlanRules.MondayOf(new DateOnly(2090, 6, 4));

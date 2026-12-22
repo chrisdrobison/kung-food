@@ -10,7 +10,7 @@ internal sealed class HouseholdDeletionRepository(KungFoodDbContext db)
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -52,7 +52,7 @@ internal sealed class HouseholdDeletionRepository(KungFoodDbContext db)
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {

@@ -7,8 +7,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.Cookbooks;
 
-// What the Postgres adapter holds to when a caller has not checked first: the handlers check before they write,
-// so only a race, or the archive restorer's direct writes, reach these.
+/// <summary>What the Postgres cookbook adapter enforces when a caller has not checked first.</summary>
 public class CookbookAdapterGuards
 {
     private static readonly DateTimeOffset Created = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);

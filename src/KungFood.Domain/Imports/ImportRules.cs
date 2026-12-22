@@ -19,7 +19,10 @@ public static class ImportRules
     /// <summary>The most pictures (a photo is one) a model is asked to read in one call.</summary>
     public const int ScanMaxImages = 10;
 
-    /// <summary>The longest edge of a picture sent to a model. Above the 1,568 px Anthropic reads and within the 2,048 px OpenAI reads at high detail, so print stays legible and no provider shrinks it further than it would anyway.</summary>
+    /// <summary>
+    /// The longest edge, in pixels, of a picture sent to a model: large enough that print stays legible, small enough that no provider
+    /// shrinks it.
+    /// </summary>
     public const int ScanMaxEdge = 2000;
 
     public const int ScanJpegQuality = 85;

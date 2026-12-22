@@ -16,7 +16,7 @@ public static class AccessTokensHandlers
         CancellationToken cancellationToken
     )
     {
-        if (AccessTokenRules.NameOf(command.Name) is not { } name)
+        if (AccessTokenRules.CleanName(command.Name) is not { } name)
             return Result.Fail<IssuedAccessToken>(new AccessTokenNameInvalid());
         if (!AccessTokenRules.IsDefined(command.Permissions))
             return Result.Fail<IssuedAccessToken>(new AccessTokenPermissionInvalid());

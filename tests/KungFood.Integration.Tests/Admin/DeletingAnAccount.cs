@@ -29,8 +29,7 @@ using Wolverine;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// Scenario numbers are those of issue 464. The last-admin rule counts every admin on the server, so the tests that
-// depend on who the admins are run apart from the others that do, as GrantingAndRevokingAdmin does.
+/// <summary>Deleting an account; scenario numbers are issue 464.</summary>
 [NotInParallel("instance-admins")]
 public class DeletingAnAccount
 {
@@ -459,8 +458,8 @@ public class DeletingAnAccount
             new DeleteAccount(ben.AccountId, Guid.NewGuid(), "nobody@example.com", null)
         );
 
-        await Assert.That(old.HasError<SignInAgain>()).IsTrue();
-        await Assert.That(unknown.HasError<SignInAgain>()).IsTrue();
+        await Assert.That(old.HasError<RecentSignInRequired>()).IsTrue();
+        await Assert.That(unknown.HasError<RecentSignInRequired>()).IsTrue();
         await Assert.That(await CountAsync("Accounts", "Id", ben.AccountId)).IsEqualTo(1);
         await Assert.That(await DeletingAsync(ben.Caller.HouseholdId)).IsFalse();
     }

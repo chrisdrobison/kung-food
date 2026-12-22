@@ -2,15 +2,19 @@ using KungFood.Domain.Imports;
 
 namespace KungFood.Domain.Recipes;
 
-/// <summary>
-/// Where a recipe came from and how it was read: the page's final address (null for pasted text and files), the method, the import that holds the snapshot
-/// (null for a recipe an assistant wrote), when the page was fetched, the text pasted or the assistant saved it, the parser rules used, the model or models whose answers were kept
-/// in the draft the member confirmed (null when none), the name of the uploaded file (null unless the recipe came from one), and for a recipe an assistant wrote the name of the
-/// access token it used, as it was named then, and that token's id (which may no longer exist), and the Google Drive file the recipe was read from (null unless it came from Drive).
-/// </summary>
+/// <summary>Where a recipe came from and how it was read.</summary>
+/// <param name="SourceUrl">The page's final address; null for pasted text and files.</param>
+/// <param name="ImportId">The import that holds the snapshot; null for a recipe an assistant wrote.</param>
+/// <param name="ImportedAt">When the page was fetched, the text pasted or the assistant saved it.</param>
+/// <param name="ParserVersion">The version of the parser rules used.</param>
+/// <param name="AiModel">The models whose answers were kept in the draft, or null.</param>
+/// <param name="FileName">The name of the uploaded file.</param>
+/// <param name="AssistantTokenName">The name the access token had when an assistant wrote the recipe.</param>
+/// <param name="AssistantTokenId">That access token, which may no longer exist.</param>
+/// <param name="DriveFileId">The Google Drive file it was read from.</param>
 public sealed record RecipeProvenance(
     Uri? SourceUrl,
-    ExtractedMethod Method,
+    ExtractionSource Method,
     Guid? ImportId,
     DateTimeOffset ImportedAt,
     int ParserVersion,
@@ -24,11 +28,11 @@ public sealed record RecipeProvenance(
     public RecipeSourceKind Kind =>
         Method switch
         {
-            ExtractedMethod.PastedText => RecipeSourceKind.Text,
-            ExtractedMethod.DocumentText
-            or ExtractedMethod.ImageRead
-            or ExtractedMethod.PaprikaFile => RecipeSourceKind.File,
-            ExtractedMethod.AssistantSaved => RecipeSourceKind.Assistant,
+            ExtractionSource.PastedText => RecipeSourceKind.Text,
+            ExtractionSource.DocumentText
+            or ExtractionSource.ImageRead
+            or ExtractionSource.PaprikaFile => RecipeSourceKind.File,
+            ExtractionSource.AssistantSaved => RecipeSourceKind.Assistant,
             _ => RecipeSourceKind.Url,
         };
 }

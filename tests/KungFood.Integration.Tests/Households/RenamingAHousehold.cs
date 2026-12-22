@@ -6,7 +6,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Households;
 
-// The name's cleaning and limit are in Specs/Rules/Households/HouseholdNameRules.
+/// <summary>Renaming a household.</summary>
 public class RenamingAHousehold
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

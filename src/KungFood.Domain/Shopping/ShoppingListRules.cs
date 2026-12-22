@@ -174,7 +174,7 @@ public static class ShoppingListRules
         );
 
     private static ShoppingAmount AmountOf(ShoppingItem item, Food? food) =>
-        ShoppingSum.Of(
+        ShoppingSum.Sum(
             [.. item.Contributions.Select(c => new ShoppingLine(c.Quantity, c.LineText))],
             [.. (food?.Portions ?? []).Select(p => p.ToWeightPortion())],
             food?.Unsized

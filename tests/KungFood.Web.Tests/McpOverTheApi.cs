@@ -16,8 +16,10 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The read tools of /mcp and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What the handlers do is tested on Postgres, in KungFood.Integration.Tests (Recipes, Planning, Shopping).
+/// <summary>
+/// The read tools of /mcp and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What the handlers
+/// do is tested on Postgres, in KungFood.Integration.Tests (Recipes, Planning, Shopping).
+/// </summary>
 public class McpOverTheApi
 {
     private static readonly string[] ReadTools =

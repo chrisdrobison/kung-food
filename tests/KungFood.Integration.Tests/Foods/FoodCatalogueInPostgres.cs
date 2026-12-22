@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KungFood.Integration.Tests.Foods;
 
-// The catalogue is shared reference data the migrator loads; the search finds a recipe by any name of a food on its lines.
+/// <summary>The stored food catalogue and recipe search by food name.</summary>
 public class FoodCatalogueInPostgres
 {
     private const string Migrator = "migrator";
@@ -200,7 +200,6 @@ public class FoodCatalogueInPostgres
             .IsEquivalentTo([salad.Id]);
     }
 
-    // A delete holds its recipe's row when the rebuild starts: staged here by hand. The rebuild waits for it and finishes.
     [Test]
     [NotInParallel("food-seed")]
     public async Task A_recipe_deleted_while_the_migrator_rebuilds_the_food_index_is_deleted_and_the_rebuild_finishes()

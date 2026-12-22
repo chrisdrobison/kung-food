@@ -14,7 +14,7 @@ public static class RecipePhotoRules
     /// <summary>WebP quality of every variant.</summary>
     public const int WebPQuality = 75;
 
-    /// <summary>The time one attempt at making the variants may take before the photo is failed. The slowest photo measured took about 10 seconds on one fast core.</summary>
+    /// <summary>The time one attempt at making variants may take.</summary>
     public static readonly TimeSpan VariantsBudget = TimeSpan.FromMinutes(10);
 
     /// <summary>The longest edge of the small picture the placeholder is made from.</summary>

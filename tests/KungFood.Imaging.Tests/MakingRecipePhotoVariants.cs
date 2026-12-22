@@ -5,7 +5,7 @@ using KungFood.Testing;
 
 namespace KungFood.Imaging.Tests;
 
-// The variants a recipe's photo gets, made the way the background step makes them: every planned width in AVIF and WebP.
+/// <summary>A recipe photo's variants: every planned width in AVIF and WebP, as the background step makes them.</summary>
 public class MakingRecipePhotoVariants
 {
     private static readonly byte[] Location = Encoding.ASCII.GetBytes(

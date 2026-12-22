@@ -6,7 +6,7 @@ internal static class FirstInstanceAdmin
 {
     private const long Lock = 0x4B46_4144_4D49_4E01;
 
-    // Takes the lock for the rest of the transaction, so a second first sign-up waits, then sees the admin the first made.
+    /// <summary>Makes the account instance admin if there is none, under the admin lock.</summary>
     public static async Task GrantFirstInstanceAdminAsync(
         this KungFoodDbContext db,
         Guid accountId,
@@ -24,7 +24,7 @@ internal static class FirstInstanceAdmin
         );
     }
 
-    // Held until the transaction ends: whoever changes who the admins are takes turns, and counts only after the lock.
+    /// <summary>Takes the instance-admin lock until the transaction ends.</summary>
     public static Task LockInstanceAdminsAsync(
         this KungFoodDbContext db,
         CancellationToken cancellationToken

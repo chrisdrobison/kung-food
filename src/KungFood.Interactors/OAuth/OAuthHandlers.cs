@@ -43,7 +43,7 @@ public static class OAuthHandlers
                 OAuthScopes.PermissionsOf(OAuthScopes.RequestedIn(query.Scope)),
                 [
                     .. (
-                        await households.ForAccountAsync(query.AccountId, cancellationToken)
+                        await households.ListForAccountAsync(query.AccountId, cancellationToken)
                     ).Select(h => new OAuthHouseholdChoice(h.Id, h.Name)),
                 ]
             )
@@ -102,7 +102,7 @@ public static class OAuthHandlers
     )
     {
         var names = (
-            await households.ForAccountAsync(query.AccountId, cancellationToken)
+            await households.ListForAccountAsync(query.AccountId, cancellationToken)
         ).ToDictionary(h => h.Id, h => h.Name);
         return Result.Ok<IReadOnlyList<OAuthConnectionListing>>([
             .. (await connections.ListAsync(query.AccountId, cancellationToken)).Select(

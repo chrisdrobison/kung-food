@@ -12,8 +12,10 @@ using KungFood.Domain.Recipes;
 
 namespace KungFood.Web.Tests;
 
-// The sharing endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What sharing does is tested on Postgres, in KungFood.Integration.Tests/CookbookSharing.
+/// <summary>
+/// The sharing endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What sharing does is
+/// tested on Postgres, in KungFood.Integration.Tests/CookbookSharing.
+/// </summary>
 public class CookbookSharingOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

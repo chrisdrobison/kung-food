@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace KungFood.Integration.Tests.Archives;
 
-// A recipe file with what a restore is allowed to change taken out: ids (a step link names its line by place), dates, the version and the photo's path.
+/// <summary>A recipe file without what a restore may change: ids, dates, version, photo path.</summary>
 internal static class ComparableRecipeFile
 {
     public static string Of(string json)

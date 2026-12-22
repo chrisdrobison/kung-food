@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace KungFood.Integration.Tests.Imports;
 
-// A page the real reader finds a schema.org recipe in; a part left out is left out of the page.
+/// <summary>Builds a page holding a schema.org recipe; omitted parts are left out.</summary>
 internal static class RecipePageHtml
 {
     private static readonly JsonSerializerOptions Plain = new()

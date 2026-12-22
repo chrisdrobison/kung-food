@@ -11,7 +11,7 @@ namespace KungFood.Interactors.Archives;
 /// Adds the entries of one archived cook log file to a restored recipe. A verdict is kept only when the household has an eater whose name has the
 /// same <see cref="TextKey"/>; an ambiguous name keeps none, and no eater is ever made.
 /// </summary>
-internal sealed class ArchiveCookLog(
+internal sealed class CookLogRestorer(
     Guid householdId,
     Guid recordedBy,
     DateTimeOffset now,
@@ -22,7 +22,7 @@ internal sealed class ArchiveCookLog(
     private static readonly JsonDocumentOptions Strict = new() { MaxDepth = 16 };
 
     private readonly Dictionary<string, Eater?> _byName = roster
-        .GroupBy(e => TextKey.Of(e.Name))
+        .GroupBy(e => TextKey.BuildTextKey(e.Name))
         .ToDictionary(g => g.Key, g => g.Count() == 1 ? g.First() : null);
 
     /// <summary>Adds what can be read and says what could not: null when all was added.</summary>
@@ -106,7 +106,9 @@ internal sealed class ArchiveCookLog(
                 return null;
 
             if (
-                _byName.GetValueOrDefault(TextKey.Of(given.GetProperty("eater").GetString() ?? ""))
+                _byName.GetValueOrDefault(
+                    TextKey.BuildTextKey(given.GetProperty("eater").GetString() ?? "")
+                )
                     is { } eater
                 && verdicts.All(v => v.EaterId != eater.Id)
             )

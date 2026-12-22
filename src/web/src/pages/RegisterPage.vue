@@ -64,7 +64,7 @@ function dropSignUpInvite() {
   inviteOnly.value = null
 }
 
-// An account made with an invitation is in that household and nowhere else, so that is where the app starts.
+/** Opens the app after registering, in the invited household when there was an invitation. */
 async function arrive() {
   if (!invitation.value) {
     pendingSignUpInvite.forget()
@@ -80,7 +80,7 @@ async function arrive() {
   return router.replace('/recipes')
 }
 
-// Whether the server turned the whole registration away, which no field can fix.
+/** Whether the server refused the whole registration, not a field. */
 async function turnedAway(result: Failure) {
   if (result.refusal === 'invitation-not-usable') {
     if (!invitation.value) dropSignUpInvite()

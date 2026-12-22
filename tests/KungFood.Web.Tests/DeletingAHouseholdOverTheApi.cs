@@ -8,7 +8,7 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The endpoint that deletes a household and what each refusal answers; the rules are tested on Postgres.
+/// <summary>The endpoint that deletes a household and what each refusal answers; the rules are tested on Postgres.</summary>
 public class DeletingAHouseholdOverTheApi
 {
     private static readonly Guid Ana = Guid.NewGuid();
@@ -32,7 +32,7 @@ public class DeletingAHouseholdOverTheApi
     }
 
     [Test]
-    [Arguments(typeof(SignInAgain), 403, "sign-in-again", "Sign in again to continue.")]
+    [Arguments(typeof(RecentSignInRequired), 403, "sign-in-again", "Sign in again to continue.")]
     [Arguments(
         typeof(HouseholdNotSuspended),
         409,

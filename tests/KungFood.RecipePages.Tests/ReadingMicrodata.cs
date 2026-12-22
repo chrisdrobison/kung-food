@@ -12,9 +12,9 @@ public class ReadingMicrodata
         var recipe = SavedPages.Read(page);
 
         await Assert.That(recipe).IsNotNull();
-        await Assert.That(recipe!.Method).IsEqualTo(ExtractedMethod.Microdata);
+        await Assert.That(recipe!.Method).IsEqualTo(ExtractionSource.Microdata);
         await Assert
-            .That(LentilStew.Core(recipe with { Method = ExtractedMethod.JsonLd }))
+            .That(LentilStew.Core(recipe with { Method = ExtractionSource.JsonLd }))
             .IsEqualTo(LentilStew.Expected);
     }
 
@@ -99,7 +99,7 @@ public class ReadingMicrodata
         );
 
         await Assert.That(recipe!.Title).IsEqualTo("From JSON-LD");
-        await Assert.That(recipe.Method).IsEqualTo(ExtractedMethod.JsonLd);
+        await Assert.That(recipe.Method).IsEqualTo(ExtractionSource.JsonLd);
     }
 
     [Test]
@@ -113,6 +113,6 @@ public class ReadingMicrodata
         );
 
         await Assert.That(recipe!.Title).IsEqualTo("From microdata");
-        await Assert.That(recipe.Method).IsEqualTo(ExtractedMethod.Microdata);
+        await Assert.That(recipe.Method).IsEqualTo(ExtractionSource.Microdata);
     }
 }

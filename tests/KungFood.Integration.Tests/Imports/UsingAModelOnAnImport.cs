@@ -44,23 +44,22 @@ public class UsingAModelOnAnImport
 
     private static ModelUsage Used() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
 
-    // Costs two dollars, more than the household's monthly cap.
     private static ModelUsage Costly() => new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
 
-    // A page with no recipe data: each line is a paragraph of text.
+    /// <summary>A page with no recipe data, one paragraph per line.</summary>
     private static string BareHtml(params string[] lines) =>
         "<html><body>"
         + string.Concat(lines.Select(line => $"<p>{WebUtility.HtmlEncode(line)}</p>"))
         + "</body></html>";
 
-    // A page with recipe data, and more text on the page itself.
+    /// <summary>Adds paragraphs to a page that has recipe data.</summary>
     private static string WithText(string html, params string[] lines) =>
         html.Replace(
             "</body>",
             string.Concat(lines.Select(line => $"<p>{WebUtility.HtmlEncode(line)}</p>")) + "</body>"
         );
 
-    // A page whose recipe has no name in its data, only on the page.
+    /// <summary>A page whose recipe title is on the page but not in its data.</summary>
     private static string Untitled(string visibleTitle) =>
         RecipePageHtml.Of(null, Eggs, Steps).Replace("<h1></h1>", $"<h1>{visibleTitle}</h1>");
 
@@ -103,7 +102,7 @@ public class UsingAModelOnAnImport
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         var draft = import.Draft!;
-        await Assert.That(draft.Method).IsEqualTo(ExtractedMethod.PageText);
+        await Assert.That(draft.Method).IsEqualTo(ExtractionSource.PageText);
         await Assert.That(draft.AiFilled).IsEqualTo(new AiFilledParts(true, true, true));
         await Assert.That(draft.HasAiMarks).IsTrue();
         await Assert.That(draft.AiModels).IsEquivalentTo(["a-model"]);
@@ -248,7 +247,7 @@ public class UsingAModelOnAnImport
         await Assert.That(draft.Title).IsEqualTo(title);
         await Assert.That(draft.StepGroups.Single().Steps).IsEquivalentTo(["Whisk.", "Fry."]);
         await Assert.That(draft.AiFilled).IsEqualTo(new AiFilledParts(false, true, false));
-        await Assert.That(draft.Method).IsEqualTo(ExtractedMethod.JsonLd);
+        await Assert.That(draft.Method).IsEqualTo(ExtractionSource.JsonLd);
         await Assert.That(draft.IngredientGroups.Single().Lines.Count).IsEqualTo(2);
     }
 
@@ -532,7 +531,7 @@ public class UsingAModelOnAnImport
             .Value
             .Provenance!;
         await Assert.That(provenance.AiModel).IsEqualTo("a-model");
-        await Assert.That(provenance.Method).IsEqualTo(ExtractedMethod.PageText);
+        await Assert.That(provenance.Method).IsEqualTo(ExtractionSource.PageText);
     }
 
     [Test]

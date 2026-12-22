@@ -7,7 +7,7 @@ using static KungFood.Integration.Tests.Export.ExportScenes;
 
 namespace KungFood.Integration.Tests.Archives;
 
-// A household with two recipes and a photo, its Download everything zip, and a second household to bring it into.
+/// <summary>A household with two recipes and a photo, its zip, and a household to restore into.</summary>
 internal sealed record SamsArchive(
     Caller Sam,
     Caller Lee,
@@ -32,7 +32,7 @@ internal sealed record SamsArchive(
         return new SamsArchive(sam, lee, pie, toast, picture, original, ArchiveFiles.Zip(original));
     }
 
-    // The archive's own entries, with those that a test changes or adds.
+    /// <summary>Zips the archive's entries with some removed, changed or added.</summary>
     public byte[] Zipped(
         Func<string, bool>? without = null,
         Func<string, byte[], byte[]>? changing = null,

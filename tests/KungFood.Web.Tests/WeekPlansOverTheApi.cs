@@ -19,8 +19,10 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The week plan endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What the plan does is tested in KungFood.Specs/Rules/Planning and on Postgres in KungFood.Integration.Tests/Planning.
+/// <summary>
+/// The week plan endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What the plan does
+/// is tested in KungFood.Specs/Rules/Planning and on Postgres in KungFood.Integration.Tests/Planning.
+/// </summary>
 public class WeekPlansOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();
@@ -177,7 +179,7 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
-    public async Task A_leftovers_meal_and_an_eating_eatingOutmeal_read_with_their_kind_and_the_source_and_no_title_for_eating_out()
+    public async Task A_leftovers_meal_and_an_eating_out_meal_read_with_their_kind_and_the_source_and_no_title_for_eating_out()
     {
         using var site = Site();
         var leftovers = Recipe() with
@@ -445,7 +447,7 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
-    public async Task Proposing_sends_the_days_today_and_what_to_leave_eatingOutand_is_a_200_of_picks_alternates_and_the_count_left_out()
+    public async Task Proposing_sends_the_days_today_and_what_to_leave_out_and_is_a_200_of_picks_alternates_and_the_count_left_out()
     {
         using var site = Site();
         var other = Guid.NewGuid();
@@ -518,7 +520,7 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
-    public async Task Proposing_witheatingOutnaming_witheatingOutsends_an_empty_list_and_no_nights()
+    public async Task Proposing_without_naming_without_sends_an_empty_list_and_no_nights()
     {
         using var site = Site();
         site.Bus.WhenInvokedMessageOf<ProposeWeek>(c => c.Without.Count == 0 && c.Nights is null)
@@ -1128,7 +1130,7 @@ public class WeekPlansOverTheApi
 
     [Test]
     [MethodDataSource(nameof(Endpoints))]
-    public async Task Every_week_plan_endpoint_refuses_a_signed_eatingOutrequest(string endpoint)
+    public async Task Every_week_plan_endpoint_refuses_a_signed_out_request(string endpoint)
     {
         using var site = Site();
 

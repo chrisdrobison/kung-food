@@ -6,8 +6,7 @@ using Npgsql;
 
 namespace KungFood.Integration.Tests.OAuth;
 
-// Slice B of [ADR 0080](../../../doc/decisions/0080-oauth-authorization-server.md): the token a client got at /oauth/token opens /mcp, and the member can end it on /account.
-// The rules of OpenIddict itself (audience, expiry, rotation) are not tested again; these are the places where our code decides.
+/// <summary>Using an OAuth token on /mcp and ending it on /account (ADR 0080).</summary>
 public class SigningInToMcp
 {
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]

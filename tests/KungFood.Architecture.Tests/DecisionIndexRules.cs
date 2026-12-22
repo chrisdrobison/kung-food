@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace KungFood.Architecture.Tests;
 
-// Every decision record has one row in doc/decisions/README.md, so an agent finds it without listing the folder.
+/// <summary>Every decision record has one row in doc/decisions/README.md.</summary>
 public partial class DecisionIndexRules
 {
     private static readonly string DecisionsDirectory = Path.Combine(

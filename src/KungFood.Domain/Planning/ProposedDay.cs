@@ -1,10 +1,12 @@
 namespace KungFood.Domain.Planning;
 
-/// <summary>
-/// The proposal for one day: a pick and up to two alternates, none when no recipe is left, with the night it was made for:
-/// who eats and the time budget in minutes, if any. A <paramref name="Locked"/> day holds the pick that was kept and has no alternates.
-/// A leftovers night has <paramref name="Leftovers"/> and no pick. <paramref name="Scale"/> is how much to cook the pick: 2 when a leftovers night is of it.
-/// </summary>
+/// <summary>The proposal for one day: a pick with up to two alternates, or leftovers.</summary>
+/// <param name="Pick">The recipe proposed; null on a leftovers night and when no recipe is left.</param>
+/// <param name="Eaters">Who eats that night.</param>
+/// <param name="BudgetMinutes">The time budget, if any.</param>
+/// <param name="Locked">Whether the pick was kept from an earlier answer; it then has no alternates.</param>
+/// <param name="Scale">How much to cook the pick: 2 when a leftovers night is of it.</param>
+/// <param name="Leftovers">What a leftovers night is of.</param>
 public sealed record ProposedDay(
     DateOnly Day,
     ProposedRecipe? Pick,

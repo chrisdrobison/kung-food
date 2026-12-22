@@ -13,7 +13,7 @@ internal sealed class InvitationRepository(KungFoodDbContext db) : IInvitationRe
         byte[] tokenHash,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -30,7 +30,7 @@ internal sealed class InvitationRepository(KungFoodDbContext db) : IInvitationRe
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -55,7 +55,7 @@ internal sealed class InvitationRepository(KungFoodDbContext db) : IInvitationRe
         DateTimeOffset now,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -73,7 +73,7 @@ internal sealed class InvitationRepository(KungFoodDbContext db) : IInvitationRe
             cancellationToken
         ) > 0;
 
-    // Reads across households, as AcceptAsync does: the token names the household.
+    /// <summary>True when the token names an invitation still open, in any household.</summary>
     public Task<bool> IsUsableAsync(
         byte[] tokenHash,
         DateTimeOffset now,
@@ -114,7 +114,7 @@ internal sealed class InvitationRepository(KungFoodDbContext db) : IInvitationRe
             return null;
 
         // The row lock makes a second simultaneous accept wait, then match nothing.
-        return await db.InHouseholdTransactionAsync<InvitationAcceptance?>(
+        return await db.RunInHouseholdTransactionAsync<InvitationAcceptance?>(
             found.HouseholdId,
             async () =>
             {

@@ -6,7 +6,7 @@ import { loadEaters } from './eatersSource'
 const byName = (a: EaterSummary, b: EaterSummary) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id)
 
-// The server lists members first, then eaters with no login by name; a change keeps that order without asking again.
+/** Sorts eaters as the server lists them: members first, then the rest by name. */
 const inOrder = (eaters: EaterSummary[]) => [...eaters.filter((e) => e.hasLogin), ...eaters.filter((e) => !e.hasLogin).sort(byName)]
 
 /** The one list of eaters on the account page, shared by everything that shows or changes them. */

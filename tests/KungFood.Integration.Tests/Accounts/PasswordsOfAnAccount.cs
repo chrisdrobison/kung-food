@@ -8,7 +8,7 @@ using static KungFood.Integration.Tests.Accounts.AccountScenes;
 
 namespace KungFood.Integration.Tests.Accounts;
 
-// The stored hash is an opaque string here; hashing and the length rule are the transport's, tested over the API.
+/// <summary>Setting, changing and locking the password of an account.</summary>
 public class PasswordsOfAnAccount
 {
     private const string Hash = "hash-one";

@@ -11,7 +11,7 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () => ReadAsync(householdId, cancellationToken),
             cancellationToken
@@ -22,7 +22,7 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
         Func<Domain.Shopping.ShoppingList, Domain.Shopping.ShoppingList?> change,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -104,7 +104,7 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
         );
     }
 
-    // The deletes above bypass the change tracker, which may still hold these rows from an earlier read or add.
+    /// <summary>Detaches tracked shopping rows that bulk deletes left stale.</summary>
     private void Forget()
     {
         foreach (

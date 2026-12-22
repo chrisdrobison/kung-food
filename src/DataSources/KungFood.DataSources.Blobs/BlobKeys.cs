@@ -9,7 +9,7 @@ public static class BlobKeys
 
     public static string PrefixOf(Guid householdId) => $"{Prefix}{householdId:N}/";
 
-    public static string For(Guid householdId, BlobId id) =>
+    public static string ComposeKey(Guid householdId, BlobId id) =>
         $"{Prefix}{householdId:N}/blobs/{id.Value:N}";
 
     public static bool TryParse(string key, out Guid householdId, out BlobId id)
@@ -26,6 +26,6 @@ public static class BlobKeys
             return false;
 
         id = new BlobId(blobGuid);
-        return For(householdId, id) == key;
+        return ComposeKey(householdId, id) == key;
     }
 }

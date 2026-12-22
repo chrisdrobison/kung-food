@@ -555,7 +555,7 @@ public sealed class AdminController(
                     "There is no open sign-up invite with that id."
                 )
             ),
-            SignInAgain => StatusCode(
+            RecentSignInRequired => StatusCode(
                 Problems.SignInAgain.Status,
                 Problems.SignInAgain.Refusing("Sign in again to continue.")
             ),
@@ -575,7 +575,7 @@ public sealed class AdminController(
                 Problems.LastAdmin.Status,
                 Problems.LastAdmin.Refusing("The server needs at least one admin.")
             ),
-            DisableOwnAccount => StatusCode(
+            CannotDisableOwnAccount => StatusCode(
                 Problems.DisableOwnAccount.Status,
                 Problems.DisableOwnAccount.Refusing("You can't disable your own account.")
             ),

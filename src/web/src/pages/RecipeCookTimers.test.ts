@@ -62,7 +62,7 @@ const clockOf = (app: Mounted, name: string) =>
     .find((row) => row.getAttribute('aria-label') === `${name} timer`)
     ?.querySelector('[data-timer-clock]')
     ?.textContent?.trim()
-/** The display ticks once a second, so it may trail the clock by up to a second. */
+/** Expects a timer clock to be within one second of the expected time. */
 const nearly = (app: Mounted, name: string, expected: string) => {
   const seconds = (clock: string | undefined) => (clock ?? '').split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
   expect(Math.abs(seconds(clockOf(app, name)) - seconds(expected)), `${clockOf(app, name)} is not near ${expected}`).toBeLessThanOrEqual(1)

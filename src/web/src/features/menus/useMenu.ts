@@ -24,7 +24,7 @@ export function useMenu(menuId: string) {
     }
   }
 
-  // Whether the change was kept; a refusal or a lost connection is told in `problem` and the menu stays as it was.
+  /** Applies a change to the menu and says whether it was kept; a failure is set in `problem`. */
   async function change(action: () => Promise<MenuDetail>) {
     if (working.value) return false
     working.value = true

@@ -9,7 +9,7 @@ using KungFood.Testing;
 
 namespace KungFood.Integration.Tests.Imports;
 
-// The whole system over HTTP against StandInGoogleDrive: the server reads the picked file with the member's token and imports it as an upload.
+/// <summary>Importing a Drive file over HTTP against the stand-in Drive.</summary>
 public class ImportingFromGoogleDrive
 {
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]

@@ -14,7 +14,7 @@ internal sealed class HouseholdFoodWeightRepository(KungFoodDbContext db)
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -39,7 +39,7 @@ internal sealed class HouseholdFoodWeightRepository(KungFoodDbContext db)
         Domain.Foods.HouseholdFoodWeight weight,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -75,7 +75,7 @@ internal sealed class HouseholdFoodWeightRepository(KungFoodDbContext db)
         string? preparation,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {

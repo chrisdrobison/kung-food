@@ -6,7 +6,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Imports;
 
-// What the import tests share: a page the real reader finds a recipe in, and the steps of an import through the bus.
+/// <summary>Import steps and a readable recipe page the tests share.</summary>
 internal static class ImportFlows
 {
     public static string PancakesHtml() => """

@@ -16,10 +16,10 @@ public static class WeekPantry
         HouseholdPantry pantry
     )
     {
-        var onHand = PantryRules.OnHand(pantry);
+        var onHand = PantryRules.FindOnHandFoods(pantry);
         if (onHand.Count == 0)
             return WeekLeftOut.Nothing;
-        var outOfStock = PantryRules.Out(pantry);
+        var outOfStock = PantryRules.FindOutOfStockFoods(pantry);
         var have = pantry
             .Locations.SelectMany(l => l.Stock)
             .Where(s => s.State == StockState.Have)

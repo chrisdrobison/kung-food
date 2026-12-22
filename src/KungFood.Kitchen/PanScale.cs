@@ -8,7 +8,7 @@ public static class PanScale
 
     private static readonly Rational CentimetresPerInch = new(254, 100);
 
-    /// <summary>Nothing when either pan has a size of zero or less.</summary>
+    /// <summary>The area of your pan over the recipe's; null when either size is zero or less.</summary>
     public static Rational? Factor(Pan recipe, Pan yours)
     {
         if (recipe.Width.Sign <= 0 || recipe.Length.Sign <= 0)

@@ -47,7 +47,7 @@ public sealed record ImportDraft
     /// <summary>True when pasted text could not be split into ingredients and steps: its text is one step to be sorted by hand.</summary>
     public bool Unsplit { get; init; }
 
-    public required ExtractedMethod Method { get; init; }
+    public required ExtractionSource Method { get; init; }
 
     public required CompletenessScore Completeness { get; init; }
 

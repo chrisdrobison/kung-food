@@ -7,9 +7,7 @@ using static KungFood.Integration.Tests.Accounts.AccountScenes;
 
 namespace KungFood.Integration.Tests.Accounts;
 
-// The real handlers over Postgres, and the mail they send over SMTP into the Mailpit the AppHost runs. The hash is opaque here;
-// hashing and the length rule are the transport's. The handler hands the mail to the server before it answers, so a mail
-// that is not in the inbox when the answer comes is a mail that was not sent; each such test first waits for one it must get.
+/// <summary>Password reset through the handlers, with mail read from Mailpit.</summary>
 public class ResettingAPassword
 {
     private const string Page = "https://kitchen.test/reset-password";

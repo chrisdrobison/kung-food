@@ -20,7 +20,7 @@ namespace KungFood.Interactors.Admin;
 [WolverineHandler]
 public static class AdminHandlers
 {
-    // Wolverine cancels a handler after a minute by default; a household's blobs take longer to list and remove.
+    /// <summary>Raises the time limit of household deletion, which outlasts Wolverine's one-minute default.</summary>
     public static void Configure(HandlerChain chain)
     {
         if (chain.MessageType != typeof(DeleteHouseholdData))
@@ -45,7 +45,7 @@ public static class AdminHandlers
         IsInstanceAdmin query,
         IInstanceAdminRepository admins,
         CancellationToken cancellationToken
-    ) => Result.Ok(await admins.IsAsync(query.AccountId, cancellationToken));
+    ) => Result.Ok(await admins.IsAdminAsync(query.AccountId, cancellationToken));
 
     public static async Task<Result<AdminOverviewSummary>> Handle(
         GetAdminOverview query,
@@ -74,7 +74,7 @@ public static class AdminHandlers
                 counts.StorageUsedBytes,
                 counts.SpendUsd,
                 month.Start,
-                await ceilings.SavedAsync(cancellationToken),
+                await ceilings.FindSavedCeilingAsync(cancellationToken),
                 await checks.LatestAsync(StorageCheckKind.Reconcile, cancellationToken)
             )
         );
@@ -109,8 +109,8 @@ public static class AdminHandlers
                 Math.Clamp(query.Page, 1, int.MaxValue / AdminHouseholdPage.Size),
                 AdminHouseholdPage.Size,
                 new UsageMonth(time.GetUtcNow()),
-                (await budgets.DefaultAsync(cancellationToken)).MonthlyCapUsd,
-                await quotas.DefaultAsync(cancellationToken),
+                (await budgets.GetDefaultBudgetAsync(cancellationToken)).MonthlyCapUsd,
+                await quotas.GetDefaultQuotaAsync(cancellationToken),
                 cancellationToken
             )
         );
@@ -124,11 +124,11 @@ public static class AdminHandlers
     ) =>
         Result.Ok(
             new ServerSettingsSummary(
-                (await budgets.DefaultAsync(cancellationToken)).MonthlyCapUsd,
-                (await quotas.DefaultAsync(cancellationToken)).LimitBytes is { } bytes
+                (await budgets.GetDefaultBudgetAsync(cancellationToken)).MonthlyCapUsd,
+                (await quotas.GetDefaultQuotaAsync(cancellationToken)).LimitBytes is { } bytes
                     ? (int)(bytes / StorageQuota.BytesPerMegabyte)
                     : null,
-                await ceilings.SavedAsync(cancellationToken)
+                await ceilings.FindSavedCeilingAsync(cancellationToken)
             )
         );
 
@@ -189,7 +189,7 @@ public static class AdminHandlers
         command.Mb is { } mb && !StorageQuota.IsValidMegabytes(mb)
             ? Result.Fail(new StorageQuotaInvalid())
             : Outcome(
-                await quotas.SetHouseholdAsync(
+                await quotas.SetHouseholdQuotaAsync(
                     command.AdminId,
                     command.HouseholdId,
                     command.Mb ?? 0,
@@ -205,7 +205,7 @@ public static class AdminHandlers
         CancellationToken cancellationToken
     ) =>
         Outcome(
-            await quotas.SetHouseholdAsync(
+            await quotas.SetHouseholdQuotaAsync(
                 command.AdminId,
                 command.HouseholdId,
                 null,
@@ -223,7 +223,7 @@ public static class AdminHandlers
         command.Usd is { } usd && !ModelBudget.IsValidAmount(usd)
             ? Result.Fail(new BudgetInvalid())
             : Outcome(
-                await budgets.SetHouseholdAsync(
+                await budgets.SetHouseholdBudgetAsync(
                     command.AdminId,
                     command.HouseholdId,
                     command.Usd,
@@ -272,8 +272,8 @@ public static class AdminHandlers
     )
     {
         var now = time.GetUtcNow();
-        if (!RecentSignIn.Holds(command.SignedInAt, now))
-            return (Result.Fail(new SignInAgain()), []);
+        if (!RecentSignIn.IsRecent(command.SignedInAt, now))
+            return (Result.Fail(new RecentSignInRequired()), []);
 
         var change = await households.RequestDeletionAsync(
             command.HouseholdId,
@@ -281,7 +281,7 @@ public static class AdminHandlers
             now,
             cancellationToken
         );
-        return change is AdminChange.Changed or AdminChange.Unchanged
+        return change is AdminActionResult.Changed or AdminActionResult.Unchanged
             ? (Result.Ok(), [new DeleteHouseholdData(command.HouseholdId, command.AdminId)])
             : (Outcome(change), []);
     }
@@ -303,8 +303,8 @@ public static class AdminHandlers
     )
     {
         var now = time.GetUtcNow();
-        if (!RecentSignIn.Holds(command.SignedInAt, now))
-            return (Result.Fail(new SignInAgain()), []);
+        if (!RecentSignIn.IsRecent(command.SignedInAt, now))
+            return (Result.Fail(new RecentSignInRequired()), []);
 
         var deleted = await deletions.DeleteAsync(
             command.ActorId,
@@ -313,7 +313,7 @@ public static class AdminHandlers
             now,
             cancellationToken
         );
-        return deleted.Change == AdminChange.Changed
+        return deleted.Change == AdminActionResult.Changed
             ? (
                 Result.Ok(),
                 [
@@ -361,7 +361,7 @@ public static class AdminHandlers
 
     public static async Task<Result<AdminActionPage>> Handle(
         ListAdminActions query,
-        IAdminActions actions,
+        IAdminActionRepository actions,
         CancellationToken cancellationToken
     ) =>
         Result.Ok(
@@ -382,11 +382,11 @@ public static class AdminHandlers
     )
     {
         var now = time.GetUtcNow();
-        return RecentSignIn.Holds(command.SignedInAt, now)
+        return RecentSignIn.IsRecent(command.SignedInAt, now)
             ? Outcome(
                 await admins.GrantAsync(command.AdminId, command.AccountId, now, cancellationToken)
             )
-            : Result.Fail(new SignInAgain());
+            : Result.Fail(new RecentSignInRequired());
     }
 
     public static async Task<Result> Handle(
@@ -397,11 +397,11 @@ public static class AdminHandlers
     )
     {
         var now = time.GetUtcNow();
-        return RecentSignIn.Holds(command.SignedInAt, now)
+        return RecentSignIn.IsRecent(command.SignedInAt, now)
             ? Outcome(
                 await admins.RevokeAsync(command.AdminId, command.AccountId, now, cancellationToken)
             )
-            : Result.Fail(new SignInAgain());
+            : Result.Fail(new RecentSignInRequired());
     }
 
     public static async Task<Result> Handle(
@@ -411,7 +411,7 @@ public static class AdminHandlers
         CancellationToken cancellationToken
     ) =>
         Outcome(
-            await admins.DisableAsync(
+            await admins.DisableAccountAsync(
                 command.AdminId,
                 command.AccountId,
                 time.GetUtcNow(),
@@ -426,7 +426,7 @@ public static class AdminHandlers
         CancellationToken cancellationToken
     ) =>
         Outcome(
-            await admins.EnableAsync(
+            await admins.EnableAccountAsync(
                 command.AdminId,
                 command.AccountId,
                 time.GetUtcNow(),
@@ -540,17 +540,17 @@ public static class AdminHandlers
             ? Result.Ok()
             : Result.Fail(new NoSuchSignUpInvite());
 
-    private static Result Outcome(AdminChange change) =>
+    private static Result Outcome(AdminActionResult change) =>
         change switch
         {
-            AdminChange.Changed or AdminChange.Unchanged => Result.Ok(),
-            AdminChange.NoSuchAccount => Result.Fail(new NoSuchAccount()),
-            AdminChange.NoSuchHousehold => Result.Fail(new NoSuchHousehold()),
-            AdminChange.LastAdmin => Result.Fail(new LastAdmin()),
-            AdminChange.NotSuspended => Result.Fail(new HouseholdNotSuspended()),
-            AdminChange.NameMismatch => Result.Fail(new HouseholdNameMismatch()),
-            AdminChange.EmailMismatch => Result.Fail(new AccountEmailMismatch()),
-            AdminChange.OwnAccount => Result.Fail(new DisableOwnAccount()),
+            AdminActionResult.Changed or AdminActionResult.Unchanged => Result.Ok(),
+            AdminActionResult.NoSuchAccount => Result.Fail(new NoSuchAccount()),
+            AdminActionResult.NoSuchHousehold => Result.Fail(new NoSuchHousehold()),
+            AdminActionResult.LastAdmin => Result.Fail(new LastAdmin()),
+            AdminActionResult.NotSuspended => Result.Fail(new HouseholdNotSuspended()),
+            AdminActionResult.NameMismatch => Result.Fail(new HouseholdNameMismatch()),
+            AdminActionResult.EmailMismatch => Result.Fail(new AccountEmailMismatch()),
+            AdminActionResult.OwnAccount => Result.Fail(new CannotDisableOwnAccount()),
             _ => throw new ArgumentOutOfRangeException(nameof(change)),
         };
 }

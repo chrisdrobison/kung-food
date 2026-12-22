@@ -6,7 +6,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Menus;
 
-// What the menu tests do over and over, each through the bus.
+/// <summary>Menu steps the tests share, through the bus.</summary>
 internal static class MenuScenes
 {
     public static readonly DateOnly Christmas = new(2026, 12, 25);

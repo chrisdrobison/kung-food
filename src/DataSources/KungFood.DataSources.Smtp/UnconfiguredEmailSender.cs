@@ -3,7 +3,7 @@ using KungFood.Repositories;
 
 namespace KungFood.DataSources.Smtp;
 
-// Stands in when no host is set, so a handler that asks for a sender still starts; the transport has already refused the request.
+/// <summary>The email sender used when no SMTP host is set; it sends nothing.</summary>
 internal sealed class UnconfiguredEmailSender : IEmailSender
 {
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default) =>

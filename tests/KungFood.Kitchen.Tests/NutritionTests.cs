@@ -11,7 +11,7 @@ public class NutritionTests
     public async Task Every_label_row_rounds_as_the_golden_table_says(LabelRoundingRow row)
     {
         await Assert
-            .That(NutritionLabel.Shown(row.Nutrient, row.Amount))
+            .That(NutritionLabel.FormatAmount(row.Nutrient, row.Amount))
             .IsEqualTo(row.Shown)
             .Because($"row '{row.Id}'");
     }

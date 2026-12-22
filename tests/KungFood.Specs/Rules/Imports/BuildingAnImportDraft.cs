@@ -12,7 +12,7 @@ public class BuildingAnImportDraft
             Title = "Lentil Stew",
             Ingredients = ingredients,
             StepSections = [new(null, ["Cook."])],
-            Method = ExtractedMethod.JsonLd,
+            Method = ExtractionSource.JsonLd,
         };
 
     private static ImportDraftLine OnlyLine(ImportDraft draft) =>
@@ -168,7 +168,7 @@ public class BuildingAnImportDraft
             ImageUrl = "https://example.com/stew.jpg",
             Author = "Marta Holloway",
             SourceUrl = "https://example.com/stew",
-            Method = ExtractedMethod.Microdata,
+            Method = ExtractionSource.Microdata,
         };
 
         var draft = ImportDraft.From(recipe)!;
@@ -183,15 +183,15 @@ public class BuildingAnImportDraft
         await Assert.That(draft.ImageUrl).IsEqualTo("https://example.com/stew.jpg");
         await Assert.That(draft.Author).IsEqualTo("Marta Holloway");
         await Assert.That(draft.SourceUrl).IsEqualTo("https://example.com/stew");
-        await Assert.That(draft.Method).IsEqualTo(ExtractedMethod.Microdata);
+        await Assert.That(draft.Method).IsEqualTo(ExtractionSource.Microdata);
         await Assert.That(draft.Completeness).IsEqualTo(CompletenessScore.Of(recipe));
     }
 
     [Test]
     public async Task A_title_alone_still_makes_a_draft_and_nothing_at_all_makes_none()
     {
-        var titleOnly = new ExtractedRecipe { Title = "Toast", Method = ExtractedMethod.JsonLd };
-        var nothing = new ExtractedRecipe { Method = ExtractedMethod.JsonLd };
+        var titleOnly = new ExtractedRecipe { Title = "Toast", Method = ExtractionSource.JsonLd };
+        var nothing = new ExtractedRecipe { Method = ExtractionSource.JsonLd };
 
         await Assert.That(ImportDraft.From(titleOnly)).IsNotNull();
         await Assert.That(ImportDraft.From(titleOnly)!.IngredientGroups).IsEmpty();

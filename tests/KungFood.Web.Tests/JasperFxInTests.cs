@@ -3,7 +3,7 @@ using JasperFx.CommandLine;
 
 namespace KungFood.Web.Tests;
 
-// Program.cs hands off to JasperFx, which must start the host itself under WebApplicationFactory.
+/// <summary>Starts JasperFx hosts automatically for WebApplicationFactory.</summary>
 internal static class JasperFxInTests
 {
     [ModuleInitializer]

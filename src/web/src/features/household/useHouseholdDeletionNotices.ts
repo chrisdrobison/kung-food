@@ -6,7 +6,7 @@ import { dismissDeletionNotice, loadDeletionNotices } from './householdDeletionS
 export function useHouseholdDeletionNotices() {
   const notices = ref<HouseholdDeletionNotice[]>([])
 
-  // Offline or refused, there is nothing to tell yet.
+  /** Loads the notices; offline or refused leaves none. */
   async function load() {
     try {
       notices.value = await loadDeletionNotices()

@@ -19,7 +19,7 @@ public sealed class Recipe
 
     public string? ProvenanceSourceUrl { get; set; }
 
-    public ExtractedMethod? ProvenanceMethod { get; set; }
+    public ExtractionSource? ProvenanceMethod { get; set; }
 
     public Guid? ProvenanceImportId { get; set; }
 

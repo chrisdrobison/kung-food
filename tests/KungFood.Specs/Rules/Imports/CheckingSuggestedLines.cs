@@ -197,7 +197,7 @@ public class CheckingSuggestedLines
                     [.. lines.Select(ImportDraftLine.From)]
                 )),
             ],
-            Method = ExtractedMethod.JsonLd,
+            Method = ExtractionSource.JsonLd,
             Completeness = new CompletenessScore(true, true, true, false),
         };
 

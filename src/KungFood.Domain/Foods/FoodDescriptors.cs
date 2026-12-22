@@ -155,7 +155,7 @@ public static class FoodDescriptors
         "for decoration",
     ];
 
-    private static readonly HashSet<string> LeadingKeys = [.. Leading.Select(FoodKey.Of)];
+    private static readonly HashSet<string> LeadingKeys = [.. Leading.Select(FoodKey.BuildFoodKey)];
 
     private static readonly IReadOnlyList<IReadOnlyList<string>> TrailingPhrases =
     [

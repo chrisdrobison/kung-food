@@ -16,7 +16,7 @@ import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 
 export { failureOf } from '@/features/recipe/recipeSource'
 
-// Menus are read from the server each time and kept nowhere offline.
+/** Loads the household's menus from the server; they are not kept offline. */
 
 export async function loadMenus(signal?: AbortSignal): Promise<MenuSummaryDetail[]> {
   const householdId = await useHouseholdStore().resolve()

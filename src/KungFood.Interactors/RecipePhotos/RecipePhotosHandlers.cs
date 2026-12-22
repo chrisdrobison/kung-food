@@ -24,8 +24,7 @@ public static class RecipePhotosHandlers
         PhotoVariantFormat.WebP,
     ];
 
-    // Wolverine cancels a handler after a minute by default and moves its message to the error queue,
-    // which would leave a slow photo processing for good. The handler's own budget ends first and fails the photo.
+    /// <summary>Raises the time limit of photo processing above the handler's own budget.</summary>
     public static void Configure(HandlerChain chain)
     {
         if (chain.MessageType == typeof(MakePhotoVariants))
@@ -277,7 +276,7 @@ public static class RecipePhotosHandlers
             return await FailAsync(RecipePhotoFailure.Unavailable);
         }
 
-        // Blobs made in this attempt are removed now; any the store refuses to remove go to a durable removal so none is lost.
+        /// <summary>Removes this attempt's blobs; those the store refuses go to a durable removal.</summary>
         async Task<OutgoingMessages> DropMadeAsync()
         {
             var left = new List<BlobId>();

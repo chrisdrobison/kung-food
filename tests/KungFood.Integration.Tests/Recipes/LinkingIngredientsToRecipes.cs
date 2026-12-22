@@ -12,7 +12,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Integration.Tests.Recipes;
 
-// Issue 411: an ingredient line names another recipe of the household as what it uses.
+/// <summary>Ingredient lines that use another household recipe (issue 411).</summary>
 public class LinkingIngredientsToRecipes
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

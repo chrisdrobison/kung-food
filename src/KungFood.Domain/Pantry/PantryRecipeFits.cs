@@ -7,7 +7,7 @@ namespace KungFood.Domain.Pantry;
 /// What each recipe with ingredient lines needs from the store. <paramref name="Stocked"/> is whether the pantry has any food on
 /// hand; when it has none, no recipe is listed.
 /// </summary>
-public sealed record PantryRecipeFits(bool Stocked, IReadOnlyList<PantryRecipeFit> Recipes)
+public sealed record PantryRecipeFits(bool Stocked, IReadOnlyList<RecipeShortfall> Recipes)
 {
     public static readonly PantryRecipeFits NotStocked = new(false, []);
 
@@ -36,7 +36,7 @@ public sealed record PantryRecipeFits(bool Stocked, IReadOnlyList<PantryRecipeFi
                             SimilarFoods.None,
                             dueSoon
                         );
-                        return new PantryRecipeFit(
+                        return new RecipeShortfall(
                             g.Key,
                             fit.Missing,
                             fit.Substituted,

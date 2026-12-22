@@ -25,7 +25,7 @@ public sealed record MealKind(MealKindType Type, string? Tag = null, FoodCategor
     public bool Matches(MealProfile profile) =>
         Type switch
         {
-            MealKindType.Tag => profile.Tags.Contains(TagKey.Of(Tag!)),
+            MealKindType.Tag => profile.Tags.Contains(TagKey.BuildTagKey(Tag!)),
             MealKindType.Group => profile.Groups.Contains(Group!.Value),
             _ => !Meats.Any(profile.Groups.Contains),
         };

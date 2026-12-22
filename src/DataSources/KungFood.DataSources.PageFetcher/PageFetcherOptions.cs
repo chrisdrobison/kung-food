@@ -1,6 +1,6 @@
 namespace KungFood.DataSources.PageFetcher;
 
-/// <summary>The limits of a page fetch, bound from the <c>PageFetcher</c> section. The defaults are the safe ones.</summary>
+/// <summary>The limits of a page fetch, bound from the <c>PageFetcher</c> section.</summary>
 public sealed class PageFetcherOptions
 {
     public const string Section = "PageFetcher";

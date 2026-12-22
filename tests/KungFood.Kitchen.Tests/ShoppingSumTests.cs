@@ -8,7 +8,7 @@ public class ShoppingSumTests
     [MethodDataSource(nameof(Rows))]
     public async Task Every_row_adds_up_as_the_golden_table_says(ShoppingFixtureRow row)
     {
-        var amount = ShoppingSum.Of(row.Lines, row.Portions, row.Unsized);
+        var amount = ShoppingSum.Sum(row.Lines, row.Portions, row.Unsized);
 
         await Assert.That(amount.Estimate).IsEqualTo(row.Expected.Estimate).Because(row.Id);
         await Assert.That(amount.Parts).IsEquivalentTo(row.Expected.Parts).Because(row.Id);
@@ -28,7 +28,7 @@ public class ShoppingSumTests
     {
         foreach (var row in Rows())
         {
-            var doubled = ShoppingSum.Of(
+            var doubled = ShoppingSum.Sum(
                 [.. row.Lines.Select(l => l with { Quantity = l.Quantity?.Scale(2) })],
                 row.Portions,
                 row.Unsized
@@ -47,7 +47,7 @@ public class ShoppingSumTests
     {
         foreach (var row in Rows())
         {
-            var reversed = ShoppingSum.Of([.. row.Lines.Reverse()], row.Portions, row.Unsized);
+            var reversed = ShoppingSum.Sum([.. row.Lines.Reverse()], row.Portions, row.Unsized);
 
             await Assert.That(reversed.Estimate).IsEqualTo(row.Expected.Estimate).Because(row.Id);
             await Assert.That(reversed.Parts).IsEquivalentTo(row.Expected.Parts).Because(row.Id);

@@ -8,9 +8,7 @@ using KungFood.Repositories;
 namespace KungFood.Interactors.Imports;
 
 /// <summary>
-/// Reads a file that has no text with a vision model: a scanned PDF (sent as the PDF), a photo, or the pictures of a Word file.
-/// It runs only when code found no text. Any refusal fails the import with a plain reason and no draft; the draft is a proposal
-/// that is marked in full as given by the model, so the review screen marks it before the member saves.
+/// Reads a file that has no text with a vision model. The draft is marked in full as given by the model; a refusal fails the import.
 /// </summary>
 internal static class ImportScanReading
 {
@@ -43,7 +41,7 @@ internal static class ImportScanReading
         if (kind.IsPicture())
             return null;
 
-        var found = pictures.Of(content, kind);
+        var found = pictures.ReadPictures(content, kind);
         return found.IsFailed ? found.Failure : found.Pictures.OverLimit;
     }
 
@@ -71,7 +69,7 @@ internal static class ImportScanReading
                 originals = [new ModelAttachment(content, ImportFileTypes.ContentTypeOf(kind))];
             else
             {
-                var found = pictures.Of(content, kind);
+                var found = pictures.ReadPictures(content, kind);
                 if (found.IsFailed)
                     return (null, found.Failure);
                 if (found.Pictures.OverLimit is { } over)

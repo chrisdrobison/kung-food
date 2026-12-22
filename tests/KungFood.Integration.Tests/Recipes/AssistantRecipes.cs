@@ -7,7 +7,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Integration.Tests.Recipes;
 
-// What the assistant tests share: a token, a recipe written as an assistant would send it and the call that saves it.
+/// <summary>A token, an assistant's recipe and the save call the tests share.</summary>
 internal static class AssistantRecipes
 {
     public static readonly AssistantSource Laptop = new(

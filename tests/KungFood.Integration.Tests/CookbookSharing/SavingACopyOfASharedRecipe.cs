@@ -17,7 +17,7 @@ using KungFood.Testing;
 
 namespace KungFood.Integration.Tests.CookbookSharing;
 
-// Scenario numbers are those of issue 368. Household A has the recipe, B may only read it and saves a copy, C is a stranger.
+/// <summary>Household B saving a copy of A's shared recipe (issue 368); C is a stranger.</summary>
 public class SavingACopyOfASharedRecipe
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
@@ -49,7 +49,7 @@ public class SavingACopyOfASharedRecipe
                     ),
                     Provenance: new RecipeProvenance(
                         new Uri("https://example.com/pie"),
-                        ExtractedMethod.JsonLd,
+                        ExtractionSource.JsonLd,
                         null,
                         DateTimeOffset.UtcNow,
                         1

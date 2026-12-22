@@ -10,7 +10,9 @@ using Loaded = System.Reflection.Assembly;
 
 namespace KungFood.Web.Tests;
 
-// The configuration reference is written from the settings classes and the AppHost; the test fails when the file differs.
+/// <summary>
+/// The configuration reference is written from the settings classes and the AppHost; the test fails when the file differs.
+/// </summary>
 public class ConfigurationDocument
 {
     private const string Command = "./build.ps1 Generate-Config";

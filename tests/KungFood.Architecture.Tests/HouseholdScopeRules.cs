@@ -8,8 +8,7 @@ using Wolverine.Attributes;
 
 namespace KungFood.Architecture.Tests;
 
-// Every query and command is scoped to a household. A message carries a Caller, a port method takes the
-// household id, or each is in the allow-list with a reason. A new message or port method is unscoped until it does.
+/// <summary>Every query, command and port method is household-scoped or allow-listed with a reason.</summary>
 public partial class HouseholdScopeRules
 {
     private const string CallerOwner = "src/KungFood.Interactors/Households/";

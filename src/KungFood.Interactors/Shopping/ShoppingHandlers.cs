@@ -29,7 +29,7 @@ public static class ShoppingHandlers
     public static async Task<Result<ShoppingListView>> Handle(
         AddRecipeToShoppingList command,
         IShoppingListRepository lists,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IRecipeRepository recipes,
         IFoodCatalogue foods,
         TimeProvider clock,
@@ -61,7 +61,7 @@ public static class ShoppingHandlers
             list => ShoppingListRules.ReplaceRecipe(list, recipe.Id, entries, now),
             cancellationToken
         );
-        await notices.ChangedAsync(
+        await notices.NotifyChangedAsync(
             householdId,
             LiveEntity.ShoppingList,
             kept!.Version,
@@ -73,7 +73,7 @@ public static class ShoppingHandlers
     public static async Task<Result<ShoppingListView>> Handle(
         AddShoppingItem command,
         IShoppingListRepository lists,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         TimeProvider clock,
         CancellationToken cancellationToken
@@ -109,7 +109,7 @@ public static class ShoppingHandlers
                     catalogue
                 )
             );
-        await notices.ChangedAsync(
+        await notices.NotifyChangedAsync(
             command.Caller.HouseholdId,
             LiveEntity.ShoppingList,
             kept!.Version,
@@ -121,7 +121,7 @@ public static class ShoppingHandlers
     public static Task<Result<ShoppingListView>> Handle(
         SetShoppingItemChecked command,
         IShoppingListRepository lists,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -138,7 +138,7 @@ public static class ShoppingHandlers
     public static Task<Result<ShoppingListView>> Handle(
         DeleteShoppingItem command,
         IShoppingListRepository lists,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -155,7 +155,7 @@ public static class ShoppingHandlers
     public static Task<Result<ShoppingListView>> Handle(
         RemoveRecipeFromShoppingList command,
         IShoppingListRepository lists,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -175,7 +175,7 @@ public static class ShoppingHandlers
     public static Task<Result<ShoppingListView>> Handle(
         ClearCheckedShoppingItems command,
         IShoppingListRepository lists,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     ) =>
@@ -192,7 +192,7 @@ public static class ShoppingHandlers
     public static async Task<Result<ShoppingListUpdate>> Handle(
         UpdateShoppingList command,
         IShoppingListRepository lists,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         TimeProvider clock,
         CancellationToken cancellationToken
@@ -250,7 +250,7 @@ public static class ShoppingHandlers
                 )
             );
 
-        await notices.ChangedAsync(
+        await notices.NotifyChangedAsync(
             householdId,
             LiveEntity.ShoppingList,
             kept.Version,
@@ -261,13 +261,13 @@ public static class ShoppingHandlers
         );
     }
 
-    // A change that gives no list found nothing to change, which is `refusal`.
+    /// <summary>Applies a change to the shopping list; returns <paramref name="refusal"/> when nothing changes.</summary>
     private static async Task<Result<ShoppingListView>> ChangeAsync(
         Caller caller,
         Func<ShoppingList, ShoppingList?> change,
         Error refusal,
         IShoppingListRepository lists,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IFoodCatalogue foods,
         CancellationToken cancellationToken
     )
@@ -276,7 +276,7 @@ public static class ShoppingHandlers
         if (kept is null)
             return Result.Fail<ShoppingListView>(refusal);
 
-        await notices.ChangedAsync(
+        await notices.NotifyChangedAsync(
             caller.HouseholdId,
             LiveEntity.ShoppingList,
             kept.Version,

@@ -2,7 +2,7 @@ using KungFood.Domain.Foods;
 
 namespace KungFood.Specs.Rules.Foods;
 
-// ingredient-foods.tsv: invented food texts, one to a line, each with the id of the food it is about or "-" for none.
+/// <summary>Matches the food texts of ingredient-foods.tsv against their expected food ids.</summary>
 public class CoverageOfIngredientFoods
 {
     private sealed record Row(string Text, string? Expected);

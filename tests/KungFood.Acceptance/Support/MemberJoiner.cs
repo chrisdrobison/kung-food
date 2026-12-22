@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 
 namespace KungFood.Acceptance.Support;
 
-// Has the signed-in owner invite and the other device's signed-in account accept, through the API as each person's own session.
+/// <summary>Joins a second signed-in account to the household by invitation through the API.</summary>
 public static class MemberJoiner
 {
     private static readonly Dictionary<string, string> Headers = new() { ["X-KF-Request"] = "1" };

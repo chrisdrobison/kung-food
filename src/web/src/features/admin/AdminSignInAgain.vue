@@ -26,7 +26,7 @@ const googleReturn = computed(() => `/api/auth/google/sign-in?reauthenticate=tru
 
 onMounted(() => void methods.load())
 
-// A new sign-in is a new session. Another account, or one that cannot carry on, ends up at the start.
+/** Retries the action after a new sign-in; another or unusable account goes to the start. */
 async function signedInAgain(result: Awaited<ReturnType<typeof session.signIn>>, before: string | undefined) {
   if (result) {
     failure.value = result.message

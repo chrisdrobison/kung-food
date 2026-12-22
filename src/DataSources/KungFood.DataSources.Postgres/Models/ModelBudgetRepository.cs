@@ -14,7 +14,7 @@ internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudget
         CancellationToken cancellationToken = default
     ) =>
         new(
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -34,7 +34,7 @@ internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudget
             .Select(s => s.MonthlyModelBudgetUsd)
             .FirstOrDefaultAsync(cancellationToken);
 
-    public Task<AdminChange> SetDefaultAsync(
+    public Task<AdminActionResult> SetDefaultAsync(
         Guid adminId,
         decimal usd,
         DateTimeOffset at,
@@ -49,7 +49,7 @@ internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudget
                     cancellationToken
                 );
                 if (row?.MonthlyModelBudgetUsd == usd)
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
 
                 if (row is null)
                     db.ServerSettings.Add(new ServerSettings { MonthlyModelBudgetUsd = usd });
@@ -66,19 +66,19 @@ internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudget
                     at,
                     cancellationToken
                 );
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );
 
-    public Task<AdminChange> SetHouseholdAsync(
+    public Task<AdminActionResult> SetHouseholdBudgetAsync(
         Guid adminId,
         Guid householdId,
         decimal? usd,
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -88,9 +88,9 @@ internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudget
                     cancellationToken
                 );
                 if (household is null)
-                    return AdminChange.NoSuchHousehold;
+                    return AdminActionResult.NoSuchHousehold;
                 if (household.ModelBudgetUsd == usd)
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
 
                 household.ModelBudgetUsd = usd;
                 await RecordAsync(
@@ -105,12 +105,12 @@ internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudget
                     at,
                     cancellationToken
                 );
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );
 
-    // Held until the transaction ends, so two admins saving at once change and record once each.
+    /// <summary>Takes the server settings lock until the transaction ends.</summary>
     private Task LockAsync(CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock({ServerSettingsRepository.Lock})",

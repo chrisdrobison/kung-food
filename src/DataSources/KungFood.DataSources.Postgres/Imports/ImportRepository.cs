@@ -12,7 +12,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         Domain.Imports.Import import,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -28,7 +28,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         CancellationToken cancellationToken = default
     ) =>
         (
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -45,7 +45,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         CancellationToken cancellationToken = default
     ) =>
         (
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -63,10 +63,10 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
     public async Task<bool> MarkFetchedAsync(
         Guid householdId,
         Guid importId,
-        PageSnapshot snapshot,
+        ImportSnapshot snapshot,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -102,7 +102,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
     )
     {
         var json = ImportDraftSnapshots.Write(draft);
-        return await db.InHouseholdAsync(
+        return await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -137,7 +137,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         Guid recipeId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -162,7 +162,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         DateTimeOffset recipeDeletedAt,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -196,7 +196,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         ImportFailure failure,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -221,10 +221,10 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
     public async Task<bool> MarkNeedsChoiceAsync(
         Guid householdId,
         Guid importId,
-        PageSnapshot snapshot,
+        ImportSnapshot snapshot,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -258,7 +258,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -279,7 +279,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -304,7 +304,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         Guid importId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -339,7 +339,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         ImportImage image,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -372,7 +372,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         ImportImageFailure failure,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -396,7 +396,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         Guid importId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             async () =>
             {

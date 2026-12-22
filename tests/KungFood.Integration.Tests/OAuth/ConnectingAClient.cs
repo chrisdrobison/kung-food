@@ -5,8 +5,7 @@ using KungFood.StandIns;
 
 namespace KungFood.Integration.Tests.OAuth;
 
-// The authorization server of [ADR 0080](../../../doc/decisions/0080-oauth-authorization-server.md), over HTTP on the real system, with the client's document served by a stand-in.
-// What OpenIddict does by itself is not tested again here; these are the rules we chose and the places we closed.
+/// <summary>Connecting a client through our OAuth authorization server (ADR 0080).</summary>
 public class ConnectingAClient
 {
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]

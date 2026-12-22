@@ -5,7 +5,7 @@ using System.Web;
 
 namespace KungFood.Integration.Tests.OAuth;
 
-// One client's request to connect, and what it takes to finish it: the PKCE pair, the query, and the form for the token endpoint.
+/// <summary>One client's authorization request: PKCE pair, query and token forms.</summary>
 internal sealed class OAuthRequest
 {
     public const string Redirect = "https://claude.ai/api/mcp/auth_callback";

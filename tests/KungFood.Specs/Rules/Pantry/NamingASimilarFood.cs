@@ -50,8 +50,8 @@ public class NamingASimilarFood
         RecipePantryFit.Of(
             lines,
             Catalogue,
-            PantryRules.OnHand(pantry),
-            PantryRules.Out(pantry),
+            PantryRules.FindOnHandFoods(pantry),
+            PantryRules.FindOutOfStockFoods(pantry),
             table,
             similar,
             new Dictionary<string, DateOnly>()
@@ -194,7 +194,7 @@ public class NamingASimilarFood
         ]);
 
         await Assert
-            .That(groups.For("kefir"))
+            .That(groups.FindSimilar("kefir"))
             .IsEquivalentTo(["milk", "yogurt"], CollectionOrdering.Matching);
     }
 
@@ -206,8 +206,8 @@ public class NamingASimilarFood
         var fits = PantryRecipeFits.Of(
             [Line("1 lb salmon")],
             Catalogue,
-            PantryRules.OnHand(pantry),
-            PantryRules.Out(pantry),
+            PantryRules.FindOnHandFoods(pantry),
+            PantryRules.FindOutOfStockFoods(pantry),
             Substitutes.None,
             new Dictionary<string, DateOnly>()
         );

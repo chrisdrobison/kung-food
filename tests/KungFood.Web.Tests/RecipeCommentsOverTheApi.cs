@@ -9,8 +9,10 @@ using KungFood.Domain.RecipeComments;
 
 namespace KungFood.Web.Tests;
 
-// The comment endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What commenting does is tested on Postgres, in KungFood.Integration.Tests/RecipeComments.
+/// <summary>
+/// The comment endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What commenting does
+/// is tested on Postgres, in KungFood.Integration.Tests/RecipeComments.
+/// </summary>
 public class RecipeCommentsOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

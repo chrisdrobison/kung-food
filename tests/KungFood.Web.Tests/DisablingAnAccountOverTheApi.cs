@@ -12,8 +12,10 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The endpoints that disable and enable an account, what each refusal answers, and how a disabled account's sign-in and open session
-// are answered; the rules are tested on Postgres, and passkey and Google sign-in end to end in KungFood.Integration.Tests.
+/// <summary>
+/// The endpoints that disable and enable an account, what each refusal answers, and how a disabled account's sign-in and open session are
+/// answered; the rules are tested on Postgres, and passkey and Google sign-in end to end in KungFood.Integration.Tests.
+/// </summary>
 public class DisablingAnAccountOverTheApi
 {
     private static readonly Guid Ana = Guid.NewGuid();
@@ -59,7 +61,7 @@ public class DisablingAnAccountOverTheApi
     )]
     [Arguments(
         "disable",
-        typeof(DisableOwnAccount),
+        typeof(CannotDisableOwnAccount),
         409,
         "disable-own-account",
         "You can't disable your own account."

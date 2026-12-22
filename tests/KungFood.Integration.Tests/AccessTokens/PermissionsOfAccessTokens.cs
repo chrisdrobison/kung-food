@@ -6,7 +6,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.AccessTokens;
 
-// Which permissions exist and which a check needs is in Specs/Rules/AccessTokens; the database keeps them in HouseholdsApart/AccessTokensKeptApart.
+/// <summary>The permissions an access token is made with, lists and resolves to.</summary>
 public class PermissionsOfAccessTokens
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

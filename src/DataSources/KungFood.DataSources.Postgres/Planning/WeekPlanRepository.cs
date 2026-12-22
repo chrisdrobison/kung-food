@@ -12,7 +12,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
         DateOnly monday,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () => ReadAsync(householdId, monday, cancellationToken),
             cancellationToken
@@ -24,7 +24,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
         Func<Domain.Planning.WeekPlan, Domain.Planning.WeekPlan?> change,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -64,7 +64,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
         DateOnly from,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -82,7 +82,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
         DateOnly lastMonday,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync<IReadOnlyList<Domain.Planning.WeekPlan>>(
+        db.RunInHouseholdAsync<IReadOnlyList<Domain.Planning.WeekPlan>>(
             householdId,
             async () =>
                 [
@@ -125,7 +125,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
         return new Domain.Planning.WeekPlan(monday, [.. rows.Select(ToDomain)], addedAt);
     }
 
-    // The delete above bypasses the change tracker, which may still hold these rows from an earlier read or add.
+    /// <summary>Detaches tracked meals that a bulk delete left stale.</summary>
     private void Forget()
     {
         foreach (

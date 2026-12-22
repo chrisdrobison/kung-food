@@ -1,6 +1,6 @@
 namespace KungFood.DataSources.Postgres.Imports;
 
-// Members are nullable where a later version may add them or an older row may lack them; the reader supplies the default.
+/// <summary>An import draft as stored in JSON; members a row may lack are nullable.</summary>
 internal sealed record ImportDraftSnapshot(
     string? Title,
     List<ImportDraftIngredientGroupSnapshot>? IngredientGroups,

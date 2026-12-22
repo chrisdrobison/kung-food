@@ -11,7 +11,7 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync<IReadOnlyList<MenuSummary>>(
+        db.RunInHouseholdAsync<IReadOnlyList<MenuSummary>>(
             householdId,
             async () =>
                 await db
@@ -36,7 +36,7 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
         Guid menuId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () => ReadAsync(householdId, menuId, cancellationToken),
             cancellationToken
@@ -48,7 +48,7 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
         int limit,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -88,7 +88,7 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
         Func<Domain.Menus.Menu, Domain.Menus.Menu?> change,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -130,7 +130,7 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
         Guid menuId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
                 await db
@@ -174,7 +174,7 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
         );
     }
 
-    // The delete above bypasses the change tracker, which may still hold these rows from an earlier read or add.
+    /// <summary>Detaches tracked dishes that a bulk delete left stale.</summary>
     private void Forget()
     {
         foreach (var held in db.ChangeTracker.Entries().Where(e => e.Entity is MenuDish).ToList())

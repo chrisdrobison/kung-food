@@ -7,9 +7,8 @@ using KungFood.Repositories;
 namespace KungFood.Interactors.Models;
 
 /// <summary>
-/// How a handler asks a model for a typed answer on a household's behalf: it refuses a household at its
-/// cap before anything is sent, records what a call used, and turns the gateway's outcomes into refusals.
-/// A handler takes it as a parameter. The answer is a proposal for a person to accept, never saved as it is.
+/// Asks a model for a typed answer on a household's behalf: refuses a household at its cap before anything is sent, and records what a call
+/// used.
 /// </summary>
 public sealed class ModelCaller(
     IModelGateway gateway,
@@ -36,16 +35,16 @@ public sealed class ModelCaller(
         CancellationToken cancellationToken = default
     )
     {
-        var budget = await budgets.ForHouseholdAsync(caller.HouseholdId, cancellationToken);
+        var budget = await budgets.GetHouseholdBudgetAsync(caller.HouseholdId, cancellationToken);
         var month = new UsageMonth(clock.GetUtcNow());
-        var spent = await usage.SpendAsync(caller.HouseholdId, month, cancellationToken);
+        var spent = await usage.GetSpendAsync(caller.HouseholdId, month, cancellationToken);
         if (budget.IsSpent(spent.CostUsd))
             return Result.Fail<ModelAnswer<T>>(
                 new ModelBudgetSpent(spent.CostUsd, budget.MonthlyCapUsd)
             );
-        if (await ceilings.SavedAsync(cancellationToken) is { } saved)
+        if (await ceilings.FindSavedCeilingAsync(cancellationToken) is { } saved)
         {
-            var total = await ceilings.SpendAsync(month, cancellationToken);
+            var total = await ceilings.GetTotalSpendAsync(month, cancellationToken);
             if (new ModelCeiling(saved).IsReached(total))
                 return Result.Fail<ModelAnswer<T>>(new ModelCeilingReached(total, saved));
         }

@@ -10,7 +10,7 @@ A recipe as schema.org JSON-LD, and the household as a streamed zip. Decision: [
 4. `HouseholdArchiveEntries` produces a lazy `IAsyncEnumerable<ArchiveEntry>`, one recipe at a time (its versions and at most one photo in memory), the manifest last. Nothing is buffered whole.
 5. `Export/ZipArchiveResponse` in Web is that writer. It writes into a `ZipArchive` over the response body with asynchronous calls only, because Kestrel forbids synchronous IO.
 
-6. A recipe with cook log entries has `cooklog/<name>.json` ([ADR 0069](../../../doc/decisions/0069-cook-log-in-the-archive.md)); the manifest counts them. Change it with `ArchiveCookLog` in Archives.
+6. A recipe with cook log entries has `cooklog/<name>.json` ([ADR 0069](../../../doc/decisions/0069-cook-log-in-the-archive.md)); the manifest counts them. Change it with `CookLogRestorer` in Archives.
 
 ## Where things are
 

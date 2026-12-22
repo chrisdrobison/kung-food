@@ -7,7 +7,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// The mode is one setting for the whole server, so these tests run alone and leave sign-ups open.
+/// <summary>Reading and setting the sign-up mode.</summary>
 [NotInParallel]
 public class ChoosingWhoCanSignUp
 {

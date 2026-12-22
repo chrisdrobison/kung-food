@@ -2,8 +2,8 @@ namespace KungFood.DataSources.Postgres;
 
 internal static class HouseholdSession
 {
-    // The query filters and the write check read the context's current household; raw SQL names it itself.
-    public static async Task<T> InHouseholdAsync<T>(
+    /// <summary>Runs work with the household set as the context's current one.</summary>
+    public static async Task<T> RunInHouseholdAsync<T>(
         this KungFoodDbContext db,
         Guid householdId,
         Func<Task<T>> work,
@@ -22,13 +22,13 @@ internal static class HouseholdSession
         }
     }
 
-    public static Task<T> InHouseholdTransactionAsync<T>(
+    public static Task<T> RunInHouseholdTransactionAsync<T>(
         this KungFoodDbContext db,
         Guid householdId,
         Func<Task<T>> work,
         CancellationToken cancellationToken
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () => db.InTransactionAsync(work, cancellationToken),
             cancellationToken

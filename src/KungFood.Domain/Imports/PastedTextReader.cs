@@ -5,10 +5,8 @@ using KungFood.Domain.Recipes;
 namespace KungFood.Domain.Imports;
 
 /// <summary>
-/// Reads pasted recipe text into an extracted recipe from its headings alone: the title is the first line, the lines under an
-/// ingredients heading are ingredient lines and the lines under a method heading are steps. It never rewords, reorders or
-/// invents, does no arithmetic, and never throws. Text with neither an ingredients nor a method heading comes back
-/// <see cref="ExtractedRecipe.Unsplit"/>: the title line, if there is one, and the rest as a single step.
+/// Reads pasted text into an extracted recipe from its headings alone, in its own words. Text without headings comes back <see
+/// cref="ExtractedRecipe.Unsplit"/>.
 /// </summary>
 public static partial class PastedTextReader
 {
@@ -95,7 +93,7 @@ public static partial class PastedTextReader
                     .Select(line => Bullet().Replace(line, "").Trim())
                     .Where(line => line.Length > 0),
             ],
-            Method = ExtractedMethod.PastedText,
+            Method = ExtractionSource.PastedText,
         };
     }
 
@@ -112,7 +110,7 @@ public static partial class PastedTextReader
             Title = hasTitle ? title : null,
             StepSections = block.Length > 0 ? [new ExtractedStepSection(null, [block])] : [],
             Unsplit = block.Length > 0,
-            Method = ExtractedMethod.PastedText,
+            Method = ExtractionSource.PastedText,
         };
     }
 
@@ -138,7 +136,7 @@ public static partial class PastedTextReader
         return NotesHeadings.Contains(name) ? Part.Notes : null;
     }
 
-    // A line without markdown heading marks, bold marks and trailing colons, and whether it had heading marks.
+    /// <summary>Strips heading marks, bold marks and trailing colons; reports whether heading marks were there.</summary>
     private static (string Text, bool Marked) Plain(string line)
     {
         var text = line.Trim();
@@ -264,7 +262,7 @@ public static partial class PastedTextReader
         return sections;
     }
 
-    // The step text after a leading number such as "1.", "2)" or "Step 3:" (empty for a bare "Step 3"), or null when the line has none.
+    /// <summary>Reads the step text after a number such as "1." or "Step 3:"; null when unnumbered.</summary>
     private static string? Number(string line)
     {
         var text = Bullet().Replace(line, "").Trim();

@@ -83,7 +83,7 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
             : shown;
     }
 
-    // Null when the entry's bytes are damaged. Throws TooMuchException when a limit is crossed, which refuses the whole file.
+    /// <summary>Unpacks an entry; null when damaged. Throws TooMuchException past a limit, refusing the file.</summary>
     private static byte[]? Unpack(ZipArchiveEntry entry, Budget budget)
     {
         byte[] stored;

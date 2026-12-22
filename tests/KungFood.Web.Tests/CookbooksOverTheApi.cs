@@ -10,8 +10,10 @@ using KungFood.Domain.Recipes;
 
 namespace KungFood.Web.Tests;
 
-// The cookbook endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What a cookbook does is tested on Postgres, in KungFood.Integration.Tests/Cookbooks.
+/// <summary>
+/// The cookbook endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What a cookbook
+/// does is tested on Postgres, in KungFood.Integration.Tests/Cookbooks.
+/// </summary>
 public class CookbooksOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();
@@ -755,7 +757,7 @@ public class CookbooksOverTheApi
         };
     }
 
-    // The answer the endpoint's message gets: the refusal, or success when there is none.
+    /// <summary>The answer the endpoint's message gets: the refusal, or success when there is none.</summary>
     private static void Answer(EdgeOnlySite site, string endpoint, IError? refusal)
     {
         var plain = refusal is null ? Result.Ok() : Result.Fail(refusal);

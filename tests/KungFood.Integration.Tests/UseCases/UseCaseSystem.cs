@@ -24,12 +24,8 @@ using Wolverine;
 namespace KungFood.Integration.Tests.UseCases;
 
 /// <summary>
-/// The application without HTTP: the real handlers behind the real bus, over the Postgres and blob store the AppHost started,
-/// connected as the application's role. One for the whole run; each test makes its own households.
-/// What a test cannot run for real is scripted per test: <see cref="Pages"/> (no network), <see cref="Videos"/> (no program),
-/// <see cref="Models"/> (no model call),
-/// the failures of <see cref="Blobs"/>, <see cref="Images"/> and <see cref="Mail"/>, which wrap the real store, processor and sender, and the record in <see cref="Notices"/>.
-/// Email goes to the Mailpit the AppHost started, which <see cref="Inbox"/> reads.
+/// The application without HTTP: the real handlers and bus over the AppHost's Postgres and blob store. One for the whole run; pages, videos
+/// and model answers are scripted per test.
 /// </summary>
 public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
 {
@@ -109,7 +105,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync(message);
     }
 
-    /// <summary>A port of the application, for what only an adapter can show behind a handler's own checks.</summary>
+    /// <summary>Runs a call against a port, bypassing the handlers.</summary>
     public async Task<TResult> Through<TPort, TResult>(Func<TPort, Task<TResult>> use)
         where TPort : notnull
     {
@@ -138,7 +134,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         _inbox?.Dispose();
     }
 
-    // The real adapter stays behind the stand-in; the stand-in is also reachable as its own type.
+    /// <summary>Replaces a port with a wrapper around the real adapter.</summary>
     private static void Wrap<TPort, TStandIn>(
         IServiceCollection services,
         Func<TPort, TStandIn> wrap
@@ -206,9 +202,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         Wrap<IBlobStore, ScriptedBlobs>(builder.Services, inner => new ScriptedBlobs(inner));
         Wrap<IImageProcessor, ScriptedImages>(builder.Services, inner => new ScriptedImages(inner));
         Wrap<IEmailSender, ScriptedMail>(builder.Services, inner => new ScriptedMail(inner));
-        Wrap<IHouseholdNotices, ScriptedNotices>(builder.Services, inner => new ScriptedNotices(
-            inner
-        ));
+        Wrap<ILiveNotices, ScriptedNotices>(builder.Services, inner => new ScriptedNotices(inner));
         builder.AddKungFoodInteractors(options =>
         {
             options.UseKungFoodPostgres(builder.Configuration, _messageSchema);

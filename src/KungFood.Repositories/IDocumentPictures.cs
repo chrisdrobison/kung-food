@@ -8,5 +8,5 @@ namespace KungFood.Repositories;
 /// </summary>
 public interface IDocumentPictures
 {
-    DocumentPicturesOutcome Of(byte[] content, ImportFileKind kind);
+    DocumentPicturesOutcome ReadPictures(byte[] content, ImportFileKind kind);
 }

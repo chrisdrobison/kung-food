@@ -43,8 +43,8 @@ public class FoodDueSoonInThePantry
         RecipePantryFit.Of(
             [.. lines.Select(t => new RecipeLineText(Recipe, Guid.NewGuid(), t, null))],
             Catalogue,
-            PantryRules.OnHand(pantry),
-            PantryRules.Out(pantry),
+            PantryRules.FindOnHandFoods(pantry),
+            PantryRules.FindOutOfStockFoods(pantry),
             Substitutes.None,
             SimilarFoods.None,
             PantryRules.DueSoon(pantry, Today)
@@ -172,8 +172,8 @@ public class FoodDueSoonInThePantry
         var fit = RecipePantryFit.Of(
             [new RecipeLineText(Recipe, Guid.NewGuid(), "1 cup buttermilk", null)],
             Catalogue,
-            PantryRules.OnHand(pantry),
-            PantryRules.Out(pantry),
+            PantryRules.FindOnHandFoods(pantry),
+            PantryRules.FindOutOfStockFoods(pantry),
             table,
             SimilarFoods.None,
             PantryRules.DueSoon(pantry, Today)
@@ -195,8 +195,8 @@ public class FoodDueSoonInThePantry
                 new RecipeLineText(other, Guid.NewGuid(), "1 cup milk", null),
             ],
             Catalogue,
-            PantryRules.OnHand(pantry),
-            PantryRules.Out(pantry),
+            PantryRules.FindOnHandFoods(pantry),
+            PantryRules.FindOutOfStockFoods(pantry),
             Substitutes.None,
             PantryRules.DueSoon(pantry, Today)
         );

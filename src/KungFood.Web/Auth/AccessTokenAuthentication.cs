@@ -12,11 +12,7 @@ using Wolverine;
 
 namespace KungFood.Web.Auth;
 
-/// <summary>
-/// Authenticates a request that carries <c>Authorization: Bearer &lt;token&gt;</c> and nothing else; no cookie is read. The token is a hand-made access token
-/// or, if it is not one, an OAuth access token; either way the principal and the caller are the same kind.
-/// Every way of failing is the same 401 with <c>WWW-Authenticate: Bearer resource_metadata="..."</c>, so a token cannot be probed.
-/// </summary>
+/// <summary>Authenticates a bearer access token, hand-made or OAuth; every failure is the same 401.</summary>
 internal sealed class AccessTokenAuthentication(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,

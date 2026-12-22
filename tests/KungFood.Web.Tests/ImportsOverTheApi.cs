@@ -12,8 +12,10 @@ using static KungFood.Web.Tests.ImportsEdge;
 
 namespace KungFood.Web.Tests;
 
-// The import endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What an import does is tested on Postgres, in KungFood.Integration.Tests/Imports; the shape of a read import is in ImportReadsOverTheApi.
+/// <summary>
+/// The import endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What an import does
+/// is tested on Postgres, in KungFood.Integration.Tests/Imports; the shape of a read import is in ImportReadsOverTheApi.
+/// </summary>
 public class ImportsOverTheApi
 {
     private static readonly string ImportPath = $"{Root}/{ImportId}";

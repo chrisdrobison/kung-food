@@ -8,12 +8,7 @@ export const fold = (text: string) =>
     .replace(/\p{M}/gu, '')
     .toLowerCase()
 
-/**
- * Searches the recipes kept on the device by title, tag and ingredient lines: a case- and accent-insensitive substring, no typo
- * tolerance. Title matches come first, then tags, then ingredients, each in the order of the list. A recipe whose detail was never
- * opened here can only match by its title or its listed tags. With tags to filter by, only recipes holding all of them are searched;
- * with no text the filtered list comes back as it is.
- */
+/** Searches kept recipes by title, tag and ingredient, ignoring case and accents, in that order of match. Tags filter first. */
 export function searchKept(list: RecipeListItem[], details: RecipeDetail[], text: string, tags: readonly string[] = []): RecipeListItem[] {
   const keys = tags.map(tagKey)
   const inScope = keys.length === 0 ? list : list.filter((item) => hasEveryTag(item.tags, keys))

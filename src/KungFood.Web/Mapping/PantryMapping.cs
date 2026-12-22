@@ -74,7 +74,7 @@ internal static class PantryMapping
             values.UseBy
         );
 
-    // What was used is only shown, so a fraction too large for an amount is rounded rather than left out.
+    /// <summary>The used quantity, rounded when too large for an amount.</summary>
     private static Quantity Shown(Quantity used) =>
         used.Lo.Numerator <= long.MaxValue && used.Lo.Denominator <= long.MaxValue
             ? used
@@ -187,7 +187,7 @@ internal static class PantryMapping
             view.Stock.UseBy
         );
 
-    // An amount too large for a fraction of 64-bit parts is left out rather than shown wrong.
+    /// <summary>The amount, or null when its fraction exceeds 64-bit parts.</summary>
     private static PantryAmount? ToDetail(Quantity amount) =>
         amount.Lo.Numerator <= long.MaxValue && amount.Lo.Denominator <= long.MaxValue
             ? new PantryAmount(

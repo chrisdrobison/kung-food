@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 
 namespace KungFood.Acceptance.Support;
 
-// Adds an eater with no login to the signed-in person's household through the API, as the person's own session.
+/// <summary>Adds eaters with no login to the signed-in person's household through the API.</summary>
 public sealed class EaterSeeder(Device device)
 {
     private static readonly Dictionary<string, string> Headers = new() { ["X-KF-Request"] = "1" };

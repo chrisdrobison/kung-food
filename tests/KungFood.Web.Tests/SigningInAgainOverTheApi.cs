@@ -14,7 +14,7 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The time of the sign-in that made a session, kept in its cookie, and Google's account chooser when signing in again.
+/// <summary>The time of the sign-in that made a session, kept in its cookie, and Google's account chooser when signing in again.</summary>
 public class SigningInAgainOverTheApi
 {
     private static readonly Guid Sam = Guid.NewGuid();

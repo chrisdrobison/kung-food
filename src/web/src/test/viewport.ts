@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 
 type Listener = (event: { matches: boolean }) => void
 
-// Makes window.matchMedia answer from a settable viewport width (in px, with 1rem = 16px).
+/** Makes window.matchMedia answer from a settable viewport width (px, 1rem = 16px). */
 export function stubViewport(initialWidth: number) {
   let width = initialWidth
   const queries = new Set<{ test: () => boolean; listeners: Set<Listener>; last: boolean }>()

@@ -4,7 +4,7 @@ using Microsoft.Extensions.AI;
 
 namespace KungFood.Models.Tests;
 
-// The answer the section suggestion asks for, through the gateway as the host builds it.
+/// <summary>The section suggestion asked through the host-built gateway.</summary>
 public class AskingForCookbookSections
 {
     private static readonly (string, string) Bedrock = ("Models:Provider", "Bedrock");

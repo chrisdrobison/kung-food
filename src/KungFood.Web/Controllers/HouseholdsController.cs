@@ -290,7 +290,7 @@ public sealed class HouseholdsController(IMessageBus bus) : ControllerBase
                     "Only an owner of the household may rename it, change who is an owner or delete it."
                 )
             ),
-            SignInAgain => StatusCode(
+            RecentSignInRequired => StatusCode(
                 Problems.SignInAgain.Status,
                 Problems.SignInAgain.Refusing("Sign in again to continue.")
             ),

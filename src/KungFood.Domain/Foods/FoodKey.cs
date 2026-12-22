@@ -15,7 +15,7 @@ public static partial class FoodKey
     [GeneratedRegex(@"[^\p{L}\p{N}]+")]
     private static partial Regex Separators();
 
-    public static string Of(string text) => string.Join(' ', Words(text));
+    public static string BuildFoodKey(string text) => string.Join(' ', Words(text));
 
     public static string WithoutParentheses(string text) => Parenthetical().Replace(text, " ");
 
@@ -23,7 +23,10 @@ public static partial class FoodKey
         [
             .. Separators()
                 .Replace(
-                    TextKey.Of(WithoutParentheses(text)).Replace("'", "").Replace("’", ""),
+                    TextKey
+                        .BuildTextKey(WithoutParentheses(text))
+                        .Replace("'", "")
+                        .Replace("’", ""),
                     " "
                 )
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries)

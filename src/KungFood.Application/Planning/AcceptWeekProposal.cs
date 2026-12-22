@@ -4,9 +4,7 @@ using KungFood.Domain.Planning;
 namespace KungFood.Application.Planning;
 
 /// <summary>
-/// Adds each pick as a recipe meal at the end of its day of the week that starts on <paramref name="Monday"/>, with the scale,
-/// eaters and note it names (scale 1, every eater, no note when it names none), in one change: all or none. The picks need not have
-/// come from a proposal. More than <paramref name="MaxPicks"/> picks are refused.
+/// Adds each pick as a meal at the end of its day of the week, all or none. The picks need not have come from a proposal.
 /// </summary>
 public sealed record AcceptWeekProposal(
     Caller Caller,

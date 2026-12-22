@@ -1,6 +1,6 @@
 namespace KungFood.DataSources.Postgres.Admin;
 
-// No foreign keys: an entry outlives the admin and the target it names.
+/// <summary>A recorded instance-admin action; has no foreign keys, so it outlives its subjects.</summary>
 public sealed class AdminAction
 {
     public Guid Id { get; set; }

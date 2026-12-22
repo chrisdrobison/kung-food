@@ -3,8 +3,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace KungFood.Acceptance.Support;
 
-// The AppHost reports the Vite dev server running when its process starts, before it has transformed the app.
-// One real visit to the first screen, before any scenario, pays that cold start outside every scenario's timeout.
+/// <summary>Visits the first screen once so no scenario pays the Vite dev server's cold start.</summary>
 internal static class WarmUp
 {
     private static readonly TimeSpan Deadline = TimeSpan.FromMinutes(3);

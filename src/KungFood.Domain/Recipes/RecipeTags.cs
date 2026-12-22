@@ -33,7 +33,7 @@ public static class RecipeTags
                 return new(i, TagProblem.HasComma);
             if (labels[i].Any(char.IsControl))
                 return new(i, TagProblem.HasControlCharacter);
-            if (!seen.Add(TagKey.Of(labels[i])))
+            if (!seen.Add(TagKey.BuildTagKey(labels[i])))
                 return new(i, TagProblem.Duplicate);
         }
         return null;
@@ -53,12 +53,12 @@ public static class RecipeTags
         string to
     )
     {
-        var toKey = TagKey.Of(to);
-        var merged = toKey != fromKey && tags.Any(tag => TagKey.Of(tag) == toKey);
+        var toKey = TagKey.BuildTagKey(to);
+        var merged = toKey != fromKey && tags.Any(tag => TagKey.BuildTagKey(tag) == toKey);
         return
         [
             .. tags.SelectMany(tag =>
-                TagKey.Of(tag) != fromKey ? [tag]
+                TagKey.BuildTagKey(tag) != fromKey ? [tag]
                 : merged ? Array.Empty<string>()
                 : [to]
             ),
@@ -71,15 +71,15 @@ public static class RecipeTags
     /// </summary>
     public static IReadOnlyList<string>? Add(IReadOnlyList<string> tags, IEnumerable<string> labels)
     {
-        var seen = tags.Select(TagKey.Of).ToHashSet();
-        var added = labels.Where(label => seen.Add(TagKey.Of(label)));
+        var seen = tags.Select(TagKey.BuildTagKey).ToHashSet();
+        var added = labels.Where(label => seen.Add(TagKey.BuildTagKey(label)));
         IReadOnlyList<string> all = [.. tags, .. added];
         return all.Count > Max ? null : all;
     }
 
     /// <summary>The keys of the labels, in order.</summary>
     public static IReadOnlyList<string> Keys(IEnumerable<string> labels) =>
-        [.. labels.Select(TagKey.Of)];
+        [.. labels.Select(TagKey.BuildTagKey)];
 
     /// <summary>
     /// The labels a page's structured data offers as tags: its keywords, then its categories, then its cuisines, each split at commas,
@@ -108,7 +108,7 @@ public static class RecipeTags
                 label.Length > LabelMaxLength
                 || label.Any(char.IsControl)
                 || RepeatsTitle(label, titleWords)
-                || !seen.Add(TagKey.Of(label))
+                || !seen.Add(TagKey.BuildTagKey(label))
             )
                 continue;
             suggested.Add(label);
@@ -118,7 +118,7 @@ public static class RecipeTags
         return suggested;
     }
 
-    // One word is a kind of dish ("brownies" for "Easy Brownies"), which other recipes share.
+    /// <summary>Whether a label of several words only repeats words of the title.</summary>
     private static bool RepeatsTitle(string label, IReadOnlySet<string> titleWords) =>
         titleWords.Count > 1 && titleWords.SetEquals(ContentSimilarity.TitleWords(label));
 }

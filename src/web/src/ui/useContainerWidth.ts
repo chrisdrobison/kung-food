@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 
-// Width of an element's own box, so a panel adapts to the space it is given rather than to the window.
+/** Tracks the width of an element's own box. */
 export function useContainerWidth(target: Ref<HTMLElement | null>) {
   const width = ref<number | null>(null)
   let observer: ResizeObserver | undefined

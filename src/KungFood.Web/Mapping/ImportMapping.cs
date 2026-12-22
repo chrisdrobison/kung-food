@@ -68,7 +68,7 @@ internal static class ImportMapping
             import.DriveFileId
         );
 
-    private static bool IsPaprika(PageSnapshot snapshot) =>
+    private static bool IsPaprika(ImportSnapshot snapshot) =>
         snapshot.ContentType
             is ImportFileTypes.PaprikaContentType
                 or ImportFileTypes.PaprikaEntryContentType;

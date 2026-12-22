@@ -90,7 +90,7 @@ public class ImportingAFile
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         var draft = import.Draft!;
-        await Assert.That(draft.Method).IsEqualTo(ExtractedMethod.DocumentText);
+        await Assert.That(draft.Method).IsEqualTo(ExtractionSource.DocumentText);
         await Assert.That(draft.Title).IsEqualTo($"Smoky Lentil Stew {tag}");
         await Assert
             .That(draft.IngredientGroups.Single().Lines.Select(line => line.Text))
@@ -116,7 +116,7 @@ public class ImportingAFile
 
         var draft = import.Draft!;
         await Assert.That(draft.Unsplit).IsTrue();
-        await Assert.That(draft.Method).IsEqualTo(ExtractedMethod.DocumentText);
+        await Assert.That(draft.Method).IsEqualTo(ExtractionSource.DocumentText);
         await Assert
             .That(draft.StepGroups.Single().Steps)
             .IsEquivalentTo([string.Join('\n', body)]);
@@ -257,7 +257,7 @@ public class ImportingAFile
             .Value
             .Provenance!;
         await Assert.That(provenance.SourceUrl).IsNull();
-        await Assert.That(provenance.Method).IsEqualTo(ExtractedMethod.DocumentText);
+        await Assert.That(provenance.Method).IsEqualTo(ExtractionSource.DocumentText);
         await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.File);
         await Assert.That(provenance.FileName).IsEqualTo("stew.pdf");
         await Assert.That(provenance.ImportId).IsEqualTo(import.Id);

@@ -78,7 +78,7 @@ public class KeepingThePagesPhoto
         return url;
     }
 
-    // A page whose recipe data names the picture; the page itself is served as its own final address unless given one.
+    /// <summary>Serves a recipe page naming the picture, at its own final address unless given.</summary>
     private Uri ServePage(string? image, Uri? final = null)
     {
         var page = App.Pages.NewUrl();
@@ -107,7 +107,7 @@ public class KeepingThePagesPhoto
         return await ImageSettledAsync(sam, started.Id);
     }
 
-    // Waits for the import to be drafted and its photo to stop being fetched.
+    /// <summary>Waits until the import is drafted and its photo fetch has ended.</summary>
     private async Task<Import> ImageSettledAsync(Caller who, Guid importId)
     {
         Import? read = null;
@@ -155,7 +155,7 @@ public class KeepingThePagesPhoto
     private Task<bool> UntilBlobsAsync(Caller who, int expected) =>
         Eventually.Is(() => Task.FromResult(App.Blobs.CountOf(who.HouseholdId) == expected));
 
-    // Waits for the late fetch to have stored its picture and preview (with the page, three blobs) so that what is left can be told from nothing yet.
+    /// <summary>Waits until the late fetch has stored its picture and preview.</summary>
     private Task<bool> UntilLateFetchStoredAsync(Caller who) =>
         Eventually.Is(() => Task.FromResult(App.Blobs.StoresOf(who.HouseholdId) >= 3));
 

@@ -2,7 +2,7 @@ using KungFood.StandIns;
 
 namespace KungFood.Acceptance.Support;
 
-// A recipe web site of the scenario's own, serving one of the saved pages under /recipe. It is the only site the API fetches.
+/// <summary>The scenario's recipe web site, serving a saved page under /recipe.</summary>
 public sealed class ScenarioRecipeSite
 {
     private StandInRecipeSite? _site;

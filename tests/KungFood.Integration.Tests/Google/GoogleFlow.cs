@@ -3,8 +3,7 @@ using KungFood.StandIns;
 
 namespace KungFood.Integration.Tests.Google;
 
-// Plays a browser through a sign-in or link by hand: each redirect is followed here, and the person "signs in at the
-// provider" by approving the authorize URL. It stops at the redirect that leaves the sign-in endpoints.
+/// <summary>Drives a Google sign-in or link by following each redirect and approving at the provider.</summary>
 internal static class GoogleFlow
 {
     private const string Endpoints = "/api/auth/google/";
@@ -38,7 +37,7 @@ internal static class GoogleFlow
         return response;
     }
 
-    // The redirect that sends the browser to the provider, without following it.
+    /// <summary>Returns the redirect to the provider without following it.</summary>
     public static async Task<Uri> Begin(Browser browser, string startPath)
     {
         var response = await browser.Get(startPath);

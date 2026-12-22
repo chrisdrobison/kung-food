@@ -12,7 +12,7 @@ public class KeepingRecipePhotosApart
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    // The owner's household, the recipe in it, and a member of another household.
+    /// <summary>Seeds the owner's recipe and a member of another household.</summary>
     private async Task<(PhotoWorld Photos, KungFood.Domain.Households.Caller Alex)> StartAsync()
     {
         var (sam, alex) = await App.TwoHouseholdsAsync();

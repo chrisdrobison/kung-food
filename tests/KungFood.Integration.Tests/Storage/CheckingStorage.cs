@@ -7,8 +7,7 @@ using KungFood.Repositories;
 
 namespace KungFood.Integration.Tests.Storage;
 
-// The bucket and the ledger are shared by every test, so each test looks only at its own household.
-// The checks read the whole bucket, so they do not run beside each other.
+/// <summary>Comparing the blob bucket with the storage ledger.</summary>
 public class CheckingStorage
 {
     private const string OneAtATime = "storage-checks";
@@ -18,7 +17,7 @@ public class CheckingStorage
 
     private static Blob Of(int bytes) => new(new byte[bytes], "image/jpeg");
 
-    // Straight into the bucket, as a blob stored before the ledger existed.
+    /// <summary>Stores a blob straight into the bucket, bypassing the ledger.</summary>
     private Task<BlobId> PutBesideTheLedgerAsync(Guid household, int bytes) =>
         App.Through<IBlobStore, BlobId>(blobs => blobs.StoreAsync(household, Of(bytes)));
 

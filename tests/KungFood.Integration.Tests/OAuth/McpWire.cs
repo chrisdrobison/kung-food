@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace KungFood.Integration.Tests.OAuth;
 
-// JSON-RPC over the Streamable HTTP transport as a client sends it: one POST per message.
+/// <summary>Sends JSON-RPC over Streamable HTTP to the MCP endpoint.</summary>
 internal static class McpWire
 {
     public static async Task<McpAnswer> PostAsync(

@@ -15,7 +15,7 @@ internal sealed class ExportNames
     {
         var slug = new StringBuilder();
         var gap = false;
-        foreach (var c in TextKey.Of(title ?? ""))
+        foreach (var c in TextKey.BuildTextKey(title ?? ""))
         {
             if (char.IsAsciiLetterOrDigit(c))
             {

@@ -191,7 +191,7 @@ public class ReadingAPaprikaRecipe
         await Assert.That(draft.Title).IsEqualTo("Crème brûlée 🍮");
         await Assert.That(draft.IngredientGroups).IsEmpty();
         await Assert.That(draft.StepGroups).IsEmpty();
-        await Assert.That(draft.Method).IsEqualTo(ExtractedMethod.PaprikaFile);
+        await Assert.That(draft.Method).IsEqualTo(ExtractionSource.PaprikaFile);
         await Assert.That(draft.HasAiMarks).IsFalse();
     }
 

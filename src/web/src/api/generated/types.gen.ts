@@ -1718,7 +1718,7 @@ export type ImportDraftDetail = {
 
 export type ImportDraftIngredientGroupDetail = {
     /**
-     * The group's heading, or null for an unnamed group. Structured data has no groups, so today there is one unnamed group.
+     * The group's heading, or null for an unnamed group.
      */
     name: null | string;
     /**

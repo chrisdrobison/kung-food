@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.DataProtection.Repositories;
 
 namespace KungFood.Web.Tests;
 
-// Data protection's key ring for a test site that has no database: kept in memory, gone with the site.
+/// <summary>Data protection's key ring for a test site that has no database: kept in memory, gone with the site.</summary>
 internal sealed class InMemoryXmlRepository : IXmlRepository
 {
     private readonly List<XElement> _elements = [];
