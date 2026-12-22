@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecipeListItem, UpdatedRecipe } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { chooseFromMenu, closeMenu, menuButton, menuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { pressAndWait } from '@/test/pressAndWait'
 import { doughId, household, householdId, pizzaId, pizzaWithDough } from '@/test/recipeFakes'
 
 const recipes = `/api/households/${householdId}/recipes`
@@ -53,12 +54,10 @@ async function pick(app: App, line: number, title: string) {
   await app.settle()
 }
 
-const save = async (app: App) => {
-  app.button('Save recipe').click()
-  await app.settle()
-  await new Promise((resolve) => setTimeout(resolve, 30))
-  await app.settle()
-}
+const save = (app: App) => pressAndWait(app.button('Save recipe'))
+
+// A save opens this page; its first load can take longer than a wait allows.
+beforeAll(() => import('./RecipePage.vue'))
 
 beforeEach(async () => {
   await clearOffline()
@@ -158,9 +157,8 @@ describe('removing the link', () => {
     const app = await editPizza({ [`PUT ${recipes}/${pizzaId}`]: () => Response.json({ ...pizzaWithDough, version: 3 }) })
 
     await chooseFromMenu(lineMenu(app, 1), 'Remove the recipe link')
-    await app.settle()
 
-    expect(app.root.querySelector('[data-sub-recipe]')).toBeNull()
+    await vi.waitFor(() => expect(app.root.querySelector('[data-sub-recipe]')).toBeNull())
     expect(app.input('Ingredient 1').value).toBe('1 batch pizza dough')
     await save(app)
     const sent = (await app.requests.find((r) => r.method === 'PUT')!.json()) as UpdatedRecipe

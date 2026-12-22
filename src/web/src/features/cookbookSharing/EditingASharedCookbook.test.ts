@@ -6,6 +6,7 @@ import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, menuButton, menuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { pressAndWait } from '@/test/pressAndWait'
 import { household, householdId, pizzaWithDough, soup, soupId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
@@ -195,12 +196,7 @@ describe('the shared recipe editor', () => {
     return app
   }
 
-  const save = async (app: App) => {
-    app.button('Save recipe').click()
-    await app.settle()
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    await app.settle()
-  }
+  const save = (app: App) => pressAndWait(app.button('Save recipe'))
 
   it('opens from Edit at its address, with the one line, and without the photo and tags', async () => {
     const app = await edit()
