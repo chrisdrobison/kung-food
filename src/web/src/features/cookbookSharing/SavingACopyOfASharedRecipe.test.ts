@@ -15,7 +15,7 @@ const bakeId = '44444444-0000-4000-8000-000000000001'
 const copyId = '66666666-0000-4000-8000-000000000001'
 const sharedPath = `/cookbooks/shared/${bakeId}/recipes/${soupId}`
 const copyPath = `${base}/shared-cookbooks/${bakeId}/recipes/${soupId}/copy`
-const words = { label: 'Save a copy', info: 'The copy is yours. Later changes to this recipe do not change it.' }
+const words = { label: 'Save a copy', info: 'Adds this recipe to your own recipes, so you can edit it and plan meals with it. Later changes to this one do not change your copy.' }
 
 type App = Awaited<ReturnType<typeof mountRoutedApp>>
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>

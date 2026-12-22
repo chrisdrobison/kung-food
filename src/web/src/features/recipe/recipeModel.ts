@@ -180,7 +180,7 @@ const unitWords = { oz: ['ounce', 'ounces'], lb: ['pound', 'pounds'] } as const
 export const formatSpokenEstimate = (text: string) =>
   `about ${text.replace(/^~/, '').replace(/(\S+) (oz|lb)(?!\w)/g, (_all, amount: string, code: 'oz' | 'lb') => `${amount} ${unitWords[code][amount === '1' ? 0 : 1]}`)}, estimated`
 
-export const weightNote = '~ marks an estimate from USDA average weights.'
+export const weightNote = '~ means about: the weight is estimated from averages for that food.'
 
 /** The food and its note, or the original text when the line has no food. */
 export const formatIngredientLabel = (ingredient: Ingredient) =>

@@ -156,9 +156,10 @@ onMounted(() => online.value && void load())
           <AppButton variant="secondary" label="Turn off" :disabled="!online || working" data-calendar-off @click="ask('off')" />
         </template>
         <AppInfo label="About the calendar feed" data-calendar-about>
-          <p>Turn the feed on to get an address, then subscribe to it in Apple Calendar, Google Calendar or any app that reads a calendar feed.</p>
-          <p>Each meal shows as an all-day event, from four weeks back to twelve weeks ahead.</p>
-          <p>The address is shown once. If you lose it or it was shared by mistake, make a new address: the old one stops working at once.</p>
+          <p>See your planned meals in the calendar on your phone or computer. When the plan changes, the calendar app picks it up.</p>
+          <p>Turn it on to get an address, then subscribe to that address in Apple Calendar, Google Calendar or another calendar app.</p>
+          <p>Each meal is an all-day event, from four weeks back to twelve weeks ahead.</p>
+          <p>If you lose the address or the wrong person gets it, make a new one. The old one stops working at once.</p>
         </AppInfo>
       </div>
 

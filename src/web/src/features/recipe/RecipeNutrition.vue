@@ -15,14 +15,14 @@ const anyPartial = computed(() => rows.value.some((row) => row.partial))
     <div class="mb-3 flex items-center gap-1">
       <p class="min-w-0" data-nutrition-basis>{{ formatNutritionBasis(nutrition) }}</p>
       <AppInfo label="About this nutrition">
-        <p>Estimated from USDA averages and the weights in the weight view.</p>
+        <p>An estimate, worked out from the weight of each ingredient and average figures for that food from the USDA, a US government food database.</p>
         <template v-if="notCounted.length > 0">
-          <p>Not counted:</p>
+          <p>Not counted, because Kung Food has no nutrition figures or weight for it, or it links to another recipe:</p>
           <ul class="list-disc space-y-1 pl-5" data-nutrition-not-counted>
             <li v-for="(text, at) in notCounted" :key="at">{{ text }}</li>
           </ul>
         </template>
-        <p v-if="anyPartial" data-nutrition-partial-note>≥ means USDA has no value for some ingredients.</p>
+        <p v-if="anyPartial" data-nutrition-partial-note>≥ means at least this much: some ingredients have no figure for it.</p>
       </AppInfo>
     </div>
     <dl class="max-w-xs divide-y divide-line" data-nutrition-list>

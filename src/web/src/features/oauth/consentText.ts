@@ -9,6 +9,6 @@ export const denyLabel = 'Deny'
 export const notAccepted = 'This app cannot be connected.'
 export const noRequest = 'This page opens from an app that asks to connect. Start from the app.'
 export const aboutConsent = [
-  'The app can use Kung Food as you, in the household you choose, until you remove it.',
-  'Reading is always allowed. Anything it may change is ticked above; untick what you do not want.',
+  'If you allow it, the app can use Kung Food as you, in one household. To stop it later, end the connection on your account page.',
+  'It can always read your recipes, cookbooks, meal plan, shopping list and pantry, and who eats here, with their allergies and what they liked. It can change only what you leave ticked.',
 ]

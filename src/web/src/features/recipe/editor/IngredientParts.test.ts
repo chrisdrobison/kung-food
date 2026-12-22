@@ -122,8 +122,8 @@ describe('the editor bar', () => {
   it('tells how to link an ingredient in a popover beside Steps, not in the page', async () => {
     const app = await openSoup()
 
-    expect(app.root.textContent).not.toContain('Type @ to link an ingredient')
+    expect(app.root.textContent).not.toContain('Type @ in a step to link')
     app.root.querySelector<HTMLElement>('button[aria-label="About linking ingredients"]')!.click()
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Type @ to link an ingredient'))
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Type @ in a step to link'))
   })
 })

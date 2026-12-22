@@ -21,7 +21,7 @@ export const commentLine = 'They can read it and comment on its recipes.'
 
 export const editLine = 'They can change its recipes, which are yours.'
 
-export const editInfo = 'A change shows everywhere you use the recipe. Every save is in its history, so you can restore an earlier one.'
+export const editInfo = 'They edit your recipes, not copies, so you see their changes too. If you do not like one, restore an earlier version from the recipe’s history.'
 
 export const readOnlyRefusal = 'Your household can read this cookbook, not change it.'
 
@@ -50,7 +50,7 @@ export const formatEditingNotice = (household: string) => `You are changing a re
 
 export const saveCopyLabel = 'Save a copy'
 
-export const saveCopyInfo = 'The copy is yours. Later changes to this recipe do not change it.'
+export const saveCopyInfo = 'Adds this recipe to your own recipes, so you can edit it and plan meals with it. Later changes to this one do not change your copy.'
 
 export const anotherHouseholdHeading = 'Another household'
 
@@ -59,7 +59,7 @@ export const publicPageHeading = 'Public page'
 export const publicPageLine = 'Anyone with the link can read it, without an account.'
 
 export const publicPageInfo =
-  "It shows the recipes with their photos and notes, as they are now. Your household's name, tags and cook log are left out. Search engines are asked not to list it."
+  "Use it to share this cookbook with people who do not use Kung Food. It shows the recipes with their photos and notes, and changes you make show there too. Your household's name, your tags and the record of what you cooked are left out. Search engines are asked not to list it."
 
 export const turnOffQuestion = 'Turn off the public page?'
 

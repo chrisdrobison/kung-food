@@ -40,8 +40,8 @@ onMounted(async () => {
     <div class="flex items-center gap-1">
       <h2 id="bookmark-heading" class="text-lg font-semibold">Import from your browser</h2>
       <AppInfo label="About importing from your browser" data-bookmark-about>
-        <p>For a site that refuses Kung Food, or that you have to sign in to.</p>
-        <p>It sends the page you have open. Nothing is sent until you press Import recipe.</p>
+        <p>For recipe sites that block Kung Food or that you have to sign in to. It takes the recipe from the page you have open in your browser.</p>
+        <p>Pressing it opens Kung Food in a new tab. Nothing is sent until you press Import recipe there.</p>
       </AppInfo>
     </div>
     <p v-if="fine" data-bookmark-drag>Drag this to your bookmarks bar, then press it on any recipe page.</p>

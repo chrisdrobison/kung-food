@@ -2,7 +2,7 @@ export const maxLength = 1000
 
 export const tooLong = `A comment can be up to ${maxLength} characters.`
 
-export const aboutComments = "Everyone who has this cookbook sees it, with your name and your household's."
+export const aboutComments = "Everyone who has this cookbook sees your comment, with your name and your household's name."
 
 export const deleteQuestion = 'Delete this comment?'
 

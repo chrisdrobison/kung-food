@@ -146,7 +146,7 @@ describe('suggesting substitutes on a recipe', () => {
 
     findMenuButton(app.root, 'About the pantry marks')!.click()
 
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Suggestion means a model proposed it, so check it first.'))
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Suggestion: an AI model’s idea for something to use instead, so judge it yourself.'))
   })
 
   it.each([
