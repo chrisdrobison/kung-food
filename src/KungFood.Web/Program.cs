@@ -16,6 +16,7 @@ using KungFood.DataSources.RecipePages;
 using KungFood.DataSources.S3;
 using KungFood.DataSources.SignalR;
 using KungFood.DataSources.Smtp;
+using KungFood.DataSources.YtDlp;
 using KungFood.Interactors;
 using KungFood.ServiceDefaults;
 using KungFood.Web;
@@ -42,6 +43,7 @@ switch (BlobStoreOptions.From(builder.Configuration).Provider)
 builder.AddKungFoodSignalR();
 var canSendEmail = builder.AddKungFoodSmtp();
 builder.AddKungFoodPageFetcher();
+builder.AddKungFoodYtDlp();
 builder.AddKungFoodRecipePages();
 builder.AddKungFoodDocuments();
 builder.AddKungFoodImaging();

@@ -32,6 +32,7 @@ public class DependencyRules
         ["DataSources.RecipePages"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.SignalR"] = ["Domain", "Kitchen", "Repositories"],
         ["DataSources.Smtp"] = ["Domain", "Kitchen", "Repositories"],
+        ["DataSources.YtDlp"] = ["Domain", "Kitchen", "Repositories"],
         ["ServiceDefaults"] = [],
         ["Migrator"] = ["DataSources.Postgres", "ServiceDefaults"],
         ["Web"] =
@@ -56,6 +57,7 @@ public class DependencyRules
             "DataSources.OpenFoodFacts",
             "DataSources.SignalR",
             "DataSources.Smtp",
+            "DataSources.YtDlp",
         ],
         ["AppHost"] = [],
     };

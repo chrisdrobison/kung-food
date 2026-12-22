@@ -26,7 +26,8 @@ namespace KungFood.Integration.Tests.UseCases;
 /// <summary>
 /// The application without HTTP: the real handlers behind the real bus, over the Postgres and blob store the AppHost started,
 /// connected as the application's role. One for the whole run; each test makes its own households.
-/// What a test cannot run for real is scripted per test: <see cref="Pages"/> (no network), <see cref="Models"/> (no model call),
+/// What a test cannot run for real is scripted per test: <see cref="Pages"/> (no network), <see cref="Videos"/> (no program),
+/// <see cref="Models"/> (no model call),
 /// the failures of <see cref="Blobs"/>, <see cref="Images"/> and <see cref="Mail"/>, which wrap the real store, processor and sender, and the record in <see cref="Notices"/>.
 /// Email goes to the Mailpit the AppHost started, which <see cref="Inbox"/> reads.
 /// </summary>
@@ -62,6 +63,8 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
     public AmbientClock Clock { get; }
 
     public ScriptedPages Pages { get; } = new();
+
+    public ScriptedVideos Videos { get; } = new();
 
     public ScriptedModels Models { get; } = new();
 
@@ -196,6 +199,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         builder.AddKungFoodSignalR();
         builder.AddKungFoodSmtp();
         builder.Services.AddSingleton<IPageFetcher>(Pages);
+        builder.Services.AddSingleton<IVideoReader>(Videos);
         builder.Services.AddSingleton<IModelGateway>(Models);
         builder.Services.AddSingleton(new ModelBudget());
         builder.Services.AddSingleton(new FirstAdminRule(NobodyBecomesAdmin));

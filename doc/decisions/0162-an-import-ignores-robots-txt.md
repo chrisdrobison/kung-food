@@ -26,3 +26,5 @@ The reel would have failed without that rule too. Fetched on 2026-12-21 as `Kung
 1. **A setting to honour robots.txt.** Nobody asked for one.
 2. **A browser's `User-Agent`.** That is evasion, which ADR 0020 rules out, and the page answers without it.
 3. **Always adding the description to the text.** On an ordinary page it repeats the introduction.
+
+Added later: see [ADR 0164](0164-youtube-videos-are-read-with-yt-dlp.md) for a YouTube page, whose full description is read from its script data.

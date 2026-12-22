@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Imports;
 using KungFood.Application.RecipePhotos;
@@ -16,12 +17,23 @@ using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
 using Wolverine;
 using Wolverine.Attributes;
+using Wolverine.Runtime.Handlers;
 
 namespace KungFood.Interactors.Imports;
 
 [WolverineHandler]
 public static class ImportsHandlers
 {
+    /// <summary>
+    /// Gives <see cref="FetchImport"/> 90 seconds instead of the usual limit, because reading a video may take 40 and its page may
+    /// then still have to be fetched.
+    /// </summary>
+    public static void Configure(HandlerChain chain)
+    {
+        if (chain.MessageType == typeof(FetchImport))
+            chain.ExecutionTimeoutInSeconds = 90;
+    }
+
     public static async Task<(Result<Import>, OutgoingMessages)> Handle(
         StartImport command,
         IImportRepository imports,
@@ -310,6 +322,7 @@ public static class ImportsHandlers
         FetchImport command,
         IImportRepository imports,
         IPageFetcher fetcher,
+        IVideoReader videos,
         IDocumentText documents,
         IDocumentPictures pictures,
         IPaprikaRecipes paprika,
@@ -350,6 +363,23 @@ public static class ImportsHandlers
         if (import.SourceUrl is not { } sourceUrl)
             return [];
 
+        if (
+            YouTubeAddress.FindVideoId(sourceUrl) is { } videoId
+            && await videos.ReadAsync(videoId, cancellationToken) is { } video
+        )
+            return await KeepSnapshotAsync(
+                command,
+                new FetchedPage(
+                    JsonSerializer.SerializeToUtf8Bytes(video),
+                    YouTubeAddress.BuildWatchUrl(video.Id),
+                    ImportFileTypes.VideoContentType
+                ),
+                imports,
+                blobs,
+                clock,
+                cancellationToken
+            );
+
         var fetched = await fetcher.FetchAsync(sourceUrl, cancellationToken);
         if (fetched.IsFailed)
         {
@@ -362,7 +392,30 @@ public static class ImportsHandlers
             return [];
         }
 
-        var page = fetched.Page;
+        return await KeepSnapshotAsync(
+            command,
+            fetched.Page,
+            imports,
+            blobs,
+            clock,
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// Stores what was fetched, marks the import as fetched and returns the message that drafts it. Removes the stored copy when the
+    /// import can no longer be marked.
+    /// </summary>
+    private static async Task<OutgoingMessages> KeepSnapshotAsync(
+        FetchImport command,
+        FetchedPage page,
+        IImportRepository imports,
+        HouseholdFiles blobs,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
         var blob = await blobs.StoreAsync(
             householdId,
             new Blob(page.Content, page.ContentType),
@@ -378,8 +431,15 @@ public static class ImportsHandlers
             page.Content.LongLength,
             page.Charset
         );
-        if (await imports.MarkFetchedAsync(householdId, import.Id, snapshot, cancellationToken))
-            return [new DraftImport(command.Caller, import.Id)];
+        if (
+            await imports.MarkFetchedAsync(
+                householdId,
+                command.ImportId,
+                snapshot,
+                cancellationToken
+            )
+        )
+            return [new DraftImport(command.Caller, command.ImportId)];
 
         await blobs.RemoveAsync(householdId, blob, cancellationToken);
         return [];
@@ -647,6 +707,12 @@ public static class ImportsHandlers
                 models,
                 cancellationToken
             );
+        // A video's title is always known, so a title alone says nothing was read.
+        if (
+            snapshot.ContentType == ImportFileTypes.VideoContentType
+            && draft is { IngredientGroups.Count: 0, StepGroups.Count: 0 }
+        )
+            draft = null;
         if (draft is not null)
         {
             draft = await WithDuplicatesAsync(
@@ -772,6 +838,12 @@ public static class ImportsHandlers
         IReadableText readable
     )
     {
+        if (snapshot.ContentType == ImportFileTypes.VideoContentType)
+        {
+            var video = JsonSerializer.Deserialize<Video>(page.Content)!;
+            return (VideoReading.CreateExtractedRecipe(video), () => VideoReading.BuildText(video));
+        }
+
         var html = PageText.Decode(page.Content, snapshot.Charset);
         return (reader.Read(html, snapshot.FinalUrl!), () => readable.Of(html));
     }

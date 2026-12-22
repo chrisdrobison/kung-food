@@ -141,6 +141,51 @@ public class ReadingTheVisibleText
             .IsEqualTo("Log In");
     }
 
+    [Test]
+    public async Task A_YouTube_page_gives_its_videos_title_and_whole_description()
+    {
+        var description =
+            "Peanut & Lime Noodles for two.\n\n200 g dried noodles\n½ cup smooth peanut butter\n"
+            + string.Concat(Enumerable.Repeat("Toss them and serve at once.\n", 20));
+
+        var text = Readable.Of(BuildYouTubePage(BuildPlayerData("Peanut Noodles", description)));
+
+        await Assert.That(text).StartsWith("Peanut Noodles\nPeanut & Lime Noodles for two.\n200 g");
+        await Assert.That(text).EndsWith("Toss them and serve at once.");
+        await Assert.That(text).DoesNotContain("Press");
+        await Assert.That(text).DoesNotContain("ytInitialPlayerResponse");
+    }
+
+    [Test]
+    public async Task A_short_description_on_a_YouTube_page_is_still_read()
+    {
+        var text = Readable.Of(BuildYouTubePage(BuildPlayerData("Toast", "Butter the {bread};")));
+
+        await Assert.That(text).IsEqualTo("Toast\nButter the {bread};");
+    }
+
+    [Test]
+    [Arguments("{\"videoDetails\":{\"title\":\"Toast\",")]
+    [Arguments("null;")]
+    [Arguments("{\"videoDetails\":[]};")]
+    [Arguments("{\"videoDetails\":{\"title\":\"Toast\",\"shortDescription\":\"  \"}};")]
+    [Arguments("{\"videoDetails\":{\"title\":\"Toast\",\"shortDescription\":7}};")]
+    public async Task Data_that_cannot_be_used_leaves_the_page_read_as_any_other(string data)
+    {
+        var text = Readable.Of(BuildYouTubePage(data));
+
+        await Assert.That(text).IsEqualTo("Press Copyright");
+    }
+
+    private static string BuildPlayerData(string title, string shortDescription) =>
+        System.Text.Json.JsonSerializer.Serialize(
+            new { videoDetails = new { title, shortDescription } }
+        ) + ";var meta = document.createElement('meta');";
+
+    private static string BuildYouTubePage(string data) =>
+        "<html><head><meta name=\"description\" content=\"Cut short...\"></head><body>"
+        + $"<script>var ytInitialPlayerResponse = {data}</script><p>Press Copyright</p></body></html>";
+
     private const string Caption =
         "12 likes, 3 comments - example_cook on December 1, 2026: \"Peanut & Lime Noodles\n\n"
         + "Ingredients:\n200 g dried noodles\n½ cup smooth peanut butter\n2 tbsp lime juice\n1 tbsp soy sauce\n\n"

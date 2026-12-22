@@ -258,6 +258,11 @@ public static class HouseholdScopeAllowList
             "Fetches a public address and keeps nothing, so it has no household data to scope."
         ),
         new(
+            typeof(IVideoReader),
+            null,
+            "Reads a public video and keeps nothing, so it has no household data to scope."
+        ),
+        new(
             typeof(IClientMetadataSource),
             null,
             "Fetches a client's public metadata document and keeps nothing of any household, so it has no household data to scope."

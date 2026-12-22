@@ -5,6 +5,8 @@
   <ItemGroup>
     <!-- Microsoft.IdentityModel.Tokens brings in 10.0.2, which GHSA-jhxf-6qff-p2jg marks vulnerable. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+    <!-- Aspire.Hosting brings in 18.1.0, which GHSA-r5w3-c3gf-w53h marks vulnerable. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup>
     <GlobalPackageReference Include="CSharpier.MsBuild" Version="1.4.2" />

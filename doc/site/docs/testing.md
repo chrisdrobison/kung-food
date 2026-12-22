@@ -31,6 +31,7 @@ Fastest first. .NET tiers use TUnit; the web app uses Vitest.
 | Imaging | The image processor on real photos and hostile files | no | `Test-Imaging` |
 | Models | The model gateway and providers against fakes; no real model calls | no | `Test-Models` |
 | Page fetcher | The guards on fetching a page, against a local server | no | `Test-PageFetcher` |
+| yt-dlp | The YouTube video reader, against a stand-in for the program | no | `Test-YtDlp` |
 | Recipe pages | Reading a recipe from saved pages | no | `Test-RecipePages` |
 | Documents | The PDF, Word and Paprika readers, on files the tests build | no | `Test-Documents` |
 | Web host | The API host in process: routes, protection, OpenAPI | no | `Test-Web` |

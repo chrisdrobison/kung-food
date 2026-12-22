@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using KungFood.Domain.Imports;
@@ -10,12 +11,14 @@ namespace KungFood.DataSources.RecipePages;
 /// The visible text of a page: scripts, styles, templates, navigation, forms, side columns, comment sections and hidden elements
 /// are dropped, block elements end a line, and the main or article element is preferred when it holds enough text.
 /// A page-level header or footer is dropped, one inside the article is kept because the title is often there.
-/// A page that shows almost nothing but has a long description, as a social post does, gives its description instead.
+/// A page that shows almost nothing gives the title and description of its video when it carries YouTube's own data, else
+/// its long description, as a social post's page does.
 /// </summary>
 internal sealed class AngleSharpReadableText : IReadableText
 {
     private const int MaxHtmlLength = 16_000_000;
     private const int EnoughForAnArticle = 300;
+    private const string VideoData = "var ytInitialPlayerResponse = ";
 
     private const string Dropped =
         "script, style, template, noscript, nav, aside, form, svg, iframe, object, embed, select, button, textarea, dialog, head, "
@@ -66,6 +69,7 @@ internal sealed class AngleSharpReadableText : IReadableText
         {
             var document = new HtmlParser().ParseDocument(html);
             var description = DescriptionOf(document);
+            var video = ReadVideoText(document);
             foreach (var element in document.QuerySelectorAll(Dropped).Where(IsKept).ToList())
                 element.Remove();
             foreach (var element in document.QuerySelectorAll("*").Where(IsHiddenByStyle).ToList())
@@ -84,9 +88,10 @@ internal sealed class AngleSharpReadableText : IReadableText
 
             var visible = TextOf(Preferred(body));
             return Capped(
-                visible.Length < EnoughForAnArticle && description.Length >= EnoughForAnArticle
-                    ? description
-                    : visible
+                visible.Length >= EnoughForAnArticle ? visible
+                : video is not null ? video
+                : description.Length >= EnoughForAnArticle ? description
+                : visible
             );
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -101,6 +106,36 @@ internal sealed class AngleSharpReadableText : IReadableText
             .Select(meta => Lines(meta.GetAttribute("content") ?? ""))
             .MaxBy(text => text.Length)
         ?? "";
+
+    /// <summary>
+    /// Reads the title and whole description of a YouTube page's video from the data in its script, since the page shows neither and
+    /// cuts its description tag short. Returns null when the page has no such data or no description in it.
+    /// </summary>
+    private static string? ReadVideoText(IDocument document)
+    {
+        var script = document
+            .QuerySelectorAll("script")
+            .Select(element => element.TextContent)
+            .FirstOrDefault(text => text.StartsWith(VideoData, StringComparison.Ordinal));
+        if (script is null)
+            return null;
+
+        try
+        {
+            var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(script[VideoData.Length..]));
+            using var data = JsonDocument.ParseValue(ref reader);
+            var details = data.RootElement.GetProperty("videoDetails");
+            var description = details.GetProperty("shortDescription").GetString();
+            return string.IsNullOrWhiteSpace(description)
+                ? null
+                : Lines($"{details.GetProperty("title").GetString()}\n{description}");
+        }
+        catch (Exception exception)
+            when (exception is JsonException or InvalidOperationException or KeyNotFoundException)
+        {
+            return null;
+        }
+    }
 
     // Removing the document element's own ancestors is never wanted.
     private static bool IsKept(IElement element) =>

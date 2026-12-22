@@ -16,6 +16,9 @@ public static class ImportFileTypes
     /// <summary>The snapshot of one recipe chosen from a Paprika file: that recipe as JSON.</summary>
     public const string PaprikaEntryContentType = "application/json";
 
+    /// <summary>The snapshot of a video read by <c>IVideoReader</c>: a <see cref="Video"/> as JSON.</summary>
+    public const string VideoContentType = "application/vnd.kungfood.video+json";
+
     public const string JpegContentType = "image/jpeg";
 
     public const string PngContentType = "image/png";
