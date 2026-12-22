@@ -83,6 +83,14 @@ Moved from 6.67.1 to 7.1.1 (issue 260), the newest stable patch of the 7.x line:
 5. A database made by 6.67.1 was taken through the 7.1.1 Migrator once: it added the two deduplication tables, the `timestamp` columns, `group_id`, `load_factor` and the dead letter columns, and the application role could use every table. Nothing else is needed on an install: [the Migrator README](../../src/KungFood.Migrator/README.md#upgrading-a-database-made-by-wolverine-6).
 6. Wolverine 7 deletes a dead letter 10 days after it was written; 6.x kept them. We take the default. `DeadLetterQueueExpirationEnabled` turns it off.
 
+## Note, 2026-12-22: Wolverine 7.3.0
+
+Moved from 7.1.1 to 7.3.0, which takes JasperFx 3.34.1 and Weasel 10.3.0. No code changed: most of the behaviour changes in 7.2 and 7.3 are in Wolverine.Http, sagas and external transports, which we do not use. What reaches us:
+
+1. After a restart, outbox recovery drains a backlog page after page (up to 100 pages a pass) instead of one page per poll. We take the default.
+2. Wolverine reads the current time from the registered `TimeProvider`, and judges stale inbox and outbox rows by the database's clock.
+3. A database made by the 7.1.1 Migrator was taken through the 7.3.0 Migrator once: the `wolverine` schema did not change, and the waiting inbox and outbox rows were kept.
+
 ## Fallback
 
 martinothamar/Mediator for dispatch and a jobs table with `FOR UPDATE SKIP LOCKED` for background work.
