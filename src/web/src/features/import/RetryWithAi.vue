@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
@@ -27,7 +27,7 @@ async function retry() {
     open.value = false
     emit('read')
   } catch (error) {
-    const failure = failureOf(error)
+    const failure = toFailure(error)
     problem.value = failure.kind === 'unreachable' ? 'Retrying with AI needs a connection.' : failure.message
   } finally {
     working.value = false

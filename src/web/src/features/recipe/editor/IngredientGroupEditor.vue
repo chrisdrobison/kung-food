@@ -5,10 +5,10 @@ import AppDragHandle from '@/ui/AppDragHandle.vue'
 import AppField from '@/ui/AppField.vue'
 import AppMenu from '@/ui/AppMenu.vue'
 import AppSortable from '@/ui/AppSortable.vue'
-import { sortItem } from '@/ui/sortable'
+import { buildSortAttributes } from '@/ui/sortable'
 import IngredientLineEditor from './IngredientLineEditor.vue'
 import type { IngredientGroupDraft, LineDraft, RecipeEditor } from './recipeEditor'
-import { moveDelta, useEditorMoves } from './useEditorMoves'
+import { getMoveDelta, useEditorMoves } from './useEditorMoves'
 import { focusField } from './useRecipeSave'
 
 const props = defineProps<{
@@ -23,20 +23,20 @@ const { ingredients } = useEditorMoves()
 const root = ref<HTMLElement | null>(null)
 const path = computed(() => `ingredientGroups[${props.index}]`)
 const label = computed(() => `ingredient group ${props.index + 1}`)
-const lineText = (at: number) => `${path.value}.lines[${at}].text`
+const buildLineTextPath = (at: number) => `${path.value}.lines[${at}].text`
 
 function addLine() {
   props.editor.addLine(props.group)
-  return focusField(root.value, lineText(props.group.lines.length - 1))
+  return focusField(root.value, buildLineTextPath(props.group.lines.length - 1))
 }
 
 function enter(at: number) {
-  if (at < props.group.lines.length - 1) return focusField(root.value, lineText(at + 1))
+  if (at < props.group.lines.length - 1) return focusField(root.value, buildLineTextPath(at + 1))
   if (props.group.lines[at]!.text.trim()) return addLine()
 }
 
-function keydown(event: KeyboardEvent) {
-  const delta = moveDelta(event)
+function onKeydown(event: KeyboardEvent) {
+  const delta = getMoveDelta(event)
   if (delta === null) return
   event.preventDefault()
   ingredients.stepGroup(props.group, delta)
@@ -44,14 +44,14 @@ function keydown(event: KeyboardEvent) {
 
 function remove(line: LineDraft, at: number) {
   props.editor.removeLine(props.group, line)
-  const next = props.group.lines.length === 0 ? `${path.value}.add-line` : lineText(Math.min(at, props.group.lines.length - 1))
+  const next = props.group.lines.length === 0 ? `${path.value}.add-line` : buildLineTextPath(Math.min(at, props.group.lines.length - 1))
   return focusField(root.value, next)
 }
 </script>
 
 <template>
-  <section ref="root" v-bind="sortItem('ingredient-group', group.key)" role="group" :aria-label="label" class="space-y-2">
-    <div class="flex items-center gap-1" @keydown="keydown">
+  <section ref="root" v-bind="buildSortAttributes('ingredient-group', group.key)" role="group" :aria-label="label" class="space-y-2">
+    <div class="flex items-center gap-1" @keydown="onKeydown">
       <AppDragHandle
         kind="ingredient-group"
         :aria-label="`Move ${label}. Press Alt with the up or down arrow to move it.`"

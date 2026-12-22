@@ -4,10 +4,10 @@ import { RouterLink, useRouter } from 'vue-router'
 import type { NewMenu } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import MenuFormDialog from '@/features/menus/MenuFormDialog.vue'
-import { makeMenu, failureOf } from '@/features/menus/menuSource'
-import { dishCountWords, menuWhen, needsConnection, splitMenus } from '@/features/menus/menus'
+import { makeMenu, toFailure } from '@/features/menus/menuSource'
+import { formatDishCount, formatMenuTime, needsConnection, splitMenus } from '@/features/menus/menus'
 import { useMenuList } from '@/features/menus/useMenus'
-import { localDate } from '@/features/planning/weekDates'
+import { getTodayDate } from '@/features/planning/weekDates'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
@@ -18,7 +18,7 @@ const { status, data: menus, failure, retry } = useMenuList()
 const creating = ref(false)
 const problem = ref<string | null>(null)
 useErrorToast(problem)
-const today = localDate()
+const today = getTodayDate()
 
 const groups = computed(() => splitMenus(menus.value ?? [], today))
 
@@ -29,7 +29,7 @@ async function create(menu: NewMenu) {
     await router.push(`/menus/${made.id}`)
     return true
   } catch (error) {
-    problem.value = failureOf(error).message
+    problem.value = toFailure(error).message
     return false
   }
 }
@@ -57,7 +57,7 @@ async function create(menu: NewMenu) {
           <li v-for="menu in groups.comingUp" :key="menu.id">
             <RouterLink :to="`/menus/${menu.id}`" class="block py-3 no-underline" data-menu-row>
               <span class="block font-semibold [overflow-wrap:anywhere]">{{ menu.name }}</span>
-              <span class="block text-sm text-ink-muted">{{ menuWhen(menu.date, menu.serveTime, today) }} · {{ dishCountWords(Number(menu.dishCount)) }}</span>
+              <span class="block text-sm text-ink-muted">{{ formatMenuTime(menu.date, menu.serveTime, today) }} · {{ formatDishCount(Number(menu.dishCount)) }}</span>
             </RouterLink>
           </li>
         </ul>
@@ -68,7 +68,7 @@ async function create(menu: NewMenu) {
           <li v-for="menu in groups.past" :key="menu.id">
             <RouterLink :to="`/menus/${menu.id}`" class="block py-3 no-underline" data-menu-row>
               <span class="block font-semibold [overflow-wrap:anywhere]">{{ menu.name }}</span>
-              <span class="block text-sm text-ink-muted">{{ menuWhen(menu.date, menu.serveTime, today) }} · {{ dishCountWords(Number(menu.dishCount)) }}</span>
+              <span class="block text-sm text-ink-muted">{{ formatMenuTime(menu.date, menu.serveTime, today) }} · {{ formatDishCount(Number(menu.dishCount)) }}</span>
             </RouterLink>
           </li>
         </ul>

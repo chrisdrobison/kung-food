@@ -5,10 +5,10 @@ import ui from '@nuxt/ui/vite'
 import {
   inspectPlugins,
   loadRealPlugins,
-  missingDefaults,
-  problemsInProject,
+  findMissingDefaults,
+  findProjectProblems,
   root,
-  unbundledReferences,
+  findUnbundledReferences,
 } from './icons-lib.mjs'
 
 let failed = false
@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => {
   if (!ok) failed = true
 }
 
-const problems = await problemsInProject()
+const problems = await findProjectProblems()
 check('project: every icon in src/ and every Nuxt UI default icon is bundled', problems.length === 0, problems.join('; '))
 
 const real = await inspectPlugins(await loadRealPlugins())
@@ -37,21 +37,21 @@ check('bad input: a listed icon missing from the collection fails the bundle', /
 const badDefault = await inspectPlugins(withOptions({ ui: { icons: { close: 'i-lucide-not-a-real-icon' } } }))
 check(
   'bad input: a Nuxt UI default icon that is not bundled is reported',
-  missingDefaults(badDefault).some((d) => d.slot === 'close'),
+  findMissingDefaults(badDefault).some((d) => d.slot === 'close'),
 )
 
 check(
   'bad input: source naming an unbundled icon is reported',
-  unbundledReferences('<UIcon name="i-lucide-not-a-real-icon" /> lucide:house', real.bundled).join() === 'lucide:not-a-real-icon',
+  findUnbundledReferences('<UIcon name="i-lucide-not-a-real-icon" /> lucide:house', real.bundled).join() === 'lucide:not-a-real-icon',
 )
-check('good input: source naming a bundled icon passes', unbundledReferences('lucide:house i-lucide-info', real.bundled).length === 0)
+check('good input: source naming a bundled icon passes', findUnbundledReferences('lucide:house i-lucide-info', real.bundled).length === 0)
 
 const work = join(root, 'node_modules/.cache/check-icons')
 rmSync(work, { recursive: true, force: true })
 mkdirSync(work, { recursive: true })
-const page = (body) =>
+const buildPage = (body) =>
   `<script setup lang="ts">\nimport AppIcon from '@/ui/AppIcon.vue'\nimport AppButton from '@/ui/AppButton.vue'\nimport AppAccordion from '@/ui/AppAccordion.vue'\n</script>\n<template>\n${body}\n</template>\n`
-const typecheck = () =>
+const runTypecheck = () =>
   spawnSync(process.execPath, [join(root, 'node_modules/vue-tsc/bin/vue-tsc.js'), '-p', join(work, 'tsconfig.json'), '--noEmit'], {
     encoding: 'utf8',
   })
@@ -68,7 +68,7 @@ const useConfig = (file) =>
 
 writeFileSync(
   join(work, 'Bad.vue'),
-  page(
+  buildPage(
     [
       '<AppIcon name="lucide:not-a-real-icon" />',
       '<AppButton icon="lucide:not-a-real-icon" />',
@@ -76,15 +76,15 @@ writeFileSync(
     ].join('\n'),
   ),
 )
-writeFileSync(join(work, 'Good.vue'), page('<AppIcon name="lucide:house" />\n<AppButton icon="lucide:info" />'))
+writeFileSync(join(work, 'Good.vue'), buildPage('<AppIcon name="lucide:house" />\n<AppButton icon="lucide:info" />'))
 
 useConfig('Bad.vue')
-const bad = typecheck()
+const bad = runTypecheck()
 const hits = ((bad.stdout ?? '').match(/not-a-real-icon/g) ?? []).length
 check('bad input: an unknown name on AppIcon, AppButton and AppAccordion fails the type check', bad.status !== 0 && hits >= 3, `exit ${bad.status}, ${hits} mentions`)
 
 useConfig('Good.vue')
-const good = typecheck()
+const good = runTypecheck()
 check('good input: known names pass the type check', good.status === 0, (good.stdout ?? '') + (good.stderr ?? ''))
 rmSync(work, { recursive: true, force: true })
 
@@ -92,11 +92,11 @@ const dist = join(root, 'dist')
 if (!existsSync(join(dist, 'assets'))) {
   check('dist/assets exists (run npm run build first)', false)
 } else {
-  const everyFile = (dir) =>
+  const listEveryFile = (dir) =>
     readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-      e.isDirectory() ? everyFile(join(dir, e.name)) : [join(dir, e.name)],
+      e.isDirectory() ? listEveryFile(join(dir, e.name)) : [join(dir, e.name)],
     )
-  const files = everyFile(dist).filter((f) => /\.(js|css|html|map|json|webmanifest)$/.test(f))
+  const files = listEveryFile(dist).filter((f) => /\.(js|css|html|map|json|webmanifest)$/.test(f))
   const text = files.map((f) => ({ f, t: readFileSync(f, 'utf8') }))
   const hosts = /api\d*\.iconify\.design|api\.simplesvg\.com|api\.unisvg\.com|simplesvg\.com|unisvg\.com|iconify\.design/i
   const offenders = text.filter(({ t }) => hosts.test(t)).map(({ f }) => f.slice(root.length))

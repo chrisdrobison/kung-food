@@ -1,54 +1,54 @@
 import type { AdminOverview } from '@/api'
-import { moneyWords } from '@/features/models/modelUsageText'
-import { sizeWords } from '@/features/storage/storageText'
-import { whenText } from './adminActivityText'
+import { formatMoney } from '@/features/models/modelUsageText'
+import { formatSize } from '@/features/storage/storageText'
+import { formatActionTime } from './adminActivityText'
 
 export const loadFailedText = 'Could not load the overview. Check your connection and reload.'
 
-const count = (value: number | string, one: string, many: string) => `${Number(value)} ${Number(value) === 1 ? one : many}`
+const formatCount = (value: number | string, one: string, many: string) => `${Number(value)} ${Number(value) === 1 ? one : many}`
 
-export const accountsLines = (o: Pick<AdminOverview, 'instanceAdmins' | 'disabledAccounts'>) => [
-  [count(o.instanceAdmins, 'admin', 'admins'), Number(o.disabledAccounts) > 0 ? `${Number(o.disabledAccounts)} disabled` : ''].filter(Boolean).join(' · '),
+export const buildAccountsLines = (o: Pick<AdminOverview, 'instanceAdmins' | 'disabledAccounts'>) => [
+  [formatCount(o.instanceAdmins, 'admin', 'admins'), Number(o.disabledAccounts) > 0 ? `${Number(o.disabledAccounts)} disabled` : ''].filter(Boolean).join(' · '),
 ]
 
-export const householdsLines = (o: Pick<AdminOverview, 'suspendedHouseholds'>) => (Number(o.suspendedHouseholds) > 0 ? [`${Number(o.suspendedHouseholds)} suspended`] : [])
+export const buildHouseholdsLines = (o: Pick<AdminOverview, 'suspendedHouseholds'>) => (Number(o.suspendedHouseholds) > 0 ? [`${Number(o.suspendedHouseholds)} suspended`] : [])
 
-export const signUpsValue = (o: Pick<AdminOverview, 'signUpMode'>) => (o.signUpMode === 'inviteOnly' ? 'Invite only' : 'Open')
+export const formatSignUpMode = (o: Pick<AdminOverview, 'signUpMode'>) => (o.signUpMode === 'inviteOnly' ? 'Invite only' : 'Open')
 
-export const invitesLine = (open: number | string) => (Number(open) === 0 ? 'No open invites' : count(open, 'open invite', 'open invites'))
+export const formatOpenInvites = (open: number | string) => (Number(open) === 0 ? 'No open invites' : formatCount(open, 'open invite', 'open invites'))
 
-export const spendValue = (o: Pick<AdminOverview, 'spendUsd'>) => moneyWords(o.spendUsd)
+export const formatSpendValue = (o: Pick<AdminOverview, 'spendUsd'>) => formatMoney(o.spendUsd)
 
-export const spendLine = (o: Pick<AdminOverview, 'spendMonthStart'>) =>
+export const formatSpendMonth = (o: Pick<AdminOverview, 'spendMonthStart'>) =>
   `Since ${new Date(o.spendMonthStart).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })} (UTC)`
 
-const dayOf = (at: Date) => at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+const formatDayAndMonth = (at: Date) => at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 
 /** The spend tile's lines: the month it counts from, then the ceiling or, once reached, when AI starts again. */
-export const spendLines = (o: Pick<AdminOverview, 'spendUsd' | 'spendMonthStart' | 'modelCeilingUsd'>) => {
-  if (o.modelCeilingUsd === null || o.modelCeilingUsd === undefined) return [spendLine(o)]
+export const buildSpendLines = (o: Pick<AdminOverview, 'spendUsd' | 'spendMonthStart' | 'modelCeilingUsd'>) => {
+  if (o.modelCeilingUsd === null || o.modelCeilingUsd === undefined) return [formatSpendMonth(o)]
   const start = new Date(o.spendMonthStart)
   const next = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1))
-  return [spendLine(o), Number(o.spendUsd) >= Number(o.modelCeilingUsd) ? `AI paused until ${dayOf(next)} (UTC)` : `of ${moneyWords(o.modelCeilingUsd)} ceiling`]
+  return [formatSpendMonth(o), Number(o.spendUsd) >= Number(o.modelCeilingUsd) ? `AI paused until ${formatDayAndMonth(next)} (UTC)` : `of ${formatMoney(o.modelCeilingUsd)} ceiling`]
 }
 
-export const storageValue = (o: Pick<AdminOverview, 'storageUsedBytes'>) => (Number(o.storageUsedBytes) <= 0 ? '0 MB' : sizeWords(o.storageUsedBytes))
+export const formatStorageValue = (o: Pick<AdminOverview, 'storageUsedBytes'>) => (Number(o.storageUsedBytes) <= 0 ? '0 MB' : formatSize(o.storageUsedBytes))
 
 export const storageLine = 'All households'
 
-export const storageCheckValue = (o: Pick<AdminOverview, 'storageCheck'>) => {
+export const formatStorageCheckValue = (o: Pick<AdminOverview, 'storageCheck'>) => {
   const check = o.storageCheck
   if (!check) return 'Not run yet'
   return Number(check.unrecordedCount) > 0 || Number(check.missingCount) > 0 ? 'Drift found' : 'No drift'
 }
 
-export const storageCheckLines = (o: Pick<AdminOverview, 'storageCheck'>) => {
+export const buildStorageCheckLines = (o: Pick<AdminOverview, 'storageCheck'>) => {
   const check = o.storageCheck
   if (!check) return []
   return [
-    ...(Number(check.unrecordedCount) > 0 ? [`${count(check.unrecordedCount, 'unrecorded file', 'unrecorded files')} (${sizeWords(check.unrecordedBytes)})`] : []),
-    ...(Number(check.missingCount) > 0 ? [`${count(check.missingCount, 'missing file', 'missing files')} (${sizeWords(check.missingBytes)})`] : []),
-    `Checked ${whenText(check.ranAt)}`,
+    ...(Number(check.unrecordedCount) > 0 ? [`${formatCount(check.unrecordedCount, 'unrecorded file', 'unrecorded files')} (${formatSize(check.unrecordedBytes)})`] : []),
+    ...(Number(check.missingCount) > 0 ? [`${formatCount(check.missingCount, 'missing file', 'missing files')} (${formatSize(check.missingBytes)})`] : []),
+    `Checked ${formatActionTime(check.ranAt)}`,
   ]
 }
 

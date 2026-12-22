@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { EaterFoodRequest, EaterDetail, FoodExclusionKind, KnownFoodDetail } from '@/api'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
@@ -68,7 +68,7 @@ watch(text, (value) => {
     } catch (error) {
       if (mine.signal.aborted) return
       found.value = null
-      problem.value = failureOf(error).message
+      problem.value = toFailure(error).message
     } finally {
       if (!mine.signal.aborted) searching.value = false
     }
@@ -80,7 +80,7 @@ onBeforeUnmount(() => {
   pending?.abort()
 })
 
-const requestOf = (list: EaterDetail['foods']): EaterFoodRequest[] => list.map((food) => ({ food: food.food, kind: food.kind }))
+const toFoodRequests = (list: EaterDetail['foods']): EaterFoodRequest[] => list.map((food) => ({ food: food.food, kind: food.kind }))
 
 async function save(list: EaterFoodRequest[], said: string) {
   const eater = props.eater
@@ -92,7 +92,7 @@ async function save(list: EaterFoodRequest[], said: string) {
     announcement.value = said
     return true
   } catch (error) {
-    const { message } = failureOf(error)
+    const { message } = toFailure(error)
     if (open.value && props.eater?.id === eater.id) problem.value = message
     else emit('failed', eater.name, message)
     return false
@@ -103,7 +103,7 @@ async function save(list: EaterFoodRequest[], said: string) {
 
 async function add(food: KnownFoodDetail, kind: FoodExclusionKind) {
   if (!props.eater) return
-  if (await save([...requestOf(foods.value), { food: food.id, kind }], `${food.name} was added for ${props.eater.name}.`)) {
+  if (await save([...toFoodRequests(foods.value), { food: food.id, kind }], `${food.name} was added for ${props.eater.name}.`)) {
     text.value = ''
     found.value = null
   }
@@ -111,13 +111,13 @@ async function add(food: KnownFoodDetail, kind: FoodExclusionKind) {
 
 const change = (food: string, name: string, kind: string) =>
   save(
-    requestOf(foods.value).map((entry) => (entry.food === food ? { ...entry, kind: kind as FoodExclusionKind } : entry)),
+    toFoodRequests(foods.value).map((entry) => (entry.food === food ? { ...entry, kind: kind as FoodExclusionKind } : entry)),
     `${name} was changed for ${props.eater?.name}.`,
   )
 
 const remove = (food: string, name: string) =>
   save(
-    requestOf(foods.value).filter((entry) => entry.food !== food),
+    toFoodRequests(foods.value).filter((entry) => entry.food !== food),
     `${name} was removed for ${props.eater?.name}.`,
   )
 </script>

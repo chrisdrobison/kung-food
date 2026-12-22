@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { failureOf } from '@/features/session/useSessionStore'
+import { toFailure } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { saveHouseholdBudget, clearOwnBudget } from './adminHouseholdsSource'
-import { amountField, amountOf, budgetDialogTitle, budgetFieldLabel, budgetSentence, saveLabel, useDefaultLabel } from './adminHouseholdsText'
+import { formatAmountField, parseAmountField, formatBudgetTitle, budgetFieldLabel, budgetSentence, saveLabel, useDefaultLabel } from './adminHouseholdsText'
 
 const props = defineProps<{ householdId: string; name: string; budgetUsd: number | string; hasOwnBudget: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -16,13 +16,13 @@ const field = ref('')
 const working = ref(false)
 const failure = ref<string | null>(null)
 useErrorToast(failure)
-const amount = computed(() => amountOf(field.value))
+const amount = computed(() => parseAmountField(field.value))
 
 watch(
   open,
   (now) => {
     if (!now) return
-    field.value = amountField(props.budgetUsd)
+    field.value = formatAmountField(props.budgetUsd)
     failure.value = null
   },
   { immediate: true },
@@ -35,7 +35,7 @@ async function run(change: () => Promise<void>) {
   try {
     await change()
   } catch (error) {
-    failure.value = failureOf(error).message
+    failure.value = toFailure(error).message
     working.value = false
     return
   }
@@ -49,7 +49,7 @@ const clear = () => run(() => clearOwnBudget(props.householdId))
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="budgetDialogTitle(name)">
+  <AppDialog v-model:open="open" :title="formatBudgetTitle(name)">
     <form class="grid gap-3" @submit.prevent="save">
       <p>{{ budgetSentence }}</p>
       <AppField v-model="field" :label="budgetFieldLabel" suffix="USD" inputmode="decimal" />

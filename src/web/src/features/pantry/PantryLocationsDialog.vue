@@ -56,7 +56,7 @@ function confirm() {
   asking.value = null
 }
 
-function menuOf(location: PantryLocationDetail, index: number): MenuItem[] {
+function buildLocationMenu(location: PantryLocationDetail, index: number): MenuItem[] {
   return [
     { label: 'Rename', disabled: props.locked, data: { 'data-pantry-location-rename': '' }, onSelect: () => startRename(location) },
     { label: 'Move up', disabled: props.locked || index === 0, data: { 'data-pantry-location-up': '' }, onSelect: () => move(index, -1) },
@@ -65,7 +65,7 @@ function menuOf(location: PantryLocationDetail, index: number): MenuItem[] {
   ]
 }
 
-const foods = (count: number) => `${count} ${count === 1 ? 'food' : 'foods'}`
+const formatFoodCount = (count: number) => `${count} ${count === 1 ? 'food' : 'foods'}`
 
 function update(value: boolean) {
   open.value = value
@@ -79,7 +79,7 @@ function update(value: boolean) {
 <template>
   <AppDialog :open="open" :title="title" @update:open="update">
     <p v-if="asking" data-pantry-location-confirm>
-      Remove {{ asking.name }} and the {{ foods(asking.stock.length) }} in it?
+      Remove {{ asking.name }} and the {{ formatFoodCount(asking.stock.length) }} in it?
     </p>
     <ul v-else ref="list" class="divide-y divide-line">
       <li
@@ -98,7 +98,7 @@ function update(value: boolean) {
         </form>
         <div v-else class="flex min-h-(--kf-row) items-center gap-2">
           <p class="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{{ location.name }}</p>
-          <AppMenu :label="`More for ${location.name}`" :items="menuOf(location, index)">
+          <AppMenu :label="`More for ${location.name}`" :items="buildLocationMenu(location, index)">
             <template #trigger><AppIconButton icon="lucide:ellipsis" :label="`More for ${location.name}`" /></template>
           </AppMenu>
         </div>

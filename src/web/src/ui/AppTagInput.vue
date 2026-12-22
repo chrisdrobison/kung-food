@@ -29,7 +29,7 @@ const active = ref(-1)
 const dismissed = ref(false)
 
 const open = computed(() => !dismissed.value && props.suggestions.length > 0)
-const optionId = (at: number) => `${listId}-${at}`
+const buildOptionId = (at: number) => `${listId}-${at}`
 const count = computed(() => (open.value ? `${props.suggestions.length} to pick. Use the up and down arrows and Enter.` : ''))
 
 watch(count, (message) => {
@@ -44,7 +44,7 @@ watch(
   },
 )
 
-function typed(event: Event) {
+function onInput(event: Event) {
   // A comma ends a tag, whether typed or pasted inside a list of them.
   const text = (event.target as HTMLInputElement).value
   if (text.includes(',')) emit('submit', text)
@@ -55,7 +55,7 @@ function pick(label: string) {
   active.value = -1
 }
 
-function keydown(event: KeyboardEvent) {
+function onKeydown(event: KeyboardEvent) {
   if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
   const total = props.suggestions.length
   if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && open.value) {
@@ -122,9 +122,9 @@ async function remove(label: string) {
         aria-autocomplete="list"
         :aria-expanded="open"
         :aria-controls="open ? listId : undefined"
-        :aria-activedescendant="open && active >= 0 ? optionId(active) : undefined"
-        @input="typed"
-        @keydown="keydown"
+        :aria-activedescendant="open && active >= 0 ? buildOptionId(active) : undefined"
+        @input="onInput"
+        @keydown="onKeydown"
         @focus="dismissed = false"
         @blur="dismissed = true"
       />
@@ -139,7 +139,7 @@ async function remove(label: string) {
     >
       <li
         v-for="(suggestion, at) in suggestions"
-        :id="optionId(at)"
+        :id="buildOptionId(at)"
         :key="suggestion"
         role="option"
         :aria-selected="at === active"

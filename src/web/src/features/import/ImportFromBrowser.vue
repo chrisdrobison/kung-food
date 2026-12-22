@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { cleanPage, pageFrom, readyWord, type SentPage } from './importBookmark'
+import { cleanPage, readSentPage, readyWord, type SentPage } from './importBookmark'
 import { startPageImportOf } from './importSource'
 
 const waitMs = 10_000
@@ -25,7 +25,7 @@ const announcement = computed(() =>
 let timer: ReturnType<typeof setTimeout> | undefined
 
 function onMessage(event: MessageEvent) {
-  const sent = pageFrom(event, window.opener)
+  const sent = readSentPage(event, window.opener)
   if (!sent) return
   page.value = sent
   window.removeEventListener('message', onMessage)
@@ -59,7 +59,7 @@ async function send() {
     const started = await startPageImportOf(page.value.url, cleanPage(page.value.html))
     await router.replace({ name: 'import', params: { importId: started.id } })
   } catch (failure) {
-    const reason = failureOf(failure)
+    const reason = toFailure(failure)
     problem.value =
       reason.kind === 'unreachable' ? 'Importing needs a connection. Try again when you are back online.' : reason.message
   } finally {

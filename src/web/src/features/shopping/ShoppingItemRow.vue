@@ -2,17 +2,17 @@
 import { computed } from 'vue'
 import type { ShoppingItemDetail } from '@/api'
 import type { UnitSystem } from '@/kitchen'
-import { estimateWords } from '@/features/recipe/recipeView'
+import { formatSpokenEstimate } from '@/features/recipe/recipeModel'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
-import { amountShown, recipesOf } from './shoppingAmount'
+import { formatShownAmount, listRecipes } from './shoppingAmount'
 
 const props = defineProps<{ item: ShoppingItemDetail; system: UnitSystem; busy?: boolean; offline?: boolean }>()
 const emit = defineEmits<{ check: [checked: boolean]; delete: []; removeRecipe: [recipeId: string] }>()
 
-const amount = computed(() => amountShown(props.item.amount, props.system))
-const recipes = computed(() => recipesOf(props.item))
+const amount = computed(() => formatShownAmount(props.item.amount, props.system))
+const recipes = computed(() => listRecipes(props.item))
 
 const menu = computed<MenuItem[]>(() => [
   ...recipes.value.map((recipe) => ({
@@ -44,7 +44,7 @@ const menu = computed<MenuItem[]>(() => [
             <span
               v-if="amount.estimate"
               role="img"
-              :aria-label="estimateWords(amount.text)"
+              :aria-label="formatSpokenEstimate(amount.text)"
               class="ml-auto shrink-0 font-medium tabular-nums"
               data-shopping-amount
               data-weight-estimate

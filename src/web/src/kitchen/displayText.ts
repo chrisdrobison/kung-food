@@ -1,5 +1,5 @@
 import type { CountNames, DisplayAmount, DisplayTerm, DisplayedQuantity } from './displayTypes'
-import { ONE, compare, floor, ratio, ratioToString, sign, subtract } from './rational'
+import { ONE, compare, floor, createRational, ratioToString, sign, subtract } from './rational'
 import { Kilogram, Liter } from './units'
 
 const glyphs = new Map([
@@ -14,9 +14,9 @@ const glyphs = new Map([
   ['7/8', '⅞'],
 ])
 
-function fraction(term: DisplayTerm): string {
+function formatFraction(term: DisplayTerm): string {
   const whole = floor(term.amount)
-  const remainder = subtract(term.amount, ratio(whole))
+  const remainder = subtract(term.amount, createRational(whole))
   if (sign(remainder) === 0) {
     return `${whole}`
   }
@@ -27,9 +27,9 @@ function fraction(term: DisplayTerm): string {
   return whole === 0n ? glyph : `${whole}${glyph}`
 }
 
-function decimal(term: DisplayTerm): string {
+function formatDecimal(term: DisplayTerm): string {
   const whole = floor(term.amount)
-  const fractional = subtract(term.amount, ratio(whole))
+  const fractional = subtract(term.amount, createRational(whole))
   if ((fractional.n * 1000n) % fractional.d !== 0n) {
     throw new Error(`${ratioToString(term.amount)} has more than three decimals.`)
   }
@@ -37,11 +37,11 @@ function decimal(term: DisplayTerm): string {
   return digits.length === 0 ? `${whole}` : `${whole}.${digits}`
 }
 
-function amountText(term: DisplayTerm): string {
-  return term.unit === Liter || term.unit === Kilogram ? decimal(term) : fraction(term)
+function formatAmount(term: DisplayTerm): string {
+  return term.unit === Liter || term.unit === Kilogram ? formatDecimal(term) : formatFraction(term)
 }
 
-function unitName(term: DisplayTerm): string {
+function formatUnitName(term: DisplayTerm): string {
   switch (term.unit?.code) {
     case 'cup':
       return compare(term.amount, ONE) > 0 ? 'cups' : 'cup'
@@ -54,17 +54,17 @@ function unitName(term: DisplayTerm): string {
   }
 }
 
-const termText = (term: DisplayTerm) => (term.unit ? `${amountText(term)} ${unitName(term)}` : amountText(term))
+const renderTerm = (term: DisplayTerm) => (term.unit ? `${formatAmount(term)} ${formatUnitName(term)}` : formatAmount(term))
 
-const amountToText = (amount: DisplayAmount) =>
-  amount.form === 'pinch' ? 'a pinch' : amount.terms.map(termText).join(' + ')
+const renderAmount = (amount: DisplayAmount) =>
+  amount.form === 'pinch' ? 'a pinch' : amount.terms.map(renderTerm).join(' + ')
 
-function lowEndText(low: DisplayAmount, high: DisplayAmount): string {
+function renderLowEnd(low: DisplayAmount, high: DisplayAmount): string {
   const [only, other] = [low.terms[0], high.terms[0]]
   return low.form === 'measure' && high.form === 'measure' && low.terms.length === 1 && high.terms.length === 1 &&
     only!.unit === other!.unit
-    ? amountText(only!)
-    : amountToText(low)
+    ? formatAmount(only!)
+    : renderAmount(low)
 }
 
 const isCount = (amount: DisplayAmount) => amount.terms.length === 1 && amount.terms[0]!.unit === undefined
@@ -75,8 +75,8 @@ export function renderDisplayed(displayed: DisplayedQuantity, names?: CountNames
     return 'to taste'
   }
   let text = displayed.high
-    ? `${lowEndText(displayed.low, displayed.high)} to ${amountToText(displayed.high)}`
-    : amountToText(displayed.low)
+    ? `${renderLowEnd(displayed.low, displayed.high)} to ${renderAmount(displayed.high)}`
+    : renderAmount(displayed.low)
   if (names && isCount(displayed.low)) {
     const last = (displayed.high ?? displayed.low).terms[0]!.amount
     text = `${text} ${sign(last) > 0 && compare(last, ONE) <= 0 ? names.singular : names.plural}`

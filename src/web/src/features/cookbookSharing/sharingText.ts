@@ -1,17 +1,19 @@
+import type { ShareRole } from './cookbookSharingSource'
+
 export const notUsable = 'That link cannot be used. It may have expired, been used or been withdrawn.'
 
 export const sharedLinkPath = '/cookbooks/join'
 
 /** The link a household hands on: the token follows `#`, so no server is sent it when the page opens. */
-export const shareLink = (token: string, origin: string) => `${origin}${sharedLinkPath}#${token}`
+export const buildShareLink = (token: string, origin: string) => `${origin}${sharedLinkPath}#${token}`
 
 /** The token in an address's fragment, or null when there is none. */
-export function tokenInHash(hash: string): string | null {
+export function readTokenFromHash(hash: string): string | null {
   const token = hash.replace(/^#/, '').trim()
   return token ? token : null
 }
 
-export const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+export const formatDay = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
 
 export const readLine = 'They can read it, and not change it.'
 
@@ -29,24 +31,22 @@ export const roleOptions = [
   { label: 'Edit', value: 'Editor' },
 ]
 
-type Role = 'Viewer' | 'Commenter' | 'Editor'
+const canWords: Record<ShareRole, string> = { Viewer: 'Can read', Commenter: 'Can comment', Editor: 'Can edit' }
 
-const canWords: Record<Role, string> = { Viewer: 'Can read', Commenter: 'Can comment', Editor: 'Can edit' }
+const linkWords: Record<ShareRole, string> = { Viewer: 'read', Commenter: 'comment', Editor: 'edit' }
 
-const linkWords: Record<Role, string> = { Viewer: 'read', Commenter: 'comment', Editor: 'edit' }
+export const formatHouseholdLine = (role: ShareRole, acceptedAt: string) => `${canWords[role]} · added ${formatDay(acceptedAt)}`
 
-export const householdLine = (role: Role, acceptedAt: string) => `${canWords[role]} · added ${day(acceptedAt)}`
+export const formatLinkLine = (role: ShareRole, expiresAt: string) => `Link to ${linkWords[role]}, works until ${formatDay(expiresAt)}`
 
-export const linkLine = (role: Role, expiresAt: string) => `Link to ${linkWords[role]}, works until ${day(expiresAt)}`
-
-export const roleChanged = (household: string, role: Role) =>
+export const formatRoleChangedNotice = (household: string, role: ShareRole) =>
   role === 'Viewer' ? `${household} can only read now.` : `${household} can ${linkWords[role]} now.`
 
-export const removeRecipeQuestion = (title: string) => `Remove “${title}”?`
+export const formatRemoveRecipeQuestion = (title: string) => `Remove “${title}”?`
 
-export const removeRecipeWarning = (household: string) => `You cannot add it back. ${household} keeps the recipe.`
+export const formatRemoveRecipeWarning = (household: string) => `You cannot add it back. ${household} keeps the recipe.`
 
-export const editingNotice = (household: string) => `You are changing a recipe of ${household}.`
+export const formatEditingNotice = (household: string) => `You are changing a recipe of ${household}.`
 
 export const saveCopyLabel = 'Save a copy'
 
@@ -66,4 +66,4 @@ export const turnOffQuestion = 'Turn off the public page?'
 export const turnOffWarning = 'The link stops working. Turning it on again makes a new one.'
 
 /** The address people open: this site's origin and the path the API gives. */
-export const publicPageLink = (path: string, origin: string) => `${origin}${path}`
+export const buildPublicPageLink = (path: string, origin: string) => `${origin}${path}`

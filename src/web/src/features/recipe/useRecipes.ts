@@ -1,10 +1,10 @@
 import { ref, shallowRef } from 'vue'
 import type { RecipeDetail, RecipeListItem } from '@/api'
 import { recipeFromApi } from './recipeFromApi'
-import { type Failure, type Loaded, failureOf, loadRecipe, loadRecipeList } from './recipeSource'
-import type { Recipe } from './recipeView'
+import { type Failure, type LoadedCopy, toFailure, loadRecipe, loadRecipeList } from './recipeSource'
+import type { Recipe } from './recipeModel'
 
-function useLoaded<T, R>(load: () => Promise<Loaded<T>>, map: (data: T) => R) {
+function useLoaded<T, R>(load: () => Promise<LoadedCopy<T>>, map: (data: T) => R) {
   const status = ref<'loading' | 'ready' | 'failed'>('loading')
   const data = shallowRef<R | null>(null)
   const failure = ref<Failure | null>(null)
@@ -19,7 +19,7 @@ function useLoaded<T, R>(load: () => Promise<Loaded<T>>, map: (data: T) => R) {
       status.value = 'ready'
     } catch (error) {
       if (quietly && data.value) return
-      failure.value = failureOf(error)
+      failure.value = toFailure(error)
       status.value = 'failed'
     }
   }
@@ -34,5 +34,5 @@ export const useRecipeList = () => useLoaded<RecipeListItem[], RecipeListItem[]>
 /** The recipe as the API holds it, for the editor. */
 export const useRecipeDetail = (recipeId: string) => useLoaded(() => loadRecipe(recipeId), (detail: RecipeDetail) => detail)
 
-export const useRecipe =(recipeId: string) =>
+export const useRecipeRead =(recipeId: string) =>
   useLoaded(() => loadRecipe(recipeId), (detail): Recipe => recipeFromApi(detail))

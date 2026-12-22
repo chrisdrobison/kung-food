@@ -8,7 +8,7 @@ import { useSessionStore } from '@/features/session/useSessionStore'
 import { cook } from '@/test/authFakes'
 import { household, householdId } from '@/test/recipeFakes'
 import { announceRecipesChanged } from './recipesChange'
-import { useRecipeGroups } from './useRecipeGroups'
+import { useCookbooksAndTagsStore } from './useCookbooksAndTagsStore'
 
 const base = `/api/households/${householdId}`
 type Answer = () => Response | Promise<Response>
@@ -24,7 +24,7 @@ const offline = () => {
 function open() {
   setActivePinia(createPinia())
   useSessionStore().account = cook
-  return useRecipeGroups()
+  return useCookbooksAndTagsStore()
 }
 
 beforeEach(async () => {
@@ -55,19 +55,19 @@ describe('the cookbooks and tags the side bar and the recipe list share', () => 
     await groups.refresh()
     expect(asked).toEqual([])
 
-    groups.want(true)
+    groups.setReading(true)
     await vi.waitFor(() => expect(groups.loaded).toBe(true))
 
     expect(groups.cookbooks.map((c) => c.name)).toEqual(['Weeknights'])
     expect(groups.tags).toEqual([{ label: 'dinner', count: 8 }])
-    groups.want(false)
+    groups.setReading(false)
   })
 
   it('keeps only the newest answer when an earlier read finishes last', async () => {
     let release: (response: Response) => void = () => {}
     answers[`GET ${base}/recipes/tags`] = () => new Promise<Response>((resolve) => (release = resolve))
     const groups = open()
-    groups.want(true)
+    groups.setReading(true)
     await vi.waitFor(() => expect(asked).toContain(`GET ${base}/recipes/tags`))
     await settled()
     const first = release
@@ -78,12 +78,12 @@ describe('the cookbooks and tags the side bar and the recipe list share', () => 
     await settled()
 
     expect(groups.tags.map((t) => t.label)).toEqual(['newer'])
-    groups.want(false)
+    groups.setReading(false)
   })
 
   it('reads again when a recipe, tag or cookbook is changed here and when the connection returns', async () => {
     const groups = open()
-    groups.want(true)
+    groups.setReading(true)
     await vi.waitFor(() => expect(groups.loaded).toBe(true))
     const before = asked.filter((k) => k.endsWith('/cookbooks')).length
     answers[`GET ${base}/cookbooks`] = () => Response.json([book('c1', 'Weeknights', 4)])
@@ -94,12 +94,12 @@ describe('the cookbooks and tags the side bar and the recipe list share', () => 
     window.dispatchEvent(new Event('online'))
     await settled()
     expect(asked.filter((k) => k.endsWith('/cookbooks')).length).toBe(before + 2)
-    groups.want(false)
+    groups.setReading(false)
   })
 
   it('drops what it holds when the household changes, and reads the new one', async () => {
     const groups = open()
-    groups.want(true)
+    groups.setReading(true)
     await vi.waitFor(() => expect(groups.loaded).toBe(true))
     answers[`GET ${base}/cookbooks`] = () => Response.json([])
     answers[`GET ${base}/recipes/tags`] = () => new Promise<Response>(() => {})
@@ -109,12 +109,12 @@ describe('the cookbooks and tags the side bar and the recipe list share', () => 
     expect(groups.cookbooks).toEqual([])
     expect(groups.tags).toEqual([])
     expect(groups.loaded).toBe(false)
-    groups.want(false)
+    groups.setReading(false)
   })
 
   it('drops everything when the account signs out or changes, and when the shell stops wanting it', async () => {
     const groups = open()
-    groups.want(true)
+    groups.setReading(true)
     await vi.waitFor(() => expect(groups.tags).toHaveLength(1))
 
     useSessionStore().account = null
@@ -124,7 +124,7 @@ describe('the cookbooks and tags the side bar and the recipe list share', () => 
 
     useSessionStore().account = cook
     await vi.waitFor(() => expect(groups.tags).toHaveLength(1))
-    groups.want(false)
+    groups.setReading(false)
     expect(groups.tags).toEqual([])
     const count = asked.length
     announceRecipesChanged()
@@ -141,7 +141,7 @@ describe('the cookbooks and tags the side bar and the recipe list share', () => 
     answers = { 'GET /api/households': offline, [`GET ${base}/cookbooks`]: offline, [`GET ${base}/recipes/tags`]: offline }
     const groups = open()
 
-    groups.want(true)
+    groups.setReading(true)
     await vi.waitFor(() => expect(groups.loaded).toBe(true))
 
     expect(groups.cookbooksOffline).toBe(true)
@@ -149,6 +149,6 @@ describe('the cookbooks and tags the side bar and the recipe list share', () => 
       { label: 'dinner', count: 2 },
       { label: 'quick', count: 1 },
     ])
-    groups.want(false)
+    groups.setReading(false)
   })
 })

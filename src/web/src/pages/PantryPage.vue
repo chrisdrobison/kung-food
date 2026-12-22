@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { KnownFoodDetail, PantryAmount, StockState } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import { useLiveStore } from '@/features/live/useLiveStore'
-import { modelIsAvailable } from '@/features/models/modelUsageSource'
+import { checkModelAvailable } from '@/features/models/modelUsageSource'
 import PantryAddLocationForm from '@/features/pantry/PantryAddLocationForm.vue'
 import PantryFoodSearch from '@/features/pantry/PantryFoodSearch.vue'
 import PantryLocationSection from '@/features/pantry/PantryLocationSection.vue'
@@ -64,14 +64,14 @@ const foodCount = computed(() => locations.value.reduce((sum, location) => sum +
 const options = computed(() => locations.value.map((location) => ({ label: location.name, value: location.id })))
 const chosen = computed(() => locations.value.find((location) => location.id === place.value) ?? locations.value[0])
 
-const rememberedPlace = () => {
+const readRememberedPlace = () => {
   try {
     return localStorage.getItem(PLACE_KEY) ?? ''
   } catch {
     return ''
   }
 }
-place.value = rememberedPlace()
+place.value = readRememberedPlace()
 watch(place, (value) => {
   try {
     localStorage.setItem(PLACE_KEY, value)
@@ -100,25 +100,25 @@ async function say(message: string) {
   announcement.value = message
 }
 
-const rowMenus = (locationId: string) =>
+const findRowMenus = (locationId: string) =>
   [...(page.value?.querySelectorAll<HTMLElement>(`[data-pantry-location][data-location-id="${locationId}"] [data-pantry-stock] [data-pantry-menu]`) ?? [])]
 
 /** Removes a row and focuses the next row's menu, else the previous, else the add field. */
-async function leaving(locationId: string, stockId: string, action: () => Promise<boolean>, message: string) {
+async function removeRowAndMoveFocus(locationId: string, stockId: string, action: () => Promise<boolean>, message: string) {
   const at = locations.value.find((location) => location.id === locationId)?.stock.findIndex((stock) => stock.id === stockId) ?? 0
   if (!(await run(action))) return
   void say(message)
   await nextTick()
-  const left = rowMenus(locationId)
+  const left = findRowMenus(locationId)
   const next = left.length > 0 ? left[Math.min(at, left.length - 1)] : undefined
   if (next) next.focus()
   else search.value?.focus()
 }
 
-const nameOf = (stockId: string) => locations.value.flatMap((location) => location.stock).find((stock) => stock.id === stockId)?.name ?? ''
+const getStockName = (stockId: string) => locations.value.flatMap((location) => location.stock).find((stock) => stock.id === stockId)?.name ?? ''
 
 const changeState = async (stockId: string, state: StockState) => {
-  const name = nameOf(stockId)
+  const name = getStockName(stockId)
   if (await run(() => setState(stockId, state))) void say(`${name}: ${state}.`)
 }
 const changeAmount = (stockId: string, amount: PantryAmount | null) => run(() => setAmount(stockId, amount))
@@ -135,7 +135,7 @@ async function put(food: KnownFoodDetail) {
   }
 }
 
-async function newLocation(name: string, done: () => void) {
+async function addNewLocation(name: string, done: () => void) {
   if (await run(() => addLocation(name))) {
     done()
     addingLocation.value = false
@@ -147,7 +147,7 @@ watch(addingLocation, () => (problem.value = null))
 onMounted(() => {
   unfollow = follow()
   void load()
-  void modelIsAvailable().then((offered) => (modelOffered.value = offered))
+  void checkModelAvailable().then((offered) => (modelOffered.value = offered))
 })
 onBeforeUnmount(() => unfollow?.())
 watch(online, (now) => {
@@ -169,7 +169,7 @@ watch(online, (now) => {
       </div>
 
       <div v-else-if="locations.length === 0" class="mt-4 space-y-4 sm:max-w-xl">
-        <PantryAddLocationForm :working="working" :offline="!online" @add="(name, done) => newLocation(name, done)" />
+        <PantryAddLocationForm :working="working" :offline="!online" @add="(name, done) => addNewLocation(name, done)" />
       </div>
 
       <template v-else>
@@ -229,8 +229,8 @@ watch(online, (now) => {
               @state="changeState"
               @amount="changeAmount"
               @use-by="changeUseBy"
-              @move="(stockId, locationId) => leaving(location.id, stockId, () => moveStock(stockId, locationId), `Moved ${nameOf(stockId)} to ${locations.find((l) => l.id === locationId)?.name}.`)"
-              @remove="(stockId) => leaving(location.id, stockId, () => removeStock(stockId), `Removed ${nameOf(stockId)} from ${location.name}.`)"
+              @move="(stockId, locationId) => removeRowAndMoveFocus(location.id, stockId, () => moveStock(stockId, locationId), `Moved ${getStockName(stockId)} to ${locations.find((l) => l.id === locationId)?.name}.`)"
+              @remove="(stockId) => removeRowAndMoveFocus(location.id, stockId, () => removeStock(stockId), `Removed ${getStockName(stockId)} from ${location.name}.`)"
             />
           </div>
         </div>
@@ -238,7 +238,7 @@ watch(online, (now) => {
         <p role="status" class="sr-only" data-pantry-announce>{{ announcement }}</p>
         <AppDialog v-model:open="addingLocation" title="Add a location">
           <div class="space-y-3">
-            <PantryAddLocationForm :working="working" :offline="!online" @add="(name, done) => newLocation(name, done)" />
+            <PantryAddLocationForm :working="working" :offline="!online" @add="(name, done) => addNewLocation(name, done)" />
           </div>
         </AppDialog>
         <PantryPhotoSheet v-model:open="photographing" :locations="locations" />

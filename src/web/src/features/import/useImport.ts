@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import type { ImportDetail } from '@/api'
-import { type Failure, failureOf } from '@/features/recipe/recipeSource'
+import { type Failure, toFailure } from '@/features/recipe/recipeSource'
 import { loadImport } from './importSource'
 
 export const pollIntervalMs = 1500
@@ -26,13 +26,13 @@ interface Options {
   giveUpMs?: number
 }
 
-const beingRead = (state: string) => state === 'Queued' || state === 'Fetched'
+const isBeingRead = (state: string) => state === 'Queued' || state === 'Fetched'
 
 /** Whether the import, or any recipe chosen from it, is still being read. */
-const running = (detail: ImportDetail) =>
-  beingRead(detail.state) || (detail.state === 'NeedsChoice' && (detail.children ?? []).some((child) => beingRead(child.state)))
+const isStillRunning = (detail: ImportDetail) =>
+  isBeingRead(detail.state) || (detail.state === 'NeedsChoice' && (detail.children ?? []).some((child) => isBeingRead(child.state)))
 
-const photoFetching = (detail: ImportDetail) => detail.state === 'Drafted' && detail.image?.state === 'Fetching'
+const isFetchingPhoto = (detail: ImportDetail) => detail.state === 'Drafted' && detail.image?.state === 'Fetching'
 
 /** One import, read again while it is queued or fetched (or, waiting for a choice, while a chosen recipe is, or, drafted, while its page photo is being copied), until it settles, the page is left or the wait is too long. */
 export function useImport(importId: string, options: Options = {}) {
@@ -55,7 +55,7 @@ export function useImport(importId: string, options: Options = {}) {
       if (mine !== run) return
       detail.value = latest
       failure.value = null
-      if (!running(latest) && !photoFetching(latest)) return
+      if (!isStillRunning(latest) && !isFetchingPhoto(latest)) return
       if (Date.now() - startedAt >= giveUpMs) {
         gaveUp.value = true
         return
@@ -63,7 +63,7 @@ export function useImport(importId: string, options: Options = {}) {
       timer = setTimeout(() => void read(mine), intervalMs)
     } catch (error) {
       if (mine !== run) return
-      failure.value = failureOf(error)
+      failure.value = toFailure(error)
     }
   }
 
@@ -80,12 +80,12 @@ export function useImport(importId: string, options: Options = {}) {
     const current = detail.value
     if (!current) return 'loading'
     if (current.state === 'NeedsChoice') return 'choose'
-    if (running(current)) return gaveUp.value ? 'timedOut' : 'progress'
+    if (isStillRunning(current)) return gaveUp.value ? 'timedOut' : 'progress'
     if (current.state === 'RecipeDeleted') return 'recipeDeleted'
     return current.state.toLowerCase() as 'drafted' | 'failed' | 'saved' | 'discarded'
   })
 
-  const searching = computed(() => !gaveUp.value && detail.value !== null && photoFetching(detail.value))
+  const searching = computed(() => !gaveUp.value && detail.value !== null && isFetchingPhoto(detail.value))
 
   onScopeDispose(stop)
   void start()

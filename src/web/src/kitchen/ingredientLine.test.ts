@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { type ParsedIngredientLine, parseIngredientLine, ratio, ratioToString } from './index'
+import { type ParsedIngredientLine, parseIngredientLine, createRational, ratioToString } from './index'
 
 interface Fraction {
   n: string | number
@@ -26,7 +26,7 @@ const rows: Row[] = readdirSync(fixtureDirectory)
   .sort()
   .flatMap((name) => (JSON.parse(readFileSync(join(fixtureDirectory, name), 'utf8')) as { rows: Row[] }).rows)
 
-const fraction = (f: Fraction) => ratioToString(ratio(BigInt(f.n), BigInt(f.d)))
+const fraction = (f: Fraction) => ratioToString(createRational(BigInt(f.n), BigInt(f.d)))
 
 function describeExpected(expected: Row['expect']) {
   if (!expected.parsed) return 'unparsed'

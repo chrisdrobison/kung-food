@@ -6,19 +6,19 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import { loadAdminOverview } from '@/features/admin/adminOverviewSource'
 import {
-  accountsLines,
-  householdsLines,
-  invitesLine,
+  buildAccountsLines,
+  buildHouseholdsLines,
+  formatOpenInvites,
   loadFailedText,
-  signUpsValue,
-  spendLines,
-  spendValue,
+  formatSignUpMode,
+  buildSpendLines,
+  formatSpendValue,
   storageCheckInfo,
   storageCheckInfoLabel,
-  storageCheckLines,
-  storageCheckValue,
+  buildStorageCheckLines,
+  formatStorageCheckValue,
   storageLine,
-  storageValue,
+  formatStorageValue,
 } from '@/features/admin/adminOverviewText'
 
 const overview = ref<AdminOverview | null>(null)
@@ -36,12 +36,12 @@ const tiles = computed(() => {
   const o = overview.value
   if (!o) return []
   return [
-    { id: 'accounts', label: 'Accounts', value: String(o.accounts), lines: accountsLines(o), to: '/admin/accounts' },
-    { id: 'households', label: 'Households', value: String(o.households), lines: householdsLines(o), to: '/admin/households' },
-    { id: 'sign-ups', label: 'Sign-ups', value: signUpsValue(o), lines: [invitesLine(o.openSignUpInvites)], to: '/admin/sign-ups' },
-    { id: 'spend', label: 'Model spend this month', value: spendValue(o), lines: spendLines(o), to: '/admin/households' },
-    { id: 'storage', label: 'Storage', value: storageValue(o), lines: [storageLine] },
-    { id: 'storage-check', label: 'Storage check', value: storageCheckValue(o), lines: storageCheckLines(o), info: true },
+    { id: 'accounts', label: 'Accounts', value: String(o.accounts), lines: buildAccountsLines(o), to: '/admin/accounts' },
+    { id: 'households', label: 'Households', value: String(o.households), lines: buildHouseholdsLines(o), to: '/admin/households' },
+    { id: 'sign-ups', label: 'Sign-ups', value: formatSignUpMode(o), lines: [formatOpenInvites(o.openSignUpInvites)], to: '/admin/sign-ups' },
+    { id: 'spend', label: 'Model spend this month', value: formatSpendValue(o), lines: buildSpendLines(o), to: '/admin/households' },
+    { id: 'storage', label: 'Storage', value: formatStorageValue(o), lines: [storageLine] },
+    { id: 'storage-check', label: 'Storage check', value: formatStorageCheckValue(o), lines: buildStorageCheckLines(o), info: true },
   ]
 })
 </script>

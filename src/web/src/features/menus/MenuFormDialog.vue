@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { NewMenu } from '@/api'
-import { isDate, localDate } from '@/features/planning/weekDates'
+import { isDate, getTodayDate } from '@/features/planning/weekDates'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
@@ -30,7 +30,7 @@ watch(
   (now) => {
     if (!now) return
     name.value = props.menu?.name ?? ''
-    date.value = props.menu?.date ?? localDate()
+    date.value = props.menu?.date ?? getTodayDate()
     serveTime.value = props.menu?.serveTime ?? defaultServeTime
     nameError.value = dateError.value = timeError.value = undefined
   },

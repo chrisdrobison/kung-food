@@ -1,5 +1,5 @@
-import { type Quantity, exact, range } from './quantity'
-import { type Ratio, add, compare, ratio } from './rational'
+import { type Quantity, createExactQuantity, createRangeQuantity } from './quantity'
+import { type Rational, add, compare, createRational } from './rational'
 import * as Units from './units'
 import type { Unit } from './units'
 
@@ -13,39 +13,39 @@ export interface ParsedIngredientLine {
   readonly note?: string
 }
 
-const GLYPHS: Readonly<Record<string, Ratio>> = {
-  '½': ratio(1n, 2n),
-  '⅓': ratio(1n, 3n),
-  '⅔': ratio(2n, 3n),
-  '¼': ratio(1n, 4n),
-  '¾': ratio(3n, 4n),
-  '⅕': ratio(1n, 5n),
-  '⅖': ratio(2n, 5n),
-  '⅗': ratio(3n, 5n),
-  '⅘': ratio(4n, 5n),
-  '⅙': ratio(1n, 6n),
-  '⅚': ratio(5n, 6n),
-  '⅛': ratio(1n, 8n),
-  '⅜': ratio(3n, 8n),
-  '⅝': ratio(5n, 8n),
-  '⅞': ratio(7n, 8n),
+const GLYPHS: Readonly<Record<string, Rational>> = {
+  '½': createRational(1n, 2n),
+  '⅓': createRational(1n, 3n),
+  '⅔': createRational(2n, 3n),
+  '¼': createRational(1n, 4n),
+  '¾': createRational(3n, 4n),
+  '⅕': createRational(1n, 5n),
+  '⅖': createRational(2n, 5n),
+  '⅗': createRational(3n, 5n),
+  '⅘': createRational(4n, 5n),
+  '⅙': createRational(1n, 6n),
+  '⅚': createRational(5n, 6n),
+  '⅛': createRational(1n, 8n),
+  '⅜': createRational(3n, 8n),
+  '⅝': createRational(5n, 8n),
+  '⅞': createRational(7n, 8n),
 }
 
 const ALIASES = new Map<string, Unit>()
-const alias = (unit: Unit, ...names: string[]) => names.forEach((name) => ALIASES.set(name, unit))
-alias(Units.Cup, 'cup', 'cups', 'c', 'C')
-alias(Units.Tablespoon, 'tbsp', 'tbsps', 'tablespoon', 'tablespoons', 'tbs', 'tbl', 'T')
-alias(Units.Teaspoon, 'tsp', 'tsps', 'teaspoon', 'teaspoons', 't')
-alias(Units.FluidOunce, 'floz')
-alias(Units.Pint, 'pt', 'pint', 'pints')
-alias(Units.Quart, 'qt', 'quart', 'quarts')
-alias(Units.Gallon, 'gal', 'gallon', 'gallons')
-alias(Units.Milliliter, 'ml', 'milliliter', 'milliliters', 'millilitre', 'millilitres')
-alias(Units.Liter, 'l', 'L', 'liter', 'liters', 'litre', 'litres')
-alias(Units.Gram, 'g', 'gm', 'gram', 'grams')
-alias(Units.Kilogram, 'kg', 'kilogram', 'kilograms')
-alias(Units.Ounce, 'oz', 'ounce', 'ounces')
-alias(Units.Pound, 'lb', 'lbs', 'pound', 'pounds')
+const addAliases = (unit: Unit, ...names: string[]) => names.forEach((name) => ALIASES.set(name, unit))
+addAliases(Units.Cup, 'cup', 'cups', 'c', 'C')
+addAliases(Units.Tablespoon, 'tbsp', 'tbsps', 'tablespoon', 'tablespoons', 'tbs', 'tbl', 'T')
+addAliases(Units.Teaspoon, 'tsp', 'tsps', 'teaspoon', 'teaspoons', 't')
+addAliases(Units.FluidOunce, 'floz')
+addAliases(Units.Pint, 'pt', 'pint', 'pints')
+addAliases(Units.Quart, 'qt', 'quart', 'quarts')
+addAliases(Units.Gallon, 'gal', 'gallon', 'gallons')
+addAliases(Units.Milliliter, 'ml', 'milliliter', 'milliliters', 'millilitre', 'millilitres')
+addAliases(Units.Liter, 'l', 'L', 'liter', 'liters', 'litre', 'litres')
+addAliases(Units.Gram, 'g', 'gm', 'gram', 'grams')
+addAliases(Units.Kilogram, 'kg', 'kilogram', 'kilograms')
+addAliases(Units.Ounce, 'oz', 'ounce', 'ounces')
+addAliases(Units.Pound, 'lb', 'lbs', 'pound', 'pounds')
 
 const PACKAGE_WORDS = new Set([
   'can', 'cans', 'jar', 'jars', 'package', 'packages', 'pkg', 'pkgs', 'bottle', 'bottles',
@@ -53,7 +53,7 @@ const PACKAGE_WORDS = new Set([
 ])
 
 interface Reading {
-  readonly value: Ratio
+  readonly value: Rational
   readonly end: number
   readonly valid: boolean
 }
@@ -61,56 +61,56 @@ interface Reading {
 const isDigit = (c: string | undefined) => c !== undefined && c >= '0' && c <= '9'
 const isAsciiLetter = (c: string | undefined) => c !== undefined && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
 
-function digits(s: string, start: number) {
+function readDigits(s: string, start: number) {
   let end = start
   while (isDigit(s[end])) end++
   return s.slice(start, end)
 }
 
-function bounded(s: string, value: Ratio, end: number): Reading | null {
+function readIfTerminated(s: string, value: Rational, end: number): Reading | null {
   const next = s[end]
   return isDigit(next) || next === '/' ? null : { value, end, valid: true }
 }
 
 function readFraction(s: string, start: number): Reading | null {
-  const numerator = digits(s, start)
+  const numerator = readDigits(s, start)
   const slash = start + numerator.length
   if (numerator.length === 0 || s[slash] !== '/') return null
-  const denominator = digits(s, slash + 1)
+  const denominator = readDigits(s, slash + 1)
   if (denominator.length === 0) return null
   const end = slash + 1 + denominator.length
   const d = BigInt(denominator)
-  return d === 0n ? { value: ratio(0n), end, valid: false } : { value: ratio(BigInt(numerator), d), end, valid: true }
+  return d === 0n ? { value: createRational(0n), end, valid: false } : { value: createRational(BigInt(numerator), d), end, valid: true }
 }
 
-function decimalPoint(s: string, at: number): { fraction: string; end: number } | null {
+function readDecimalPoint(s: string, at: number): { fraction: string; end: number } | null {
   if (s[at] !== '.') return null
-  const fraction = digits(s, at + 1)
+  const fraction = readDigits(s, at + 1)
   return fraction.length === 0 ? null : { fraction, end: at + 1 + fraction.length }
 }
 
-const fromDecimal = (whole: string, fraction: string) => ratio(BigInt(`0${whole}${fraction}`), 10n ** BigInt(fraction.length))
+const fromDecimal = (whole: string, fraction: string) => createRational(BigInt(`0${whole}${fraction}`), 10n ** BigInt(fraction.length))
 
 function readNumber(s: string, start: number): Reading | null {
-  const whole = digits(s, start)
+  const whole = readDigits(s, start)
   const i = start + whole.length
   if (whole.length === 0) {
     const glyph = GLYPHS[s[i] ?? '']
-    if (glyph) return bounded(s, glyph, i + 1)
-    const point = decimalPoint(s, i)
-    return point ? bounded(s, fromDecimal('', point.fraction), point.end) : null
+    if (glyph) return readIfTerminated(s, glyph, i + 1)
+    const point = readDecimalPoint(s, i)
+    return point ? readIfTerminated(s, fromDecimal('', point.fraction), point.end) : null
   }
 
-  const w = ratio(BigInt(whole))
+  const w = createRational(BigInt(whole))
   if (s[i] === '-') {
     const hyphenGlyph = GLYPHS[s[i + 1] ?? '']
     if (hyphenGlyph) {
-      const hyphenated = bounded(s, add(w, hyphenGlyph), i + 2)
+      const hyphenated = readIfTerminated(s, add(w, hyphenGlyph), i + 2)
       if (hyphenated) return hyphenated
     } else {
       const part = readFraction(s, i + 1)
-      if (part?.valid && compare(part.value, ratio(1n)) < 0) {
-        const hyphenated = bounded(s, add(w, part.value), part.end)
+      if (part?.valid && compare(part.value, createRational(1n)) < 0) {
+        const hyphenated = readIfTerminated(s, add(w, part.value), part.end)
         if (hyphenated) return hyphenated
       }
     }
@@ -118,26 +118,26 @@ function readNumber(s: string, start: number): Reading | null {
   const glyphAt = s[i] === ' ' ? i + 1 : i
   const mixedGlyph = GLYPHS[s[glyphAt] ?? '']
   if (mixedGlyph) {
-    const mixed = bounded(s, add(w, mixedGlyph), glyphAt + 1)
+    const mixed = readIfTerminated(s, add(w, mixedGlyph), glyphAt + 1)
     if (mixed) return mixed
   }
   if (s[i] === ' ') {
     const mixedFraction = readFraction(s, i + 1)
-    if (mixedFraction) return mixedFraction.valid ? bounded(s, add(w, mixedFraction.value), mixedFraction.end) : mixedFraction
+    if (mixedFraction) return mixedFraction.valid ? readIfTerminated(s, add(w, mixedFraction.value), mixedFraction.end) : mixedFraction
   }
   if (s[i] === '/') {
     const simple = readFraction(s, start)
-    if (simple) return simple.valid ? bounded(s, simple.value, simple.end) : simple
+    if (simple) return simple.valid ? readIfTerminated(s, simple.value, simple.end) : simple
   }
-  const point = decimalPoint(s, i)
+  const point = readDecimalPoint(s, i)
   if (point) {
-    const decimal = bounded(s, fromDecimal(whole, point.fraction), point.end)
+    const decimal = readIfTerminated(s, fromDecimal(whole, point.fraction), point.end)
     if (decimal) return decimal
   }
-  return bounded(s, w, i)
+  return readIfTerminated(s, w, i)
 }
 
-function rangeSeparatorEnd(line: string, from: number): number | null {
+function findRangeSeparatorEnd(line: string, from: number): number | null {
   let i = from
   if (line[i] === ' ') i++
   if (line[i] === '-' || line[i] === '–' || line[i] === '—') {
@@ -172,9 +172,9 @@ function readUnit(line: string, from: number): { unit?: Unit; end: number } {
 const join = (first: string | undefined, second: string | undefined) =>
   first && second ? `${first}, ${second}` : first || second || undefined
 
-const stripOf = (text: string) => (text.slice(0, 3).toLowerCase() === 'of ' ? text.slice(3).trim() : text)
+const stripLeadingOf = (text: string) => (text.slice(0, 3).toLowerCase() === 'of ' ? text.slice(3).trim() : text)
 
-function leadingWord(text: string) {
+function readLeadingWord(text: string) {
   let length = 0
   while (isAsciiLetter(text[length])) length++
   return text.slice(0, length)
@@ -201,10 +201,10 @@ function readPack(rest: string): { note: string; rest: string } | null {
   if (!unit) return null
   let note = rest.slice(start, end)
   let after = rest.slice(end).trim()
-  const word = leadingWord(after)
+  const word = readLeadingWord(after)
   if (PACKAGE_WORDS.has(word.toLowerCase())) {
     note = `${note} ${word}`
-    after = stripOf(after.slice(word.length).trim())
+    after = stripLeadingOf(after.slice(word.length).trim())
   }
   return { note, rest: after }
 }
@@ -220,7 +220,7 @@ function parseLine(line: string): { quantity?: Quantity; food: string; note?: st
     if (!first.valid) return null
     end = first.end
     let high: Reading | undefined
-    const afterSeparator = rangeSeparatorEnd(line, end)
+    const afterSeparator = findRangeSeparatorEnd(line, end)
     const candidate = afterSeparator === null ? null : readNumber(line, afterSeparator)
     if (candidate) {
       if (!candidate.valid || compare(candidate.value, first.value) < 0) return null
@@ -232,11 +232,11 @@ function parseLine(line: string): { quantity?: Quantity; food: string; note?: st
     } else {
       const read = readUnit(line, end)
       end = read.end
-      quantity = high ? range(first.value, high.value, read.unit) : exact(first.value, read.unit)
+      quantity = high ? createRangeQuantity(first.value, high.value, read.unit) : createExactQuantity(first.value, read.unit)
     }
   }
 
-  let rest = stripOf(line.slice(end).trim())
+  let rest = stripLeadingOf(line.slice(end).trim())
   let leadingNote: string | undefined
   const pack = quantity && !quantity.unit ? readPack(rest) : null
   if (pack) {
@@ -246,10 +246,10 @@ function parseLine(line: string): { quantity?: Quantity; food: string; note?: st
     const close = rest.indexOf(')')
     leadingNote = rest.slice(1, close < 0 ? rest.length : close).trim()
     rest = close < 0 ? '' : rest.slice(close + 1).trim()
-    const word = leadingWord(rest)
+    const word = readLeadingWord(rest)
     if (PACKAGE_WORDS.has(word.toLowerCase())) {
       leadingNote = leadingNote.length === 0 ? word : `${leadingNote} ${word}`
-      rest = stripOf(rest.slice(word.length).trim())
+      rest = stripLeadingOf(rest.slice(word.length).trim())
     }
   }
 

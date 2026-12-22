@@ -26,7 +26,7 @@ export function usePlanWeek(monday: Ref<string>) {
     } catch (error) {
       if (mine !== latest) return
       status.value = 'failed'
-      problem.value = source.failureMessage(error)
+      problem.value = source.getFailureMessage(error)
     }
   }
 
@@ -52,7 +52,7 @@ export function usePlanWeek(monday: Ref<string>) {
       if (asked === monday.value) week.value = answer
       return true
     } catch (error) {
-      problem.value = source.failureMessage(error)
+      problem.value = source.getFailureMessage(error)
       return false
     } finally {
       working.value = false
@@ -60,7 +60,7 @@ export function usePlanWeek(monday: Ref<string>) {
   }
 
   /** Adds meals to the shopping list; returns what it did, or null with the reason in `problem`. */
-  async function shop(mealIds: string[], leaveOutPantry: boolean) {
+  async function addWeekToShopping(mealIds: string[], leaveOutPantry: boolean) {
     const done: { answer: WeekAddedToShoppingListDetail | null } = { answer: null }
     const kept = await change(async (asked) => {
       done.answer = await source.addWeekToShopping(asked, mealIds, leaveOutPantry)
@@ -81,7 +81,7 @@ export function usePlanWeek(monday: Ref<string>) {
     place: (mealId: string, day: string, position: number) => change((asked) => source.placeMeal(asked, mealId, day, position)),
     remove: (mealId: string) => change((asked) => source.removeMeal(asked, mealId)),
     skip: (mealId: string, skipped: boolean, today: string) => change((asked) => source.skipMeal(asked, mealId, skipped, today)),
-    shop,
+    addWeekToShopping,
     propose: (days: string[], today: string, without: string[], nights: ProposalNightRequest[], locked: ProposalLockRequest[], leftoversNights: number, preferences: ProposalPreferenceRequest[], pantryFirst: ProposalPantryFirst) =>
       source.proposeMeals(monday.value, days, today, without, nights, locked, leftoversNights, preferences, pantryFirst),
     readWishes: (days: string[], text: string) => source.readWishes(monday.value, days, text),

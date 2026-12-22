@@ -2,19 +2,19 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { RecipeListItem } from '@/api'
-import { todayLocal } from '@/features/cookLog/cookLog'
+import { getTodayDate } from '@/features/planning/weekDates'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { fewestToBuy, fitStatus, fitWords, soonestFirst, useSoonStatus, useSoonWords } from '@/features/pantry/pantryFit'
+import { sortByFewestToBuy, formatFitStatus, formatFitWords, sortBySoonestExpiry, formatUseSoonStatus, formatUseSoonWords } from '@/features/pantry/pantryFit'
 import { useRecipeFits } from '@/features/pantry/useRecipeFits'
-import { listStatus } from '@/features/recipe/listStatus'
-import { phoneLineText } from '@/features/cookbookActivity/cookbookActivityWords'
+import { formatListStatus } from '@/features/recipe/listStatus'
+import { formatPhoneLine } from '@/features/cookbookActivity/cookbookActivityText'
 import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
-import { cookbookInAddress } from '@/features/cookbook/cookbookFilter'
+import { parseCookbookIdFromAddress } from '@/features/cookbook/cookbookFilter'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
 import RecipeFilterSheet from '@/features/recipe/RecipeFilterSheet.vue'
-import { topEntries } from '@/features/recipe/sideBarEntries'
-import { TAG_FILTER_MAX, countTags, renameTagIn, tagKey, tagsInAddress, type TagCount } from '@/features/recipe/tags'
-import { useRecipeGroups } from '@/features/recipe/useRecipeGroups'
+import { pickTopEntries } from '@/features/recipe/sideBarEntries'
+import { TAG_FILTER_MAX, countTags, renameTagIn, buildTagKey, parseTagsFromAddress, type TagCount } from '@/features/recipe/tags'
+import { useCookbooksAndTagsStore } from '@/features/recipe/useCookbooksAndTagsStore'
 import { useRecipeList } from '@/features/recipe/useRecipes'
 import { useRecipeSearch } from '@/features/recipe/useRecipeSearch'
 import { useMediaQuery } from '@/layout/useMediaQuery'
@@ -31,16 +31,16 @@ const searchMaxLength = 200
 const needsConnection = 'Cookbooks need a connection.'
 
 const { status, data: recipes, failure, fromCache, retry } = useRecipeList()
-const today = todayLocal()
+const today = getTodayDate()
 const household = useHouseholdStore()
 const activity = useCookbookActivity()
 
 const route = useRoute()
 const router = useRouter()
-const inTheAddress = () => (typeof route.query.q === 'string' ? route.query.q.trim() : '')
+const readSearchFromAddress = () => (typeof route.query.q === 'string' ? route.query.q.trim() : '')
 
 const draft = ref(typeof route.query.q === 'string' ? route.query.q : '')
-let committed = inTheAddress()
+let committed = readSearchFromAddress()
 let timer: ReturnType<typeof setTimeout> | undefined
 
 function commit() {
@@ -64,7 +64,7 @@ watch(draft, () => {
 watch(
   () => route.query.q,
   () => {
-    const next = inTheAddress()
+    const next = readSearchFromAddress()
     if (next === committed) return
     committed = next
     clearTimeout(timer)
@@ -75,16 +75,16 @@ watch(
 onBeforeUnmount(() => clearTimeout(timer))
 
 const ready = computed(() => status.value === 'ready' && (recipes.value?.length ?? 0) > 0)
-const term = computed(() => (ready.value ? inTheAddress() : ''))
-const selected = computed(() => (ready.value ? tagsInAddress(route.query.tag) : []))
-const cookbookId = computed(() => (ready.value ? cookbookInAddress(route.query.cookbook) : null))
+const term = computed(() => (ready.value ? readSearchFromAddress() : ''))
+const selected = computed(() => (ready.value ? parseTagsFromAddress(route.query.tag) : []))
+const cookbookId = computed(() => (ready.value ? parseCookbookIdFromAddress(route.query.cookbook) : null))
 const filtering = computed(() => !!term.value || selected.value.length > 0 || !!cookbookId.value)
 const search = useRecipeSearch(term, selected, cookbookId)
 const pantryOn = computed(() => ready.value && (route.query.sort === 'pantry' || route.query.sort === 'expiring'))
 const expiring = computed(() => pantryOn.value && route.query.sort === 'expiring')
 const pantry = useRecipeFits(pantryOn)
 
-const groups = useRecipeGroups()
+const groups = useCookbooksAndTagsStore()
 onMounted(() => void groups.refresh(true))
 const desktop = useMediaQuery('(min-width: 64rem)')
 
@@ -100,24 +100,24 @@ const failureWords = computed(() => {
 })
 
 const householdTags = computed<TagCount[]>(() => (groups.loaded ? groups.tags : countTags(recipes.value ?? [])))
-const isSelected = (label: string) => selected.value.some((tag) => tagKey(tag) === tagKey(label))
+const isSelected = (label: string) => selected.value.some((tag) => buildTagKey(tag) === buildTagKey(label))
 
 const chips = computed(() => [
   ...(cookbooksOffline.value
     ? []
-    : topEntries(
+    : pickTopEntries(
         groups.cookbooks.map((cookbook) => ({ id: cookbook.id, name: cookbook.name, count: cookbook.recipeCount })),
         (cookbook) => cookbook.id === cookbookId.value,
       ).map((cookbook) => ({ kind: 'cookbook' as const, key: cookbook.id, label: cookbook.name }))),
-  ...topEntries(
+  ...pickTopEntries(
     householdTags.value.map((tag) => ({ name: tag.label, count: tag.count })),
     (tag) => isSelected(tag.name),
-  ).map((tag) => ({ kind: 'tag' as const, key: tagKey(tag.name), label: tag.name })),
+  ).map((tag) => ({ kind: 'tag' as const, key: buildTagKey(tag.name), label: tag.name })),
 ])
 
 function toggleTag(label: string) {
   const next = isSelected(label)
-    ? selected.value.filter((tag) => tagKey(tag) !== tagKey(label))
+    ? selected.value.filter((tag) => buildTagKey(tag) !== buildTagKey(label))
     : [...selected.value, label].slice(0, TAG_FILTER_MAX)
   void router.replace({ query: { ...route.query, tag: next.length > 0 ? next : undefined } })
 }
@@ -152,12 +152,12 @@ const addItems: MenuItem[] = [
 
 const renameNotice = ref('')
 
-async function renamed(from: string, now: TagCount) {
-  const fromKey = tagKey(from)
+async function applyTagRename(from: string, now: TagCount) {
+  const fromKey = buildTagKey(from)
   if (recipes.value) recipes.value = recipes.value.map((r) => ({ ...r, tags: renameTagIn(r.tags, fromKey, now.label) }))
   renameNotice.value = `Renamed ${from} to ${now.label}.`
-  if (selected.value.some((tag) => tagKey(tag) === fromKey)) {
-    const next = [...new Set(selected.value.map((tag) => (tagKey(tag) === fromKey ? now.label : tag)))]
+  if (selected.value.some((tag) => buildTagKey(tag) === fromKey)) {
+    const next = [...new Set(selected.value.map((tag) => (buildTagKey(tag) === fromKey ? now.label : tag)))]
     await router.replace({ query: { ...route.query, tag: next } })
   } else if (filtering.value) await search.refresh()
 }
@@ -187,16 +187,16 @@ const found = computed<RecipeListItem[] | null>(() => {
 const fitted = computed(() => (pantryOn.value ? pantry.fits.value : null))
 const rows = computed(() => {
   if (!found.value || !fitted.value) return found.value
-  return (expiring.value ? soonestFirst : fewestToBuy)(found.value, (recipe) => fitted.value?.get(recipe.id))
+  return (expiring.value ? sortBySoonestExpiry : sortByFewestToBuy)(found.value, (recipe) => fitted.value?.get(recipe.id))
 })
-const wordsOf = (recipe: RecipeListItem) => {
+const getWords = (recipe: RecipeListItem) => {
   const fit = fitted.value?.get(recipe.id)
-  return fit ? fitWords(fit) : undefined
+  return fit ? formatFitWords(fit) : undefined
 }
 
-const useSoonOf = (recipe: RecipeListItem) => {
+const getUseSoonWords = (recipe: RecipeListItem) => {
   const fit = fitted.value?.get(recipe.id)
-  return fit ? useSoonWords(fit, today) : undefined
+  return fit ? formatUseSoonWords(fit, today) : undefined
 }
 
 const noMatch = computed(() => filtering.value && !search.searching.value && search.results.value?.length === 0)
@@ -207,14 +207,14 @@ const pantryText = computed(() => {
   if (pantry.state.value === 'offline') return 'What can I make needs a connection.'
   if (!fitted.value) return ''
   const shown = (rows.value ?? []).map((recipe) => fitted.value?.get(recipe.id))
-  return expiring.value ? useSoonStatus(shown) : fitStatus(shown)
+  return expiring.value ? formatUseSoonStatus(shown) : formatFitStatus(shown)
 })
 
 const filterText = computed(() => {
   if (!filtering.value) return ''
   const results = search.results.value
   if (!results || search.failure.value) return ''
-  return listStatus({ term: term.value, tags: selected.value, count: results.length, cookbook: cookbookId.value ? (cookbookName.value ?? 'chosen') : undefined })
+  return formatListStatus({ term: term.value, tags: selected.value, count: results.length, cookbook: cookbookId.value ? (cookbookName.value ?? 'chosen') : undefined })
 })
 
 const statusText = computed(() => {
@@ -285,7 +285,7 @@ const statusText = computed(() => {
       class="mt-3 inline-flex min-h-(--kf-hit) items-center text-sm font-semibold text-accent-soft-ink underline"
       data-new-in-cookbooks
     >
-      {{ phoneLineText(activity.total) }}
+      {{ formatPhoneLine(activity.total) }}
     </RouterLink>
 
     <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading recipes…</p>
@@ -356,7 +356,7 @@ const statusText = computed(() => {
           data-recipe-list
         >
           <li v-for="recipe in rows" :key="recipe.id">
-            <RecipeCard :recipe="recipe" :household-id="household.householdId" :today="today" :fit-words="wordsOf(recipe)" :use-soon-words="useSoonOf(recipe)" />
+            <RecipeCard :recipe="recipe" :household-id="household.householdId" :today="today" :fit-words="getWords(recipe)" :use-soon-words="getUseSoonWords(recipe)" />
           </li>
         </ul>
       </div>
@@ -372,7 +372,7 @@ const statusText = computed(() => {
       :rename-notice="renameNotice"
       @toggle-tag="toggleTag"
       @choose-cookbook="chooseCookbook"
-      @renamed="renamed"
+      @renamed="applyTagRename"
     />
   </div>
 </template>

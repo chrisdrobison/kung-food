@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { RecipePhotoDetail } from '@/api'
-import { photoFacts } from '@/features/recipe/photo/recipePhoto'
+import { buildPhotoFacts } from '@/features/recipe/photo/recipePhoto'
 import AppPhoto from '@/ui/AppPhoto.vue'
 
 const props = defineProps<{ householdId: string | null; cookbookId: string; recipeId: string; title: string; photo?: RecipePhotoDetail | null }>()
@@ -9,7 +9,7 @@ const props = defineProps<{ householdId: string | null; cookbookId: string; reci
 // A photo still being prepared is not waited for: the page shows it once it is ready, on the next visit.
 const facts = computed(() =>
   props.photo && props.householdId && props.photo.state === 'Ready'
-    ? photoFacts({ householdId: props.householdId, cookbookId: props.cookbookId, recipeId: props.recipeId }, props.photo)
+    ? buildPhotoFacts({ householdId: props.householdId, cookbookId: props.cookbookId, recipeId: props.recipeId }, props.photo)
     : null,
 )
 </script>

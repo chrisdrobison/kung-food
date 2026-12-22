@@ -4,10 +4,10 @@ import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { basisFood, gramsInput } from './correctWeight'
+import { formatBasisFood, formatGramsInput } from './correctWeight'
 import { removeFoodWeight, saveFoodWeight } from './foodWeightSource'
-import { failureOf } from './recipeSource'
-import type { Ingredient } from './recipeView'
+import { toFailure } from './recipeSource'
+import type { Ingredient } from './recipeModel'
 
 const props = defineProps<{ ingredient: Ingredient | null }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -15,7 +15,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const basis = computed(() => props.ingredient?.weight?.basis)
 const food = computed(() => props.ingredient?.knownFood)
-const label = computed(() => (basis.value && food.value ? `${basisFood(basis.value, food.value.name)} weighs` : ''))
+const label = computed(() => (basis.value && food.value ? `${formatBasisFood(basis.value, food.value.name)} weighs` : ''))
 const household = computed(() => props.ingredient?.weight?.source === 'household')
 
 const grams = ref('')
@@ -27,7 +27,7 @@ watch(
   open,
   (now) => {
     if (!now || !basis.value) return
-    grams.value = gramsInput(basis.value.grams)
+    grams.value = formatGramsInput(basis.value.grams)
     problem.value = ''
   },
   { immediate: true },
@@ -42,14 +42,14 @@ async function change(apply: () => Promise<void>) {
     open.value = false
     emit('changed')
   } catch (error) {
-    problem.value = failureOf(error).message
+    problem.value = toFailure(error).message
   } finally {
     working.value = false
   }
 }
 
 const save = () => change(() => saveFoodWeight(food.value!.id, basis.value!.measure, basis.value!.preparation, grams.value.trim()))
-const useUsda = () => change(() => removeFoodWeight(food.value!.id, basis.value!.measure, basis.value!.preparation))
+const restoreUsdaWeight = () => change(() => removeFoodWeight(food.value!.id, basis.value!.measure, basis.value!.preparation))
 </script>
 
 <template>
@@ -60,7 +60,7 @@ const useUsda = () => change(() => removeFoodWeight(food.value!.id, basis.value!
     </form>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" @click="open = false" />
-      <AppButton v-if="household" variant="secondary" label="Use USDA's weight" :disabled="working" data-correct-weight-usda @click="useUsda" />
+      <AppButton v-if="household" variant="secondary" label="Use USDA's weight" :disabled="working" data-correct-weight-usda @click="restoreUsdaWeight" />
       <AppButton type="submit" form="correct-weight-form" label="Save" :disabled="working || grams.trim() === ''" data-correct-weight-save />
     </template>
   </AppDialog>

@@ -18,14 +18,14 @@ import {
   type RecipeUpdate,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { offlineEpoch, readOffline, readOfflineWithPrefix, removeOffline, writeOffline } from '@/features/offline/offlineStore'
+import { getOfflineEpoch, readOffline, readOfflineWithPrefix, removeOffline, writeOffline } from '@/features/offline/offlineStore'
 import { searchKept } from './keptSearch'
 import { announceRecipesChanged } from './recipesChange'
-import { countTags, renameTagIn, tagKey, type TagCount } from './tags'
+import { countTags, renameTagIn, buildTagKey, type TagCount } from './tags'
 import { recipeFromApi } from './recipeFromApi'
-import { timeFacts } from './servings'
+import { listTimeFacts } from './servings'
 
-export interface Loaded<T> {
+export interface LoadedCopy<T> {
   data: T
   fromCache: boolean
 }
@@ -35,7 +35,7 @@ export interface Failure {
   message: string
 }
 
-export function failureOf(error: unknown): Failure {
+export function toFailure(error: unknown): Failure {
   if (error instanceof ApiProblem) {
     return {
       kind: error.status === 404 ? 'notFound' : 'problem',
@@ -48,8 +48,8 @@ export function failureOf(error: unknown): Failure {
 /** Whether a failed read may fall back to the saved copy: not after a client error. */
 const mayUseSavedCopy = (error: unknown) => !(error instanceof ApiProblem && error.status < 500)
 
-async function fresh<T>(key: string, fetch: () => Promise<T>): Promise<Loaded<T>> {
-  const since = offlineEpoch()
+async function loadFreshOrSaved<T>(key: string, fetch: () => Promise<T>): Promise<LoadedCopy<T>> {
+  const since = getOfflineEpoch()
   try {
     const data = await fetch()
     await writeOffline(key, data, since)
@@ -63,7 +63,7 @@ async function fresh<T>(key: string, fetch: () => Promise<T>): Promise<Loaded<T>
 
 export async function loadRecipeList() {
   const householdId = await useHouseholdStore().resolve()
-  return fresh<RecipeListItem[]>(`recipes:${householdId}`, async () => (await listRecipes({ path: { householdId } })).data)
+  return loadFreshOrSaved<RecipeListItem[]>(`recipes:${householdId}`, async () => (await listRecipes({ path: { householdId } })).data)
 }
 
 /** The household's tags with their counts. When the server cannot answer, the tags of the saved list are counted; null when there is none. */
@@ -73,7 +73,7 @@ export async function loadRecipeTags(): Promise<TagCount[] | null> {
     return (await listRecipeTags({ path: { householdId } })).data.map((tag) => ({ label: tag.label, count: Number(tag.count) }))
   } catch (error) {
     if (!mayUseSavedCopy(error)) return null
-    const householdId = await useHouseholdStore().known()
+    const householdId = await useHouseholdStore().getKnownHouseholdId()
     const list = householdId ? await readOffline<RecipeListItem[]>(`recipes:${householdId}`) : undefined
     return list ? countTags(list) : null
   }
@@ -108,14 +108,14 @@ export async function searchRecipeList(
   }
 }
 
-const byTitle = (a: RecipeListItem, b: RecipeListItem) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
+const compareByTitle = (a: RecipeListItem, b: RecipeListItem) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
 
 /** Writes the saved recipe to the offline copies of it and of the list. */
 async function keepSaved(householdId: string, detail: RecipeDetail, since: number) {
   await writeOffline(`recipe:${householdId}:${detail.id}`, detail, since)
   const list = await readOffline<RecipeListItem[]>(`recipes:${householdId}`)
   if (!list) return
-  const shown = timeFacts(recipeFromApi(detail)).find((fact) => fact.key === 'total')?.minutes
+  const shown = listTimeFacts(recipeFromApi(detail)).find((fact) => fact.key === 'total')?.minutes
   const item: RecipeListItem = {
     id: detail.id,
     title: detail.title,
@@ -125,7 +125,7 @@ async function keepSaved(householdId: string, detail: RecipeDetail, since: numbe
     ...(detail.cookLog ? { lastCookedOn: detail.cookLog.lastCookedOn } : {}),
     ...(shown === undefined ? {} : { totalMinutes: shown }),
   }
-  await writeOffline(`recipes:${householdId}`, [...list.filter((r) => r.id !== detail.id), item].sort(byTitle), since)
+  await writeOffline(`recipes:${householdId}`, [...list.filter((r) => r.id !== detail.id), item].sort(compareByTitle), since)
 }
 
 export async function deleteRecipeOf(recipeId: string) {
@@ -137,7 +137,7 @@ export async function deleteRecipeOf(recipeId: string) {
 /** Drops the recipe from the copies kept for offline use, after the server removed it. */
 export async function forgetRecipe(recipeId: string) {
   const householdId = await useHouseholdStore().resolve()
-  const since = offlineEpoch()
+  const since = getOfflineEpoch()
   await removeOffline(`recipe:${householdId}:${recipeId}`, since)
   const list = await readOffline<RecipeListItem[]>(`recipes:${householdId}`)
   if (list) await writeOffline(`recipes:${householdId}`, list.filter((r) => r.id !== recipeId), since)
@@ -145,7 +145,7 @@ export async function forgetRecipe(recipeId: string) {
 
 export async function saveNewRecipe(body: NewRecipe) {
   const householdId = await useHouseholdStore().resolve()
-  const since = offlineEpoch()
+  const since = getOfflineEpoch()
   const { data } = await createRecipe({ path: { householdId }, body })
   await keepMadeRecipe(data, since)
   return data
@@ -160,7 +160,7 @@ export async function keepMadeRecipe(detail: RecipeDetail, since: number) {
 
 export async function saveRecipeChanges(recipeId: string, body: RecipeUpdate) {
   const householdId = await useHouseholdStore().resolve()
-  const since = offlineEpoch()
+  const since = getOfflineEpoch()
   const { data } = await updateRecipe({ path: { householdId, recipeId }, body })
   await keepSaved(householdId, data, since)
   announceRecipesChanged()
@@ -169,7 +169,7 @@ export async function saveRecipeChanges(recipeId: string, body: RecipeUpdate) {
 
 export async function loadRecipe(recipeId: string) {
   const householdId = await useHouseholdStore().resolve()
-  return fresh<RecipeDetail>(
+  return loadFreshOrSaved<RecipeDetail>(
     `recipe:${householdId}:${recipeId}`,
     async () => (await getRecipe({ path: { householdId, recipeId } })).data,
   )
@@ -188,7 +188,7 @@ export async function loadVersionChanges(recipeId: string, version: number, sinc
 
 export async function restoreVersion(recipeId: string, version: number, currentVersion: number) {
   const householdId = await useHouseholdStore().resolve()
-  const since = offlineEpoch()
+  const since = getOfflineEpoch()
   const { data } = await restoreRecipeVersion({ path: { householdId, recipeId, version }, body: { version: currentVersion } })
   await keepSaved(householdId, data, since)
   announceRecipesChanged()
@@ -198,7 +198,7 @@ export async function restoreVersion(recipeId: string, version: number, currentV
 /** Reads the recipe again, keeping the offline copy of it and of the list current; the photo is in the answer. */
 export async function refreshRecipe(recipeId: string) {
   const householdId = await useHouseholdStore().resolve()
-  const since = offlineEpoch()
+  const since = getOfflineEpoch()
   const { data } = await getRecipe({ path: { householdId, recipeId } })
   await keepSaved(householdId, data, since)
   return data
@@ -227,9 +227,9 @@ export async function refreshKeptRecipes(recipeIds: readonly string[]) {
 /** Renames a tag of the household on the server, then in the copies kept for offline use. */
 export async function renameTag(from: string, to: string): Promise<TagCount> {
   const householdId = await useHouseholdStore().resolve()
-  const since = offlineEpoch()
+  const since = getOfflineEpoch()
   const { data } = await renameRecipeTag({ path: { householdId }, body: { from, to } })
-  const fromKey = tagKey(from)
+  const fromKey = buildTagKey(from)
   const list = await readOffline<RecipeListItem[]>(`recipes:${householdId}`)
   if (list)
     await writeOffline(`recipes:${householdId}`, list.map((r) => ({ ...r, tags: renameTagIn(r.tags, fromKey, data.label) })), since)

@@ -2,11 +2,11 @@
 import { computed } from 'vue'
 import type { RecipeFoodConflictDetail } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
-import { foodConflictNotices } from './foodConflictNotices'
+import { buildFoodConflictNotices } from './foodConflictNotices'
 
 const props = defineProps<{ conflicts: readonly RecipeFoodConflictDetail[] | undefined }>()
 
-const notices = computed(() => foodConflictNotices(props.conflicts ?? []))
+const notices = computed(() => buildFoodConflictNotices(props.conflicts ?? []))
 </script>
 
 <template>

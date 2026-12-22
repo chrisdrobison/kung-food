@@ -2,10 +2,10 @@ import type { ScaleMode } from './scaleMode'
 
 const before = String.raw`(?<![\p{L}\p{N}_])`
 const after = String.raw`(?![\p{L}\p{N}_])`
-const phrases = (list: string[]) => new RegExp(`${before}(${list.join('|')})${after}`, 'u')
+const buildPhrasesRegex = (list: string[]) => new RegExp(`${before}(${list.join('|')})${after}`, 'u')
 
-const more = phrases(['more', 'extra'])
-const fixedPhrases = phrases([
+const more = buildPhrasesRegex(['more', 'extra'])
+const fixedPhrases = buildPhrasesRegex([
   'for greasing',
   'to grease',
   'for the pan',
@@ -20,13 +20,13 @@ const fixedPhrases = phrases([
   'for the work surface',
   'for rolling out',
 ])
-const toTastePhrases = phrases(['for serving', 'to serve', 'for garnish', 'to garnish', 'for garnishing', 'for sprinkling', 'for finishing', 'to finish'])
+const toTastePhrases = buildPhrasesRegex(['for serving', 'to serve', 'for garnish', 'to garnish', 'for garnishing', 'for sprinkling', 'for finishing', 'to finish'])
 
 /**
  * A line's scale mode: its note says what the line is for (butter for greasing is fixed, parsley for garnish is to taste), over its
  * food's mode. "more" or "extra" in the note keeps the food's mode, and when both lists match fixed wins.
  */
-export function lineScaleMode(foodMode: ScaleMode, note: string | null | undefined): ScaleMode {
+export function resolveScaleMode(foodMode: ScaleMode, note: string | null | undefined): ScaleMode {
   if (!note || note.trim() === '') return foodMode
   const text = note.toLowerCase()
   if (more.test(text)) return foodMode

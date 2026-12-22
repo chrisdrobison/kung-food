@@ -13,7 +13,7 @@ export type LiveHub = {
 }
 
 export const noticeMethod = 'changed'
-export const livePath = (householdId: string) => `/api/households/${householdId}/live`
+export const buildLivePath = (householdId: string) => `/api/households/${householdId}/live`
 
 const retryDelays = [0, 2000, 5000, 10000]
 const patientDelay = 15000
@@ -21,7 +21,7 @@ const patientDelay = 15000
 /** The household's connection. It reconnects without giving up; the session cookie rides on the WebSocket request. */
 export function createHub(householdId: string): LiveHub {
   const connection = new HubConnectionBuilder()
-    .withUrl(livePath(householdId), { skipNegotiation: true, transport: HttpTransportType.WebSockets })
+    .withUrl(buildLivePath(householdId), { skipNegotiation: true, transport: HttpTransportType.WebSockets })
     .withAutomaticReconnect({ nextRetryDelayInMilliseconds: ({ previousRetryCount }) => retryDelays[previousRetryCount] ?? patientDelay })
     .configureLogging(LogLevel.None)
     .build()

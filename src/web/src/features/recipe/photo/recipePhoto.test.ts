@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RecipePhotoDetail } from '@/api'
-import { photoSources } from './recipePhoto'
+import { buildPhotoSources } from './recipePhoto'
 
 const photo: RecipePhotoDetail = {
   state: 'Ready',
@@ -17,7 +17,7 @@ const photo: RecipePhotoDetail = {
 
 describe('photo addresses', () => {
   it('points at the household recipe', () => {
-    const sources = photoSources({ householdId: 'h1', recipeId: 'r1' }, photo)!
+    const sources = buildPhotoSources({ householdId: 'h1', recipeId: 'r1' }, photo)!
 
     expect(sources.src).toBe('/api/households/h1/recipes/r1/photo/1200.webp?v=v%201')
     expect(sources.avif).toBe(
@@ -26,7 +26,7 @@ describe('photo addresses', () => {
   })
 
   it('points at the shared cookbook when the recipe is read through one', () => {
-    const sources = photoSources({ householdId: 'h1', recipeId: 'r1', cookbookId: 'c1' }, photo)!
+    const sources = buildPhotoSources({ householdId: 'h1', recipeId: 'r1', cookbookId: 'c1' }, photo)!
 
     expect(sources.src).toBe('/api/households/h1/shared-cookbooks/c1/recipes/r1/photo/1200.webp?v=v%201')
     expect(sources.webp).toContain('/api/households/h1/shared-cookbooks/c1/recipes/r1/photo/640.webp?v=v%201 640w')

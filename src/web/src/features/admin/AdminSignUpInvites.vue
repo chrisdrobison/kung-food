@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { failureOf } from '@/features/session/useSessionStore'
+import { toFailure } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
@@ -8,12 +8,12 @@ import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { loadSignUpInvites, makeInvite, revokeInvite, signUpInviteLink, type SignUpInvites } from './adminSignUpInvitesSource'
+import { loadSignUpInvites, makeInvite, revokeInvite, buildSignUpInviteLink, type SignUpInvites } from './adminSignUpInvitesSource'
 import {
   copyLabel,
   emailLabel,
   emptyText,
-  forText,
+  formatInvitee,
   heading,
   infoLabel,
   infoText,
@@ -22,11 +22,11 @@ import {
   makeLabel,
   notSentText,
   onceText,
-  revokeAria,
+  formatRevokeAriaLabel,
   revokeLabel,
   sendEmailLabel,
-  sentText,
-  stopsText,
+  formatSentNotice,
+  formatInviteExpiry,
   submitLabel,
 } from './adminSignUpInvitesText'
 
@@ -72,8 +72,8 @@ async function make() {
   const to = email.value.trim()
   try {
     const made = await makeInvite(to, asked)
-    link.value = signUpInviteLink(made.token, window.location.origin)
-    if (made.emailed) toast.say(sentText(to))
+    link.value = buildSignUpInviteLink(made.token, window.location.origin)
+    if (made.emailed) toast.say(formatSentNotice(to))
     else notSent.value = asked
     email.value = ''
     sendEmail.value = false
@@ -82,7 +82,7 @@ async function make() {
     await nextTick()
     root.value?.querySelector<HTMLElement>('[data-sign-up-invite-link]')?.focus()
   } catch (error) {
-    failure.value = failureOf(error).message
+    failure.value = toFailure(error).message
   } finally {
     working.value = false
   }
@@ -105,7 +105,7 @@ async function revoke(id: string) {
     await revokeInvite(id)
     if (loaded.value) loaded.value = { ...loaded.value, invites: loaded.value.invites.filter((i) => i.id !== id) }
   } catch (error) {
-    failure.value = failureOf(error).message
+    failure.value = toFailure(error).message
   } finally {
     working.value = false
   }
@@ -138,11 +138,11 @@ async function revoke(id: string) {
       <ul v-if="loaded.invites.length" class="divide-y divide-line">
         <li v-for="invite in loaded.invites" :key="invite.id" class="flex items-center justify-between gap-3 py-2" data-sign-up-invite>
           <dl class="min-w-0 space-y-0.5 break-words text-sm">
-            <div class="flex gap-2"><dt class="text-ink-muted">For</dt><dd>{{ forText(invite.email) }}</dd></div>
+            <div class="flex gap-2"><dt class="text-ink-muted">For</dt><dd>{{ formatInvitee(invite.email) }}</dd></div>
             <div class="flex gap-2"><dt class="text-ink-muted">Made by</dt><dd>{{ invite.madeBy }}</dd></div>
-            <div class="flex gap-2"><dt class="text-ink-muted">Stops working</dt><dd>{{ stopsText(invite.expiresAt) }}</dd></div>
+            <div class="flex gap-2"><dt class="text-ink-muted">Stops working</dt><dd>{{ formatInviteExpiry(invite.expiresAt) }}</dd></div>
           </dl>
-          <AppButton variant="quiet" class="shrink-0" :label="revokeLabel" :aria-label="revokeAria(invite.email)" :disabled="working" @click="revoke(invite.id)" />
+          <AppButton variant="quiet" class="shrink-0" :label="revokeLabel" :aria-label="formatRevokeAriaLabel(invite.email)" :disabled="working" @click="revoke(invite.id)" />
         </li>
       </ul>
       <p v-else class="text-ink-muted">{{ emptyText }}</p>

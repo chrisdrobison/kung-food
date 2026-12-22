@@ -5,7 +5,7 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { invitationLine, onceLine } from './invitationWords'
+import { formatInvitationLine, onceLine } from './invitationText'
 import { useInvitations } from './useInvitations'
 
 const props = defineProps<{ members: HouseholdMember[]; blocked: boolean }>()
@@ -14,7 +14,7 @@ const root = ref<HTMLElement | null>(null)
 const { invitations, link, working, loadFailure, problem, announcement, load, make, withdraw, copy } = useInvitations()
 useErrorToast(problem)
 
-const maker = (id: string) => props.members.find((m) => m.accountId === id)?.displayName ?? null
+const findMakerName = (id: string) => props.members.find((m) => m.accountId === id)?.displayName ?? null
 
 onMounted(() => {
   if (!props.blocked) void load()
@@ -44,7 +44,7 @@ const copyLink = () => copy(root.value?.querySelector<HTMLInputElement>('[data-i
 
     <ul v-if="invitations.length" class="divide-y divide-line">
       <li v-for="invitation in invitations" :key="invitation.id" class="flex items-center justify-between gap-3 py-2" data-invitation>
-        <span class="min-w-0 break-words text-sm">{{ invitationLine(maker(invitation.createdBy), invitation.expiresAt) }}</span>
+        <span class="min-w-0 break-words text-sm">{{ formatInvitationLine(findMakerName(invitation.createdBy), invitation.expiresAt) }}</span>
         <AppButton
           variant="quiet"
           class="shrink-0"

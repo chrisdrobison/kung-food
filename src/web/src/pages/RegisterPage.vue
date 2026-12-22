@@ -2,15 +2,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { tokenInHash } from '@/features/cookbookSharing/sharingWords'
+import { readTokenFromHash } from '@/features/cookbookSharing/sharingText'
 import { pendingInvitation, pendingSignUpInvite } from '@/features/invitations/pendingInvitation'
 import ContinueWithGoogle from '@/features/session/ContinueWithGoogle.vue'
 import { focusFirstError } from '@/features/session/focusFirstError'
-import { passkeysSupported, unsupportedMessage } from '@/features/session/passkeys'
-import { returnTarget } from '@/features/session/sessionGuard'
+import { isPasskeySupported, unsupportedMessage } from '@/features/session/passkeys'
+import { getReturnTarget } from '@/features/session/sessionGuard'
 import { googleProblems } from '@/features/session/googleSignIn'
-import { isInviteOnly, signUpInviteState } from '@/features/session/signUps'
-import { type Failure, useSessionStore } from '@/features/session/useSessionStore'
+import { isInviteOnly, loadSignUpInviteState } from '@/features/session/signUps'
+import { type SignInFailure, useSessionStore } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
@@ -34,9 +34,9 @@ const passwordError = ref<string>()
 const passwordFailure = ref<string | null>(null)
 useErrorToast(passwordFailure, 'Could not create your account')
 const passwordWorking = ref(false)
-const supported = passkeysSupported()
+const supported = isPasskeySupported()
 // A sign-up invite's link carries its token after the #; it moves into storage and out of the address.
-const fromAddress = tokenInHash(route.hash)
+const fromAddress = readTokenFromHash(route.hash)
 if (fromAddress) {
   pendingSignUpInvite.keep(fromAddress)
   void router.replace({ path: route.path, query: route.query })
@@ -51,7 +51,7 @@ const carried = computed(() => (typeof route.query.redirect === 'string' ? { red
 
 onMounted(async () => {
   if (!invitation.value && signUpInvite.value) {
-    const state = await signUpInviteState(signUpInvite.value)
+    const state = await loadSignUpInviteState(signUpInvite.value)
     if (state === 'dead') return dropSignUpInvite()
     inviteOnly.value = false
   } else if (inviteOnly.value === null) inviteOnly.value = await isInviteOnly()
@@ -68,7 +68,7 @@ function dropSignUpInvite() {
 async function arrive() {
   if (!invitation.value) {
     pendingSignUpInvite.forget()
-    return router.replace(returnTarget(route))
+    return router.replace(getReturnTarget(route))
   }
   pendingInvitation.forget()
   try {
@@ -81,7 +81,7 @@ async function arrive() {
 }
 
 /** Whether the server refused the whole registration, not a field. */
-async function turnedAway(result: Failure) {
+async function isRegistrationTurnedAway(result: SignInFailure) {
   if (result.refusal === 'invitation-not-usable') {
     if (!invitation.value) dropSignUpInvite()
     else {
@@ -108,7 +108,7 @@ async function submit() {
   const result = await session.register(email.value.trim(), displayName.value.trim(), sent.value)
   working.value = false
   if (!result) return arrive()
-  if (await turnedAway(result)) return
+  if (await isRegistrationTurnedAway(result)) return
   if (result.field === 'email') emailError.value = result.message
   else if (result.field === 'displayName') nameError.value = result.message
   else failure.value = result.message
@@ -131,7 +131,7 @@ async function submitPassword() {
   )
   passwordWorking.value = false
   if (!result) return arrive()
-  if (await turnedAway(result)) return
+  if (await isRegistrationTurnedAway(result)) return
   if (result.field === 'email') emailError.value = result.message
   else if (result.field === 'displayName') nameError.value = result.message
   else if (result.field === 'password') passwordError.value = result.message

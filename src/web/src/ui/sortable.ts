@@ -5,4 +5,4 @@ export interface SortMove {
   index: number
 }
 
-export const sortItem = (kind: string, id: string) => ({ 'data-sort-kind': kind, 'data-sort-id': id })
+export const buildSortAttributes = (kind: string, id: string) => ({ 'data-sort-kind': kind, 'data-sort-id': id })

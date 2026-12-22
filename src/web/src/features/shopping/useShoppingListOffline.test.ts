@@ -6,7 +6,7 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { readCopy, readQueue } from './shoppingDevice'
 
 vi.mock('@/features/live/liveHub', async () => await import('@/test/liveHubFake'))
-vi.mock('@/features/household/useHouseholdStore', () => ({ useHouseholdStore: () => ({ known: async () => 'h1', resolve: async () => 'h1' }) }))
+vi.mock('@/features/household/useHouseholdStore', () => ({ useHouseholdStore: () => ({ getKnownHouseholdId: async () => 'h1', resolve: async () => 'h1' }) }))
 // A mocked module is kept when the modules are reset, so its error class is the one its own checks know.
 vi.mock('./shoppingSource', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./shoppingSource')>()),

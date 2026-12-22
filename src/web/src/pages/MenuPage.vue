@@ -6,7 +6,7 @@ import MenuAddRecipeDialog from '@/features/menus/MenuAddRecipeDialog.vue'
 import MenuDishRow from '@/features/menus/MenuDishRow.vue'
 import MenuFormDialog from '@/features/menus/MenuFormDialog.vue'
 import MenuTimeline from '@/features/menus/MenuTimeline.vue'
-import { menuWhenInWords, needsConnection } from '@/features/menus/menus'
+import { formatMenuTimeInWords, needsConnection } from '@/features/menus/menus'
 import { useMenu } from '@/features/menus/useMenu'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
@@ -26,7 +26,7 @@ const confirming = ref(false)
 
 const onMenu = computed(() => (menu.value?.dishes ?? []).map((dish) => dish.recipeId))
 
-async function take() {
+async function deleteMenu() {
   if (await remove()) await router.replace('/menus')
   else confirming.value = false
 }
@@ -46,7 +46,7 @@ async function take() {
       <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div class="min-w-0">
           <h1 class="text-2xl font-semibold [overflow-wrap:anywhere]" data-menu-title>{{ menu.name }}</h1>
-          <p class="text-ink-muted" data-menu-when>{{ menuWhenInWords(menu.date, menu.serveTime) }}</p>
+          <p class="text-ink-muted" data-menu-when>{{ formatMenuTimeInWords(menu.date, menu.serveTime) }}</p>
         </div>
         <div class="flex items-center gap-2">
           <AppButton label="Add recipe" :disabled="!online" data-menu-add @click="((problem = null), (adding = true))" />
@@ -89,7 +89,7 @@ async function take() {
         <p data-menu-delete-confirm>Its recipes stay.</p>
         <template #actions>
           <AppButton variant="secondary" label="Keep it" @click="confirming = false" />
-          <AppButton label="Delete" :loading="working" data-menu-delete-yes @click="take" />
+          <AppButton label="Delete" :loading="working" data-menu-delete-yes @click="deleteMenu" />
         </template>
       </AppDialog>
     </template>

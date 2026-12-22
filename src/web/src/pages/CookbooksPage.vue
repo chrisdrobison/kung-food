@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import CookbookFormDialog from '@/features/cookbook/CookbookFormDialog.vue'
 import CookbookTile from '@/features/cookbook/CookbookTile.vue'
-import { failureMessage, recipeCount } from '@/features/cookbook/cookbookSource'
+import { getFailureMessage, formatRecipeCount } from '@/features/cookbook/cookbookSource'
 import { useCookbookList } from '@/features/cookbook/useCookbooks'
 import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
 import { useSharedCookbookList } from '@/features/cookbookSharing/useSharedCookbooks'
@@ -16,7 +16,7 @@ const activity = useCookbookActivity()
 const router = useRouter()
 const creating = ref(false)
 
-const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook.id}`)
+const openCreatedCookbook = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook.id}`)
 </script>
 
 <template>
@@ -32,13 +32,13 @@ const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook
     <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading cookbooks…</p>
 
     <div v-else-if="status === 'failed'" class="mt-4 space-y-3 sm:max-w-xl">
-      <AppAlert title="Could not load your cookbooks" data-cookbooks-failed>{{ failure ? failureMessage(failure) : '' }}</AppAlert>
+      <AppAlert title="Could not load your cookbooks" data-cookbooks-failed>{{ failure ? getFailureMessage(failure) : '' }}</AppAlert>
       <AppButton variant="secondary" label="Try again" @click="retry" />
     </div>
 
     <ul v-else-if="cookbooks?.length" class="mt-4 grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3" data-cookbook-list>
       <li v-for="cookbook in cookbooks" :key="cookbook.id">
-        <CookbookTile :to="`/cookbooks/${cookbook.id}`" :name="cookbook.name" :count="recipeCount(cookbook.recipeCount)" :new-count="activity.countOf(cookbook.id)" data-cookbook-row />
+        <CookbookTile :to="`/cookbooks/${cookbook.id}`" :name="cookbook.name" :count="formatRecipeCount(cookbook.recipeCount)" :new-count="activity.getCount(cookbook.id)" data-cookbook-row />
       </li>
     </ul>
 
@@ -49,15 +49,15 @@ const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook
           <CookbookTile
             :to="`/cookbooks/shared/${cookbook.id}`"
             :name="cookbook.name"
-            :count="recipeCount(cookbook.recipeCount)"
+            :count="formatRecipeCount(cookbook.recipeCount)"
             :from="cookbook.householdName"
-            :new-count="activity.countOf(cookbook.id)"
+            :new-count="activity.getCount(cookbook.id)"
             data-shared-cookbook
           />
         </li>
       </ul>
     </section>
 
-    <CookbookFormDialog v-model:open="creating" @saved="created" />
+    <CookbookFormDialog v-model:open="creating" @saved="openCreatedCookbook" />
   </div>
 </template>

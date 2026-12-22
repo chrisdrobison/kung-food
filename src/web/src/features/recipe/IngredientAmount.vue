@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { correctable } from './correctWeight'
-import { estimateWords, ingredientShown, type Ingredient, type UnitView, type WeightUnit } from './recipeView'
-import type { Ratio } from '@/kitchen'
+import { isCorrectable } from './correctWeight'
+import { formatSpokenEstimate, describeShownIngredient, type Ingredient, type UnitView, type WeightUnit } from './recipeModel'
+import type { Rational } from '@/kitchen'
 
-const props = defineProps<{ ingredient: Ingredient; factor: Ratio; units: UnitView; weightUnit?: WeightUnit; correcting?: boolean }>()
+const props = defineProps<{ ingredient: Ingredient; factor: Rational; units: UnitView; weightUnit?: WeightUnit; correcting?: boolean }>()
 const emit = defineEmits<{ correct: [] }>()
-const shown = computed(() => ingredientShown(props.ingredient, props.factor, props.units, props.weightUnit))
-const name = computed(() => (shown.value.estimate ? estimateWords(shown.value.text) : shown.value.text))
-const asButton = computed(() => props.correcting && shown.value.weighed && correctable(props.ingredient))
+const shown = computed(() => describeShownIngredient(props.ingredient, props.factor, props.units, props.weightUnit))
+const name = computed(() => (shown.value.estimate ? formatSpokenEstimate(shown.value.text) : shown.value.text))
+const asButton = computed(() => props.correcting && shown.value.weighed && isCorrectable(props.ingredient))
 </script>
 
 <template>
@@ -25,6 +25,6 @@ const asButton = computed(() => props.correcting && shown.value.weighed && corre
   >
     {{ shown.text }}
   </button>
-  <span v-else-if="shown.estimate" role="img" :aria-label="estimateWords(shown.text)" data-weight-estimate>{{ shown.text }}</span>
+  <span v-else-if="shown.estimate" role="img" :aria-label="formatSpokenEstimate(shown.text)" data-weight-estimate>{{ shown.text }}</span>
   <span v-else>{{ shown.text }}</span>
 </template>

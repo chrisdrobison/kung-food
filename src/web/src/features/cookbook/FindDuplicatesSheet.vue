@@ -2,12 +2,13 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { RecipeListItem } from '@/api'
-import { dateInWords, todayLocal } from '@/features/cookLog/cookLog'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { formatDateInWords } from '@/features/cookLog/cookLog'
+import { getTodayDate } from '@/features/planning/weekDates'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppSheet from '@/ui/AppSheet.vue'
-import { type DuplicateGroup, duplicateReasonWords, failureMessage } from './cookbookSource'
+import { type DuplicateGroup, duplicateReasonWords, getFailureMessage } from './cookbookSource'
 import type { DuplicatesFound } from './useCookbookRecipes'
 
 const props = defineProps<{
@@ -44,7 +45,7 @@ async function ask() {
     stage.value = 'found'
   } catch (error) {
     if (mine !== epoch) return
-    failure.value = failureMessage(failureOf(error))
+    failure.value = getFailureMessage(toFailure(error))
     stage.value = 'failed'
   }
 }
@@ -60,52 +61,52 @@ watch(
   { immediate: true },
 )
 
-const order = () => groups.value.flatMap((group) => group.recipeIds)
+const listRecipeOrder = () => groups.value.flatMap((group) => group.recipeIds)
 
 const summary = computed(() => {
   const count = groups.value.length
   return count === 1 ? '1 group of recipes looks alike.' : `${count} groups of recipes look alike.`
 })
 
-const titleOf = (id: string) => recipes.value.get(id)?.title ?? ''
+const getTitle = (id: string) => recipes.value.get(id)?.title ?? ''
 
-function datesOf(id: string) {
+function formatDates(id: string) {
   const recipe = recipes.value.get(id)
   if (!recipe) return ''
-  const added = `Added ${dateInWords(todayLocal(new Date(recipe.createdAt)))}`
-  return recipe.lastCookedOn ? `${added} · Cooked ${dateInWords(recipe.lastCookedOn)}` : `${added} · Not cooked yet`
+  const added = `Added ${formatDateInWords(getTodayDate(new Date(recipe.createdAt)))}`
+  return recipe.lastCookedOn ? `${added} · Cooked ${formatDateInWords(recipe.lastCookedOn)}` : `${added} · Not cooked yet`
 }
 
-const without = (id: string) =>
+const removeRecipeFromGroups = (id: string) =>
   groups.value
     .map((group) => ({ ...group, recipeIds: group.recipeIds.filter((other) => other !== id) }))
     .filter((group) => group.recipeIds.length > 1)
 
 /** Compares again after a removal, since recipes can be alike only through the removed one. */
-async function foundAfter(id: string): Promise<DuplicatesFound> {
+async function findDuplicatesAfterRemoving(id: string): Promise<DuplicatesFound> {
   try {
     return await props.find()
   } catch {
-    return { groups: without(id), recipes: [...recipes.value.values()] }
+    return { groups: removeRecipeFromGroups(id), recipes: [...recipes.value.values()] }
   }
 }
 
-async function take(id: string) {
+async function removeDuplicate(id: string) {
   if (removing.value !== null) return
   const mine = epoch
-  const before = order()
+  const before = listRecipeOrder()
   const at = before.indexOf(id)
   removing.value = id
   try {
     const removed = await props.remove(id)
     if (mine !== epoch) return
     if (!removed) return
-    const after = await foundAfter(id)
+    const after = await findDuplicatesAfterRemoving(id)
     if (mine !== epoch) return
     removedAny.value = true
     removing.value = null
     show(after)
-    const left = new Set(order())
+    const left = new Set(listRecipeOrder())
     const next = before.slice(at + 1).find((other) => left.has(other)) ?? before.slice(0, at).reverse().find((other) => left.has(other))
     await nextTick()
     const target = next ? root.value?.querySelector<HTMLElement>(`[data-duplicate-remove="${next}"]`) : message.value
@@ -142,19 +143,19 @@ async function take(id: string) {
               <ul class="mt-1 space-y-3">
                 <li v-for="id in group.recipeIds" :key="id" class="flex items-center justify-between gap-3" data-duplicate-recipe>
                   <div class="min-w-0">
-                    <RouterLink :to="`/recipes/${id}`" class="inline-flex min-h-(--kf-hit) items-center font-semibold break-words underline">{{ titleOf(id) }}</RouterLink>
-                    <p :id="`duplicate-dates-${id}`" class="text-sm text-ink-muted">{{ datesOf(id) }}</p>
+                    <RouterLink :to="`/recipes/${id}`" class="inline-flex min-h-(--kf-hit) items-center font-semibold break-words underline">{{ getTitle(id) }}</RouterLink>
+                    <p :id="`duplicate-dates-${id}`" class="text-sm text-ink-muted">{{ formatDates(id) }}</p>
                   </div>
                   <AppButton
                     variant="secondary"
                     label="Remove"
                     class="shrink-0"
-                    :aria-label="`Remove ${titleOf(id)} from cookbook`"
+                    :aria-label="`Remove ${getTitle(id)} from cookbook`"
                     :aria-describedby="`duplicate-dates-${id}`"
                     :loading="removing === id"
                     :disabled="removing !== null"
                     :data-duplicate-remove="id"
-                    @click="take(id)"
+                    @click="removeDuplicate(id)"
                   />
                 </li>
               </ul>

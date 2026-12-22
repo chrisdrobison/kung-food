@@ -2,14 +2,14 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { ImportDetail } from '@/api'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import DiscardImport from './DiscardImport.vue'
 import { chooseRecipesOf, chooseWholeOf } from './importSource'
-import { stateLabel } from './useImportQueue'
+import { getStateLabel } from './useImportQueue'
 
 const props = defineProps<{ detail: ImportDetail }>()
 const emit = defineEmits<{ chosen: []; discarded: [] }>()
@@ -64,7 +64,7 @@ async function start(whole = false) {
     if (!whole) picked.value = new Set()
     emit('chosen')
   } catch (error) {
-    const failure = failureOf(error)
+    const failure = toFailure(error)
     problem.value =
       failure.kind === 'unreachable' ? 'Importing needs a connection. Try again when you are back online.' : failure.message
   } finally {
@@ -155,7 +155,7 @@ async function start(whole = false) {
             >
             <div class="text-ink-muted">
               <p :id="`chosen-${child.id}-status`">
-                {{ child.state === 'Saved' ? 'Saved as a recipe' : stateLabel(child.state) }}
+                {{ child.state === 'Saved' ? 'Saved as a recipe' : getStateLabel(child.state) }}
               </p>
               <p v-if="child.state === 'Failed' && child.failure" class="text-sm text-ink">{{ child.failure.message }}</p>
             </div>

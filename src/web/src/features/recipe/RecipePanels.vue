@@ -2,8 +2,8 @@
 import { computed, ref, toRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { RecipePantryFitDetail } from '@/api'
-import { todayLocal } from '@/features/cookLog/cookLog'
-import { fitWords, similarWords, suggestionWords, useSoonWords } from '@/features/pantry/pantryFit'
+import { getTodayDate } from '@/features/planning/weekDates'
+import { formatFitWords, formatSimilarFoods, formatSuggestion, formatUseSoonWords } from '@/features/pantry/pantryFit'
 import { useSubstituteSuggestions } from '@/features/pantry/useSubstituteSuggestions'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
@@ -13,9 +13,9 @@ import CorrectWeightDialog from './CorrectWeightDialog.vue'
 import IngredientAmount from './IngredientAmount.vue'
 import RecipeNutrition from './RecipeNutrition.vue'
 import RecipeToolbar from './RecipeToolbar.vue'
-import { factorWords } from './servings'
+import { formatFactor } from './servings'
 import { multiply, ratioToString } from '@/kitchen'
-import { foodNote, ingredientLabel, ingredientShown, isScale, parseScale, stepPieces, weightNote, type Ingredient, type Recipe, type UnitView, type WeightUnit } from './recipeView'
+import { formatFoodNote, formatIngredientLabel, describeShownIngredient, isScale, parseScale, splitStepIntoPieces, weightNote, type Ingredient, type Recipe, type UnitView, type WeightUnit } from './recipeModel'
 
 const props = withDefaults(defineProps<{ recipe: Recipe; fit?: RecipePantryFitDetail | null; linkRecipes?: boolean; correctWeights?: boolean; nutrition?: boolean }>(), { linkRecipes: true, correctWeights: false, nutrition: true })
 const emit = defineEmits<{ corrected: [] }>()
@@ -27,19 +27,19 @@ const factor = computed(() => parseScale(scale.value))
 
 const correcting = ref<Ingredient | null>(null)
 const correctOpen = ref(false)
-const correct = (ingredient: Ingredient) => {
+const startWeightCorrection = (ingredient: Ingredient) => {
   correcting.value = ingredient
   correctOpen.value = true
 }
 
 /** How much of the linked recipe the line asks for at this page's scale, or null when the line has no factor or it is not a scale the app can keep. */
-const subRecipeTimes = (ingredient: Ingredient) => {
+const getSubRecipeTimes = (ingredient: Ingredient) => {
   const scaled = ingredient.subRecipe?.scale
   const times = scaled ? multiply(scaled, factor.value) : null
   return times && isScale(ratioToString(times)) ? times : null
 }
-const subRecipeTo = (ingredient: Ingredient) => {
-  const times = subRecipeTimes(ingredient)
+const buildSubRecipeLink = (ingredient: Ingredient) => {
+  const times = getSubRecipeTimes(ingredient)
   return { name: 'recipe', params: { recipeId: ingredient.subRecipe!.id }, ...(times ? { query: { scale: ratioToString(times) } } : {}) }
 }
 
@@ -55,7 +55,7 @@ const stepGroups = computed(() => {
 const ingredients = computed(() => new Map(props.recipe.groups.flatMap((group) => group.ingredients).map((ingredient): [string, Ingredient] => [ingredient.id, ingredient])))
 
 const hasEstimate = computed(
-  () => units.value === 'weight' && props.recipe.groups.some((group) => group.ingredients.some((ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).estimate)),
+  () => units.value === 'weight' && props.recipe.groups.some((group) => group.ingredients.some((ingredient) => describeShownIngredient(ingredient, factor.value, units.value, weightUnit.value).estimate)),
 )
 
 const panels = computed(() => [
@@ -67,22 +67,22 @@ const panels = computed(() => [
 
 const notCountedTexts = computed(() => (props.recipe.nutrition?.notCounted ?? []).flatMap((id) => ingredients.value.get(id)?.text ?? []))
 
-const useSoon = computed(() => (props.fit ? useSoonWords(props.fit, todayLocal()) : ''))
+const useSoon = computed(() => (props.fit ? formatUseSoonWords(props.fit, getTodayDate()) : ''))
 const fitOfLine = computed(() => new Map(props.fit?.lines.map((line) => [line.lineId, line])))
 const { offered: canSuggest, asking, ask, suggestions, none: noSuggestion, refusal } = useSubstituteSuggestions(props.recipe.id, toRef(props, 'fit'))
-const suggested = (lineId: string) => (fitOfLine.value.get(lineId)?.fit === 'ToBuy' ? suggestions.value.get(lineId) : undefined)
-const markOf = (lineId: string) => {
-  if (suggested(lineId)) return 'Suggestion'
+const findSuggestion = (lineId: string) => (fitOfLine.value.get(lineId)?.fit === 'ToBuy' ? suggestions.value.get(lineId) : undefined)
+const buildLineMark = (lineId: string) => {
+  if (findSuggestion(lineId)) return 'Suggestion'
   const mark = fitOfLine.value.get(lineId)?.fit
   return mark === 'Staple' ? undefined : mark
 }
 const markLabels: Record<string, string> = { ToBuy: 'To buy', Substitute: 'Substitute', Unrecognised: 'Check', Suggestion: 'Suggestion' }
-const suggestionOf = (lineId: string) => {
-  const suggestion = suggested(lineId)
-  return suggestion ? suggestionWords(suggestion.foods, suggestion.sentence) : ''
+const getSuggestionText = (lineId: string) => {
+  const suggestion = findSuggestion(lineId)
+  return suggestion ? formatSuggestion(suggestion.foods, suggestion.sentence) : ''
 }
-const substituteOf = (lineId: string) => fitOfLine.value.get(lineId)?.substitute ?? undefined
-const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.similar ?? [])
+const getSubstitute = (lineId: string) => fitOfLine.value.get(lineId)?.substitute ?? undefined
+const formatSimilarWords = (lineId: string) => formatSimilarFoods(fitOfLine.value.get(lineId)?.similar ?? [])
 </script>
 
 <template>
@@ -91,7 +91,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
       <RecipeToolbar v-model:scale="scale" v-model:units="units" v-model:weight-unit="weightUnit" class="mb-3" :recipe-yield="recipe.yield" :groups="recipe.groups" :step-groups="recipe.stepGroups" />
       <div v-if="fit" class="mb-3">
         <div class="flex items-center gap-1">
-          <p class="min-w-0 font-medium" data-fit-words>{{ fitWords(fit) }}</p>
+          <p class="min-w-0 font-medium" data-fit-words>{{ formatFitWords(fit) }}</p>
           <AppInfo label="About the pantry marks"
             ><p>Check means the food list does not know this line. Substitute means something in your pantry can stand in. It skips the foods your eaters do not eat, but not foods made from them. Spices, oils and baking staples are marked only when your pantry says they are out. Suggestion means a model proposed it, so check it first.</p></AppInfo
           >
@@ -109,20 +109,20 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
             :key="ingredient.id"
             data-ingredient
             :data-food-id="ingredient.knownFood?.id"
-            :title="ingredient.knownFood ? foodNote(ingredient.knownFood) : undefined"
+            :title="ingredient.knownFood ? formatFoodNote(ingredient.knownFood) : undefined"
             :aria-describedby="ingredient.knownFood ? `food-${ingredient.id}` : undefined"
             class="flex flex-wrap gap-x-3 py-2"
           >
-            <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" :correcting="correctWeights" @correct="correct(ingredient)" />
+            <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" :correcting="correctWeights" @correct="startWeightCorrection(ingredient)" />
             <div class="min-w-0 flex-1">
-              <span data-name>{{ ingredientLabel(ingredient) }}</span>
-              <span v-if="ingredientShown(ingredient, factor, units, weightUnit).tasteAdjust" data-taste-adjust class="block text-sm text-ink-muted">taste and adjust</span>
-              <span v-if="ingredientShown(ingredient, factor, units, weightUnit).notScaled" data-not-scaled class="block text-sm text-ink-muted">not scaled</span>
+              <span data-name>{{ formatIngredientLabel(ingredient) }}</span>
+              <span v-if="describeShownIngredient(ingredient, factor, units, weightUnit).tasteAdjust" data-taste-adjust class="block text-sm text-ink-muted">taste and adjust</span>
+              <span v-if="describeShownIngredient(ingredient, factor, units, weightUnit).notScaled" data-not-scaled class="block text-sm text-ink-muted">not scaled</span>
             </div>
             <span v-if="ingredient.subRecipe" data-sub-recipe class="basis-full text-sm text-ink-muted">
-              <RouterLink v-if="linkRecipes" :to="subRecipeTo(ingredient)" class="inline-flex min-h-(--kf-hit) items-center underline">Recipe: {{ ingredient.subRecipe.title }}{{ subRecipeTimes(ingredient) ? `, at ${factorWords(subRecipeTimes(ingredient)!)}` : '' }}</RouterLink>
+              <RouterLink v-if="linkRecipes" :to="buildSubRecipeLink(ingredient)" class="inline-flex min-h-(--kf-hit) items-center underline">Recipe: {{ ingredient.subRecipe.title }}{{ getSubRecipeTimes(ingredient) ? `, at ${formatFactor(getSubRecipeTimes(ingredient)!)}` : '' }}</RouterLink>
               <template v-else>Recipe: {{ ingredient.subRecipe.title }}</template>
-              <template v-if="linkRecipes && ingredient.quantity && !subRecipeTimes(ingredient)">
+              <template v-if="linkRecipes && ingredient.quantity && !getSubRecipeTimes(ingredient)">
                 {{ ' ' }}<span class="inline-flex items-center gap-1 whitespace-nowrap">
                   <span data-not-scaled>· Not scaled</span>
                   <AppInfo label="Why not scaled"
@@ -131,16 +131,16 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
                 </span>
               </template>
             </span>
-            <span v-if="markOf(ingredient.id)" data-fit-mark :data-fit="markOf(ingredient.id)" class="inline-flex h-6 shrink-0 items-center text-sm text-ink-muted">
-              <template v-if="markOf(ingredient.id) === 'OnHand'"
+            <span v-if="buildLineMark(ingredient.id)" data-fit-mark :data-fit="buildLineMark(ingredient.id)" class="inline-flex h-6 shrink-0 items-center text-sm text-ink-muted">
+              <template v-if="buildLineMark(ingredient.id) === 'OnHand'"
                 ><AppIcon name="lucide:check" class="size-4" aria-hidden="true" /><span class="sr-only">In the pantry</span></template
               >
-              <template v-else>{{ markLabels[markOf(ingredient.id)!] }}</template>
+              <template v-else>{{ markLabels[buildLineMark(ingredient.id)!] }}</template>
             </span>
-            <span v-if="substituteOf(ingredient.id)" data-fit-substitute class="basis-full pl-31 text-sm text-ink-muted">{{ substituteOf(ingredient.id) }}</span>
-            <span v-if="suggestionOf(ingredient.id)" data-fit-suggestion class="basis-full pl-31 text-sm text-ink-muted">{{ suggestionOf(ingredient.id) }}</span>
-            <span v-else-if="similarOf(ingredient.id)" data-fit-similar class="basis-full pl-31 text-sm text-ink-muted">{{ similarOf(ingredient.id) }}</span>
-            <span v-if="ingredient.knownFood" :id="`food-${ingredient.id}`" class="sr-only">{{ foodNote(ingredient.knownFood) }}</span>
+            <span v-if="getSubstitute(ingredient.id)" data-fit-substitute class="basis-full pl-31 text-sm text-ink-muted">{{ getSubstitute(ingredient.id) }}</span>
+            <span v-if="getSuggestionText(ingredient.id)" data-fit-suggestion class="basis-full pl-31 text-sm text-ink-muted">{{ getSuggestionText(ingredient.id) }}</span>
+            <span v-else-if="formatSimilarWords(ingredient.id)" data-fit-similar class="basis-full pl-31 text-sm text-ink-muted">{{ formatSimilarWords(ingredient.id) }}</span>
+            <span v-if="ingredient.knownFood" :id="`food-${ingredient.id}`" class="sr-only">{{ formatFoodNote(ingredient.knownFood) }}</span>
           </li>
         </ul>
       </section>
@@ -152,7 +152,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
         <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>
         <ol :start="group.start" class="list-decimal space-y-3 pl-5">
           <li v-for="step in group.steps" :key="step.id">
-            <template v-for="(piece, at) in stepPieces(step)" :key="at">
+            <template v-for="(piece, at) in splitStepIntoPieces(step)" :key="at">
               <span v-if="piece.lineId && ingredients.has(piece.lineId)" data-step-link class="rounded-sm bg-sunken px-1 font-medium ring-1 ring-line" :aria-describedby="`${step.id}-link-${at}`">{{
                 piece.text
               }}</span>
@@ -162,7 +162,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
         </ol>
         <div hidden>
           <template v-for="step in group.steps" :key="step.id">
-            <template v-for="(piece, at) in stepPieces(step)" :key="at">
+            <template v-for="(piece, at) in splitStepIntoPieces(step)" :key="at">
               <span v-if="piece.lineId && ingredients.has(piece.lineId)" :id="`${step.id}-link-${at}`">Ingredient: {{ ingredients.get(piece.lineId)!.text }}</span>
             </template>
           </template>

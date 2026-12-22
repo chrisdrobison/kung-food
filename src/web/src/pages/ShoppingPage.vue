@@ -3,8 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { UnitSystem } from '@/kitchen'
 import { useOnline } from '@/features/export/useOnline'
 import { useLiveStore } from '@/features/live/useLiveStore'
-import { weightNote } from '@/features/recipe/recipeView'
-import { aisleTitle } from '@/features/shopping/shoppingAmount'
+import { weightNote } from '@/features/recipe/recipeModel'
+import { formatAisleTitle } from '@/features/shopping/shoppingAmount'
 import { needsConnection } from '@/features/shopping/shoppingSource'
 import ShoppingItemRow from '@/features/shopping/ShoppingItemRow.vue'
 import PutInPantrySheet from '@/features/shopping/PutInPantrySheet.vue'
@@ -41,14 +41,14 @@ useErrorToast(() => (status.value === 'ready' ? problem.value : null))
 const live = useLiveStore()
 let unfollow: (() => void) | null = null
 
-const restored = (): UnitSystem => {
+const readRestoredUnitSystem = (): UnitSystem => {
   try {
     return localStorage.getItem(KEY) === 'metric' ? 'metric' : 'us'
   } catch {
     return 'us'
   }
 }
-const system = ref<UnitSystem>(restored())
+const system = ref<UnitSystem>(readRestoredUnitSystem())
 watch(system, (value) => {
   try {
     localStorage.setItem(KEY, value)
@@ -104,16 +104,16 @@ async function add() {
   if (await run(() => addByHand(text.value))) text.value = ''
 }
 
-const menus = () => [...(page.value?.querySelectorAll<HTMLElement>('[data-shopping-item] [data-shopping-menu]') ?? [])]
+const findRowMenus = () => [...(page.value?.querySelectorAll<HTMLElement>('[data-shopping-item] [data-shopping-menu]') ?? [])]
 
 /** Removes a row and focuses the next row's menu, else the previous, else the add field. */
-async function removing(itemId: string, action: () => Promise<boolean>) {
+async function removeRowAndMoveFocus(itemId: string, action: () => Promise<boolean>) {
   const at = items.value.findIndex((item) => item.id === itemId)
   const done = await run(action)
   if (!done) return
   await nextTick()
   if (document.activeElement && document.activeElement !== document.body && page.value?.contains(document.activeElement)) return
-  const left = menus()
+  const left = findRowMenus()
   const next = left.length > 0 ? left[Math.min(at, left.length - 1)] : page.value?.querySelector<HTMLElement>('input[name="shopping-item"]')
   next?.focus()
 }
@@ -173,7 +173,7 @@ watch(online, (now) => {
 
         <div v-if="items.length > 0" class="-mx-1 gap-x-10 lg:columns-2 2xl:columns-3">
           <section v-for="aisle in list!.aisles" :key="aisle.aisle ?? 'other'" class="mb-4 break-inside-avoid px-1" data-shopping-aisle :data-aisle="aisle.aisle ?? 'Other'">
-            <h2 class="font-semibold">{{ aisleTitle(aisle.aisle) }}</h2>
+            <h2 class="font-semibold">{{ formatAisleTitle(aisle.aisle) }}</h2>
             <ul class="divide-y divide-line">
               <ShoppingItemRow
                 v-for="item in aisle.items"
@@ -183,8 +183,8 @@ watch(online, (now) => {
                 :busy="working"
                 :offline="!online"
                 @check="(checked) => run(() => setChecked(item.id, checked))"
-                @delete="removing(item.id, () => removeItem(item.id))"
-                @remove-recipe="(recipeId) => removing(item.id, () => removeRecipe(recipeId))"
+                @delete="removeRowAndMoveFocus(item.id, () => removeItem(item.id))"
+                @remove-recipe="(recipeId) => removeRowAndMoveFocus(item.id, () => removeRecipe(recipeId))"
               />
             </ul>
           </section>

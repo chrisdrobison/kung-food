@@ -3,7 +3,7 @@ import type { Router } from 'vue-router'
 import { ApiProblem } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import type { HeldPhoto } from '../photo/useHeldPhoto'
-import { failureOf, saveNewRecipe, sendRecipePhotoChange } from '../recipeSource'
+import { toFailure, saveNewRecipe, sendRecipePhotoChange } from '../recipeSource'
 import type { FieldProblem, RecipeEditor } from './recipeEditor'
 import { type RecipeEditorTarget, ownRecipeTarget } from './recipeEditorTarget'
 
@@ -16,14 +16,14 @@ const fieldPattern =
   /^(title|(ingredientGroups|stepGroups)\[\d+\]\.name|ingredientGroups\[\d+\]\.lines\[\d+\]\.(text|quantity|unit|food|note|subRecipeId)|stepGroups\[\d+\]\.steps\[\d+\]|yield\.(amount|amountTo|unit)|(prep|cook|total)Minutes|notes(\[\d+\])?|tags(\[\d+\])?)$/
 
 /** Maps a refused field to the form's error key: `quantityTo` to the quantity, a link to its step. */
-export const errorKey = (field: string) => field.replace(/\.quantityTo$/, '.quantity').replace(/\.links\[\d+\]\.\w+$/, '')
+export const toErrorKey = (field: string) => field.replace(/\.quantityTo$/, '.quantity').replace(/\.links\[\d+\]\.\w+$/, '')
 
 export async function focusField(root: HTMLElement | null | undefined, field: string) {
   await nextTick()
   root?.querySelector<HTMLElement>(`[name="${field}"]`)?.focus()
 }
 
-const unreachable = (message: string): SaveAlert => ({
+const createUnreachableAlert = (message: string): SaveAlert => ({
   title: 'The recipe was not saved',
   message: `${message} What you typed is still here.`,
 })
@@ -43,13 +43,13 @@ export function useRecipeSave(
   const conflict = ref(false)
 
   function show(problems: FieldProblem[]) {
-    const placed = problems.filter((problem) => fieldPattern.test(errorKey(problem.field)))
-    errors.value = Object.fromEntries(placed.map((problem) => [errorKey(problem.field), problem.message]))
+    const placed = problems.filter((problem) => fieldPattern.test(toErrorKey(problem.field)))
+    errors.value = Object.fromEntries(placed.map((problem) => [toErrorKey(problem.field), problem.message]))
     alert.value = { title: 'The recipe was not saved', message: problems[0]!.message }
     void focusFirstError(root())
   }
 
-  function refused(error: unknown) {
+  function handleRefusal(error: unknown) {
     if (
       error instanceof ApiProblem &&
       (error.type === 'urn:kungfood:problem:recipe-invalid' || error.type === 'urn:kungfood:problem:recipe-tag-invalid') &&
@@ -61,10 +61,10 @@ export function useRecipeSave(
       conflict.value = true
       return
     }
-    const failure = failureOf(error)
+    const failure = toFailure(error)
     alert.value =
       failure.kind === 'unreachable'
-        ? unreachable(failure.message)
+        ? createUnreachableAlert(failure.message)
         : { title: 'The recipe was not saved', message: failure.message }
   }
 
@@ -78,7 +78,7 @@ export function useRecipeSave(
     } catch (error) {
       alert.value = {
         title: 'The recipe was saved, but the photo was not',
-        message: `${failureOf(error).message} Choose a different photo, or press Save recipe to send this one again.`,
+        message: `${toFailure(error).message} Choose a different photo, or press Save recipe to send this one again.`,
       }
       return false
     }
@@ -101,7 +101,7 @@ export function useRecipeSave(
         try {
           saved = savedId ? await target.save(savedId, editor.toUpdatedRecipe()) : await saveNewRecipe(editor.toNewRecipe())
         } catch (error) {
-          return refused(error)
+          return handleRefusal(error)
         }
         savedId = saved.id
         if (photo?.pending.value) editor.reset(saved)
@@ -120,14 +120,14 @@ export function useRecipeSave(
     try {
       const latest = await target.loadLatest(savedId)
       if (latest.fromCache) {
-        alert.value = unreachable('Could not reach Kung Food to load the latest version.')
+        alert.value = createUnreachableAlert('Could not reach Kung Food to load the latest version.')
         return
       }
       editor.reset(latest.data)
       errors.value = {}
       conflict.value = false
     } catch (error) {
-      alert.value = { title: 'Could not load the latest version', message: failureOf(error).message }
+      alert.value = { title: 'Could not load the latest version', message: toFailure(error).message }
     }
   }
 

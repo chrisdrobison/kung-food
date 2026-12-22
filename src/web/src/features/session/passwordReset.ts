@@ -1,10 +1,10 @@
 import { ApiProblem, requestPasswordReset as requestPasswordResetApi, resetPassword } from '@/api'
-import { failureOf, type Failure } from './useSessionStore'
+import { toFailure, type SignInFailure } from './useSessionStore'
 
-export type ResetFailure = Failure & { offline?: true; unusable?: true }
+export type ResetFailure = SignInFailure & { offline?: true; unusable?: true }
 
-function resetFailureOf(error: unknown): ResetFailure {
-  const failure = failureOf(error)
+function toResetFailure(error: unknown): ResetFailure {
+  const failure = toFailure(error)
   if (!(error instanceof ApiProblem)) return { ...failure, offline: true }
   if (error.type === 'urn:kungfood:problem:password-reset-not-usable') return { ...failure, unusable: true }
   return failure
@@ -15,7 +15,7 @@ export async function requestPasswordReset(email: string): Promise<ResetFailure 
     await requestPasswordResetApi({ body: { email } })
     return null
   } catch (error) {
-    return resetFailureOf(error)
+    return toResetFailure(error)
   }
 }
 
@@ -24,6 +24,6 @@ export async function setNewPassword(token: string, newPassword: string): Promis
     await resetPassword({ body: { token, newPassword } })
     return null
   } catch (error) {
-    return resetFailureOf(error)
+    return toResetFailure(error)
   }
 }

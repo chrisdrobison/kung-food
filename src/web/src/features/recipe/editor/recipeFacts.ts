@@ -1,10 +1,10 @@
 import type { ImportDraftDetail, NewRecipe, RecipeDetail, YieldDetail } from '@/api'
-import { compare, ratio, sign } from '@/kitchen'
-import { formatAmount, fromFraction, readAmount, toFraction } from './quantityText'
-import { TAGS_MAX, TAG_MAX_LENGTH, tagKey } from '../tags'
+import { compare, createRational, sign } from '@/kitchen'
+import { formatAmount, fromFraction, readAmountText, toFraction } from './quantityText'
+import { TAGS_MAX, TAG_MAX_LENGTH, buildTagKey } from '../tags'
 
 /** The most a yield amount may be, as the API holds it. */
-const YIELD_AMOUNT_MAX = ratio(100000n)
+const YIELD_AMOUNT_MAX = createRational(100000n)
 export const MINUTES_MAX = 10080
 export const NOTES_MAX = 20
 export const NOTE_MAX_LENGTH = 2000
@@ -37,9 +37,9 @@ export interface FactsProblem {
 }
 
 let counter = 0
-export const nextNoteKey = () => `n${++counter}`
+export const createNoteKey = () => `n${++counter}`
 
-export const blankFacts = (): FactsDraft => ({
+export const createBlankFacts = (): FactsDraft => ({
   yield: { amount: '', amountTo: '', unit: '' },
   prepMinutes: '',
   cookMinutes: '',
@@ -48,11 +48,11 @@ export const blankFacts = (): FactsDraft => ({
   tags: [],
 })
 
-const minutesText = (value: number | string | null | undefined) => (value === null || value === undefined ? '' : String(value))
+const formatMinutesText = (value: number | string | null | undefined) => (value === null || value === undefined ? '' : String(value))
 
 type StoredFacts = Pick<RecipeDetail, 'yield' | 'prepMinutes' | 'cookMinutes' | 'totalMinutes' | 'notes' | 'tags'>
 
-function yieldDraftOf(stored: YieldDetail | null | undefined): YieldDraft {
+function toYieldDraft(stored: YieldDetail | null | undefined): YieldDraft {
   if (!stored) return { amount: '', amountTo: '', unit: '' }
   try {
     return {
@@ -66,20 +66,20 @@ function yieldDraftOf(stored: YieldDetail | null | undefined): YieldDraft {
 }
 
 /** The editor facts of a stored recipe; missing members read as empty. */
-export const factsOfRecipe = (stored: Partial<StoredFacts>): FactsDraft => ({
-  yield: yieldDraftOf(stored.yield),
-  prepMinutes: minutesText(stored.prepMinutes),
-  cookMinutes: minutesText(stored.cookMinutes),
-  totalMinutes: minutesText(stored.totalMinutes),
-  notes: (stored.notes ?? []).map((text) => ({ key: nextNoteKey(), text })),
+export const toFactsFromRecipe = (stored: Partial<StoredFacts>): FactsDraft => ({
+  yield: toYieldDraft(stored.yield),
+  prepMinutes: formatMinutesText(stored.prepMinutes),
+  cookMinutes: formatMinutesText(stored.cookMinutes),
+  totalMinutes: formatMinutesText(stored.totalMinutes),
+  notes: (stored.notes ?? []).map((text) => ({ key: createNoteKey(), text })),
   tags: [...(stored.tags ?? [])],
 })
 
 type ImportedFacts = Pick<ImportDraftDetail, 'parsedYield' | 'prepMinutes' | 'cookMinutes' | 'totalMinutes' | 'notes' | 'suggestedTags'>
 
 /** What the review editor starts from: the page's yield as code read it, its times in whole minutes, its notes and the tags its keywords offer. */
-export const factsOfImport = (draft: Partial<ImportedFacts>): FactsDraft =>
-  factsOfRecipe({
+export const toFactsFromImport = (draft: Partial<ImportedFacts>): FactsDraft =>
+  toFactsFromRecipe({
     yield: draft.parsedYield,
     prepMinutes: draft.prepMinutes,
     cookMinutes: draft.cookMinutes,
@@ -90,12 +90,12 @@ export const factsOfImport = (draft: Partial<ImportedFacts>): FactsDraft =>
 
 const isBlank = (text: string) => text.trim() === ''
 
-export const filledNotes = (notes: NoteDraft[]) => notes.filter((note) => !isBlank(note.text))
+export const listFilledNotes = (notes: NoteDraft[]) => notes.filter((note) => !isBlank(note.text))
 
-type Reading = { ok: true; value: ReturnType<typeof ratio> | null } | { ok: false; message: string }
+type Reading = { ok: true; value: ReturnType<typeof createRational> | null } | { ok: false; message: string }
 
 function readSingle(text: string, what: string): Reading {
-  const reading = readAmount(text)
+  const reading = readAmountText(text)
   if (!reading.ok || reading.amount?.hi) return { ok: false, message: `Enter ${what} such as 6 or 1 1/2, or leave it empty.` }
   if (!reading.amount) return { ok: true, value: null }
   if (sign(reading.amount.lo) <= 0) return { ok: false, message: `Enter ${what} above 0, or leave it empty.` }
@@ -133,7 +133,7 @@ export function checkFacts(facts: FactsDraft): FactsProblem[] {
     if (!readMinutes(facts[field]).ok)
       problems.push({ field, message: `Enter the ${label} as whole minutes from 1 to ${MINUTES_MAX}, or leave it empty.` })
 
-  const notes = filledNotes(facts.notes)
+  const notes = listFilledNotes(facts.notes)
   if (notes.length > NOTES_MAX) problems.push({ field: 'notes', message: `Keep to ${NOTES_MAX} notes or fewer.` })
   facts.notes.forEach((note, at) => {
     if (note.text.trim().length > NOTE_MAX_LENGTH)
@@ -142,7 +142,7 @@ export function checkFacts(facts: FactsDraft): FactsProblem[] {
   if (facts.tags.length > TAGS_MAX) problems.push({ field: 'tags', message: `Keep to ${TAGS_MAX} tags or fewer.` })
   facts.tags.forEach((tag, at) => {
     if (tag.length > TAG_MAX_LENGTH) problems.push({ field: `tags[${at}]`, message: `Keep each tag to ${TAG_MAX_LENGTH} characters or fewer.` })
-    else if (facts.tags.findIndex((other) => tagKey(other) === tagKey(tag)) !== at)
+    else if (facts.tags.findIndex((other) => buildTagKey(other) === buildTagKey(tag)) !== at)
       problems.push({ field: `tags[${at}]`, message: 'Each tag can be added once, whatever its capitals or accents.' })
   })
   return problems
@@ -151,7 +151,7 @@ export function checkFacts(facts: FactsDraft): FactsProblem[] {
 type FactsBody = Pick<NewRecipe, 'yield' | 'prepMinutes' | 'cookMinutes' | 'totalMinutes' | 'notes' | 'tags'>
 
 /** The members to send for checked facts; the ones that are empty are left out, which removes them. */
-export function factsBody(facts: FactsDraft): FactsBody {
+export function buildFactsBody(facts: FactsDraft): FactsBody {
   const amount = readSingle(facts.yield.amount, '')
   const to = readSingle(facts.yield.amountTo, '')
   const lo = amount.ok ? amount.value : null
@@ -165,7 +165,7 @@ export function factsBody(facts: FactsDraft): FactsBody {
     const minutes = readMinutes(facts[field])
     if (minutes.ok && minutes.minutes !== null) body[field] = minutes.minutes
   }
-  const notes = filledNotes(facts.notes).map((note) => note.text.trim())
+  const notes = listFilledNotes(facts.notes).map((note) => note.text.trim())
   if (notes.length > 0) body.notes = notes
   if (facts.tags.length > 0) body.tags = [...facts.tags]
   return body

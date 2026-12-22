@@ -20,7 +20,7 @@ const props = defineProps<{
 const online = useOnline()
 const blocked = computed(() => props.offline || !online.value)
 const open = ref(false)
-const { changed } = useCookLog(props.recipeId)
+const { refreshAfterChange } = useCookLog(props.recipeId)
 const noteId = props.describedby ?? `cooked-this-note-${props.recipeId}`
 </script>
 
@@ -36,6 +36,6 @@ const noteId = props.describedby ?? `cooked-this-note-${props.recipeId}`
       @click="open = true"
     />
     <span v-if="blocked && !describedby" :id="noteId" class="text-sm text-ink-muted" data-cooked-this-offline>{{ needsConnection }}</span>
-    <CookLogDialog v-model:open="open" :recipe-id="recipeId" :scale="scale" :portal="portal" @saved="changed" />
+    <CookLogDialog v-model:open="open" :recipe-id="recipeId" :scale="scale" :portal="portal" @saved="refreshAfterChange" />
   </span>
 </template>

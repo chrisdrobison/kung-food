@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { recipeLine } from './recipeLine'
+import { formatRecipeLine } from './recipeLine'
 
 const today = '2026-12-15'
 
 describe('the line under a recipe in a list', () => {
   it('joins the time and when it was cooked', () => {
-    expect(recipeLine(40, '2026-12-13', today)).toBe('40 min · cooked 2 days ago')
+    expect(formatRecipeLine(40, '2026-12-13', today)).toBe('40 min · cooked 2 days ago')
   })
 
   it('is only the time for a recipe never cooked', () => {
-    expect(recipeLine(90, undefined, today)).toBe('1 hr 30 min')
+    expect(formatRecipeLine(90, undefined, today)).toBe('1 hr 30 min')
   })
 
   it('is only when it was cooked for a recipe with no time', () => {
-    expect(recipeLine(undefined, '2026-12-14', today)).toBe('Cooked yesterday')
+    expect(formatRecipeLine(undefined, '2026-12-14', today)).toBe('Cooked yesterday')
   })
 
   it('is empty for a recipe with neither', () => {
-    expect(recipeLine(undefined, undefined, today)).toBe('')
+    expect(formatRecipeLine(undefined, undefined, today)).toBe('')
   })
 })

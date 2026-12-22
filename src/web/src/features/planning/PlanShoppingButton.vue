@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { WeekAddedToShoppingListDetail, WeekPlanDetail } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import PlanShoppingDialog from './PlanShoppingDialog.vue'
-import { offlineNoteId, shopNoteId, shopReason } from './plannedMeals'
+import { offlineNoteId, shopNoteId, getShopDisabledReason } from './plannedMeals'
 
 const props = defineProps<{
   week: WeekPlanDetail
@@ -14,7 +14,7 @@ const props = defineProps<{
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const reason = computed(() => (props.online ? shopReason(props.week) : null))
+const reason = computed(() => (props.online ? getShopDisabledReason(props.week) : null))
 const describedBy = computed(() => (!props.online ? offlineNoteId : reason.value ? shopNoteId : undefined))
 </script>
 

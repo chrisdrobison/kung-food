@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { ApiProblem } from '@/api'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { failureMessage } from './cookbookSource'
+import { getFailureMessage } from './cookbookSource'
 
 const props = defineProps<{
   /** The section being renamed; absent when making one. */
@@ -46,7 +46,7 @@ async function save() {
     open.value = false
   } catch (error) {
     const type = error instanceof ApiProblem ? (error.type?.split(':').pop() ?? '') : ''
-    const message = failureMessage(failureOf(error))
+    const message = getFailureMessage(toFailure(error))
     if (type === 'cookbook-section-name-invalid' || type === 'cookbook-section-name-taken') nameError.value = message
     else problem.value = message
   } finally {

@@ -2,13 +2,13 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiProblem } from '@/api'
-import { failureOf, useSessionStore } from '@/features/session/useSessionStore'
+import { toFailure, useSessionStore } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import AdminSignInAgain from './AdminSignInAgain.vue'
 import { changeAdmin } from './adminRoleSource'
-import { confirmBody, confirmLabel, confirmTitle, signInAgainType, type AdminRoleMode } from './adminRoleText'
+import { formatConfirmBody, formatConfirmLabel, formatConfirmTitle, signInAgainType, type AdminRoleMode } from './adminRoleText'
 
 const props = defineProps<{ mode: AdminRoleMode; accountId: string; email: string }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -35,7 +35,7 @@ async function attempt() {
     await changeAdmin(props.mode, props.accountId)
   } catch (error) {
     if (error instanceof ApiProblem && error.type === signInAgainType) return 'sign-in-again' as const
-    failure.value = failureOf(error).message
+    failure.value = toFailure(error).message
     return 'failed' as const
   }
   open.value = false
@@ -58,11 +58,11 @@ async function confirm() {
 </script>
 
 <template>
-  <AppDialog v-if="step === 'confirm'" v-model:open="open" :title="confirmTitle(mode, email)">
-    <p v-if="confirmBody(mode, own)">{{ confirmBody(mode, own) }}</p>
+  <AppDialog v-if="step === 'confirm'" v-model:open="open" :title="formatConfirmTitle(mode, email)">
+    <p v-if="formatConfirmBody(mode, own)">{{ formatConfirmBody(mode, own) }}</p>
     <template #actions>
       <AppButton label="Cancel" variant="secondary" @click="open = false" />
-      <AppButton :label="confirmLabel(mode)" :loading="working" :variant="mode === 'revoke' ? 'danger' : 'primary'" @click="confirm" />
+      <AppButton :label="formatConfirmLabel(mode)" :loading="working" :variant="mode === 'revoke' ? 'danger' : 'primary'" @click="confirm" />
     </template>
   </AppDialog>
   <AdminSignInAgain v-else v-model:open="open" v-model:failure="failure" :attempt="attempt" />

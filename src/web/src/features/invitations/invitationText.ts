@@ -1,12 +1,12 @@
-import { day } from '@/features/cookbookSharing/sharingWords'
+import { formatDay } from '@/features/cookbookSharing/sharingText'
 
 export const joinPath = '/households/join'
 
 /** The link an owner hands on: the token follows `#`, so no server is sent it when the page opens. */
-export const invitationLink = (token: string, origin: string) => `${origin}${joinPath}#${token}`
+export const buildInvitationLink = (token: string, origin: string) => `${origin}${joinPath}#${token}`
 
-export const invitationLine = (from: string | null, expiresAt: string) =>
-  `${from ? `Link from ${from}` : 'Link'}, works until ${day(expiresAt)}`
+export const formatInvitationLine = (from: string | null, expiresAt: string) =>
+  `${from ? `Link from ${from}` : 'Link'}, works until ${formatDay(expiresAt)}`
 
 export const invitedHeading = 'You are invited to join a household.'
 

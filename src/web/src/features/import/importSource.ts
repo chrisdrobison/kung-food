@@ -34,7 +34,7 @@ export const paprikaMaxBytes = 50 * 1024 * 1024
 const fileTypeAsked = 'Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file.'
 
 /** Why a file cannot be imported, judged before anything is uploaded; undefined when it can. */
-export function fileRefusal(file: File | null): string | undefined {
+export function getFileRefusal(file: File | null): string | undefined {
   if (!file) return fileTypeAsked
   if (!/\.(pdf|docx|jpe?g|png|heic|heif|paprikarecipes?)$/i.test(file.name)) return `${fileTypeAsked} Save an old .doc file as .docx or PDF first.`
   if (file.size === 0) return 'This file is empty. Choose a different one.'

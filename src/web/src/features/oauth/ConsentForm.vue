@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import type { OAuthConsentDetail } from '@/api'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import { readPermission, tokenPermissions } from '@/features/mcp/connectClaudeText'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
@@ -11,14 +11,14 @@ import AppInfo from '@/ui/AppInfo.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { answerConsent, continueAuthorization, loadConsent, type ConsentRequest } from './consentSource'
-import { aboutConsent, allowLabel, askingTitle, callsItself, denyLabel, householdLabel, loopbackWarning, noRequest, notAccepted, permissionsLabel, sendsBackTo } from './consentText'
+import { aboutConsent, allowLabel, formatAskingTitle, formatSelfGivenName, denyLabel, householdLabel, loopbackWarning, noRequest, notAccepted, permissionsLabel, formatReturnNotice } from './consentText'
 
 const route = useRoute()
-const text = (value: unknown) => (typeof value === 'string' ? value : '')
+const asText = (value: unknown) => (typeof value === 'string' ? value : '')
 const request = computed<ConsentRequest>(() => ({
-  clientId: text(route.query.client_id),
-  redirectUri: text(route.query.redirect_uri),
-  scope: text(route.query.scope),
+  clientId: asText(route.query.client_id),
+  redirectUri: asText(route.query.redirect_uri),
+  scope: asText(route.query.scope),
   query: route.fullPath.split('?')[1] ?? '',
 }))
 
@@ -46,7 +46,7 @@ onMounted(async () => {
     household.value = details.value.households[0]?.id ?? ''
     chosen.value = [readPermission, ...details.value.requested]
   } catch (error) {
-    failure.value = failureOf(error).message
+    failure.value = toFailure(error).message
   }
 })
 
@@ -63,7 +63,7 @@ async function answer(allow: boolean) {
     )
     continueAuthorization(request.value.query)
   } catch (error) {
-    failure.value = failureOf(error).message
+    failure.value = toFailure(error).message
     working.value = false
   }
 }
@@ -80,13 +80,13 @@ async function answer(allow: boolean) {
     <template v-else-if="details">
       <div>
         <div class="flex items-center gap-1">
-          <h1 class="text-2xl font-semibold break-words" data-consent-who>{{ askingTitle(details.clientHost) }}</h1>
+          <h1 class="text-2xl font-semibold break-words" data-consent-who>{{ formatAskingTitle(details.clientHost) }}</h1>
           <AppInfo label="About connecting an app" data-consent-about>
             <p v-for="line in aboutConsent" :key="line">{{ line }}</p>
           </AppInfo>
         </div>
-        <p class="mt-1 text-ink-muted" data-consent-name>{{ callsItself(details.clientName) }}</p>
-        <p class="mt-1 text-ink-muted break-words" data-consent-redirect>{{ sendsBackTo(details.redirectHost) }}</p>
+        <p class="mt-1 text-ink-muted" data-consent-name>{{ formatSelfGivenName(details.clientName) }}</p>
+        <p class="mt-1 text-ink-muted break-words" data-consent-redirect>{{ formatReturnNotice(details.redirectHost) }}</p>
       </div>
 
       <AppAlert v-if="details.onlyLoopbackRedirects" tone="caution" data-consent-loopback>{{ loopbackWarning }}</AppAlert>

@@ -20,7 +20,7 @@ import { createPasskey, getPasskey, PasskeyError, requirePasskeys } from './pass
 
 export type SessionStatus = 'unknown' | 'signedIn' | 'signedOut' | 'unreachable'
 
-export type Failure = {
+export type SignInFailure = {
   message: string
   field?: 'email' | 'displayName' | 'password'
   /** The server refused to create an account at all: it is invite only, or the invitation cannot be used. */
@@ -30,9 +30,9 @@ export type Failure = {
 const offlineTimeout = 5000
 const signedInHint = 'kf-signed-in'
 
-const unreachable: Failure = { message: 'Could not reach Kung Food. Check your connection and try again.' }
+const unreachable: SignInFailure = { message: 'Could not reach Kung Food. Check your connection and try again.' }
 
-export function failureOf(error: unknown): Failure {
+export function toFailure(error: unknown): SignInFailure {
   if (error instanceof PasskeyError) return { message: error.message }
   if (!(error instanceof ApiProblem)) return unreachable
   const message = error.detail ?? 'Something went wrong. Try again.'
@@ -56,7 +56,7 @@ function remember(signedIn: boolean) {
   }
 }
 
-function remembered() {
+function readSignedInHint() {
   try {
     return localStorage.getItem(signedInHint) === '1'
   } catch {
@@ -67,7 +67,7 @@ function remembered() {
 export const useSessionStore = defineStore('session', () => {
   const status = ref<SessionStatus>('unknown')
   const account = ref<AccountSummary | null>(null)
-  const hinted = ref(remembered())
+  const hinted = ref(readSignedInHint())
   const choseToLeave = ref(false)
   let loading: Promise<void> | null = null
 
@@ -118,7 +118,7 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  async function register(email: string, displayName: string, invitation?: string): Promise<Failure | null> {
+  async function register(email: string, displayName: string, invitation?: string): Promise<SignInFailure | null> {
     try {
       requirePasskeys()
       const { data: options } = await beginRegistration({ body: { email, displayName, invitation } })
@@ -130,11 +130,11 @@ export const useSessionStore = defineStore('session', () => {
       enter(data)
       return null
     } catch (error) {
-      return failureOf(error)
+      return toFailure(error)
     }
   }
 
-  async function signIn(): Promise<Failure | null> {
+  async function signIn(): Promise<SignInFailure | null> {
     try {
       requirePasskeys()
       const { data: options } = await beginSignIn()
@@ -143,7 +143,7 @@ export const useSessionStore = defineStore('session', () => {
       enter(data)
       return null
     } catch (error) {
-      return failureOf(error)
+      return toFailure(error)
     }
   }
 
@@ -152,31 +152,31 @@ export const useSessionStore = defineStore('session', () => {
     displayName: string,
     password: string,
     invitation?: string,
-  ): Promise<Failure | null> {
+  ): Promise<SignInFailure | null> {
     try {
       const { data } = await registerWithPasswordApi({ body: { email, displayName, password, invitation } })
       enter(data)
       return null
     } catch (error) {
-      return failureOf(error)
+      return toFailure(error)
     }
   }
 
-  async function signInWithPassword(email: string, password: string): Promise<Failure | null> {
+  async function signInWithPassword(email: string, password: string): Promise<SignInFailure | null> {
     try {
       const { data } = await signInWithPasswordApi({ body: { email, password } })
       enter(data)
       return null
     } catch (error) {
-      return failureOf(error)
+      return toFailure(error)
     }
   }
 
-  async function signOut(): Promise<Failure | null> {
+  async function signOut(): Promise<SignInFailure | null> {
     try {
       await endSession()
     } catch (error) {
-      if (!(error instanceof ApiProblem && error.status === 401)) return failureOf(error)
+      if (!(error instanceof ApiProblem && error.status === 401)) return toFailure(error)
     }
     const cleared = leave()
     choseToLeave.value = true

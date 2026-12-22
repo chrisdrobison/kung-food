@@ -7,7 +7,7 @@ import AccountRows from '@/features/account/AccountRows.vue'
 import AccountSection from '@/features/account/AccountSection.vue'
 import { formKey, useOpenForm } from '@/features/account/openForm'
 import { useOnline } from '@/features/export/useOnline'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
@@ -16,9 +16,9 @@ import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import EaterFoodsDialog from './EaterFoodsDialog.vue'
-import { nameRefusal, needsConnection } from './eaterNames'
+import { getNameRefusal, needsConnection } from './eaterNames'
 import { addPerson, removePerson, renamePerson } from './eatersSource'
-import { foodsSummary } from './foodsSummary'
+import { summariseFoods } from './foodsSummary'
 import type { Roster } from './useEaters'
 
 const props = defineProps<{ roster: Roster; offline?: boolean }>()
@@ -45,7 +45,7 @@ const problem = ref<string | null>(null)
 useErrorToast(problem, 'Could not change who eats here')
 const announcement = ref('')
 
-const blocked = () => !!props.offline || !online.value
+const isBlocked = () => !!props.offline || !online.value
 const addOpen = computed(() => openForm.value === formKey.addEater)
 const renaming = computed(() => props.roster.eaters?.find((e) => openForm.value === formKey.renameEater(e.id)) ?? null)
 const foodsOf = computed(() => props.roster.eaters?.find((e) => e.id === foodsFor.value) ?? null)
@@ -55,10 +55,10 @@ const focus = async (selector: string) => {
   root.value?.querySelector<HTMLElement>(selector)?.focus()
 }
 
-const menuOf = (id: string) => `[data-eater][data-eater-id="${id}"] [data-eater-menu]`
+const buildEaterMenuSelector = (id: string) => `[data-eater][data-eater-id="${id}"] [data-eater-menu]`
 
-async function refused(error: unknown) {
-  problem.value = failureOf(error).message
+async function handleRefusal(error: unknown) {
+  problem.value = toFailure(error).message
   if (error instanceof ApiProblem && error.status === 404) await props.roster.load()
 }
 
@@ -77,9 +77,9 @@ function stopAdd() {
 }
 
 async function add() {
-  if (working.value || blocked()) return
+  if (working.value || isBlocked()) return
   problem.value = null
-  addError.value = nameRefusal(newName.value) ?? undefined
+  addError.value = getNameRefusal(newName.value) ?? undefined
   if (addError.value) return focus('[data-eater-add-name]')
   working.value = adding.value = true
   try {
@@ -88,7 +88,7 @@ async function add() {
     newName.value = ''
     announcement.value = `${saved.name} was added.`
   } catch (error) {
-    await refused(error)
+    await handleRefusal(error)
   } finally {
     working.value = adding.value = false
   }
@@ -107,13 +107,13 @@ function stopRename() {
   const id = renaming.value?.id
   if (id && openForm.value === formKey.renameEater(id)) openForm.value = null
   renameError.value = undefined
-  if (id) void focus(menuOf(id))
+  if (id) void focus(buildEaterMenuSelector(id))
 }
 
 async function saveRename(eater: EaterDetail) {
   if (working.value) return
   const name = renameName.value.trim()
-  renameError.value = nameRefusal(name) ?? undefined
+  renameError.value = getNameRefusal(name) ?? undefined
   if (renameError.value) return focus('[data-eater-rename-name]')
   if (name === eater.name) return stopRename()
   working.value = true
@@ -123,7 +123,7 @@ async function saveRename(eater: EaterDetail) {
     announcement.value = `${eater.name} is now ${name}.`
     stopRename()
   } catch (error) {
-    await refused(error)
+    await handleRefusal(error)
   } finally {
     working.value = false
   }
@@ -144,7 +144,7 @@ async function confirmRemove() {
     props.roster.drop(eater.id)
     announcement.value = `${eater.name} was removed.`
   } catch (error) {
-    await refused(error)
+    await handleRefusal(error)
   } finally {
     working.value = false
     removeOpen.value = false
@@ -152,7 +152,7 @@ async function confirmRemove() {
   await focus('[data-eater-add-open]')
 }
 
-function menuOfEater(eater: EaterDetail): MenuItem[] {
+function buildEaterMenu(eater: EaterDetail): MenuItem[] {
   const foods: MenuItem = {
     label: `Foods ${eater.name} does not eat`,
     data: { 'data-eater-foods': '' },
@@ -165,8 +165,8 @@ function menuOfEater(eater: EaterDetail): MenuItem[] {
   if (eater.hasLogin) return [foods]
   return [
     foods,
-    { label: 'Rename', disabled: blocked() || working.value, data: { 'data-eater-rename': '' }, onSelect: () => startRename(eater) },
-    { label: 'Remove', danger: true, disabled: blocked() || working.value, data: { 'data-eater-remove': '' }, onSelect: () => askRemove(eater) },
+    { label: 'Rename', disabled: isBlocked() || working.value, data: { 'data-eater-rename': '' }, onSelect: () => startRename(eater) },
+    { label: 'Remove', danger: true, disabled: isBlocked() || working.value, data: { 'data-eater-remove': '' }, onSelect: () => askRemove(eater) },
   ]
 }
 </script>
@@ -197,7 +197,7 @@ function menuOfEater(eater: EaterDetail): MenuItem[] {
                 submit-label="Save"
                 :error="renameError"
                 :working="working"
-                :disabled="blocked()"
+                :disabled="isBlocked()"
                 :input-attrs="{ 'data-eater-rename-name': '' }"
                 :submit-attrs="{ 'data-eater-rename-save': '', 'aria-label': `Save the new name for ${eater.name}` }"
                 :cancel-attrs="{ 'data-eater-rename-cancel': '', 'aria-label': `Cancel renaming ${eater.name}` }"
@@ -213,9 +213,9 @@ function menuOfEater(eater: EaterDetail): MenuItem[] {
                   <AppChip v-if="eater.hasLogin" label="Signs in" />
                 </span>
               </template>
-              <span data-eater-foods-summary>{{ foodsSummary(eater.foods) }}</span>
+              <span data-eater-foods-summary>{{ summariseFoods(eater.foods) }}</span>
               <template #action>
-                <AppMenu :label="`More for ${eater.name}`" :items="menuOfEater(eater)">
+                <AppMenu :label="`More for ${eater.name}`" :items="buildEaterMenu(eater)">
                   <template #trigger>
                     <AppIconButton icon="lucide:ellipsis" :label="`More for ${eater.name}`" data-eater-menu />
                   </template>
@@ -232,7 +232,7 @@ function menuOfEater(eater: EaterDetail): MenuItem[] {
           submit-label="Add"
           :error="addError"
           :working="adding"
-          :disabled="blocked()"
+          :disabled="isBlocked()"
           :input-attrs="{ 'data-eater-add-name': '' }"
           :submit-attrs="{ 'data-eater-add': '' }"
           :cancel-attrs="{ 'data-eater-add-cancel': '' }"
@@ -240,7 +240,7 @@ function menuOfEater(eater: EaterDetail): MenuItem[] {
           @submit="add"
           @cancel="stopAdd"
         />
-        <AppButton v-else variant="quiet" icon="lucide:plus" label="Add someone" :disabled="blocked()" data-eater-add-open @click="startAdd" />
+        <AppButton v-else variant="quiet" icon="lucide:plus" label="Add someone" :disabled="isBlocked()" data-eater-add-open @click="startAdd" />
 
         <p v-if="props.offline || !online" class="mt-2 text-sm text-ink-muted" data-eaters-offline>{{ needsConnection }}</p>
       </template>

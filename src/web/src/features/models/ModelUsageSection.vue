@@ -5,7 +5,7 @@ import { useOnline } from '@/features/export/useOnline'
 import AccountRow from '@/features/account/AccountRow.vue'
 import AccountRows from '@/features/account/AccountRows.vue'
 import AccountSection from '@/features/account/AccountSection.vue'
-import { loadFailed, needsConnection, usageSentence } from './modelUsageText'
+import { loadFailed, needsConnection, formatUsageSentence } from './modelUsageText'
 import { loadModelUsage } from './modelUsageSource'
 
 const online = useOnline()
@@ -31,7 +31,7 @@ onMounted(async () => {
     </template>
     <AccountRows>
       <AccountRow name="This month">
-        <span v-if="usage" data-model-usage-sentence>{{ usageSentence(usage) }}</span>
+        <span v-if="usage" data-model-usage-sentence>{{ formatUsageSentence(usage) }}</span>
         <span v-else-if="state === 'loading'">Loading…</span>
         <span v-else data-model-usage-sentence>{{ failed ? loadFailed : needsConnection }}</span>
       </AccountRow>

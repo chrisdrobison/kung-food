@@ -13,8 +13,8 @@ const scope = `--kf-ground: #ffffff; --kf-surface: #ffffff; --kf-sidebar: #fffff
 const known = `:root { ${scope} } .kf-night { ${scope} }`
 const worse = known.replaceAll('--kf-muted: #000000', '--kf-muted: #8a988f')
 const badRun = evaluate(worse)
-const flagged = (theme) => badRun.some((r) => r.theme === theme && r.fg === '--kf-muted' && !r.ok)
-const selfTestOk = evaluate(known).every((r) => r.ok) && themeNames.every(flagged)
+const isFlagged = (theme) => badRun.some((r) => r.theme === theme && r.fg === '--kf-muted' && !r.ok)
+const selfTestOk = evaluate(known).every((r) => r.ok) && themeNames.every(isFlagged)
 console.log(`${selfTestOk ? 'ok  ' : 'FAIL'} self-test: a known-bad pair is flagged and a good set passes`)
 if (!selfTestOk) failed = true
 

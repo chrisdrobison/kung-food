@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ApiProblem } from '@/api'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
@@ -11,8 +11,8 @@ import {
   type CookbookSummary,
   DESCRIPTION_MAX_LENGTH,
   NAME_MAX_LENGTH,
-  createCookbookOf,
-  failureMessage,
+  createNamedCookbook,
+  getFailureMessage,
   updateCookbookOf,
 } from './cookbookSource'
 
@@ -38,13 +38,13 @@ watch(open, (now) => {
   problem.value = null
 })
 
-const tidy = (text: string) => text.trim().replace(/\s+/g, ' ')
+const collapseSpaces = (text: string) => text.trim().replace(/\s+/g, ' ')
 
 async function save() {
   if (working.value) return
   nameError.value = descriptionError.value = undefined
   problem.value = null
-  const cleaned = tidy(name.value)
+  const cleaned = collapseSpaces(name.value)
   if (!cleaned) {
     nameError.value = 'Give the cookbook a name.'
     return
@@ -62,12 +62,12 @@ async function save() {
   try {
     const saved = props.cookbook
       ? await updateCookbookOf(props.cookbook.id, cleaned, description.value)
-      : await createCookbookOf(cleaned, description.value)
+      : await createNamedCookbook(cleaned, description.value)
     open.value = false
     emit('saved', saved)
   } catch (error) {
     const type = error instanceof ApiProblem ? (error.type?.split(':').pop() ?? '') : ''
-    const message = failureMessage(failureOf(error))
+    const message = getFailureMessage(toFailure(error))
     if (type === 'cookbook-name-invalid' || type === 'cookbook-name-taken') nameError.value = message
     else if (type === 'cookbook-description-too-long') descriptionError.value = message
     else problem.value = message

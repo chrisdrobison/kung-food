@@ -14,7 +14,7 @@ export interface TextEdit {
   inserted: number
 }
 
-export function editBetween(before: string, after: string): TextEdit | null {
+export function findEdit(before: string, after: string): TextEdit | null {
   if (before === after) return null
   const shortest = Math.min(before.length, after.length)
   let prefix = 0
@@ -24,7 +24,7 @@ export function editBetween(before: string, after: string): TextEdit | null {
   return { start: prefix, removed: before.length - prefix - suffix, inserted: after.length - prefix - suffix }
 }
 
-const byStart = (a: LinkSpan, b: LinkSpan) => a.start - b.start
+const compareByStart = (a: LinkSpan, b: LinkSpan) => a.start - b.start
 
 /** Links after an edit: those before it shift, those after it stay, those it touches are dropped. */
 export function shiftLinks(links: LinkSpan[], edit: TextEdit): LinkSpan[] {
@@ -35,11 +35,11 @@ export function shiftLinks(links: LinkSpan[], edit: TextEdit): LinkSpan[] {
     if (end <= link.start) kept.push({ ...link, start: link.start + delta })
     else if (edit.start >= link.start + link.length) kept.push({ ...link })
   }
-  return kept.sort(byStart)
+  return kept.sort(compareByStart)
 }
 
 export function relink(links: LinkSpan[], before: string, after: string): LinkSpan[] {
-  const edit = editBetween(before, after)
+  const edit = findEdit(before, after)
   return edit ? shiftLinks(links, edit) : links
 }
 

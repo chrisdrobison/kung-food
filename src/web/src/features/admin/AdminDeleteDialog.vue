@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ApiProblem, type AdminHousehold } from '@/api'
-import { failureOf } from '@/features/session/useSessionStore'
+import { toFailure } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import AdminSignInAgain from './AdminSignInAgain.vue'
 import { deleteForever } from './adminHouseholdsSource'
-import { deleteBody, deleteFieldLabel, deleteHouseholdLabel, deleteTitle } from './adminHouseholdsText'
+import { formatDeleteBody, formatDeleteFieldLabel, deleteHouseholdLabel, formatDeleteTitle } from './adminHouseholdsText'
 import { signInAgainType } from './adminRoleText'
 
 const props = defineProps<{ household: AdminHousehold }>()
@@ -35,7 +35,7 @@ async function attempt() {
     await deleteForever(props.household.id, props.household.name)
   } catch (error) {
     if (error instanceof ApiProblem && error.type === signInAgainType) return 'sign-in-again' as const
-    failure.value = failureOf(error).message
+    failure.value = toFailure(error).message
     return 'failed' as const
   }
   open.value = false
@@ -54,9 +54,9 @@ async function confirm() {
 </script>
 
 <template>
-  <AppDialog v-if="step === 'confirm'" v-model:open="open" :title="deleteTitle(household.name)">
-    <p>{{ deleteBody(household) }}</p>
-    <AppField v-model="typed" class="mt-3" :label="deleteFieldLabel(household.name)" name="confirm-name" autocomplete="off" />
+  <AppDialog v-if="step === 'confirm'" v-model:open="open" :title="formatDeleteTitle(household.name)">
+    <p>{{ formatDeleteBody(household) }}</p>
+    <AppField v-model="typed" class="mt-3" :label="formatDeleteFieldLabel(household.name)" name="confirm-name" autocomplete="off" />
     <template #actions>
       <AppButton label="Cancel" variant="secondary" @click="open = false" />
       <AppButton :label="deleteHouseholdLabel" variant="danger" :disabled="!matches" :loading="working" @click="confirm" />

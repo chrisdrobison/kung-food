@@ -3,10 +3,10 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { pendingInvitation, pendingSignUpInvite } from '@/features/invitations/pendingInvitation'
 import ContinueWithGoogle from '@/features/session/ContinueWithGoogle.vue'
-import { googleProblemIn } from '@/features/session/googleSignIn'
-import { passwordResetNoticeIn } from '@/features/session/passwordResetNotice'
-import { passkeysSupported, unsupportedMessage } from '@/features/session/passkeys'
-import { returnTarget } from '@/features/session/sessionGuard'
+import { findGoogleProblem } from '@/features/session/googleSignIn'
+import { findPasswordResetNotice } from '@/features/session/passwordResetNotice'
+import { isPasskeySupported, unsupportedMessage } from '@/features/session/passkeys'
+import { getReturnTarget } from '@/features/session/sessionGuard'
 import { useProvidersStore } from '@/features/session/useProvidersStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -27,10 +27,10 @@ const password = ref('')
 const passwordFailure = ref<string | null>(null)
 useErrorToast(passwordFailure, 'Could not sign you in')
 const passwordWorking = ref(false)
-const supported = passkeysSupported()
+const supported = isPasskeySupported()
 const carried = computed(() => (typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {}))
 const toast = useAppToast()
-const changed = computed(() => passwordResetNoticeIn(route))
+const changed = computed(() => findPasswordResetNotice(route))
 
 onMounted(() => {
   if (route.query.problem === 'invitation-not-usable') {
@@ -38,7 +38,7 @@ onMounted(() => {
     pendingSignUpInvite.forget()
   }
   void providers.load()
-  const refused = googleProblemIn(route)
+  const refused = findGoogleProblem(route)
   if (refused) toast.fail(refused.message, refused.title)
 })
 
@@ -47,7 +47,7 @@ async function submit() {
   failure.value = null
   const result = await session.signIn()
   working.value = false
-  if (!result) return router.replace(returnTarget(route))
+  if (!result) return router.replace(getReturnTarget(route))
   failure.value = result.message
 }
 
@@ -56,7 +56,7 @@ async function submitPassword() {
   passwordFailure.value = null
   const result = await session.signInWithPassword(email.value.trim(), password.value)
   passwordWorking.value = false
-  if (!result) return router.replace(returnTarget(route))
+  if (!result) return router.replace(getReturnTarget(route))
   passwordFailure.value = result.message
 }
 </script>

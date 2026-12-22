@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecipeDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { todayLocal } from '@/features/cookLog/cookLog'
+import { getTodayDate } from '@/features/planning/weekDates'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, entryNamed, menuButton, menuEntries, openMenu } from '@/test/menus'
@@ -140,7 +140,7 @@ describe('the header of a recipe', () => {
   it('shows the facts on one line with when it was last cooked, and the Cooked section leaves that out', async () => {
     const week = new Date()
     week.setDate(week.getDate() - 5)
-    const cooked = todayLocal(week)
+    const cooked = getTodayDate(week)
     const app = await open({
       ...soup,
       prepMinutes: 15,

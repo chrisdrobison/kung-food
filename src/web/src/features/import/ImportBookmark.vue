@@ -7,12 +7,12 @@ import AppField from '@/ui/AppField.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import { useAppToast } from '@/ui/useAppToast'
-import { bookmarkAddress } from './importBookmark'
+import { buildBookmarkAddress } from './importBookmark'
 
 const route = useRoute()
 const root = ref<HTMLElement | null>(null)
 const fine = useMediaQuery('(any-pointer: fine)')
-const address = bookmarkAddress(window.location.origin)
+const address = buildBookmarkAddress(window.location.origin)
 const toast = useAppToast()
 const shown = ref(false)
 

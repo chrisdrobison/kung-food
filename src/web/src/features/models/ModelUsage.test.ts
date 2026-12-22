@@ -4,7 +4,7 @@ import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
-import { moneyWords } from './modelUsageText'
+import { formatMoney } from './modelUsageText'
 
 const usagePath = `/api/households/${householdId}/model-usage`
 
@@ -120,10 +120,10 @@ describe('model usage on the account page', () => {
 
 describe('showing a money amount', () => {
   it('rounds only for display, and never shows a small spend as nothing', () => {
-    expect(moneyWords(0.0001489)).toBe('less than $0.01')
-    expect(moneyWords(0)).toBe('$0.00')
-    expect(moneyWords(0.374)).toBe('$0.37')
-    expect(moneyWords(1)).toBe('$1.00')
-    expect(moneyWords(12.5)).toBe('$12.50')
+    expect(formatMoney(0.0001489)).toBe('less than $0.01')
+    expect(formatMoney(0)).toBe('$0.00')
+    expect(formatMoney(0.374)).toBe('$0.37')
+    expect(formatMoney(1)).toBe('$1.00')
+    expect(formatMoney(12.5)).toBe('$12.50')
   })
 })

@@ -12,7 +12,7 @@ import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import type { CookbookShare, ShareRole } from './cookbookSharingSource'
 import PublicPageSection from './PublicPageSection.vue'
-import { anotherHouseholdHeading, commentLine, editInfo, editLine, householdLine, linkLine, readLine, roleOptions } from './sharingWords'
+import { anotherHouseholdHeading, commentLine, editInfo, editLine, formatHouseholdLine, formatLinkLine, readLine, roleOptions } from './sharingText'
 import { useCookbookShares } from './useCookbookShares'
 
 const props = defineProps<{ cookbookId: string }>()
@@ -46,7 +46,7 @@ const roleChoices: { role: ShareRole; label: string; icon: 'lucide:book-open' | 
   { role: 'Editor', label: 'Let them edit', icon: 'lucide:pencil' },
 ]
 
-const menuOf = (share: CookbookShare): MenuItem[] => [
+const buildShareMenu = (share: CookbookShare): MenuItem[] => [
   ...roleChoices
     .filter((choice) => choice.role !== share.role)
     .map((choice) => ({
@@ -111,11 +111,11 @@ const menuOf = (share: CookbookShare): MenuItem[] => [
             <span class="min-w-0 break-words">
               <template v-if="share.householdName && share.acceptedAt">
                 <span class="block font-semibold" data-cookbook-share-household>{{ share.householdName }}</span>
-                <span class="block text-sm text-ink-muted">{{ householdLine(share.role, share.acceptedAt) }}</span>
+                <span class="block text-sm text-ink-muted">{{ formatHouseholdLine(share.role, share.acceptedAt) }}</span>
               </template>
-              <span v-else-if="share.expiresAt" class="block text-sm">{{ linkLine(share.role, share.expiresAt) }}</span>
+              <span v-else-if="share.expiresAt" class="block text-sm">{{ formatLinkLine(share.role, share.expiresAt) }}</span>
             </span>
-            <AppMenu v-if="share.householdName" :label="`More for ${share.householdName}`" :items="menuOf(share)" />
+            <AppMenu v-if="share.householdName" :label="`More for ${share.householdName}`" :items="buildShareMenu(share)" />
             <AppButton
               v-else
               variant="quiet"

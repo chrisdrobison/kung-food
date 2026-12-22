@@ -5,12 +5,12 @@ import CookbookActivityButton from '@/features/cookbookActivity/CookbookActivity
 import CookbookOrderList from '@/features/cookbook/CookbookOrderList.vue'
 import CookbookSections from '@/features/cookbook/CookbookSections.vue'
 import MoveToSectionDialog from '@/features/cookbook/MoveToSectionDialog.vue'
-import { failureMessage } from '@/features/cookbook/cookbookSource'
+import { getFailureMessage } from '@/features/cookbook/cookbookSource'
 import { useCookbookRecipes } from '@/features/cookbook/useCookbookRecipes'
-import { todayLocal } from '@/features/cookLog/cookLog'
+import { getTodayDate } from '@/features/planning/weekDates'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIcon from '@/ui/AppIcon.vue'
@@ -19,13 +19,13 @@ import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import type { RecipeListItem } from '@/api'
 import { type SharedCookbookContents, leaveShared, loadSharedCookbook, saveSharedOrder, takeOutOfShared } from './cookbookSharingSource'
-import { removeRecipeQuestion, removeRecipeWarning } from './sharingWords'
+import { formatRemoveRecipeQuestion, formatRemoveRecipeWarning } from './sharingText'
 
 const props = defineProps<{ cookbook: SharedCookbookContents }>()
 
 const router = useRouter()
 const household = useHouseholdStore()
-const today = todayLocal()
+const today = getTodayDate()
 
 const editor = computed(() => props.cookbook.role === 'Editor')
 const {
@@ -84,7 +84,7 @@ const menu = computed<MenuItem[]>(() => {
   return items
 })
 
-const recipeMenu = (recipe: RecipeListItem): MenuItem[] => [
+const buildRecipeMenu = (recipe: RecipeListItem): MenuItem[] => [
   ...(layout.value.sections.length > 0
     ? [{ label: 'Move to section', icon: 'lucide:arrow-right-left' as const, data: { 'data-recipe-move': '' }, onSelect: () => (moving.value = recipe) }]
     : []),
@@ -124,7 +124,7 @@ async function remove() {
     removing.value = false
     await router.replace('/cookbooks')
   } catch (error) {
-    problem.value = failureMessage(failureOf(error))
+    problem.value = getFailureMessage(toFailure(error))
   } finally {
     working.value = false
   }
@@ -176,7 +176,7 @@ async function remove() {
               :to="`/cookbooks/shared/${cookbook.id}/recipes/${recipe.id}`"
             >
               <template v-if="editor" #menu>
-                <AppMenu :label="`More for ${recipe.title}`" :items="recipeMenu(recipe)">
+                <AppMenu :label="`More for ${recipe.title}`" :items="buildRecipeMenu(recipe)">
                   <template #trigger><AppIconButton icon="lucide:ellipsis" :label="`More for ${recipe.title}`" data-recipe-menu /></template>
                 </AppMenu>
               </template>
@@ -197,11 +197,11 @@ async function remove() {
 
     <AppDialog
       :open="taking !== null"
-      :title="taking ? removeRecipeQuestion(taking.title) : ''"
+      :title="taking ? formatRemoveRecipeQuestion(taking.title) : ''"
       :focus-after-close="() => (afterTaking ? root?.querySelector<HTMLElement>(afterTaking) : null)"
       @update:open="!$event && (taking = null)"
     >
-      <p data-take-out-warning>{{ removeRecipeWarning(cookbook.householdName) }}</p>
+      <p data-take-out-warning>{{ formatRemoveRecipeWarning(cookbook.householdName) }}</p>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="takingOut" @click="taking = null" />
         <AppButton variant="danger" label="Remove" :loading="takingOut" data-take-out-confirm @click="takeOut" />

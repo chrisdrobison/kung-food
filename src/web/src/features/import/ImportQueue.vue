@@ -9,7 +9,7 @@ const { entries, failure, refresh } = useImportQueue()
 defineExpose({ refresh })
 
 /** Focuses the page heading, since the discarded row took its menu button. */
-async function discarded() {
+async function focusHeadingAfterDiscard() {
   await refresh()
   await nextTick()
   document.querySelector<HTMLElement>('[data-page-heading]')?.focus()
@@ -24,10 +24,10 @@ async function discarded() {
     </AppAlert>
     <ul v-if="entries.length > 0" class="mt-2 divide-y divide-line">
       <li v-for="entry in entries" :key="entry.item.id">
-        <ImportQueueRow :item="entry.item" @discarded="discarded" />
+        <ImportQueueRow :item="entry.item" @discarded="focusHeadingAfterDiscard" />
         <ul v-if="entry.children.length > 0" class="mb-1 ml-4 divide-y divide-line border-l border-line pl-3" data-import-children>
           <li v-for="child in entry.children" :key="child.id">
-            <ImportQueueRow nested :item="child" @discarded="discarded" />
+            <ImportQueueRow nested :item="child" @discarded="focusHeadingAfterDiscard" />
           </li>
         </ul>
       </li>

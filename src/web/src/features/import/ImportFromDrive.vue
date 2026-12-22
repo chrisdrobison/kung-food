@@ -12,7 +12,7 @@ const { working, message, lines, heading, stopped, choose } = useDriveImport({
   afterStart: () => emit('afterStart'),
 })
 
-const status = (line: (typeof lines.value)[number]) =>
+const describeLineStatus = (line: (typeof lines.value)[number]) =>
   line.state === 'waiting' ? 'Waiting' : line.state === 'sending' ? 'Sending' : line.state === 'started' ? 'Started' : (line.sentence ?? '')
 </script>
 
@@ -25,7 +25,7 @@ const status = (line: (typeof lines.value)[number]) =>
       <p v-if="heading" class="font-semibold" role="status" data-drive-heading>{{ heading }}</p>
       <ul class="mt-1 divide-y divide-line">
         <li v-for="line in lines" :key="line.id" class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-3" data-drive-file>
-          <span class="min-w-0 break-words font-medium sm:flex-1">{{ line.name }}</span>{{ ' ' }}<span class="text-sm" :class="line.state === 'refused' ? 'text-tone-bad-ink' : 'text-ink-muted'" data-drive-state>{{ status(line) }}</span>
+          <span class="min-w-0 break-words font-medium sm:flex-1">{{ line.name }}</span>{{ ' ' }}<span class="text-sm" :class="line.state === 'refused' ? 'text-tone-bad-ink' : 'text-ink-muted'" data-drive-state>{{ describeLineStatus(line) }}</span>
         </li>
       </ul>
       <p v-if="stopped" class="mt-1" data-drive-stopped>{{ chooseAgain }}</p>

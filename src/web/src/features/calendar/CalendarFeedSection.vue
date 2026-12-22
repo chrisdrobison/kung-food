@@ -2,14 +2,14 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ApiProblem, type CalendarFeedAddress, type CalendarFeedStatus } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { feedAddress, needsConnection, subscribeAddress } from './calendarFeedAddress'
+import { buildFeedAddress, needsConnection, buildSubscribeAddress } from './calendarFeedAddress'
 import { loadFeedStatus, replaceFeedAddress, turnFeedOff, turnFeedOn } from './calendarFeedSource'
 
 const online = useOnline()
@@ -27,7 +27,7 @@ const offOpen = ref(false)
 const state = computed(() =>
   status.value ? (status.value.on ? 'on' : 'off') : loadFailure.value ? 'failed' : online.value ? 'loading' : 'offline',
 )
-const subscribe = computed(() => (revealed.value ? subscribeAddress(revealed.value) : undefined))
+const subscribe = computed(() => (revealed.value ? buildSubscribeAddress(revealed.value) : undefined))
 
 const focus = async (selector: string) => {
   await nextTick()
@@ -39,17 +39,17 @@ async function load() {
   try {
     status.value = await loadFeedStatus()
   } catch (error) {
-    loadFailure.value = failureOf(error).message
+    loadFailure.value = toFailure(error).message
   }
 }
 
-function reveal(address: CalendarFeedAddress) {
-  revealed.value = feedAddress(address.path, window.location.origin)
+function showRevealedAddress(address: CalendarFeedAddress) {
+  revealed.value = buildFeedAddress(address.path, window.location.origin)
   status.value = { on: true, turnedOnAt: address.turnedOnAt }
 }
 
-async function refused(error: unknown) {
-  problem.value = failureOf(error).message
+async function handleRefusal(error: unknown) {
+  problem.value = toFailure(error).message
   if (error instanceof ApiProblem && error.status === 409) await load()
 }
 
@@ -60,7 +60,7 @@ async function run(action: () => Promise<void>) {
   try {
     await action()
   } catch (error) {
-    await refused(error)
+    await handleRefusal(error)
   } finally {
     working.value = false
   }
@@ -68,7 +68,7 @@ async function run(action: () => Promise<void>) {
 
 const turnOn = () =>
   run(async () => {
-    reveal(await turnFeedOn())
+    showRevealedAddress(await turnFeedOn())
     announcement.value = 'The calendar feed is on. Its address is shown below.'
     await focus('[data-calendar-address]')
   })
@@ -76,7 +76,7 @@ const turnOn = () =>
 const replace = () =>
   run(async () => {
     try {
-      reveal(await replaceFeedAddress())
+      showRevealedAddress(await replaceFeedAddress())
       announcement.value = 'There is a new address. The old one no longer works.'
     } finally {
       replaceOpen.value = false

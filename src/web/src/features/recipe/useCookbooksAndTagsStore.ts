@@ -3,12 +3,12 @@ import { ref, shallowRef, watch } from 'vue'
 import { onHouseholdChanged } from '@/features/household/householdChange'
 import { loadCookbooks, type CookbookSummary } from '@/features/cookbook/cookbookSource'
 import { useSessionStore } from '@/features/session/useSessionStore'
-import { failureOf, loadRecipeTags } from './recipeSource'
+import { toFailure, loadRecipeTags } from './recipeSource'
 import { onRecipesChanged } from './recipesChange'
 import type { TagCount } from './tags'
 
 /** The household's cookbooks and tags with their counts, shared by the side bar and the recipe list. Only the newest answer is kept. */
-export const useRecipeGroups = defineStore('recipeGroups', () => {
+export const useCookbooksAndTagsStore = defineStore('recipeGroups', () => {
   const session = useSessionStore()
   const cookbooks = shallowRef<CookbookSummary[]>([])
   const tags = shallowRef<TagCount[]>([])
@@ -36,7 +36,7 @@ export const useRecipeGroups = defineStore('recipeGroups', () => {
     const [books, counted] = await Promise.all([
       loadCookbooks().then(
         (list) => ({ list, offline: false }),
-        (error: unknown) => ({ list: [] as CookbookSummary[], offline: failureOf(error).kind === 'unreachable' }),
+        (error: unknown) => ({ list: [] as CookbookSummary[], offline: toFailure(error).kind === 'unreachable' }),
       ),
       loadRecipeTags(),
     ])
@@ -49,13 +49,13 @@ export const useRecipeGroups = defineStore('recipeGroups', () => {
   }
 
   /** Starts or stops reading: on while the shell's chrome is shown to a signed-in account. */
-  function want(on: boolean) {
+  function setReading(on: boolean) {
     if (on === wanted) return
     wanted = on
     if (on) {
-      const again = () => void refresh()
-      window.addEventListener('online', again)
-      stops = [() => window.removeEventListener('online', again), onRecipesChanged(again)]
+      const refreshAgain = () => void refresh()
+      window.addEventListener('online', refreshAgain)
+      stops = [() => window.removeEventListener('online', refreshAgain), onRecipesChanged(refreshAgain)]
       void refresh()
     } else {
       stops.forEach((stop) => stop())
@@ -76,5 +76,5 @@ export const useRecipeGroups = defineStore('recipeGroups', () => {
     void refresh()
   })
 
-  return { cookbooks, tags, cookbooksOffline, loaded, refresh, want }
+  return { cookbooks, tags, cookbooksOffline, loaded, refresh, setReading }
 })

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiProblem, type AccessTokenDetail, type CreatedAccessToken } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AccountRow from '@/features/account/AccountRow.vue'
 import AccountRows from '@/features/account/AccountRows.vue'
 import AccountSection from '@/features/account/AccountSection.vue'
@@ -16,7 +16,7 @@ import AppSelect from '@/ui/AppSelect.vue'
 import AppCheckboxGroup, { type CheckboxOption } from '@/ui/AppCheckboxGroup.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { loadTokens, makeToken, revokeToken } from './connectClaudeSource'
-import { claudeCodeCommand, defaultLifetime, expiryWords, isExpired, lastUsedWords, lifetimeLabel, lifetimes as lifetimeOptions, needsConnection, permissionLabel, permissionWords, readPermission, serverAddress, tokenPermissions } from './connectClaudeText'
+import { buildClaudeCodeCommand, defaultLifetime, formatExpiry, isExpired, formatLastUsed, lifetimeLabel, lifetimes as lifetimeOptions, needsConnection, permissionLabel, describePermissions, readPermission, buildServerAddress, tokenPermissions } from './connectClaudeText'
 
 const limit = 10
 const online = useOnline()
@@ -47,8 +47,8 @@ const revoking = ref<AccessTokenDetail | null>(null)
 let focusToken = false
 let focusMake = false
 
-const address = serverAddress(window.location.origin)
-const command = computed(() => (revealed.value ? claudeCodeCommand(address, revealed.value.secret) : ''))
+const address = buildServerAddress(window.location.origin)
+const command = computed(() => (revealed.value ? buildClaudeCodeCommand(address, revealed.value.secret) : ''))
 const full = computed(() => (tokens.value?.length ?? 0) >= limit)
 const state = computed(() => (tokens.value ? 'ready' : loadFailure.value ? 'failed' : online.value ? 'loading' : 'offline'))
 const revokeOpen = computed({
@@ -63,7 +63,7 @@ async function load() {
   try {
     tokens.value = await loadTokens()
   } catch (error) {
-    loadFailure.value = failureOf(error).message
+    loadFailure.value = toFailure(error).message
   }
 }
 
@@ -74,7 +74,7 @@ async function run(action: () => Promise<void>) {
   try {
     await action()
   } catch (error) {
-    problem.value = failureOf(error).message
+    problem.value = toFailure(error).message
     if (error instanceof ApiProblem && (error.status === 409 || error.status === 404)) await load()
   } finally {
     working.value = false
@@ -104,7 +104,7 @@ async function make() {
     await load()
     announcement.value = 'The token is made. It is shown on the page, once.'
   } catch (error) {
-    const { message } = failureOf(error)
+    const { message } = toFailure(error)
     if (making.value) makeProblem.value = message
     else problem.value = message
     if (error instanceof ApiProblem && (error.status === 409 || error.status === 404)) await load()
@@ -128,13 +128,13 @@ const revoke = () =>
     }
   })
 
-const afterMaking = () => {
+const focusAfterMaking = () => {
   if (!focusToken) return null
   focusToken = false
   return root.value?.querySelector<HTMLElement>('[data-mcp-token]')
 }
 
-const afterRevoking = () => {
+const focusAfterRevoking = () => {
   if (!focusMake) return null
   focusMake = false
   return root.value?.querySelector<HTMLElement>('[data-mcp-make-open]')
@@ -212,15 +212,15 @@ onMounted(() => online.value && void load())
         <AccountRows data-mcp-list>
           <AccountRow v-for="token in tokens" :key="token.id" stack data-mcp-token-row :data-token-id="token.id">
             <template #name><span data-mcp-token-name>{{ token.name }}</span></template>
-            <span class="block" data-mcp-token-permission>{{ permissionWords(token.permissions) }}</span>
+            <span class="block" data-mcp-token-permission>{{ describePermissions(token.permissions) }}</span>
             <span class="block text-sm">
-              <span data-mcp-token-used>{{ lastUsedWords(token.lastUsedAt) }}</span>
+              <span data-mcp-token-used>{{ formatLastUsed(token.lastUsedAt) }}</span>
               ·
               <span
                 :class="isExpired(token.expiresAt) ? 'font-medium text-error' : ''"
                 :data-expired="isExpired(token.expiresAt) ? '' : undefined"
                 data-mcp-token-expiry
-                >{{ expiryWords(token.expiresAt) }}</span
+                >{{ formatExpiry(token.expiresAt) }}</span
               >
             </span>
             <template #action>
@@ -251,7 +251,7 @@ onMounted(() => online.value && void load())
       </template>
     </div>
 
-    <AppDialog v-model:open="making" title="Make a token" :focus-after-close="afterMaking">
+    <AppDialog v-model:open="making" title="Make a token" :focus-after-close="focusAfterMaking">
       <form id="mcp-make-form" class="space-y-4" novalidate data-mcp-make @submit.prevent="make">
         <AppField v-model="name" label="Name" autocomplete="off" :error="nameError" :input-attrs="{ 'data-mcp-name': '', maxlength: '60' }" />
         <AppCheckboxGroup v-model="chosen" :label="permissionLabel" :options="permissionOptions" data-mcp-permission />
@@ -263,7 +263,7 @@ onMounted(() => online.value && void load())
       </template>
     </AppDialog>
 
-    <AppDialog v-model:open="revokeOpen" title="Revoke this token?" :focus-after-close="afterRevoking">
+    <AppDialog v-model:open="revokeOpen" title="Revoke this token?" :focus-after-close="focusAfterRevoking">
       <div class="space-y-3" data-mcp-revoke-confirm>
         <p>
           <strong>{{ revoking?.name }}</strong> stops working at once.

@@ -5,14 +5,14 @@ import type { HouseholdMember } from '@/api'
 import AccountRow from '@/features/account/AccountRow.vue'
 import AccountRows from '@/features/account/AccountRows.vue'
 import { useOnline } from '@/features/export/useOnline'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import HouseholdInvitations from '@/features/invitations/HouseholdInvitations.vue'
 import { makeCurrentHouseholdOwner, stepDownInCurrentHousehold } from './householdSource'
-import type { HouseholdView } from './useHousehold'
+import type { HouseholdView } from './useAccountHousehold'
 
 const props = defineProps<{ view: HouseholdView; offline?: boolean }>()
 
@@ -40,7 +40,7 @@ async function change(work: () => Promise<Parameters<HouseholdView['put']>[0]>, 
     props.view.put(await work())
     announcement.value = done
   } catch (error) {
-    problem.value = failureOf(error).message
+    problem.value = toFailure(error).message
     if (error instanceof ApiProblem && [403, 404, 409].includes(error.status)) await props.view.load()
   } finally {
     working.value = false

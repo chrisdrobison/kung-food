@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { ApiProblem } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AccountNameForm from '@/features/account/AccountNameForm.vue'
 import AccountRow from '@/features/account/AccountRow.vue'
 import AccountRows from '@/features/account/AccountRows.vue'
@@ -14,9 +14,9 @@ import AppSelect from '@/ui/AppSelect.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import HouseholdMembers from './HouseholdMembers.vue'
 import { suspendedSentence } from './householdSuspended'
-import { householdNameRefusal, needsConnectionToChange } from './householdNames'
+import { getHouseholdNameRefusal, needsConnectionToChange } from './householdNames'
 import { renameCurrentHousehold } from './householdSource'
-import type { HouseholdView } from './useHousehold'
+import type { HouseholdView } from './useAccountHousehold'
 
 const props = defineProps<{ view: HouseholdView; offline?: boolean }>()
 
@@ -75,7 +75,7 @@ function stop() {
 async function save() {
   if (working.value || blocked.value) return
   const clean = name.value.trim()
-  nameError.value = householdNameRefusal(clean) ?? undefined
+  nameError.value = getHouseholdNameRefusal(clean) ?? undefined
   if (nameError.value) return focus('[data-household-name-input]')
   if (clean === props.view.household?.name) return stop()
   working.value = true
@@ -85,7 +85,7 @@ async function save() {
     announcement.value = `The household is now ${clean}.`
     stop()
   } catch (error) {
-    const failure = failureOf(error)
+    const failure = toFailure(error)
     if (error instanceof ApiProblem && error.status === 400) {
       nameError.value = failure.message
       await focus('[data-household-name-input]')

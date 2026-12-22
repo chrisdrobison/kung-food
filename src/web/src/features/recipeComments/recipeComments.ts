@@ -22,13 +22,13 @@ export const isTooLong = (typed: string) => cleanComment(typed).length > maxLeng
 export const isBlank = (typed: string) => cleanComment(typed).length === 0
 
 /** The day in words, with the year when it is not this year. */
-export function commentDay(at: string, now: Date = new Date()) {
+export function formatCommentDay(at: string, now: Date = new Date()) {
   const when = new Date(at)
   return when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(when.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' as const }) })
 }
 
 /** The line above a comment: who, from which household, and when. */
-export const byline = (writerName: string | null | undefined, householdName: string | null | undefined, at: string, now: Date = new Date()) => ({
+export const buildByline = (writerName: string | null | undefined, householdName: string | null | undefined, at: string, now: Date = new Date()) => ({
   name: writerName ?? formerMember,
-  rest: [householdName, commentDay(at, now)].filter(Boolean).join(' · '),
+  rest: [householdName, formatCommentDay(at, now)].filter(Boolean).join(' · '),
 })

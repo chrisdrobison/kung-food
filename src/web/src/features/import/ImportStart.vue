@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiProblem, type DrivePickerSettings } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
@@ -16,10 +16,10 @@ import ImportBookmark from './ImportBookmark.vue'
 import ImportFromDrive from './ImportFromDrive.vue'
 import ImportFilePreview from './ImportFilePreview.vue'
 import ImportQueue from './ImportQueue.vue'
-import { sharedImportOf } from './sharedImport'
-import { fileRefusal, loadDriveSettings, startFileImportOf, startImportOf, startTextImportOf, textMaxLength } from './importSource'
+import { parseSharedImport } from './sharedImport'
+import { getFileRefusal, loadDriveSettings, startFileImportOf, startImportOf, startTextImportOf, textMaxLength } from './importSource'
 
-const one = (value: unknown) => (typeof value === 'string' ? value : undefined)
+const readSingleQueryValue = (value: unknown) => (typeof value === 'string' ? value : undefined)
 const router = useRouter()
 const route = useRoute()
 const form = ref<HTMLElement | null>(null)
@@ -37,7 +37,7 @@ const alert = ref<string>()
 useErrorToast(alert, 'The import was not started')
 const working = ref(false)
 
-const shared = sharedImportOf({ title: one(route.query.title), text: one(route.query.text), url: one(route.query.url) })
+const shared = parseSharedImport({ title: readSingleQueryValue(route.query.title), text: readSingleQueryValue(route.query.text), url: readSingleQueryValue(route.query.url) })
 if (shared) {
   source.value = shared.source
   if (shared.source === 'url') url.value = shared.url
@@ -71,11 +71,11 @@ onMounted(async () => {
   if (!drive.value && source.value === 'drive') source.value = 'url'
 })
 
-const driveStarted = (importId: string) => router.push({ name: 'import', params: { importId } })
+const openStartedDriveImport = (importId: string) => router.push({ name: 'import', params: { importId } })
 
-function refusal() {
+function getRefusal() {
   if (source.value === 'url') return url.value.trim() === '' ? 'Paste the address of a recipe page.' : undefined
-  if (source.value === 'file') return fileRefusal(file.value)
+  if (source.value === 'file') return getFileRefusal(file.value)
   if (text.value.trim() === '') return 'Paste the text of a recipe.'
   return text.value.length > textMaxLength ? 'This text is longer than 100,000 characters. Paste a shorter one.' : undefined
 }
@@ -83,7 +83,7 @@ function refusal() {
 async function submit() {
   error.value = undefined
   alert.value = undefined
-  error.value = refusal()
+  error.value = getRefusal()
   if (error.value) return focusFirstError(form.value)
 
   working.value = true
@@ -106,7 +106,7 @@ async function submit() {
     ) {
       error.value = failure.detail ?? 'This is not a file that can be imported.'
     } else {
-      const reason = failureOf(failure)
+      const reason = toFailure(failure)
       alert.value =
         reason.kind === 'unreachable' ? 'Importing needs a connection. Try again when you are back online.' : reason.message
     }
@@ -131,7 +131,7 @@ async function submit() {
     </div>
     <form ref="form" class="mt-4 max-w-3xl space-y-4" novalidate @submit.prevent="submit">
       <AppSegmentedControl v-model="source" class="max-w-sm" label="What to import from" :options="sources" />
-      <ImportFromDrive v-if="source === 'drive' && drive" :settings="drive" @started="driveStarted" @after-start="queue?.refresh()" />
+      <ImportFromDrive v-if="source === 'drive' && drive" :settings="drive" @started="openStartedDriveImport" @after-start="queue?.refresh()" />
       <div v-else-if="source === 'url' || source === 'file'" class="flex flex-col items-start gap-3 sm:flex-row">
         <AppField
           v-if="source === 'url'"

@@ -1,9 +1,9 @@
 import { computed, type Ref } from 'vue'
-import { ratioToString, servingsFactor, type Ratio } from '@/kitchen'
-import { panInSteps, panText } from './panReader'
-import { parseScale, type IngredientGroup, type RecipeYield, type StepGroup } from './recipeView'
-import { anchorLines } from './scaleFromIngredient'
-import { servingsAt, servingsBase } from './servings'
+import { ratioToString, calculateServingsFactor, type Rational } from '@/kitchen'
+import { findPanInSteps, formatPanInput } from './panReader'
+import { parseScale, type IngredientGroup, type RecipeYield, type StepGroup } from './recipeModel'
+import { listAnchorLines } from './scaleFromIngredient'
+import { computeServings, getServingsBase } from './servings'
 
 export interface Scalable {
   recipeYield?: RecipeYield
@@ -14,16 +14,16 @@ export interface Scalable {
 /** The ways a recipe can be scaled: by its servings, from a line with an amount, and to a pan its steps name. */
 export function useScaling(props: Scalable, scale: Ref<string>) {
   const factor = computed(() => parseScale(scale.value))
-  const base = computed(() => servingsBase(props.recipeYield))
-  const servings = computed(() => (base.value ? servingsAt(base.value, factor.value) : null))
-  const lines = computed(() => anchorLines(props.groups ?? []))
+  const base = computed(() => getServingsBase(props.recipeYield))
+  const servings = computed(() => (base.value ? computeServings(base.value, factor.value) : null))
+  const lines = computed(() => listAnchorLines(props.groups ?? []))
   const recipePan = computed(() => {
-    const pan = panInSteps((props.stepGroups ?? []).flatMap((group) => group.steps.map((step) => step.text)))
-    return pan ? panText(pan) : null
+    const pan = findPanInSteps((props.stepGroups ?? []).flatMap((group) => group.steps.map((step) => step.text)))
+    return pan ? formatPanInput(pan) : null
   })
 
-  const setFactor = (wanted: Ratio) => (scale.value = ratioToString(wanted))
-  const setServings = (wanted: Ratio) => setFactor(servingsFactor(base.value!, wanted))
+  const setFactor = (wanted: Rational) => (scale.value = ratioToString(wanted))
+  const setServings = (wanted: Rational) => setFactor(calculateServingsFactor(base.value!, wanted))
 
   return { factor, servings, lines, recipePan, setFactor, setServings }
 }

@@ -1,6 +1,6 @@
-import { type DisplayAmount, type DisplayTerm, measure, pinch } from './displayTypes'
+import { type DisplayAmount, type DisplayTerm, buildDisplayAmount, buildPinchAmount } from './displayTypes'
 import {
-  type Ratio,
+  type Rational,
   ZERO,
   add,
   compare,
@@ -8,7 +8,7 @@ import {
   equals,
   floor,
   multiply,
-  ratio,
+  createRational,
   ratioToString,
   sign,
   subtract,
@@ -16,53 +16,53 @@ import {
 import { Cup, Tablespoon, Teaspoon, type Unit } from './units'
 
 interface Candidate {
-  readonly amount: Ratio
+  readonly amount: Rational
   readonly unit: Unit
 }
 
-const r = (n: bigint, d: bigint = 1n) => ratio(n, d)
+const createCandidateRatio = (n: bigint, d: bigint = 1n) => createRational(n, d)
 
-const eighth = r(1n, 8n)
-const tablespoonTeaspoons = r(3n)
-const cupTeaspoons = r(48n)
+const eighth = createCandidateRatio(1n, 8n)
+const tablespoonTeaspoons = createCandidateRatio(3n)
+const cupTeaspoons = createCandidateRatio(48n)
 
-const teaspoonMeasures = [r(1n, 8n), r(1n, 4n), r(1n, 2n), r(3n, 4n), r(1n), r(3n, 2n), r(2n), r(5n, 2n)]
-const tablespoonMeasures = [r(1n), r(3n, 2n), r(2n), r(3n)]
-const compoundTablespoons = [r(1n, 2n), r(1n), r(3n, 2n), r(2n), r(3n)]
-const compoundTeaspoons = [r(1n, 8n), r(1n, 4n), r(1n, 2n), r(3n, 4n), r(1n), r(3n, 2n), r(2n)]
+const teaspoonMeasures = [createCandidateRatio(1n, 8n), createCandidateRatio(1n, 4n), createCandidateRatio(1n, 2n), createCandidateRatio(3n, 4n), createCandidateRatio(1n), createCandidateRatio(3n, 2n), createCandidateRatio(2n), createCandidateRatio(5n, 2n)]
+const tablespoonMeasures = [createCandidateRatio(1n), createCandidateRatio(3n, 2n), createCandidateRatio(2n), createCandidateRatio(3n)]
+const compoundTablespoons = [createCandidateRatio(1n, 2n), createCandidateRatio(1n), createCandidateRatio(3n, 2n), createCandidateRatio(2n), createCandidateRatio(3n)]
+const compoundTeaspoons = [createCandidateRatio(1n, 8n), createCandidateRatio(1n, 4n), createCandidateRatio(1n, 2n), createCandidateRatio(3n, 4n), createCandidateRatio(1n), createCandidateRatio(3n, 2n), createCandidateRatio(2n)]
 const cupDenominators = [3n, 4n]
 
-const teaspoonsOf = (terms: readonly Candidate[]) =>
+const sumTeaspoons = (terms: readonly Candidate[]) =>
   terms.reduce((total, t) => add(total, multiply(t.amount, divide(t.unit.toBase, Teaspoon.toBase))), ZERO)
 
-const distance = (terms: readonly Candidate[], teaspoons: Ratio) => {
-  const difference = subtract(teaspoonsOf(terms), teaspoons)
+const measureDistance = (terms: readonly Candidate[], teaspoons: Rational) => {
+  const difference = subtract(sumTeaspoons(terms), teaspoons)
   return sign(difference) < 0 ? subtract(ZERO, difference) : difference
 }
 
-const denominatorCost = (d: bigint) => (d === 1n ? 0 : d === 2n ? 1 : d === 4n ? 2 : d === 3n ? 3 : d === 8n ? 4 : 5)
+const rankDenominator = (d: bigint) => (d === 1n ? 0 : d === 2n ? 1 : d === 4n ? 2 : d === 3n ? 3 : d === 8n ? 4 : 5)
 
-const cost = (terms: readonly Candidate[]) => terms.reduce((total, t) => total + denominatorCost(t.amount.d), 0)
+const calculateCost = (terms: readonly Candidate[]) => terms.reduce((total, t) => total + rankDenominator(t.amount.d), 0)
 
-const leadSize = (terms: readonly Candidate[]) => multiply(terms[0]!.amount, terms[0]!.unit.toBase)
+const computeLeadSize = (terms: readonly Candidate[]) => multiply(terms[0]!.amount, terms[0]!.unit.toBase)
 
-function compareCandidates(teaspoons: Ratio) {
+function compareCandidates(teaspoons: Rational) {
   return (a: Candidate[], b: Candidate[]) =>
-    compare(distance(a, teaspoons), distance(b, teaspoons)) ||
+    compare(measureDistance(a, teaspoons), measureDistance(b, teaspoons)) ||
     a.length - b.length ||
-    cost(a) - cost(b) ||
-    compare(leadSize(b), leadSize(a))
+    calculateCost(a) - calculateCost(b) ||
+    compare(computeLeadSize(b), computeLeadSize(a))
 }
 
 /** The quarter and third cups, from a quarter cup up, either side of the teaspoons. */
-function cupsNear(teaspoons: Ratio): Ratio[] {
+function listCupsNear(teaspoons: Rational): Rational[] {
   const seen = new Set<string>()
-  const cups: Ratio[] = []
+  const cups: Rational[] = []
   for (const denominator of cupDenominators) {
-    const steps = multiply(divide(teaspoons, cupTeaspoons), r(denominator))
+    const steps = multiply(divide(teaspoons, cupTeaspoons), createCandidateRatio(denominator))
     const low = floor(steps)
     for (const step of [low, low + 1n]) {
-      const amount = r(step, denominator)
+      const amount = createCandidateRatio(step, denominator)
       if (step >= 1n && !seen.has(ratioToString(amount))) {
         seen.add(ratioToString(amount))
         cups.push(amount)
@@ -72,25 +72,25 @@ function cupsNear(teaspoons: Ratio): Ratio[] {
   return cups
 }
 
-function singles(teaspoons: Ratio): Candidate[][] {
+function listSingleTerms(teaspoons: Rational): Candidate[][] {
   return [
     ...teaspoonMeasures.map((amount) => [{ amount, unit: Teaspoon }]),
     ...tablespoonMeasures.map((amount) => [{ amount, unit: Tablespoon }]),
-    ...cupsNear(teaspoons).map((amount) => [{ amount, unit: Cup }]),
+    ...listCupsNear(teaspoons).map((amount) => [{ amount, unit: Cup }]),
   ]
 }
 
-function compounds(teaspoons: Ratio): Candidate[][] {
+function listCompoundTerms(teaspoons: Rational): Candidate[][] {
   const result: Candidate[][] = []
   for (const second of compoundTablespoons) {
-    for (const lead of cupsNear(subtract(teaspoons, multiply(second, tablespoonTeaspoons)))) {
+    for (const lead of listCupsNear(subtract(teaspoons, multiply(second, tablespoonTeaspoons)))) {
       result.push([
         { amount: lead, unit: Cup },
         { amount: second, unit: Tablespoon },
       ])
     }
   }
-  for (const lead of [r(1n), r(2n), r(3n)]) {
+  for (const lead of [createCandidateRatio(1n), createCandidateRatio(2n), createCandidateRatio(3n)]) {
     for (const second of compoundTeaspoons) {
       result.push([
         { amount: lead, unit: Tablespoon },
@@ -101,43 +101,40 @@ function compounds(teaspoons: Ratio): Candidate[][] {
   return result
 }
 
-function nearest(candidates: Candidate[][], teaspoons: Ratio, tolerance: Ratio | null): Candidate[] | undefined {
+function findNearest(candidates: Candidate[][], teaspoons: Rational, tolerance: Rational | null): Candidate[] | undefined {
   const allowed = tolerance
-    ? candidates.filter((c) => compare(distance(c, teaspoons), multiply(tolerance, teaspoons)) <= 0)
+    ? candidates.filter((c) => compare(measureDistance(c, teaspoons), multiply(tolerance, teaspoons)) <= 0)
     : candidates
   return [...allowed].sort(compareCandidates(teaspoons))[0]
 }
 
-function asAmount(terms: Candidate[], teaspoons: Ratio): DisplayAmount {
+function roundToDisplayAmount(terms: Candidate[], teaspoons: Rational): DisplayAmount {
   const displayTerms: DisplayTerm[] = terms.map((t) => ({ amount: t.amount, unit: t.unit }))
-  return measure(equals(teaspoonsOf(terms), teaspoons), ...displayTerms)
+  return buildDisplayAmount(equals(sumTeaspoons(terms), teaspoons), ...displayTerms)
 }
 
-function usVolumeAmount(teaspoons: Ratio, tolerance: Ratio, teaspoonsOnly = false): DisplayAmount {
+export function displayUsVolume(teaspoons: Rational, tolerance: Rational, teaspoonsOnly = false): DisplayAmount {
   if (sign(teaspoons) === 0) {
-    return measure(true, { amount: ZERO, unit: Teaspoon })
+    return buildDisplayAmount(true, { amount: ZERO, unit: Teaspoon })
   }
-  const owned = singles(teaspoons).filter((c) => !teaspoonsOnly || c[0]!.unit === Teaspoon)
-  const single = nearest(owned, teaspoons, tolerance)
+  const owned = listSingleTerms(teaspoons).filter((c) => !teaspoonsOnly || c[0]!.unit === Teaspoon)
+  const single = findNearest(owned, teaspoons, tolerance)
   if (single) {
-    return asAmount(single, teaspoons)
+    return roundToDisplayAmount(single, teaspoons)
   }
   if (compare(teaspoons, eighth) < 0) {
-    return pinch()
+    return buildPinchAmount()
   }
-  const compound = teaspoonsOnly ? undefined : nearest(compounds(teaspoons), teaspoons, tolerance)
+  const compound = teaspoonsOnly ? undefined : findNearest(listCompoundTerms(teaspoons), teaspoons, tolerance)
   if (compound) {
-    return asAmount(compound, teaspoons)
+    return roundToDisplayAmount(compound, teaspoons)
   }
   if (compare(teaspoons, tablespoonTeaspoons) < 0) {
-    const eighths = floor(add(multiply(teaspoons, r(8n)), r(1n, 2n)))
-    return asAmount([{ amount: r(eighths, 8n), unit: Teaspoon }], teaspoons)
+    const eighths = floor(add(multiply(teaspoons, createCandidateRatio(8n)), createCandidateRatio(1n, 2n)))
+    return roundToDisplayAmount([{ amount: createCandidateRatio(eighths, 8n), unit: Teaspoon }], teaspoons)
   }
-  return asAmount(nearest([...singles(teaspoons), ...compounds(teaspoons)], teaspoons, null)!, teaspoons)
+  return roundToDisplayAmount(findNearest([...listSingleTerms(teaspoons), ...listCompoundTerms(teaspoons)], teaspoons, null)!, teaspoons)
 }
 
-/** The ends are in teaspoons. */
-export const usVolumeEnd = usVolumeAmount
-
 /** The amount is in teaspoons and under a tablespoon; the result is in teaspoons only. */
-export const teaspoonsOnlyAmount = (teaspoons: Ratio, tolerance: Ratio) => usVolumeAmount(teaspoons, tolerance, true)
+export const roundTeaspoons = (teaspoons: Rational, tolerance: Rational) => displayUsVolume(teaspoons, tolerance, true)

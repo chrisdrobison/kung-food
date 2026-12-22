@@ -10,10 +10,10 @@ export interface ListStatus {
   cookbook?: string
 }
 
-const recipes = (count: number) => (count === 1 ? 'recipe' : 'recipes')
+const pluraliseRecipe = (count: number) => (count === 1 ? 'recipe' : 'recipes')
 
 /** What the list says it is showing when it is a search, a tag filter, a cookbook, or any of them together. */
-export function listStatus({ term, tags, count, cookbook }: ListStatus): string {
+export function formatListStatus({ term, tags, count, cookbook }: ListStatus): string {
   const narrowed = [tags.length > 0 ? `tagged ${listWords(tags)}` : '', cookbook === undefined ? '' : `in the cookbook ${cookbook}`]
     .filter(Boolean)
     .join(' ')
@@ -21,5 +21,5 @@ export function listStatus({ term, tags, count, cookbook }: ListStatus): string 
     const match = count === 0 ? 'No recipes match' : `${count} ${count === 1 ? 'recipe matches' : 'recipes match'}`
     return `${match} "${term}"${narrowed ? ` ${narrowed}` : ''}.`
   }
-  return count === 0 ? `No recipes ${narrowed}.` : `${count} ${recipes(count)} ${narrowed}.`
+  return count === 0 ? `No recipes ${narrowed}.` : `${count} ${pluraliseRecipe(count)} ${narrowed}.`
 }

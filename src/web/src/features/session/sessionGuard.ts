@@ -5,14 +5,14 @@ import { useSessionStore } from './useSessionStore'
 const entryRoutes = ['sign-in', 'register']
 
 /** The path to return to after entry: inside the app and never an entry page. */
-export function returnTarget(route: Pick<RouteLocationNormalized, 'query'>) {
+export function getReturnTarget(route: Pick<RouteLocationNormalized, 'query'>) {
   const wanted = route.query.redirect
   if (typeof wanted !== 'string' || !/^\/(?![/\\])/.test(wanted)) return '/'
   return entryRoutes.some((name) => wanted === `/${name}` || wanted.startsWith(`/${name}?`)) ? '/' : wanted
 }
 
 /** Redirects to the not-found page at the requested address, hiding the back office. */
-function notFound(to: RouteLocationNormalized) {
+function buildNotFoundRedirect(to: RouteLocationNormalized) {
   return { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') }, query: to.query, hash: to.hash }
 }
 
@@ -23,8 +23,8 @@ export function installSessionGuard(router: Router) {
     if (session.status === 'unknown' || session.status === 'unreachable') await session.load()
     const signedIn = session.status === 'signedIn'
 
-    if (to.meta.public) return signedIn && entryRoutes.includes(String(to.name)) ? returnTarget(to) : true
-    if (to.meta.admin && !session.isInstanceAdmin && (signedIn || session.mayWorkOffline)) return notFound(to)
+    if (to.meta.public) return signedIn && entryRoutes.includes(String(to.name)) ? getReturnTarget(to) : true
+    if (to.meta.admin && !session.isInstanceAdmin && (signedIn || session.mayWorkOffline)) return buildNotFoundRedirect(to)
     if (signedIn || session.mayWorkOffline) return true
     return { name: 'sign-in', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
   })
@@ -39,11 +39,11 @@ export function installSessionGuard(router: Router) {
     },
   )
 
-  const recheck = () => void session.load()
-  window.addEventListener('online', recheck)
+  const recheckSession = () => void session.load()
+  window.addEventListener('online', recheckSession)
 
   return () => {
     stopWatching()
-    window.removeEventListener('online', recheck)
+    window.removeEventListener('online', recheckSession)
   }
 }

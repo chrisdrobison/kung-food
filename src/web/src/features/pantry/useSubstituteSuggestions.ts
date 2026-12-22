@@ -1,8 +1,8 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import type { RecipePantryFitDetail } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
-import { modelIsAvailable } from '@/features/models/modelUsageSource'
-import { failureMessage, loadSubstituteSuggestions } from './pantrySource'
+import { checkModelAvailable } from '@/features/models/modelUsageSource'
+import { getFailureMessage, loadSubstituteSuggestions } from './pantrySource'
 
 /** What a model suggested for the lines of one recipe to buy. Kept only while the page is open, and only asked for when the member presses the button. */
 export function useSubstituteSuggestions(recipeId: string, fit: Ref<RecipePantryFitDetail | null | undefined>) {
@@ -22,7 +22,7 @@ export function useSubstituteSuggestions(recipeId: string, fit: Ref<RecipePantry
     async (now) => {
       if (!now || checked) return
       checked = true
-      modelOffered.value = await modelIsAvailable()
+      modelOffered.value = await checkModelAvailable()
     },
     { immediate: true },
   )
@@ -36,7 +36,7 @@ export function useSubstituteSuggestions(recipeId: string, fit: Ref<RecipePantry
       suggestions.value = new Map(answer.suggestions.map((suggestion) => [suggestion.lineId, { foods: suggestion.foods, sentence: suggestion.sentence ?? null }]))
       answered.value = true
     } catch (error) {
-      refusal.value = failureMessage(error)
+      refusal.value = getFailureMessage(error)
     } finally {
       asking.value = false
     }

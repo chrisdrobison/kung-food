@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import type { Fraction, MenuDishDetail } from '@/api'
-import { fractionOfScale, scaleText } from '@/features/cookLog/cookLog'
+import { parseScaleFraction, formatScaleText } from '@/features/cookLog/cookLog'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
@@ -21,7 +21,7 @@ watch(
   open,
   (now) => {
     if (!now) return
-    scaleInput.value = scaleText(props.dish.scale)
+    scaleInput.value = formatScaleText(props.dish.scale)
     scaleError.value = undefined
   },
   { immediate: true },
@@ -30,7 +30,7 @@ watch(
 async function submit() {
   if (working.value) return
   scaleError.value = undefined
-  const fraction = fractionOfScale(scaleInput.value)
+  const fraction = parseScaleFraction(scaleInput.value)
   if (!fraction) {
     scaleError.value = 'Enter the scale as a whole number or a fraction, such as 2 or 1/2.'
     return

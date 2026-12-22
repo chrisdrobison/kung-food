@@ -1,4 +1,4 @@
-import type { Ratio } from './rational'
+import type { Rational } from './rational'
 import type { QuantityKind } from './quantity'
 import type { Unit } from './units'
 
@@ -6,7 +6,7 @@ export type DisplayForm = 'measure' | 'pinch'
 
 /** `unit` is absent for a count. */
 export interface DisplayTerm {
-  readonly amount: Ratio
+  readonly amount: Rational
   readonly unit?: Unit
 }
 
@@ -28,10 +28,10 @@ export interface CountNames {
   readonly plural: string
 }
 
-export const measure = (isExact: boolean, ...terms: DisplayTerm[]): DisplayAmount => ({
+export const buildDisplayAmount = (isExact: boolean, ...terms: DisplayTerm[]): DisplayAmount => ({
   form: 'measure',
   terms,
   isExact,
 })
 
-export const pinch = (): DisplayAmount => ({ form: 'pinch', terms: [], isExact: false })
+export const buildPinchAmount = (): DisplayAmount => ({ form: 'pinch', terms: [], isExact: false })

@@ -10,7 +10,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { failureMessage } from './cookbookSource'
+import { getFailureMessage } from './cookbookSource'
 
 const props = defineProps<{
   cookbookName: string
@@ -81,7 +81,7 @@ async function choose(recipe: RecipeListItem) {
     <div class="space-y-3" data-add-recipes>
       <AppSearchField v-model="draft" label="Search recipes" :maxlength="searchMaxLength" data-testid="add-recipes-search" @clear="draft = ''" />
       <p role="status" class="text-sm text-ink-muted" data-add-status>{{ status }}</p>
-      <AppAlert v-if="loadFailure">{{ failureMessage(loadFailure) }}</AppAlert>
+      <AppAlert v-if="loadFailure">{{ getFailureMessage(loadFailure) }}</AppAlert>
       <p v-else-if="loading" class="text-ink-muted">Loading recipes…</p>
       <p v-else-if="rows.length === 0 && text" class="text-ink-muted">No recipes match that search.</p>
       <ul v-else-if="rows.length > 0" class="grid gap-2" data-add-list>

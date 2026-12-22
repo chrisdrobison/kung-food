@@ -11,7 +11,7 @@ export interface MentionOption {
 }
 
 /** The `@query` that ends at the caret, when the `@` starts the text or follows a space. */
-export function mentionAt(text: string, caret: number): Mention | null {
+export function findMentionAt(text: string, caret: number): Mention | null {
   let at = caret - 1
   while (at >= 0 && text[at] !== '@') {
     if (/\s/.test(text[at]!)) return null

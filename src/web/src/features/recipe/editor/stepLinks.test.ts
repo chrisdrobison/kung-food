@@ -44,13 +44,13 @@ describe('picking a line after an @', () => {
   it('lists the non-blank lines by food, filtered by what was typed after the @', () => {
     const { editor } = newEditor()
     editor.addLine(editor.draft.ingredientGroups[0]!)
-    expect(editor.mentionOptions({ start: 6, end: 8, query: '' }).map((o) => o.label)).toEqual(['eggs', 'flour'])
-    expect(editor.mentionOptions({ start: 6, end: 8, query: 'fl' }).map((o) => o.label)).toEqual(['flour'])
+    expect(editor.getMentionOptions({ start: 6, end: 8, query: '' }).map((o) => o.label)).toEqual(['eggs', 'flour'])
+    expect(editor.getMentionOptions({ start: 6, end: 8, query: 'fl' }).map((o) => o.label)).toEqual(['flour'])
   })
 
   it('names a line with no food by its whole text', () => {
     const editor = createRecipeEditor(soup)
-    expect(editor.mentionOptions({ start: 0, end: 1, query: 'parsley' }).map((o) => o.label)).toEqual(['a handful of parsley, torn'])
+    expect(editor.getMentionOptions({ start: 0, end: 1, query: 'parsley' }).map((o) => o.label)).toEqual(['a handful of parsley, torn'])
   })
 
   it('puts the line name where the @ was, links it and keeps the other text', () => {

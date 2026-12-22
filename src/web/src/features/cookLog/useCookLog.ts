@@ -2,12 +2,12 @@ import { ref, type Ref } from 'vue'
 import type { CookLogEntryDetail, CookLogSummaryDetail } from '@/api'
 import { loadCookLog, refreshSummary } from './cookLogSource'
 
-interface Shared {
+interface CookLogState {
   summary: Ref<CookLogSummaryDetail | null>
   entries: Ref<CookLogEntryDetail[] | null>
 }
 
-const shared = new Map<string, Shared>()
+const shared = new Map<string, CookLogState>()
 
 /** One recipe's cook log, shared by every control on the page so they stay in step. */
 export function useCookLog(recipeId: string, seed?: CookLogSummaryDetail | null) {
@@ -23,7 +23,7 @@ export function useCookLog(recipeId: string, seed?: CookLogSummaryDetail | null)
     }
   }
 
-  async function changed() {
+  async function refreshAfterChange() {
     try {
       state.summary.value = await refreshSummary(recipeId)
     } catch {
@@ -32,5 +32,5 @@ export function useCookLog(recipeId: string, seed?: CookLogSummaryDetail | null)
     await loadEntries()
   }
 
-  return { summary: state.summary, entries: state.entries, loadEntries, changed }
+  return { summary: state.summary, entries: state.entries, loadEntries, refreshAfterChange }
 }

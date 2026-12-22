@@ -6,7 +6,7 @@ import AccountSection from '@/features/account/AccountSection.vue'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import AppButton from '@/ui/AppButton.vue'
 import BringInArchive from './BringInArchive.vue'
-import { householdExportAddress } from './exportAddress'
+import { buildHouseholdExportAddress } from './exportAddress'
 import { useOnline } from './useOnline'
 
 const props = defineProps<{ offline?: boolean }>()
@@ -15,7 +15,7 @@ const household = useHouseholdStore()
 const online = useOnline()
 
 const blocked = computed(() => props.offline || !online.value)
-const address = computed(() => (household.householdId ? householdExportAddress(household.householdId) : null))
+const address = computed(() => (household.householdId ? buildHouseholdExportAddress(household.householdId) : null))
 </script>
 
 <template>

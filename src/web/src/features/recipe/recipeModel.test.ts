@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isScale } from './recipeView'
+import { isScale } from './recipeModel'
 
 describe('isScale', () => {
   it.each(['1', '2', '1/2', '23/15', '999999999', '1000000000/136077711', `${'1'.repeat(30)}/${'9'.repeat(30)}`])('accepts %s', (value) => {

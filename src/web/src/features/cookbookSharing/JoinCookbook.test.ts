@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { returnTarget } from '@/features/session/sessionGuard'
+import { getReturnTarget } from '@/features/session/sessionGuard'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
@@ -149,6 +149,6 @@ describe('the join page', () => {
   })
 
   it('also carries the token back from register', () => {
-    expect(returnTarget({ query: { redirect: `/cookbooks/join#${token}` } })).toBe(`/cookbooks/join#${token}`)
+    expect(getReturnTarget({ query: { redirect: `/cookbooks/join#${token}` } })).toBe(`/cookbooks/join#${token}`)
   })
 })

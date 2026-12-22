@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useOnline } from '@/features/export/useOnline'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AccountRow from '@/features/account/AccountRow.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -41,7 +41,7 @@ async function remove() {
   try {
     await methods.unlinkGoogle(subject)
   } catch (error) {
-    problem.value = failureOf(error).message
+    problem.value = toFailure(error).message
   } finally {
     working.value = false
     removing.value = null

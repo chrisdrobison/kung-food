@@ -1,14 +1,14 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import {
-  byUrgency,
-  clock,
-  endedAgo,
-  msLeft,
+  sortByUrgency,
+  formatClock,
+  formatTimeSinceEnd,
+  getMillisecondsLeft,
   readTimers,
   settle,
-  shortDuration,
-  startedTimer,
-  timerId,
+  formatShortDuration,
+  createStartedTimer,
+  buildTimerId,
   writeTimers,
   type CookTimer,
   type TimerState,
@@ -45,29 +45,29 @@ export function useCookTimers(recipeId: string, version: number, stepName: (step
   const sound = createTimerSound()
   let stopAlarm: (() => void) | null = null
 
-  const nameOf = (timer: CookTimer) => {
+  const getTimerName = (timer: CookTimer) => {
     const base = stepName(timer.step)
-    return timers.value.some((other) => timerId(other) !== timerId(timer) && other.step === timer.step) ? `${base}, ${shortDuration(timer.seconds)}` : base
+    return timers.value.some((other) => buildTimerId(other) !== buildTimerId(timer) && other.step === timer.step) ? `${base}, ${formatShortDuration(timer.seconds)}` : base
   }
 
   const rows = computed<TimerRow[]>(() =>
-    byUrgency(timers.value, now.value).map((timer) => ({
-      id: timerId(timer),
+    sortByUrgency(timers.value, now.value).map((timer) => ({
+      id: buildTimerId(timer),
       step: timer.step,
-      name: nameOf(timer),
+      name: getTimerName(timer),
       state: timer.state,
-      clock: clock(msLeft(timer, now.value)),
-      endedAgo: timer.state === 'done' ? endedAgo(now.value - timer.endsAt) : null,
+      clock: formatClock(getMillisecondsLeft(timer, now.value)),
+      endedAgo: timer.state === 'done' ? formatTimeSinceEnd(now.value - timer.endsAt) : null,
     })),
   )
 
-  const find = (id: string) => timers.value.find((timer) => timerId(timer) === id)
+  const find = (id: string) => timers.value.find((timer) => buildTimerId(timer) === id)
   const replace = (id: string, change: (timer: CookTimer) => CookTimer) => {
-    timers.value = timers.value.map((timer) => (timerId(timer) === id ? change(timer) : timer))
+    timers.value = timers.value.map((timer) => (buildTimerId(timer) === id ? change(timer) : timer))
   }
 
   function ring(ended: CookTimer[]) {
-    announcement.value = ended.map((timer) => `${nameOf(timer)} timer is done`).join('. ')
+    announcement.value = ended.map((timer) => `${getTimerName(timer)} timer is done`).join('. ')
     try {
       navigator.vibrate?.(VIBRATION)
     } catch {
@@ -106,16 +106,16 @@ export function useCookTimers(recipeId: string, version: number, stepName: (step
   /** Starts a timer for a time in a step and returns its id; a timer already there for that time is left alone. */
   function start(step: number, time: StepTime): { id: string; started: boolean } {
     sound.unlock()
-    const id = timerId({ step, start: time.start })
+    const id = buildTimerId({ step, start: time.start })
     if (find(id)) return { id, started: false }
-    timers.value = [...timers.value, startedTimer(step, time.start, time.length, time.seconds, Date.now())]
+    timers.value = [...timers.value, createStartedTimer(step, time.start, time.length, time.seconds, Date.now())]
     now.value = Date.now()
     return { id, started: true }
   }
 
-  const pause = (id: string) => {
+  const pauseTimer = (id: string) => {
     const instant = Date.now()
-    replace(id, (timer) => (timer.state === 'running' ? { ...timer, state: 'paused', leftMs: msLeft(timer, instant) } : timer))
+    replace(id, (timer) => (timer.state === 'running' ? { ...timer, state: 'paused', leftMs: getMillisecondsLeft(timer, instant) } : timer))
     now.value = instant
   }
 
@@ -143,7 +143,7 @@ export function useCookTimers(recipeId: string, version: number, stepName: (step
       stopAlarm?.()
       stopAlarm = null
     }
-    timers.value = timers.value.filter((timer) => timerId(timer) !== id)
+    timers.value = timers.value.filter((timer) => buildTimerId(timer) !== id)
   }
 
   function toggleSound() {
@@ -166,7 +166,7 @@ export function useCookTimers(recipeId: string, version: number, stepName: (step
     soundOn,
     announcement,
     start,
-    pause,
+    pauseTimer,
     resume,
     addMinute,
     remove,

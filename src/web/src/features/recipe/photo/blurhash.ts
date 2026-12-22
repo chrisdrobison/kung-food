@@ -1,6 +1,6 @@
 const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~'
 
-const base83 = (text: string) => [...text].reduce((total, char) => total * 83 + alphabet.indexOf(char), 0)
+const decodeBase83 = (text: string) => [...text].reduce((total, char) => total * 83 + alphabet.indexOf(char), 0)
 
 const toLinear = (value: number) => {
   const v = value / 255
@@ -12,31 +12,31 @@ const toSrgb = (value: number) => {
   return Math.round(v <= 0.0031308 ? v * 12.92 * 255 : (1.055 * v ** (1 / 2.4) - 0.055) * 255)
 }
 
-const signedSquare = (value: number) => Math.sign(value) * value * value
+const computeSignedSquare = (value: number) => Math.sign(value) * value * value
 
 /** True when the text is a well-formed blurhash of the length its first character announces. */
 export function isBlurhash(hash: string | null | undefined): hash is string {
   if (!hash || hash.length < 6 || [...hash].some((c) => !alphabet.includes(c))) return false
-  const size = base83(hash[0]!)
+  const size = decodeBase83(hash[0]!)
   return hash.length === 4 + 2 * ((size % 9) + 1) * (Math.floor(size / 9) + 1)
 }
 
 /** The picture a blurhash stands for as RGB bytes, `width` by `height`; the basis is the one the C# encoder uses. */
 export function decodeBlurhash(hash: string, width: number, height: number): Uint8Array {
-  const size = base83(hash[0]!)
+  const size = decodeBase83(hash[0]!)
   const componentsX = (size % 9) + 1
   const componentsY = Math.floor(size / 9) + 1
-  const maximum = (base83(hash[1]!) + 1) / 166
+  const maximum = (decodeBase83(hash[1]!) + 1) / 166
 
   const colours: number[][] = []
-  const dc = base83(hash.slice(2, 6))
+  const dc = decodeBase83(hash.slice(2, 6))
   colours.push([toLinear(dc >> 16), toLinear((dc >> 8) & 255), toLinear(dc & 255)])
   for (let i = 1; i < componentsX * componentsY; i++) {
-    const value = base83(hash.slice(4 + i * 2, 6 + i * 2))
+    const value = decodeBase83(hash.slice(4 + i * 2, 6 + i * 2))
     colours.push([
-      signedSquare((Math.floor(value / 361) - 9) / 9) * maximum,
-      signedSquare(((Math.floor(value / 19) % 19) - 9) / 9) * maximum,
-      signedSquare(((value % 19) - 9) / 9) * maximum,
+      computeSignedSquare((Math.floor(value / 361) - 9) / 9) * maximum,
+      computeSignedSquare(((Math.floor(value / 19) % 19) - 9) / 9) * maximum,
+      computeSignedSquare(((value % 19) - 9) / 9) * maximum,
     ])
   }
 
@@ -65,7 +65,7 @@ export function decodeBlurhash(hash: string, width: number, height: number): Uin
 }
 
 /** A bitmap of the pixels as a data address, so no canvas is needed. */
-export function bitmapAddress(pixels: Uint8Array, width: number, height: number): string {
+export function buildBitmapAddress(pixels: Uint8Array, width: number, height: number): string {
   const row = Math.ceil((width * 3) / 4) * 4
   const bytes = new Uint8Array(54 + row * height)
   const view = new DataView(bytes.buffer)
@@ -93,9 +93,9 @@ export function bitmapAddress(pixels: Uint8Array, width: number, height: number)
 }
 
 /** A small picture to paint behind a photo that has not arrived, or null when the hash is not usable. */
-export function placeholderAddress(hash: string | null | undefined, width: number, height: number): string | null {
+export function buildPlaceholderAddress(hash: string | null | undefined, width: number, height: number): string | null {
   if (!isBlurhash(hash) || width < 1 || height < 1) return null
   const w = width >= height ? 32 : Math.max(8, Math.round((32 * width) / height))
   const h = height >= width ? 32 : Math.max(8, Math.round((32 * height) / width))
-  return bitmapAddress(decodeBlurhash(hash, w, h), w, h)
+  return buildBitmapAddress(decodeBlurhash(hash, w, h), w, h)
 }

@@ -5,7 +5,7 @@ import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { useLiveStore } from '@/features/live/useLiveStore'
 import { onOfflineCleared } from '@/features/offline/offlineStore'
 import { readCopy, readQueue, writeCopy, writeQueue } from './shoppingDevice'
-import { applyChange, applyQueue, enqueue, labelOf, newItemId, type Change, type Queued } from './shoppingQueue'
+import { applyChange, applyQueue, enqueue, describeChangeLabel, createItemId, type ShoppingChange, type QueuedShoppingChange } from './shoppingQueue'
 import * as source from './shoppingSource'
 
 export interface DroppedChange {
@@ -28,7 +28,7 @@ let reading = false
 let readAgain = false
 
 // What the device keeps for the household in use, how many times it was cleared, and the replay that is running.
-let queue: Queued[] = []
+let queue: QueuedShoppingChange[] = []
 let seqs = 0
 let hydrated: string | null = null
 let generation = 0
@@ -36,9 +36,9 @@ let replaying: Promise<boolean> | null = null
 let askedAgain = false
 let sending: number | null = null
 
-const versionOf = (detail: ShoppingListDetail) => Number(detail.version)
-const behind = () => list.value !== null && heard > versionOf(list.value)
-const offlineNow = () => typeof navigator !== 'undefined' && navigator.onLine === false
+const getVersion = (detail: ShoppingListDetail) => Number(detail.version)
+const isBehind = () => list.value !== null && heard > getVersion(list.value)
+const isOfflineNow = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
 function forgetHeld() {
   generation += 1
@@ -75,7 +75,7 @@ function keepCopy() {
 /** Loads what the device kept for the household: the queue, and the list when none is held. Null when no household is known. */
 async function hydrate(): Promise<string | null> {
   const mine = generation
-  const householdId = await useHouseholdStore().known()
+  const householdId = await useHouseholdStore().getKnownHouseholdId()
   if (!householdId) return null
   if (hydrated === householdId) return householdId
   const [copy, saved] = await Promise.all([readCopy(householdId), readQueue(householdId)])
@@ -99,7 +99,7 @@ export function useShoppingList() {
   /** Takes a list answer, ignoring an older one and keeping waiting changes on top. */
   function adopt(next: ShoppingListDetail, replace = false) {
     const shown = queue.length > 0 ? applyQueue(next, queue) : next
-    if (replace || !list.value || versionOf(next) >= versionOf(list.value)) list.value = shown
+    if (replace || !list.value || getVersion(next) >= getVersion(list.value)) list.value = shown
     syncedAt.value = new Date().toISOString()
     fromDevice.value = false
     status.value = 'ready'
@@ -112,7 +112,7 @@ export function useShoppingList() {
     problem.value = null
     await hydrate()
     if (mine !== generation) return
-    if (offlineNow()) {
+    if (isOfflineNow()) {
       fromDevice.value = list.value !== null
       status.value = list.value ? 'ready' : 'idle'
       return
@@ -129,7 +129,7 @@ export function useShoppingList() {
           fromDevice.value = true
           status.value = 'ready'
         } else {
-          problem.value = source.failureMessage(error)
+          problem.value = source.getFailureMessage(error)
           status.value = 'failed'
         }
       }
@@ -147,7 +147,7 @@ export function useShoppingList() {
       if (mine === generation) adopt(answer)
       return true
     } catch (error) {
-      if (mine === generation) problem.value = source.failureMessage(error)
+      if (mine === generation) problem.value = source.getFailureMessage(error)
       return false
     } finally {
       changing -= 1
@@ -156,7 +156,7 @@ export function useShoppingList() {
   }
 
   /** Shows a change at once, then sends it or queues it. */
-  async function keep(made: Change, send: () => Promise<ShoppingListDetail>): Promise<boolean> {
+  async function applyOrQueueChange(made: ShoppingChange, send: () => Promise<ShoppingListDetail>): Promise<boolean> {
     const mine = generation
     problem.value = null
     changing += 1
@@ -169,11 +169,11 @@ export function useShoppingList() {
       if (mine !== generation) return false
 
       const wait = () => {
-        queue = enqueue(queue, made, labelOf(made, before), ++seqs, sending)
+        queue = enqueue(queue, made, describeChangeLabel(made, before), ++seqs, sending)
         keepQueue()
         keepCopy()
       }
-      if (offlineNow() || queue.length > 0 || replaying) {
+      if (isOfflineNow() || queue.length > 0 || replaying) {
         wait()
         void replay()
         return true
@@ -196,7 +196,7 @@ export function useShoppingList() {
           void refresh()
           return true
         }
-        problem.value = source.failureMessage(error)
+        problem.value = source.getFailureMessage(error)
         if (list.value === shown) list.value = before
         return false
       }
@@ -206,7 +206,7 @@ export function useShoppingList() {
     }
   }
 
-  function send(entry: Change) {
+  function send(entry: ShoppingChange) {
     if (entry.kind === 'check') return source.setChecked(entry.itemId, entry.checked)
     if (entry.kind === 'delete') return source.removeItem(entry.itemId)
     return source.addByHand(entry.text, entry.itemId)
@@ -221,9 +221,9 @@ export function useShoppingList() {
       askedAgain = true
       return replaying
     }
-    if (offlineNow() || queue.length === 0 || !hydrated) return Promise.resolve(false)
+    if (isOfflineNow() || queue.length === 0 || !hydrated) return Promise.resolve(false)
     askedAgain = false
-    const running = locked(sendAll)
+    const running = runUnderLock(sendAll)
       .catch(() => false)
       .then((done) => {
         replaying = null
@@ -236,7 +236,7 @@ export function useShoppingList() {
   }
 
   /** Runs the work under a cross-tab lock, so two tabs do not send one queue. */
-  function locked(work: () => Promise<boolean>): Promise<boolean> {
+  function runUnderLock(work: () => Promise<boolean>): Promise<boolean> {
     const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
     if (!locks) return work()
     return locks.request('kung-food-shopping-replay', { ifAvailable: true }, (held) => (held ? work() : Promise.resolve(false)))
@@ -259,7 +259,7 @@ export function useShoppingList() {
         sending = null
         if (mine !== generation) return false
         if (source.mayRetry(error)) return false
-        if (!source.isGone(error)) dropped.value = [...dropped.value, { label: head.label, reason: source.failureMessage(error) }]
+        if (!source.isGone(error)) dropped.value = [...dropped.value, { label: head.label, reason: source.getFailureMessage(error) }]
       }
       sending = null
       if (mine !== generation) return false
@@ -280,17 +280,17 @@ export function useShoppingList() {
   }
 
   async function setChecked(itemId: string, checked: boolean): Promise<boolean> {
-    return keep({ kind: 'check', itemId, checked }, () => source.setChecked(itemId, checked))
+    return applyOrQueueChange({ kind: 'check', itemId, checked }, () => source.setChecked(itemId, checked))
   }
 
   async function addByHand(text: string): Promise<boolean> {
-    const itemId = newItemId()
+    const itemId = createItemId()
     const typed = text.trim()
-    return keep({ kind: 'add', itemId, text: typed }, () => source.addByHand(typed, itemId))
+    return applyOrQueueChange({ kind: 'add', itemId, text: typed }, () => source.addByHand(typed, itemId))
   }
 
   async function removeItem(itemId: string): Promise<boolean> {
-    return keep({ kind: 'delete', itemId }, () => source.removeItem(itemId))
+    return applyOrQueueChange({ kind: 'delete', itemId }, () => source.removeItem(itemId))
   }
 
   /** Reads the list again, once, and again if a newer notice arrived meanwhile. Failing quietly leaves what is held. */
@@ -311,7 +311,7 @@ export function useShoppingList() {
         } catch {
           return
         }
-      } while (readAgain && behind())
+      } while (readAgain && isBehind())
     } finally {
       reading = false
     }
@@ -319,12 +319,12 @@ export function useShoppingList() {
 
   /** Reads again only for a notice newer than the version held. */
   function settle() {
-    if (changing === 0 && !reading && !replaying && behind()) void refresh()
+    if (changing === 0 && !reading && !replaying && isBehind()) void refresh()
   }
 
   /** Sends what is waiting, or reads the list when nothing is. */
   function catchUp() {
-    if (offlineNow()) return
+    if (isOfflineNow()) return
     if (queue.length > 0) void replay()
     else if (status.value === 'ready') void refresh()
   }

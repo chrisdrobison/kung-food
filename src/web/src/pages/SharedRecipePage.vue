@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { failureMessage } from '@/features/cookbook/cookbookSource'
+import { getFailureMessage } from '@/features/cookbook/cookbookSource'
 import SharedRecipeView from '@/features/cookbookSharing/SharedRecipeView.vue'
 import { useSharedCookbookRead, useSharedRecipeRead } from '@/features/cookbookSharing/useSharedCookbooks'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -26,7 +26,7 @@ const retry = () => {
     <p v-if="!failed" class="text-ink-muted">Loading the recipe…</p>
     <h1 v-else-if="notFound" class="text-2xl font-semibold" data-shared-not-found>Recipe not found</h1>
     <div v-else class="space-y-3 sm:max-w-xl">
-      <AppAlert title="Could not load this recipe">{{ failure ? failureMessage(failure) : '' }}</AppAlert>
+      <AppAlert title="Could not load this recipe">{{ failure ? getFailureMessage(failure) : '' }}</AppAlert>
       <AppButton variant="secondary" label="Try again" @click="retry" />
     </div>
     <AppButton v-if="failed" class="mt-3" variant="quiet" label="All cookbooks" to="/cookbooks" />

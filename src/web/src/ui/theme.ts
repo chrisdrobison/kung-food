@@ -6,7 +6,7 @@ export const themeStorageKey = 'kf-theme'
 
 const choice = ref<ThemeChoice>('system')
 
-function saved(): ThemeChoice {
+function readSavedTheme(): ThemeChoice {
   try {
     const value = localStorage.getItem(themeStorageKey)
     return value === 'light' || value === 'dark' ? value : 'system'
@@ -41,7 +41,7 @@ export function startTheme() {
     render()
   }
 
-  choice.value = saved()
+  choice.value = readSavedTheme()
   system.addEventListener('change', render)
   apply = choose
   render()

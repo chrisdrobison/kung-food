@@ -30,7 +30,7 @@ export const ceilingInfoText = "At the ceiling every household's AI pauses until
 export const ceilingFieldLabel = 'Monthly ceiling'
 
 /** The ceiling in a field: null when it is empty (no ceiling), undefined when it is not an amount. */
-export const ceilingOf = (field: string | number | null | undefined): number | null | undefined => {
+export const parseCeilingField = (field: string | number | null | undefined): number | null | undefined => {
   const trimmed = String(field ?? '').trim()
   if (trimmed === '') return null
   const amount = Number(trimmed)
@@ -40,7 +40,7 @@ export const ceilingOf = (field: string | number | null | undefined): number | n
 export const noLimitLabel = 'No limit'
 
 /** The whole megabytes in a field, or null when it is empty, not a whole number or outside 1 to 1,048,576. */
-export const megabytesOf = (field: string | number | null | undefined) => {
+export const parseMegabytesField = (field: string | number | null | undefined) => {
   const trimmed = String(field ?? '').trim()
   const mb = Number(trimmed)
   return /^\d+$/.test(trimmed) && mb >= 1 && mb <= 1_048_576 ? mb : null

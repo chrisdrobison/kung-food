@@ -11,12 +11,12 @@ import CookedThisButton from '@/features/cookLog/CookedThisButton.vue'
 import { useCookLog } from '@/features/cookLog/useCookLog'
 import IngredientAmount from '../IngredientAmount.vue'
 import RecipeScale from '../RecipeScale.vue'
-import { parseScale, stepPieces, ingredientAmount, ingredientLabel, ingredientShown, weightNote, type Ingredient, type Recipe } from '../recipeView'
-import { factorWords, servingsAt, servingsBase, servingsInputText } from '../servings'
-import { useRecipeView } from '../useRecipeView'
+import { parseScale, splitStepIntoPieces, formatIngredientAmount, formatIngredientLabel, describeShownIngredient, weightNote, type Ingredient, type Recipe } from '../recipeModel'
+import { formatFactor, computeServings, getServingsBase, formatServingsInput } from '../servings'
+import { useRecipeViewSettings } from '../useRecipeViewSettings'
 import { useWakeLock } from '../useWakeLock'
-import { clearProgress, cookSteps, readProgress, stepFromQuery, stepSegments, swipeDirection, writeProgress } from './cookSteps'
-import { clock, msLeft, rangeWords, spokenDuration, timerId, withArticle } from './cookTimers'
+import { clearProgress, buildCookSteps, readProgress, parseStepFromQuery, splitStepIntoSegments, getSwipeDirection, writeProgress } from './cookSteps'
+import { formatClock, getMillisecondsLeft, formatRange, formatSpokenDuration, buildTimerId, addArticle } from './cookTimers'
 import CookTimerTray from './CookTimerTray.vue'
 import { findStepTimes, type StepTime } from './stepTimes'
 import { useCookTimers } from './useCookTimers'
@@ -25,18 +25,18 @@ const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
 
 const route = useRoute()
 const router = useRouter()
-const { scale, units, weightUnit } = useRecipeView(props.recipe.id)
+const { scale, units, weightUnit } = useRecipeViewSettings(props.recipe.id)
 const { unavailable: wakeUnavailable } = useWakeLock()
 useCookLog(props.recipe.id, props.recipe.cookLog ?? null)
 const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
-const steps = cookSteps(props.recipe)
+const steps = buildCookSteps(props.recipe)
 const total = steps.length
 const version = props.recipe.edits
 const recipePath = `/recipes/${props.recipe.id}`
 
 const kept = readProgress(props.recipe.id, version, total)
-const current = ref(stepFromQuery(route.query.step, total) ?? kept?.step ?? 1)
+const current = ref(parseStepFromQuery(route.query.step, total) ?? kept?.step ?? 1)
 const ticked = ref(new Set(kept?.ticked ?? []))
 const panelOpen = ref(false)
 const announcement = ref('')
@@ -49,17 +49,17 @@ const factor = computed(() => parseScale(scale.value))
 const ingredients = computed(
   () => new Map(props.recipe.groups.flatMap((group) => group.ingredients).map((ingredient): [string, Ingredient] => [ingredient.id, ingredient])),
 )
-const amountOf = (ingredient: Ingredient) => ingredientAmount(ingredient, factor.value, units.value, weightUnit.value)
+const formatLineAmount = (ingredient: Ingredient) => formatIngredientAmount(ingredient, factor.value, units.value, weightUnit.value)
 
-const adjusts = (ingredient: Ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).tasteAdjust
-const fixed = (ingredient: Ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).notScaled
-const needsRichLabel = (ingredient: Ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).estimate || adjusts(ingredient) || fixed(ingredient)
+const needsTasteAdjust = (ingredient: Ingredient) => describeShownIngredient(ingredient, factor.value, units.value, weightUnit.value).tasteAdjust
+const isNotScaled = (ingredient: Ingredient) => describeShownIngredient(ingredient, factor.value, units.value, weightUnit.value).notScaled
+const needsRichLabel = (ingredient: Ingredient) => describeShownIngredient(ingredient, factor.value, units.value, weightUnit.value).estimate || needsTasteAdjust(ingredient) || isNotScaled(ingredient)
 
-const hasEstimate = (list: Ingredient[]) => list.some((ingredient) => ingredientShown(ingredient, factor.value, units.value, weightUnit.value).estimate)
+const hasEstimate = (list: Ingredient[]) => list.some((ingredient) => describeShownIngredient(ingredient, factor.value, units.value, weightUnit.value).estimate)
 const allIngredients = computed(() => props.recipe.groups.flatMap((group) => group.ingredients))
 
 const entry = computed(() => steps[current.value - 1]!)
-const pieces = computed(() => stepPieces(entry.value.step))
+const pieces = computed(() => splitStepIntoPieces(entry.value.step))
 const linked = computed(() => {
   const seen = new Set<string>()
   return entry.value.step.links.flatMap((link) => {
@@ -71,9 +71,9 @@ const linked = computed(() => {
 })
 
 const scaleValue = computed(() => {
-  const base = servingsBase(props.recipe.yield)
-  if (base && props.recipe.yield?.unit) return `${servingsInputText(servingsAt(base, factor.value))} ${props.recipe.yield.unit}`
-  return factorWords(factor.value)
+  const base = getServingsBase(props.recipe.yield)
+  if (base && props.recipe.yield?.unit) return `${formatServingsInput(computeServings(base, factor.value))} ${props.recipe.yield.unit}`
+  return formatFactor(factor.value)
 })
 const scaleOpen = ref(false)
 
@@ -85,15 +85,15 @@ const stepName = (step: number) => {
 }
 const cookTimers = useCookTimers(props.recipe.id, version, stepName)
 const times = computed(() => findStepTimes(entry.value.step.text))
-const cut = computed(() => stepSegments(pieces.value, times.value, (lineId) => ingredients.value.has(lineId)))
+const cut = computed(() => splitStepIntoSegments(pieces.value, times.value, (lineId) => ingredients.value.has(lineId)))
 
-const timerFor = (time: StepTime) => cookTimers.find(timerId({ step: current.value, start: time.start }))
-const timeLabel = (time: StepTime) => {
-  const timer = timerFor(time)
-  const spoken = spokenDuration(time.seconds)
+const findTimer = (time: StepTime) => cookTimers.find(buildTimerId({ step: current.value, start: time.start }))
+const formatTimeLabel = (time: StepTime) => {
+  const timer = findTimer(time)
+  const spoken = formatSpokenDuration(time.seconds)
   if (timer) return `${spoken} timer ${timer.state}. Show it`
-  const start = `Start ${withArticle(spoken)} timer`
-  return time.upper === null ? start : `${start}, the lower end of ${rangeWords(time.seconds, time.upper)}`
+  const start = `Start ${addArticle(spoken)} timer`
+  return time.upper === null ? start : `${start}, the lower end of ${formatRange(time.seconds, time.upper)}`
 }
 
 function focusTimer(id: string) {
@@ -105,7 +105,7 @@ function focusTimer(id: string) {
 function onTime(time: StepTime) {
   const { id, started } = cookTimers.start(current.value, time)
   if (!started) return focusTimer(id)
-  announcement.value = `${stepName(current.value)} timer started for ${spokenDuration(time.seconds)}`
+  announcement.value = `${stepName(current.value)} timer started for ${formatSpokenDuration(time.seconds)}`
 }
 
 async function onRemove(id: string) {
@@ -141,18 +141,18 @@ watch(current, async () => {
 const go = (to: number) => {
   if (to >= 1 && to <= total) current.value = to
 }
-const timeLeft = (time: StepTime) => {
-  const timer = timerFor(time)
-  return timer ? clock(msLeft(timer, cookTimers.now.value)) : ''
+const formatTimeLeft = (time: StepTime) => {
+  const timer = findTimer(time)
+  return timer ? formatClock(getMillisecondsLeft(timer, cookTimers.now.value)) : ''
 }
-const timerClass = (time: StepTime) => {
-  const state = timerFor(time)?.state
+const getTimerClass = (time: StepTime) => {
+  const state = findTimer(time)?.state
   if (state === 'done') return 'bg-tone-good text-tone-good-ink ring-tone-good-line'
   if (state) return 'bg-tone-caution text-tone-caution-ink ring-tone-caution-line'
   return 'bg-sunken text-ink ring-line-strong'
 }
-const next = () => go(current.value + 1)
-const back = () => go(current.value - 1)
+const goToNextStep = () => go(current.value + 1)
+const goToPreviousStep = () => go(current.value - 1)
 
 function toggle(id: string, on: boolean) {
   const copy = new Set(ticked.value)
@@ -161,7 +161,7 @@ function toggle(id: string, on: boolean) {
   ticked.value = copy
 }
 
-function finish() {
+function finishCooking() {
   finished = true
   clearProgress(props.recipe.id)
   void router.push(recipePath)
@@ -188,7 +188,7 @@ const onTouchStart = (event: TouchEvent) => {
 const onTouchEnd = (event: TouchEvent) => {
   const touch = event.changedTouches[0]
   if (!touchStart || !touch) return
-  const direction = swipeDirection(touch.clientX - touchStart.x, touch.clientY - touchStart.y)
+  const direction = getSwipeDirection(touch.clientX - touchStart.x, touch.clientY - touchStart.y)
   touchStart = null
   if (direction) go(current.value + direction)
 }
@@ -233,20 +233,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
           <template v-for="(piece, at) in cut.segments" :key="at">
             <template v-if="piece.lineId && ingredients.has(piece.lineId)">
               <span data-step-link class="rounded-sm bg-sunken px-1 font-medium ring-1 ring-line">{{ piece.text }}</span>
-              <span v-if="amountOf(ingredients.get(piece.lineId)!)" data-inline-amount class="text-ink-muted"> (<IngredientAmount :ingredient="ingredients.get(piece.lineId)!" :factor="factor" :units="units" :weight-unit="weightUnit" /><span v-if="adjusts(ingredients.get(piece.lineId)!)" data-taste-adjust>, taste and adjust</span><span v-if="fixed(ingredients.get(piece.lineId)!)" data-not-scaled>, not scaled</span>)</span>
+              <span v-if="formatLineAmount(ingredients.get(piece.lineId)!)" data-inline-amount class="text-ink-muted"> (<IngredientAmount :ingredient="ingredients.get(piece.lineId)!" :factor="factor" :units="units" :weight-unit="weightUnit" /><span v-if="needsTasteAdjust(ingredients.get(piece.lineId)!)" data-taste-adjust>, taste and adjust</span><span v-if="isNotScaled(ingredients.get(piece.lineId)!)" data-not-scaled>, not scaled</span>)</span>
             </template>
             <button
               v-else-if="piece.time"
               type="button"
               data-time-button
-              :data-timer-state="timerFor(piece.time)?.state ?? 'idle'"
-              :aria-label="timeLabel(piece.time)"
+              :data-timer-state="findTimer(piece.time)?.state ?? 'idle'"
+              :aria-label="formatTimeLabel(piece.time)"
               class="-my-1 inline-flex min-h-11 items-center gap-1 rounded-md px-2 align-middle font-medium ring-1"
-              :class="timerClass(piece.time)"
+              :class="getTimerClass(piece.time)"
               @click="onTime(piece.time)"
             >
               <AppIcon name="lucide:timer" class="size-[0.9em] shrink-0" />{{ piece.text
-              }}<span v-if="timerFor(piece.time)" data-time-left class="tabular-nums"> · {{ timeLeft(piece.time) }}</span>
+              }}<span v-if="findTimer(piece.time)" data-time-left class="tabular-nums"> · {{ formatTimeLeft(piece.time) }}</span>
             </button>
             <template v-else>{{ piece.text }}</template>
           </template>
@@ -259,7 +259,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
             variant="secondary"
             icon="lucide:timer"
             :label="entry.step.text.slice(time.start, time.start + time.length)"
-            :aria-label="timeLabel(time)"
+            :aria-label="formatTimeLabel(time)"
             data-step-time
             @click="onTime(time)"
           />
@@ -269,9 +269,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
             <li v-for="ingredient in linked" :key="ingredient.id" data-step-ingredient class="flex gap-3 py-2">
               <IngredientAmount data-amount class="w-28 shrink-0 font-medium tabular-nums" :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" />
               <div>
-                <span data-name>{{ ingredientLabel(ingredient) }}</span>
-                <span v-if="adjusts(ingredient)" data-taste-adjust class="block text-sm text-ink-muted">taste and adjust</span>
-                <span v-if="fixed(ingredient)" data-not-scaled class="block text-sm text-ink-muted">not scaled</span>
+                <span data-name>{{ formatIngredientLabel(ingredient) }}</span>
+                <span v-if="needsTasteAdjust(ingredient)" data-taste-adjust class="block text-sm text-ink-muted">taste and adjust</span>
+                <span v-if="isNotScaled(ingredient)" data-not-scaled class="block text-sm text-ink-muted">not scaled</span>
               </div>
             </li>
           </ul>
@@ -294,7 +294,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
     <CookTimerTray
       :rows="cookTimers.rows.value"
       :sound-on="cookTimers.soundOn.value"
-      @pause="cookTimers.pause"
+      @pause="cookTimers.pauseTimer"
       @resume="cookTimers.resume"
       @add-minute="cookTimers.addMinute"
       @remove="onRemove"
@@ -312,9 +312,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
         data-scale-button
         @click="scaleOpen = true"
       />
-      <AppButton class="min-h-14! text-lg" variant="secondary" label="Back" :disabled="current === 1" @click="back" />
-      <AppButton v-if="current < total" class="min-h-14! text-lg" label="Next" @click="next" />
-      <AppButton v-else class="min-h-14! text-lg" label="Finish" @click="finish" />
+      <AppButton class="min-h-14! text-lg" variant="secondary" label="Back" :disabled="current === 1" @click="goToPreviousStep" />
+      <AppButton v-if="current < total" class="min-h-14! text-lg" label="Next" @click="goToNextStep" />
+      <AppButton v-else class="min-h-14! text-lg" label="Finish" @click="finishCooking" />
     </footer>
 
     <AppSheet v-model:open="scaleOpen" title="Scale" portal="#kf-night">
@@ -334,11 +334,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
           <li v-for="ingredient in group.ingredients" :key="ingredient.id" data-cook-ingredient>
             <AppCheckbox
               :model-value="ticked.has(ingredient.id)"
-              :label="`${amountOf(ingredient)} ${ingredientLabel(ingredient)}`.trim()"
+              :label="`${formatLineAmount(ingredient)} ${formatIngredientLabel(ingredient)}`.trim()"
               @update:model-value="toggle(ingredient.id, $event === true)"
             >
               <template v-if="needsRichLabel(ingredient)" #label
-                ><IngredientAmount :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" /> {{ ingredientLabel(ingredient) }}<span v-if="adjusts(ingredient)" data-taste-adjust class="text-sm text-ink-muted">, taste and adjust</span><span v-if="fixed(ingredient)" data-not-scaled class="text-sm text-ink-muted">, not scaled</span></template
+                ><IngredientAmount :ingredient="ingredient" :factor="factor" :units="units" :weight-unit="weightUnit" /> {{ formatIngredientLabel(ingredient) }}<span v-if="needsTasteAdjust(ingredient)" data-taste-adjust class="text-sm text-ink-muted">, taste and adjust</span><span v-if="isNotScaled(ingredient)" data-not-scaled class="text-sm text-ink-muted">, not scaled</span></template
               >
             </AppCheckbox>
           </li>

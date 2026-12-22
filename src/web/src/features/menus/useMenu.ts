@@ -17,7 +17,7 @@ export function useMenu(menuId: string) {
       menu.value = await source.loadMenu(menuId)
       status.value = 'ready'
     } catch (error) {
-      const failure = source.failureOf(error)
+      const failure = source.toFailure(error)
       missing.value = failure.kind === 'notFound'
       problem.value = failure.message
       status.value = 'failed'
@@ -33,7 +33,7 @@ export function useMenu(menuId: string) {
       menu.value = await action()
       return true
     } catch (error) {
-      problem.value = source.failureOf(error).message
+      problem.value = source.toFailure(error).message
       return false
     } finally {
       working.value = false
@@ -48,7 +48,7 @@ export function useMenu(menuId: string) {
       await source.deleteMenuOf(menuId)
       return true
     } catch (error) {
-      problem.value = source.failureOf(error).message
+      problem.value = source.toFailure(error).message
       return false
     } finally {
       working.value = false

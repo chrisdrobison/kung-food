@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { RecipeSource } from './recipeView'
+import type { RecipeProvenance } from './recipeModel'
 
-defineProps<{ source: RecipeSource | null }>()
+defineProps<{ source: RecipeProvenance | null }>()
 </script>
 
 <template>

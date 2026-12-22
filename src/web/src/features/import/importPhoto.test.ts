@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ImportDetail } from '@/api'
-import { importPhotoOf, keepPhotoOf } from './importPhoto'
+import { getImportPhotoFacts, getKeepPhotoChoice } from './importPhoto'
 
 const detail = (image?: ImportDetail['image']): ImportDetail => ({
   id: 'import-1',
@@ -21,13 +21,13 @@ const failed = { state: 'Failed', width: 0, height: 0, version: '', failureReaso
 
 describe('what the review shows of the page photo', () => {
   it('is nothing when the import has no photo or the household is not known yet', () => {
-    expect(importPhotoOf(null, 'house', false)).toBeNull()
-    expect(importPhotoOf(detail(), 'house', false)).toBeNull()
-    expect(importPhotoOf(detail(kept), null, false)).toBeNull()
+    expect(getImportPhotoFacts(null, 'house', false)).toBeNull()
+    expect(getImportPhotoFacts(detail(), 'house', false)).toBeNull()
+    expect(getImportPhotoFacts(detail(kept), null, false)).toBeNull()
   })
 
   it('is our own preview address with the version token, never any other address', () => {
-    expect(importPhotoOf(detail(kept), 'house', false)).toEqual({
+    expect(getImportPhotoFacts(detail(kept), 'house', false)).toEqual({
       state: 'kept',
       width: 1200,
       height: 800,
@@ -36,22 +36,22 @@ describe('what the review shows of the page photo', () => {
   })
 
   it('is a wait while the photo is being copied and nothing once the wait was given up', () => {
-    expect(importPhotoOf(detail(fetching), 'house', true)?.state).toBe('fetching')
-    expect(importPhotoOf(detail(fetching), 'house', false)).toBeNull()
+    expect(getImportPhotoFacts(detail(fetching), 'house', true)?.state).toBe('fetching')
+    expect(getImportPhotoFacts(detail(fetching), 'house', false)).toBeNull()
   })
 
   it('is a quiet failure when no copy was kept', () => {
-    expect(importPhotoOf(detail(failed), 'house', false)).toEqual({ state: 'failed', width: 0, height: 0, src: null })
+    expect(getImportPhotoFacts(detail(failed), 'house', false)).toEqual({ state: 'failed', width: 0, height: 0, src: null })
   })
 })
 
 describe('what to send as keepPhoto', () => {
   it('is the choice for a photo the member can see, false for one they cannot and nothing when there is none', () => {
-    expect(keepPhotoOf(detail(kept), true)).toBe(true)
-    expect(keepPhotoOf(detail(kept), false)).toBe(false)
-    expect(keepPhotoOf(detail(fetching), true)).toBe(false)
-    expect(keepPhotoOf(detail(failed), true)).toBe(false)
-    expect(keepPhotoOf(detail(), true)).toBeUndefined()
-    expect(keepPhotoOf(null, true)).toBeUndefined()
+    expect(getKeepPhotoChoice(detail(kept), true)).toBe(true)
+    expect(getKeepPhotoChoice(detail(kept), false)).toBe(false)
+    expect(getKeepPhotoChoice(detail(fetching), true)).toBe(false)
+    expect(getKeepPhotoChoice(detail(failed), true)).toBe(false)
+    expect(getKeepPhotoChoice(detail(), true)).toBeUndefined()
+    expect(getKeepPhotoChoice(null, true)).toBeUndefined()
   })
 })

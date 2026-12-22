@@ -1,15 +1,15 @@
 import type { CookLogSummaryDetail, NutritionDetail, RecipeFoodConflictDetail, RecipePhotoDetail } from '@/api'
-import { type EstimatedWeight, type Quantity, type Ratio, type ScaleMode, type UnitSystem, DEFAULT_TOLERANCE, displayScaled, lineScaleMode, notScaled, ratio, renderDisplayed, tasteAndAdjust, weightViewAmount } from '@/kitchen'
+import { type LineWeight, type Quantity, type Rational, type ScaleMode, type UnitSystem, DEFAULT_TOLERANCE, displayByScaleMode, resolveScaleMode, isNotScaled, createRational, renderDisplayed, shouldTasteAndAdjust, displayWeightView } from '@/kitchen'
 
 /** The portion a line's weight was worked out from, for one of its measure, as the API gives it. */
 export interface WeightBasis {
   measure: string
   preparation: string | null
-  grams: Ratio
+  grams: Rational
 }
 
 /** The API's weight for the stored amount. `basis` is absent in a copy kept before the API sent it. */
-export type IngredientWeight = EstimatedWeight & { basis?: WeightBasis }
+export type IngredientWeight = LineWeight & { basis?: WeightBasis }
 
 export interface Ingredient {
   id: string
@@ -22,10 +22,10 @@ export interface Ingredient {
   /** `scaleMode` is absent for a copy kept before the API sent it, and then reads as linear. */
   knownFood?: { id: string; name: string; aisle: string; scaleMode?: ScaleMode } | null
   /** The recipe of the household this line uses; `scale` is what the API gives for how much of it the line asks for. */
-  subRecipe?: { id: string; title: string; scale?: Ratio }
+  subRecipe?: { id: string; title: string; scale?: Rational }
 }
 
-export const foodNote = (food: { name: string; aisle: string }) => `${food.name}, ${food.aisle.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ And /, ' and ').toLowerCase()}`
+export const formatFoodNote = (food: { name: string; aisle: string }) => `${food.name}, ${food.aisle.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ And /, ' and ').toLowerCase()}`
 
 export interface IngredientGroup {
   id: string
@@ -52,7 +52,7 @@ export interface StepPiece {
 }
 
 /** The step's text in order as plain pieces and linked pieces; a link that does not fit the text is ignored. */
-export function stepPieces(step: Step): StepPiece[] {
+export function splitStepIntoPieces(step: Step): StepPiece[] {
   const pieces: StepPiece[] = []
   let at = 0
   for (const link of [...step.links].sort((a, b) => a.start - b.start)) {
@@ -72,7 +72,7 @@ export interface StepGroup {
 }
 
 /** Where an imported recipe came from, or that an assistant wrote it through an access token. */
-export type RecipeSource =
+export type RecipeProvenance =
   | { kind: 'page'; url: string; host: string }
   | { kind: 'pasted' }
   | { kind: 'file'; fileName: string; driveFileId?: string }
@@ -96,16 +96,16 @@ export interface RecipeImport {
 
 /** What the recipe makes. With no amount it is words only and cannot drive scaling by servings. */
 export interface RecipeYield {
-  amount?: Ratio
+  amount?: Rational
   /** The high end of a range such as 4 to 6. */
-  amountTo?: Ratio
+  amountTo?: Rational
   unit?: string
 }
 
 export interface Recipe {
   id: string
   title: string
-  source: RecipeSource | null
+  source: RecipeProvenance | null
   /** Set for a copy of another household's recipe; absent for the rest, and for a copy kept before the API sent it. */
   copiedFrom?: RecipeCopiedFrom
   imported: RecipeImport | null
@@ -154,34 +154,34 @@ export const isScale = (value: unknown): value is string => typeof value === 'st
 
 export function parseScale(value: string) {
   const [numerator, denominator = '1'] = value.split('/')
-  return ratio(BigInt(numerator!), BigInt(denominator))
+  return createRational(BigInt(numerator!), BigInt(denominator))
 }
 
 /** The line's amount at this scale and units, with whether it is an estimate, weighed, to taste or not scaled. */
-export function ingredientShown(ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView, weightUnit: WeightUnit = 'g') {
+export function describeShownIngredient(ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView, weightUnit: WeightUnit = 'g') {
   if (!ingredient.quantity) return { text: '', estimate: false, weighed: false, tasteAdjust: false, notScaled: false }
-  const mode = lineScaleMode(ingredient.knownFood?.scaleMode ?? 'linear', ingredient.note)
-  const tasteAdjust = tasteAndAdjust(ingredient.quantity, factor, mode)
-  const fixed = notScaled(ingredient.quantity, factor, mode)
+  const mode = resolveScaleMode(ingredient.knownFood?.scaleMode ?? 'linear', ingredient.note)
+  const tasteAdjust = shouldTasteAndAdjust(ingredient.quantity, factor, mode)
+  const fixed = isNotScaled(ingredient.quantity, factor, mode)
   if (view === 'weight') {
-    const { text, isEstimate, weighed } = weightViewAmount(ingredient.quantity, ingredient.weight, factor, weightUnit === 'oz' ? 'us' : 'metric', DEFAULT_TOLERANCE, mode)
+    const { text, isEstimate, weighed } = displayWeightView(ingredient.quantity, ingredient.weight, factor, weightUnit === 'oz' ? 'us' : 'metric', DEFAULT_TOLERANCE, mode)
     return { text, estimate: isEstimate, weighed, tasteAdjust, notScaled: fixed }
   }
-  return { text: renderDisplayed(displayScaled(ingredient.quantity, factor, mode, view, DEFAULT_TOLERANCE)), estimate: false, weighed: false, tasteAdjust, notScaled: fixed }
+  return { text: renderDisplayed(displayByScaleMode(ingredient.quantity, factor, mode, view, DEFAULT_TOLERANCE)), estimate: false, weighed: false, tasteAdjust, notScaled: fixed }
 }
 
 /** The amount at this scale and units, or an empty string for a line with no quantity. */
-export const ingredientAmount = (ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView, weightUnit: WeightUnit = 'g') =>
-  ingredientShown(ingredient, factor, view, weightUnit).text
+export const formatIngredientAmount = (ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView, weightUnit: WeightUnit = 'g') =>
+  describeShownIngredient(ingredient, factor, view, weightUnit).text
 
 const unitWords = { oz: ['ounce', 'ounces'], lb: ['pound', 'pounds'] } as const
 
 /** An estimate's text said in words: "~250 g" is "about 250 g, estimated" and "~1 lb + 2 oz" is "about 1 pound + 2 ounces, estimated". */
-export const estimateWords = (text: string) =>
+export const formatSpokenEstimate = (text: string) =>
   `about ${text.replace(/^~/, '').replace(/(\S+) (oz|lb)(?!\w)/g, (_all, amount: string, code: 'oz' | 'lb') => `${amount} ${unitWords[code][amount === '1' ? 0 : 1]}`)}, estimated`
 
 export const weightNote = '~ marks an estimate from USDA average weights.'
 
 /** The food and its note, or the original text when the line has no food. */
-export const ingredientLabel = (ingredient: Ingredient) =>
+export const formatIngredientLabel = (ingredient: Ingredient) =>
   ingredient.food ? (ingredient.note ? `${ingredient.food}, ${ingredient.note}` : ingredient.food) : ingredient.text

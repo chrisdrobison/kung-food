@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ratio, ratioToString, scaleYield, servingsFactor, yieldText } from './index'
+import { createRational, ratioToString, scaleYield, calculateServingsFactor, formatYield } from './index'
 
 interface Fraction {
   n: string | number
@@ -23,12 +23,12 @@ const rows: Row[] = readdirSync(fixtureDirectory)
   .sort()
   .flatMap((name) => (JSON.parse(readFileSync(join(fixtureDirectory, name), 'utf8')) as { rows: Row[] }).rows)
 
-const fraction = (value: Fraction) => ratio(BigInt(value.n), BigInt(value.d))
+const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
 const text = (value: Fraction | undefined) => (value ? ratioToString(fraction(value)) : null)
 
 function run(row: Row) {
   const base = fraction(row.base.amount)
-  const factor = row.wanted ? servingsFactor(base, fraction(row.wanted)) : fraction(row.factor!)
+  const factor = row.wanted ? calculateServingsFactor(base, fraction(row.wanted)) : fraction(row.factor!)
   return { factor, scaled: scaleYield(base, row.base.to && fraction(row.base.to), factor) }
 }
 
@@ -49,6 +49,6 @@ describe('Servings golden fixtures', () => {
     }
     expect(ratioToString(scaled.amount)).toBe(text(row.expect.amount))
     expect(scaled.amountTo ? ratioToString(scaled.amountTo) : null).toBe(text(row.expect.to))
-    expect(yieldText(scaled)).toBe(row.expect.text)
+    expect(formatYield(scaled)).toBe(row.expect.text)
   })
 })

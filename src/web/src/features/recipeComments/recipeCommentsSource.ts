@@ -29,7 +29,7 @@ export async function loadConversations(recipeId: string): Promise<RecipeConvers
   return (await listRecipeComments({ path: { householdId, recipeId } })).data
 }
 
-export const sharedSource = (cookbookId: string, recipeId: string): CommentSource => ({
+export const createSharedCommentSource = (cookbookId: string, recipeId: string): CommentSource => ({
   async send(text) {
     const householdId = await useHouseholdStore().resolve()
     return (await commentOnSharedRecipe({ path: { householdId, cookbookId, recipeId }, body: { text } })).data
@@ -40,7 +40,7 @@ export const sharedSource = (cookbookId: string, recipeId: string): CommentSourc
   },
 })
 
-export const ownSource = (cookbookId: string, recipeId: string): CommentSource => ({
+export const createOwnCommentSource = (cookbookId: string, recipeId: string): CommentSource => ({
   async send(text) {
     const householdId = await useHouseholdStore().resolve()
     return (await commentOnRecipe({ path: { householdId, cookbookId, recipeId }, body: { text } })).data

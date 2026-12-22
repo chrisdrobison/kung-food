@@ -3,12 +3,12 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { MenuDetail } from '@/api'
 import AppInfo from '@/ui/AppInfo.vue'
-import { timelineDays, untimedDishes } from './menus'
+import { groupTimelineByDay, listUntimedDishes } from './menus'
 
 const props = defineProps<{ menu: MenuDetail }>()
 
-const days = computed(() => timelineDays(props.menu.timeline, props.menu.date))
-const untimed = computed(() => untimedDishes(props.menu))
+const days = computed(() => groupTimelineByDay(props.menu.timeline, props.menu.date))
+const untimed = computed(() => listUntimedDishes(props.menu))
 </script>
 
 <template>

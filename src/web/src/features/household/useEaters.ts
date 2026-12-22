@@ -1,13 +1,13 @@
 import { reactive, ref } from 'vue'
 import type { EaterDetail } from '@/api'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import { loadEaters } from './eatersSource'
 
-const byName = (a: EaterDetail, b: EaterDetail) =>
+const compareByName = (a: EaterDetail, b: EaterDetail) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id)
 
 /** Sorts eaters as the server lists them: members first, then the rest by name. */
-const inOrder = (eaters: EaterDetail[]) => [...eaters.filter((e) => e.hasLogin), ...eaters.filter((e) => !e.hasLogin).sort(byName)]
+const sortMembersFirst = (eaters: EaterDetail[]) => [...eaters.filter((e) => e.hasLogin), ...eaters.filter((e) => !e.hasLogin).sort(compareByName)]
 
 /** The one list of eaters on the account page, shared by everything that shows or changes them. */
 export function useEaters() {
@@ -19,13 +19,13 @@ export function useEaters() {
       eaters.value = await loadEaters()
       failure.value = null
     } catch (error) {
-      failure.value = failureOf(error).message
+      failure.value = toFailure(error).message
     }
   }
 
   const put = (saved: EaterDetail) => {
     const held = eaters.value ?? []
-    eaters.value = held.some((e) => e.id === saved.id) ? inOrder(held.map((e) => (e.id === saved.id ? saved : e))) : inOrder([...held, saved])
+    eaters.value = held.some((e) => e.id === saved.id) ? sortMembersFirst(held.map((e) => (e.id === saved.id ? saved : e))) : sortMembersFirst([...held, saved])
   }
 
   const drop = (id: string) => {

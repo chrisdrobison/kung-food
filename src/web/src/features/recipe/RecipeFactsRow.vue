@@ -1,24 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Ratio } from '@/kitchen'
-import { todayLocal, whenWords } from '@/features/cookLog/cookLog'
+import type { Rational } from '@/kitchen'
+import { formatTimeSince } from '@/features/cookLog/cookLog'
+import { getTodayDate } from '@/features/planning/weekDates'
 import { useCookLog } from '@/features/cookLog/useCookLog'
-import type { Recipe } from './recipeView'
-import { formatMinutes, timeFacts, yieldFact } from './servings'
+import type { Recipe } from './recipeModel'
+import { formatMinutes, listTimeFacts, buildYieldFact } from './servings'
 
-const props = defineProps<{ recipe: Recipe; factor: Ratio }>()
+const props = defineProps<{ recipe: Recipe; factor: Rational }>()
 
 const { summary } = useCookLog(props.recipe.id)
 
 const facts = computed(() => {
   const rows: { key: string; label: string; text: string; derived?: boolean }[] = []
   if (props.recipe.yield) {
-    const shown = yieldFact(props.recipe.yield, props.factor)
+    const shown = buildYieldFact(props.recipe.yield, props.factor)
     if (shown?.text) rows.push({ key: 'yield', ...shown })
   }
-  for (const time of timeFacts(props.recipe))
+  for (const time of listTimeFacts(props.recipe))
     rows.push({ key: time.key, label: time.label, text: formatMinutes(time.minutes), derived: time.derived })
-  if (summary.value) rows.push({ key: 'cooked', label: 'Cooked', text: whenWords(summary.value.lastCookedOn, todayLocal()) })
+  if (summary.value) rows.push({ key: 'cooked', label: 'Cooked', text: formatTimeSince(summary.value.lastCookedOn, getTodayDate()) })
   return rows
 })
 </script>

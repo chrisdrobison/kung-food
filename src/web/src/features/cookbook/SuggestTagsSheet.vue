@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
@@ -9,7 +9,7 @@ import AppField from '@/ui/AppField.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { type AcceptedTag, failureMessage, recipeCount } from './cookbookSource'
+import { type AcceptedTag, getFailureMessage, formatRecipeCount } from './cookbookSource'
 import type { AcceptedTags, TagSuggestion } from './useCookbookRecipes'
 
 interface Row {
@@ -59,7 +59,7 @@ async function ask() {
     stage.value = rows.value.length === 0 ? 'none' : 'suggested'
   } catch (error) {
     if (mine !== epoch) return
-    failure.value = failureMessage(failureOf(error))
+    failure.value = getFailureMessage(toFailure(error))
     stage.value = 'failed'
   }
 }
@@ -74,19 +74,19 @@ watch(
   { immediate: true },
 )
 
-const ticked = (row: Row) => row.recipes.filter((recipe) => row.ticks[recipe.id]).map((recipe) => recipe.id)
-const tagTicked = (row: Row) => ticked(row).length > 0
+const getTickedRecipeIds = (row: Row) => row.recipes.filter((recipe) => row.ticks[recipe.id]).map((recipe) => recipe.id)
+const hasTickedRecipes = (row: Row) => getTickedRecipeIds(row).length > 0
 
 function tickTag(row: Row, on: boolean) {
   for (const recipe of row.recipes) row.ticks[recipe.id] = on
 }
 
-const chosen = computed<AcceptedTag[]>(() => rows.value.filter(tagTicked).map((row) => ({ label: row.label, recipeIds: ticked(row) })))
+const chosen = computed<AcceptedTag[]>(() => rows.value.filter(hasTickedRecipes).map((row) => ({ label: row.label, recipeIds: getTickedRecipeIds(row) })))
 const recipesTagged = computed(() => new Set(chosen.value.flatMap((tag) => tag.recipeIds)).size)
 const summary = computed(() =>
   chosen.value.length === 0
     ? 'Nothing is added.'
-    : `${chosen.value.length} ${chosen.value.length === 1 ? 'tag goes' : 'tags go'} on ${recipeCount(recipesTagged.value)}.`,
+    : `${chosen.value.length} ${chosen.value.length === 1 ? 'tag goes' : 'tags go'} on ${formatRecipeCount(recipesTagged.value)}.`,
 )
 
 async function startRename(row: Row) {
@@ -118,7 +118,7 @@ async function confirm() {
     if (mine !== epoch) return
     open.value = false
   } catch (error) {
-    if (mine === epoch) refusal.value = failureMessage(failureOf(error))
+    if (mine === epoch) refusal.value = getFailureMessage(toFailure(error))
   } finally {
     working.value = false
   }
@@ -155,10 +155,10 @@ async function confirm() {
               @keydown.enter.prevent="finishRenameByEnter(row)"
               @focusout="finishRename(row)"
             />
-            <AppCheckbox v-else class="min-w-0 flex-1" :model-value="tagTicked(row)" :label="row.label" @update:model-value="tickTag(row, $event)">
+            <AppCheckbox v-else class="min-w-0 flex-1" :model-value="hasTickedRecipes(row)" :label="row.label" @update:model-value="tickTag(row, $event)">
               <template #label>
                 <span class="font-semibold break-words">{{ row.label }}</span>
-                <span class="ml-2 text-ink-muted">{{ recipeCount(row.recipes.length) }}</span>
+                <span class="ml-2 text-ink-muted">{{ formatRecipeCount(row.recipes.length) }}</span>
               </template>
             </AppCheckbox>
             <AppChip v-if="row.isNew" label="New" />

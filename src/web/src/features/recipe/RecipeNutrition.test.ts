@@ -6,7 +6,7 @@ import { mountApp } from '@/test/mountApp'
 import { stubContainerWidth } from '@/test/containerWidth'
 import RecipePanels from './RecipePanels.vue'
 import RecipeNutrition from './RecipeNutrition.vue'
-import type { Recipe, UnitView, WeightUnit } from './recipeView'
+import type { Recipe, UnitView, WeightUnit } from './recipeModel'
 
 const one = { numerator: 1, denominator: 1 }
 const nutrient = (key: string, shown: string, partial = false) => ({ key, amount: one, shown, partial })

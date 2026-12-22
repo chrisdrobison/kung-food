@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, type RouteLocationRaw } from 'vue-router'
-import { cookbookInAddress } from '@/features/cookbook/cookbookFilter'
-import { ENTRIES_SHOWN, entryName, mostUsedFirst, topEntries } from '@/features/recipe/sideBarEntries'
-import { tagKey, tagsInAddress } from '@/features/recipe/tags'
-import { useRecipeGroups } from '@/features/recipe/useRecipeGroups'
+import { parseCookbookIdFromAddress } from '@/features/cookbook/cookbookFilter'
+import { ENTRIES_SHOWN, formatEntryName, sortByMostUsed, pickTopEntries } from '@/features/recipe/sideBarEntries'
+import { buildTagKey, parseTagsFromAddress } from '@/features/recipe/tags'
+import { useCookbooksAndTagsStore } from '@/features/recipe/useCookbooksAndTagsStore'
 import AppIcon from '@/ui/AppIcon.vue'
 import type { AppIconName } from '@/ui/icons'
 
@@ -16,11 +16,11 @@ interface Entry {
   chosen: boolean
 }
 
-const groups = useRecipeGroups()
+const groups = useCookbooksAndTagsStore()
 const route = useRoute()
 const onList = computed(() => route.path === '/recipes')
-const chosenCookbook = computed(() => (onList.value ? cookbookInAddress(route.query.cookbook) : null))
-const chosenTags = computed(() => new Set(onList.value ? tagsInAddress(route.query.tag).map(tagKey) : []))
+const chosenCookbook = computed(() => (onList.value ? parseCookbookIdFromAddress(route.query.cookbook) : null))
+const chosenTags = computed(() => new Set(onList.value ? parseTagsFromAddress(route.query.tag).map(buildTagKey) : []))
 
 const cookbookEntries = computed<Entry[]>(() =>
   groups.cookbooks.map((cookbook) => ({
@@ -33,16 +33,16 @@ const cookbookEntries = computed<Entry[]>(() =>
 )
 const tagEntries = computed<Entry[]>(() =>
   groups.tags.map((tag) => ({
-    key: tagKey(tag.label),
+    key: buildTagKey(tag.label),
     name: tag.label,
     count: tag.count,
     to: { path: '/recipes', query: { tag: tag.label } },
-    chosen: chosenTags.value.has(tagKey(tag.label)),
+    chosen: chosenTags.value.has(buildTagKey(tag.label)),
   })),
 )
 
 const expanded = ref({ cookbooks: false, tags: false })
-const shown = (all: Entry[], open: boolean) => (open ? mostUsedFirst(all) : topEntries(all, (entry) => entry.chosen))
+const pickShownEntries = (all: Entry[], open: boolean) => (open ? sortByMostUsed(all) : pickTopEntries(all, (entry) => entry.chosen))
 
 const sections = computed<
   Array<{ id: 'cookbooks' | 'tags'; title: string; icon: AppIconName; all: Entry[]; entries: Entry[]; offline: boolean }>
@@ -52,7 +52,7 @@ const sections = computed<
     title: 'Cookbooks',
     icon: 'lucide:book' as const,
     all: cookbookEntries.value,
-    entries: shown(cookbookEntries.value, expanded.value.cookbooks),
+    entries: pickShownEntries(cookbookEntries.value, expanded.value.cookbooks),
     offline: groups.cookbooksOffline,
   },
   {
@@ -60,7 +60,7 @@ const sections = computed<
     title: 'Tags',
     icon: 'lucide:hash' as const,
     all: tagEntries.value,
-    entries: shown(tagEntries.value, expanded.value.tags),
+    entries: pickShownEntries(tagEntries.value, expanded.value.tags),
     offline: false,
   },
 ].filter((section) => section.all.length > 0 || section.offline))
@@ -77,7 +77,7 @@ const sections = computed<
             <a
               :href="href"
               :aria-current="entry.chosen ? 'true' : undefined"
-              :aria-label="entryName(entry.name, entry.count)"
+              :aria-label="formatEntryName(entry.name, entry.count)"
               data-side-entry
               class="flex min-h-(--kf-chip) pointer-coarse:min-h-(--kf-target) items-center gap-3 rounded-lg px-3 py-1 text-sm no-underline"
               :class="entry.chosen ? 'bg-accent-soft font-semibold text-accent-soft-ink' : 'text-ink-muted hover:bg-sunken hover:text-ink'"

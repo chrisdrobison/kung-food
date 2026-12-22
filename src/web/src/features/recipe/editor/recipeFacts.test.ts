@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { blankFacts, checkFacts, factsBody, factsOfImport, factsOfRecipe, filledNotes } from './recipeFacts'
+import { createBlankFacts, checkFacts, buildFactsBody, toFactsFromImport, toFactsFromRecipe, listFilledNotes } from './recipeFacts'
 
-const facts = (over: Partial<ReturnType<typeof blankFacts>> = {}) => ({ ...blankFacts(), ...over })
+const facts = (over: Partial<ReturnType<typeof createBlankFacts>> = {}) => ({ ...createBlankFacts(), ...over })
 const withYield = (amount: string, amountTo = '', unit = '') => facts({ yield: { amount, amountTo, unit } })
 const note = (text: string) => ({ key: text, text })
 
 describe('checking the yield, times and notes', () => {
   it('finds nothing wrong with empty facts', () => {
-    expect(checkFacts(blankFacts())).toEqual([])
+    expect(checkFacts(createBlankFacts())).toEqual([])
   })
 
   it('reads amounts as ingredient quantities are read', () => {
@@ -46,12 +46,12 @@ describe('checking the yield, times and notes', () => {
 
 describe('the body sent for facts', () => {
   it('leaves out what is empty', () => {
-    expect(factsBody(blankFacts())).toEqual({})
+    expect(buildFactsBody(createBlankFacts())).toEqual({})
   })
 
   it('sends the exact yield, whole minutes and trimmed notes', () => {
     expect(
-      factsBody(facts({ yield: { amount: '1 1/2', amountTo: '2', unit: ' dozen ' }, prepMinutes: '10', totalMinutes: '90', notes: [note(' Keeps. '), note(' ')] })),
+      buildFactsBody(facts({ yield: { amount: '1 1/2', amountTo: '2', unit: ' dozen ' }, prepMinutes: '10', totalMinutes: '90', notes: [note(' Keeps. '), note(' ')] })),
     ).toEqual({
       yield: { amount: { numerator: 3, denominator: 2 }, amountTo: { numerator: 2, denominator: 1 }, unit: 'dozen' },
       prepMinutes: 10,
@@ -61,24 +61,24 @@ describe('the body sent for facts', () => {
   })
 
   it('sends a yield of words alone', () => {
-    expect(factsBody(withYield('', '', 'one pie')).yield).toEqual({ amount: null, amountTo: null, unit: 'one pie' })
+    expect(buildFactsBody(withYield('', '', 'one pie')).yield).toEqual({ amount: null, amountTo: null, unit: 'one pie' })
   })
 })
 
 describe('starting the editor from stored facts', () => {
   it('shows a stored yield as typed text', () => {
-    const draft = factsOfRecipe({ yield: { amount: { numerator: 3, denominator: 2 }, amountTo: null, unit: 'dozen' }, prepMinutes: 10, notes: ['A'] })
+    const draft = toFactsFromRecipe({ yield: { amount: { numerator: 3, denominator: 2 }, amountTo: null, unit: 'dozen' }, prepMinutes: 10, notes: ['A'] })
     expect(draft.yield).toEqual({ amount: '1 1/2', amountTo: '', unit: 'dozen' })
     expect(draft.prepMinutes).toBe('10')
-    expect(filledNotes(draft.notes).map((n) => n.text)).toEqual(['A'])
+    expect(listFilledNotes(draft.notes).map((n) => n.text)).toEqual(['A'])
   })
 
   it('starts empty for a recipe cached before these existed', () => {
-    expect(factsOfRecipe({})).toEqual(blankFacts())
+    expect(toFactsFromRecipe({})).toEqual(createBlankFacts())
   })
 
   it('starts the review from the structured yield, times and notes of an import draft', () => {
-    const draft = factsOfImport({
+    const draft = toFactsFromImport({
       parsedYield: { amount: { numerator: 4, denominator: 1 }, amountTo: { numerator: 6, denominator: 1 }, unit: 'servings' },
       prepMinutes: 10,
       cookMinutes: null,

@@ -1,11 +1,11 @@
 import { reactive, ref } from 'vue'
 import type { HouseholdDetail } from '@/api'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import { useHouseholdStore } from './useHouseholdStore'
 import { loadHouseholds } from './householdSource'
 
 /** The household the account page shows: its name and the signed-in account's role in it. */
-export function useHousehold() {
+export function useAccountHousehold() {
   const household = ref<HouseholdDetail | null>(null)
   const households = ref<HouseholdDetail[]>([])
   const failure = ref<string | null>(null)
@@ -17,7 +17,7 @@ export function useHousehold() {
       households.value = loaded.households
       failure.value = null
     } catch (error) {
-      failure.value = failureOf(error).message
+      failure.value = toFailure(error).message
     }
   }
 
@@ -36,4 +36,4 @@ export function useHousehold() {
   return reactive({ household, households, failure, load, put, choose })
 }
 
-export type HouseholdView = ReturnType<typeof useHousehold>
+export type HouseholdView = ReturnType<typeof useAccountHousehold>

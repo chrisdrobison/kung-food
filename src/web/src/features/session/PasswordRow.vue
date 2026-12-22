@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { ApiProblem } from '@/api'
 import AccountRow from '@/features/account/AccountRow.vue'
 import { useOnline } from '@/features/export/useOnline'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
@@ -65,8 +65,8 @@ async function save() {
   } catch (error) {
     const type = error instanceof ApiProblem ? error.type : undefined
     if (type === 'urn:kungfood:problem:current-password-wrong') currentError.value = 'That is not your current password.'
-    else if (type === 'urn:kungfood:problem:password-invalid') nextError.value = failureOf(error).message
-    else failure.value = failureOf(error).message
+    else if (type === 'urn:kungfood:problem:password-invalid') nextError.value = toFailure(error).message
+    else failure.value = toFailure(error).message
     await focusFirstError(form.value)
   } finally {
     working.value = false

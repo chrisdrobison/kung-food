@@ -10,7 +10,7 @@ vi.mock('@/features/live/liveHub', async () => await import('@/test/liveHubFake'
 vi.mock('./shoppingSource', () => ({
   loadShoppingList: vi.fn(),
   setChecked: vi.fn(),
-  failureMessage: (error: unknown) => String(error),
+  getFailureMessage: (error: unknown) => String(error),
   mayRetry: () => false,
   isGone: () => false,
   needsConnection: '',

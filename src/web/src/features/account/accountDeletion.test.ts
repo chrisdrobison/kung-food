@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminAccount, AdminAccountList } from '@/api'
-import { actionText } from '@/features/admin/adminActivityText'
+import { describeAction } from '@/features/admin/adminActivityText'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { chooseFromMenu, menuButton, menuEntriesOf } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
@@ -234,6 +234,6 @@ describe('deleting an account as an admin', () => {
   })
 
   it('words the Activity entry', () => {
-    expect(actionText('account-deleted')).toBe('Deleted account')
+    expect(describeAction('account-deleted')).toBe('Deleted account')
   })
 })

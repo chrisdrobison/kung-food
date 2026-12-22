@@ -44,26 +44,26 @@ export async function loadRealPlugins() {
   return loaded.config.plugins
 }
 
-export const missingDefaults = ({ bundled, defaults }) =>
+export const findMissingDefaults = ({ bundled, defaults }) =>
   defaults.filter((d) => !bundled.has(d.name))
 
 const iconPattern = /(?<![\w-])(?:i-)?lucide[:-][a-z0-9]+(?:-[a-z0-9]+)*(?![\w-])/g
 
-export function unbundledReferences(text, bundled) {
+export function findUnbundledReferences(text, bundled) {
   return [...text.matchAll(iconPattern)].map((m) => toName(m[0])).filter((n) => !bundled.has(n))
 }
 
-export function sourceFiles(dir = join(root, 'src')) {
+export function listSourceFiles(dir = join(root, 'src')) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
-      ? sourceFiles(join(dir, e.name))
+      ? listSourceFiles(join(dir, e.name))
       : /\.(vue|ts)$/.test(e.name)
         ? [join(dir, e.name)]
         : [],
   )
 }
 
-export async function problemsInProject() {
+export async function findProjectProblems() {
   const problems = []
   let result
   try {
@@ -71,11 +71,11 @@ export async function problemsInProject() {
   } catch (e) {
     return [`Nuxt UI could not bundle the icons in src/ui/icons.ts: ${e.message}`]
   }
-  for (const d of missingDefaults(result)) {
+  for (const d of findMissingDefaults(result)) {
     problems.push(`Nuxt UI default icon "${d.slot}" is ${d.name}, which is not bundled`)
   }
-  for (const file of sourceFiles()) {
-    for (const name of unbundledReferences(readFileSync(file, 'utf8'), result.bundled)) {
+  for (const file of listSourceFiles()) {
+    for (const name of findUnbundledReferences(readFileSync(file, 'utf8'), result.bundled)) {
       problems.push(`${file.slice(root.length)} uses ${name}, which is not bundled`)
     }
   }

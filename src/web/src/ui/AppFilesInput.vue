@@ -17,7 +17,7 @@ const input = ref<HTMLInputElement | null>(null)
 
 const chosen = computed(() => model.value.map((file) => file.name).join(', '))
 
-function changed(event: Event) {
+function onFilesChange(event: Event) {
   model.value = [...((event.target as HTMLInputElement).files ?? [])]
 }
 
@@ -43,7 +43,7 @@ watch(model, (files) => {
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="[hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined"
       class="min-h-(--kf-control) w-full min-w-0 rounded-md border border-line-strong bg-surface p-1 text-(length:--kf-field-text) text-ink file:mr-3 file:min-h-(--kf-control-sm) file:cursor-pointer file:rounded-md file:border-0 file:bg-sunken file:px-3 file:text-(length:--kf-field-text) file:font-medium file:text-ink"
-      @change="changed"
+      @change="onFilesChange"
     />
     <p v-if="chosen" class="break-all text-sm text-ink-muted" data-files-chosen>
       {{ chosen }}

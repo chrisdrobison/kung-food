@@ -10,10 +10,10 @@ import PlannedMealRow from '@/features/planning/PlannedMealRow.vue'
 import PlanShoppingButton from '@/features/planning/PlanShoppingButton.vue'
 import PlanSuggestButton from '@/features/planning/PlanSuggestButton.vue'
 import { loadWeek, needsConnection } from '@/features/planning/planningSource'
-import { offlineNoteId, shopNoteId, shopReason, suggestNoteId, suggestReason, waitingIn, waitingWords } from '@/features/planning/plannedMeals'
+import { offlineNoteId, shopNoteId, getShopDisabledReason, suggestNoteId, getSuggestDisabledReason, countAwaitingMeals, formatWaitingWords } from '@/features/planning/plannedMeals'
 import { usePlanWeek } from '@/features/planning/usePlanWeek'
 import { useShoppingList } from '@/features/shopping/useShoppingList'
-import { addDays, dayInWords, dayShort, isDate, isMonday, localDate, mondayOf, weekDays, weekInWords } from '@/features/planning/weekDates'
+import { addDays, formatDayInWords, formatShortDay, isDate, isMonday, getTodayDate, getMonday, listWeekDays, formatWeekInWords } from '@/features/planning/weekDates'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
@@ -28,15 +28,15 @@ const asked = computed(() => {
   const week = route.params.week
   return typeof week === 'string' ? week : undefined
 })
-const today = ref(localDate())
+const today = ref(getTodayDate())
 const monday = computed(() => {
-  if (asked.value === undefined || !isDate(asked.value)) return mondayOf(today.value)
-  return mondayOf(asked.value)
+  if (asked.value === undefined || !isDate(asked.value)) return getMonday(today.value)
+  return getMonday(asked.value)
 })
-const thisWeek = computed(() => mondayOf(today.value))
-const days = computed(() => weekDays(monday.value))
+const thisWeek = computed(() => getMonday(today.value))
+const days = computed(() => listWeekDays(monday.value))
 
-const { week, status, problem, load, refresh, add, edit, place, remove, skip, shop, propose, readWishes, accept } = usePlanWeek(monday)
+const { week, status, problem, load, refresh, add, edit, place, remove, skip, addWeekToShopping, propose, readWishes, accept } = usePlanWeek(monday)
 useErrorToast(() => (status.value === 'ready' ? problem.value : null))
 const shopping = useShoppingList()
 const shopOpen = ref(false)
@@ -61,8 +61,8 @@ watch(
 // The week before the current one, read only to count the meals still waiting for an answer there.
 const previous = ref<WeekPlanDetail | null>(null)
 const previousMonday = computed(() => addDays(thisWeek.value, -7))
-const waitingThis = computed(() => (monday.value === thisWeek.value ? waitingIn(week.value, today.value) : 0))
-const waitingLast = computed(() => (monday.value === thisWeek.value ? waitingIn(previous.value, today.value) : 0))
+const waitingThis = computed(() => (monday.value === thisWeek.value ? countAwaitingMeals(week.value, today.value) : 0))
+const waitingLast = computed(() => (monday.value === thisWeek.value ? countAwaitingMeals(previous.value, today.value) : 0))
 
 async function loadPrevious() {
   previous.value = null
@@ -88,14 +88,14 @@ watch(online, (now) => {
   if (now) void loadPrevious()
 })
 onMounted(() => {
-  today.value = localDate()
+  today.value = getTodayDate()
   if (online.value) {
     void load()
     void loadPrevious()
   }
 })
 
-const mealsOf = (day: string) =>
+const listMealsOn = (day: string) =>
   (week.value?.meals ?? []).filter((meal) => meal.day === day).sort((a, b) => Number(a.position) - Number(b.position))
 
 const go = (target: string) => router.push({ name: 'plan', params: { week: target } })
@@ -106,8 +106,8 @@ async function goToThisWeek() {
   heading.value?.focus()
 }
 
-const suggestWhy = computed(() => (week.value && online.value ? suggestReason(week.value, today.value) : null))
-const shopWhy = computed(() => (week.value && online.value ? shopReason(week.value) : null))
+const suggestWhy = computed(() => (week.value && online.value ? getSuggestDisabledReason(week.value, today.value) : null))
+const shopWhy = computed(() => (week.value && online.value ? getShopDisabledReason(week.value) : null))
 
 async function addMeal(meal: NewPlannedMeal) {
   const kept = await add(meal)
@@ -117,7 +117,7 @@ async function addMeal(meal: NewPlannedMeal) {
 
 /** Adds meals to shopping and reloads the held shopping list. */
 async function shopWeek(mealIds: string[], leaveOutPantry: boolean) {
-  const answer = await shop(mealIds, leaveOutPantry)
+  const answer = await addWeekToShopping(mealIds, leaveOutPantry)
   if (answer && shopping.list.value) void shopping.refresh()
   return answer
 }
@@ -127,7 +127,7 @@ async function focusAdd(day: string) {
   root.value?.querySelector<HTMLElement>(`[data-plan-day][data-date="${day}"] [data-plan-add]`)?.focus()
 }
 
-async function afterTaken(day: string, action: () => Promise<boolean>) {
+async function focusAfterTaken(day: string, action: () => Promise<boolean>) {
   const kept = await action()
   if (kept) await focusAdd(day)
   return kept
@@ -139,7 +139,7 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div class="flex min-w-0 items-center gap-1" data-plan-week :data-week="monday">
         <h1 ref="heading" tabindex="-1" class="mr-1 text-xl font-semibold outline-none" data-plan-week-title>
-          <span class="sr-only">Plan, </span>{{ weekInWords(monday) }}
+          <span class="sr-only">Plan, </span>{{ formatWeekInWords(monday) }}
         </h1>
         <AppIconButton icon="lucide:chevron-left" label="Previous week" data-plan-prev @click="go(addDays(monday, -7))" />
         <AppIconButton icon="lucide:chevron-right" label="Next week" data-plan-next @click="go(addDays(monday, 7))" />
@@ -186,7 +186,7 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
           data-plan-waiting
           :data-count="waitingThis + waitingLast"
         >
-          {{ waitingWords(waitingThis, waitingLast) }}
+          {{ formatWaitingWords(waitingThis, waitingLast) }}
           <RouterLink
             v-if="waitingLast > 0"
             :to="{ name: 'plan', params: { week: previousMonday } }"
@@ -210,19 +210,19 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
               class="col-start-1 row-start-1 min-w-0 font-semibold xl:mb-2"
               :class="day === today ? 'text-primary xl:text-accent-soft-ink' : ''"
             >
-              <span class="xl:sr-only">{{ dayInWords(day) }}</span>
-              <span class="max-xl:hidden" aria-hidden="true">{{ dayShort(day) }}</span>
+              <span class="xl:sr-only">{{ formatDayInWords(day) }}</span>
+              <span class="max-xl:hidden" aria-hidden="true">{{ formatShortDay(day) }}</span>
               <span v-if="day === today" class="ml-1 text-sm font-normal" data-plan-today>Today</span>
             </h2>
-            <ul v-if="mealsOf(day).length > 0" class="col-span-2 row-start-2 mt-2 space-y-3 xl:mt-0 xl:flex-1 [&>li+li]:border-t [&>li+li]:border-line [&>li+li]:pt-3">
+            <ul v-if="listMealsOn(day).length > 0" class="col-span-2 row-start-2 mt-2 space-y-3 xl:mt-0 xl:flex-1 [&>li+li]:border-t [&>li+li]:border-line [&>li+li]:pt-3">
               <PlannedMealRow
-                v-for="meal in mealsOf(day)"
+                v-for="meal in listMealsOn(day)"
                 :key="meal.id"
                 :meal="meal"
                 :week="week"
                 :edit="(changes) => edit(meal.id, changes)"
-                :place="(target, position) => afterTaken(day, () => place(meal.id, target, position))"
-                :remove="() => afterTaken(day, () => remove(meal.id))"
+                :place="(target, position) => focusAfterTaken(day, () => place(meal.id, target, position))"
+                :remove="() => focusAfterTaken(day, () => remove(meal.id))"
                 :skip="(skipped) => skip(meal.id, skipped, today)"
                 :today="today"
                 @answered="refresh"
@@ -236,7 +236,7 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
               variant="quiet"
               icon="lucide:plus"
               label="Add"
-              :aria-label="`Add a meal on ${dayInWords(day)}`"
+              :aria-label="`Add a meal on ${formatDayInWords(day)}`"
               :disabled="!online"
               data-plan-add
               @click="((problem = null), (adding = day))"

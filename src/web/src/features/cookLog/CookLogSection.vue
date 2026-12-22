@@ -2,8 +2,8 @@
 import { computed, nextTick, ref } from 'vue'
 import type { CookLogEntryDetail } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
-import { factorWords } from '@/features/recipe/servings'
-import { parseScale } from '@/features/recipe/recipeView'
+import { formatFactor } from '@/features/recipe/servings'
+import { parseScale } from '@/features/recipe/recipeModel'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -11,8 +11,8 @@ import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu from '@/ui/AppMenu.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import CookLogDialog from './CookLogDialog.vue'
-import { dateInWords, scaleText, timesWords, verdictTone } from './cookLog'
-import { failureMessage, removeCook } from './cookLogSource'
+import { formatDateInWords, formatScaleText, formatTimesCooked, getVerdictTone } from './cookLog'
+import { getFailureMessage, removeCookLogEntry } from './cookLogSource'
 import { useCookLog } from './useCookLog'
 
 const props = defineProps<{
@@ -23,7 +23,7 @@ const props = defineProps<{
 
 const online = useOnline()
 const blocked = computed(() => props.offline || !online.value)
-const { summary, entries, loadEntries, changed } = useCookLog(props.recipeId)
+const { summary, entries, loadEntries, refreshAfterChange } = useCookLog(props.recipeId)
 if (!blocked.value) void loadEntries()
 
 const editing = ref<CookLogEntryDetail | null>(null)
@@ -37,7 +37,7 @@ useErrorToast(problem)
 const section = ref<HTMLElement | null>(null)
 const shown = computed(() => summary.value !== null || (entries.value?.length ?? 0) > 0)
 const times = computed(() => Number(summary.value?.timesCooked ?? 0))
-const entryScale = (entry: CookLogEntryDetail) => factorWords(parseScale(scaleText(entry.scale)))
+const formatEntryScale = (entry: CookLogEntryDetail) => formatFactor(parseScale(formatScaleText(entry.scale)))
 
 function edit(entry: CookLogEntryDetail) {
   editing.value = entry
@@ -62,13 +62,13 @@ async function remove() {
   problem.value = null
   try {
     const at = entries.value?.findIndex((entry) => entry.id === removing.value?.id) ?? 0
-    await removeCook(props.recipeId, removing.value.id)
+    await removeCookLogEntry(props.recipeId, removing.value.id)
     removeOpen.value = false
-    await changed()
+    await refreshAfterChange()
     await nextTick()
     setTimeout(() => focusAfterRemoval(at), 0)
   } catch (error) {
-    problem.value = failureMessage(error)
+    problem.value = getFailureMessage(error)
   } finally {
     working.value = false
   }
@@ -79,10 +79,10 @@ async function remove() {
   <section v-if="shown" ref="section" class="mt-8 border-t border-line pt-4" aria-labelledby="cook-log-heading" data-cook-log-section>
     <h2 id="cook-log-heading" class="text-lg font-semibold">Cooked</h2>
     <div v-if="summary" class="mt-2 space-y-2" data-cook-log-summary>
-      <p class="text-ink-muted" data-cook-count>{{ timesWords(times) }}</p>
+      <p class="text-ink-muted" data-cook-count>{{ formatTimesCooked(times) }}</p>
       <ul v-if="summary.verdicts.length > 0" class="flex flex-wrap gap-2" aria-label="Latest verdicts" data-latest-verdicts>
         <li v-for="verdict in summary.verdicts" :key="verdict.eaterId" data-latest-verdict>
-          <AppChip :label="`${verdict.eaterName}: ${verdict.verdict}`" :tone="verdictTone(verdict.verdict)" />
+          <AppChip :label="`${verdict.eaterName}: ${verdict.verdict}`" :tone="getVerdictTone(verdict.verdict)" />
         </li>
       </ul>
     </div>
@@ -91,10 +91,10 @@ async function remove() {
       <li v-for="entry in entries" :key="entry.id" class="space-y-1 py-3" data-cook-log-entry>
         <div class="flex items-start justify-between gap-2">
           <p class="min-w-0 font-medium">
-            {{ dateInWords(entry.cookedOn) }}<span v-if="scaleText(entry.scale) !== '1'" class="font-normal text-ink-muted"> · {{ entryScale(entry) }}</span>
+            {{ formatDateInWords(entry.cookedOn) }}<span v-if="formatScaleText(entry.scale) !== '1'" class="font-normal text-ink-muted"> · {{ formatEntryScale(entry) }}</span>
           </p>
           <AppMenu
-            :label="`More for the cook on ${dateInWords(entry.cookedOn)}`"
+            :label="`More for the cook on ${formatDateInWords(entry.cookedOn)}`"
             :items="[
               {
                 label: 'Edit',
@@ -113,7 +113,7 @@ async function remove() {
               },
             ]"
           >
-            <template #trigger><AppIconButton icon="lucide:ellipsis" :label="`More for the cook on ${dateInWords(entry.cookedOn)}`" data-cook-log-menu /></template>
+            <template #trigger><AppIconButton icon="lucide:ellipsis" :label="`More for the cook on ${formatDateInWords(entry.cookedOn)}`" data-cook-log-menu /></template>
           </AppMenu>
         </div>
         <p v-if="entry.note" class="break-words whitespace-pre-line">
@@ -129,11 +129,11 @@ async function remove() {
     <p v-if="blocked" class="mt-2 text-sm text-ink-muted" data-cook-log-offline>The list of cooks and changing it need a connection.</p>
   </section>
 
-  <CookLogDialog v-if="editing" v-model:open="editOpen" :recipe-id="recipeId" :scale="scale" :entry="editing" @saved="changed" />
+  <CookLogDialog v-if="editing" v-model:open="editOpen" :recipe-id="recipeId" :scale="scale" :entry="editing" @saved="refreshAfterChange" />
   <AppDialog v-model:open="removeOpen" title="Delete this cook?">
     <div class="space-y-3">
       <p>
-        The cook{{ removing ? ` on ${dateInWords(removing.cookedOn)}` : '' }}
+        The cook{{ removing ? ` on ${formatDateInWords(removing.cookedOn)}` : '' }}
         and its verdicts are removed.
       </p>
     </div>

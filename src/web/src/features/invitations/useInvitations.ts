@@ -1,8 +1,8 @@
 import { nextTick, ref } from 'vue'
-import { failureMessage } from '@/features/cookbook/cookbookSource'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { getFailureMessage } from '@/features/cookbook/cookbookSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import { type OpenInvitation, loadInvitations, makeInvitation, withdrawInvitation } from './invitationsSource'
-import { invitationLink } from './invitationWords'
+import { buildInvitationLink } from './invitationText'
 
 /** The household's open invitations, the link just made (kept only until the page is left), and the changes to both. */
 export function useInvitations() {
@@ -24,7 +24,7 @@ export function useInvitations() {
     try {
       invitations.value = await loadInvitations()
     } catch (error) {
-      loadFailure.value = failureMessage(failureOf(error))
+      loadFailure.value = getFailureMessage(toFailure(error))
     }
   }
 
@@ -35,7 +35,7 @@ export function useInvitations() {
     try {
       await action()
     } catch (error) {
-      problem.value = failureMessage(failureOf(error))
+      problem.value = getFailureMessage(toFailure(error))
     } finally {
       working.value = false
     }
@@ -44,7 +44,7 @@ export function useInvitations() {
   const make = () =>
     run(async () => {
       const made = await makeInvitation()
-      link.value = invitationLink(made.token, window.location.origin)
+      link.value = buildInvitationLink(made.token, window.location.origin)
       await announce('The link is made. It is shown below.')
       await load()
     })

@@ -1,11 +1,11 @@
 import { defineComponent, h, nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useRecipeView } from './useRecipeView'
+import { useRecipeViewSettings } from './useRecipeViewSettings'
 
 function open(recipeId: string) {
-  let view!: ReturnType<typeof useRecipeView>
-  const wrapper = mount(defineComponent({ setup: () => ((view = useRecipeView(recipeId)), () => h('div')) }))
+  let view!: ReturnType<typeof useRecipeViewSettings>
+  const wrapper = mount(defineComponent({ setup: () => ((view = useRecipeViewSettings(recipeId)), () => h('div')) }))
   return { view, wrapper }
 }
 

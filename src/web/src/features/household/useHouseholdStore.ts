@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { ApiProblem, listHouseholds, onHouseholdSuspended, startHouseholdIfNone, type HouseholdDetail } from '@/api'
-import { offlineEpoch, readOffline, writeOffline } from '@/features/offline/offlineStore'
+import { getOfflineEpoch, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import { announceHouseholdChanged } from './householdChange'
 import { chooseHousehold } from './householdChoice'
@@ -42,7 +42,7 @@ export const useHouseholdStore = defineStore('household', () => {
     return listed.length > 0 ? listed : (await startHouseholdIfNone()).data
   }
 
-  async function settle(list: HouseholdDetail[], since: number) {
+  async function adoptHouseholdList(list: HouseholdDetail[], since: number) {
     if (list.length === 0) throw new Error('This account belongs to no household.')
     const [saved, seen] = await Promise.all([readOffline<string>(chosenKey), readOffline<string[]>(seenKey)])
     const before = householdId.value ?? offered
@@ -57,13 +57,13 @@ export const useHouseholdStore = defineStore('household', () => {
 
   /** Reads the account's households again and moves to another if the one in use is gone or a new one has joined. */
   async function refresh(): Promise<HouseholdDetail[]> {
-    const since = offlineEpoch()
-    await settle(await read(), since)
+    const since = getOfflineEpoch()
+    await adoptHouseholdList(await read(), since)
     return households.value
   }
 
   async function start(): Promise<string> {
-    const since = offlineEpoch()
+    const since = getOfflineEpoch()
     let list: HouseholdDetail[]
     try {
       list = await read()
@@ -74,7 +74,7 @@ export const useHouseholdStore = defineStore('household', () => {
       householdId.value = saved
       return saved
     }
-    await settle(list, since)
+    await adoptHouseholdList(list, since)
     return householdId.value!
   }
 
@@ -85,7 +85,7 @@ export const useHouseholdStore = defineStore('household', () => {
   }
 
   /** The household without asking the server: the one held, or the one kept on the device. Null when neither is known. */
-  async function known(): Promise<string | null> {
+  async function getKnownHouseholdId(): Promise<string | null> {
     const id = householdId.value ?? (await readOffline<string>(chosenKey)) ?? null
     offered ??= id
     return id
@@ -100,5 +100,5 @@ export const useHouseholdStore = defineStore('household', () => {
     await writeOffline(chosenKey, id)
   }
 
-  return { householdId, households, suspended, resolve, refresh, known, choose }
+  return { householdId, households, suspended, resolve, refresh, getKnownHouseholdId, choose }
 })

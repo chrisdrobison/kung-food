@@ -3,7 +3,7 @@ import { cook, problem } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { actionText } from './adminActivityText'
+import { describeAction } from './adminActivityText'
 
 const apps: { unmount(): void }[] = []
 let mode: 'open' | 'inviteOnly'
@@ -109,9 +109,9 @@ describe('the Sign-ups page', () => {
 
 describe('the Activity words for sign-ups', () => {
   it('reads each action as a sentence', () => {
-    expect(actionText('sign-ups-closed')).toBe('Made sign-ups invite only')
-    expect(actionText('sign-ups-opened')).toBe('Opened sign-ups')
-    expect(actionText('sign-up-invite-made')).toBe('Made a sign-up invite')
-    expect(actionText('sign-up-invite-revoked')).toBe('Revoked a sign-up invite')
+    expect(describeAction('sign-ups-closed')).toBe('Made sign-ups invite only')
+    expect(describeAction('sign-ups-opened')).toBe('Opened sign-ups')
+    expect(describeAction('sign-up-invite-made')).toBe('Made a sign-up invite')
+    expect(describeAction('sign-up-invite-revoked')).toBe('Revoked a sign-up invite')
   })
 })

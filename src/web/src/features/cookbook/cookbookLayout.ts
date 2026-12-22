@@ -21,7 +21,7 @@ export interface SectionIds {
   recipeIds: string[]
 }
 
-export function layoutOf(recipes: RecipeListItem[], sections: SectionIds[]): CookbookLayout {
+export function buildLayout(recipes: RecipeListItem[], sections: SectionIds[]): CookbookLayout {
   const byId = new Map(recipes.map((recipe) => [recipe.id, recipe]))
   const sectioned = new Set(sections.flatMap((section) => section.recipeIds))
   return {
@@ -42,7 +42,7 @@ export const cloneLayout = (layout: CookbookLayout): CookbookLayout => ({
 export const flatten = (layout: CookbookLayout): RecipeListItem[] => [...layout.loose, ...layout.sections.flatMap((section) => section.recipes)]
 
 /** What the server's order endpoint takes. */
-export const orderOf = (layout: CookbookLayout) => ({
+export const buildOrderRequest = (layout: CookbookLayout) => ({
   recipeIds: layout.loose.map((recipe) => recipe.id),
   sections: layout.sections.map((section) => ({ id: section.id, recipeIds: section.recipes.map((recipe) => recipe.id) })),
 })
@@ -59,5 +59,5 @@ export function moveToSection(layout: CookbookLayout, recipeId: string, sectionI
   return next
 }
 
-export const sectionOf = (layout: CookbookLayout, recipeId: string) =>
+export const findSectionId = (layout: CookbookLayout, recipeId: string) =>
   layout.sections.find((section) => section.recipes.some((recipe) => recipe.id === recipeId)) ?? null

@@ -9,8 +9,9 @@ import AppTextarea from '@/ui/AppTextarea.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import PantryUseStep from '@/features/pantry/PantryUseStep.vue'
 import { loadRecipeUse } from '@/features/pantry/pantrySource'
-import { NOTE_MAX_LENGTH, VERDICT_NOTE_MAX_LENGTH, fractionOfScale, scaleText, todayLocal, verdictOptions } from './cookLog'
-import { changeCook, failureMessage, loadEaters, recordCook } from './cookLogSource'
+import { NOTE_MAX_LENGTH, VERDICT_NOTE_MAX_LENGTH, parseScaleFraction, formatScaleText, verdictOptions } from './cookLog'
+import { getTodayDate } from '@/features/planning/weekDates'
+import { saveCookLogChange, getFailureMessage, loadEaters, recordCook } from './cookLogSource'
 
 // `cookedOn`, `eaterIds` and `plannedMeal` are for recording a planned meal: they fill in the date and the eaters shown, and name the meal the entry answers.
 const props = defineProps<{
@@ -34,8 +35,8 @@ interface Row {
 
 const choices = [{ label: 'No verdict', value: '' }, ...verdictOptions]
 
-const date = ref(todayLocal())
-const today = ref(todayLocal())
+const date = ref(getTodayDate())
+const today = ref(getTodayDate())
 const scaleInput = ref('1')
 const note = ref('')
 const rows = ref<Row[]>([])
@@ -51,14 +52,14 @@ const dateError = ref<string | undefined>()
 const scaleError = ref<string | undefined>()
 const noteError = ref<string | undefined>()
 
-async function prepare() {
+async function prepareForm() {
   step.value = 'form'
   useRows.value = []
   problem.value = null
   dateError.value = scaleError.value = noteError.value = undefined
-  today.value = todayLocal()
+  today.value = getTodayDate()
   date.value = props.entry?.cookedOn ?? props.cookedOn ?? today.value
-  scaleInput.value = props.entry ? scaleText(props.entry.scale) : props.scale
+  scaleInput.value = props.entry ? formatScaleText(props.entry.scale) : props.scale
   note.value = props.entry?.note ?? ''
   const held = new Map((props.entry?.verdicts ?? []).map((verdict) => [verdict.eaterId, verdict]))
   rows.value = []
@@ -69,7 +70,7 @@ async function prepare() {
   try {
     eaters = await loadEaters()
   } catch (error) {
-    problem.value = failureMessage(error)
+    problem.value = getFailureMessage(error)
   } finally {
     loadingEaters.value = false
   }
@@ -104,7 +105,7 @@ watch(addedEater, (id) => {
 watch(
   open,
   (now) => {
-    if (now) void prepare()
+    if (now) void prepareForm()
   },
   { immediate: true },
 )
@@ -122,7 +123,7 @@ async function save() {
   if (working.value) return
   problem.value = null
   dateError.value = scaleError.value = noteError.value = undefined
-  const fraction = fractionOfScale(scaleInput.value)
+  const fraction = parseScaleFraction(scaleInput.value)
   if (!date.value) dateError.value = 'Choose the date you cooked it.'
   else if (date.value > today.value) dateError.value = 'A recipe cannot have been cooked in the future.'
   if (!fraction) scaleError.value = 'Enter the scale as a whole number or a fraction, such as 2 or 1/2.'
@@ -145,7 +146,7 @@ async function save() {
   working.value = true
   try {
     if (props.entry) {
-      await changeCook(props.recipeId, props.entry.id, body)
+      await saveCookLogChange(props.recipeId, props.entry.id, body)
       open.value = false
       emit('saved')
     } else {
@@ -156,7 +157,7 @@ async function save() {
       else open.value = false
     }
   } catch (error) {
-    problem.value = failureMessage(error)
+    problem.value = getFailureMessage(error)
   } finally {
     working.value = false
   }

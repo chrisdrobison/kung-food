@@ -9,7 +9,7 @@ export interface AiReview {
   scan: boolean
 }
 
-export function aiReviewOf(draft: ImportDraftDetail): AiReview | undefined {
+export function getAiReview(draft: ImportDraftDetail): AiReview | undefined {
   if (!draft.needsAiReview) return undefined
   return {
     title: draft.aiFilled.title,
@@ -20,4 +20,4 @@ export function aiReviewOf(draft: ImportDraftDetail): AiReview | undefined {
 }
 
 /** The words of the mark beside a part AI filled in. */
-export const aiMarkText = (review: AiReview | undefined): string => (review?.scan ? 'Read by AI' : 'Filled in by AI')
+export const formatAiMark = (review: AiReview | undefined): string => (review?.scan ? 'Read by AI' : 'Filled in by AI')

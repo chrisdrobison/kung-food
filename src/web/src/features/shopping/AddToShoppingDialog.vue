@@ -2,9 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { RecipePantryFitDetail } from '@/api'
-import { fractionOfScale } from '@/features/cookLog/cookLog'
+import { parseScaleFraction } from '@/features/cookLog/cookLog'
 import { startsTicked } from '@/features/pantry/pantryFit'
-import { ingredientLabel, ingredientShown, parseScale, type Recipe, type UnitView, type WeightUnit } from '@/features/recipe/recipeView'
+import { formatIngredientLabel, describeShownIngredient, parseScale, type Recipe, type UnitView, type WeightUnit } from '@/features/recipe/recipeModel'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -24,9 +24,9 @@ const fitted = ref(false)
 const lines = computed(() =>
   props.recipe.groups.flatMap((group) =>
     group.ingredients.map((ingredient) => {
-      const amount = ingredientShown(ingredient, parseScale(props.scale), props.units, props.weightUnit).text
+      const amount = describeShownIngredient(ingredient, parseScale(props.scale), props.units, props.weightUnit).text
       const adds = ingredient.subRecipe?.scale ? `Adds ${ingredient.subRecipe.title}'s ingredients` : null
-      return { id: ingredient.id, label: [amount, ingredientLabel(ingredient)].filter(Boolean).join(' '), adds }
+      return { id: ingredient.id, label: [amount, formatIngredientLabel(ingredient)].filter(Boolean).join(' '), adds }
     }),
   ),
 )
@@ -47,7 +47,7 @@ watch(
 )
 
 async function add() {
-  const scale = fractionOfScale(props.scale)
+  const scale = parseScaleFraction(props.scale)
   if (!scale || working.value) return
   working.value = true
   try {

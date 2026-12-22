@@ -1,74 +1,74 @@
 import type { IngredientLineDetail, RecipeChangeDetail, YieldDetail } from '@/api'
-import { type Quantity, type UnitSystem, STRICT_TOLERANCE, displayQuantity, exact, findUnit, range, ratio, renderDisplayed, scaleYield, yieldText } from '@/kitchen'
+import { type Quantity, type UnitSystem, STRICT_TOLERANCE, displayQuantity, createExactQuantity, findUnit, createRangeQuantity, createRational, renderDisplayed, scaleYield, formatYield } from '@/kitchen'
 import { formatAmount, fromFraction } from '../editor/quantityText'
 import { formatMinutes } from '../servings'
 
-const quote = (text: string | null) => (text ? `“${text}”` : 'nothing')
+const quoteText = (text: string | null) => (text ? `“${text}”` : 'nothing')
 
-const shorten = (text: string) => (text.length > 80 ? `${text.slice(0, 79).trimEnd()}…` : text)
+const shortenText = (text: string) => (text.length > 80 ? `${text.slice(0, 79).trimEnd()}…` : text)
 
-const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+const capitaliseFirstLetter = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-const exactText = (line: IngredientLineDetail) =>
+const formatExactAmount = (line: IngredientLineDetail) =>
   [formatAmount({ lo: fromFraction(line.quantity!), hi: line.quantityTo ? fromFraction(line.quantityTo) : undefined }), line.unit]
     .filter(Boolean)
     .join(' ')
 
-function quantityOf(line: IngredientLineDetail): Quantity | null {
+function toQuantity(line: IngredientLineDetail): Quantity | null {
   const unit = line.unit ? findUnit(line.unit) : undefined
   if (!line.quantity || (line.unit && !unit)) return null
   try {
     const lo = fromFraction(line.quantity)
-    return line.quantityTo ? range(lo, fromFraction(line.quantityTo), unit) : exact(lo, unit)
+    return line.quantityTo ? createRangeQuantity(lo, fromFraction(line.quantityTo), unit) : createExactQuantity(lo, unit)
   } catch {
     return null
   }
 }
 
 /** The line's amount as the kitchen shows it, or the exact fraction when the kitchen cannot show it; null when there is none. */
-function amountOf(line: IngredientLineDetail, units: UnitSystem) {
+function formatChangedAmount(line: IngredientLineDetail, units: UnitSystem) {
   if (!line.quantity) return null
-  const quantity = quantityOf(line)
-  return quantity ? renderDisplayed(displayQuantity(quantity, units, STRICT_TOLERANCE)) : exactText(line)
+  const quantity = toQuantity(line)
+  return quantity ? renderDisplayed(displayQuantity(quantity, units, STRICT_TOLERANCE)) : formatExactAmount(line)
 }
 
-const foodOf = (line: IngredientLineDetail) => line.food ?? line.text
+const getFood = (line: IngredientLineDetail) => line.food ?? line.text
 
 /** What a line is called in a sentence: its food, or its text when it has none. */
-const labelOf = (line: IngredientLineDetail) => capitalised(foodOf(line))
+const getLineLabel = (line: IngredientLineDetail) => capitaliseFirstLetter(getFood(line))
 
 /** "1 tsp salt": the amount, then the food or the text. A line whose text is its whole description reads as its text. */
-const lineText = (line: IngredientLineDetail, units: UnitSystem) => {
-  const amount = amountOf(line, units)
+const formatLineText = (line: IngredientLineDetail, units: UnitSystem) => {
+  const amount = formatChangedAmount(line, units)
   return amount && line.food ? `${amount} ${line.food}` : line.text
 }
 
 /** A yield in words: "6 servings", "4 to 6 servings", "one 9-inch pie". The exact fractions are shown when the display would round them. */
-function yieldWords(value: YieldDetail, exactly = false) {
+function formatYieldWords(value: YieldDetail, exactly = false) {
   if (!value.amount) return value.unit ?? ''
   const lo = fromFraction(value.amount)
   const hi = value.amountTo ? fromFraction(value.amountTo) : undefined
-  const amount = exactly ? formatAmount({ lo, hi }) : yieldText(scaleYield(lo, hi, ratio(1n)))
+  const amount = exactly ? formatAmount({ lo, hi }) : formatYield(scaleYield(lo, hi, createRational(1n)))
   return value.unit ? `${amount} ${value.unit}` : amount
 }
 
-function yieldChange(change: RecipeChangeDetail) {
+function describeYieldChange(change: RecipeChangeDetail) {
   const before = change.previousYield
   const after = change.yield
-  if (!before && after) return `Yield added: ${yieldWords(after)}`
-  if (before && !after) return `Yield removed (was ${yieldWords(before)})`
-  let from = yieldWords(before!)
-  let to = yieldWords(after!)
+  if (!before && after) return `Yield added: ${formatYieldWords(after)}`
+  if (before && !after) return `Yield removed (was ${formatYieldWords(before)})`
+  let from = formatYieldWords(before!)
+  let to = formatYieldWords(after!)
   if (from === to) {
-    from = yieldWords(before!, true)
-    to = yieldWords(after!, true)
+    from = formatYieldWords(before!, true)
+    to = formatYieldWords(after!, true)
   }
   return `Yield changed from ${from} to ${to}`
 }
 
 const timeLabels = { PrepTimeChanged: 'Prep time', CookTimeChanged: 'Cook time', TotalTimeChanged: 'Total time' } as const
 
-function timeChange(change: RecipeChangeDetail, label: string) {
+function describeTimeChange(change: RecipeChangeDetail, label: string) {
   const before = change.previousMinutes === null || change.previousMinutes === undefined ? null : Number(change.previousMinutes)
   const after = change.minutes === null || change.minutes === undefined ? null : Number(change.minutes)
   if (before === null && after !== null) return `${label} added: ${formatMinutes(after)}`
@@ -76,27 +76,27 @@ function timeChange(change: RecipeChangeDetail, label: string) {
   return `${label} changed from ${formatMinutes(before!)} to ${formatMinutes(after!)}`
 }
 
-const within = (preposition: string, name: string | null) => (name ? ` ${preposition} ${name}` : '')
+const formatPrepositionPhrase = (preposition: string, name: string | null) => (name ? ` ${preposition} ${name}` : '')
 
-const groupLabel = (name: string | null) => name ?? 'the unnamed group'
+const formatGroupLabel = (name: string | null) => name ?? 'the unnamed group'
 
-function amountChange(change: RecipeChangeDetail, units: UnitSystem) {
+function describeAmountChange(change: RecipeChangeDetail, units: UnitSystem) {
   const before = change.previousLine!
   const after = change.line!
-  let from = amountOf(before, units)
-  let to = amountOf(after, units)
+  let from = formatChangedAmount(before, units)
+  let to = formatChangedAmount(after, units)
   if (from !== null && from === to) {
-    from = exactText(before)
-    to = exactText(after)
+    from = formatExactAmount(before)
+    to = formatExactAmount(after)
   }
-  return `${labelOf(after)}: ${from ?? 'no amount'} → ${to ?? 'no amount'}`
+  return `${getLineLabel(after)}: ${from ?? 'no amount'} → ${to ?? 'no amount'}`
 }
 
-function subRecipeChange(change: RecipeChangeDetail) {
+function describeSubRecipeChange(change: RecipeChangeDetail) {
   const before = change.previousLine!.subRecipe
   const line = change.line!
-  if (!line.subRecipe) return `Removed the recipe link from ${labelOf(line)}`
-  return before ? `Changed the recipe ${labelOf(line)} links to` : `Linked ${labelOf(line)} to a recipe`
+  if (!line.subRecipe) return `Removed the recipe link from ${getLineLabel(line)}`
+  return before ? `Changed the recipe ${getLineLabel(line)} links to` : `Linked ${getLineLabel(line)} to a recipe`
 }
 
 /** One change as a sentence in recipe terms. Quantities come from the kitchen display code, never from raw numbers. */
@@ -105,57 +105,57 @@ export function describeChange(change: RecipeChangeDetail, units: UnitSystem = '
   const step = change.step
   switch (change.kind) {
     case 'TitleChanged':
-      return `Title changed from ${quote(change.previousTitle)} to ${quote(change.title)}`
+      return `Title changed from ${quoteText(change.previousTitle)} to ${quoteText(change.title)}`
     case 'IngredientGroupAdded':
-      return change.groupName ? `Added the ingredient group ${quote(change.groupName)}` : 'Added an ingredient group'
+      return change.groupName ? `Added the ingredient group ${quoteText(change.groupName)}` : 'Added an ingredient group'
     case 'IngredientGroupRemoved':
-      return change.groupName ? `Removed the ingredient group ${quote(change.groupName)}` : 'Removed an ingredient group'
+      return change.groupName ? `Removed the ingredient group ${quoteText(change.groupName)}` : 'Removed an ingredient group'
     case 'IngredientGroupRenamed':
-      return `Renamed the ingredient group ${quote(change.previousGroupName)} to ${quote(change.groupName)}`
+      return `Renamed the ingredient group ${quoteText(change.previousGroupName)} to ${quoteText(change.groupName)}`
     case 'IngredientLineAdded':
-      return `Added ${lineText(line!, units)}${within('to', change.groupName)}`
+      return `Added ${formatLineText(line!, units)}${formatPrepositionPhrase('to', change.groupName)}`
     case 'IngredientLineRemoved':
-      return `Removed ${lineText(line!, units)}${within('from', change.groupName)}`
+      return `Removed ${formatLineText(line!, units)}${formatPrepositionPhrase('from', change.groupName)}`
     case 'IngredientLineMoved':
-      return `Moved ${foodOf(line!)} from ${groupLabel(change.previousGroupName)} to ${groupLabel(change.groupName)}`
+      return `Moved ${getFood(line!)} from ${formatGroupLabel(change.previousGroupName)} to ${formatGroupLabel(change.groupName)}`
     case 'IngredientAmountChanged':
-      return amountChange(change, units)
+      return describeAmountChange(change, units)
     case 'IngredientFoodChanged':
-      return `Food changed from ${quote(change.previousLine!.food)} to ${quote(line!.food)}`
+      return `Food changed from ${quoteText(change.previousLine!.food)} to ${quoteText(line!.food)}`
     case 'IngredientSubRecipeChanged':
-      return subRecipeChange(change)
+      return describeSubRecipeChange(change)
     case 'IngredientNoteChanged':
-      return `${labelOf(line!)}: note ${quote(change.previousLine!.note)} → ${quote(line!.note)}`
+      return `${getLineLabel(line!)}: note ${quoteText(change.previousLine!.note)} → ${quoteText(line!.note)}`
     case 'IngredientTextChanged':
-      return `${labelOf(line!)}: text ${quote(change.previousLine!.text)} → ${quote(line!.text)}`
+      return `${getLineLabel(line!)}: text ${quoteText(change.previousLine!.text)} → ${quoteText(line!.text)}`
     case 'StepGroupAdded':
-      return change.groupName ? `Added the step group ${quote(change.groupName)}` : 'Added a step group'
+      return change.groupName ? `Added the step group ${quoteText(change.groupName)}` : 'Added a step group'
     case 'StepGroupRemoved':
-      return change.groupName ? `Removed the step group ${quote(change.groupName)}` : 'Removed a step group'
+      return change.groupName ? `Removed the step group ${quoteText(change.groupName)}` : 'Removed a step group'
     case 'StepGroupRenamed':
-      return `Renamed the step group ${quote(change.previousGroupName)} to ${quote(change.groupName)}`
+      return `Renamed the step group ${quoteText(change.previousGroupName)} to ${quoteText(change.groupName)}`
     case 'StepAdded':
-      return `Added the step ${quote(shorten(step!.text))}${within('to', change.groupName)}`
+      return `Added the step ${quoteText(shortenText(step!.text))}${formatPrepositionPhrase('to', change.groupName)}`
     case 'StepRemoved':
-      return `Removed the step ${quote(shorten(step!.text))}${within('from', change.groupName)}`
+      return `Removed the step ${quoteText(shortenText(step!.text))}${formatPrepositionPhrase('from', change.groupName)}`
     case 'StepMoved':
-      return `Moved the step ${quote(shorten(step!.text))} from ${groupLabel(change.previousGroupName)} to ${groupLabel(change.groupName)}`
+      return `Moved the step ${quoteText(shortenText(step!.text))} from ${formatGroupLabel(change.previousGroupName)} to ${formatGroupLabel(change.groupName)}`
     case 'StepTextChanged':
-      return `Step changed: ${quote(shorten(change.previousStep!.text))} → ${quote(shorten(step!.text))}`
+      return `Step changed: ${quoteText(shortenText(change.previousStep!.text))} → ${quoteText(shortenText(step!.text))}`
     case 'StepLinksChanged':
-      return `Changed the linked ingredients in the step ${quote(shorten(step!.text))}`
+      return `Changed the linked ingredients in the step ${quoteText(shortenText(step!.text))}`
     case 'YieldChanged':
-      return yieldChange(change)
+      return describeYieldChange(change)
     case 'PrepTimeChanged':
     case 'CookTimeChanged':
     case 'TotalTimeChanged':
-      return timeChange(change, timeLabels[change.kind])
+      return describeTimeChange(change, timeLabels[change.kind])
     case 'NoteAdded':
-      return `Note added: ${quote(shorten(change.note!))}`
+      return `Note added: ${quoteText(shortenText(change.note!))}`
     case 'NoteRemoved':
-      return `Note removed: ${quote(shorten(change.note!))}`
+      return `Note removed: ${quoteText(shortenText(change.note!))}`
     case 'NoteChanged':
-      return `Note changed: ${quote(shorten(change.previousNote!))} → ${quote(shorten(change.note!))}`
+      return `Note changed: ${quoteText(shortenText(change.previousNote!))} → ${quoteText(shortenText(change.note!))}`
     case 'TagAdded':
       return `Tag added: ${change.tag}`
     case 'TagRemoved':
@@ -167,11 +167,11 @@ export function describeChange(change: RecipeChangeDetail, units: UnitSystem = '
         case 'IngredientGroups':
           return 'Reordered the ingredient groups'
         case 'IngredientLines':
-          return `Reordered the ingredients${within('in', change.groupName)}`
+          return `Reordered the ingredients${formatPrepositionPhrase('in', change.groupName)}`
         case 'StepGroups':
           return 'Reordered the step groups'
         default:
-          return `Reordered the steps${within('in', change.groupName)}`
+          return `Reordered the steps${formatPrepositionPhrase('in', change.groupName)}`
       }
   }
 }

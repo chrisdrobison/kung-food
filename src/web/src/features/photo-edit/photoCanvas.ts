@@ -1,4 +1,4 @@
-import { outputPlan, rotatedSize, type Frame } from './crop'
+import { planOutput, computeRotatedSize, type Frame } from './crop'
 
 export const jpegQuality = 0.9
 const previewSide = 1200
@@ -19,7 +19,7 @@ function turn(context: CanvasRenderingContext2D, turns: number, width: number, h
 
 /** Draws the whole photo, turned, at a size that fits the sheet. */
 export function drawPreview(canvas: HTMLCanvasElement, photo: ImageBitmap, turns: number) {
-  const shown = rotatedSize(photo.width, photo.height, turns)
+  const shown = computeRotatedSize(photo.width, photo.height, turns)
   const scale = Math.min(1, previewSide / Math.max(shown.width, shown.height))
   canvas.width = Math.round(shown.width * scale)
   canvas.height = Math.round(shown.height * scale)
@@ -32,11 +32,11 @@ export function drawPreview(canvas: HTMLCanvasElement, photo: ImageBitmap, turns
   context.restore()
 }
 
-const jpegName = (name: string) => `${name.replace(/\.[^./\\]*$/, '') || 'photo'}.jpg`
+const buildJpegName = (name: string) => `${name.replace(/\.[^./\\]*$/, '') || 'photo'}.jpg`
 
 /** The cropped, turned photo as a JPEG named after the original; every piece of metadata is left behind. */
 export async function encodeCrop(photo: ImageBitmap, turns: number, frame: Frame, originalName: string): Promise<File> {
-  const plan = outputPlan(photo.width, photo.height, turns, frame)
+  const plan = planOutput(photo.width, photo.height, turns, frame)
   const canvas = document.createElement('canvas')
   canvas.width = plan.width
   canvas.height = plan.height
@@ -51,5 +51,5 @@ export async function encodeCrop(photo: ImageBitmap, turns: number, frame: Frame
   context.restore()
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', jpegQuality))
   if (!blob) throw new Error('The browser could not make the photo.')
-  return new File([blob], jpegName(originalName), { type: 'image/jpeg' })
+  return new File([blob], buildJpegName(originalName), { type: 'image/jpeg' })
 }

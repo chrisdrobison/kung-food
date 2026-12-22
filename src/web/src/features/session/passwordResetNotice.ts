@@ -7,7 +7,7 @@ export const passwordResetNotices = {
   'password-changed': { title: 'Password changed', message: 'Sign in with your new password.' },
 } as const satisfies Record<string, PasswordResetNotice>
 
-export function passwordResetNoticeIn(route: Pick<RouteLocationNormalized, 'query'>): PasswordResetNotice | null {
+export function findPasswordResetNotice(route: Pick<RouteLocationNormalized, 'query'>): PasswordResetNotice | null {
   const slug = route.query.notice
   return typeof slug === 'string' && Object.hasOwn(passwordResetNotices, slug)
     ? passwordResetNotices[slug as keyof typeof passwordResetNotices]

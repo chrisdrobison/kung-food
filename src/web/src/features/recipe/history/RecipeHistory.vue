@@ -14,7 +14,7 @@ const { status, failure, title, entries, problem, confirming, working, ask, canc
 useErrorToast(problem)
 const notFound = computed(() => failure.value?.kind === 'notFound')
 
-const when = (savedAt: string) => new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const formatSavedAt = (savedAt: string) => new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 </script>
 
 <template>
@@ -43,7 +43,7 @@ const when = (savedAt: string) => new Date(savedAt).toLocaleString(undefined, { 
                 Version {{ entry.version }} <span v-if="entry.current" class="ml-1 text-sm font-normal text-ink-muted">Current</span>
               </h2>
               <p class="text-sm text-ink-muted">
-                Saved by <span data-saved-by>{{ entry.savedBy }}</span> on <time :datetime="entry.savedAt">{{ when(entry.savedAt) }}</time>
+                Saved by <span data-saved-by>{{ entry.savedBy }}</span> on <time :datetime="entry.savedAt">{{ formatSavedAt(entry.savedAt) }}</time>
               </p>
             </div>
             <AppMenu

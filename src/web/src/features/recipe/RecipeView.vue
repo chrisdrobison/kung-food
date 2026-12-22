@@ -16,7 +16,7 @@ import { useCookLog } from '../cookLog/useCookLog'
 import RecipeConversations from '../recipeComments/RecipeConversations.vue'
 import { hasRunningTimer } from './cook/cookTimers'
 import DeleteRecipe from './delete/DeleteRecipe.vue'
-import { recipeExportAddress } from '../export/exportAddress'
+import { buildRecipeExportAddress } from '../export/exportAddress'
 import RecipePhotoArea from './photo/RecipePhotoArea.vue'
 import RecipeFactsRow from './RecipeFactsRow.vue'
 import RecipeFoodConflicts from './RecipeFoodConflicts.vue'
@@ -24,14 +24,14 @@ import RecipeTags from './RecipeTags.vue'
 import RecipeCopiedFromLine from './RecipeCopiedFromLine.vue'
 import RecipeSourceLine from './RecipeSourceLine.vue'
 import RecipePanels from './RecipePanels.vue'
-import { isScale, parseScale, type Recipe } from './recipeView'
-import { useRecipeView } from './useRecipeView'
+import { isScale, parseScale, type Recipe } from './recipeModel'
+import { useRecipeViewSettings } from './useRecipeViewSettings'
 import { useWakeLock } from './useWakeLock'
 
 const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
 defineEmits<{ corrected: [] }>()
 
-const { scale, units, weightUnit } = useRecipeView(props.recipe.id)
+const { scale, units, weightUnit } = useRecipeViewSettings(props.recipe.id)
 
 const route = useRoute()
 const router = useRouter()
@@ -60,7 +60,7 @@ const cookbooks = ref<InstanceType<typeof RecipeCookbooks> | null>(null)
 const cookbooksOpen = ref(false)
 
 const menu = computed<MenuItem[]>(() => {
-  const address = household.householdId ? recipeExportAddress(household.householdId, props.recipe.id) : null
+  const address = household.householdId ? buildRecipeExportAddress(household.householdId, props.recipe.id) : null
   const items: MenuItem[] = [{ label: 'Edit', icon: 'lucide:pencil', to: `/recipes/${props.recipe.id}/edit`, data: { 'data-recipe-edit': '' } }]
   if (!props.offline && cookbooks.value?.loaded) items.push({ label: 'Cookbooks', icon: 'lucide:book-open', data: { 'data-recipe-cookbooks-open': '' }, onSelect: () => (cookbooksOpen.value = true) })
   items.push({ label: 'History', icon: 'lucide:history', to: `/recipes/${props.recipe.id}/history`, data: { 'data-recipe-history': '' } })

@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { failureMessage } from '@/features/cookbook/cookbookSource'
+import { getFailureMessage } from '@/features/cookbook/cookbookSource'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import RecipeFactsRow from '@/features/recipe/RecipeFactsRow.vue'
 import RecipeFoodConflicts from '@/features/recipe/RecipeFoodConflicts.vue'
 import RecipePanels from '@/features/recipe/RecipePanels.vue'
 import RecipeSourceLine from '@/features/recipe/RecipeSourceLine.vue'
-import { failureOf } from '@/features/recipe/recipeSource'
-import { type Recipe, type UnitView, type WeightUnit, parseScale } from '@/features/recipe/recipeView'
-import { lastUnits } from '@/features/recipe/useRecipeView'
+import { toFailure } from '@/features/recipe/recipeSource'
+import { type Recipe, type UnitView, type WeightUnit, parseScale } from '@/features/recipe/recipeModel'
+import { getLastUnits } from '@/features/recipe/useRecipeViewSettings'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { saveCopyOf } from './cookbookSharingSource'
-import { saveCopyInfo, saveCopyLabel } from './sharingWords'
+import { saveCopyInfo, saveCopyLabel } from './sharingText'
 import SharedRecipePhoto from './SharedRecipePhoto.vue'
 import SharedRecipeComments from '../recipeComments/SharedRecipeComments.vue'
 
@@ -36,7 +36,7 @@ async function saveCopy() {
     const copy = await saveCopyOf(props.cookbook.id, props.recipe.id)
     await router.push(`/recipes/${copy.id}`)
   } catch (error) {
-    problem.value = failureMessage(failureOf(error))
+    problem.value = getFailureMessage(toFailure(error))
   } finally {
     saving.value = false
   }
@@ -44,7 +44,7 @@ async function saveCopy() {
 
 // The choices last only while the page is open: nothing of a shared recipe is kept on this device.
 const scale = ref('1')
-const start = lastUnits()
+const start = getLastUnits()
 const units = ref<UnitView>(start.units)
 const weightUnit = ref<WeightUnit>(start.weightUnit)
 </script>

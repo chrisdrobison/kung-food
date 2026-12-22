@@ -14,7 +14,7 @@ import {
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 
-export { failureOf } from '@/features/recipe/recipeSource'
+export { toFailure } from '@/features/recipe/recipeSource'
 
 /** Loads the household's menus from the server; they are not kept offline. */
 

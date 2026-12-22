@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { filterMentionOptions, mentionAt } from './mention'
+import { filterMentionOptions, findMentionAt } from './mention'
 
 describe('finding an @ to complete', () => {
   it('finds the @ before the caret and what was typed after it', () => {
-    expect(mentionAt('Whisk @fl', 9)).toEqual({ start: 6, end: 9, query: 'fl' })
-    expect(mentionAt('@', 1)).toEqual({ start: 0, end: 1, query: '' })
-    expect(mentionAt('Add @ now', 5)).toEqual({ start: 4, end: 5, query: '' })
+    expect(findMentionAt('Whisk @fl', 9)).toEqual({ start: 6, end: 9, query: 'fl' })
+    expect(findMentionAt('@', 1)).toEqual({ start: 0, end: 1, query: '' })
+    expect(findMentionAt('Add @ now', 5)).toEqual({ start: 4, end: 5, query: '' })
   })
 
   it('finds nothing when the caret is past a space, or the @ is part of a word', () => {
-    expect(mentionAt('Whisk @fl ', 10)).toBeNull()
-    expect(mentionAt('mail me@example.com', 19)).toBeNull()
-    expect(mentionAt('Whisk', 5)).toBeNull()
+    expect(findMentionAt('Whisk @fl ', 10)).toBeNull()
+    expect(findMentionAt('mail me@example.com', 19)).toBeNull()
+    expect(findMentionAt('Whisk', 5)).toBeNull()
   })
 
   it('finds the @ nearest the caret', () => {
-    expect(mentionAt('@a @b', 5)).toEqual({ start: 3, end: 5, query: 'b' })
+    expect(findMentionAt('@a @b', 5)).toEqual({ start: 3, end: 5, query: 'b' })
   })
 })
 

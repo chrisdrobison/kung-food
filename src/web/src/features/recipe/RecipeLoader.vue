@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import RecipeView from './RecipeView.vue'
-import { useRecipe } from './useRecipes'
+import { useRecipeRead } from './useRecipes'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 
 const props = defineProps<{ recipeId: string }>()
-const { status, data: recipe, failure, fromCache, retry, reload } = useRecipe(props.recipeId)
+const { status, data: recipe, failure, fromCache, retry, reload } = useRecipeRead(props.recipeId)
 const notFound = computed(() => failure.value?.kind === 'notFound')
 </script>
 

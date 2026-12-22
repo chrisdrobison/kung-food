@@ -1,16 +1,16 @@
-import { countAmount } from './countDisplay'
+import { roundCount } from './countDisplay'
 import type { DisplayAmount, DisplayedQuantity } from './displayTypes'
-import { metricMassAmount, metricVolumeAmount } from './metricDisplay'
+import { roundMetricMass, roundMetricVolume } from './metricDisplay'
 import { type Quantity, convertTo } from './quantity'
-import { type Ratio, ratio, sign } from './rational'
+import { type Rational, createRational, sign } from './rational'
 import { Gram, Milliliter, Ounce, Teaspoon, type UnitSystem } from './units'
-import { usVolumeEnd } from './usVolumeDisplay'
-import { usWeightAmount } from './usWeightDisplay'
+import { displayUsVolume } from './usVolumeDisplay'
+import { roundOunces } from './usWeightDisplay'
 
-export const DEFAULT_TOLERANCE = ratio(1n, 20n)
-export const STRICT_TOLERANCE = ratio(3n, 100n)
+export const DEFAULT_TOLERANCE = createRational(1n, 20n)
+export const STRICT_TOLERANCE = createRational(3n, 100n)
 
-function ends(quantity: Quantity, display: (amount: Ratio) => DisplayAmount): DisplayedQuantity {
+function displayRangeEnds(quantity: Quantity, display: (amount: Rational) => DisplayAmount): DisplayedQuantity {
   return {
     kind: quantity.kind,
     low: display(quantity.lo),
@@ -25,7 +25,7 @@ function ends(quantity: Quantity, display: (amount: Ratio) => DisplayAmount): Di
 export function displayQuantity(
   quantity: Quantity,
   view: UnitSystem,
-  tolerance: Ratio = DEFAULT_TOLERANCE,
+  tolerance: Rational = DEFAULT_TOLERANCE,
 ): DisplayedQuantity {
   if (sign(tolerance) < 0) {
     throw new RangeError('The tolerance cannot be negative.')
@@ -35,14 +35,14 @@ export function displayQuantity(
   }
   const dimension = quantity.unit?.dimension
   if (dimension === undefined) {
-    return ends(quantity, countAmount)
+    return displayRangeEnds(quantity, roundCount)
   }
   if (dimension === 'volume') {
     return view === 'us'
-      ? ends(convertTo(quantity, Teaspoon), (amount) => usVolumeEnd(amount, tolerance))
-      : ends(convertTo(quantity, Milliliter), (amount) => metricVolumeAmount(amount, tolerance))
+      ? displayRangeEnds(convertTo(quantity, Teaspoon), (amount) => displayUsVolume(amount, tolerance))
+      : displayRangeEnds(convertTo(quantity, Milliliter), (amount) => roundMetricVolume(amount, tolerance))
   }
   return view === 'us'
-    ? ends(convertTo(quantity, Ounce), usWeightAmount)
-    : ends(convertTo(quantity, Gram), metricMassAmount)
+    ? displayRangeEnds(convertTo(quantity, Ounce), roundOunces)
+    : displayRangeEnds(convertTo(quantity, Gram), roundMetricMass)
 }

@@ -19,7 +19,7 @@ export const cleanTag = (typed: string) =>
     .replace(/\s+/g, ' ')
 
 /** What makes two labels one tag: lower case and no accents. The server compares by the same rule. */
-export const tagKey = (label: string) =>
+export const buildTagKey = (label: string) =>
   cleanTag(label)
     .normalize('NFD')
     .replace(/\p{Mn}/gu, '')
@@ -37,15 +37,15 @@ export interface AddedTags {
 /** The tags after adding what was typed or pasted, split at commas and line breaks. A label already there, too long, or past the limit is left out and named. */
 export function addTags(current: readonly string[], typed: string): AddedTags {
   const result: AddedTags = { tags: [...current], added: [], repeated: [], tooLong: [], overflow: [] }
-  const keys = new Set(current.map(tagKey))
+  const keys = new Set(current.map(buildTagKey))
   for (const piece of typed.split(/[,\n\r]/)) {
     const label = cleanTag(piece)
     if (!label) continue
     if (label.length > TAG_MAX_LENGTH) result.tooLong.push(label)
-    else if (keys.has(tagKey(label))) result.repeated.push(label)
+    else if (keys.has(buildTagKey(label))) result.repeated.push(label)
     else if (result.tags.length >= TAGS_MAX) result.overflow.push(label)
     else {
-      keys.add(tagKey(label))
+      keys.add(buildTagKey(label))
       result.tags.push(label)
       result.added.push(label)
     }
@@ -70,13 +70,13 @@ export function addNotice(result: AddedTags): string {
 
 /** The household's tags that start with, or else contain, what is typed; the ones the recipe has are left out. */
 export function suggestTags(household: readonly TagCount[], typed: string, current: readonly string[]): string[] {
-  const wanted = tagKey(typed)
+  const wanted = buildTagKey(typed)
   if (!wanted) return []
-  const have = new Set(current.map(tagKey))
+  const have = new Set(current.map(buildTagKey))
   const starts: string[] = []
   const contains: string[] = []
   for (const { label } of household) {
-    const key = tagKey(label)
+    const key = buildTagKey(label)
     if (have.has(key)) continue
     if (key.startsWith(wanted)) starts.push(label)
     else if (key.includes(wanted)) contains.push(label)
@@ -84,14 +84,14 @@ export function suggestTags(household: readonly TagCount[], typed: string, curre
   return [...starts, ...contains].slice(0, SUGGESTIONS_MAX)
 }
 
-const byLabel = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' }) || (a < b ? -1 : a > b ? 1 : 0)
+const compareByLabel = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' }) || (a < b ? -1 : a > b ? 1 : 0)
 
 /** The tags in use on the listed recipes, most used first; each shows the spelling of its newest recipe. For when the server cannot be asked. */
 export function countTags(list: readonly RecipeListItem[]): TagCount[] {
   const found = new Map<string, { label: string; createdAt: string; count: number }>()
   for (const item of list)
     for (const label of item.tags ?? []) {
-      const key = tagKey(label)
+      const key = buildTagKey(label)
       const seen = found.get(key)
       if (!seen) found.set(key, { label, createdAt: item.createdAt, count: 1 })
       else {
@@ -99,25 +99,25 @@ export function countTags(list: readonly RecipeListItem[]): TagCount[] {
         if (item.createdAt > seen.createdAt) Object.assign(seen, { label, createdAt: item.createdAt })
       }
     }
-  return [...found.values()].map(({ label, count }) => ({ label, count })).sort((a, b) => b.count - a.count || byLabel(a.label, b.label))
+  return [...found.values()].map(({ label, count }) => ({ label, count })).sort((a, b) => b.count - a.count || compareByLabel(a.label, b.label))
 }
 
 /** Whether the tags hold every one of the keys. */
 export const hasEveryTag = (tags: readonly string[] | undefined, keys: readonly string[]) => {
-  const held = new Set((tags ?? []).map(tagKey))
+  const held = new Set((tags ?? []).map(buildTagKey))
   return keys.every((key) => held.has(key))
 }
 
 /** The tags the address asks for: `tag` repeated, cleaned, without repeats, at most as many as the API allows. */
-export function tagsInAddress(value: unknown): string[] {
+export function parseTagsFromAddress(value: unknown): string[] {
   const asked = Array.isArray(value) ? value : [value]
   const seen = new Set<string>()
   const labels: string[] = []
   for (const entry of asked) {
     if (typeof entry !== 'string') continue
     const label = cleanTag(entry)
-    if (!label || label.length > TAG_MAX_LENGTH || seen.has(tagKey(label))) continue
-    seen.add(tagKey(label))
+    if (!label || label.length > TAG_MAX_LENGTH || seen.has(buildTagKey(label))) continue
+    seen.add(buildTagKey(label))
     labels.push(label)
   }
   return labels.slice(0, TAG_FILTER_MAX)
@@ -126,13 +126,13 @@ export function tagsInAddress(value: unknown): string[] {
 /** The tags after the one with this key becomes `to`, as the server does it: in place, and a recipe that has the new tag already keeps that one. */
 export function renameTagIn(tags: readonly string[] | null | undefined, fromKey: string, to: string): string[] {
   const held = tags ?? []
-  const toKey = tagKey(to)
-  const merged = toKey !== fromKey && held.some((tag) => tagKey(tag) === toKey)
-  return held.flatMap((tag) => (tagKey(tag) !== fromKey ? [tag] : merged ? [] : [to]))
+  const toKey = buildTagKey(to)
+  const merged = toKey !== fromKey && held.some((tag) => buildTagKey(tag) === toKey)
+  return held.flatMap((tag) => (buildTagKey(tag) !== fromKey ? [tag] : merged ? [] : [to]))
 }
 
 /** Why a new name cannot be sent, or null. */
-export function tagNameRefusal(typed: string): string | null {
+export function getTagNameRefusal(typed: string): string | null {
   const name = cleanTag(typed)
   if (!name) return 'Give the tag a name.'
   if (name.length > TAG_MAX_LENGTH) return `A tag can be ${TAG_MAX_LENGTH} characters or fewer.`

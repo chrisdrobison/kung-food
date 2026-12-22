@@ -2,18 +2,18 @@
 import { computed } from 'vue'
 import type { NutritionDetail } from '@/api'
 import AppInfo from '@/ui/AppInfo.vue'
-import { nutrientRows, nutritionBasisWords } from './nutrition'
+import { buildNutrientRows, formatNutritionBasis } from './nutrition'
 
 const props = defineProps<{ nutrition: NutritionDetail; notCounted: string[] }>()
 
-const rows = computed(() => nutrientRows(props.nutrition))
+const rows = computed(() => buildNutrientRows(props.nutrition))
 const anyPartial = computed(() => rows.value.some((row) => row.partial))
 </script>
 
 <template>
   <div data-nutrition>
     <div class="mb-3 flex items-center gap-1">
-      <p class="min-w-0" data-nutrition-basis>{{ nutritionBasisWords(nutrition) }}</p>
+      <p class="min-w-0" data-nutrition-basis>{{ formatNutritionBasis(nutrition) }}</p>
       <AppInfo label="About this nutrition">
         <p>Estimated from USDA averages and the weights in the weight view.</p>
         <template v-if="notCounted.length > 0">

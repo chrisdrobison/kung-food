@@ -10,7 +10,7 @@ export async function isInviteOnly(): Promise<boolean> {
 }
 
 /** Whether a sign-up invite still works. Not reaching the server is not dead: the form stays, and the server refuses what it must. */
-export async function signUpInviteState(token: string): Promise<'usable' | 'dead' | 'unreachable'> {
+export async function loadSignUpInviteState(token: string): Promise<'usable' | 'dead' | 'unreachable'> {
   try {
     await checkSignUpInvite({ body: { token } })
     return 'usable'

@@ -91,7 +91,7 @@ src/
     Planning/
     Pantry/
     ...
-  KungFood.Repositories/      The ports: IRecipeStore, IBlobStore, IModelGateway, IPageFetcher, ... Interfaces only.
+  KungFood.Repositories/      The ports: IRecipeRepository, IBlobStore, IModelGateway, IPageFetcher, ... Interfaces only.
   KungFood.Interactors/
     Recipes/RecipeHandlers.cs One [WolverineHandler] class per slice
     Planning/PlanningHandlers.cs

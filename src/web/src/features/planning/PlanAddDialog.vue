@@ -6,8 +6,8 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
-import { sourcesFor } from './plannedMeals'
-import { dayInWords } from './weekDates'
+import { findLeftoverSources } from './plannedMeals'
+import { formatDayInWords } from './weekDates'
 
 const props = defineProps<{
   day: string
@@ -19,7 +19,7 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ leftovers: [] }>()
 
-const canLeftovers = computed(() => sourcesFor(props.meals, props.day).length > 0)
+const canLeftovers = computed(() => findLeftoverSources(props.meals, props.day).length > 0)
 
 const { draft, text, rows, loading, loadFailure } = useRecipePicker(open)
 const working = ref(false)
@@ -36,7 +36,7 @@ async function choose(meal: NewPlannedMeal) {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="`Add a meal on ${dayInWords(day)}`">
+  <AppDialog v-model:open="open" :title="`Add a meal on ${formatDayInWords(day)}`">
     <div class="space-y-3" data-plan-add-dialog>
       <AppButton variant="secondary" label="Eating out" :disabled="working" data-plan-add-eating-out @click="choose({ day, kind: 'EatingOut' })" />
       <AppButton

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ShoppingItemDetail, ShoppingListDetail } from '@/api'
-import { applyChange, applyQueue, enqueue, labelOf, newItemId, type Change, type Queued } from './shoppingQueue'
+import { applyChange, applyQueue, enqueue, describeChangeLabel, createItemId, type ShoppingChange, type QueuedShoppingChange } from './shoppingQueue'
 
 const item = (id: string, text: string, checked = false): ShoppingItemDetail => ({
   id,
@@ -13,12 +13,12 @@ const list = (...aisles: ShoppingListDetail['aisles']): ShoppingListDetail => ({
 const names = (shown: ShoppingListDetail) => shown.aisles.flatMap((aisle) => aisle.items.map((held) => held.text))
 
 let seq = 0
-const queued = (queue: Queued[], change: Change, sending: number | null = null) => enqueue(queue, change, 'label', ++seq, sending)
-const kinds = (queue: Queued[]) => queue.map((entry) => `${entry.kind}:${entry.itemId}`)
+const queued = (queue: QueuedShoppingChange[], change: ShoppingChange, sending: number | null = null) => enqueue(queue, change, 'label', ++seq, sending)
+const kinds = (queue: QueuedShoppingChange[]) => queue.map((entry) => `${entry.kind}:${entry.itemId}`)
 
 describe('the queue of changes waiting to be sent', () => {
   it('keeps changes in the order they were made', () => {
-    let queue: Queued[] = []
+    let queue: QueuedShoppingChange[] = []
     queue = queued(queue, { kind: 'add', itemId: 'a', text: 'limes' })
     queue = queued(queue, { kind: 'check', itemId: 'b', checked: true })
     queue = queued(queue, { kind: 'delete', itemId: 'c' })
@@ -27,7 +27,7 @@ describe('the queue of changes waiting to be sent', () => {
   })
 
   it('keeps only the last tick of an item', () => {
-    let queue: Queued[] = []
+    let queue: QueuedShoppingChange[] = []
     queue = queued(queue, { kind: 'check', itemId: 'a', checked: true })
     queue = queued(queue, { kind: 'check', itemId: 'b', checked: true })
     queue = queued(queue, { kind: 'check', itemId: 'a', checked: false })
@@ -39,7 +39,7 @@ describe('the queue of changes waiting to be sent', () => {
   })
 
   it('removes an add and everything waiting for the item when the item is deleted before it was sent', () => {
-    let queue: Queued[] = []
+    let queue: QueuedShoppingChange[] = []
     queue = queued(queue, { kind: 'add', itemId: 'a', text: 'limes' })
     queue = queued(queue, { kind: 'check', itemId: 'a', checked: true })
     queue = queued(queue, { kind: 'check', itemId: 'b', checked: true })
@@ -49,7 +49,7 @@ describe('the queue of changes waiting to be sent', () => {
   })
 
   it('drops the ticks of an item that is deleted, and still sends the delete', () => {
-    let queue: Queued[] = []
+    let queue: QueuedShoppingChange[] = []
     queue = queued(queue, { kind: 'check', itemId: 'a', checked: true })
     queue = queued(queue, { kind: 'delete', itemId: 'a' })
 
@@ -57,7 +57,7 @@ describe('the queue of changes waiting to be sent', () => {
   })
 
   it('never removes a change that is being sent: the delete waits behind its add', () => {
-    let queue: Queued[] = []
+    let queue: QueuedShoppingChange[] = []
     queue = queued(queue, { kind: 'add', itemId: 'a', text: 'limes' })
     const sending = queue[0]!.seq
     queue = queued(queue, { kind: 'delete', itemId: 'a' }, sending)
@@ -89,7 +89,7 @@ describe('showing a change before the server knows', () => {
   })
 
   it('does the same thing the second time', () => {
-    const changes: Change[] = [
+    const changes: ShoppingChange[] = [
       { kind: 'add', itemId: 'n', text: 'limes' },
       { kind: 'check', itemId: 'lemon', checked: true },
       { kind: 'delete', itemId: 'lime' },
@@ -116,19 +116,19 @@ describe('naming a change', () => {
   const held = list({ items: [item('a', 'Lemon')] })
 
   it('says what was asked, by the item name', () => {
-    expect(labelOf({ kind: 'add', itemId: 'n', text: 'limes' }, held)).toBe('Adding "limes"')
-    expect(labelOf({ kind: 'check', itemId: 'a', checked: true }, held)).toBe('Ticking "Lemon"')
-    expect(labelOf({ kind: 'check', itemId: 'a', checked: false }, held)).toBe('Unticking "Lemon"')
-    expect(labelOf({ kind: 'delete', itemId: 'a' }, held)).toBe('Deleting "Lemon"')
-    expect(labelOf({ kind: 'delete', itemId: 'gone' }, held)).toBe('Deleting an item')
+    expect(describeChangeLabel({ kind: 'add', itemId: 'n', text: 'limes' }, held)).toBe('Adding "limes"')
+    expect(describeChangeLabel({ kind: 'check', itemId: 'a', checked: true }, held)).toBe('Ticking "Lemon"')
+    expect(describeChangeLabel({ kind: 'check', itemId: 'a', checked: false }, held)).toBe('Unticking "Lemon"')
+    expect(describeChangeLabel({ kind: 'delete', itemId: 'a' }, held)).toBe('Deleting "Lemon"')
+    expect(describeChangeLabel({ kind: 'delete', itemId: 'gone' }, held)).toBe('Deleting an item')
   })
 })
 
 describe('an id made on the device', () => {
   it('is a GUID and differs each time', () => {
-    const id = newItemId()
+    const id = createItemId()
 
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
-    expect(newItemId()).not.toBe(id)
+    expect(createItemId()).not.toBe(id)
   })
 })
