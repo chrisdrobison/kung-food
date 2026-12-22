@@ -379,7 +379,7 @@ public class AddingAWeekToTheShoppingList
                             null,
                             [
                                 Shop.CreateLine("500 g flour", 500, "g", "flour"),
-                                Shop.CreateLine("1 tsp yeast", 1, "tsp", "yeast"),
+                                Shop.CreateLine("1 cup milk", 1, "cup", "milk"),
                             ]
                         ),
                     ],
@@ -397,7 +397,7 @@ public class AddingAWeekToTheShoppingList
 
         await Assert
             .That((await Shop.GetShoppingListAsync(App, sam)).GetFoodIds())
-            .IsEquivalentTo(["yeast"]);
+            .IsEquivalentTo(["milk"]);
         await Assert.That(added.Value.LeftOut).IsEquivalentTo([new LeftOutFood("Flour", false)]);
     }
 }
