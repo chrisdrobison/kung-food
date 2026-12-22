@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dayShort, isDate, isMonday, localDate, mondayOf, plannedWords, weekDays, weekInWords } from './weekDates'
+import { addDays, formatShortDay, isDate, isMonday, getTodayDate, getMonday, formatPlannedDay, listWeekDays, formatWeekInWords } from './weekDates'
 
 describe('week dates', () => {
   it('finds the Monday of any day of the week', () => {
-    expect(mondayOf('2026-12-14')).toBe('2026-12-14')
-    expect(mondayOf('2026-12-15')).toBe('2026-12-14')
-    expect(mondayOf('2026-12-20')).toBe('2026-12-14')
-    expect(mondayOf('2026-12-21')).toBe('2026-12-21')
+    expect(getMonday('2026-12-14')).toBe('2026-12-14')
+    expect(getMonday('2026-12-15')).toBe('2026-12-14')
+    expect(getMonday('2026-12-20')).toBe('2026-12-14')
+    expect(getMonday('2026-12-21')).toBe('2026-12-21')
   })
 
   it('crosses the end of a month and of a year', () => {
-    expect(mondayOf('2026-12-31')).toBe('2026-12-28')
-    expect(mondayOf('2027-01-01')).toBe('2026-12-28')
-    expect(mondayOf('2024-03-01')).toBe('2024-02-26')
-    expect(weekDays('2026-12-28')).toEqual([
+    expect(getMonday('2026-12-31')).toBe('2026-12-28')
+    expect(getMonday('2027-01-01')).toBe('2026-12-28')
+    expect(getMonday('2024-03-01')).toBe('2024-02-26')
+    expect(listWeekDays('2026-12-28')).toEqual([
       '2026-12-28',
       '2026-12-29',
       '2026-12-30',
@@ -40,16 +40,16 @@ describe('week dates', () => {
   })
 
   it('takes today from the device clock, not from UTC', () => {
-    expect(localDate(new Date(2026, 11, 31, 23, 30))).toBe('2026-12-31')
-    expect(localDate(new Date(2027, 0, 1, 0, 5))).toBe('2027-01-01')
+    expect(getTodayDate(new Date(2026, 11, 31, 23, 30))).toBe('2026-12-31')
+    expect(getTodayDate(new Date(2027, 0, 1, 0, 5))).toBe('2027-01-01')
   })
 
   it('says a week and when something is planned', () => {
-    expect(weekInWords('2026-12-14')).toBe('14 to 20 December 2026')
-    expect(weekInWords('2026-12-28')).toBe('28 December 2026 to 3 January 2027')
-    expect(weekInWords('2026-11-30')).toBe('30 November to 6 December 2026')
-    expect(dayShort('2026-12-14')).toBe('Mon 14')
-    expect(plannedWords('2026-12-17', '2026-12-14')).toBe('Thursday')
-    expect(plannedWords('2026-12-24', '2026-12-14')).toBe('Thursday 24 December')
+    expect(formatWeekInWords('2026-12-14')).toBe('14 to 20 December 2026')
+    expect(formatWeekInWords('2026-12-28')).toBe('28 December 2026 to 3 January 2027')
+    expect(formatWeekInWords('2026-11-30')).toBe('30 November to 6 December 2026')
+    expect(formatShortDay('2026-12-14')).toBe('Mon 14')
+    expect(formatPlannedDay('2026-12-17', '2026-12-14')).toBe('Thursday')
+    expect(formatPlannedDay('2026-12-24', '2026-12-14')).toBe('Thursday 24 December')
   })
 })

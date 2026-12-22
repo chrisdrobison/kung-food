@@ -24,7 +24,7 @@ public sealed record RecipePantryFit(
     public static readonly RecipePantryFit NotStocked = new(false, [], [], 0, [], []);
 
     /// <summary>The fit of a recipe's lines, ignoring the lines with no text.</summary>
-    public static RecipePantryFit Of(
+    public static RecipePantryFit AssessRecipe(
         IEnumerable<RecipeLineText> lines,
         FoodCatalogue catalogue,
         IReadOnlySet<string> onHand,
@@ -39,7 +39,7 @@ public sealed record RecipePantryFit(
             .Select(l =>
             {
                 var food = catalogue.Match(l.Text, l.Food);
-                var fit = PantryRules.LineFitOf(food, onHand, outOfStock);
+                var fit = PantryRules.JudgeLineFit(food, onHand, outOfStock);
                 var substitute =
                     fit == LineFit.ToBuy
                         ? substitutes.FindSubstitute(food!.Id, catalogue, onHand, outOfStock)
@@ -66,7 +66,7 @@ public sealed record RecipePantryFit(
                 );
             })
             .ToList();
-        var fit = PantryFit.Of(
+        var fit = PantryFit.Assess(
             [
                 .. read.Where(l => l.Food is not null && l.Fit != LineFit.Substitute)
                     .Select(l => new LineFood(l.LineId, l.Food!)),

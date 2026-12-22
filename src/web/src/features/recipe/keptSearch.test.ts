@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RecipeDetail, RecipeListItem } from '@/api'
 import { household, soup, soupId } from '@/test/recipeFakes'
-import { fold, searchKept } from './keptSearch'
+import { foldAccentsAndCase, searchKept } from './keptSearch'
 
 const item = (id: string, title: string): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags: [] })
 const salsa: RecipeDetail = {
@@ -14,7 +14,7 @@ const list = [item('pie', 'Apple pie'), item(soupId, 'Lentil soup'), item('salsa
 
 describe('searching the recipes kept on the device', () => {
   it('folds case and accents', () => {
-    expect(fold('Jalapeño')).toBe('jalapeno')
+    expect(foldAccentsAndCase('Jalapeño')).toBe('jalapeno')
     expect(household).toBeDefined()
   })
 

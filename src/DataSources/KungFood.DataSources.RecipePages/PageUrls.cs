@@ -6,9 +6,9 @@ internal static class PageUrls
     /// The address as an absolute http or https one: an absolute address is returned as the page wrote it, a relative one is
     /// resolved against the page. Null when there is none.
     /// </summary>
-    public static string? Absolute(string? raw, Uri pageUrl)
+    public static string? ResolveAbsolute(string? raw, Uri pageUrl)
     {
-        var text = TextCleaner.Url(raw);
+        var text = TextCleaner.CleanUrl(raw);
         if (text.Length == 0)
             return null;
 

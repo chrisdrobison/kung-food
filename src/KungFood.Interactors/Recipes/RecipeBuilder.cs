@@ -11,23 +11,26 @@ internal static class RecipeBuilder
     public static Result<Recipe> Build(
         Guid id,
         string? title,
-        IReadOnlyList<IngredientGroupDraft> ingredientGroupDrafts,
-        IReadOnlyList<StepGroupDraft> stepGroupDrafts,
+        IReadOnlyList<IngredientGroupInput> ingredientGroupDrafts,
+        IReadOnlyList<StepGroupInput> stepGroupDrafts,
         RecipeIdentities identities,
         DateTimeOffset createdAt,
         DateTimeOffset updatedAt,
         int version,
-        RecipeFactsDraft? facts = null
+        RecipeFactsInput? facts = null
     )
     {
         var cleanTitle = RecipeRules.CleanTitle(title);
-        if (Refusal("title", cleanTitle, RecipeRules.TitleMaxLength, required: true) is { } refusal)
+        if (
+            FindTextRefusal("title", cleanTitle, RecipeRules.TitleMaxLength, required: true) is
+            { } refusal
+        )
             return Result.Fail<Recipe>(refusal);
 
         var ingredientGroups = new List<IngredientGroup>();
         for (var g = 0; g < ingredientGroupDrafts.Count; g++)
         {
-            var built = IngredientGroupOf(
+            var built = BuildIngredientGroup(
                 ingredientGroupDrafts[g],
                 $"ingredientGroups[{g}]",
                 identities
@@ -41,7 +44,7 @@ internal static class RecipeBuilder
         var stepGroups = new List<StepGroup>();
         for (var g = 0; g < stepGroupDrafts.Count; g++)
         {
-            var built = StepGroupOf(stepGroupDrafts[g], $"stepGroups[{g}]", identities, lineIds);
+            var built = BuildStepGroup(stepGroupDrafts[g], $"stepGroups[{g}]", identities, lineIds);
             if (built.IsFailed)
                 return built.ToResult<Recipe>();
             stepGroups.Add(built.Value);
@@ -53,14 +56,14 @@ internal static class RecipeBuilder
         );
     }
 
-    private static Result<IngredientGroup> IngredientGroupOf(
-        IngredientGroupDraft draft,
+    private static Result<IngredientGroup> BuildIngredientGroup(
+        IngredientGroupInput draft,
         string at,
         RecipeIdentities identities
     )
     {
         var name = RecipeRules.CleanOptional(draft.Name);
-        if (Refusal($"{at}.name", name, RecipeRules.GroupNameMaxLength) is { } refusal)
+        if (FindTextRefusal($"{at}.name", name, RecipeRules.GroupNameMaxLength) is { } refusal)
             return Result.Fail<IngredientGroup>(refusal);
         var id = identities.ClaimIngredientGroupId(draft.Id, at);
         if (id.IsFailed)
@@ -69,7 +72,7 @@ internal static class RecipeBuilder
         var lines = new List<IngredientLine>();
         for (var l = 0; l < draft.Lines.Count; l++)
         {
-            var built = IngredientLineOf(draft.Lines[l], $"{at}.lines[{l}]", identities);
+            var built = BuildIngredientLine(draft.Lines[l], $"{at}.lines[{l}]", identities);
             if (built.IsFailed)
                 return built.ToResult<IngredientGroup>();
             lines.Add(built.Value);
@@ -77,8 +80,8 @@ internal static class RecipeBuilder
         return Result.Ok(new IngredientGroup(id.Value, name, lines));
     }
 
-    private static Result<IngredientLine> IngredientLineOf(
-        IngredientLineDraft draft,
+    private static Result<IngredientLine> BuildIngredientLine(
+        IngredientLineInput draft,
         string at,
         RecipeIdentities identities
     )
@@ -86,13 +89,18 @@ internal static class RecipeBuilder
         var text = draft.Text ?? "";
         var food = RecipeRules.CleanOptional(draft.Food);
         var note = RecipeRules.CleanOptional(draft.Note);
-        var refusal = Refusal($"{at}.text", text, RecipeRules.LineTextMaxLength, required: true)
-            ?? Refusal($"{at}.food", food, RecipeRules.FoodMaxLength)
-            ?? Refusal($"{at}.note", note, RecipeRules.NoteMaxLength);
+        var refusal = FindTextRefusal(
+            $"{at}.text",
+            text,
+            RecipeRules.LineTextMaxLength,
+            required: true
+        )
+            ?? FindTextRefusal($"{at}.food", food, RecipeRules.FoodMaxLength)
+            ?? FindTextRefusal($"{at}.note", note, RecipeRules.NoteMaxLength);
         if (refusal is not null)
             return Result.Fail<IngredientLine>(refusal);
 
-        var quantity = QuantityOf(draft, at);
+        var quantity = BuildQuantity(draft, at);
         if (quantity.IsFailed)
             return quantity.ToResult<IngredientLine>();
         var id = identities.ClaimLineId(draft.Id, at);
@@ -100,7 +108,7 @@ internal static class RecipeBuilder
             return id.ToResult<IngredientLine>();
 
         var reference = RecipeRules.CleanOptional(draft.Ref);
-        if (Refusal($"{at}.ref", reference, RecipeRules.LineRefMaxLength) is { } badRef)
+        if (FindTextRefusal($"{at}.ref", reference, RecipeRules.LineRefMaxLength) is { } badRef)
             return Result.Fail<IngredientLine>(badRef);
         if (reference is not null && identities.NameLine(reference, id.Value, at) is { } reused)
             return Result.Fail<IngredientLine>(reused);
@@ -112,7 +120,7 @@ internal static class RecipeBuilder
         );
     }
 
-    private static Result<Quantity?> QuantityOf(IngredientLineDraft draft, string at)
+    private static Result<Quantity?> BuildQuantity(IngredientLineInput draft, string at)
     {
         var unitCode = RecipeRules.CleanOptional(draft.Unit);
         Unit? unit = null;
@@ -158,15 +166,15 @@ internal static class RecipeBuilder
             : Result.Ok<Quantity?>(Quantity.Range(lo, hi, unit));
     }
 
-    private static Result<StepGroup> StepGroupOf(
-        StepGroupDraft draft,
+    private static Result<StepGroup> BuildStepGroup(
+        StepGroupInput draft,
         string at,
         RecipeIdentities identities,
         IReadOnlySet<Guid> lineIds
     )
     {
         var name = RecipeRules.CleanOptional(draft.Name);
-        if (Refusal($"{at}.name", name, RecipeRules.GroupNameMaxLength) is { } refusal)
+        if (FindTextRefusal($"{at}.name", name, RecipeRules.GroupNameMaxLength) is { } refusal)
             return Result.Fail<StepGroup>(refusal);
         var groupId = identities.ClaimStepGroupId(draft.Id, at);
         if (groupId.IsFailed)
@@ -177,14 +185,19 @@ internal static class RecipeBuilder
         {
             var text = draft.Steps[s].Text ?? "";
             if (
-                Refusal($"{at}.steps[{s}]", text, RecipeRules.StepTextMaxLength, required: true) is
+                FindTextRefusal(
+                    $"{at}.steps[{s}]",
+                    text,
+                    RecipeRules.StepTextMaxLength,
+                    required: true
+                ) is
                 { } stepRefusal
             )
                 return Result.Fail<StepGroup>(stepRefusal);
             var stepId = identities.ClaimStepId(draft.Steps[s].Id, $"{at}.steps[{s}]");
             if (stepId.IsFailed)
                 return stepId.ToResult<StepGroup>();
-            var links = LinksOf(
+            var links = BuildLinks(
                 text,
                 draft.Steps[s].Links ?? [],
                 $"{at}.steps[{s}]",
@@ -198,9 +211,9 @@ internal static class RecipeBuilder
         return Result.Ok(new StepGroup(groupId.Value, name, steps));
     }
 
-    private static Result<IReadOnlyList<IngredientLink>> LinksOf(
+    private static Result<IReadOnlyList<IngredientLink>> BuildLinks(
         string text,
-        IReadOnlyList<StepLinkDraft> drafts,
+        IReadOnlyList<StepLinkInput> drafts,
         string at,
         RecipeIdentities identities,
         IReadOnlySet<Guid> lineIds
@@ -216,7 +229,7 @@ internal static class RecipeBuilder
                 return Fail($"{where}.lineId", "needs exactly one of lineId and lineRef");
 
             var lineId = draft.LineId;
-            if (reference is not null && (lineId = identities.LineNamed(reference)) is null)
+            if (reference is not null && (lineId = identities.FindLineIdByRef(reference)) is null)
                 return Fail($"{where}.lineRef", "is not the ref of a line in this request");
             if (draft.Start is null)
                 return Fail($"{where}.start", "is missing");
@@ -225,7 +238,7 @@ internal static class RecipeBuilder
             links.Add(new IngredientLink(lineId!.Value, draft.Start.Value, draft.Length.Value));
         }
 
-        if (RecipeRules.FirstLinkProblem(text, links, lineIds) is { } problem)
+        if (RecipeRules.FindFirstLinkProblem(text, links, lineIds) is { } problem)
             return Fail($"{at}.links[{problem.Index}].{problem.Member}", problem.Reason);
         return Result.Ok<IReadOnlyList<IngredientLink>>([.. links.OrderBy(l => l.Start)]);
 
@@ -233,7 +246,7 @@ internal static class RecipeBuilder
             Result.Fail<IReadOnlyList<IngredientLink>>(new RecipeInvalid(field, reason));
     }
 
-    private static RecipeInvalid? Refusal(
+    private static RecipeInvalid? FindTextRefusal(
         string field,
         string? text,
         int maxLength,

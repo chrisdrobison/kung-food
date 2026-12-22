@@ -322,6 +322,6 @@ public class ReadingAwkwardJsonLd
         await Assert.That(recipe!.Title).IsEqualTo("Toast");
         await Assert.That(recipe.Ingredients).IsEmpty();
         await Assert.That(recipe.StepSections).IsEmpty();
-        await Assert.That(CompletenessScore.Of(recipe).IsGoodEnough).IsFalse();
+        await Assert.That(CompletenessScore.Assess(recipe).IsGoodEnough).IsFalse();
     }
 }

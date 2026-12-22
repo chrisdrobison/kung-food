@@ -4,7 +4,7 @@ import { frac, line, linkedSoup, soup } from '@/test/recipeFakes'
 import { fixtureRowFor } from '@/test/kitchenFixtures'
 import type { UnitSystem } from '@/kitchen'
 import { recipeFromApi } from './recipeFromApi'
-import { type Ingredient, type Step, type UnitView, estimateWords, foodNote, ingredientAmount, ingredientLabel, ingredientShown, parseScale, stepPieces } from './recipeView'
+import { type Ingredient, type Step, type UnitView, formatSpokenEstimate, formatFoodNote, formatIngredientAmount, formatIngredientLabel, describeShownIngredient, parseScale, splitStepIntoPieces } from './recipeModel'
 
 const only = (over: Parameters<typeof line>[1]) => recipeFromApi({
   ...soup,
@@ -12,7 +12,7 @@ const only = (over: Parameters<typeof line>[1]) => recipeFromApi({
 }).groups[0]!.ingredients[0]!
 
 const amount = (ingredient: Ingredient, scale = '1', view: UnitView = 'us') =>
-  ingredientAmount(ingredient, parseScale(scale), view)
+  formatIngredientAmount(ingredient, parseScale(scale), view)
 
 describe('mapping a recipe from the API', () => {
   const recipe = recipeFromApi(soup)
@@ -48,18 +48,18 @@ describe('mapping a recipe from the API', () => {
     const salt = recipe.groups[0]!.ingredients[3]!
     expect(salt.quantity).toBeNull()
     expect(amount(salt)).toBe('')
-    expect(ingredientLabel(salt)).toBe('salt, to taste')
+    expect(formatIngredientLabel(salt)).toBe('salt, to taste')
   })
 
   it('shows the original text for a line with nothing structured', () => {
     const loose = recipe.groups[0]!.ingredients[4]!
     expect(amount(loose)).toBe('')
-    expect(ingredientLabel(loose)).toBe('a handful of parsley, torn')
+    expect(formatIngredientLabel(loose)).toBe('a handful of parsley, torn')
   })
 
   it('shows the original text, with no amount, for a quantity without a food or with a unit we do not know', () => {
     const noFood = only({ text: '2 cups of something', quantity: frac(2), unit: 'cup' })
-    expect([amount(noFood), ingredientLabel(noFood)]).toEqual(['', '2 cups of something'])
+    expect([amount(noFood), formatIngredientLabel(noFood)]).toEqual(['', '2 cups of something'])
     const odd = only({ text: 'a dash', quantity: frac(1), unit: 'dash', food: 'bitters' })
     expect(odd.quantity).toBeNull()
   })
@@ -112,31 +112,31 @@ describe('the estimated weight of a line', () => {
 
   it('makes the weight view show it, scaled exactly', () => {
     const ingredient = only({ ...flour, weight: weight(250) })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'metric')).toEqual({ text: '700 mL', estimate: false, weighed: false, tasteAdjust: false, notScaled: false })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'us')).toEqual({ text: '3 cups', estimate: false, weighed: false, tasteAdjust: false, notScaled: false })
+    expect(describeShownIngredient(ingredient, parseScale('3/2'), 'weight')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
+    expect(describeShownIngredient(ingredient, parseScale('3/2'), 'metric')).toEqual({ text: '700 mL', estimate: false, weighed: false, tasteAdjust: false, notScaled: false })
+    expect(describeShownIngredient(ingredient, parseScale('3/2'), 'us')).toEqual({ text: '3 cups', estimate: false, weighed: false, tasteAdjust: false, notScaled: false })
   })
 
   it('gives a line with no quantity no amount in the weight view', () => {
-    expect(ingredientShown(only({ text: 'salt', food: 'salt' }), parseScale('1'), 'weight')).toEqual({ text: '', estimate: false, weighed: false, tasteAdjust: false, notScaled: false })
+    expect(describeShownIngredient(only({ text: 'salt', food: 'salt' }), parseScale('1'), 'weight')).toEqual({ text: '', estimate: false, weighed: false, tasteAdjust: false, notScaled: false })
   })
 
   it('says an estimate in words', () => {
-    expect(estimateWords('~250 g')).toBe('about 250 g, estimated')
-    expect(estimateWords('~6 to 9 g')).toBe('about 6 to 9 g, estimated')
+    expect(formatSpokenEstimate('~250 g')).toBe('about 250 g, estimated')
+    expect(formatSpokenEstimate('~6 to 9 g')).toBe('about 6 to 9 g, estimated')
   })
 
   it('says ounces and pounds in words, one in the singular', () => {
-    expect(estimateWords('~9 oz')).toBe('about 9 ounces, estimated')
-    expect(estimateWords('~1 lb + 1 oz')).toBe('about 1 pound + 1 ounce, estimated')
-    expect(estimateWords('~14 oz to 1 lb + 5 oz')).toBe('about 14 ounces to 1 pound + 5 ounces, estimated')
-    expect(estimateWords('~1 to 2 lb')).toBe('about 1 to 2 pounds, estimated')
+    expect(formatSpokenEstimate('~9 oz')).toBe('about 9 ounces, estimated')
+    expect(formatSpokenEstimate('~1 lb + 1 oz')).toBe('about 1 pound + 1 ounce, estimated')
+    expect(formatSpokenEstimate('~14 oz to 1 lb + 5 oz')).toBe('about 14 ounces to 1 pound + 5 ounces, estimated')
+    expect(formatSpokenEstimate('~1 to 2 lb')).toBe('about 1 to 2 pounds, estimated')
   })
 
   it('shows the weight view in ounces for the chosen unit', () => {
     const ingredient = only({ ...flour, weight: weight(250) })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'oz')).toEqual({ text: '~13 oz', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
-    expect(ingredientShown(ingredient, parseScale('3/2'), 'weight', 'g')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
+    expect(describeShownIngredient(ingredient, parseScale('3/2'), 'weight', 'oz')).toEqual({ text: '~13 oz', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
+    expect(describeShownIngredient(ingredient, parseScale('3/2'), 'weight', 'g')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
   })
 })
 
@@ -188,7 +188,7 @@ describe('cutting a step into pieces', () => {
   const step = (text: string, links: Step['links']): Step => ({ id: 's', text, links })
 
   it('gives plain and linked pieces in order that add up to the text', () => {
-    const pieces = stepPieces(step('Add chilli and flour.', [{ lineId: 'c', start: 4, length: 6 }, { lineId: 'f', start: 15, length: 5 }]))
+    const pieces = splitStepIntoPieces(step('Add chilli and flour.', [{ lineId: 'c', start: 4, length: 6 }, { lineId: 'f', start: 15, length: 5 }]))
     expect(pieces).toEqual([
       { text: 'Add ' },
       { text: 'chilli', lineId: 'c' },
@@ -200,12 +200,12 @@ describe('cutting a step into pieces', () => {
   })
 
   it('is one plain piece with no links and none for no text', () => {
-    expect(stepPieces(step('Serve.', []))).toEqual([{ text: 'Serve.' }])
-    expect(stepPieces(step('', []))).toEqual([])
+    expect(splitStepIntoPieces(step('Serve.', []))).toEqual([{ text: 'Serve.' }])
+    expect(splitStepIntoPieces(step('', []))).toEqual([])
   })
 
   it('ignores a link that does not fit the text or overlaps one before it', () => {
-    const pieces = stepPieces(step('Mix well', [{ lineId: 'a', start: 0, length: 3 }, { lineId: 'b', start: 2, length: 3 }, { lineId: 'c', start: 6, length: 9 }, { lineId: 'd', start: 3, length: 0 }]))
+    const pieces = splitStepIntoPieces(step('Mix well', [{ lineId: 'a', start: 0, length: 3 }, { lineId: 'b', start: 2, length: 3 }, { lineId: 'c', start: 6, length: 9 }, { lineId: 'd', start: 3, length: 0 }]))
     expect(pieces.map((p) => p.text).join('')).toBe('Mix well')
     expect(pieces.filter((p) => p.lineId).map((p) => p.lineId)).toEqual(['a'])
   })
@@ -262,8 +262,8 @@ describe('a line the catalogue knows', () => {
     const known = only({ knownFood: { id: 'green-onion', name: 'Green onion', category: 'Vegetable', aisle: 'Produce', scaleMode: 'sublinear' } })
 
     expect(known.knownFood).toEqual({ id: 'green-onion', name: 'Green onion', aisle: 'Produce', scaleMode: 'sublinear' })
-    expect(foodNote(known.knownFood!)).toBe('Green onion, produce')
-    expect(foodNote({ name: 'Butter', aisle: 'DairyAndEggs' })).toBe('Butter, dairy and eggs')
+    expect(formatFoodNote(known.knownFood!)).toBe('Green onion, produce')
+    expect(formatFoodNote({ name: 'Butter', aisle: 'DairyAndEggs' })).toBe('Butter, dairy and eggs')
     expect(only({}).knownFood).toBeNull()
   })
 

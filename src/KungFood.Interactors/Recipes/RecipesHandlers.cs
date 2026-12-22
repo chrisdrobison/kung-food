@@ -37,7 +37,7 @@ public static class RecipesHandlers
         var search = query.Search?.Trim();
         if (search is { Length: > RecipeRules.SearchMaxLength })
             return Result.Fail<IReadOnlyList<RecipeListing>>(new SearchTooLong());
-        var tagKeys = RecipeTags.Keys(RecipeTags.CleanAll(query.Tags)).Distinct().ToList();
+        var tagKeys = RecipeTags.ToKeys(RecipeTags.CleanAll(query.Tags)).Distinct().ToList();
         if (tagKeys.Count > RecipeTags.FilterMax)
             return Result.Fail<IReadOnlyList<RecipeListing>>(new TooManyTagFilters());
 
@@ -88,7 +88,7 @@ public static class RecipesHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (RecipeTags.NameFault(command.To) is { } fault)
+        if (RecipeTags.FindNameFault(command.To) is { } fault)
             return Result.Fail<RecipeTagCount>(new TagNameInvalid(fault));
         var to = RecipeTags.Clean(command.To)!;
         var fromKey = TagKey.BuildTagKey(command.From);
@@ -127,7 +127,7 @@ public static class RecipesHandlers
     }
 
     public static async Task<Result<int>> Handle(
-        AddSuggestedTags command,
+        AddSuggestedCookbookTags command,
         ICookbookRepository cookbooks,
         IRecipeRepository recipes,
         TimeProvider clock,
@@ -141,9 +141,9 @@ public static class RecipesHandlers
         )
             return Result.Fail<int>(new NoSuchCookbook());
         if (!CookbookRules.IsTagSuggestionFor(command.Tags, cookbook))
-            return Result.Fail<int>(new CookbookTagsMismatch());
+            return Result.Fail<int>(new SuggestedTagsMismatch());
         foreach (var tag in command.Tags)
-            if (RecipeTags.NameFault(tag.Label) is { } fault)
+            if (RecipeTags.FindNameFault(tag.Label) is { } fault)
                 return Result.Fail<int>(new TagNameInvalid(fault));
 
         var labelsFor = new Dictionary<Guid, List<string>>();
@@ -172,7 +172,7 @@ public static class RecipesHandlers
                     && RecipeTags.Add(listing.Tags ?? [], recipe.Value) is null
             )
         )
-            return Result.Fail<int>(new CookbookTagsMismatch());
+            return Result.Fail<int>(new SuggestedTagsMismatch());
 
         var changed = 0;
         foreach (var recipeId in cookbook.RecipeIds.Where(labelsFor.ContainsKey))
@@ -186,7 +186,7 @@ public static class RecipesHandlers
                 tags =>
                     RecipeTags.Add(tags, labels) is { } added
                         ? Result.Ok(added)
-                        : Result.Fail<IReadOnlyList<string>>(new CookbookTagsMismatch()),
+                        : Result.Fail<IReadOnlyList<string>>(new SuggestedTagsMismatch()),
                 cancellationToken
             );
             if (saved.IsFailed)
@@ -235,7 +235,7 @@ public static class RecipesHandlers
             )
                 return Result.Ok(true);
         }
-        return Result.Fail<bool>(new RecipeChanged());
+        return Result.Fail<bool>(new RecipeVersionConflict());
     }
 
     private const int TagSaveAttempts = 3;
@@ -265,7 +265,7 @@ public static class RecipesHandlers
             cancellationToken
         );
         return Result.Ok(
-            RecipeReading.Marked(
+            RecipeReading.AnnotateFoods(
                 found,
                 await foods.GetAsync(cancellationToken),
                 roster,
@@ -294,7 +294,7 @@ public static class RecipesHandlers
         )
             return Result.Fail<ScaledRecipe>(new NoSuchRecipe());
 
-        var factor = ScaleFactor(found, query);
+        var factor = ResolveScaleFactor(found, query);
         if (factor.IsFailed)
             return factor.ToResult<ScaledRecipe>();
 
@@ -308,7 +308,7 @@ public static class RecipesHandlers
         return Result.Ok(RecipeScaling.Scale(recipe, factor.Value, query.Units));
     }
 
-    private static Result<Rational> ScaleFactor(Recipe recipe, GetScaledRecipe query)
+    private static Result<Rational> ResolveScaleFactor(Recipe recipe, GetScaledRecipe query)
     {
         if (query.Scale is not null && query.Servings is not null)
             return Result.Fail<Rational>(
@@ -329,7 +329,7 @@ public static class RecipesHandlers
                 return Result.Fail<Rational>(
                     new RecipeScaleInvalid("Servings must be a number above 0, such as 6 or 4.5.")
                 );
-            var byServings = ServingsScale.Factor(baseAmount, wanted);
+            var byServings = ServingsScale.CalculateFactor(baseAmount, wanted);
             return RecipeScaling.IsAllowed(byServings)
                 ? Result.Ok(byServings)
                 : Result.Fail<Rational>(
@@ -382,7 +382,7 @@ public static class RecipesHandlers
             command.Title,
             command.IngredientGroups,
             command.StepGroups,
-            RecipeIdentities.ForNew(),
+            RecipeIdentities.CreateForNewRecipe(),
             now,
             now,
             1,
@@ -390,7 +390,7 @@ public static class RecipesHandlers
         );
         if (built.IsFailed)
             return (built, []);
-        var linked = await SubRecipeLinks.CheckAsync(
+        var linked = await SubRecipeLinkChecker.CheckAsync(
             householdId,
             built.Value,
             isNew: true,
@@ -527,7 +527,7 @@ public static class RecipesHandlers
         if (!making && command.Version is null)
             return Fail("version", "is missing; give the version get_recipe returned");
 
-        var facts = AssistantFacts(command);
+        var facts = ReadAssistantFacts(command);
         if (facts.IsFailed)
             return facts.ToResult<AssistantRecipeSaved>();
 
@@ -544,9 +544,9 @@ public static class RecipesHandlers
 
         var (ingredients, read, unsure) = AssistantRecipeLines.Read(command.IngredientGroups ?? []);
         var steps = (command.StepGroups ?? [])
-            .Select(group => new StepGroupDraft(
+            .Select(group => new StepGroupInput(
                 group.Name,
-                [.. (group.Steps ?? []).Select(text => new StepDraft((text ?? "").Trim()))]
+                [.. (group.Steps ?? []).Select(text => new StepInput((text ?? "").Trim()))]
             ))
             .ToList();
 
@@ -635,20 +635,20 @@ public static class RecipesHandlers
             Result.Fail<AssistantRecipeSaved>(new RecipeInvalid(field, reason));
     }
 
-    private static Result<RecipeFactsDraft> AssistantFacts(SaveRecipeFromAssistant command)
+    private static Result<RecipeFactsInput> ReadAssistantFacts(SaveRecipeFromAssistant command)
     {
-        YieldDraft? yield = null;
+        YieldInput? yield = null;
         if (!string.IsNullOrWhiteSpace(command.Yield))
         {
             var read = YieldReader.Read(command.Yield);
             if (read is null || !FitsLong(read.Amount) || !FitsLong(read.AmountTo))
-                return Result.Fail<RecipeFactsDraft>(
+                return Result.Fail<RecipeFactsInput>(
                     new RecipeInvalid(
                         "yield",
                         $"could not be read; write it as words of at most {RecipeRules.YieldUnitMaxLength} characters, such as \"4 servings\" or \"Makes 24 cookies\""
                     )
                 );
-            yield = new YieldDraft(
+            yield = new YieldInput(
                 (long?)read.Amount?.Numerator,
                 (long?)read.Amount?.Denominator,
                 (long?)read.AmountTo?.Numerator,
@@ -658,7 +658,7 @@ public static class RecipesHandlers
         }
 
         return Result.Ok(
-            new RecipeFactsDraft(
+            new RecipeFactsInput(
                 yield,
                 command.PrepMinutes,
                 command.CookMinutes,
@@ -743,7 +743,7 @@ public static class RecipesHandlers
         if (await recipes.FindAsync(householdId, query.RecipeId, cancellationToken) is null)
             return Result.Fail<IReadOnlyList<RecipeVersionListing>>(new NoSuchRecipe());
 
-        var saves = await recipes.ListVersionsAsync(householdId, query.RecipeId, cancellationToken);
+        var saves = await recipes.ListSavesAsync(householdId, query.RecipeId, cancellationToken);
         var names = new Dictionary<Guid, string?>();
         foreach (var account in saves.Select(s => s.SavedBy).Distinct())
             names[account] = (await accounts.FindAsync(account, cancellationToken))?.DisplayName;
@@ -782,7 +782,7 @@ public static class RecipesHandlers
         );
         return from is null || to is null
             ? Result.Fail<IReadOnlyList<RecipeChange>>(new NoSuchRecipeVersion())
-            : Result.Ok(RecipeDiff.Between(from, to));
+            : Result.Ok(RecipeDiff.Compare(from, to));
     }
 
     public static async Task<Result<Recipe>> Handle(
@@ -805,7 +805,7 @@ public static class RecipesHandlers
         if (command.ExpectedVersion is null)
             return Result.Fail<Recipe>(new RecipeInvalid("version", "is missing"));
         if (command.ExpectedVersion != current.Version)
-            return Result.Fail<Recipe>(new RecipeChanged());
+            return Result.Fail<Recipe>(new RecipeVersionConflict());
         if (
             await recipes.FindVersionAsync(
                 householdId,
@@ -818,7 +818,12 @@ public static class RecipesHandlers
             return Result.Fail<Recipe>(new NoSuchRecipeVersion());
 
         var restored = (
-            await SubRecipeLinks.RestoredAsync(householdId, saved, recipes, cancellationToken)
+            await SubRecipeLinkChecker.DropBrokenLinksAsync(
+                householdId,
+                saved,
+                recipes,
+                cancellationToken
+            )
         ) with
         {
             CreatedAt = current.CreatedAt,
@@ -849,6 +854,6 @@ public static class RecipesHandlers
                     ),
                 }
             )
-            : Result.Fail<Recipe>(new RecipeChanged());
+            : Result.Fail<Recipe>(new RecipeVersionConflict());
     }
 }

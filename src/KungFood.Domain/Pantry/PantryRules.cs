@@ -40,7 +40,7 @@ public static class PantryRules
     };
 
     /// <summary>What the pantry says of a line whose catalogue food is <paramref name="food"/>, or null when the catalogue does not know it.</summary>
-    public static LineFit LineFitOf(
+    public static LineFit JudgeLineFit(
         Food? food,
         IReadOnlySet<string> onHand,
         IReadOnlySet<string> outOfStock
@@ -54,7 +54,7 @@ public static class PantryRules
     public static string? CleanName(string? typed) =>
         string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();
 
-    public static PantryProblem? NameProblem(string? typed) =>
+    public static PantryProblem? FindNameProblem(string? typed) =>
         CleanName(typed) switch
         {
             null => PantryProblem.NameMissing,
@@ -66,7 +66,7 @@ public static class PantryRules
     /// The amount a request states: false when it is not an exact fraction above 0 with parts of at most <see cref="AmountPartMax"/>, or
     /// its unit is not one we know. No numerator, denominator and unit at all is no amount, which is valid.
     /// </summary>
-    public static bool TryAmount(
+    public static bool TryParseAmount(
         long? numerator,
         long? denominator,
         string? unit,
@@ -93,10 +93,10 @@ public static class PantryRules
 
     public static PantryChange AddLocation(HouseholdPantry pantry, Guid id, string? name)
     {
-        if (NameProblem(name) is { } problem)
+        if (FindNameProblem(name) is { } problem)
             return PantryChange.Refused(problem);
         var clean = CleanName(name)!;
-        return NameTaken(pantry, clean, null)
+        return IsNameTaken(pantry, clean, null)
             ? PantryChange.Refused(PantryProblem.NameTaken)
             : PantryChange.Kept(
                 pantry with
@@ -108,16 +108,16 @@ public static class PantryRules
 
     public static PantryChange RenameLocation(HouseholdPantry pantry, Guid id, string? name)
     {
-        if (Find(pantry, id) is not { } location)
+        if (FindLocation(pantry, id) is not { } location)
             return PantryChange.Refused(PantryProblem.NoSuchLocation);
-        if (NameProblem(name) is { } problem)
+        if (FindNameProblem(name) is { } problem)
             return PantryChange.Refused(problem);
         var clean = CleanName(name)!;
-        if (NameTaken(pantry, clean, id))
+        if (IsNameTaken(pantry, clean, id))
             return PantryChange.Refused(PantryProblem.NameTaken);
         return clean == location.Name
             ? PantryChange.Unchanged
-            : PantryChange.Kept(Replace(pantry, location with { Name = clean }));
+            : PantryChange.Kept(ReplaceLocation(pantry, location with { Name = clean }));
     }
 
     /// <summary>The locations in the order given, which must name every location once.</summary>
@@ -126,7 +126,7 @@ public static class PantryRules
         if (
             order.Count != pantry.Locations.Count
             || order.Distinct().Count() != order.Count
-            || order.Any(id => Find(pantry, id) is null)
+            || order.Any(id => FindLocation(pantry, id) is null)
         )
             return PantryChange.Refused(PantryProblem.OrderInvalid);
         return order.SequenceEqual(pantry.Locations.Select(l => l.Id))
@@ -134,14 +134,14 @@ public static class PantryRules
             : PantryChange.Kept(
                 pantry with
                 {
-                    Locations = [.. order.Select(id => Find(pantry, id)!)],
+                    Locations = [.. order.Select(id => FindLocation(pantry, id)!)],
                 }
             );
     }
 
     /// <summary>Takes a location off, and the stock in it with it.</summary>
     public static PantryChange RemoveLocation(HouseholdPantry pantry, Guid id) =>
-        Find(pantry, id) is null
+        FindLocation(pantry, id) is null
             ? PantryChange.Refused(PantryProblem.NoSuchLocation)
             : PantryChange.Kept(
                 pantry with
@@ -159,12 +159,12 @@ public static class PantryRules
         Quantity? amount
     )
     {
-        if (Find(pantry, locationId) is not { } location)
+        if (FindLocation(pantry, locationId) is not { } location)
             return PantryChange.Refused(PantryProblem.NoSuchLocation);
         return location.Stock.Any(s => s.FoodId == foodId)
             ? PantryChange.Refused(PantryProblem.FoodAlreadyStocked)
             : PantryChange.Kept(
-                Replace(
+                ReplaceLocation(
                     pantry,
                     location with
                     {
@@ -194,7 +194,7 @@ public static class PantryRules
             || placements.DistinctBy(p => (p.LocationId, p.FoodId)).Count() != placements.Count
         )
             return PantryChange.Refused(PantryProblem.EntriesInvalid);
-        if (placements.Any(p => Find(pantry, p.LocationId) is null))
+        if (placements.Any(p => FindLocation(pantry, p.LocationId) is null))
             return PantryChange.Refused(PantryProblem.NoSuchLocation);
 
         var locations = pantry.Locations.Select(location =>
@@ -236,22 +236,22 @@ public static class PantryRules
     /// <summary>Sets the day a stock should be used by, or clears it. A stock that is out has none to set.</summary>
     public static PantryChange SetUseBy(HouseholdPantry pantry, Guid stockId, DateOnly? useBy)
     {
-        if (LocationOf(pantry, stockId) is not { } location)
+        if (FindStockLocation(pantry, stockId) is not { } location)
             return PantryChange.Refused(PantryProblem.NoSuchStock);
         var stock = location.Stock.Single(s => s.Id == stockId);
-        if (useBy is { } day && !UseByAllowed(day, stock.State))
+        if (useBy is { } day && !IsUseByAllowed(day, stock.State))
             return PantryChange.Refused(PantryProblem.UseByInvalid);
         return ChangeStock(pantry, stockId, s => s.UseBy == useBy ? s : s with { UseBy = useBy });
     }
 
-    private static bool UseByAllowed(DateOnly day, StockState state) =>
+    private static bool IsUseByAllowed(DateOnly day, StockState state) =>
         day >= UseByFirst && day <= UseByLast && state != StockState.Out;
 
     /// <summary>
     /// For each catalogue food that is have or low somewhere: the soonest of its dates from <paramref name="today"/> on, and the last day
     /// it is on hand, which is none when a stock of it has no date.
     /// </summary>
-    public static IReadOnlyDictionary<string, FoodUseBy> UseByDates(
+    public static IReadOnlyDictionary<string, FoodUseBy> FindUseByDates(
         HouseholdPantry pantry,
         DateOnly today
     ) =>
@@ -274,11 +274,11 @@ public static class PantryRules
     /// The catalogue foods that are have or low somewhere and whose soonest date from <paramref name="today"/> on falls in the next
     /// <see cref="DueSoonDays"/> days, today counted, each with that date.
     /// </summary>
-    public static IReadOnlyDictionary<string, DateOnly> DueSoon(
+    public static IReadOnlyDictionary<string, DateOnly> FindDueSoonFoods(
         HouseholdPantry pantry,
         DateOnly today
     ) =>
-        UseByDates(pantry, today)
+        FindUseByDates(pantry, today)
             .Where(f =>
                 f.Value.Soonest is { } soonest && soonest.DayNumber - today.DayNumber < DueSoonDays
             )
@@ -300,9 +300,9 @@ public static class PantryRules
             || entries.Select(e => e.StockId).Distinct().Count() != entries.Count
         )
             return PantryChange.Refused(PantryProblem.EntriesInvalid);
-        if (entries.Any(e => LocationOf(pantry, e.StockId) is null))
+        if (entries.Any(e => FindStockLocation(pantry, e.StockId) is null))
             return PantryChange.Refused(PantryProblem.NoSuchStock);
-        if (entries.Any(e => e.UseBy is { } day && !UseByAllowed(day, e.State)))
+        if (entries.Any(e => e.UseBy is { } day && !IsUseByAllowed(day, e.State)))
             return PantryChange.Refused(PantryProblem.UseByInvalid);
 
         var wanted = entries.ToDictionary(e => e.StockId);
@@ -345,9 +345,9 @@ public static class PantryRules
     /// <summary>Moves a stock to another location, keeping its state and amount, added last there.</summary>
     public static PantryChange MoveStock(HouseholdPantry pantry, Guid stockId, Guid locationId)
     {
-        if (LocationOf(pantry, stockId) is not { } from)
+        if (FindStockLocation(pantry, stockId) is not { } from)
             return PantryChange.Refused(PantryProblem.NoSuchStock);
-        if (Find(pantry, locationId) is not { } to)
+        if (FindLocation(pantry, locationId) is not { } to)
             return PantryChange.Refused(PantryProblem.NoSuchLocation);
         if (from.Id == to.Id)
             return PantryChange.Unchanged;
@@ -375,10 +375,10 @@ public static class PantryRules
     }
 
     public static PantryChange RemoveStock(HouseholdPantry pantry, Guid stockId) =>
-        LocationOf(pantry, stockId) is not { } location
+        FindStockLocation(pantry, stockId) is not { } location
             ? PantryChange.Refused(PantryProblem.NoSuchStock)
             : PantryChange.Kept(
-                Replace(
+                ReplaceLocation(
                     pantry,
                     location with
                     {
@@ -388,7 +388,7 @@ public static class PantryRules
             );
 
     /// <summary>The pantry as it is read: stock by food name inside each location, locations in the household's order.</summary>
-    public static PantryView View(HouseholdPantry pantry, FoodCatalogue catalogue) =>
+    public static PantryView BuildView(HouseholdPantry pantry, FoodCatalogue catalogue) =>
         new(
             [
                 .. pantry.Locations.Select(location => new PantryLocationView(
@@ -414,14 +414,14 @@ public static class PantryRules
         Func<PantryStock, PantryStock> change
     )
     {
-        if (LocationOf(pantry, stockId) is not { } location)
+        if (FindStockLocation(pantry, stockId) is not { } location)
             return PantryChange.Refused(PantryProblem.NoSuchStock);
         var before = location.Stock.Single(s => s.Id == stockId);
         var after = change(before);
         return after == before
             ? PantryChange.Unchanged
             : PantryChange.Kept(
-                Replace(
+                ReplaceLocation(
                     pantry,
                     location with
                     {
@@ -431,19 +431,22 @@ public static class PantryRules
             );
     }
 
-    private static PantryLocation? Find(HouseholdPantry pantry, Guid id) =>
+    private static PantryLocation? FindLocation(HouseholdPantry pantry, Guid id) =>
         pantry.Locations.FirstOrDefault(l => l.Id == id);
 
-    private static PantryLocation? LocationOf(HouseholdPantry pantry, Guid stockId) =>
+    private static PantryLocation? FindStockLocation(HouseholdPantry pantry, Guid stockId) =>
         pantry.Locations.FirstOrDefault(l => l.Stock.Any(s => s.Id == stockId));
 
-    private static bool NameTaken(HouseholdPantry pantry, string name, Guid? except) =>
+    private static bool IsNameTaken(HouseholdPantry pantry, string name, Guid? except) =>
         pantry.Locations.Any(l =>
             l.Id != except
             && string.Equals(l.Name, name, StringComparison.InvariantCultureIgnoreCase)
         );
 
-    private static HouseholdPantry Replace(HouseholdPantry pantry, PantryLocation location) =>
+    private static HouseholdPantry ReplaceLocation(
+        HouseholdPantry pantry,
+        PantryLocation location
+    ) =>
         pantry with
         {
             Locations = [.. pantry.Locations.Select(l => l.Id == location.Id ? location : l)],

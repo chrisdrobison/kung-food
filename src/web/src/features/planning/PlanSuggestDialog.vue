@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, toRaw } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { ProposalLockRequest, ProposalNightRequest, ProposalPantryFirst, ProposalPickRequest, ProposalPreferenceDetail, ProposalPreferenceRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail, WishConflictKind } from '@/api'
-import { modelIsAvailable } from '@/features/models/modelUsageSource'
+import { checkModelAvailable } from '@/features/models/modelUsageSource'
 import { usePantry } from '@/features/pantry/usePantry'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
@@ -13,9 +13,9 @@ import AppSelect from '@/ui/AppSelect.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { conflictWords, preferencesToSend, preferenceWords } from './preferenceWords'
-import { failureMessage } from './planningSource'
-import { dayInWords, weekDays } from './weekDates'
+import { formatConflict, buildPreferencesToSend, formatPreference } from './preferenceText'
+import { getFailureMessage } from './planningSource'
+import { formatDayInWords, listWeekDays } from './weekDates'
 
 const props = defineProps<{
   week: WeekPlanDetail
@@ -29,14 +29,14 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 
 const withoutLimit = 100
-const days = computed(() => weekDays(props.week.week).filter((day) => day >= props.today))
-const mealsOn = (day: string) => props.week.meals.filter((meal) => meal.day === day).length
-const mealsWords = (day: string) => {
-  const count = mealsOn(day)
+const days = computed(() => listWeekDays(props.week.week).filter((day) => day >= props.today))
+const countMealsOn = (day: string) => props.week.meals.filter((meal) => meal.day === day).length
+const formatMealCount = (day: string) => {
+  const count = countMealsOn(day)
   return count === 1 ? '1 meal planned' : `${count} meals planned`
 }
 
-const ticked = ref<Record<string, boolean>>(Object.fromEntries(days.value.map((day) => [day, mealsOn(day) === 0])))
+const ticked = ref<Record<string, boolean>>(Object.fromEntries(days.value.map((day) => [day, countMealsOn(day) === 0])))
 const chosen = computed(() => days.value.filter((day) => ticked.value[day]))
 
 const limits = [
@@ -45,11 +45,11 @@ const limits = [
   { label: '45 minutes', value: '45' },
   { label: '60 minutes', value: '60' },
 ]
-const everyone = () => props.week.eaters.map((eater) => eater.id)
-const eating = ref<Record<string, string[]>>(Object.fromEntries(days.value.map((day) => [day, everyone()])))
+const listEveryoneIds = () => props.week.eaters.map((eater) => eater.id)
+const eating = ref<Record<string, string[]>>(Object.fromEntries(days.value.map((day) => [day, listEveryoneIds()])))
 const limit = ref<Record<string, string>>(Object.fromEntries(days.value.map((day) => [day, ''])))
 
-const limitOptions = (day: string) => {
+const buildLimitOptions = (day: string) => {
   const given = limit.value[day]
   return given && !limits.some((option) => option.value === given) ? [...limits, { label: `${given} minutes`, value: given }] : limits
 }
@@ -75,9 +75,9 @@ const pantryFirst = ref<ProposalPantryFirst>('off')
 const { pantry, load: loadPantry } = usePantry()
 const pantryOffered = computed(() => (pantry.value?.locations ?? []).some((place) => place.stock.some((held) => held.state !== 'Out')))
 
-function nightsFor(forDays: string[]): ProposalNightRequest[] {
+function buildNights(forDays: string[]): ProposalNightRequest[] {
   return forDays.flatMap((day) => {
-    const ids = eating.value[day] ?? everyone()
+    const ids = eating.value[day] ?? listEveryoneIds()
     const minutes = Number(limit.value[day]) || null
     const all = ids.length === props.week.eaters.length
     if (all && minutes === null) return []
@@ -120,7 +120,7 @@ const nothingRead = computed(() => wishesRead.value && wishes.value.length === 0
 
 onMounted(async () => {
   void loadPantry()
-  if (props.readWishes) wishesOffered.value = await modelIsAvailable()
+  if (props.readWishes) wishesOffered.value = await checkModelAvailable()
 })
 
 async function readOutWishes() {
@@ -142,7 +142,7 @@ async function readOutWishes() {
     wishesRead.value = true
     announcement.value = 'Wishes read.'
   } catch (failure) {
-    wishError.value = failureMessage(failure)
+    wishError.value = getFailureMessage(failure)
   } finally {
     reading.value = false
   }
@@ -175,7 +175,7 @@ async function ask(forDays: string[], others: boolean) {
     const locked: ProposalLockRequest[] = (proposed.value ?? []).flatMap((entry) => (entry.pick && kept.value[entry.day] ? [{ day: entry.day, recipeId: entry.pick.recipeId }] : []))
     const leftovers = others ? (proposed.value ?? []).filter((entry) => entry.leftovers).length : leftoversCount.value
     const choosing = forDays.filter((day) => !locked.some((keep) => keep.day === day))
-    const answer = await props.propose(forDays, seen.value.slice(-withoutLimit), nightsFor(forDays), locked, leftovers, preferencesToSend(wishes.value, choosing), pantryOffered.value ? pantryFirst.value : 'off')
+    const answer = await props.propose(forDays, seen.value.slice(-withoutLimit), buildNights(forDays), locked, leftovers, buildPreferencesToSend(wishes.value, choosing), pantryOffered.value ? pantryFirst.value : 'off')
     leftOut.value = Number(answer.leftOut) || 0
     const found = answer.days.some((entry) => entry.pick)
     if (!found) {
@@ -193,7 +193,7 @@ async function ask(forDays: string[], others: boolean) {
     seen.value = [...new Set([...seen.value, ...shown])]
     announcement.value = others ? 'Showing other meals.' : 'Showing suggested meals.'
   } catch (failure) {
-    error.value = failureMessage(failure)
+    error.value = getFailureMessage(failure)
     announcement.value = ''
   } finally {
     working.value = false
@@ -203,7 +203,7 @@ async function ask(forDays: string[], others: boolean) {
 const suggest = () => ask(chosen.value, false)
 const suggestOthers = () => ask((proposed.value ?? []).map((entry) => entry.day), true)
 
-function use(entry: ProposedDayDetail, at: number) {
+function swapInAlternate(entry: ProposedDayDetail, at: number) {
   const picked = entry.pick
   const chosenRecipe = entry.alternates[at]
   if (!picked || !chosenRecipe) return
@@ -212,13 +212,13 @@ function use(entry: ProposedDayDetail, at: number) {
   for (const other of proposed.value ?? []) {
     if (other.leftovers?.recipeId === picked.recipeId) other.leftovers = { ...other.leftovers, recipeId: chosenRecipe.recipeId, title: chosenRecipe.title }
   }
-  announcement.value = `${chosenRecipe.title} is now suggested for ${dayInWords(entry.day)}.`
+  announcement.value = `${chosenRecipe.title} is now suggested for ${formatDayInWords(entry.day)}.`
 }
 
 function leaveOut(entry: ProposedDayDetail) {
   const source = entry.pick?.recipeId
   proposed.value = (proposed.value ?? []).filter((other) => other.day !== entry.day && !(source && other.leftovers?.recipeId === source))
-  announcement.value = `${dayInWords(entry.day)} was left out.`
+  announcement.value = `${formatDayInWords(entry.day)} was left out.`
 }
 
 const adding = ref(false)
@@ -247,12 +247,12 @@ async function confirm() {
         </div>
         <ul class="divide-y divide-line">
           <li v-for="day in days" :key="day" :data-day="day" data-plan-suggest-day>
-            <AppCheckbox v-model="ticked[day]" :label="mealsOn(day) > 0 ? `${dayInWords(day)} (${mealsWords(day)})` : dayInWords(day)" />
+            <AppCheckbox v-model="ticked[day]" :label="countMealsOn(day) > 0 ? `${formatDayInWords(day)} (${formatMealCount(day)})` : formatDayInWords(day)" />
             <div v-if="ticked[day]" class="flex flex-wrap items-end gap-x-3 gap-y-2 pb-3 pl-8" data-plan-suggest-night>
               <div
                 v-if="week.eaters.length > 1"
                 role="group"
-                :aria-label="`Eating on ${dayInWords(day)}`"
+                :aria-label="`Eating on ${formatDayInWords(day)}`"
                 class="flex flex-wrap gap-1.5 pointer-coarse:gap-3"
                 data-plan-suggest-eaters
               >
@@ -266,7 +266,7 @@ async function confirm() {
                   @toggle="toggleEater(day, eater.id)"
                 />
               </div>
-              <AppSelect v-model="limit[day]" label="Time" :options="limitOptions(day)" :name="`limit-${day}`" class="w-36" data-plan-suggest-limit />
+              <AppSelect v-model="limit[day]" label="Time" :options="buildLimitOptions(day)" :name="`limit-${day}`" class="w-36" data-plan-suggest-limit />
             </div>
           </li>
         </ul>
@@ -280,16 +280,16 @@ async function confirm() {
           <template v-if="wishesRead">
             <p v-if="nothingRead" class="text-ink-muted" data-plan-wishes-nothing>Nothing was understood.</p>
             <ul v-if="wishes.length > 0 || limitLines.length > 0" class="space-y-1" aria-label="Understood" data-plan-wish-lines>
-              <li v-for="(wish, at) in wishes" :key="`wish-${at}-${preferenceWords(wish)}`" class="flex items-center justify-between gap-2" data-plan-wish>
-                <span class="min-w-0 break-words">{{ preferenceWords(wish) }}</span>
-                <AppButton variant="quiet" label="Remove" class="shrink-0" :aria-label="`Remove ${preferenceWords(wish)}`" data-plan-wish-drop @click="dropWish(at)" />
+              <li v-for="(wish, at) in wishes" :key="`wish-${at}-${formatPreference(wish)}`" class="flex items-center justify-between gap-2" data-plan-wish>
+                <span class="min-w-0 break-words">{{ formatPreference(wish) }}</span>
+                <AppButton variant="quiet" label="Remove" class="shrink-0" :aria-label="`Remove ${formatPreference(wish)}`" data-plan-wish-drop @click="dropWish(at)" />
               </li>
               <li v-for="[day, minutes] in limitLines" :key="`limit-${day}`" class="flex items-center justify-between gap-2" data-plan-wish-limit :data-day="day">
-                <span class="min-w-0 break-words">{{ dayInWords(day) }}: {{ minutes }} minutes or less</span>
-                <AppButton variant="quiet" label="Remove" class="shrink-0" :aria-label="`Remove ${dayInWords(day)}: ${minutes} minutes or less`" data-plan-wish-limit-drop @click="dropLimit(day)" />
+                <span class="min-w-0 break-words">{{ formatDayInWords(day) }}: {{ minutes }} minutes or less</span>
+                <AppButton variant="quiet" label="Remove" class="shrink-0" :aria-label="`Remove ${formatDayInWords(day)}: ${minutes} minutes or less`" data-plan-wish-limit-drop @click="dropLimit(day)" />
               </li>
             </ul>
-            <p v-for="(conflict, at) in standing" :key="`conflict-${at}`" class="break-words" data-plan-wish-conflict>{{ conflictWords(conflict.kind, conflict.members) }}</p>
+            <p v-for="(conflict, at) in standing" :key="`conflict-${at}`" class="break-words" data-plan-wish-conflict>{{ formatConflict(conflict.kind, conflict.members) }}</p>
             <div v-if="notUnderstood.length > 0" class="space-y-1" data-plan-wish-unread>
               <p class="font-medium">Not understood</p>
               <ul class="space-y-0.5 text-ink-muted">
@@ -313,27 +313,27 @@ async function confirm() {
         <ul v-if="wishes.length > 0" class="space-y-1" aria-label="Your wishes" data-plan-preferences>
           <li v-for="(wish, at) in wishes" :key="at" class="flex items-center gap-2" data-plan-preference :data-met="wish.met">
             <AppIcon :name="wish.met ? 'lucide:check' : 'lucide:x'" class="size-4 shrink-0" aria-hidden="true" />
-            <span class="break-words">{{ preferenceWords(wish) }}<span class="sr-only">{{ wish.met ? ', met' : ', not met' }}</span></span>
+            <span class="break-words">{{ formatPreference(wish) }}<span class="sr-only">{{ wish.met ? ', met' : ', not met' }}</span></span>
           </li>
         </ul>
         <section v-for="entry in proposed" :key="entry.day" class="space-y-2" data-plan-proposed-day :data-day="entry.day">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <h3 class="font-semibold">{{ dayInWords(entry.day) }}</h3>
+              <h3 class="font-semibold">{{ formatDayInWords(entry.day) }}</h3>
             </div>
             <div class="flex shrink-0 items-center gap-1 pointer-coarse:gap-2">
               <AppToggleChip
                 v-if="entry.pick"
                 label="Keep"
                 :pressed="kept[entry.day] ?? false"
-                :aria-label="`Keep ${entry.pick.title} on ${dayInWords(entry.day)}`"
+                :aria-label="`Keep ${entry.pick.title} on ${formatDayInWords(entry.day)}`"
                 data-plan-proposed-keep
                 @toggle="kept[entry.day] = !kept[entry.day]"
               />
               <AppButton
                 variant="quiet"
                 label="Leave out"
-                :aria-label="entry.pick ? `Leave out ${entry.pick.title} on ${dayInWords(entry.day)}` : entry.leftovers ? `Leave out leftovers on ${dayInWords(entry.day)}` : `Leave out ${dayInWords(entry.day)}`"
+                :aria-label="entry.pick ? `Leave out ${entry.pick.title} on ${formatDayInWords(entry.day)}` : entry.leftovers ? `Leave out leftovers on ${formatDayInWords(entry.day)}` : `Leave out ${formatDayInWords(entry.day)}`"
                 data-plan-proposed-drop
                 @click="leaveOut(entry)"
               />
@@ -367,9 +367,9 @@ async function confirm() {
               <AppButton
                 variant="secondary"
                 label="Use this"
-                :aria-label="`Use ${alternate.title} on ${dayInWords(entry.day)}`"
+                :aria-label="`Use ${alternate.title} on ${formatDayInWords(entry.day)}`"
                 data-plan-proposed-use
-                @click="use(entry, at)"
+                @click="swapInAlternate(entry, at)"
               />
             </li>
           </ul>

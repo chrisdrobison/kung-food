@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { failureOf } from '@/features/session/useSessionStore'
+import { toFailure } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { clearOwnStorageQuota, saveStorageQuota } from './adminHouseholdsSource'
-import { megabytesField, saveLabel, storageQuotaDialogTitle, storageQuotaSentence, useDefaultLabel } from './adminHouseholdsText'
-import { megabytesOf, noLimitLabel, quotaFieldLabel } from './adminSettingsText'
+import { formatMegabytesField, saveLabel, formatStorageQuotaTitle, storageQuotaSentence, useDefaultLabel } from './adminHouseholdsText'
+import { parseMegabytesField, noLimitLabel, quotaFieldLabel } from './adminSettingsText'
 
 const props = defineProps<{ householdId: string; name: string; quotaBytes: number | string | null; hasOwnQuota: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -19,14 +19,14 @@ const noLimit = ref(false)
 const working = ref(false)
 const failure = ref<string | null>(null)
 useErrorToast(failure)
-const megabytes = computed(() => megabytesOf(field.value))
+const megabytes = computed(() => parseMegabytesField(field.value))
 const valid = computed(() => noLimit.value || megabytes.value !== null)
 
 watch(
   open,
   (now) => {
     if (!now) return
-    field.value = megabytesField(props.quotaBytes)
+    field.value = formatMegabytesField(props.quotaBytes)
     noLimit.value = props.quotaBytes === null
     failure.value = null
   },
@@ -40,7 +40,7 @@ async function run(change: () => Promise<void>) {
   try {
     await change()
   } catch (error) {
-    failure.value = failureOf(error).message
+    failure.value = toFailure(error).message
     working.value = false
     return
   }
@@ -54,7 +54,7 @@ const clear = () => run(() => clearOwnStorageQuota(props.householdId))
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="storageQuotaDialogTitle(name)">
+  <AppDialog v-model:open="open" :title="formatStorageQuotaTitle(name)">
     <form class="grid gap-3" @submit.prevent="save">
       <p>{{ storageQuotaSentence }}</p>
       <AppField v-model="field" :label="quotaFieldLabel" suffix="MB" inputmode="numeric" :disabled="noLimit" />

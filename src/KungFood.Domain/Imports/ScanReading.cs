@@ -9,16 +9,16 @@ namespace KungFood.Domain.Imports;
 public static class ScanReading
 {
     /// <summary>The recipe and the parts the model gave, or null when it read nothing.</summary>
-    public static GapFill? Apply(PageGapsAnswer answer)
+    public static GapFill? Apply(ModelRecipeAnswer answer)
     {
         var title = Tidy(answer.Title, RecipeRules.TitleMaxLength);
-        var lines = QuotedGroups.Of(
+        var lines = QuotedGroups.KeepQuotedGroups(
             (answer.Ingredients ?? []).Select(group => (group.Heading, group.Lines)),
             RecipeRules.LineTextMaxLength,
             GapFilling.MaxLines,
             Tidy
         );
-        var steps = QuotedGroups.Of(
+        var steps = QuotedGroups.KeepQuotedGroups(
             (answer.Steps ?? []).Select(group => (group.Heading, group.Steps)),
             RecipeRules.StepTextMaxLength,
             GapFilling.MaxSteps,

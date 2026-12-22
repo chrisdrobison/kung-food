@@ -6,7 +6,7 @@ let epoch = 0
 const clearedListeners = new Set<() => void>()
 let queue: Promise<unknown> = Promise.resolve()
 
-const serial = <T>(work: () => Promise<T>) => {
+const runInTurn = <T>(work: () => Promise<T>) => {
   const next = queue.then(work, work)
   queue = next.catch(() => undefined)
   return next
@@ -36,10 +36,10 @@ async function transact<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore
 }
 
 /** Changes whenever the stored data is cleared. A write that began before a change is dropped. */
-export const offlineEpoch = () => epoch
+export const getOfflineEpoch = () => epoch
 
 export const readOffline = <T>(key: string) =>
-  serial(async () => {
+  runInTurn(async () => {
     try {
       return (await transact('readonly', (store) => store.get(key))) as T | undefined
     } catch {
@@ -49,7 +49,7 @@ export const readOffline = <T>(key: string) =>
 
 /** Every value whose key starts with the prefix, in key order. */
 export const readOfflineWithPrefix = <T>(prefix: string) =>
-  serial(async () => {
+  runInTurn(async () => {
     try {
       return (await transact('readonly', (store) => store.getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`)))) as T[]
     } catch {
@@ -58,7 +58,7 @@ export const readOfflineWithPrefix = <T>(prefix: string) =>
   })
 
 export const writeOffline = (key: string, value: unknown, since = epoch) =>
-  serial(async () => {
+  runInTurn(async () => {
     if (since !== epoch) return
     try {
       await transact('readwrite', (store) => store.put(value, key))
@@ -68,7 +68,7 @@ export const writeOffline = (key: string, value: unknown, since = epoch) =>
   })
 
 export const removeOffline = (key: string, since = epoch) =>
-  serial(async () => {
+  runInTurn(async () => {
     if (since !== epoch) return
     try {
       await transact('readwrite', (store) => store.delete(key))
@@ -87,7 +87,7 @@ export function onOfflineCleared(listener: () => void) {
 export function clearOffline() {
   epoch++
   for (const listener of [...clearedListeners]) listener()
-  return serial(async () => {
+  return runInTurn(async () => {
     try {
       await transact('readwrite', (store) => store.clear())
     } catch {
@@ -98,7 +98,7 @@ export function clearOffline() {
 
 /** Keeps one account's data on the device: another account's data is removed first. */
 export function bindOfflineAccount(accountId: string) {
-  return serial(async () => {
+  return runInTurn(async () => {
     try {
       const owner = await transact('readonly', (store) => store.get(ownerKey))
       if (owner === accountId) return

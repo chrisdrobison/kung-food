@@ -54,14 +54,14 @@ public interface ICookbookShareRepository
     );
 
     /// <summary>Which household has the cookbook that the reading household reads, and the role it has, or null when it does not read it.</summary>
-    Task<CookbookShareAccess?> FindAsync(
+    Task<CookbookShareAccess?> FindAccessAsync(
         Guid householdId,
         Guid cookbookId,
         CancellationToken cancellationToken = default
     );
 
     /// <summary>The cookbooks the reading household reads, by the id of the cookbook.</summary>
-    Task<IReadOnlyList<CookbookShareAccess>> ListReadAsync(
+    Task<IReadOnlyList<CookbookShareAccess>> ListReadableAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     );

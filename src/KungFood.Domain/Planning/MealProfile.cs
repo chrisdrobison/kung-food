@@ -21,7 +21,7 @@ public sealed record MealProfile(
         new HashSet<string>()
     );
 
-    public static MealProfile Of(
+    public static MealProfile FromLines(
         IReadOnlyList<LineFood> lines,
         IReadOnlyList<string>? tags = null
     ) =>

@@ -16,15 +16,15 @@ internal static class CookLogScenes
     public static readonly DateOnly Today = new(2026, 12, 7);
     public static readonly DateTimeOffset Noon = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
 
-    public static CookLogDraft Draft(
+    public static CookLogEntryInput Draft(
         DateOnly? on = null,
         string? note = null,
         long? numerator = null,
         long? denominator = null,
-        params CookLogVerdictDraft[] verdicts
+        params CookLogVerdictInput[] verdicts
     ) => new(on ?? Today, numerator, denominator, note, verdicts);
 
-    public static CookLogVerdictDraft Says(Guid eater, Verdict verdict, string? note = null) =>
+    public static CookLogVerdictInput Says(Guid eater, Verdict verdict, string? note = null) =>
         new(eater, verdict, note);
 
     public static async Task<Recipe> MakeRecipe(this UseCaseSystem app, Caller who, string title) =>
@@ -37,24 +37,24 @@ internal static class CookLogScenes
         this UseCaseSystem app,
         Caller who,
         Recipe recipe,
-        CookLogDraft draft
+        CookLogEntryInput draft
     ) => app.Send<Result<CookLogEntry>>(new RecordCookLogEntry(who, recipe.Id, draft));
 
     public static async Task<CookLogEntry> Recorded(
         this UseCaseSystem app,
         Caller who,
         Recipe recipe,
-        CookLogDraft draft
+        CookLogEntryInput draft
     ) => (await app.Record(who, recipe, draft)).Value;
 
     public static Task<Result<CookLogEntry>> Change(
         this UseCaseSystem app,
         Caller who,
         CookLogEntry entry,
-        CookLogDraft draft
+        CookLogEntryInput draft
     ) =>
         app.Send<Result<CookLogEntry>>(
-            new ChangeCookLogEntry(who, entry.RecipeId, entry.Id, draft)
+            new UpdateCookLogEntry(who, entry.RecipeId, entry.Id, draft)
         );
 
     public static async Task<IReadOnlyList<CookLogEntry>> Entries(

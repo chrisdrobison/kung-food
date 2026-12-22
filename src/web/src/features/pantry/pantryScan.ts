@@ -1,5 +1,5 @@
 import { ApiProblem, type PantryBarcodeLookupDetail } from '@/api'
-import { failureMessage } from './pantrySource'
+import { getFailureMessage } from './pantrySource'
 
 export interface ScanFood {
   id: string
@@ -15,7 +15,7 @@ export const scanHint = 'Hold the barcode inside the frame.'
 export const scanInfo = "Kung Food looks the number up in your household's earlier scans, then on Open Food Facts. Nothing is added until you press Put in pantry."
 export const noProductFound = 'No product found for this barcode.'
 
-export function resultOf(lookup: PantryBarcodeLookupDetail): ScanResult {
+export function toScanResult(lookup: PantryBarcodeLookupDetail): ScanResult {
   if (lookup.food) {
     return { kind: 'food', food: { id: lookup.food.foodId, name: lookup.food.name }, stockedIn: lookup.food.stockedIn ?? null, productName: lookup.productName }
   }
@@ -26,9 +26,9 @@ export function resultOf(lookup: PantryBarcodeLookupDetail): ScanResult {
 }
 
 /** What to say when a lookup is refused, and whether the member can still choose the food themselves. */
-export function lookupFailure(error: unknown): { message: string; canChoose: boolean } {
+export function describeLookupFailure(error: unknown): { message: string; canChoose: boolean } {
   const unavailable = error instanceof ApiProblem && error.type === 'urn:kungfood:problem:barcode-lookup-unavailable'
-  return { message: failureMessage(error), canChoose: unavailable }
+  return { message: getFailureMessage(error), canChoose: unavailable }
 }
 
-export const scanToast = (food: string, location: string) => `${food} is in ${location}.`
+export const formatScanToast = (food: string, location: string) => `${food} is in ${location}.`

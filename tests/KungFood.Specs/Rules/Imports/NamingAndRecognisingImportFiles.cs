@@ -136,7 +136,7 @@ public class NamingAndRecognisingImportFiles
     {
         await Assert.That(ImportFileTypes.CleanName(null, kind)).IsEqualTo(expected);
         await Assert
-            .That(ImportFileTypes.KindOf(ImportFileTypes.ContentTypeOf(kind)))
+            .That(ImportFileTypes.FindKind(ImportFileTypes.GetContentType(kind)))
             .IsEqualTo(kind);
         await Assert.That(kind.IsPicture()).IsTrue();
         await Assert.That(ImportFileKind.Pdf.IsPicture()).IsFalse();

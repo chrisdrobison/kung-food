@@ -13,12 +13,12 @@ internal static class ImportedRecipeReply
         var reviewUrl = $"{origin}/recipes/import/{import.Id}";
         var output = import.Status switch
         {
-            ImportStatus.Drafted when import.Draft is { } draft => Drafted(
+            ImportStatus.Drafted when import.Draft is { } draft => CreateDraftedOutput(
                 import.Id,
                 reviewUrl,
                 draft
             ),
-            ImportStatus.NeedsChoice => Bare(
+            ImportStatus.NeedsChoice => CreateBareOutput(
                 import,
                 "needsChoice",
                 reviewUrl,
@@ -27,38 +27,40 @@ internal static class ImportedRecipeReply
             {
                 Found = [.. (import.Found ?? []).Select(f => f.Title)],
             },
-            ImportStatus.Failed => Bare(
+            ImportStatus.Failed => CreateBareOutput(
                 import,
                 "failed",
                 reviewUrl,
                 $"Tell the member the import failed and why; they can open it in the app at {reviewUrl}."
             ) with
             {
-                Failure = (import.Failure ?? ImportFailure.NothingReadable).Sentence(import.Kind),
+                Failure = (import.Failure ?? ImportFailure.NothingReadable).DescribeFailure(
+                    import.Kind
+                ),
             },
-            ImportStatus.Queued or ImportStatus.Fetched => Bare(
+            ImportStatus.Queued or ImportStatus.Fetched => CreateBareOutput(
                 import,
                 "reading",
                 reviewUrl,
                 $"Kung Food is still reading it. Tell the member it will appear in the app's imports at {reviewUrl}."
             ),
-            ImportStatus.Saved => Bare(
+            ImportStatus.Saved => CreateBareOutput(
                 import,
                 "saved",
                 reviewUrl,
                 $"The member has already saved this import as a recipe; it is at {reviewUrl}."
             ),
-            _ => Bare(
+            _ => CreateBareOutput(
                 import,
                 "discarded",
                 reviewUrl,
                 $"The member has already dealt with this import in the app; it is at {reviewUrl}."
             ),
         };
-        return McpReply.Success(Text(output), output);
+        return McpReply.Success(FormatText(output), output);
     }
 
-    private static ImportedRecipeOutput Bare(
+    private static ImportedRecipeOutput CreateBareOutput(
         Import import,
         string state,
         string reviewUrl,
@@ -80,7 +82,11 @@ internal static class ImportedRecipeReply
             null
         );
 
-    private static ImportedRecipeOutput Drafted(Guid id, string reviewUrl, ImportDraft draft) =>
+    private static ImportedRecipeOutput CreateDraftedOutput(
+        Guid id,
+        string reviewUrl,
+        ImportDraft draft
+    ) =>
         new(
             id,
             "drafted",
@@ -111,7 +117,7 @@ internal static class ImportedRecipeReply
             null
         );
 
-    private static string Text(ImportedRecipeOutput o)
+    private static string FormatText(ImportedRecipeOutput o)
     {
         var text = new StringBuilder();
         text.AppendLine($"Import {o.ImportId}: {o.State}. Review it at {o.ReviewUrl}");

@@ -21,14 +21,14 @@ public sealed record Quantity
     public Dimension Dimension => Unit?.Dimension ?? Dimension.Count;
 
     public static Quantity Exact(Rational amount, Unit? unit = null) =>
-        new(QuantityKind.Exact, NonNegative(amount), null, unit);
+        new(QuantityKind.Exact, EnsureNonNegative(amount), null, unit);
 
     public static Quantity Approximate(Rational amount, Unit? unit = null) =>
-        new(QuantityKind.Approximate, NonNegative(amount), null, unit);
+        new(QuantityKind.Approximate, EnsureNonNegative(amount), null, unit);
 
     public static Quantity Range(Rational lo, Rational hi, Unit? unit = null)
     {
-        NonNegative(lo);
+        EnsureNonNegative(lo);
         if (hi < lo)
         {
             throw new ArgumentException(
@@ -72,7 +72,7 @@ public sealed record Quantity
 
     public static Quantity operator *(Quantity quantity, Rational factor) => quantity.Scale(factor);
 
-    private static Rational NonNegative(Rational amount)
+    private static Rational EnsureNonNegative(Rational amount)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount.Sign, nameof(amount));
         return amount;

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 const committed = 'src/api/generated'
 const fresh = mkdtempSync(join(tmpdir(), 'kf-api-'))
 
-function files(root) {
+function listFiles(root) {
   return readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile())
     .map((e) => join(e.parentPath, e.name).slice(root.length + 1))
@@ -15,8 +15,8 @@ function files(root) {
 
 try {
   execFileSync('npx', ['openapi-ts', '-o', fresh], { stdio: 'ignore' })
-  const want = files(fresh)
-  const have = files(committed)
+  const want = listFiles(fresh)
+  const have = listFiles(committed)
   const stale = [...new Set([...want, ...have])].filter(
     (f) => !want.includes(f) || !have.includes(f) || readFileSync(join(fresh, f), 'utf8') !== readFileSync(join(committed, f), 'utf8'),
   )

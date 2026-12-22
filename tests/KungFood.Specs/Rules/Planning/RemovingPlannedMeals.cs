@@ -31,7 +31,7 @@ public class RemovingPlannedMeals
             RecipeMeal(Day(3), "Rice"),
             RecipeMeal(Day(1), "Pie")
         );
-        await Assert.That(WeekPlanRules.LeftoversCount(plan, dal.Id)).IsEqualTo(2);
+        await Assert.That(WeekPlanRules.CountLeftovers(plan, dal.Id)).IsEqualTo(2);
 
         var removed = WeekPlanRules.Remove(plan, dal.Id)!;
 
@@ -51,7 +51,7 @@ public class RemovingPlannedMeals
         var removed = WeekPlanRules.Remove(plan, leftovers.Id)!;
 
         await Assert.That(removed.Meals.Single()).IsEqualTo(Meal(plan, Day(1), 0));
-        await Assert.That(WeekPlanRules.LeftoversCount(removed, dal.Id)).IsEqualTo(0);
+        await Assert.That(WeekPlanRules.CountLeftovers(removed, dal.Id)).IsEqualTo(0);
     }
 
     [Test]

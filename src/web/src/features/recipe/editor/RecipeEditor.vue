@@ -11,7 +11,7 @@ import { useErrorToast } from '@/ui/useErrorToast'
 import RecipePhotoArea from '../photo/RecipePhotoArea.vue'
 import { useHeldPhoto } from '../photo/useHeldPhoto'
 import AiMark from './AiMark.vue'
-import { aiMarkText } from './aiReview'
+import { formatAiMark } from './aiReview'
 import IngredientGroupEditor from './IngredientGroupEditor.vue'
 import NotesEditor from './NotesEditor.vue'
 import StepGroupEditor from './StepGroupEditor.vue'
@@ -50,7 +50,7 @@ const warnBeforeUnload = (event: BeforeUnloadEvent) => {
 onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnload))
 
-function keydown(event: KeyboardEvent) {
+function onKeydown(event: KeyboardEvent) {
   const undo = event.key.toLowerCase() === 'z' && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey
   if (!undo || !editor.pastedIsFresh.value) return
   event.preventDefault()
@@ -74,7 +74,7 @@ function addStepGroup() {
   <div class="p-4 md:p-6" data-recipe-editor>
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
     <div :class="$slots.aside ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-8' : ''">
-      <form ref="form" class="@container space-y-5" novalidate @submit.prevent="save" @keydown="keydown">
+      <form ref="form" class="@container space-y-5" novalidate @submit.prevent="save" @keydown="onKeydown">
         <div class="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 border-b border-line bg-ground px-4 py-2 md:-mx-6 md:px-6" data-editor-bar>
           <h1 data-page-heading tabindex="-1" class="min-w-0 text-base font-semibold break-words outline-none sm:text-2xl">{{ heading ?? (recipe ? 'Edit recipe' : 'Add a recipe') }}</h1>
           <div class="flex shrink-0 items-center gap-2">
@@ -117,7 +117,7 @@ function addStepGroup() {
               :error="errors.title"
               @update:model-value="editor.set(editor.draft, 'title', $event)"
             />
-            <AiMark v-if="editor.ai?.title" class="mt-1" part="title" :text="aiMarkText(editor.ai)" />
+            <AiMark v-if="editor.ai?.title" class="mt-1" part="title" :text="formatAiMark(editor.ai)" />
           </div>
           <div :class="imported || !target.own ? '' : 'col-span-2 sm:col-span-1 sm:col-start-2'">
             <YieldAndTimesEditor :editor="editor" :errors="errors" />
@@ -130,7 +130,7 @@ function addStepGroup() {
         <div class="grid gap-6 @min-[860px]:grid-cols-2 @min-[860px]:items-start">
           <section class="space-y-2" aria-labelledby="editor-ingredients">
             <h2 id="editor-ingredients" class="text-lg font-semibold">Ingredients</h2>
-            <AiMark v-if="editor.ai?.ingredients" part="ingredients" :text="aiMarkText(editor.ai)" />
+            <AiMark v-if="editor.ai?.ingredients" part="ingredients" :text="formatAiMark(editor.ai)" />
             <AppAlert v-if="editor.pasted.value" tone="good">
               <div class="flex flex-wrap items-center gap-2">
                 <span>{{ describePaste(editor.pasted.value) }}</span>
@@ -157,7 +157,7 @@ function addStepGroup() {
                 <h2 id="editor-steps" class="text-lg font-semibold">Steps</h2>
                 <AppInfo label="About linking ingredients"><p>Type @ to link an ingredient</p></AppInfo>
               </div>
-              <AiMark v-if="editor.ai?.steps" part="steps" :text="aiMarkText(editor.ai)" />
+              <AiMark v-if="editor.ai?.steps" part="steps" :text="formatAiMark(editor.ai)" />
               <AppSortable kind="step-group" list-id="step-groups" class="space-y-4" @move="moves.steps.dropGroup">
                 <StepGroupEditor
                   v-for="(group, index) in editor.draft.stepGroups"

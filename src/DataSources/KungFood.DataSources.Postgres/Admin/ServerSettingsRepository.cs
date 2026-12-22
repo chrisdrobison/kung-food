@@ -9,9 +9,11 @@ internal sealed class ServerSettingsRepository(KungFoodDbContext db) : IServerSe
     // Every write to the ServerSettings row, and to a household's budget or storage quota, takes it.
     internal const long Lock = 0x4B46_5345_5454_0001;
 
-    public async Task<SignUpMode> SignUpModeAsync(CancellationToken cancellationToken = default) =>
-        await CurrentAsync(cancellationToken) is { } row
-            ? ServerSettingNames.SignUpModeOf(row.SignUpMode)
+    public async Task<SignUpMode> GetSignUpModeAsync(
+        CancellationToken cancellationToken = default
+    ) =>
+        await ReadSettingsAsync(cancellationToken) is { } row
+            ? ServerSettingNames.ParseSignUpMode(row.SignUpMode)
             : SignUpMode.Open;
 
     public Task<AdminActionResult> SetSignUpModeAsync(
@@ -20,7 +22,7 @@ internal sealed class ServerSettingsRepository(KungFoodDbContext db) : IServerSe
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 // Held until the transaction ends, so two admins saving at once change and record once each.
@@ -28,19 +30,19 @@ internal sealed class ServerSettingsRepository(KungFoodDbContext db) : IServerSe
                     $"SELECT pg_advisory_xact_lock({Lock})",
                     cancellationToken
                 );
-                var row = await CurrentAsync(cancellationToken);
+                var row = await ReadSettingsAsync(cancellationToken);
                 var current = row is null
                     ? SignUpMode.Open
-                    : ServerSettingNames.SignUpModeOf(row.SignUpMode);
+                    : ServerSettingNames.ParseSignUpMode(row.SignUpMode);
                 if (current == mode)
                     return AdminActionResult.Unchanged;
 
                 if (row is null)
                     db.ServerSettings.Add(
-                        new ServerSettings { SignUpMode = ServerSettingNames.Of(mode) }
+                        new ServerSettings { SignUpMode = ServerSettingNames.ToWord(mode) }
                     );
                 else
-                    row.SignUpMode = ServerSettingNames.Of(mode);
+                    row.SignUpMode = ServerSettingNames.ToWord(mode);
 
                 db.AdminActions.Add(
                     new AdminAction
@@ -69,6 +71,6 @@ internal sealed class ServerSettingsRepository(KungFoodDbContext db) : IServerSe
             cancellationToken
         );
 
-    private Task<ServerSettings?> CurrentAsync(CancellationToken cancellationToken) =>
+    private Task<ServerSettings?> ReadSettingsAsync(CancellationToken cancellationToken) =>
         db.ServerSettings.FirstOrDefaultAsync(s => s.Id == 1, cancellationToken);
 }

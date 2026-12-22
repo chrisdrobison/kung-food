@@ -44,7 +44,7 @@ internal sealed class StoredBlobRepository(KungFoodDbContext db) : IStoredBlobRe
             cancellationToken
         );
 
-    public Task<long> TotalBytesAsync(
+    public Task<long> SumBytesAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>

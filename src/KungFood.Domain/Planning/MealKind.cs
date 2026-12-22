@@ -11,9 +11,9 @@ public sealed record MealKind(MealKindType Type, string? Tag = null, FoodCategor
 {
     public static readonly MealKind Meatless = new(MealKindType.Meatless);
 
-    public static MealKind OfTag(string tag) => new(MealKindType.Tag, tag);
+    public static MealKind FromTag(string tag) => new(MealKindType.Tag, tag);
 
-    public static MealKind OfGroup(FoodCategory group) => new(MealKindType.Group, null, group);
+    public static MealKind FromGroup(FoodCategory group) => new(MealKindType.Group, null, group);
 
     private static readonly FoodCategory[] Meats =
     [

@@ -29,16 +29,16 @@ public static class WeekWishReading
 
         foreach (var item in answer.Items.Take(MaxItems))
         {
-            if (PreferenceOf(item, tags, days, catalogue) is { } preference)
+            if (ReadPreference(item, tags, days, catalogue) is { } preference)
             {
                 if (kept.Contains(preference))
                     continue;
-                if (kept.Count < WeekPreferences.Max)
+                if (kept.Count < WeekPreferenceRules.Max)
                     kept.Add(preference);
                 else
                     left.Add(item.Source);
             }
-            else if (LimitOf(item, days) is { } night)
+            else if (ReadNightLimit(item, days) is { } night)
             {
                 if (limits.All(l => l.Day != night.Day))
                     limits.Add(night);
@@ -51,10 +51,10 @@ public static class WeekWishReading
         foreach (var item in answer.Items.Skip(MaxItems))
             left.Add(item.Source);
 
-        return new WeekWishes(kept, limits, Quoted(text, left), Contradictions(kept));
+        return new WeekWishes(kept, limits, KeepQuoted(text, left), FindContradictions(kept));
     }
 
-    private static WeekPreference? PreferenceOf(
+    private static WeekPreference? ReadPreference(
         WishItem item,
         IReadOnlyList<string> tags,
         IReadOnlyCollection<DateOnly> days,
@@ -65,7 +65,10 @@ public static class WeekWishReading
         switch (item.Kind)
         {
             case "nights":
-                if (MealOf(item, tags) is { } nights && (item.Min > 0 || item.Max is not null))
+                if (
+                    ReadMealKind(item, tags) is { } nights
+                    && (item.Min > 0 || item.Max is not null)
+                )
                     made = new WeekPreference(
                         PreferenceKind.Nights,
                         nights,
@@ -74,7 +77,7 @@ public static class WeekWishReading
                     );
                 break;
             case "day":
-                if (MealOf(item, tags) is { } meal && DayOf(item.Day, days) is { } day)
+                if (ReadMealKind(item, tags) is { } meal && ReadDay(item.Day, days) is { } day)
                     made = new WeekPreference(PreferenceKind.Day, meal, Day: day);
                 break;
             case "use-food" or "avoid-food":
@@ -86,18 +89,23 @@ public static class WeekWishReading
                     );
                 break;
         }
-        return made is not null && WeekPreferences.Problem([made], days, []) is null ? made : null;
+        return made is not null && WeekPreferenceRules.FindProblem([made], days, []) is null
+            ? made
+            : null;
     }
 
-    private static WishNightLimit? LimitOf(WishItem item, IReadOnlyCollection<DateOnly> days) =>
+    private static WishNightLimit? ReadNightLimit(
+        WishItem item,
+        IReadOnlyCollection<DateOnly> days
+    ) =>
         item.Kind == "night-minutes"
-        && DayOf(item.Day, days) is { } day
+        && ReadDay(item.Day, days) is { } day
         && item.Minutes is { } minutes
         && NightRules.BudgetFits(minutes)
             ? new WishNightLimit(day, minutes)
             : null;
 
-    private static MealKind? MealOf(WishItem item, IReadOnlyList<string> tags)
+    private static MealKind? ReadMealKind(WishItem item, IReadOnlyList<string> tags)
     {
         var named =
             (item.Tag is not null ? 1 : 0)
@@ -110,17 +118,17 @@ public static class WeekWishReading
         if (item.Group is { } group)
             return
                 Enum.TryParse<FoodCategory>(group.Trim().TrimEnd('s', 'S'), true, out var category)
-                && MealKind.OfGroup(category) is { Fits: true } kind
+                && MealKind.FromGroup(category) is { Fits: true } kind
                 ? kind
                 : null;
 
         var key = TagKey.BuildTagKey(item.Tag!);
         return tags.FirstOrDefault(t => TagKey.BuildTagKey(t) == key) is { } label
-            ? MealKind.OfTag(label)
+            ? MealKind.FromTag(label)
             : null;
     }
 
-    private static DateOnly? DayOf(string? named, IReadOnlyCollection<DateOnly> days)
+    private static DateOnly? ReadDay(string? named, IReadOnlyCollection<DateOnly> days)
     {
         if (string.IsNullOrWhiteSpace(named))
             return null;
@@ -135,13 +143,13 @@ public static class WeekWishReading
     }
 
     /// <summary>Keeps only the parts that quote the member's own words.</summary>
-    private static IReadOnlyList<string> Quoted(string text, IEnumerable<string> parts)
+    private static IReadOnlyList<string> KeepQuoted(string text, IEnumerable<string> parts)
     {
-        var whole = Squeezed(text);
+        var whole = CollapseWhitespace(text);
         List<string> quoted = [];
         foreach (var part in parts)
         {
-            var squeezed = Squeezed(part);
+            var squeezed = CollapseWhitespace(part);
             if (
                 squeezed.Length > 0
                 && whole.Contains(squeezed, StringComparison.OrdinalIgnoreCase)
@@ -152,10 +160,10 @@ public static class WeekWishReading
         return quoted;
     }
 
-    private static string Squeezed(string text) =>
+    private static string CollapseWhitespace(string text) =>
         string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-    private static IReadOnlyList<WishContradiction> Contradictions(
+    private static IReadOnlyList<WishContradiction> FindContradictions(
         IReadOnlyList<WeekPreference> all
     )
     {
@@ -185,7 +193,7 @@ public static class WeekWishReading
         var counted = all.Select((p, at) => (p, at))
             .Where(x => x.p.Kind == PreferenceKind.Nights && x.p.Min > 0)
             .ToList();
-        if (counted.Sum(x => x.p.Min) > WeekPreferences.MaxNights)
+        if (counted.Sum(x => x.p.Min) > WeekPreferenceRules.MaxNights)
             found.Add(
                 new WishContradiction(
                     WishContradictionKind.TooManyNights,

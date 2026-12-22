@@ -23,13 +23,13 @@ public class CookbookSharesKeptApart
         var cookbook = new Cookbook(Guid.NewGuid(), "Weeknights", null, now, now, []);
         await cookbooks.AddAsync(seeded.HouseholdA, cookbook);
         var issued = CookbookShareRules.Issue(Guid.NewGuid(), cookbook.Id, seeded.AccountA, now);
-        var hash = CookbookShareRules.HashOf(issued.Token)!;
+        var hash = CookbookShareRules.HashToken(issued.Token)!;
         await shares.AddAsync(seeded.HouseholdA, issued.Share, hash);
 
         var byStranger = await shares.AcceptAsync(
             stranger,
             Guid.NewGuid(),
-            CookbookShareRules.HashOf(
+            CookbookShareRules.HashToken(
                 CookbookShareRules.Issue(Guid.NewGuid(), cookbook.Id, seeded.AccountA, now).Token
             )!,
             now
@@ -49,11 +49,11 @@ public class CookbookSharesKeptApart
         await Assert.That(await shares.ListAsync(seeded.HouseholdB, cookbook.Id, now)).IsEmpty();
         await Assert.That(await shares.ListAsync(stranger, cookbook.Id, now)).IsEmpty();
         await Assert
-            .That((await shares.FindAsync(seeded.HouseholdB, cookbook.Id))!.OwnerHouseholdId)
+            .That((await shares.FindAccessAsync(seeded.HouseholdB, cookbook.Id))!.OwnerHouseholdId)
             .IsEqualTo(seeded.HouseholdA);
-        await Assert.That(await shares.FindAsync(seeded.HouseholdA, cookbook.Id)).IsNull();
-        await Assert.That(await shares.FindAsync(stranger, cookbook.Id)).IsNull();
-        await Assert.That(await shares.ListReadAsync(stranger)).IsEmpty();
+        await Assert.That(await shares.FindAccessAsync(seeded.HouseholdA, cookbook.Id)).IsNull();
+        await Assert.That(await shares.FindAccessAsync(stranger, cookbook.Id)).IsNull();
+        await Assert.That(await shares.ListReadableAsync(stranger)).IsEmpty();
         await Assert.That(await shares.LeaveAsync(stranger, cookbook.Id)).IsFalse();
         await Assert.That(await shares.LeaveAsync(seeded.HouseholdA, cookbook.Id)).IsFalse();
         await Assert.That(await shares.EndAsync(stranger, cookbook.Id, issued.Share.Id)).IsFalse();

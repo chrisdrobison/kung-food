@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { pendingAccountToken } from '@/features/invitations/pendingInvitation'
+import { getPendingAccountToken } from '@/features/invitations/pendingInvitation'
 import AppButton from '@/ui/AppButton.vue'
-import { continueWithGoogleUrl } from './googleSignIn'
-import { returnTarget } from './sessionGuard'
+import { buildContinueWithGoogleUrl } from './googleSignIn'
+import { getReturnTarget } from './sessionGuard'
 import { useProvidersStore } from './useProvidersStore'
 
 const providers = useProvidersStore()
@@ -19,11 +19,11 @@ onMounted(() => providers.load())
       <span>or</span>
       <span class="h-px flex-1 bg-line" />
     </div>
-    <form v-if="pendingAccountToken()" method="post" action="/api/auth/google/sign-in">
-      <input type="hidden" name="returnUrl" :value="returnTarget(route)" />
-      <input type="hidden" name="invitation" :value="pendingAccountToken()" />
+    <form v-if="getPendingAccountToken()" method="post" action="/api/auth/google/sign-in">
+      <input type="hidden" name="returnUrl" :value="getReturnTarget(route)" />
+      <input type="hidden" name="invitation" :value="getPendingAccountToken()" />
       <AppButton class="w-full" variant="secondary" label="Continue with Google" type="submit" />
     </form>
-    <AppButton v-else class="w-full" variant="secondary" label="Continue with Google" external :to="continueWithGoogleUrl(route)" />
+    <AppButton v-else class="w-full" variant="secondary" label="Continue with Google" external :to="buildContinueWithGoogleUrl(route)" />
   </div>
 </template>

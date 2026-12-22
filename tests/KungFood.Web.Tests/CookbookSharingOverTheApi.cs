@@ -517,7 +517,7 @@ public class CookbookSharingOverTheApi
         {
             "cookbook-read-only" => new CookbookReadOnly(),
             "cookbook-order-mismatch" => new CookbookOrderMismatch(),
-            "recipe-changed" => new RecipeChanged(),
+            "recipe-changed" => new RecipeVersionConflict(),
             "recipe-invalid" => new RecipeInvalid("title", "is missing"),
             "no-such-cookbook" => new NoSuchCookbook(),
             "no-such-recipe" => new NoSuchRecipe(),

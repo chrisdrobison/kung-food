@@ -27,8 +27,10 @@ public class LocationsOfThePantry
     {
         var edge = new string('a', PantryRules.NameMaxLength);
 
-        await Assert.That(PantryRules.NameProblem($"  {edge} ")).IsNull();
-        await Assert.That(PantryRules.NameProblem(edge + "a")).IsEqualTo(PantryProblem.NameTooLong);
+        await Assert.That(PantryRules.FindNameProblem($"  {edge} ")).IsNull();
+        await Assert
+            .That(PantryRules.FindNameProblem(edge + "a"))
+            .IsEqualTo(PantryProblem.NameTooLong);
     }
 
     [Test]

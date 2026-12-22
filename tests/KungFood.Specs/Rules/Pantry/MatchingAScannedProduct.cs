@@ -26,7 +26,7 @@ public class MatchingAScannedProduct
             ["en:plant-based-foods", "en:legumes", "en:chickpeas", "en:canned-chickpeas"]
         );
 
-        var match = BarcodeProductMatch.Of(product, Catalogue);
+        var match = BarcodeProductMatcher.MatchProduct(product, Catalogue);
 
         await Assert.That(match.Food!.Id).IsEqualTo("canned-chickpea");
         await Assert.That(match.ProductName).IsEqualTo("Brand Chickpeas");
@@ -41,7 +41,7 @@ public class MatchingAScannedProduct
             ["en:plant-based-foods", "fr:flocons-d-avoine"]
         );
 
-        var match = BarcodeProductMatch.Of(product, Catalogue);
+        var match = BarcodeProductMatcher.MatchProduct(product, Catalogue);
 
         await Assert.That(match.Food!.Id).IsEqualTo("rolled-oats");
     }
@@ -51,7 +51,7 @@ public class MatchingAScannedProduct
     {
         var product = new ScannedProduct("Chickpeas", "Mystery tin", []);
 
-        var match = BarcodeProductMatch.Of(product, Catalogue);
+        var match = BarcodeProductMatcher.MatchProduct(product, Catalogue);
 
         await Assert.That(match.Food!.Id).IsEqualTo("chickpea");
     }
@@ -65,7 +65,7 @@ public class MatchingAScannedProduct
             ["en:snacks"]
         );
 
-        var match = BarcodeProductMatch.Of(product, Catalogue);
+        var match = BarcodeProductMatcher.MatchProduct(product, Catalogue);
 
         await Assert.That(match.Food).IsNull();
         await Assert.That(match.ProductName!.Length).IsLessThanOrEqualTo(60);
@@ -75,7 +75,10 @@ public class MatchingAScannedProduct
     [Test]
     public async Task A_product_with_no_usable_name_has_no_product_name()
     {
-        var match = BarcodeProductMatch.Of(new ScannedProduct(" !? ", null, []), Catalogue);
+        var match = BarcodeProductMatcher.MatchProduct(
+            new ScannedProduct(" !? ", null, []),
+            Catalogue
+        );
 
         await Assert.That(match.Food).IsNull();
         await Assert.That(match.ProductName).IsNull();

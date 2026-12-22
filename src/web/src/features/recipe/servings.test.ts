@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { ratio } from '@/kitchen'
-import { factorWords, multiplierWords } from './servings'
+import { createRational } from '@/kitchen'
+import { formatFactor, formatMultiplier } from './servings'
 
-describe('factorWords', () => {
+describe('formatFactor', () => {
   it.each([
     [3n, 2n, '1½×'],
     [2n, 1n, '2×'],
@@ -12,11 +12,11 @@ describe('factorWords', () => {
     [99n, 100n, 'about 1×'],
     [200000000n, 136077711n, 'about 1½×'],
   ])('says %s/%s as %s', (n, d, words) => {
-    expect(factorWords(ratio(n, d))).toBe(words)
+    expect(formatFactor(createRational(n, d))).toBe(words)
   })
 })
 
-describe('multiplierWords', () => {
+describe('formatMultiplier', () => {
   it.each([
     [1n, 4n, '¼×'],
     [1n, 3n, '⅓×'],
@@ -26,6 +26,6 @@ describe('multiplierWords', () => {
     [3n, 2n, '1½×'],
     [10n, 1n, '10×'],
   ])('says %s/%s as %s', (n, d, words) => {
-    expect(multiplierWords(ratio(n, d))).toBe(words)
+    expect(formatMultiplier(createRational(n, d))).toBe(words)
   })
 })

@@ -5,14 +5,14 @@ import {
   ceilingFieldLabel,
   ceilingInfoLabel,
   ceilingInfoText,
-  ceilingOf,
+  parseCeilingField,
   ceilingSentence,
   ceilingTitle,
   fieldLabel,
   infoLabel,
   infoText,
   loadFailedText,
-  megabytesOf,
+  parseMegabytesField,
   noLimitLabel,
   quotaFieldLabel,
   quotaInfoLabel,
@@ -24,8 +24,8 @@ import {
   sectionSentence,
   sectionTitle,
 } from '@/features/admin/adminSettingsText'
-import { amountField, amountOf } from '@/features/admin/adminHouseholdsText'
-import { failureOf } from '@/features/session/useSessionStore'
+import { formatAmountField, parseAmountField } from '@/features/admin/adminHouseholdsText'
+import { toFailure } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
@@ -44,18 +44,18 @@ const loadFailed = ref(false)
 const failure = ref<string | null>(null)
 useErrorToast(failure)
 const saving = ref(false)
-const amount = computed(() => amountOf(field.value))
-const megabytes = computed(() => megabytesOf(quotaField.value))
-const ceiling = computed(() => ceilingOf(ceilingField.value))
+const amount = computed(() => parseAmountField(field.value))
+const megabytes = computed(() => parseMegabytesField(quotaField.value))
+const ceiling = computed(() => parseCeilingField(ceilingField.value))
 const valid = computed(() => amount.value !== null && (noLimit.value || megabytes.value !== null) && ceiling.value !== undefined)
 
 onMounted(async () => {
   try {
     const settings = await loadAdminSettings()
-    field.value = amountField(settings.modelBudgetUsd)
+    field.value = formatAmountField(settings.modelBudgetUsd)
     noLimit.value = settings.storageQuotaMb === null
     quotaField.value = settings.storageQuotaMb === null ? '' : String(settings.storageQuotaMb)
-    ceilingField.value = settings.modelCeilingUsd === null ? '' : amountField(settings.modelCeilingUsd)
+    ceilingField.value = settings.modelCeilingUsd === null ? '' : formatAmountField(settings.modelCeilingUsd)
     loaded.value = true
   } catch {
     loadFailed.value = true
@@ -70,7 +70,7 @@ async function save() {
     await saveAdminSettings({ modelBudgetUsd: amount.value!, storageQuotaMb: noLimit.value ? null : megabytes.value, modelCeilingUsd: ceiling.value ?? null })
     toast.say(savedText)
   } catch (error) {
-    failure.value = failureOf(error).message
+    failure.value = toFailure(error).message
   }
   saving.value = false
 }

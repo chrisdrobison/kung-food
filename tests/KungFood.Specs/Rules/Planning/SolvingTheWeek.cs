@@ -70,11 +70,11 @@ public class SolvingTheWeek
     [Test]
     public async Task The_tie_break_key_is_fixed_arithmetic_on_the_id_and_the_day_number()
     {
-        var first = WeekTieBreak.Key(
+        var first = WeekTieBreak.ComputeKey(
             Guid.Parse("00000000-0000-0000-0000-000000000001"),
             new DateOnly(2026, 12, 14)
         );
-        var second = WeekTieBreak.Key(
+        var second = WeekTieBreak.ComputeKey(
             Guid.Parse("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"),
             new DateOnly(2026, 12, 21)
         );
@@ -94,7 +94,7 @@ public class SolvingTheWeek
         var proposal = Propose(dishes, [Day(1)]);
 
         var byKey = dishes
-            .OrderBy(d => WeekTieBreak.Key(d.Recipe.Id, Week))
+            .OrderBy(d => WeekTieBreak.ComputeKey(d.Recipe.Id, Week))
             .ThenBy(d => d.Recipe.Id)
             .Select(d => d.Recipe.Id)
             .ToArray();

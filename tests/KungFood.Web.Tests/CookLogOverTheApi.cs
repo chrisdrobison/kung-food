@@ -115,8 +115,8 @@ public class CookLogOverTheApi
                 && c.Entry.Note == " Good "
                 && c.Entry.Verdicts.Count == 2
                 && c.Entry.Verdicts[0]
-                    == new CookLogVerdictDraft(Robin, Verdict.Refused, "Too spicy")
-                && c.Entry.Verdicts[1] == new CookLogVerdictDraft(Sam, Verdict.Loved, null)
+                    == new CookLogVerdictInput(Robin, Verdict.Refused, "Too spicy")
+                && c.Entry.Verdicts[1] == new CookLogVerdictInput(Sam, Verdict.Loved, null)
                 && c.PlannedMeal == new PlannedMealReference(Monday, MealId)
             )
             .RespondWith(Result.Ok(Entry));
@@ -191,14 +191,14 @@ public class CookLogOverTheApi
     public async Task Changing_an_entry_sends_what_it_becomes_on_and_is_a_200_of_the_entry_as_changed()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<ChangeCookLogEntry>(c =>
+        site.Bus.WhenInvokedMessageOf<UpdateCookLogEntry>(c =>
                 c.Caller.HouseholdId == Household
                 && c.RecipeId == RecipeId
                 && c.EntryId == EntryId
                 && c.Entry.CookedOn == Cooked
                 && c.Entry.Note == "Edited"
                 && c.Entry.Verdicts.SequenceEqual(
-                    new[] { new CookLogVerdictDraft(Robin, Verdict.Liked, null) }
+                    new[] { new CookLogVerdictInput(Robin, Verdict.Liked, null) }
                 )
             )
             .RespondWith(Result.Ok(Entry with { Note = "Edited" }));
@@ -405,7 +405,7 @@ public class CookLogOverTheApi
                 site.Bus.WhenInvokedMessageOf<RecordCookLogEntry>().RespondWith(entry);
                 break;
             case "Change":
-                site.Bus.WhenInvokedMessageOf<ChangeCookLogEntry>().RespondWith(entry);
+                site.Bus.WhenInvokedMessageOf<UpdateCookLogEntry>().RespondWith(entry);
                 break;
             case "Delete":
                 site.Bus.WhenInvokedMessageOf<DeleteCookLogEntry>(c =>
@@ -443,7 +443,7 @@ public class CookLogOverTheApi
             ),
             "no-such-planned-meal" => new NoSuchPlannedMeal(),
             "planned-meal-not-a-recipe-meal" => new PlannedMealNotRecipeMeal(),
-            "planned-meal-other-recipe" => new PlannedMealOtherRecipe(),
+            "planned-meal-other-recipe" => new PlannedMealRecipeMismatch(),
             "planned-meal-already-recorded" => new PlannedMealAlreadyRecorded(),
             _ => throw new ArgumentOutOfRangeException(nameof(slug)),
         };

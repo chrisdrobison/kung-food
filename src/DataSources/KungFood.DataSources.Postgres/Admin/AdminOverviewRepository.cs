@@ -7,7 +7,7 @@ namespace KungFood.DataSources.Postgres.Admin;
 
 internal sealed class AdminOverviewRepository(KungFoodDbContext db) : IAdminOverviewRepository
 {
-    public async Task<AdminOverviewCounts> CountsAsync(
+    public async Task<AdminOverviewCounts> GetCountsAsync(
         UsageMonth month,
         CancellationToken cancellationToken = default
     )

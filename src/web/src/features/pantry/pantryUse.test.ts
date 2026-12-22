@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PantryUseRowDetail } from '@/api'
-import { amountFieldText, beforeEntryOf, chooseState, detailLine, differs, entryOf, showsField, startDraft, unitLabel, unreadable } from './pantryUse'
+import { formatAmountFieldText, buildUndoStockUpdate, chooseState, formatDetailLine, doesRowDiffer, buildStockUpdate, showsField, startDraft, getUnitLabel, isUnreadable } from './pantryUse'
 
 const frac = (numerator: number, denominator = 1) => ({ numerator, denominator })
 
@@ -40,7 +40,7 @@ const lastEgg: PantryUseRowDetail = {
   after: { state: 'Out' },
 }
 
-describe('amountFieldText', () => {
+describe('formatAmountFieldText', () => {
   it.each([
     [frac(763, 1000), '0.763'],
     [frac(8), '8'],
@@ -50,25 +50,25 @@ describe('amountFieldText', () => {
     [frac(1, 3), '1/3'],
     [frac(7, 6), '7/6'],
   ])('writes %j as %s', (amount, text) => {
-    expect(amountFieldText({ quantity: amount })).toBe(text)
+    expect(formatAmountFieldText({ quantity: amount })).toBe(text)
   })
 
   it('is empty without an amount', () => {
-    expect(amountFieldText(undefined)).toBe('')
+    expect(formatAmountFieldText(undefined)).toBe('')
   })
 })
 
 describe('the muted line', () => {
   it('has the location, what it had and what was used', () => {
-    expect(detailLine(eggs)).toBe('Fridge · Had 12, used 4')
+    expect(formatDetailLine(eggs)).toBe('Fridge · Had 12, used 4')
   })
 
   it('says "about" for an estimate and uses the amount\'s own unit', () => {
-    expect(detailLine(flour)).toBe('Cupboard · Had 1 kg, used about 120 g')
+    expect(formatDetailLine(flour)).toBe('Cupboard · Had 1 kg, used about 120 g')
   })
 
   it('is the location alone when nothing was worked out', () => {
-    expect(detailLine(chicken)).toBe('Freezer')
+    expect(formatDetailLine(chicken)).toBe('Freezer')
   })
 })
 
@@ -77,24 +77,24 @@ describe('a row as the member has it', () => {
     expect(startDraft(flour).text).toBe('0.763')
     expect(showsField(startDraft(flour))).toBe(true)
     expect(showsField(startDraft(chicken))).toBe(false)
-    expect(unitLabel(flour)).toBe('kg')
-    expect(unitLabel(eggs)).toBe('')
+    expect(getUnitLabel(flour)).toBe('kg')
+    expect(getUnitLabel(eggs)).toBe('')
   })
 
   it('differs from before when the proposal changes something and not when it does not', () => {
-    expect(differs(startDraft(eggs))).toBe(true)
-    expect(differs(startDraft(chicken))).toBe(true)
-    expect(differs({ ...startDraft(eggs), text: '12' })).toBe(false)
+    expect(doesRowDiffer(startDraft(eggs))).toBe(true)
+    expect(doesRowDiffer(startDraft(chicken))).toBe(true)
+    expect(doesRowDiffer({ ...startDraft(eggs), text: '12' })).toBe(false)
   })
 
   it('does not differ when the proposal is the amount it already had', () => {
     const unchanged = { ...eggs, after: eggs.before }
 
-    expect(differs(startDraft(unchanged))).toBe(false)
+    expect(doesRowDiffer(startDraft(unchanged))).toBe(false)
   })
 
   it('sends the chosen state with the typed amount and the day it had', () => {
-    expect(entryOf({ ...startDraft(eggs), text: '7.5' })).toEqual({
+    expect(buildStockUpdate({ ...startDraft(eggs), text: '7.5' })).toEqual({
       stockId: 'eggs',
       state: 'Have',
       amount: { quantity: frac(15, 2) },
@@ -103,7 +103,7 @@ describe('a row as the member has it', () => {
   })
 
   it('sends out with no amount and no day', () => {
-    expect(entryOf(chooseState(startDraft(eggs), 'Out'))).toEqual({ stockId: 'eggs', state: 'Out' })
+    expect(buildStockUpdate(chooseState(startDraft(eggs), 'Out'))).toEqual({ stockId: 'eggs', state: 'Out' })
     expect(showsField(chooseState(startDraft(eggs), 'Out'))).toBe(false)
   })
 
@@ -124,13 +124,13 @@ describe('a row as the member has it', () => {
   it('cannot be sent while the amount cannot be read', () => {
     const bad = { ...startDraft(eggs), text: 'lots' }
 
-    expect(unreadable(bad)).toBe(true)
-    expect(differs(bad)).toBe(true)
-    expect(unreadable(chooseState(bad, 'Out'))).toBe(false)
+    expect(isUnreadable(bad)).toBe(true)
+    expect(doesRowDiffer(bad)).toBe(true)
+    expect(isUnreadable(chooseState(bad, 'Out'))).toBe(false)
   })
 
   it('is put back by the state, amount and day it had', () => {
-    expect(beforeEntryOf(eggs)).toEqual({ stockId: 'eggs', state: 'Have', amount: { quantity: frac(12) }, useBy: '2026-12-20' })
-    expect(beforeEntryOf(chicken)).toEqual({ stockId: 'chicken', state: 'Have' })
+    expect(buildUndoStockUpdate(eggs)).toEqual({ stockId: 'eggs', state: 'Have', amount: { quantity: frac(12) }, useBy: '2026-12-20' })
+    expect(buildUndoStockUpdate(chicken)).toEqual({ stockId: 'chicken', state: 'Have' })
   })
 })

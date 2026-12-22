@@ -251,11 +251,11 @@ public class CookbookAdapterGuards
             Created
         );
 
-        await Assert.That(same).IsEqualTo(CookbookSectionChange.NameTaken);
-        await Assert.That(full).IsEqualTo(CookbookSectionChange.Full);
-        await Assert.That(renamedToTaken).IsEqualTo(CookbookSectionChange.NameTaken);
-        await Assert.That(renamedMissing).IsEqualTo(CookbookSectionChange.Missing);
-        await Assert.That(addedMissing).IsEqualTo(CookbookSectionChange.Missing);
+        await Assert.That(same).IsEqualTo(CookbookSectionChangeResult.NameTaken);
+        await Assert.That(full).IsEqualTo(CookbookSectionChangeResult.Full);
+        await Assert.That(renamedToTaken).IsEqualTo(CookbookSectionChangeResult.NameTaken);
+        await Assert.That(renamedMissing).IsEqualTo(CookbookSectionChangeResult.Missing);
+        await Assert.That(addedMissing).IsEqualTo(CookbookSectionChangeResult.Missing);
         await Assert.That(removedMissing).IsFalse();
         var read = await cookbooks.FindAsync(household, book.Id);
         await Assert
@@ -387,13 +387,13 @@ public class CookbookAdapterGuards
             Created
         );
 
-        await Assert.That(sectioned).IsEqualTo(CookbookSectionChange.Mismatch);
-        await Assert.That(unknown).IsEqualTo(CookbookSectionChange.Mismatch);
-        await Assert.That(twice).IsEqualTo(CookbookSectionChange.Mismatch);
-        await Assert.That(sectionGone).IsEqualTo(CookbookSectionChange.Mismatch);
-        await Assert.That(taken).IsEqualTo(CookbookSectionChange.NameTaken);
-        await Assert.That(full).IsEqualTo(CookbookSectionChange.Full);
-        await Assert.That(missing).IsEqualTo(CookbookSectionChange.Missing);
+        await Assert.That(sectioned).IsEqualTo(CookbookSectionChangeResult.Mismatch);
+        await Assert.That(unknown).IsEqualTo(CookbookSectionChangeResult.Mismatch);
+        await Assert.That(twice).IsEqualTo(CookbookSectionChangeResult.Mismatch);
+        await Assert.That(sectionGone).IsEqualTo(CookbookSectionChangeResult.Mismatch);
+        await Assert.That(taken).IsEqualTo(CookbookSectionChangeResult.NameTaken);
+        await Assert.That(full).IsEqualTo(CookbookSectionChangeResult.Full);
+        await Assert.That(missing).IsEqualTo(CookbookSectionChangeResult.Missing);
         var read = await cookbooks.FindAsync(household, book.Id);
         await Assert.That(read!.Layout()).IsEqualTo(book.Layout());
     }

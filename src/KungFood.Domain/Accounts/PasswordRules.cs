@@ -13,7 +13,7 @@ public static class PasswordRules
         password.Length is >= MinLength and <= MaxLength;
 
     /// <summary>When password sign-in unlocks after this many wrong passwords in a row, or null when it is not locked.</summary>
-    public static DateTimeOffset? LockedUntil(int wrongAttempts, DateTimeOffset now) =>
+    public static DateTimeOffset? GetLockoutEnd(int wrongAttempts, DateTimeOffset now) =>
         wrongAttempts >= MaxWrongAttempts ? now + LockDuration : null;
 
     public static bool IsLocked(DateTimeOffset? lockedUntil, DateTimeOffset now) =>

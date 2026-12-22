@@ -68,7 +68,7 @@ public static class ImportFileTypes
     public static bool IsLegacyOffice(byte[] content) =>
         content.AsSpan().StartsWith(LegacyOfficeHeader);
 
-    public static string ContentTypeOf(ImportFileKind kind) =>
+    public static string GetContentType(ImportFileKind kind) =>
         kind switch
         {
             ImportFileKind.Pdf => PdfContentType,
@@ -83,7 +83,7 @@ public static class ImportFileTypes
     public static bool IsPicture(this ImportFileKind kind) =>
         kind is ImportFileKind.Jpeg or ImportFileKind.Png or ImportFileKind.Heic;
 
-    public static ImportFileKind? KindOf(string contentType) =>
+    public static ImportFileKind? FindKind(string contentType) =>
         contentType switch
         {
             PdfContentType => ImportFileKind.Pdf,
@@ -143,7 +143,7 @@ public static class ImportFileTypes
     {
         if (!content.AsSpan().StartsWith("PK\u0003\u0004"u8))
             return false;
-        if (EntryCount(content) is not { } count || count > DocxMaxEntries)
+        if (ReadEntryCount(content) is not { } count || count > DocxMaxEntries)
             return false;
 
         try
@@ -164,7 +164,7 @@ public static class ImportFileTypes
     {
         if (!content.AsSpan().StartsWith("PK\u0003\u0004"u8))
             return false;
-        if (EntryCount(content) is not { } count || count > PaprikaRules.ZipMaxEntries)
+        if (ReadEntryCount(content) is not { } count || count > PaprikaRules.ZipMaxEntries)
             return false;
 
         try
@@ -226,7 +226,7 @@ public static class ImportFileTypes
     }
 
     /// <summary>Reads a zip's entry count without opening it; null for zip64 or no end record.</summary>
-    private static int? EntryCount(byte[] content)
+    private static int? ReadEntryCount(byte[] content)
     {
         var floor = Math.Max(0, content.Length - 22 - ushort.MaxValue);
         for (var at = content.Length - 22; at >= floor; at--)

@@ -58,7 +58,7 @@ public class ChangingWhoOwnsAHousehold
         var (ana, ben, _) = await TwoAsync();
         await App.Send<Result<Household>>(new MakeOwner(ana.Caller, ben.AccountId));
 
-        var stepped = await App.Send<Result<Household>>(new StepDown(ana.Caller));
+        var stepped = await App.Send<Result<Household>>(new StepDownAsOwner(ana.Caller));
 
         var roles = await RolesAsync(ana);
         await Assert.That(stepped.IsSuccess).IsTrue();
@@ -71,7 +71,7 @@ public class ChangingWhoOwnsAHousehold
     {
         var (ana, _, _) = await TwoAsync();
 
-        var refused = await App.Send<Result<Household>>(new StepDown(ana.Caller));
+        var refused = await App.Send<Result<Household>>(new StepDownAsOwner(ana.Caller));
 
         await Assert.That(refused.HasError<LastOwner>()).IsTrue();
         await Assert.That((await RolesAsync(ana))[ana.AccountId]).IsEqualTo(HouseholdRole.Owner);
@@ -83,7 +83,7 @@ public class ChangingWhoOwnsAHousehold
         var (ana, ben, benCaller) = await TwoAsync();
 
         var made = await App.Send<Result<Household>>(new MakeOwner(benCaller, ben.AccountId));
-        var stepped = await App.Send<Result<Household>>(new StepDown(benCaller));
+        var stepped = await App.Send<Result<Household>>(new StepDownAsOwner(benCaller));
 
         await Assert.That(made.HasError<NotAnOwner>()).IsTrue();
         await Assert.That(stepped.HasError<NotAnOwner>()).IsTrue();
@@ -113,8 +113,8 @@ public class ChangingWhoOwnsAHousehold
         ).Value;
 
         var results = await Task.WhenAll(
-            App.Send<Result<Household>>(new StepDown(ana.Caller)),
-            App.Send<Result<Household>>(new StepDown(benAsOwner))
+            App.Send<Result<Household>>(new StepDownAsOwner(ana.Caller)),
+            App.Send<Result<Household>>(new StepDownAsOwner(benAsOwner))
         );
 
         var roles = await RolesAsync(ana);

@@ -15,9 +15,9 @@ public static class CookbookShareRules
     ) =>
         new(
             new CookbookShare(id, cookbookId, createdBy, now, now + Lifetime, role),
-            UrlSafeToken.New()
+            UrlSafeToken.Generate()
         );
 
     /// <summary>The SHA-256 of the token, which is all that is stored. Null for text that cannot be a token we issued.</summary>
-    public static byte[]? HashOf(string? token) => UrlSafeToken.HashOf(token);
+    public static byte[]? HashToken(string? token) => UrlSafeToken.HashToken(token);
 }

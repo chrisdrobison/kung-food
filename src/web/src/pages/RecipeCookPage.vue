@@ -2,13 +2,13 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import CookMode from '@/features/recipe/cook/CookMode.vue'
-import { useRecipe } from '@/features/recipe/useRecipes'
+import { useRecipeRead } from '@/features/recipe/useRecipes'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 
 const route = useRoute()
 const recipeId = String(route.params.recipeId)
-const { status, data: recipe, failure, fromCache, retry } = useRecipe(recipeId)
+const { status, data: recipe, failure, fromCache, retry } = useRecipeRead(recipeId)
 const notFound = computed(() => failure.value?.kind === 'notFound')
 const hasSteps = computed(() => recipe.value?.stepGroups.some((group) => group.steps.length > 0) ?? false)
 </script>

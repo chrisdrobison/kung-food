@@ -1,5 +1,5 @@
 import { ref, shallowRef } from 'vue'
-import { type Failure, failureOf } from '@/features/recipe/recipeSource'
+import { type Failure, toFailure } from '@/features/recipe/recipeSource'
 import { type CookbookContents, type CookbookSummary, loadCookbook, loadCookbooks } from './cookbookSource'
 
 function useRead<T>(load: () => Promise<T>) {
@@ -13,7 +13,7 @@ function useRead<T>(load: () => Promise<T>) {
       data.value = await load()
       status.value = 'ready'
     } catch (error) {
-      failure.value = failureOf(error)
+      failure.value = toFailure(error)
       status.value = 'failed'
     }
   }

@@ -24,7 +24,9 @@ internal sealed class RecipePhotoSizeLimitAttribute : Attribute, IResourceFilter
         var request = context.HttpContext.Request;
         if (request.ContentLength > BodyLimit)
         {
-            context.Result = new ObjectResult(Problems.RecipePhotoTooLarge.Refusing(TooLargeDetail))
+            context.Result = new ObjectResult(
+                Problems.RecipePhotoTooLarge.CreateProblemDetails(TooLargeDetail)
+            )
             {
                 StatusCode = Problems.RecipePhotoTooLarge.Status,
             };

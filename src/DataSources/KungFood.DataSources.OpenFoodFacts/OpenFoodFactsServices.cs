@@ -16,7 +16,7 @@ public static class OpenFoodFactsServices
             ?? new OpenFoodFactsOptions();
         if (!options.Enabled)
         {
-            builder.Services.AddSingleton<IProductLookup, SwitchedOffProductLookup>();
+            builder.Services.AddSingleton<IProductLookup, UnconfiguredProductLookup>();
             return;
         }
 
@@ -32,6 +32,6 @@ public static class OpenFoodFactsServices
                 "Configuration 'OpenFoodFacts:BaseUrl' must be an https address, or an http address on a loopback host."
             );
 
-        builder.Services.AddSingleton<IProductLookup>(new ProductLookupOverHttp(baseUrl));
+        builder.Services.AddSingleton<IProductLookup>(new OpenFoodFactsProductLookup(baseUrl));
     }
 }

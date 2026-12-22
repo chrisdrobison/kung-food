@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EaterSummary } from '@/api'
+import type { EaterDetail } from '@/api'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
@@ -12,15 +12,15 @@ const sam = '7d6b0b1e-0000-4000-8000-000000000001'
 const robin = '7d6b0b1e-0000-4000-8000-000000000002'
 const newId = '7d6b0b1e-0000-4000-8000-000000000009'
 
-const eater = (id: string, name: string, hasLogin = false): EaterSummary => ({ id, name, hasLogin, dietaryFlags: [], foods: [] })
+const eater = (id: string, name: string, hasLogin = false): EaterDetail => ({ id, name, hasLogin, dietaryFlags: [], foods: [] })
 
 type Answer = (request: Request) => Response | Promise<Response>
 
-let eaters: EaterSummary[]
+let eaters: EaterDetail[]
 let sent: { method: string; path: string; body?: unknown }[]
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
-const sorted = (list: EaterSummary[]) => [...list.filter((e) => e.hasLogin), ...list.filter((e) => !e.hasLogin).sort((a, b) => a.name.localeCompare(b.name))]
+const sorted = (list: EaterDetail[]) => [...list.filter((e) => e.hasLogin), ...list.filter((e) => !e.hasLogin).sort((a, b) => a.name.localeCompare(b.name))]
 
 async function open(extra: Record<string, Answer> = {}) {
   const answers: Record<string, Answer> = {

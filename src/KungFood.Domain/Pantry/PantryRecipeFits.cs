@@ -11,7 +11,7 @@ public sealed record PantryRecipeFits(bool Stocked, IReadOnlyList<RecipeShortfal
 {
     public static readonly PantryRecipeFits NotStocked = new(false, []);
 
-    public static PantryRecipeFits Of(
+    public static PantryRecipeFits AssessRecipes(
         IEnumerable<RecipeLineText> lines,
         FoodCatalogue catalogue,
         IReadOnlySet<string> onHand,
@@ -27,7 +27,7 @@ public sealed record PantryRecipeFits(bool Stocked, IReadOnlyList<RecipeShortfal
                     .GroupBy(l => l.RecipeId)
                     .Select(g =>
                     {
-                        var fit = RecipePantryFit.Of(
+                        var fit = RecipePantryFit.AssessRecipe(
                             g,
                             catalogue,
                             onHand,

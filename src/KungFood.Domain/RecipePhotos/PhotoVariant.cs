@@ -13,5 +13,5 @@ public sealed record PhotoVariant(
 )
 {
     /// <summary>The fixed token the variant is asked for by, such as <c>640.avif</c>.</summary>
-    public string Name => PhotoVariantName.Of(Edge, Format);
+    public string Name => PhotoVariantName.BuildName(Edge, Format);
 }

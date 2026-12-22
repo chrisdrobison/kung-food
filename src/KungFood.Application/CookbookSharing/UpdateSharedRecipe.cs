@@ -13,7 +13,7 @@ public sealed record UpdateSharedRecipe(
     Guid RecipeId,
     int? Version,
     string? Title,
-    IReadOnlyList<IngredientGroupDraft> IngredientGroups,
-    IReadOnlyList<StepGroupDraft> StepGroups,
-    RecipeFactsDraft? Facts = null
+    IReadOnlyList<IngredientGroupInput> IngredientGroups,
+    IReadOnlyList<StepGroupInput> StepGroups,
+    RecipeFactsInput? Facts = null
 ) : IHouseholdScoped;

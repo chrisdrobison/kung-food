@@ -8,13 +8,13 @@ public class PanScaleTests
     [MethodDataSource(nameof(Rows))]
     public async Task Every_row_scales_as_the_golden_table_says(PanFixtureRow row)
     {
-        var factor = PanScale.Factor(row.Recipe, row.Yours);
+        var factor = PanScale.CalculateFactor(row.Recipe, row.Yours);
 
         await Assert.That(factor).IsEqualTo(row.ExpectedFactor).Because($"row '{row.Id}' factor");
         if (factor is { } found)
         {
             await Assert
-                .That(AnchorScale.Offer(found))
+                .That(AnchorScale.OfferMultiplier(found))
                 .IsEqualTo(row.ExpectedOffer)
                 .Because($"row '{row.Id}' offer");
         }

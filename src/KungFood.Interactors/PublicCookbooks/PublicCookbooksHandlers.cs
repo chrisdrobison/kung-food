@@ -46,7 +46,7 @@ public static class PublicCookbooksHandlers
                     command.Caller.HouseholdId,
                     command.CookbookId,
                     command.Caller.AccountId,
-                    PublicCookbookRules.NewToken(),
+                    PublicCookbookRules.GenerateToken(),
                     clock.GetUtcNow(),
                     cancellationToken
                 )
@@ -82,7 +82,7 @@ public static class PublicCookbooksHandlers
         CancellationToken cancellationToken
     )
     {
-        var open = await OpenAsync(query.Token, cookbooks, links, cancellationToken);
+        var open = await FindPublicCookbookAsync(query.Token, cookbooks, links, cancellationToken);
         if (open.IsFailed)
             return open.ToResult<PublicCookbookPage>();
 
@@ -101,7 +101,12 @@ public static class PublicCookbooksHandlers
                 cookbook.Description,
                 [
                     .. listed.Select(r =>
-                        SharedRecipe.HideListingPrivateParts(r with { Photo = ReadyOnly(r.Photo) })
+                        SharedRecipe.HideListingPrivateParts(
+                            r with
+                            {
+                                Photo = KeepIfReady(r.Photo),
+                            }
+                        )
                     ),
                 ],
                 [
@@ -125,7 +130,7 @@ public static class PublicCookbooksHandlers
         CancellationToken cancellationToken
     )
     {
-        var open = await OpenAsync(
+        var open = await FindPublicCookbookAsync(
             query.Token,
             cookbooks,
             links,
@@ -144,16 +149,23 @@ public static class PublicCookbooksHandlers
         var recipe = SharedRecipe.HidePrivateParts(
             found with
             {
-                Photo = ReadyOnly(await photos.FindAsync(householdId, found.Id, cancellationToken)),
+                Photo = KeepIfReady(
+                    await photos.FindAsync(householdId, found.Id, cancellationToken)
+                ),
             }
         );
-        var image = PublicCookbookRules.PreviewVariant(recipe.Photo);
+        var image = PublicCookbookRules.FindPreviewVariant(recipe.Photo);
         var jsonLd = RecipeJsonLd.Write(
             recipe,
             image is null
                 ? null
                 : query.Origin
-                    + PublicCookbookRules.PhotoPath(query.Token!, recipe.Id, recipe.Photo!, image),
+                    + PublicCookbookRules.BuildPhotoPath(
+                        query.Token!,
+                        recipe.Id,
+                        recipe.Photo!,
+                        image
+                    ),
             withKungFoodExtension: false
         );
         return Result.Ok(
@@ -170,7 +182,7 @@ public static class PublicCookbooksHandlers
         CancellationToken cancellationToken
     )
     {
-        var open = await OpenAsync(
+        var open = await FindPublicCookbookAsync(
             query.Token,
             cookbooks,
             links,
@@ -194,7 +206,7 @@ public static class PublicCookbooksHandlers
     /// <summary>Finds the cookbook a public token links to; every miss is the same refusal.</summary>
     private static async Task<
         Result<(Guid HouseholdId, Domain.Cookbooks.Cookbook Cookbook)>
-    > OpenAsync(
+    > FindPublicCookbookAsync(
         string? token,
         ICookbookRepository cookbooks,
         IPublicCookbookLinkRepository links,
@@ -214,6 +226,6 @@ public static class PublicCookbooksHandlers
         return Result.Ok((access.HouseholdId, cookbook));
     }
 
-    private static RecipePhoto? ReadyOnly(RecipePhoto? photo) =>
+    private static RecipePhoto? KeepIfReady(RecipePhoto? photo) =>
         photo is { State: RecipePhotoState.Ready } ? photo : null;
 }

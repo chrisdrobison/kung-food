@@ -18,7 +18,7 @@ public static class HouseholdFoodWeights
         if (CheckNames(measure, preparation) is { } unknown)
             return unknown;
 
-        var plausible = PortionMeasures.UnitOf(measure) is { } unit
+        var plausible = PortionMeasures.FindUnit(measure) is { } unit
             ? grams >= DensityMin * unit.ToBase && grams <= DensityMax * unit.ToBase
             : grams.Sign > 0 && grams <= CountGramsMax;
         return plausible ? null : HouseholdWeightProblem.OutOfRange;

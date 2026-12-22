@@ -19,7 +19,9 @@ internal sealed class ImportPageSizeLimitAttribute : Attribute, IResourceFilter
         var request = context.HttpContext.Request;
         if (request.ContentLength > BodyLimit)
         {
-            context.Result = new ObjectResult(Problems.ImportPageTooLarge.Refusing(TooLargeDetail))
+            context.Result = new ObjectResult(
+                Problems.ImportPageTooLarge.CreateProblemDetails(TooLargeDetail)
+            )
             {
                 StatusCode = Problems.ImportPageTooLarge.Status,
             };

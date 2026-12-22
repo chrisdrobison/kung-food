@@ -1,13 +1,13 @@
 import { h, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { exact, findUnit, ratio } from '@/kitchen'
+import { createExactQuantity, findUnit, createRational } from '@/kitchen'
 import { mountApp } from '@/test/mountApp'
 import RecipeScale from './RecipeScale.vue'
-import { ingredientShown, parseScale, type IngredientGroup, type StepGroup } from './recipeView'
-import { factorWords } from './servings'
+import { describeShownIngredient, parseScale, type IngredientGroup, type StepGroup } from './recipeModel'
+import { formatFactor } from './servings'
 
-const flour: IngredientGroup[] = [{ id: 'g', title: null, ingredients: [{ id: 'flour', text: '2 cups flour', food: null, note: null, quantity: exact(ratio(2n), findUnit('cup')) }] }]
+const flour: IngredientGroup[] = [{ id: 'g', title: null, ingredients: [{ id: 'flour', text: '2 cups flour', food: null, note: null, quantity: createExactQuantity(createRational(2n), findUnit('cup')) }] }]
 const stepsOf = (...texts: string[]): StepGroup[] => [{ id: 's', title: null, steps: texts.map((text, index) => ({ id: `step-${index}`, text, links: [] })) }]
 const cake = stepsOf('Preheat the oven.', 'Grease a 9-inch round cake pan.')
 
@@ -15,7 +15,7 @@ function mountScale(stepGroups: StepGroup[], groups: IngredientGroup[] = flour) 
   const scale = ref('1')
   mountApp(() => [
     h(RecipeScale, { modelValue: scale.value, 'onUpdate:modelValue': (value: string) => (scale.value = value), groups, stepGroups }),
-    h('p', { 'data-shown': 'flour' }, groups[0]!.ingredients[0] ? ingredientShown(groups[0]!.ingredients[0], parseScale(scale.value), 'us').text : ''),
+    h('p', { 'data-shown': 'flour' }, groups[0]!.ingredients[0] ? describeShownIngredient(groups[0]!.ingredients[0], parseScale(scale.value), 'us').text : ''),
   ])
   return scale
 }
@@ -81,7 +81,7 @@ describe('Scale to your pan', () => {
     await type('your-pan', '9x13')
 
     expect(text()).toContain('Rectangle, 9 × 13 in')
-    expect(text()).toContain(`Scales the recipe by ${factorWords(ratio(5876n, 3195n))}. Keep the oven`)
+    expect(text()).toContain(`Scales the recipe by ${formatFactor(createRational(5876n, 3195n))}. Keep the oven`)
     expect(text()).toContain('Keep the oven temperature and check doneness early.')
     expect(buttons()).toEqual(['Cancel', 'Round to 2×', 'Scale exactly'])
 
@@ -110,7 +110,7 @@ describe('Scale to your pan', () => {
     await type('your-pan', '9x13')
 
     expect(text()).toContain('Square, 8 in')
-    expect(text()).toContain(`Scales the recipe by ${factorWords(ratio(117n, 64n))}.`)
+    expect(text()).toContain(`Scales the recipe by ${formatFactor(createRational(117n, 64n))}.`)
     button('Round to 2×').click()
     await flushPromises()
     expect(scale.value).toBe('2')
@@ -121,7 +121,7 @@ describe('Scale to your pan', () => {
     await openDialog()
     await type('your-pan', '12 in')
 
-    expect(text()).toContain(`Scales the recipe by ${factorWords(ratio(16n, 9n))}.`)
+    expect(text()).toContain(`Scales the recipe by ${formatFactor(createRational(16n, 9n))}.`)
     expect(buttons()).toEqual(['Cancel', 'Scale'])
     button('Scale').click()
     await flushPromises()

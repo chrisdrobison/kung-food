@@ -45,7 +45,7 @@ public static class RecipeRules
     /// The first problem with the links of one step, or null: each names a line in <paramref name="knownLines"/>, has a
     /// non-empty span inside the text and overlaps no earlier link.
     /// </summary>
-    public static LinkProblem? FirstLinkProblem(
+    public static LinkProblem? FindFirstLinkProblem(
         string text,
         IReadOnlyList<IngredientLink> links,
         IReadOnlySet<Guid> knownLines

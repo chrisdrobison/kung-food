@@ -19,7 +19,7 @@ watch(
   (value) => (text.value = value),
 )
 
-function type(event: Event) {
+function onInput(event: Event) {
   text.value = (event.target as HTMLInputElement).value
   emit('typed', text.value)
 }
@@ -47,7 +47,7 @@ async function commit() {
         :value="text"
         class="min-w-[2ch] shrink-0 [appearance:textfield] bg-transparent text-end tabular-nums [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         :style="{ width: `${text.length + 0.5}ch` }"
-        @input="type"
+        @input="onInput"
         @change="commit"
       />
       <span class="truncate @max-[20rem]:hidden" aria-hidden="true" data-stepper-unit>{{ unit }}</span>

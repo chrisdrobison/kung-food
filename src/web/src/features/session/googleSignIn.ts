@@ -1,5 +1,5 @@
 import type { RouteLocationNormalized } from 'vue-router'
-import { returnTarget } from './sessionGuard'
+import { getReturnTarget } from './sessionGuard'
 
 export type GoogleProblem = { title: string; message: string }
 
@@ -44,15 +44,15 @@ export const googleProblems = {
   },
 } as const satisfies Record<string, GoogleProblem>
 
-export function googleProblemIn(route: Pick<RouteLocationNormalized, 'query'>): GoogleProblem | null {
+export function findGoogleProblem(route: Pick<RouteLocationNormalized, 'query'>): GoogleProblem | null {
   const slug = route.query.problem
   return typeof slug === 'string' && Object.hasOwn(googleProblems, slug)
     ? googleProblems[slug as keyof typeof googleProblems]
     : null
 }
 
-export function continueWithGoogleUrl(route: Pick<RouteLocationNormalized, 'query'>) {
-  return `/api/auth/google/sign-in?returnUrl=${encodeURIComponent(returnTarget(route))}`
+export function buildContinueWithGoogleUrl(route: Pick<RouteLocationNormalized, 'query'>) {
+  return `/api/auth/google/sign-in?returnUrl=${encodeURIComponent(getReturnTarget(route))}`
 }
 
 export const linkedGoogleReturn = '/account?linked=google'

@@ -35,7 +35,7 @@ public class RecipeVersionsKeptApart
             seeded.AccountB
         );
 
-        var saves = await recipes.ListVersionsAsync(seeded.HouseholdA, recipe.Id);
+        var saves = await recipes.ListSavesAsync(seeded.HouseholdA, recipe.Id);
         await Assert.That(replaced).IsTrue();
         await Assert.That(saves.Select(s => s.Version)).IsEquivalentTo([2, 1]);
         await Assert
@@ -81,7 +81,7 @@ public class RecipeVersionsKeptApart
             seeded.AccountB
         );
 
-        var saves = await recipes.ListVersionsAsync(seeded.HouseholdA, recipe.Id);
+        var saves = await recipes.ListSavesAsync(seeded.HouseholdA, recipe.Id);
         await Assert.That(stale).IsFalse();
         await Assert.That(otherHousehold).IsFalse();
         await Assert.That(saves.Select(s => s.Version)).IsEquivalentTo([1]);
@@ -122,7 +122,7 @@ public class RecipeVersionsKeptApart
         await using var scoped = services.CreateAsyncScope();
         var saves = await scoped
             .ServiceProvider.GetRequiredService<IRecipeRepository>()
-            .ListVersionsAsync(seeded.HouseholdA, recipe.Id);
+            .ListSavesAsync(seeded.HouseholdA, recipe.Id);
         await Assert.That(saves.Select(s => s.Version)).IsEquivalentTo([2, 1]);
     }
 
@@ -196,9 +196,9 @@ public class RecipeVersionsKeptApart
         var recipe = Dressing();
         await recipes.AddAsync(seeded.HouseholdB, recipe, seeded.AccountB);
 
-        var listedByA = await recipes.ListVersionsAsync(seeded.HouseholdA, recipe.Id);
+        var listedByA = await recipes.ListSavesAsync(seeded.HouseholdA, recipe.Id);
         var readByA = await recipes.FindVersionAsync(seeded.HouseholdA, recipe.Id, 1);
-        var listedByB = await recipes.ListVersionsAsync(seeded.HouseholdB, recipe.Id);
+        var listedByB = await recipes.ListSavesAsync(seeded.HouseholdB, recipe.Id);
 
         await Assert.That(listedByA).IsEmpty();
         await Assert.That(readByA).IsNull();

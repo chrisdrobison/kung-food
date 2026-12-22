@@ -30,7 +30,7 @@ public class KeepingCookLogsApart
         );
         var recorded = await App.Record(alex, chili, Draft());
         var changed = await App.Send<Result<CookLogEntry>>(
-            new ChangeCookLogEntry(alex, chili.Id, entry.Id, Draft(note: "Theirs"))
+            new UpdateCookLogEntry(alex, chili.Id, entry.Id, Draft(note: "Theirs"))
         );
         var deleted = await App.Send<Result>(new DeleteCookLogEntry(alex, chili.Id, entry.Id));
 

@@ -34,12 +34,12 @@ public sealed class CookbookSharesController(IMessageBus bus) : ControllerBase
     )
     {
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<CookbookShareListing>>>(
-            new ListCookbookShares(HttpContext.Caller(), cookbookId),
+            new ListCookbookShares(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
         return listed.IsSuccess
             ? Ok((IReadOnlyList<CookbookShareItem>)[.. listed.Value.Select(s => s.ToItem())])
-            : Refused(listed);
+            : ToRefusal(listed);
     }
 
     /// <summary>Makes a link that lets one other household read the cookbook, comment on its recipes, or edit it.</summary>
@@ -52,11 +52,11 @@ public sealed class CookbookSharesController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such cookbook in it.</response>
     [HttpPost(Name = "CreateCookbookShare")]
-    [ProducesResponseType<CookbookShareCreated>(StatusCodes.Status201Created)]
+    [ProducesResponseType<CreatedCookbookShare>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<CookbookShareCreated>> Create(
+    public async Task<ActionResult<CreatedCookbookShare>> Create(
         Guid householdId,
         Guid cookbookId,
         NewCookbookShare request,
@@ -64,12 +64,12 @@ public sealed class CookbookSharesController(IMessageBus bus) : ControllerBase
     )
     {
         var created = await bus.InvokeAsync<Result<IssuedCookbookShare>>(
-            new CreateCookbookShare(HttpContext.Caller(), cookbookId, request.Role.ToDomain()),
+            new CreateCookbookShare(HttpContext.GetCaller(), cookbookId, request.Role.ToDomain()),
             cancellationToken
         );
         return created.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, created.Value.ToCreated())
-            : Refused(created);
+            : ToRefusal(created);
     }
 
     /// <summary>Changes what a household that reads the cookbook may do.</summary>
@@ -91,20 +91,20 @@ public sealed class CookbookSharesController(IMessageBus bus) : ControllerBase
         Guid householdId,
         Guid cookbookId,
         Guid shareId,
-        ChangedCookbookShare request,
+        CookbookShareChanges request,
         CancellationToken cancellationToken
     )
     {
         var changed = await bus.InvokeAsync<Result>(
             new SetCookbookShareRole(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 cookbookId,
                 shareId,
                 request.Role.ToDomain()
             ),
             cancellationToken
         );
-        return changed.IsSuccess ? NoContent() : Refused(changed);
+        return changed.IsSuccess ? NoContent() : ToRefusal(changed);
     }
 
     /// <summary>Stops a household reading the cookbook, or withdraws a link not yet used.</summary>
@@ -129,24 +129,24 @@ public sealed class CookbookSharesController(IMessageBus bus) : ControllerBase
     )
     {
         var ended = await bus.InvokeAsync<Result>(
-            new EndCookbookShare(HttpContext.Caller(), cookbookId, shareId),
+            new EndCookbookShare(HttpContext.GetCaller(), cookbookId, shareId),
             cancellationToken
         );
-        return ended.IsSuccess ? NoContent() : Refused(ended);
+        return ended.IsSuccess ? NoContent() : ToRefusal(ended);
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             NoSuchCookbook => StatusCode(
                 Problems.NoSuchCookbook.Status,
-                Problems.NoSuchCookbook.Refusing(
+                Problems.NoSuchCookbook.CreateProblemDetails(
                     "There is no cookbook with that id in this household."
                 )
             ),
             NoSuchCookbookShare => StatusCode(
                 Problems.NoSuchCookbookShare.Status,
-                Problems.NoSuchCookbookShare.Refusing(
+                Problems.NoSuchCookbookShare.CreateProblemDetails(
                     "The cookbook has no household or link with that id."
                 )
             ),

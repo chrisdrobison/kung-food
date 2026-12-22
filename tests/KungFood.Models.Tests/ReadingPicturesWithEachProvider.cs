@@ -41,18 +41,18 @@ public class ReadingPicturesWithEachProvider
     private const string BedrockReply =
         """{"output":{"message":{"role":"assistant","content":[{"toolUse":{"toolUseId":"t1","name":"generate_response","input":{"title":"Soup","ingredients":[{"heading":null,"lines":["1 onion"]}],"steps":null}}}]}},"stopReason":"tool_use","usage":{"inputTokens":1000000,"outputTokens":0,"totalTokens":1000000},"metrics":{"latencyMs":1}}""";
 
-    private static Task<ModelOutcome<PageGapsAnswer>> AskAsync(
+    private static Task<ModelOutcome<ModelRecipeAnswer>> AskAsync(
         IModelGateway gateway,
         IReadOnlyList<ModelAttachment> attachments
     ) =>
-        gateway.AskAsync<PageGapsAnswer>(
+        gateway.AskAsync<ModelRecipeAnswer>(
             ModelCapability.ReadRecipeFromImage,
             "Read the recipe.",
             "The attached pages are one recipe.",
             attachments
         );
 
-    private static async Task AssertReadAsync(ModelOutcome<PageGapsAnswer> outcome, string model)
+    private static async Task AssertReadAsync(ModelOutcome<ModelRecipeAnswer> outcome, string model)
     {
         await Assert.That(outcome.Kind).IsEqualTo(ModelOutcomeKind.Answered);
         await Assert.That(outcome.Answer!.Value.Title).IsEqualTo("Soup");
@@ -250,7 +250,7 @@ public class ReadingPicturesWithEachProvider
         var client = ScriptedChatClient.Replying(Answer.Replace("\\\"", "\""));
         var gateway = GatewayHost.Gateway(client, ("Models:Provider", "Bedrock"));
 
-        await gateway.AskAsync<PageGapsAnswer>(ModelCapability.ExtractRecipe, "i", "page text");
+        await gateway.AskAsync<ModelRecipeAnswer>(ModelCapability.ExtractRecipe, "i", "page text");
 
         var user = client.Requests.Single().Messages.Single(m => m.Role.Value == "user");
         await Assert.That(user.Contents.Count).IsEqualTo(1);

@@ -52,12 +52,12 @@ internal static class ImportModelFallback
         var filled = AiFilledParts.None;
         List<string> used = [];
 
-        if (GapFilling.Missing(recipe).Any && readableText() is { Length: > 0 } text)
+        if (GapFilling.FindMissingParts(recipe).Any && readableText() is { Length: > 0 } text)
         {
             var asked = await AskForRecipeAsync(caller, text, models, cancellationToken);
             if (
                 asked.IsSuccess
-                && GapFilling.Apply(recipe, asked.Value.Value, text, pageUrl)
+                && GapFilling.FillGaps(recipe, asked.Value.Value, text, pageUrl)
                     is { Parts.Any: true } fill
             )
             {
@@ -69,7 +69,7 @@ internal static class ImportModelFallback
 
         return extracted is null
             ? null
-            : await ReadAsync(caller, extracted, filled, used, models, cancellationToken);
+            : await BuildDraftAsync(caller, extracted, filled, used, models, cancellationToken);
     }
 
     /// <summary>The draft with its ingredients and steps read by a model, whether or not the reading had them; or why there is none.</summary>
@@ -89,10 +89,15 @@ internal static class ImportModelFallback
         if (asked.IsFailed)
             return Result.Fail<ImportDraft>(asked.Errors);
 
-        var fill = GapFilling.Replace(recipe, asked.Value.Value, readableText, pageUrl);
+        var fill = GapFilling.ReplaceIngredientsAndSteps(
+            recipe,
+            asked.Value.Value,
+            readableText,
+            pageUrl
+        );
         var draft = fill.Parts is { Ingredients: false, Steps: false }
             ? null
-            : await ReadAsync(
+            : await BuildDraftAsync(
                 caller,
                 fill.Recipe,
                 fill.Parts,
@@ -107,13 +112,13 @@ internal static class ImportModelFallback
             : Result.Ok(draft);
     }
 
-    private static Task<Result<ModelAnswer<PageGapsAnswer>>> AskForRecipeAsync(
+    private static Task<Result<ModelAnswer<ModelRecipeAnswer>>> AskForRecipeAsync(
         Caller caller,
         string text,
         ModelCaller models,
         CancellationToken cancellationToken
     ) =>
-        models.AskAsync<PageGapsAnswer>(
+        models.AskAsync<ModelRecipeAnswer>(
             caller,
             ModelCapability.ExtractRecipe,
             GapInstructions,
@@ -121,7 +126,7 @@ internal static class ImportModelFallback
             cancellationToken
         );
 
-    private static async Task<ImportDraft?> ReadAsync(
+    private static async Task<ImportDraft?> BuildDraftAsync(
         Caller caller,
         ExtractedRecipe extracted,
         AiFilledParts filled,
@@ -134,7 +139,7 @@ internal static class ImportModelFallback
             return null;
 
         draft = draft with { AiFilled = filled, AiModels = used };
-        var unsure = LineSuggestions.Asked(draft);
+        var unsure = LineSuggestions.SelectLinesToAsk(draft);
         if (unsure.Count == 0)
             return draft;
 

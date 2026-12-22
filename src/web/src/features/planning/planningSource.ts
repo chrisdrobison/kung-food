@@ -24,8 +24,8 @@ import {
   type WeekPlanDetail,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { failureOf } from '@/features/recipe/recipeSource'
-import { dayInWords } from './weekDates'
+import { toFailure } from '@/features/recipe/recipeSource'
+import { formatDayInWords } from './weekDates'
 
 export const needsConnection = 'The week plan needs a connection.'
 
@@ -106,19 +106,19 @@ export async function loadNextPlanned(recipeId: string, from: string): Promise<s
 type AllergyMeal = { day: string; title: string; conflicts: { eaterName: string; food: string }[] }
 
 /** One line per meal an add was refused for, after "Nothing was added."; null for any other failure. */
-function allergyLines(error: unknown) {
+function buildAllergyLines(error: unknown) {
   if (!(error instanceof ApiProblem) || !error.type?.endsWith(':plan-has-allergy-conflict')) return null
   const meals = (error.body.meals as AllergyMeal[] | undefined) ?? []
   return [
     'Nothing was added.',
-    ...meals.map((meal) => `${meal.title} on ${dayInWords(meal.day)}: ${meal.conflicts.map((c) => `${c.eaterName} is allergic to ${c.food}`).join(', ')}.`),
+    ...meals.map((meal) => `${meal.title} on ${formatDayInWords(meal.day)}: ${meal.conflicts.map((c) => `${c.eaterName} is allergic to ${c.food}`).join(', ')}.`),
   ]
 }
 
 /** The words for a failure; a refusal for allergies is one line per meal, joined by a line break. */
-export const failureMessage = (error: unknown) => {
-  const lines = allergyLines(error)
+export const getFailureMessage = (error: unknown) => {
+  const lines = buildAllergyLines(error)
   if (lines) return lines.join('\n')
-  const failure = failureOf(error)
+  const failure = toFailure(error)
   return failure.kind === 'unreachable' ? needsConnection : failure.message
 }

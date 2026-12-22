@@ -13,13 +13,13 @@ internal sealed class PerModelChatClient(OpenAIClient client) : IChatClient
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
         CancellationToken cancellationToken = default
-    ) => For(options).GetResponseAsync(messages, options, cancellationToken);
+    ) => GetClientFor(options).GetResponseAsync(messages, options, cancellationToken);
 
     public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
         CancellationToken cancellationToken = default
-    ) => For(options).GetStreamingResponseAsync(messages, options, cancellationToken);
+    ) => GetClientFor(options).GetStreamingResponseAsync(messages, options, cancellationToken);
 
     public object? GetService(Type serviceType, object? serviceKey = null) =>
         serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
@@ -30,7 +30,7 @@ internal sealed class PerModelChatClient(OpenAIClient client) : IChatClient
             chat.Dispose();
     }
 
-    private IChatClient For(ChatOptions? options) =>
+    private IChatClient GetClientFor(ChatOptions? options) =>
         _byModel.GetOrAdd(
             options?.ModelId
                 ?? throw new InvalidOperationException("A call to the model names no model."),

@@ -17,7 +17,7 @@ internal sealed class AngleSharpRecipePageReader : IRecipePageReader
         try
         {
             var document = new HtmlParser().ParseDocument(html);
-            var canonical = Canonical(document, pageUrl);
+            var canonical = FindCanonicalUrl(document, pageUrl);
             var blocks = document
                 .QuerySelectorAll("script")
                 .Where(IsJsonLd)
@@ -57,7 +57,7 @@ internal sealed class AngleSharpRecipePageReader : IRecipePageReader
             .Trim()
             .Equals("application/ld+json", StringComparison.OrdinalIgnoreCase);
 
-    private static string? Canonical(IDocument document, Uri pageUrl) =>
+    private static string? FindCanonicalUrl(IDocument document, Uri pageUrl) =>
         document
             .QuerySelectorAll("link[rel][href]")
             .Where(link =>
@@ -65,6 +65,6 @@ internal sealed class AngleSharpRecipePageReader : IRecipePageReader
                     .Split(' ', StringSplitOptions.RemoveEmptyEntries)
                     .Contains("canonical", StringComparer.OrdinalIgnoreCase)
             )
-            .Select(link => PageUrls.Absolute(link.GetAttribute("href"), pageUrl))
+            .Select(link => PageUrls.ResolveAbsolute(link.GetAttribute("href"), pageUrl))
             .FirstOrDefault(url => url is not null);
 }

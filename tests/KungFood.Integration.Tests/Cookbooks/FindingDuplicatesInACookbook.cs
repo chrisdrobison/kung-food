@@ -36,10 +36,10 @@ public class FindingDuplicatesInACookbook
                     who,
                     title,
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
                             [
-                                .. foods.Select(food => new IngredientLineDraft(
+                                .. foods.Select(food => new IngredientLineInput(
                                     food,
                                     null,
                                     null,

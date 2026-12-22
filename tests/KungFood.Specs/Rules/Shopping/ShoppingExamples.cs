@@ -8,7 +8,7 @@ namespace KungFood.Specs.Rules.Shopping;
 /// <summary>Builds the lists the shopping rule tests use.</summary>
 internal static class ShoppingExamples
 {
-    public static readonly FoodCatalogue Catalogue = FoodSeed.Catalogue();
+    public static readonly FoodCatalogue Catalogue = FoodSeed.BuildCatalogue();
     public static readonly DateTimeOffset Noon = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
 
     public static IngredientLine Line(

@@ -1,4 +1,4 @@
-import { listAccessTokens, makeAccessToken, revokeAccessToken, type AccessTokenDetail, type MadeAccessToken } from '@/api'
+import { listAccessTokens, makeAccessToken, revokeAccessToken, type AccessTokenDetail, type CreatedAccessToken } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 
 export async function loadTokens(): Promise<AccessTokenDetail[]> {
@@ -6,7 +6,7 @@ export async function loadTokens(): Promise<AccessTokenDetail[]> {
   return (await listAccessTokens({ path: { householdId } })).data
 }
 
-export async function makeToken(name: string, permissions: string[], lifetime: string): Promise<MadeAccessToken> {
+export async function makeToken(name: string, permissions: string[], lifetime: string): Promise<CreatedAccessToken> {
   const householdId = await useHouseholdStore().resolve()
   return (await makeAccessToken({ path: { householdId }, body: { name, permissions, lifetime } })).data
 }

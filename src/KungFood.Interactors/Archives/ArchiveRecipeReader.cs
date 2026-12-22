@@ -43,13 +43,13 @@ internal static class ArchiveRecipeReader
     {
         using var document = JsonDocument.Parse(bytes, Strict);
         var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object || Text(root, "@type") != "Recipe")
+        if (root.ValueKind != JsonValueKind.Object || ReadText(root, "@type") != "Recipe")
             throw new ArchiveFileException(NotARecipeFile);
-        if (Child(root, "kungFood", JsonValueKind.Object) is not { } extension)
+        if (GetChild(root, "kungFood", JsonValueKind.Object) is not { } extension)
             throw new ArchiveFileException(
                 "This recipe file has no Kung Food structure, so it was not made by Kung Food."
             );
-        var formatVersion = Int(extension, "formatVersion");
+        var formatVersion = ReadInt(extension, "formatVersion");
         if (formatVersion > 1)
             throw new ArchiveFileException(
                 "This recipe file was made by a newer version of Kung Food."
@@ -57,20 +57,20 @@ internal static class ArchiveRecipeReader
         if (formatVersion != 1)
             throw new ArchiveFileException(NotARecipeFile);
 
-        var facts = new RecipeFactsDraft(
-            YieldOf(extension),
-            Minutes(root, "prepTime"),
-            Minutes(root, "cookTime"),
-            Minutes(root, "totalTime"),
-            [.. Items(extension, "notes").Select(Plain)],
-            Text(root, "keywords")?.Split(',') ?? []
+        var facts = new RecipeFactsInput(
+            ReadYield(extension),
+            ReadMinutes(root, "prepTime"),
+            ReadMinutes(root, "cookTime"),
+            ReadMinutes(root, "totalTime"),
+            [.. EnumerateItems(extension, "notes").Select(ReadPlainText)],
+            ReadText(root, "keywords")?.Split(',') ?? []
         );
         var built = RecipeBuilder.Build(
             Guid.CreateVersion7(),
-            Text(root, "name"),
-            [.. Items(extension, "ingredientGroups").Select(IngredientGroupOf)],
-            [.. Items(extension, "stepGroups").Select(StepGroupOf)],
-            RecipeIdentities.ForNew(),
+            ReadText(root, "name"),
+            [.. EnumerateItems(extension, "ingredientGroups").Select(ReadIngredientGroup)],
+            [.. EnumerateItems(extension, "stepGroups").Select(ReadStepGroup)],
+            RecipeIdentities.CreateForNewRecipe(),
             now,
             now,
             1,
@@ -88,10 +88,10 @@ internal static class ArchiveRecipeReader
 
         var recipe = built.Value with
         {
-            Provenance = ProvenanceOf(extension),
-            CopiedFrom = CopiedFromOf(extension),
+            Provenance = ReadProvenance(extension),
+            CopiedFrom = ReadCopiedFrom(extension),
         };
-        var image = Text(root, "image");
+        var image = ReadText(root, "image");
         return new ArchivedRecipe(
             recipe,
             image is not null && image.StartsWith("../photos/", StringComparison.Ordinal)
@@ -100,83 +100,83 @@ internal static class ArchiveRecipeReader
         );
     }
 
-    private static IngredientGroupDraft IngredientGroupOf(JsonElement group) =>
+    private static IngredientGroupInput ReadIngredientGroup(JsonElement group) =>
         new(
-            Text(group, "name"),
+            ReadText(group, "name"),
             [
-                .. Items(group, "lines")
+                .. EnumerateItems(group, "lines")
                     .Select(line =>
                     {
-                        var (numerator, denominator) = Fraction(line, "quantity");
-                        var (numeratorTo, denominatorTo) = Fraction(line, "quantityTo");
-                        return new IngredientLineDraft(
-                            Text(line, "text"),
+                        var (numerator, denominator) = ReadFraction(line, "quantity");
+                        var (numeratorTo, denominatorTo) = ReadFraction(line, "quantityTo");
+                        return new IngredientLineInput(
+                            ReadText(line, "text"),
                             numerator,
                             denominator,
-                            Text(line, "unit"),
-                            Text(line, "food"),
-                            Text(line, "note"),
+                            ReadText(line, "unit"),
+                            ReadText(line, "food"),
+                            ReadText(line, "note"),
                             numeratorTo,
                             denominatorTo,
                             null,
-                            Text(line, "id")
+                            ReadText(line, "id")
                         );
                     }),
             ]
         );
 
-    private static StepGroupDraft StepGroupOf(JsonElement group) =>
+    private static StepGroupInput ReadStepGroup(JsonElement group) =>
         new(
-            Text(group, "name"),
+            ReadText(group, "name"),
             [
-                .. Items(group, "steps")
-                    .Select(step => new StepDraft(
-                        Text(step, "text"),
+                .. EnumerateItems(group, "steps")
+                    .Select(step => new StepInput(
+                        ReadText(step, "text"),
                         null,
                         [
-                            .. Items(step, "links")
-                                .Select(link => new StepLinkDraft(
+                            .. EnumerateItems(step, "links")
+                                .Select(link => new StepLinkInput(
                                     null,
-                                    Text(link, "lineId"),
-                                    Int(link, "start"),
-                                    Int(link, "length")
+                                    ReadText(link, "lineId"),
+                                    ReadInt(link, "start"),
+                                    ReadInt(link, "length")
                                 )),
                         ]
                     )),
             ]
         );
 
-    private static YieldDraft? YieldOf(JsonElement extension)
+    private static YieldInput? ReadYield(JsonElement extension)
     {
-        if (Child(extension, "yield", JsonValueKind.Object) is not { } yield)
+        if (GetChild(extension, "yield", JsonValueKind.Object) is not { } yield)
             return null;
 
-        var (numerator, denominator) = Fraction(yield, "amount");
-        var (numeratorTo, denominatorTo) = Fraction(yield, "amountTo");
-        return new YieldDraft(
+        var (numerator, denominator) = ReadFraction(yield, "amount");
+        var (numeratorTo, denominatorTo) = ReadFraction(yield, "amountTo");
+        return new YieldInput(
             numerator,
             denominator,
             numeratorTo,
             denominatorTo,
-            Text(yield, "unit")
+            ReadText(yield, "unit")
         );
     }
 
-    private static RecipeProvenance? ProvenanceOf(JsonElement extension)
+    private static RecipeProvenance? ReadProvenance(JsonElement extension)
     {
-        if (Child(extension, "provenance", JsonValueKind.Object) is not { } provenance)
+        if (GetChild(extension, "provenance", JsonValueKind.Object) is not { } provenance)
             return null;
 
-        var source = Text(provenance, "sourceUrl");
-        var aiModel = Text(provenance, "aiModel");
-        var fileName = Text(provenance, "fileName");
-        var tokenName = Text(provenance, "assistantTokenName");
+        var source = ReadText(provenance, "sourceUrl");
+        var aiModel = ReadText(provenance, "aiModel");
+        var fileName = ReadText(provenance, "fileName");
+        var tokenName = ReadText(provenance, "assistantTokenName");
         if (
             source?.Length > ImportRules.UrlMaxLength
             || aiModel?.Length > 300
             || fileName?.Length > ImportRules.FileNameMaxLength
             || tokenName?.Length > AccessTokenRules.NameMaxLength
-            || !Enum.TryParse<ExtractionSource>(Text(provenance, "method"), out var method)
+            || !Enum.TryParse<ExtractionSource>(ReadText(provenance, "method"), out var method)
             || !Enum.IsDefined(method)
         )
             throw new ArchiveFileException(NotARecipeFile);
@@ -190,30 +190,30 @@ internal static class ArchiveRecipeReader
             method,
             method == ExtractionSource.AssistantSaved ? null : Guid.CreateVersion7(),
             DateTimeOffset.Parse(
-                Text(provenance, "importedAt") ?? throw new FormatException(),
+                ReadText(provenance, "importedAt") ?? throw new FormatException(),
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal
             ),
-            Int(provenance, "parserVersion") ?? throw new FormatException(),
+            ReadInt(provenance, "parserVersion") ?? throw new FormatException(),
             aiModel,
             fileName,
             method == ExtractionSource.AssistantSaved ? tokenName : null
         );
     }
 
-    private static CopiedFrom? CopiedFromOf(JsonElement extension)
+    private static CopiedFrom? ReadCopiedFrom(JsonElement extension)
     {
-        if (Child(extension, "copiedFrom", JsonValueKind.Object) is not { } copiedFrom)
+        if (GetChild(extension, "copiedFrom", JsonValueKind.Object) is not { } copiedFrom)
             return null;
 
-        var name = Text(copiedFrom, "householdName");
-        var version = Int(copiedFrom, "version");
+        var name = ReadText(copiedFrom, "householdName");
+        var version = ReadInt(copiedFrom, "version");
         if (
             string.IsNullOrWhiteSpace(name)
             || name.Length > HouseholdRules.NameMaxLength
-            || !Guid.TryParse(Text(copiedFrom, "cookbookId"), out var cookbookId)
+            || !Guid.TryParse(ReadText(copiedFrom, "cookbookId"), out var cookbookId)
             || cookbookId == Guid.Empty
-            || !Guid.TryParse(Text(copiedFrom, "recipeId"), out var recipeId)
+            || !Guid.TryParse(ReadText(copiedFrom, "recipeId"), out var recipeId)
             || recipeId == Guid.Empty
             || version is not > 0
         )
@@ -225,16 +225,16 @@ internal static class ArchiveRecipeReader
             recipeId,
             version.Value,
             DateTimeOffset.Parse(
-                Text(copiedFrom, "copiedAt") ?? throw new FormatException(),
+                ReadText(copiedFrom, "copiedAt") ?? throw new FormatException(),
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal
             )
         );
     }
 
-    private static int? Minutes(JsonElement root, string name)
+    private static int? ReadMinutes(JsonElement root, string name)
     {
-        if (Text(root, name) is not { } duration)
+        if (ReadText(root, name) is not { } duration)
             return null;
 
         var span = XmlConvert.ToTimeSpan(duration);
@@ -243,28 +243,31 @@ internal static class ArchiveRecipeReader
             : throw new FormatException();
     }
 
-    private static (long? Numerator, long? Denominator) Fraction(JsonElement parent, string name) =>
-        Child(parent, name, JsonValueKind.Object) is { } fraction
-            ? (Long(fraction, "numerator"), Long(fraction, "denominator"))
+    private static (long? Numerator, long? Denominator) ReadFraction(
+        JsonElement parent,
+        string name
+    ) =>
+        GetChild(parent, name, JsonValueKind.Object) is { } fraction
+            ? (ReadLong(fraction, "numerator"), ReadLong(fraction, "denominator"))
             : (null, null);
 
-    private static JsonElement? Child(JsonElement parent, string name, JsonValueKind kind) =>
+    private static JsonElement? GetChild(JsonElement parent, string name, JsonValueKind kind) =>
         parent.TryGetProperty(name, out var child) && child.ValueKind != JsonValueKind.Null
             ? child.ValueKind == kind
                 ? child
                 : throw new InvalidOperationException()
             : null;
 
-    private static IEnumerable<JsonElement> Items(JsonElement parent, string name) =>
-        Child(parent, name, JsonValueKind.Array) is { } array ? array.EnumerateArray() : [];
+    private static IEnumerable<JsonElement> EnumerateItems(JsonElement parent, string name) =>
+        GetChild(parent, name, JsonValueKind.Array) is { } array ? array.EnumerateArray() : [];
 
-    private static string? Text(JsonElement parent, string name) =>
+    private static string? ReadText(JsonElement parent, string name) =>
         parent.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null
-            ? Plain(value)
+            ? ReadPlainText(value)
             : null;
 
     /// <summary>Reads a string value, refusing other kinds and NUL characters.</summary>
-    private static string Plain(JsonElement value)
+    private static string ReadPlainText(JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.String)
             throw new InvalidOperationException();
@@ -273,12 +276,12 @@ internal static class ArchiveRecipeReader
         return text.Contains('\0') ? throw new FormatException() : text;
     }
 
-    private static long? Long(JsonElement parent, string name) =>
+    private static long? ReadLong(JsonElement parent, string name) =>
         parent.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null
             ? value.GetInt64()
             : null;
 
-    private static int? Int(JsonElement parent, string name) =>
+    private static int? ReadInt(JsonElement parent, string name) =>
         parent.TryGetProperty(name, out var value) && value.ValueKind != JsonValueKind.Null
             ? value.GetInt32()
             : null;

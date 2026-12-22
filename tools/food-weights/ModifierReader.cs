@@ -95,7 +95,7 @@ public static partial class ModifierReader
             return ReadSize(size.Value.Replace(' ', '-'), text[size.Length..]);
         if (PieceMeasure().Match(text) is { Success: true } piece)
             return text.Length == piece.Length
-                ? One(PieceNames[piece.Value], null, false, false)
+                ? CreateSingleReading(PieceNames[piece.Value], null, false, false)
                 : ModifierReading.Drop(
                     PackageWords().IsMatch(text) ? DropReason.Package : DropReason.UnreadableDetail
                 );
@@ -106,11 +106,11 @@ public static partial class ModifierReader
     private static ModifierReading ReadVolume(string measure, string rest)
     {
         if (rest.Length == 0)
-            return One(measure, null, false, false);
+            return CreateSingleReading(measure, null, false, false);
         if (rest == " (not packed)")
-            return One(measure, "unpacked", false, false);
+            return CreateSingleReading(measure, "unpacked", false, false);
         if (rest == " (8 fl oz)" && measure == "cup")
-            return One(measure, null, false, true);
+            return CreateSingleReading(measure, null, false, true);
         if (rest[0] is not (',' or ' '))
             return ModifierReading.Drop(DropReason.UnreadableDetail);
 
@@ -136,7 +136,7 @@ public static partial class ModifierReader
                 return ModifierReading.Drop(DropReason.UnreadableDetail);
             detail = true;
         }
-        return One(measure, null, false, detail);
+        return CreateSingleReading(measure, null, false, detail);
     }
 
     private static bool IsDimension(string parenthetical)
@@ -166,7 +166,7 @@ public static partial class ModifierReader
         return DropReason.OtherMeasure;
     }
 
-    private static ModifierReading One(
+    private static ModifierReading CreateSingleReading(
         string measure,
         string? preparation,
         bool alternative,

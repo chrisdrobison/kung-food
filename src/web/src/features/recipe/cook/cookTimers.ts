@@ -11,12 +11,12 @@ export interface CookTimer {
   leftMs: number
 }
 
-export const timerId = (timer: Pick<CookTimer, 'step' | 'start'>) => `${timer.step}:${timer.start}`
+export const buildTimerId = (timer: Pick<CookTimer, 'step' | 'start'>) => `${timer.step}:${timer.start}`
 
-export const msLeft = (timer: CookTimer, now: number) =>
+export const getMillisecondsLeft = (timer: CookTimer, now: number) =>
   timer.state === 'running' ? Math.max(0, timer.endsAt - now) : timer.state === 'paused' ? timer.leftMs : 0
 
-export function startedTimer(step: number, start: number, length: number, seconds: number, now: number): CookTimer {
+export function createStartedTimer(step: number, start: number, length: number, seconds: number, now: number): CookTimer {
   return {
     step,
     start,
@@ -41,15 +41,15 @@ export function settle(timers: CookTimer[], now: number): { timers: CookTimer[];
 }
 
 /** Most urgent first: the ones that are done, then the least time left. */
-export function byUrgency(timers: CookTimer[], now: number): CookTimer[] {
-  const rank = (timer: CookTimer) => (timer.state === 'done' ? -1 : msLeft(timer, now))
-  return [...timers].sort((a, b) => rank(a) - rank(b) || a.endsAt - b.endsAt)
+export function sortByUrgency(timers: CookTimer[], now: number): CookTimer[] {
+  const rankTimer = (timer: CookTimer) => (timer.state === 'done' ? -1 : getMillisecondsLeft(timer, now))
+  return [...timers].sort((a, b) => rankTimer(a) - rankTimer(b) || a.endsAt - b.endsAt)
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
 /** m:ss, or h:mm:ss from an hour. */
-export function clock(ms: number): string {
+export function formatClock(ms: number): string {
   const total = Math.ceil(ms / 1000)
   const hours = Math.floor(total / 3600)
   const minutes = Math.floor((total % 3600) / 60)
@@ -57,28 +57,28 @@ export function clock(ms: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(secs)}` : `${minutes}:${pad(secs)}`
 }
 
-const parts = (seconds: number) => ({
+const splitDuration = (seconds: number) => ({
   h: Math.floor(seconds / 3600),
   m: Math.floor((seconds % 3600) / 60),
   s: seconds % 60,
 })
 
 /** "30 min", "1 h 15 min", "45 sec". */
-export function shortDuration(seconds: number): string {
-  const { h, m, s } = parts(seconds)
+export function formatShortDuration(seconds: number): string {
+  const { h, m, s } = splitDuration(seconds)
   return [h > 0 && `${h} h`, m > 0 && `${m} min`, s > 0 && `${s} sec`].filter(Boolean).join(' ')
 }
 
 /** "30 minute", "1 hour 15 minute": the words before "timer" in a label. */
-export function spokenDuration(seconds: number): string {
-  const { h, m, s } = parts(seconds)
+export function formatSpokenDuration(seconds: number): string {
+  const { h, m, s } = splitDuration(seconds)
   return [h > 0 && `${h} hour`, m > 0 && `${m} minute`, s > 0 && `${s} second`].filter(Boolean).join(' ')
 }
 
-export const withArticle = (phrase: string) => (/^(8\d?|11|18)\s/.test(phrase) ? `an ${phrase}` : `a ${phrase}`)
+export const addArticle = (phrase: string) => (/^(8\d?|11|18)\s/.test(phrase) ? `an ${phrase}` : `a ${phrase}`)
 
 /** "8 to 10 minutes" when both ends are whole in the same unit, else each end in full. */
-export function rangeWords(low: number, high: number): string {
+export function formatRange(low: number, high: number): string {
   for (const [unit, size] of [
     ['hours', 3600],
     ['minutes', 60],
@@ -86,38 +86,38 @@ export function rangeWords(low: number, high: number): string {
   ] as const) {
     if (low % size === 0 && high % size === 0 && (size === 1 || low < size * 60)) return `${low / size} to ${high / size} ${unit}`
   }
-  return `${spokenDuration(low)} to ${spokenDuration(high)}`
+  return `${formatSpokenDuration(low)} to ${formatSpokenDuration(high)}`
 }
 
 /** "ended 2 min ago"; nothing for the first minute. */
-export function endedAgo(ms: number): string | null {
+export function formatTimeSinceEnd(ms: number): string | null {
   const seconds = Math.floor(ms / 1000)
   if (seconds < 60) return null
-  const { h, m } = parts(seconds)
+  const { h, m } = splitDuration(seconds)
   return `ended ${h > 0 ? `${h} h ${m > 0 ? `${m} min ` : ''}` : `${m} min `}ago`
 }
 
-const keyFor = (recipeId: string) => `kf-cook-timers:${recipeId}`
+const buildTimersKey = (recipeId: string) => `kf-cook-timers:${recipeId}`
 
 const STATES: TimerState[] = ['running', 'paused', 'done']
-const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
 /** The timers kept for this session, unless they were saved for another version of the recipe. */
 export function readTimers(recipeId: string, version: number): CookTimer[] {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(keyFor(recipeId)) ?? 'null') as { version?: unknown; timers?: unknown } | null
+    const saved = JSON.parse(sessionStorage.getItem(buildTimersKey(recipeId)) ?? 'null') as { version?: unknown; timers?: unknown } | null
     if (!saved || saved.version !== version) {
-      sessionStorage.removeItem(keyFor(recipeId))
+      sessionStorage.removeItem(buildTimersKey(recipeId))
       return []
     }
     if (!Array.isArray(saved.timers)) return []
     return saved.timers.flatMap((raw: Partial<CookTimer>) =>
-      finite(raw.step) &&
-      finite(raw.start) &&
-      finite(raw.length) &&
-      finite(raw.seconds) &&
-      finite(raw.endsAt) &&
-      finite(raw.leftMs) &&
+      isFiniteNumber(raw.step) &&
+      isFiniteNumber(raw.start) &&
+      isFiniteNumber(raw.length) &&
+      isFiniteNumber(raw.seconds) &&
+      isFiniteNumber(raw.endsAt) &&
+      isFiniteNumber(raw.leftMs) &&
       STATES.includes(raw.state as TimerState)
         ? [
             {
@@ -139,8 +139,8 @@ export function readTimers(recipeId: string, version: number): CookTimer[] {
 
 export function writeTimers(recipeId: string, version: number, timers: CookTimer[]) {
   try {
-    if (timers.length === 0) sessionStorage.removeItem(keyFor(recipeId))
-    else sessionStorage.setItem(keyFor(recipeId), JSON.stringify({ version, timers }))
+    if (timers.length === 0) sessionStorage.removeItem(buildTimersKey(recipeId))
+    else sessionStorage.setItem(buildTimersKey(recipeId), JSON.stringify({ version, timers }))
   } catch {
     // Without storage the timers last only while cook mode stays open.
   }

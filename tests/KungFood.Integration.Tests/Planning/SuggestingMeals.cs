@@ -37,7 +37,7 @@ public class SuggestingMeals
         Caller who,
         Recipe recipe,
         DateOnly on,
-        params CookLogVerdictDraft[] verdicts
+        params CookLogVerdictInput[] verdicts
     ) => await App.Recorded(who, recipe, Draft(on, verdicts: verdicts));
 
     private async Task<Recipe[]> Recipes(Caller who, params string[] titles)

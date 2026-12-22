@@ -15,7 +15,7 @@ The page fetcher behind `IPageFetcher`: it fetches the web page of an import and
 5. No cookies, credentials or proxy. The `User-Agent` carries a product name and no contact details.
 6. Loopback is refused unless a test fixture allows it through `LoopbackAccess`. It is not a setting and is never bound from configuration: this library's tests register it, and the systems the integration and acceptance tests start as processes get it from the environment variables `KUNGFOOD_TEST_ALLOW_LOOPBACK` and `KUNGFOOD_TEST_CLIENT_METADATA_ORIGIN`. They are read only in the Development environment; Production ignores them ([ADR 0148](../../../doc/decisions/0148-loopback-for-tests-is-not-a-setting.md)).
 
-7. `GuardedClientMetadataSource` implements `IClientMetadataSource` for the OAuth server ([ADR 0080](../../../doc/decisions/0080-oauth-authorization-server.md)). It shares the connect guard (`PublicAddresses`) but follows no redirect, accepts only a 200 JSON answer of at most 5 KB, fetches only a `client_id` the Domain's `ClientIdUrl` allows, and caches a good document as its headers say up to 24 hours and never an error. With `LoopbackAccess` allowed, a test origin answers every allowed host from a local server.
+7. `GuardedClientMetadataSource` implements `IClientMetadataSource` for the OAuth server ([ADR 0080](../../../doc/decisions/0080-oauth-authorization-server.md)). It shares the connect guard (`PublicAddressConnector`) but follows no redirect, accepts only a 200 JSON answer of at most 5 KB, fetches only a `client_id` the Domain's `ClientIdUrl` allows, and caches a good document as its headers say up to 24 hours and never an error. With `LoopbackAccess` allowed, a test origin answers every allowed host from a local server.
 
 ## Settings
 

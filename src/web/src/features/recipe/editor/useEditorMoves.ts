@@ -43,21 +43,21 @@ const movesKey: InjectionKey<EditorMoves> = Symbol('editor moves')
 
 export const useEditorMoves = () => inject(movesKey)!
 
-export const moveDelta = (event: KeyboardEvent): Delta | null => {
+export const getMoveDelta = (event: KeyboardEvent): Delta | null => {
   if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null
   // Alt with the down arrow opens a select's list.
   if (event.target instanceof HTMLSelectElement) return null
   return event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : null
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+const formatPlural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 export const describePaste = ({ lines, groups }: PasteSummary) =>
-  `Added ${plural(lines, 'line')}${groups > 0 ? ` in ${plural(groups, 'group')}` : ''}`
+  `Added ${formatPlural(lines, 'line')}${groups > 0 ? ` in ${formatPlural(groups, 'group')}` : ''}`
 
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+const capitaliseFirstLetter = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-const shortened = (text: string) => {
+const shortenText = (text: string) => {
   const trimmed = text.trim().replace(/\s+/g, ' ')
   if (trimmed.length <= 30) return trimmed
   const cut = trimmed.slice(0, 30)
@@ -91,59 +91,59 @@ export function provideEditorMoves(editor: RecipeEditor, root: () => HTMLElement
     root()?.querySelector<HTMLElement>(`[data-sort-id="${id}"] [name$=".name"]`)?.focus()
   }
 
-  function movesFor<G extends Keyed, T extends Keyed>(spec: Spec<G, T>): KindMoves<G, T> {
-    const label = (group: G) => spec.nameOf(group).trim() || `${spec.groupWord} ${spec.groups().indexOf(group) + 1}`
+  function createKindMoves<G extends Keyed, T extends Keyed>(spec: Spec<G, T>): KindMoves<G, T> {
+    const getGroupLabel = (group: G) => spec.nameOf(group).trim() || `${spec.groupWord} ${spec.groups().indexOf(group) + 1}`
     const findItem = (id: string) => {
       for (const group of spec.groups()) {
         const found = spec.items(group).find((item) => item.key === id)
         if (found) return found
       }
     }
-    const atEdge = (name: string, delta: Delta) => announce(`${sentence(name)} is already ${delta < 0 ? 'first' : 'last'}.`)
+    const announceAtEdge = (name: string, delta: Delta) => announce(`${capitaliseFirstLetter(name)} is already ${delta < 0 ? 'first' : 'last'}.`)
 
-    const itemMoved = (item: T, placed: ItemPlacement<G>) =>
+    const announceItemMoved = (item: T, placed: ItemPlacement<G>) =>
       announce(
-        `${sentence(spec.describe(item))} moved to position ${placed.index + 1} of ${placed.count} in ${label(placed.group)}`,
+        `${capitaliseFirstLetter(spec.describe(item))} moved to position ${placed.index + 1} of ${placed.count} in ${getGroupLabel(placed.group)}`,
       )
-    const groupMoved = (name: string, placed: GroupPlacement) =>
-      announce(`${sentence(name)} moved to position ${placed.index + 1} of ${placed.count}`)
+    const announceGroupMoved = (name: string, placed: GroupPlacement) =>
+      announce(`${capitaliseFirstLetter(name)} moved to position ${placed.index + 1} of ${placed.count}`)
 
     return {
       stepItem(item, delta) {
         const refocus = rememberFocus(item.key)
         const name = spec.describe(item)
         const placed = spec.stepItem(item, delta)
-        if (!placed) return void atEdge(name, delta)
-        void itemMoved(item, placed)
+        if (!placed) return void announceAtEdge(name, delta)
+        void announceItemMoved(item, placed)
         void refocus()
       },
       dropItem(move) {
         const item = findItem(move.id)
         const to = spec.groups().find((group) => group.key === move.to)
         const placed = item && to ? spec.moveItem(item, to, move.index) : null
-        if (item && placed) void itemMoved(item, placed)
+        if (item && placed) void announceItemMoved(item, placed)
       },
       stepGroup(group, delta) {
         const refocus = rememberFocus(group.key)
-        const name = label(group)
+        const name = getGroupLabel(group)
         const placed = spec.stepGroup(group, delta)
-        if (!placed) return void atEdge(name, delta)
-        void groupMoved(name, placed)
+        if (!placed) return void announceAtEdge(name, delta)
+        void announceGroupMoved(name, placed)
         void refocus()
       },
       dropGroup(move) {
         const group = spec.groups().find((g) => g.key === move.id)
         if (!group) return
-        const name = label(group)
+        const name = getGroupLabel(group)
         const placed = spec.moveGroup(group, move.index)
-        if (placed) void groupMoved(name, placed)
+        if (placed) void announceGroupMoved(name, placed)
       },
       removeGroup(group) {
-        const name = label(group)
+        const name = getGroupLabel(group)
         const removal = spec.removeGroup(group)
         if (!removal) return
-        const moved = removal.moved === 0 ? '' : ` ${removal.moved} ${spec.itemWord}${removal.moved === 1 ? '' : 's'} moved to ${label(removal.into)}.`
-        void announce(`${sentence(name)} removed.${moved}`)
+        const moved = removal.moved === 0 ? '' : ` ${removal.moved} ${spec.itemWord}${removal.moved === 1 ? '' : 's'} moved to ${getGroupLabel(removal.into)}.`
+        void announce(`${capitaliseFirstLetter(name)} removed.${moved}`)
         void focusName(removal.into.key)
       },
     }
@@ -159,7 +159,7 @@ export function provideEditorMoves(editor: RecipeEditor, root: () => HTMLElement
       void announce('Paste undone.')
       void nextTick(() => root()?.querySelector<HTMLElement>('[name^="ingredientGroups"][name$=".text"]')?.focus())
     },
-    ingredients: movesFor<IngredientGroupDraft, LineDraft>({
+    ingredients: createKindMoves<IngredientGroupDraft, LineDraft>({
       groups: () => editor.draft.ingredientGroups,
       items: (group) => group.lines,
       nameOf: (group) => group.name,
@@ -172,13 +172,13 @@ export function provideEditorMoves(editor: RecipeEditor, root: () => HTMLElement
       stepGroup: editor.stepIngredientGroup,
       removeGroup: editor.removeIngredientGroup,
     }),
-    steps: movesFor<StepGroupDraft, StepDraft>({
+    steps: createKindMoves<StepGroupDraft, StepDraft>({
       groups: () => editor.draft.stepGroups,
       items: (group) => group.steps,
       nameOf: (group) => group.name,
       groupWord: 'step group',
       itemWord: 'step',
-      describe: (step) => shortened(step.text) || 'step',
+      describe: (step) => shortenText(step.text) || 'step',
       moveItem: editor.moveStep,
       stepItem: editor.stepStep,
       moveGroup: editor.moveStepGroup,

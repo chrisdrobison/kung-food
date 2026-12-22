@@ -2,15 +2,15 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiProblem } from '@/api'
-import { notUsable, tokenInHash } from '@/features/cookbookSharing/sharingWords'
-import { failureMessage } from '@/features/cookbook/cookbookSource'
+import { notUsable, readTokenFromHash } from '@/features/cookbookSharing/sharingText'
+import { getFailureMessage } from '@/features/cookbook/cookbookSource'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { acceptToken } from './invitationsSource'
-import { invitedHeading, invitedLine, joinPath } from './invitationWords'
+import { invitedHeading, invitedLine, joinPath } from './invitationText'
 import { pendingInvitation } from './pendingInvitation'
 
 const route = useRoute()
@@ -18,7 +18,7 @@ const router = useRouter()
 const session = useSessionStore()
 const household = useHouseholdStore()
 
-const fromAddress = tokenInHash(route.hash)
+const fromAddress = readTokenFromHash(route.hash)
 if (fromAddress) pendingInvitation.keep(fromAddress)
 
 const refusal = ref(pendingInvitation.read() === null)
@@ -49,7 +49,7 @@ async function join() {
     if (error instanceof ApiProblem && error.type === 'urn:kungfood:problem:invitation-not-usable') {
       pendingInvitation.forget()
       refusal.value = true
-    } else problem.value = failureMessage(failureOf(error))
+    } else problem.value = getFailureMessage(toFailure(error))
     await nextTick()
     heading.value?.focus()
   } finally {

@@ -11,7 +11,7 @@ namespace KungFood.Web.Controllers;
 [ApiController]
 [Route("/api/import-sources")]
 [Authorize(Policy = SignedInPolicy.Name)]
-public sealed class ImportSourcesController(DriveSources drive) : ControllerBase
+public sealed class ImportSourcesController(DriveImportAvailability drive) : ControllerBase
 {
     /// <summary>Says what the browser needs to open Google's Picker for a Google Drive import.</summary>
     /// <remarks>The values are public: the Picker sends them to Google. The answer is 404 when this server is not set up for Drive, so the import page knows not to offer it.</remarks>
@@ -22,11 +22,13 @@ public sealed class ImportSourcesController(DriveSources drive) : ControllerBase
     [ProducesResponseType<DrivePickerSettings>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public ActionResult<DrivePickerSettings> GoogleDrive() =>
+    public ActionResult<DrivePickerSettings> GetDrivePickerSettings() =>
         drive.Picker is { } picker
             ? Ok(picker)
             : StatusCode(
                 Problems.DriveNotConfigured.Status,
-                Problems.DriveNotConfigured.Refusing("Google Drive is not set up on this server.")
+                Problems.DriveNotConfigured.CreateProblemDetails(
+                    "Google Drive is not set up on this server."
+                )
             );
 }

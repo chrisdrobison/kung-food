@@ -15,14 +15,14 @@ internal static class CommentViews
         CancellationToken cancellationToken
     )
     {
-        var names = new PeopleNames(accounts, households, cancellationToken);
+        var names = new DisplayNameLookup(accounts, households, cancellationToken);
         var views = new List<RecipeCommentView>();
         foreach (var comment in comments)
             views.Add(
                 new RecipeCommentView(
                     comment,
-                    await names.PersonAsync(comment.WrittenBy),
-                    await names.HouseholdAsync(comment.WrittenByHouseholdId),
+                    await names.ReadPersonNameAsync(comment.WrittenBy),
+                    await names.ReadHouseholdNameAsync(comment.WrittenByHouseholdId),
                     RecipeCommentRules.MayDelete(comment, callerAccountId, callerHasCookbook)
                 )
             );

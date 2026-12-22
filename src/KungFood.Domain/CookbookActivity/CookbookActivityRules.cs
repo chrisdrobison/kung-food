@@ -9,7 +9,7 @@ public static class CookbookActivityRules
     /// The happenings newest first. Saves of one recipe by one person from one household that follow each other in that order are one entry,
     /// at the latest time. Only the first <see cref="MaxEntries"/> are kept.
     /// </summary>
-    public static IReadOnlyList<CookbookHappening> Entries(
+    public static IReadOnlyList<CookbookHappening> GroupIntoEntries(
         IEnumerable<CookbookHappening> happenings
     )
     {
@@ -24,7 +24,7 @@ public static class CookbookActivityRules
                 .ThenBy(h => h.Comment, StringComparer.Ordinal)
         )
         {
-            if (joined.Count > 0 && SameRun(joined[^1], happening))
+            if (joined.Count > 0 && IsSameRun(joined[^1], happening))
                 continue;
 
             if (joined.Count == MaxEntries)
@@ -49,7 +49,7 @@ public static class CookbookActivityRules
         && (seenThrough is null || entry.At > seenThrough)
         && (acceptedAt is null || entry.At >= acceptedAt);
 
-    private static bool SameRun(CookbookHappening kept, CookbookHappening next) =>
+    private static bool IsSameRun(CookbookHappening kept, CookbookHappening next) =>
         kept.Kind == CookbookActivityKind.Changed
         && next.Kind == CookbookActivityKind.Changed
         && kept.RecipeId == next.RecipeId

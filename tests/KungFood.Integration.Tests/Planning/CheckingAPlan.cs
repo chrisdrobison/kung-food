@@ -27,7 +27,7 @@ public class CheckingAPlan
         Caller who,
         ProposalPick[] picks,
         params PlanDayBudget[] budgets
-    ) => App.Send<Result<IReadOnlyList<CheckedMeal>>>(new CheckPlan(who, picks, budgets));
+    ) => App.Send<Result<IReadOnlyList<CheckedMeal>>>(new CheckMealPicks(who, picks, budgets));
 
     [Test]
     public async Task Accepting_picks_with_an_allergy_for_an_eater_of_the_meal_is_refused_naming_each_meal_and_adds_nothing()

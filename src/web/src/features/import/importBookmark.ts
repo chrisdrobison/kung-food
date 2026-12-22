@@ -3,7 +3,7 @@ export const pageKind = 'kungfood:page'
 export const fromBrowserPath = '/recipes/import/from-browser'
 
 /** Builds the bookmark's script, kept minimal because an installed bookmark never updates. */
-function bookmarkScript(origin: string) {
+function buildBookmarkScript(origin: string) {
   const o = JSON.stringify(origin)
   return (
     `(function(){var o=${o},w=window.open(o+${JSON.stringify(fromBrowserPath)},'_blank');` +
@@ -15,7 +15,7 @@ function bookmarkScript(origin: string) {
 }
 
 /** The `javascript:` address to save as a bookmark that hands the open page to Kung Food at `origin`. */
-export const bookmarkAddress = (origin: string) => `javascript:${encodeURIComponent(bookmarkScript(origin))}`
+export const buildBookmarkAddress = (origin: string) => `javascript:${encodeURIComponent(buildBookmarkScript(origin))}`
 
 export interface SentPage {
   url: string
@@ -31,7 +31,7 @@ interface MessageLike {
 }
 
 /** The page a message carries, or null unless it came from the window that opened this one, from the site it names. */
-export function pageFrom(event: MessageLike, opener: unknown): SentPage | null {
+export function readSentPage(event: MessageLike, opener: unknown): SentPage | null {
   if (!opener || event.source !== opener) return null
   const data = event.data as Record<string, unknown> | null
   if (!data || typeof data !== 'object' || data.kind !== pageKind) return null

@@ -231,7 +231,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                         Enum.Parse<RecipeMatchKind>(kind),
                         kind is nameof(RecipeMatchKind.Ingredient) or nameof(RecipeMatchKind.Tag)
                             ? found
-                            : RecipeSnippet.Of(found, text)
+                            : RecipeSnippet.CutSnippet(found, text)
                     )
                     : null
             )),
@@ -242,7 +242,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         int limit,
         CancellationToken cancellationToken = default
     ) =>
-        await FingerprintsAsync(
+        await ReadFingerprintsAsync(
             householdId,
             db.Recipes.Where(r => r.HouseholdId == householdId)
                 .OrderByDescending(r => r.CreatedAt)
@@ -251,7 +251,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
             cancellationToken
         );
 
-    public async Task<IReadOnlyList<RecipeFingerprint>> ListFingerprintsOfAsync(
+    public async Task<IReadOnlyList<RecipeFingerprint>> ListFingerprintsByRecipeIdsAsync(
         Guid householdId,
         IReadOnlyCollection<Guid> recipeIds,
         CancellationToken cancellationToken = default
@@ -260,7 +260,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         if (recipeIds.Count == 0)
             return [];
         var asked = recipeIds.ToArray();
-        return await FingerprintsAsync(
+        return await ReadFingerprintsAsync(
             householdId,
             db.Recipes.Where(r => r.HouseholdId == householdId && asked.Contains(r.Id))
                 .OrderBy(r => r.Id),
@@ -268,7 +268,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         );
     }
 
-    private async Task<IReadOnlyList<RecipeFingerprint>> FingerprintsAsync(
+    private async Task<IReadOnlyList<RecipeFingerprint>> ReadFingerprintsAsync(
         Guid householdId,
         IQueryable<Recipe> recipes,
         CancellationToken cancellationToken
@@ -327,7 +327,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
             ).Select(r => new RecipeLineText(r.RecipeId, r.LineId, r.Text, r.Food)),
         ];
 
-    public async Task<IReadOnlyList<RecipeLineText>> ListIngredientLinesOfAsync(
+    public async Task<IReadOnlyList<RecipeLineText>> ListIngredientLinesByRecipeIdsAsync(
         Guid householdId,
         IReadOnlyCollection<Guid> recipeIds,
         CancellationToken cancellationToken = default
@@ -405,12 +405,12 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         if (recipe is null)
             return null;
 
-        var used = Domain.Recipes.SubRecipes.Used(recipe);
+        var used = Domain.Recipes.SubRecipes.ListUsedRecipeIds(recipe);
         return used.Count == 0
             ? recipe
             : Domain.Recipes.SubRecipes.WithLinked(
                 recipe,
-                await ListLinkedAsync(householdId, used, cancellationToken)
+                await ListTitlesAndYieldsAsync(householdId, used, cancellationToken)
             );
     }
 
@@ -445,16 +445,20 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         ];
     }
 
-    public async Task<IReadOnlyDictionary<Guid, Domain.Recipes.LinkedRecipe>> ListLinkedAsync(
+    public async Task<
+        IReadOnlyDictionary<Guid, Domain.Recipes.SubRecipeSummary>
+    > ListTitlesAndYieldsAsync(
         Guid householdId,
         IReadOnlyCollection<Guid> recipeIds,
         CancellationToken cancellationToken = default
     )
     {
         if (recipeIds.Count == 0)
-            return new Dictionary<Guid, Domain.Recipes.LinkedRecipe>();
+            return new Dictionary<Guid, Domain.Recipes.SubRecipeSummary>();
         var asked = recipeIds.ToArray();
-        return await db.RunInHouseholdAsync<IReadOnlyDictionary<Guid, Domain.Recipes.LinkedRecipe>>(
+        return await db.RunInHouseholdAsync<
+            IReadOnlyDictionary<Guid, Domain.Recipes.SubRecipeSummary>
+        >(
             householdId,
             async () =>
                 (
@@ -474,7 +478,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                         .ToListAsync(cancellationToken)
                 ).ToDictionary(
                     r => r.Id,
-                    r => new Domain.Recipes.LinkedRecipe(r.Title, r.ToYield())
+                    r => new Domain.Recipes.SubRecipeSummary(r.Title, r.ToYield())
                 ),
             cancellationToken
         );
@@ -510,7 +514,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         CancellationToken cancellationToken = default
     )
     {
-        var matched = recipe.MatchedLines(await foods.GetAsync(cancellationToken));
+        var matched = recipe.MatchLines(await foods.GetAsync(cancellationToken));
         await db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
@@ -541,7 +545,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         CancellationToken cancellationToken = default
     )
     {
-        var matched = recipe.MatchedLines(await foods.GetAsync(cancellationToken));
+        var matched = recipe.MatchLines(await foods.GetAsync(cancellationToken));
         return await db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
@@ -599,7 +603,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
             cancellationToken
         ) > 0;
 
-    public async Task<IReadOnlyList<RecipeSave>> ListVersionsAsync(
+    public async Task<IReadOnlyList<RecipeSave>> ListSavesAsync(
         Guid householdId,
         Guid recipeId,
         CancellationToken cancellationToken = default

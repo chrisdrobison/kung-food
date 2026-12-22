@@ -28,9 +28,9 @@ public static class FoodsHandlers
             HouseholdFoodWeights.CheckNames(command.Measure, command.Preparation) is not null
             || HouseholdFoodWeights.ParseGrams(command.Grams) is not { } grams
         )
-            return Result.Fail<HouseholdFoodWeight>(new HouseholdWeightInvalid());
+            return Result.Fail<HouseholdFoodWeight>(new HouseholdFoodWeightInvalid());
         if (HouseholdFoodWeights.Check(command.Measure, command.Preparation, grams) is not null)
-            return Result.Fail<HouseholdFoodWeight>(new HouseholdWeightOutOfRange());
+            return Result.Fail<HouseholdFoodWeight>(new HouseholdFoodWeightOutOfRange());
 
         var weight = new HouseholdFoodWeight(
             command.FoodId,
@@ -49,7 +49,7 @@ public static class FoodsHandlers
     )
     {
         if (HouseholdFoodWeights.CheckNames(command.Measure, command.Preparation) is not null)
-            return Result.Fail(new HouseholdWeightInvalid());
+            return Result.Fail(new HouseholdFoodWeightInvalid());
 
         await weights.RemoveAsync(
             command.Caller.HouseholdId,

@@ -8,7 +8,7 @@ internal static class CookbookActivityMapping
         this Domain.CookbookActivity.CookbookActivityCount count
     ) => new(count.CookbookId, count.NewCount);
 
-    public static CookbookActivityEntryItem ToItem(
+    public static CookbookActivityEntry ToItem(
         this Domain.CookbookActivity.CookbookActivityEntryView view
     ) =>
         new(

@@ -13,6 +13,9 @@ internal static class EaterRoster
         CancellationToken cancellationToken
     ) =>
         await households.FindAsync(householdId, cancellationToken) is { } household
-            ? EaterRules.Roster(household, await eaters.ListAsync(householdId, cancellationToken))
+            ? EaterRules.BuildRoster(
+                household,
+                await eaters.ListAsync(householdId, cancellationToken)
+            )
             : [];
 }

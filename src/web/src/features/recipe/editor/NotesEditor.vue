@@ -12,25 +12,25 @@ const props = defineProps<{ editor: RecipeEditor; errors: Record<string, string>
 
 const { announce } = useEditorMoves()
 const root = ref<HTMLElement | null>(null)
-const name = (at: number) => `notes[${at}]`
+const buildNotePath = (at: number) => `notes[${at}]`
 
 function add() {
   props.editor.addNote()
-  return focusField(root.value, name(props.editor.draft.notes.length - 1))
+  return focusField(root.value, buildNotePath(props.editor.draft.notes.length - 1))
 }
 
 function move(note: NoteDraft, delta: -1 | 1) {
   const at = props.editor.stepNote(note, delta)
   if (at === null) return
   announce(`Note moved to place ${at + 1} of ${props.editor.draft.notes.length}`)
-  return focusField(root.value, name(at))
+  return focusField(root.value, buildNotePath(at))
 }
 
 function remove(note: NoteDraft, at: number) {
   props.editor.removeNote(note)
   announce('Note removed')
   const left = props.editor.draft.notes.length
-  return focusField(root.value, left === 0 ? 'add-note' : name(Math.min(at, left - 1)))
+  return focusField(root.value, left === 0 ? 'add-note' : buildNotePath(Math.min(at, left - 1)))
 }
 </script>
 
@@ -45,9 +45,9 @@ function remove(note: NoteDraft, at: number) {
           :label="`Note ${at + 1}`"
           hide-label
           :rows="2"
-          :name="name(at)"
+          :name="buildNotePath(at)"
           :model-value="note.text"
-          :error="errors[name(at)]"
+          :error="errors[buildNotePath(at)]"
           @update:model-value="editor.set(note, 'text', $event)"
         />
         <AppMenu

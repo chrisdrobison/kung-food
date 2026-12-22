@@ -49,7 +49,7 @@ root.walkRules((rule) => {
   })
 })
 
-const winner = (list) =>
+const pickWinningDeclaration = (list) =>
   list.reduce((best, e) =>
     !best || (best.layered && !e.layered) || (best.layered === e.layered && e.order > best.order) ? e : best,
   )
@@ -62,17 +62,17 @@ function resolve(value, seen = new Set()) {
       if (fallback !== undefined) return resolve(fallback, seen)
       throw new Error(`undefined custom property ${name}`)
     }
-    return resolve(winner(list).value, new Set(seen).add(name))
+    return resolve(pickWinningDeclaration(list).value, new Set(seen).add(name))
   })
 }
 
-function ruleValue(selector, prop) {
+function readRuleValue(selector, prop) {
   const matches = rules.filter((r) => r.selectors.includes(selector) && r.prop === prop)
   if (matches.length === 0) throw new Error(`no ${selector} rule sets ${prop}`)
-  return resolve(winner(matches).value)
+  return resolve(pickWinningDeclaration(matches).value)
 }
 
-const hex = (v) => {
+const normaliseHex = (v) => {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v.trim())
   if (!m) return v.trim()
   const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]
@@ -94,21 +94,21 @@ const attempt = (name, fn, wanted) => {
   }
 }
 
-attempt('solid primary button background (.bg-primary)', () => hex(ruleValue('.bg-primary', 'background-color')), expected.primary)
-attempt('solid primary button text (.text-inverted)', () => hex(ruleValue('.text-inverted', 'color')), expected.onPrimary)
-attempt('page ground (body background)', () => hex(ruleValue('body', 'background-color')), expected.ground)
-attempt('page ink (body color)', () => hex(ruleValue('body', 'color')), expected.ink)
-attempt('surface (.bg-default)', () => hex(ruleValue('.bg-default', 'background-color')), expected.surface)
-attempt('sunken (.bg-elevated)', () => hex(ruleValue('.bg-elevated', 'background-color')), expected.sunken)
-attempt('line (.border-default)', () => hex(ruleValue('.border-default', 'border-color')), expected.line)
-attempt('muted ink (.text-muted)', () => hex(ruleValue('.text-muted', 'color')), expected.muted)
-attempt('side bar (.bg-sidebar)', () => hex(ruleValue('.bg-sidebar', 'background-color')), expected.sidebar)
-attempt('current destination ground (.bg-accent-soft)', () => hex(ruleValue('.bg-accent-soft', 'background-color')), expected.accentSoft)
-attempt('current destination text (.text-accent-soft-ink)', () => hex(ruleValue('.text-accent-soft-ink', 'color')), expected.accentSoftInk)
+attempt('solid primary button background (.bg-primary)', () => normaliseHex(readRuleValue('.bg-primary', 'background-color')), expected.primary)
+attempt('solid primary button text (.text-inverted)', () => normaliseHex(readRuleValue('.text-inverted', 'color')), expected.onPrimary)
+attempt('page ground (body background)', () => normaliseHex(readRuleValue('body', 'background-color')), expected.ground)
+attempt('page ink (body color)', () => normaliseHex(readRuleValue('body', 'color')), expected.ink)
+attempt('surface (.bg-default)', () => normaliseHex(readRuleValue('.bg-default', 'background-color')), expected.surface)
+attempt('sunken (.bg-elevated)', () => normaliseHex(readRuleValue('.bg-elevated', 'background-color')), expected.sunken)
+attempt('line (.border-default)', () => normaliseHex(readRuleValue('.border-default', 'border-color')), expected.line)
+attempt('muted ink (.text-muted)', () => normaliseHex(readRuleValue('.text-muted', 'color')), expected.muted)
+attempt('side bar (.bg-sidebar)', () => normaliseHex(readRuleValue('.bg-sidebar', 'background-color')), expected.sidebar)
+attempt('current destination ground (.bg-accent-soft)', () => normaliseHex(readRuleValue('.bg-accent-soft', 'background-color')), expected.accentSoft)
+attempt('current destination text (.text-accent-soft-ink)', () => normaliseHex(readRuleValue('.text-accent-soft-ink', 'color')), expected.accentSoftInk)
 
-const family = (v) => v.split(',')[0].replace(/["']/g, '').trim()
-attempt('body font', () => family(resolve(ruleValue('html', 'font-family'))), 'Inter Variable')
-attempt('heading font (h1-h6)', () => family(ruleValue('h1', 'font-family')), 'Space Grotesk Variable')
+const extractFontFamily = (v) => v.split(',')[0].replace(/["']/g, '').trim()
+attempt('body font', () => extractFontFamily(resolve(readRuleValue('html', 'font-family'))), 'Inter Variable')
+attempt('heading font (h1-h6)', () => extractFontFamily(readRuleValue('h1', 'font-family')), 'Space Grotesk Variable')
 
 const faces = []
 root.walkAtRules('font-face', (at) => {
@@ -126,11 +126,11 @@ check('woff2 files in dist/assets', fontFiles.length >= 2, true)
 
 const outside =
   /(?:fonts\.googleapis\.com|fonts\.gstatic\.com|fonts\.bunny\.net|use\.typekit\.net|rsms\.me|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|fontsource\.org|fonts\.cdnfonts\.com)/i
-const everyFile = (dir) =>
+const listEveryFile = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? everyFile(join(dir, e.name)) : [join(dir, e.name)],
+    e.isDirectory() ? listEveryFile(join(dir, e.name)) : [join(dir, e.name)],
   )
-const offenders = everyFile(dist)
+const offenders = listEveryFile(dist)
   .filter((f) => /\.(css|js|html|map|json|webmanifest)$/.test(f))
   .filter((f) => outside.test(readFileSync(f, 'utf8')))
 check('built files referencing an outside font origin', offenders.length, 0)

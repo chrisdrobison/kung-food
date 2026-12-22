@@ -2,8 +2,8 @@
 import { onMounted, ref } from 'vue'
 import AdminSignUpInvites from '@/features/admin/AdminSignUpInvites.vue'
 import { loadSignUps, saveSignUps, type SignUpChoice } from '@/features/admin/adminSignUpsSource'
-import { groupLabel, infoLabel, infoText, loadFailedText, options, savedText } from '@/features/admin/adminSignUpsText'
-import { failureOf } from '@/features/session/useSessionStore'
+import { groupLabel, infoLabel, infoText, loadFailedText, options, formatSavedNotice } from '@/features/admin/adminSignUpsText'
+import { toFailure } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppRadioGroup from '@/ui/AppRadioGroup.vue'
@@ -32,10 +32,10 @@ async function choose(next: string | undefined) {
   failure.value = null
   try {
     await saveSignUps(chosen)
-    toast.say(savedText(chosen))
+    toast.say(formatSavedNotice(chosen))
   } catch (error) {
     mode.value = before
-    failure.value = failureOf(error).message
+    failure.value = toFailure(error).message
   }
 }
 </script>

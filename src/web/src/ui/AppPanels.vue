@@ -24,9 +24,9 @@ const selected = ref(props.panels[0]?.value)
 const uid = Math.random().toString(36).slice(2, 8)
 
 const columnPanels = computed(() => props.panels.filter((panel) => !panel.under && !panel.tab))
-const underOf = (value: string) => props.panels.filter((panel) => panel.under === value)
-const tabsOf = (value: string) => props.panels.filter((panel) => panel.tab === value)
-const columnTabs = (panel: Panel) => [panel, ...tabsOf(panel.value)].map(({ value, label }) => ({ value, label }))
+const listPanelsUnder = (value: string) => props.panels.filter((panel) => panel.under === value)
+const listTabsOf = (value: string) => props.panels.filter((panel) => panel.tab === value)
+const buildColumnTabs = (panel: Panel) => [panel, ...listTabsOf(panel.value)].map(({ value, label }) => ({ value, label }))
 const columnSelected = ref<Record<string, string>>({})
 const template = computed(() => props.columns ?? `repeat(${columnPanels.value.length}, minmax(0, 1fr))`)
 </script>
@@ -39,22 +39,22 @@ const template = computed(() => props.columns ?? `repeat(${columnPanels.value.le
           v-for="panel in columnPanels"
           :key="panel.value"
           :data-panel="panel.value"
-          :aria-labelledby="tabsOf(panel.value).length > 0 ? undefined : `${uid}-${panel.value}`"
-          :aria-label="tabsOf(panel.value).length > 0 ? panel.label : undefined"
+          :aria-labelledby="listTabsOf(panel.value).length > 0 ? undefined : `${uid}-${panel.value}`"
+          :aria-label="listTabsOf(panel.value).length > 0 ? panel.label : undefined"
           class="min-w-0"
           :class="panel.sticky ? 'sticky top-4 -mx-2 max-h-[calc(100dvh-2rem)] overflow-y-auto px-2' : ''"
         >
-          <template v-if="tabsOf(panel.value).length > 0">
+          <template v-if="listTabsOf(panel.value).length > 0">
             <AppTabs
               :model-value="columnSelected[panel.value] ?? panel.value"
-              :items="columnTabs(panel)"
+              :items="buildColumnTabs(panel)"
               @update:model-value="columnSelected[panel.value] = $event as string"
             >
               <template #default="{ item }">
                 <div class="pt-4">
                   <template v-if="item.value === panel.value">
                     <slot :name="panel.value" />
-                    <section v-for="inner in underOf(panel.value)" :key="inner.value" :aria-labelledby="`${uid}-${inner.value}`" class="mt-8">
+                    <section v-for="inner in listPanelsUnder(panel.value)" :key="inner.value" :aria-labelledby="`${uid}-${inner.value}`" class="mt-8">
                       <h2 :id="`${uid}-${inner.value}`" class="mb-3 text-lg font-semibold">{{ inner.columnLabel ?? inner.label }}</h2>
                       <slot :name="inner.value" />
                     </section>
@@ -67,7 +67,7 @@ const template = computed(() => props.columns ?? `repeat(${columnPanels.value.le
           <template v-else>
             <h2 :id="`${uid}-${panel.value}`" class="mb-3 text-lg font-semibold">{{ panel.columnLabel ?? panel.label }}</h2>
             <slot :name="panel.value" />
-            <section v-for="inner in underOf(panel.value)" :key="inner.value" :aria-labelledby="`${uid}-${inner.value}`" class="mt-8">
+            <section v-for="inner in listPanelsUnder(panel.value)" :key="inner.value" :aria-labelledby="`${uid}-${inner.value}`" class="mt-8">
               <h2 :id="`${uid}-${inner.value}`" class="mb-3 text-lg font-semibold">{{ inner.columnLabel ?? inner.label }}</h2>
               <slot :name="inner.value" />
             </section>

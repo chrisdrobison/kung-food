@@ -19,7 +19,7 @@ public static class RecipeTags
         [.. (typed ?? []).Select(Clean).OfType<string>()];
 
     /// <summary>The first problem with a cleaned list of labels, or null.</summary>
-    public static TagFault? FirstFault(IReadOnlyList<string> labels)
+    public static TagFault? FindFirstFault(IReadOnlyList<string> labels)
     {
         if (labels.Count > Max)
             return new(null, TagProblem.TooMany);
@@ -40,8 +40,8 @@ public static class RecipeTags
     }
 
     /// <summary>What is wrong with a new name for a tag (blank, too long, a comma, a control character), or null. Repeating another tag is a merge, not a fault.</summary>
-    public static TagProblem? NameFault(string? typed) =>
-        Clean(typed) is { } label ? FirstFault([label])?.Problem : TagProblem.Blank;
+    public static TagProblem? FindNameFault(string? typed) =>
+        Clean(typed) is { } label ? FindFirstFault([label])?.Problem : TagProblem.Blank;
 
     /// <summary>
     /// The tags after the one whose key is <paramref name="fromKey"/> becomes <paramref name="to"/>, in the same place. A recipe that already has
@@ -78,7 +78,7 @@ public static class RecipeTags
     }
 
     /// <summary>The keys of the labels, in order.</summary>
-    public static IReadOnlyList<string> Keys(IEnumerable<string> labels) =>
+    public static IReadOnlyList<string> ToKeys(IEnumerable<string> labels) =>
         [.. labels.Select(TagKey.BuildTagKey)];
 
     /// <summary>
@@ -92,7 +92,7 @@ public static class RecipeTags
         IEnumerable<string> cuisines
     )
     {
-        var titleWords = ContentSimilarity.TitleWords(title);
+        var titleWords = ContentSimilarity.ExtractTitleWords(title);
         var seen = new HashSet<string>();
         var suggested = new List<string>();
         foreach (
@@ -120,5 +120,5 @@ public static class RecipeTags
 
     /// <summary>Whether a label of several words only repeats words of the title.</summary>
     private static bool RepeatsTitle(string label, IReadOnlySet<string> titleWords) =>
-        titleWords.Count > 1 && titleWords.SetEquals(ContentSimilarity.TitleWords(label));
+        titleWords.Count > 1 && titleWords.SetEquals(ContentSimilarity.ExtractTitleWords(label));
 }

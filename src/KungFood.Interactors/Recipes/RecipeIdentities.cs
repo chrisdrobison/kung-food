@@ -22,9 +22,9 @@ internal sealed class RecipeIdentities
         _steps = [.. existing?.StepGroups.SelectMany(g => g.Steps).Select(s => s.Id) ?? []];
     }
 
-    public static RecipeIdentities ForNew() => new(null);
+    public static RecipeIdentities CreateForNewRecipe() => new(null);
 
-    public static RecipeIdentities Of(Recipe existing) => new(existing);
+    public static RecipeIdentities CreateForExisting(Recipe existing) => new(existing);
 
     public Result<Guid> ClaimIngredientGroupId(Guid? id, string at) =>
         Claim(_ingredientGroups, id, at);
@@ -36,7 +36,7 @@ internal sealed class RecipeIdentities
             ? null
             : new RecipeInvalid($"{at}.ref", "is used more than once");
 
-    public Guid? LineNamed(string reference) =>
+    public Guid? FindLineIdByRef(string reference) =>
         _lineRefs.TryGetValue(reference, out var id) ? id : null;
 
     public Result<Guid> ClaimStepGroupId(Guid? id, string at) => Claim(_stepGroups, id, at);

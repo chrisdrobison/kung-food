@@ -87,8 +87,8 @@ public interface ICookbookRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Makes an empty section at the end of the cookbook. <see cref="CookbookSectionChange.NameTaken"/> and <see cref="CookbookSectionChange.Full"/> leave everything as it was.</summary>
-    Task<CookbookSectionChange> AddSectionAsync(
+    /// <summary>Makes an empty section at the end of the cookbook. <see cref="CookbookSectionChangeResult.NameTaken"/> and <see cref="CookbookSectionChangeResult.Full"/> leave everything as it was.</summary>
+    Task<CookbookSectionChangeResult> AddSectionAsync(
         Guid householdId,
         Guid cookbookId,
         CookbookSection section,
@@ -98,10 +98,10 @@ public interface ICookbookRepository
     );
 
     /// <summary>
-    /// Puts recipes in no section into existing and new sections, all or none. <see cref="CookbookSectionChange.Mismatch"/> when a recipe
+    /// Puts recipes in no section into existing and new sections, all or none. <see cref="CookbookSectionChangeResult.Mismatch"/> when a recipe
     /// or section is gone, or a recipe is in a section now.
     /// </summary>
-    Task<CookbookSectionChange> AddSuggestedSectionsAsync(
+    Task<CookbookSectionChangeResult> AddSuggestedSectionsAsync(
         Guid householdId,
         Guid cookbookId,
         IReadOnlyList<CookbookSectionOrder> into,
@@ -112,7 +112,7 @@ public interface ICookbookRepository
     );
 
     /// <summary>Gives the section a new name, leaving its recipes and place alone.</summary>
-    Task<CookbookSectionChange> RenameSectionAsync(
+    Task<CookbookSectionChangeResult> RenameSectionAsync(
         Guid householdId,
         Guid cookbookId,
         Guid sectionId,

@@ -28,7 +28,7 @@ public class ImportingAYouTubeVideo
         );
     }
 
-    private static PageGapsAnswer CreateNoodlesAnswer() =>
+    private static ModelRecipeAnswer CreateNoodlesAnswer() =>
         new(
             null,
             [new(null, ["200 g dried noodles", "2 tbsp lime juice"])],
@@ -124,7 +124,7 @@ public class ImportingAYouTubeVideo
         var import = await ImportAsync(sam, $"https://www.youtube.com/shorts/{video.Id}");
         App.Models.Answer(
             ModelAsk.Mentioning(video.Id),
-            new PageGapsAnswer(
+            new ModelRecipeAnswer(
                 null,
                 [new(null, ["2 tbsp lime juice"])],
                 [new(null, ["toss them with the lime juice"])]

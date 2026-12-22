@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import type { RecipeCopiedFrom } from './recipeView'
+import type { RecipeCopiedFrom } from './recipeModel'
 
 defineProps<{ copiedFrom?: RecipeCopiedFrom }>()
 </script>

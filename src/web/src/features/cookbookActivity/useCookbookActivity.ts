@@ -14,7 +14,7 @@ export const useCookbookActivity = defineStore('cookbookActivity', () => {
   let stops: Array<() => void> = []
 
   const has = (cookbookId: string) => cookbookId in counts.value
-  const countOf = (cookbookId: string) => counts.value[cookbookId] ?? 0
+  const getCount = (cookbookId: string) => counts.value[cookbookId] ?? 0
 
   function drop() {
     latest++
@@ -34,7 +34,7 @@ export const useCookbookActivity = defineStore('cookbookActivity', () => {
   }
 
   /** Sets the cookbook's count to 0 once its activity has been seen. */
-  function seen(cookbookId: string) {
+  function markSeen(cookbookId: string) {
     if (!has(cookbookId)) return void refresh()
     // An answer still on its way was counted before the mark.
     latest++
@@ -42,17 +42,17 @@ export const useCookbookActivity = defineStore('cookbookActivity', () => {
   }
 
   /** Starts or stops reading: on while the shell's chrome is shown to a signed-in account. */
-  function want(on: boolean) {
+  function setReading(on: boolean) {
     if (on === wanted) return
     wanted = on
     if (on) {
-      const again = () => void refresh()
-      const visible = () => {
-        if (document.visibilityState === 'visible') again()
+      const refreshAgain = () => void refresh()
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') refreshAgain()
       }
-      window.addEventListener('online', again)
-      document.addEventListener('visibilitychange', visible)
-      stops = [() => window.removeEventListener('online', again), () => document.removeEventListener('visibilitychange', visible)]
+      window.addEventListener('online', refreshAgain)
+      document.addEventListener('visibilitychange', handleVisibilityChange)
+      stops = [() => window.removeEventListener('online', refreshAgain), () => document.removeEventListener('visibilitychange', handleVisibilityChange)]
       void refresh()
     } else {
       stops.forEach((stop) => stop())
@@ -73,5 +73,5 @@ export const useCookbookActivity = defineStore('cookbookActivity', () => {
     void refresh()
   })
 
-  return { counts, total, has, countOf, refresh, seen, want }
+  return { counts, total, has, getCount, refresh, markSeen, setReading }
 })

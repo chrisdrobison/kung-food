@@ -90,7 +90,7 @@ public class DeletingAnAccount
         await Assert.That(result.IsSuccess).IsTrue();
         await Assert.That(await SuspendedAtAsync(household)).IsEqualTo(Noon);
         await Assert.That(await DeletingAsync(household)).IsTrue();
-        var job = (DeleteHouseholdData)jobs.Single();
+        var job = (PurgeHousehold)jobs.Single();
         await Assert.That(job.HouseholdId).IsEqualTo(household);
         await Assert.That(job.AdminEmail).IsEqualTo(email);
         await App.Send(job);
@@ -309,7 +309,7 @@ public class DeletingAnAccount
         var ben = await SignedUp.RegisterAsync(App, "Ben");
         var bensCaller = await ben.JoinAsync(App, sam);
         var token = (
-            await App.Send<Result<IssuedAccessToken>>(new MakeAccessToken(bensCaller, "Laptop"))
+            await App.Send<Result<IssuedAccessToken>>(new CreateAccessToken(bensCaller, "Laptop"))
         )
             .Value
             .Secret;

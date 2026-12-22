@@ -37,5 +37,5 @@ public static class PortionMeasures
         Sizes.Contains(measure) || Pieces.Contains(measure);
 
     /// <summary>The volume unit of a volume measure, or null for a size or a piece.</summary>
-    public static Unit? UnitOf(string measure) => IsVolume(measure) ? Unit.Find(measure) : null;
+    public static Unit? FindUnit(string measure) => IsVolume(measure) ? Unit.Find(measure) : null;
 }

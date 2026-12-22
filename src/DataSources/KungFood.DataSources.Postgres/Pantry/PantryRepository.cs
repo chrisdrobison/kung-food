@@ -32,7 +32,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
             cancellationToken
         );
 
-    public Task<string?> FoodOfBarcodeAsync(
+    public Task<string?> FindFoodByBarcodeAsync(
         Guid householdId,
         Barcode barcode,
         CancellationToken cancellationToken = default
@@ -82,7 +82,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
                 await db
                     .PantryLocations.Where(l => l.HouseholdId == householdId)
                     .ExecuteDeleteAsync(cancellationToken);
-                Forget();
+                DetachTrackedRows();
                 for (var at = 0; at < changed.Locations.Count; at++)
                 {
                     var location = changed.Locations[at];
@@ -96,7 +96,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
                         }
                     );
                     db.PantryStocks.AddRange(
-                        location.Stock.Select(stock => RowOf(householdId, location.Id, stock))
+                        location.Stock.Select(stock => ToRow(householdId, location.Id, stock))
                     );
                 }
                 await db.SaveChangesAsync(cancellationToken);
@@ -106,7 +106,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
                         p => p.SetProperty(x => x.Version, x => x.Version + 1),
                         cancellationToken
                     );
-                Forget();
+                DetachTrackedRows();
                 return changed with { Version = changed.Version + 1 };
             },
             cancellationToken
@@ -148,7 +148,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
     }
 
     /// <summary>Detaches tracked pantry rows that bulk deletes left stale.</summary>
-    private void Forget()
+    private void DetachTrackedRows()
     {
         foreach (
             var held in db
@@ -159,7 +159,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
             held.State = EntityState.Detached;
     }
 
-    private static PantryStock RowOf(
+    private static PantryStock ToRow(
         Guid householdId,
         Guid locationId,
         Domain.Pantry.PantryStock stock

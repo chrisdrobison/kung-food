@@ -7,10 +7,10 @@ namespace KungFood.Domain.Pantry;
 public static class WeekPantry
 {
     /// <summary>
-    /// The lines of the week's recipes, in share order, that the pantry covers: those <see cref="PantryRules.LineFitOf"/> says are on
+    /// The lines of the week's recipes, in share order, that the pantry covers: those <see cref="PantryRules.JudgeLineFit"/> says are on
     /// hand or a staple. Substitutes are not consulted and amounts are not compared. A pantry with nothing on hand leaves out nothing.
     /// </summary>
-    public static WeekLeftOut LeftOut(
+    public static WeekLeftOut FindLeftOutLines(
         IEnumerable<RecipeLineText> lines,
         FoodCatalogue catalogue,
         HouseholdPantry pantry
@@ -31,7 +31,7 @@ public static class WeekPantry
         foreach (var line in lines)
         {
             var food = catalogue.Match(line.Text, line.Food);
-            var fit = PantryRules.LineFitOf(food, onHand, outOfStock);
+            var fit = PantryRules.JudgeLineFit(food, onHand, outOfStock);
             if (fit is not (LineFit.OnHand or LineFit.Staple))
                 continue;
             if (!ids.TryGetValue(line.RecipeId, out var recipe))

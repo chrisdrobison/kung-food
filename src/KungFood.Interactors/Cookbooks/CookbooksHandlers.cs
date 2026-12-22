@@ -48,8 +48,8 @@ public static class CookbooksHandlers
         );
     }
 
-    public static async Task<Result<PrintedCookbook>> Handle(
-        PrintCookbook query,
+    public static async Task<Result<PrintableCookbook>> Handle(
+        GetPrintableCookbook query,
         ICookbookRepository cookbooks,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
@@ -61,7 +61,7 @@ public static class CookbooksHandlers
             await cookbooks.FindAsync(householdId, query.CookbookId, cancellationToken)
             is not { } cookbook
         )
-            return Result.Fail<PrintedCookbook>(new NoSuchCookbook());
+            return Result.Fail<PrintableCookbook>(new NoSuchCookbook());
 
         var byId = (
             await recipes.ListByIdsAsync(householdId, cookbook.RecipeIds, cancellationToken)
@@ -70,7 +70,7 @@ public static class CookbooksHandlers
             .Where(p => p.State == RecipePhotoState.Ready)
             .ToDictionary(p => p.RecipeId);
         return Result.Ok(
-            new PrintedCookbook(
+            new PrintableCookbook(
                 cookbook,
                 [
                     .. cookbook
@@ -89,7 +89,7 @@ public static class CookbooksHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (Refusal(command.Name, command.Description) is { } refusal)
+        if (FindCookbookRefusal(command.Name, command.Description) is { } refusal)
             return Result.Fail<Cookbook>(refusal);
 
         var now = clock.GetUtcNow();
@@ -122,7 +122,7 @@ public static class CookbooksHandlers
             is not { } current
         )
             return Result.Fail<Cookbook>(new NoSuchCookbook());
-        if (Refusal(command.Name, command.Description) is { } refusal)
+        if (FindCookbookRefusal(command.Name, command.Description) is { } refusal)
             return Result.Fail<Cookbook>(refusal);
 
         var updated = current with
@@ -256,7 +256,7 @@ public static class CookbooksHandlers
             return Result.Fail<CookbookSection>(new NoSuchCookbook());
 
         var name = CookbookRules.CleanName(command.Name);
-        if (CookbookRules.NameProblem(name) is { } problem)
+        if (CookbookRules.FindNameProblem(name) is { } problem)
             return Result.Fail<CookbookSection>(new CookbookSectionNameInvalid(problem));
         var section = new CookbookSection(Guid.CreateVersion7(), name, []);
         if (cookbook.Sections.Count >= CookbookRules.MaxSections)
@@ -275,11 +275,11 @@ public static class CookbooksHandlers
             cancellationToken
         ) switch
         {
-            CookbookSectionChange.Changed => Result.Ok(section),
-            CookbookSectionChange.Full => Result.Fail<CookbookSection>(
+            CookbookSectionChangeResult.Changed => Result.Ok(section),
+            CookbookSectionChangeResult.Full => Result.Fail<CookbookSection>(
                 new CookbookSectionsFull(CookbookRules.MaxSections)
             ),
-            CookbookSectionChange.NameTaken => Result.Fail<CookbookSection>(
+            CookbookSectionChangeResult.NameTaken => Result.Fail<CookbookSection>(
                 new CookbookSectionNameTaken()
             ),
             _ => Result.Fail<CookbookSection>(new NoSuchCookbook()),
@@ -305,7 +305,7 @@ public static class CookbooksHandlers
         return Result.Ok(
             CookbookDuplicates.Find(
                 cookbook.RecipeIds,
-                await recipes.ListFingerprintsOfAsync(
+                await recipes.ListFingerprintsByRecipeIdsAsync(
                     householdId,
                     cookbook.RecipeIds,
                     cancellationToken
@@ -345,7 +345,7 @@ public static class CookbooksHandlers
             query.Caller,
             ModelCapability.SuggestCookbookSections,
             SectionSuggestionPrompt.Instructions,
-            SectionSuggestionPrompt.Input(cookbook, listed),
+            SectionSuggestionPrompt.BuildInput(cookbook, listed),
             cancellationToken
         );
         return asked.IsFailed
@@ -386,7 +386,7 @@ public static class CookbooksHandlers
             query.Caller,
             ModelCapability.SuggestCookbookTags,
             TagSuggestionPrompt.Instructions,
-            TagSuggestionPrompt.Input(cookbook, listed, household),
+            TagSuggestionPrompt.BuildInput(cookbook, listed, household),
             cancellationToken
         );
         return asked.IsFailed
@@ -408,7 +408,7 @@ public static class CookbooksHandlers
         )
             return Result.Fail<IReadOnlyList<CookbookSection>>(new NoSuchCookbook());
         if (!CookbookRules.IsSuggestionFor(command.Sections, cookbook))
-            return Result.Fail<IReadOnlyList<CookbookSection>>(new CookbookSectionsMismatch());
+            return Result.Fail<IReadOnlyList<CookbookSection>>(new SuggestedSectionsMismatch());
 
         var into = command
             .Sections.Where(s => s.SectionId is not null)
@@ -423,7 +423,7 @@ public static class CookbooksHandlers
             ))
             .ToList();
         if (
-            made.Select(s => CookbookRules.NameProblem(s.Name))
+            made.Select(s => CookbookRules.FindNameProblem(s.Name))
                 .FirstOrDefault(p => p is not null) is
             { } problem
         )
@@ -447,14 +447,14 @@ public static class CookbooksHandlers
             clock.GetUtcNow(),
             cancellationToken
         );
-        if (changed != CookbookSectionChange.Changed)
+        if (changed != CookbookSectionChangeResult.Changed)
             return Result.Fail<IReadOnlyList<CookbookSection>>(
                 changed switch
                 {
-                    CookbookSectionChange.Full => (Error)
+                    CookbookSectionChangeResult.Full => (Error)
                         new CookbookSectionsFull(CookbookRules.MaxSections),
-                    CookbookSectionChange.NameTaken => new CookbookSectionNameTaken(),
-                    CookbookSectionChange.Mismatch => new CookbookSectionsMismatch(),
+                    CookbookSectionChangeResult.NameTaken => new CookbookSectionNameTaken(),
+                    CookbookSectionChangeResult.Mismatch => new SuggestedSectionsMismatch(),
                     _ => new NoSuchCookbook(),
                 }
             );
@@ -482,7 +482,7 @@ public static class CookbooksHandlers
             return Result.Fail<CookbookSection>(new NoSuchCookbookSection());
 
         var name = CookbookRules.CleanName(command.Name);
-        if (CookbookRules.NameProblem(name) is { } problem)
+        if (CookbookRules.FindNameProblem(name) is { } problem)
             return Result.Fail<CookbookSection>(new CookbookSectionNameInvalid(problem));
         var renamed = current with { Name = name };
         if (cookbook.Sections.Any(s => s.Id != current.Id && s.NameKey == renamed.NameKey))
@@ -497,8 +497,8 @@ public static class CookbooksHandlers
             cancellationToken
         ) switch
         {
-            CookbookSectionChange.Changed => Result.Ok(renamed),
-            CookbookSectionChange.NameTaken => Result.Fail<CookbookSection>(
+            CookbookSectionChangeResult.Changed => Result.Ok(renamed),
+            CookbookSectionChangeResult.NameTaken => Result.Fail<CookbookSection>(
                 new CookbookSectionNameTaken()
             ),
             _ => Result.Fail<CookbookSection>(new NoSuchCookbookSection()),
@@ -547,9 +547,9 @@ public static class CookbooksHandlers
             : Result.Fail<IReadOnlyList<CookbookRef>>(new NoSuchRecipe());
     }
 
-    private static Error? Refusal(string? name, string? description)
+    private static Error? FindCookbookRefusal(string? name, string? description)
     {
-        if (CookbookRules.NameProblem(CookbookRules.CleanName(name)) is { } problem)
+        if (CookbookRules.FindNameProblem(CookbookRules.CleanName(name)) is { } problem)
             return new CookbookNameInvalid(problem);
         return
             CookbookRules.CleanDescription(description)

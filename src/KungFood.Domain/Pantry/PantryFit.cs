@@ -13,7 +13,7 @@ public sealed record PantryFit(int Counted, IReadOnlyList<string> ToBuy, int Unr
 
     public int Buying => ToBuy.Count + Unrecognised;
 
-    public static PantryFit Of(
+    public static PantryFit Assess(
         IReadOnlyList<LineFood> lines,
         int unrecognised,
         IReadOnlySet<string> onHand,
@@ -21,7 +21,7 @@ public sealed record PantryFit(int Counted, IReadOnlyList<string> ToBuy, int Unr
     )
     {
         var counted = lines
-            .Select(l => (l.Food, Fit: PantryRules.LineFitOf(l.Food, onHand, outOfStock)))
+            .Select(l => (l.Food, Fit: PantryRules.JudgeLineFit(l.Food, onHand, outOfStock)))
             .Where(l =>
                 l.Fit == LineFit.ToBuy
                 || (l.Fit == LineFit.OnHand && !PantryRules.NeverToBuy.Contains(l.Food.Category))

@@ -16,30 +16,30 @@ internal static class MetricDisplay
 
     private static readonly Rational LastStep = 25;
 
-    public static DisplayAmount Volume(Rational milliliters, Rational tolerance) =>
+    public static DisplayAmount RoundVolume(Rational milliliters, Rational tolerance) =>
         milliliters.Sign > 0 && milliliters < Unit.Tablespoon.ToBase
-            ? UsVolumeDisplay.Teaspoons(milliliters / Unit.Teaspoon.ToBase, tolerance)
+            ? UsVolumeDisplay.RoundTeaspoons(milliliters / Unit.Teaspoon.ToBase, tolerance)
             : Round(milliliters, VolumeBands, Unit.Milliliter, Unit.Liter);
 
-    public static DisplayAmount Mass(Rational grams) =>
+    public static DisplayAmount RoundMass(Rational grams) =>
         Round(grams, MassBands, Unit.Gram, Unit.Kilogram);
 
     private static DisplayAmount Round(Rational amount, Band[] bands, Unit small, Unit large)
     {
         if (amount.Sign == 0)
         {
-            return Measure(Rational.Zero, small, isExact: true);
+            return BuildDisplayAmount(Rational.Zero, small, isExact: true);
         }
         var step = bands.FirstOrDefault(b => amount <= b.UpTo)?.Step ?? LastStep;
-        var rounded = RationalRounding.Nearest(amount, step);
+        var rounded = RationalRounding.RoundToNearest(amount, step);
         if (rounded.Sign == 0)
         {
             return new DisplayAmount(DisplayForm.Pinch, [], IsExact: false);
         }
         var unit = rounded >= Thousand ? large : small;
-        return Measure(rounded / unit.ToBase, unit, rounded == amount);
+        return BuildDisplayAmount(rounded / unit.ToBase, unit, rounded == amount);
     }
 
-    private static DisplayAmount Measure(Rational amount, Unit unit, bool isExact) =>
+    private static DisplayAmount BuildDisplayAmount(Rational amount, Unit unit, bool isExact) =>
         new(DisplayForm.Measure, [new DisplayTerm(amount, unit)], isExact);
 }

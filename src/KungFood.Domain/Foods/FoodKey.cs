@@ -15,11 +15,11 @@ public static partial class FoodKey
     [GeneratedRegex(@"[^\p{L}\p{N}]+")]
     private static partial Regex Separators();
 
-    public static string BuildFoodKey(string text) => string.Join(' ', Words(text));
+    public static string BuildFoodKey(string text) => string.Join(' ', SplitWords(text));
 
     public static string WithoutParentheses(string text) => Parenthetical().Replace(text, " ");
 
-    public static IReadOnlyList<string> Words(string text) =>
+    public static IReadOnlyList<string> SplitWords(string text) =>
         [
             .. Separators()
                 .Replace(
@@ -30,10 +30,10 @@ public static partial class FoodKey
                     " "
                 )
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Select(Singular),
+                .Select(ToSingular),
         ];
 
-    public static string Singular(string word)
+    public static string ToSingular(string word)
     {
         if (word.Length <= 3)
             return word;

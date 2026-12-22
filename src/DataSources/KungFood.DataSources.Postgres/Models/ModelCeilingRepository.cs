@@ -36,7 +36,7 @@ internal sealed class ModelCeilingRepository(KungFoodDbContext db) : IModelCeili
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 await db.Database.ExecuteSqlAsync(

@@ -41,7 +41,7 @@ public sealed class OAuthAuthorizationController(
     public async Task<IActionResult> Authorize()
     {
         var request = HttpContext.GetOpenIddictServerRequest()!;
-        var binding = OAuthConsentTickets.BindingOf(
+        var binding = OAuthConsentTickets.ComputeBinding(
             request.ClientId,
             request.RedirectUri,
             request.CodeChallenge,
@@ -72,7 +72,7 @@ public sealed class OAuthAuthorizationController(
                 OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
             );
 
-        var subject = User.AccountId().ToString();
+        var subject = User.GetAccountId().ToString();
         var granted = answer.Scopes.ToImmutableArray();
         var identity = new ClaimsIdentity("KungFood", Claims.Name, Claims.Role);
         identity.SetClaim(Claims.Subject, subject);
@@ -80,7 +80,7 @@ public sealed class OAuthAuthorizationController(
         identity.SetClaim(OAuthClaims.Permissions, answer.Permissions.ToString());
         identity.SetScopes(granted);
         identity.SetResources(settings.Resource);
-        identity.SetDestinations(DestinationsOf);
+        identity.SetDestinations(GetClaimDestinations);
 
         var client = (await applications.FindByClientIdAsync(request.ClientId!))!;
         var descriptor = new OpenIddictAuthorizationDescriptor
@@ -105,7 +105,7 @@ public sealed class OAuthAuthorizationController(
         identity.SetAuthorizationId(authorizationId);
         await bus.InvokeAsync(
             new EndEarlierOAuthConnections(
-                User.AccountId(),
+                User.GetAccountId(),
                 request.ClientId!,
                 answer.HouseholdId,
                 Guid.Parse(authorizationId!)
@@ -119,7 +119,7 @@ public sealed class OAuthAuthorizationController(
         );
     }
 
-    internal static IEnumerable<string> DestinationsOf(Claim claim) =>
+    internal static IEnumerable<string> GetClaimDestinations(Claim claim) =>
         claim.Type is Claims.Subject or OAuthClaims.Household or OAuthClaims.Permissions
             ? [Destinations.AccessToken]
             : [];

@@ -24,7 +24,7 @@ function isWrittenInCapitals(text: string) {
   return letters >= 2 && text === text.toUpperCase() && text !== text.toLowerCase()
 }
 
-function headingName(text: string): string | null {
+function parseHeadingName(text: string): string | null {
   const markdown = markdownHeading.exec(text)
   if (markdown) return markdown[1]!.replace(trailingColon, '').trim() || null
   if (startsWithQuantity(text)) return null
@@ -38,7 +38,7 @@ export function readPastedBlock(clipboard: string): PastedBlock {
     const text = raw.trim().replace(marker, '').trim()
     if (text === '') continue
     block.rows++
-    const name = headingName(text)
+    const name = parseHeadingName(text)
     if (name !== null) block.groups.push({ name, lines: [] })
     else (block.groups[block.groups.length - 1]?.lines ?? block.lines).push(text)
   }

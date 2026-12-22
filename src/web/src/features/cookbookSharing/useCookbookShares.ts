@@ -1,8 +1,8 @@
 import { nextTick, ref } from 'vue'
-import { failureMessage } from '@/features/cookbook/cookbookSource'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { getFailureMessage } from '@/features/cookbook/cookbookSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import { type CookbookShare, type ShareRole, changeShareRole, endShare, loadShares, makeLink } from './cookbookSharingSource'
-import { roleChanged, shareLink } from './sharingWords'
+import { formatRoleChangedNotice, buildShareLink } from './sharingText'
 
 /** Who a cookbook is shared with, the link just made (kept only until the dialog closes), and the changes to both. */
 export function useCookbookShares(cookbookId: string) {
@@ -24,7 +24,7 @@ export function useCookbookShares(cookbookId: string) {
     try {
       shares.value = await loadShares(cookbookId)
     } catch (error) {
-      loadFailure.value = failureMessage(failureOf(error))
+      loadFailure.value = getFailureMessage(toFailure(error))
     }
   }
 
@@ -35,7 +35,7 @@ export function useCookbookShares(cookbookId: string) {
     try {
       await action()
     } catch (error) {
-      problem.value = failureMessage(failureOf(error))
+      problem.value = getFailureMessage(toFailure(error))
     } finally {
       working.value = false
     }
@@ -44,7 +44,7 @@ export function useCookbookShares(cookbookId: string) {
   const make = (role: ShareRole) =>
     run(async () => {
       const made = await makeLink(cookbookId, role)
-      link.value = shareLink(made.token, window.location.origin)
+      link.value = buildShareLink(made.token, window.location.origin)
       await announce('The link is made. It is shown below.')
       await load()
     })
@@ -59,7 +59,7 @@ export function useCookbookShares(cookbookId: string) {
   const changeRole = (share: CookbookShare, role: ShareRole) =>
     run(async () => {
       await changeShareRole(cookbookId, share.id, role)
-      await announce(roleChanged(share.householdName ?? '', role))
+      await announce(formatRoleChangedNotice(share.householdName ?? '', role))
       await load()
     })
 

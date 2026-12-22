@@ -56,10 +56,10 @@ public static partial class YieldReader
             && label.Groups["label"].Value.StartsWith("yield", StringComparison.OrdinalIgnoreCase)
                 ? rest
                 : whole;
-        return Amount(rest, label) ?? Words(named);
+        return ReadAmount(rest, label) ?? CreateWordsOnlyYield(named);
     }
 
-    private static RecipeYield? Amount(string rest, Match label)
+    private static RecipeYield? ReadAmount(string rest, Match label)
     {
         var read = Amounts().Match(rest);
         if (!read.Success)
@@ -104,7 +104,7 @@ public static partial class YieldReader
         return new RecipeYield(low, high, unit);
     }
 
-    private static RecipeYield? Words(string words) =>
+    private static RecipeYield? CreateWordsOnlyYield(string words) =>
         words.Length is > 0 and <= RecipeRules.YieldUnitMaxLength
             ? new RecipeYield(null, null, words)
             : null;

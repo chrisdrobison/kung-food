@@ -69,14 +69,14 @@ internal static class DocxText
             switch (child)
             {
                 case Paragraph paragraph:
-                    lines.AddRange(TextOf(paragraph).Split('\n'));
+                    lines.AddRange(ReadParagraphText(paragraph).Split('\n'));
                     break;
                 case Table table:
                     foreach (var row in table.Elements<TableRow>())
                         lines.Add(
                             string.Join(
                                 '\t',
-                                row.Elements<TableCell>().Select(cell => CellText(cell))
+                                row.Elements<TableCell>().Select(cell => ReadCellText(cell))
                             )
                         );
                     break;
@@ -87,15 +87,15 @@ internal static class DocxText
         }
     }
 
-    private static string CellText(TableCell cell) =>
+    private static string ReadCellText(TableCell cell) =>
         string.Join(
             ' ',
             cell.Descendants<Paragraph>()
-                .Select(paragraph => TextOf(paragraph).Replace('\n', ' ').Trim())
+                .Select(paragraph => ReadParagraphText(paragraph).Replace('\n', ' ').Trim())
                 .Where(text => text.Length > 0)
         );
 
-    private static string TextOf(Paragraph paragraph)
+    private static string ReadParagraphText(Paragraph paragraph)
     {
         var text = new StringBuilder();
         foreach (var part in paragraph.Descendants())

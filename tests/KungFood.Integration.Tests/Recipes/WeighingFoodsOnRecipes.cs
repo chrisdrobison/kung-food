@@ -12,7 +12,7 @@ public class WeighingFoodsOnRecipes
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private IngredientLineDraft Line(
+    private IngredientLineInput Line(
         string text,
         long? amount,
         string? unit,
@@ -30,14 +30,14 @@ public class WeighingFoodsOnRecipes
             amountTo is null ? null : 1
         );
 
-    private async Task<Recipe> Wrote(Caller who, params IngredientLineDraft[] lines) =>
+    private async Task<Recipe> Wrote(Caller who, params IngredientLineInput[] lines) =>
         (
             await App.Send<Result<Recipe>>(
                 new CreateRecipe(
                     who,
                     "Weighed",
-                    [new IngredientGroupDraft(null, [.. lines])],
-                    [new StepGroupDraft(null, [new StepDraft("Mix.")])]
+                    [new IngredientGroupInput(null, [.. lines])],
+                    [new StepGroupInput(null, [new StepInput("Mix.")])]
                 )
             )
         ).Value;

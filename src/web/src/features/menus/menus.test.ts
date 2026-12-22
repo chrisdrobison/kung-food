@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { MenuDetail, MenuSummaryDetail, MenuTimelineEntryDetail } from '@/api'
-import { dishCountWords, menuWhen, menuWhenInWords, splitMenus, timelineDays, untimedDishes } from './menus'
+import type { MenuDetail, MenuListItem, MenuTimelineEntryDetail } from '@/api'
+import { formatDishCount, formatMenuTime, formatMenuTimeInWords, splitMenus, groupTimelineByDay, listUntimedDishes } from './menus'
 
-const summary = (name: string, date: string, serveTime = '17:00'): MenuSummaryDetail => ({ id: name, name, date, serveTime, dishCount: 0 })
+const summary = (name: string, date: string, serveTime = '17:00'): MenuListItem => ({ id: name, name, date, serveTime, dishCount: 0 })
 const entry = (at: string, kind: MenuTimelineEntryDetail['kind'], title?: string, dishId?: string): MenuTimelineEntryDetail => ({ at, kind, title, dishId })
 
 describe('splitMenus', () => {
@@ -30,19 +30,19 @@ describe('splitMenus', () => {
 
 describe('the words of a menu', () => {
   it('says the day short in a list and long on the page', () => {
-    expect(menuWhen('2026-12-25', '17:00', '2026-12-20')).toBe('Fri 25 Dec, 17:00')
-    expect(menuWhen('2025-11-27', '17:00', '2026-12-20')).toBe('Thu 27 Nov 2025, 17:00')
-    expect(menuWhenInWords('2026-12-25', '17:00')).toBe('Friday 25 December at 17:00')
+    expect(formatMenuTime('2026-12-25', '17:00', '2026-12-20')).toBe('Fri 25 Dec, 17:00')
+    expect(formatMenuTime('2025-11-27', '17:00', '2026-12-20')).toBe('Thu 27 Nov 2025, 17:00')
+    expect(formatMenuTimeInWords('2026-12-25', '17:00')).toBe('Friday 25 December at 17:00')
   })
 
   it('counts dishes', () => {
-    expect([0, 1, 6].map(dishCountWords)).toEqual(['0 dishes', '1 dish', '6 dishes'])
+    expect([0, 1, 6].map(formatDishCount)).toEqual(['0 dishes', '1 dish', '6 dishes'])
   })
 })
 
-describe('timelineDays', () => {
+describe('groupTimelineByDay', () => {
   it('lists rows with their time, label and dish under no heading when all are on the serving day', () => {
-    const days = timelineDays(
+    const days = groupTimelineByDay(
       [entry('2026-12-25T12:30:00', 'Start', 'Roast turkey', 'a'), entry('2026-12-25T14:30:00', 'StartCooking', 'Roast turkey', 'a'), entry('2026-12-25T17:00:00', 'Serve')],
       '2026-12-25',
     )
@@ -57,14 +57,14 @@ describe('timelineDays', () => {
   })
 
   it('heads every day, serving day included, when some entry falls on an earlier day', () => {
-    const days = timelineDays([entry('2026-12-24T19:00:00', 'Start', 'Ham', 'h'), entry('2026-12-25T10:00:00', 'Serve')], '2026-12-25')
+    const days = groupTimelineByDay([entry('2026-12-24T19:00:00', 'Start', 'Ham', 'h'), entry('2026-12-25T10:00:00', 'Serve')], '2026-12-25')
 
     expect(days.map((day) => day.heading)).toEqual(['Thursday 24 December', 'Friday 25 December'])
     expect(days.map((day) => day.rows.map((row) => row.time))).toEqual([['19:00'], ['10:00']])
   })
 })
 
-describe('untimedDishes', () => {
+describe('listUntimedDishes', () => {
   it('names the dishes the server says have no times, in the menu order', () => {
     const dish = (id: string, title: string) => ({ id, recipeId: `r-${id}`, title, scale: { numerator: 1, denominator: 1 }, recipeGone: false })
     const menu = {
@@ -72,6 +72,6 @@ describe('untimedDishes', () => {
       untimedDishIds: ['c', 'b'],
     } as unknown as MenuDetail
 
-    expect(untimedDishes(menu).map((d) => d.title)).toEqual(['Cranberry sauce', 'Rolls'])
+    expect(listUntimedDishes(menu).map((d) => d.title)).toEqual(['Cranberry sauce', 'Rolls'])
   })
 })

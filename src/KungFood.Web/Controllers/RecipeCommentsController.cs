@@ -39,10 +39,10 @@ public sealed class RecipeCommentsController(IMessageBus bus) : ControllerBase
     {
         var listed = await bus.InvokeAsync<
             Result<IReadOnlyList<Domain.RecipeComments.RecipeConversation>>
-        >(new ListRecipeComments(HttpContext.Caller(), recipeId), cancellationToken);
+        >(new ListRecipeComments(HttpContext.GetCaller(), recipeId), cancellationToken);
         return listed.IsSuccess
             ? Ok((IReadOnlyList<RecipeConversation>)[.. listed.Value.Select(c => c.ToItem())])
-            : Refused(listed);
+            : ToRefusal(listed);
     }
 
     /// <summary>Comments on a recipe in one of the household's cookbooks.</summary>
@@ -69,12 +69,12 @@ public sealed class RecipeCommentsController(IMessageBus bus) : ControllerBase
     )
     {
         var written = await bus.InvokeAsync<Result<Domain.RecipeComments.RecipeCommentView>>(
-            new CommentOnRecipe(HttpContext.Caller(), cookbookId, recipeId, request.Text),
+            new CommentOnRecipe(HttpContext.GetCaller(), cookbookId, recipeId, request.Text),
             cancellationToken
         );
         return written.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, written.Value.ToItem())
-            : Refused(written);
+            : ToRefusal(written);
     }
 
     /// <summary>Deletes a comment on a recipe in one of the household's cookbooks, whoever wrote it.</summary>
@@ -100,13 +100,13 @@ public sealed class RecipeCommentsController(IMessageBus bus) : ControllerBase
     )
     {
         var deleted = await bus.InvokeAsync<Result>(
-            new DeleteRecipeComment(HttpContext.Caller(), cookbookId, recipeId, commentId),
+            new DeleteRecipeComment(HttpContext.GetCaller(), cookbookId, recipeId, commentId),
             cancellationToken
         );
-        return deleted.IsSuccess ? NoContent() : Refused(deleted);
+        return deleted.IsSuccess ? NoContent() : ToRefusal(deleted);
     }
 
-    private ActionResult Refused(ResultBase result)
+    private ActionResult ToRefusal(ResultBase result)
     {
         if (RecipeCommentRefusals.ToResult(result.Errors[0]) is { } refusal)
             return refusal;
@@ -115,13 +115,13 @@ public sealed class RecipeCommentsController(IMessageBus bus) : ControllerBase
         {
             NoSuchCookbook => StatusCode(
                 Problems.NoSuchCookbook.Status,
-                Problems.NoSuchCookbook.Refusing(
+                Problems.NoSuchCookbook.CreateProblemDetails(
                     "There is no cookbook with that id in this household."
                 )
             ),
             NoSuchRecipe => StatusCode(
                 Problems.NoSuchRecipe.Status,
-                Problems.NoSuchRecipe.Refusing(
+                Problems.NoSuchRecipe.CreateProblemDetails(
                     "There is no recipe with that id in this household, or it is not in the cookbook."
                 )
             ),

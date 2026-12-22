@@ -8,15 +8,15 @@ import {
   type UnitSystem,
   approximate,
   displayQuantity,
-  exact,
+  createExactQuantity,
   findUnit,
-  range,
+  createRangeQuantity,
   ratioToString,
-  ratio,
+  createRational,
   renderDisplayed,
   scale,
   toTaste,
-  weightViewAmount,
+  displayWeightView,
 } from './index'
 
 interface Fraction {
@@ -52,7 +52,7 @@ const rows: Row[] = readdirSync(fixtureDirectory)
   .sort()
   .flatMap((name) => (JSON.parse(readFileSync(join(fixtureDirectory, name), 'utf8')) as { rows: Row[] }).rows)
 
-const fraction = (value: Fraction) => ratio(BigInt(value.n), BigInt(value.d))
+const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
 
 function inputQuantity(input: Row['input']): Quantity {
   if (input.kind === 'toTaste') {
@@ -62,11 +62,11 @@ function inputQuantity(input: Row['input']): Quantity {
   const amount = fraction(input.amount!)
   switch (input.kind) {
     case 'exact':
-      return exact(amount, unit)
+      return createExactQuantity(amount, unit)
     case 'approximate':
       return approximate(amount, unit)
     case 'range':
-      return range(amount, fraction(input.to!), unit)
+      return createRangeQuantity(amount, fraction(input.to!), unit)
     default:
       throw new Error(`Unknown input kind '${input.kind}'.`)
   }
@@ -139,7 +139,7 @@ describe('Weight view golden fixtures', () => {
           ...(row.weight.source ? { source: row.weight.source } : {}),
         }
       : undefined
-    const shown = weightViewAmount(inputQuantity(row.input), estimate, fraction(row.scale), row.view ?? 'metric')
+    const shown = displayWeightView(inputQuantity(row.input), estimate, fraction(row.scale), row.view ?? 'metric')
 
     expect(shown.text).toBe(row.expect.text)
     expect(shown.isEstimate).toBe(row.expect.estimate)

@@ -22,13 +22,19 @@ public static class CookbookActivityHandlers
     )
     {
         var caller = query.Caller;
-        var found = await FindAsync(caller, query.CookbookId, cookbooks, shares, cancellationToken);
+        var found = await FindCookbookOwnerAsync(
+            caller,
+            query.CookbookId,
+            cookbooks,
+            shares,
+            cancellationToken
+        );
         if (found.IsFailed)
             return found.ToResult<IReadOnlyList<CookbookActivityEntryView>>();
 
         var (ownerHouseholdId, acceptedAt) = found.Value;
-        var entries = CookbookActivityRules.Entries(
-            await activity.ListAsync(
+        var entries = CookbookActivityRules.GroupIntoEntries(
+            await activity.ListHappeningsAsync(
                 ownerHouseholdId,
                 query.CookbookId,
                 acceptedAt,
@@ -45,14 +51,14 @@ public static class CookbookActivityHandlers
             ? mark
             : null;
 
-        var names = new PeopleNames(accounts, households, cancellationToken);
+        var names = new DisplayNameLookup(accounts, households, cancellationToken);
         var views = new List<CookbookActivityEntryView>();
         foreach (var entry in entries)
             views.Add(
                 new CookbookActivityEntryView(
                     entry,
-                    await names.PersonAsync(entry.AccountId),
-                    await names.HouseholdAsync(entry.HouseholdId),
+                    await names.ReadPersonNameAsync(entry.AccountId),
+                    await names.ReadHouseholdNameAsync(entry.HouseholdId),
                     CookbookActivityRules.IsNew(entry, caller.HouseholdId, seenThrough, acceptedAt)
                 )
             );
@@ -76,7 +82,7 @@ public static class CookbookActivityHandlers
             ).Select(id => (caller.HouseholdId, id, (DateTimeOffset?)null))
         );
         places.AddRange(
-            (await shares.ListReadAsync(caller.HouseholdId, cancellationToken)).Select(a =>
+            (await shares.ListReadableAsync(caller.HouseholdId, cancellationToken)).Select(a =>
                 (a.OwnerHouseholdId, a.CookbookId, a.AcceptedAt)
             )
         );
@@ -93,8 +99,8 @@ public static class CookbookActivityHandlers
         foreach (var (ownerHouseholdId, cookbookId, acceptedAt) in places)
         {
             DateTimeOffset? seenThrough = seen.TryGetValue(cookbookId, out var mark) ? mark : null;
-            var entries = CookbookActivityRules.Entries(
-                await activity.ListAsync(
+            var entries = CookbookActivityRules.GroupIntoEntries(
+                await activity.ListHappeningsAsync(
                     ownerHouseholdId,
                     cookbookId,
                     acceptedAt,
@@ -124,7 +130,7 @@ public static class CookbookActivityHandlers
     )
     {
         var caller = command.Caller;
-        var found = await FindAsync(
+        var found = await FindCookbookOwnerAsync(
             caller,
             command.CookbookId,
             cookbooks,
@@ -149,7 +155,7 @@ public static class CookbookActivityHandlers
     /// <summary>Finds the owner of a cookbook the household has or reads; otherwise not found.</summary>
     private static async Task<
         Result<(Guid OwnerHouseholdId, DateTimeOffset? AcceptedAt)>
-    > FindAsync(
+    > FindCookbookOwnerAsync(
         Caller caller,
         Guid cookbookId,
         ICookbookRepository cookbooks,
@@ -163,7 +169,8 @@ public static class CookbookActivityHandlers
             return Result.Ok((caller.HouseholdId, (DateTimeOffset?)null));
 
         return
-            await shares.FindAsync(caller.HouseholdId, cookbookId, cancellationToken) is { } access
+            await shares.FindAccessAsync(caller.HouseholdId, cookbookId, cancellationToken)
+                is { } access
             ? Result.Ok((access.OwnerHouseholdId, access.AcceptedAt))
             : Result.Fail<(Guid, DateTimeOffset?)>(new NoSuchCookbook());
     }

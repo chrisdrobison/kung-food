@@ -3,7 +3,7 @@ using KungFood.Repositories;
 
 namespace KungFood.DataSources.Documents;
 
-internal sealed class DocumentPicturesReader : IDocumentPictures
+internal sealed class DocumentPicturesReader : IDocumentPictureReader
 {
     public DocumentPicturesOutcome ReadPictures(byte[] content, ImportFileKind kind)
     {
@@ -14,8 +14,8 @@ internal sealed class DocumentPicturesReader : IDocumentPictures
 
             return kind switch
             {
-                ImportFileKind.Pdf => PdfPictures.Of(content),
-                ImportFileKind.Docx => DocxPictures.Of(content),
+                ImportFileKind.Pdf => PdfPictures.Read(content),
+                ImportFileKind.Docx => DocxPictures.Read(content),
                 _ => DocumentPicturesOutcome.Failed(ImportFailure.Unreadable),
             };
         }

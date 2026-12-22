@@ -2,13 +2,13 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useOnline } from '@/features/export/useOnline'
-import { fractionOfScale } from '@/features/cookLog/cookLog'
+import { parseScaleFraction } from '@/features/cookLog/cookLog'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { addMeal, failureMessage, needsConnection } from './planningSource'
-import { addDays, dayInWords, localDate, mondayOf, weekDays } from './weekDates'
+import { addMeal, getFailureMessage, needsConnection } from './planningSource'
+import { addDays, formatDayInWords, getTodayDate, getMonday, listWeekDays } from './weekDates'
 
 const props = defineProps<{ recipeId: string; title: string; scale: string; offline?: boolean; label?: string; describedby?: string }>()
 const emit = defineEmits<{ planned: [] }>()
@@ -18,7 +18,7 @@ const blocked = computed(() => props.offline || !online.value)
 const open = ref(false)
 const noteId = props.describedby ?? `plan-this-note-${props.recipeId}`
 
-const day = ref(localDate())
+const day = ref(getTodayDate())
 const options = ref<{ label: string; value: string }[]>([])
 const planned = ref<string | null>(null)
 const working = ref(false)
@@ -26,10 +26,10 @@ const problem = ref<string | null>(null)
 useErrorToast(problem)
 
 function show() {
-  const today = localDate()
-  const thisWeek = mondayOf(today)
-  const dates = [...weekDays(thisWeek), ...weekDays(addDays(thisWeek, 7))]
-  options.value = dates.map((date) => ({ label: date === today ? `${dayInWords(date)} (today)` : dayInWords(date), value: date }))
+  const today = getTodayDate()
+  const thisWeek = getMonday(today)
+  const dates = [...listWeekDays(thisWeek), ...listWeekDays(addDays(thisWeek, 7))]
+  options.value = dates.map((date) => ({ label: date === today ? `${formatDayInWords(date)} (today)` : formatDayInWords(date), value: date }))
   day.value = today
   planned.value = null
   problem.value = null
@@ -37,16 +37,16 @@ function show() {
 }
 
 async function plan() {
-  const scale = fractionOfScale(props.scale)
+  const scale = parseScaleFraction(props.scale)
   if (!scale || working.value) return
   working.value = true
   problem.value = null
   try {
-    await addMeal(mondayOf(day.value), { day: day.value, kind: 'Recipe', recipeId: props.recipeId, scale })
+    await addMeal(getMonday(day.value), { day: day.value, kind: 'Recipe', recipeId: props.recipeId, scale })
     planned.value = day.value
     emit('planned')
   } catch (error) {
-    problem.value = failureMessage(error)
+    problem.value = getFailureMessage(error)
   } finally {
     working.value = false
   }
@@ -66,8 +66,8 @@ async function plan() {
     <span v-if="blocked && !describedby" :id="noteId" class="text-sm text-ink-muted" data-plan-offline>{{ needsConnection }}</span>
     <AppDialog v-model:open="open" :title="`Plan ${title}`">
       <div v-if="planned" class="space-y-3" data-plan-this-done>
-        <p>Planned for {{ dayInWords(planned) }}.</p>
-        <RouterLink :to="`/plan/${mondayOf(planned)}`" class="inline-flex min-h-(--kf-target) items-center underline" @click="open = false"
+        <p>Planned for {{ formatDayInWords(planned) }}.</p>
+        <RouterLink :to="`/plan/${getMonday(planned)}`" class="inline-flex min-h-(--kf-target) items-center underline" @click="open = false"
           >Open that week</RouterLink
         >
       </div>

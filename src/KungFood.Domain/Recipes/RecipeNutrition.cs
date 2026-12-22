@@ -17,7 +17,7 @@ public sealed record RecipeNutrition(
 )
 {
     /// <summary>The nutrition of the recipe's lines, or null when no line is counted.</summary>
-    public static RecipeNutrition? Of(Recipe recipe)
+    public static RecipeNutrition? Calculate(Recipe recipe)
     {
         var lines = recipe.IngredientGroups.SelectMany(g => g.Lines).ToList();
         var counted = lines

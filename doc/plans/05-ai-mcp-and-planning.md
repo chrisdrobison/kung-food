@@ -41,7 +41,7 @@ One useful consequence of the MCP design: write tools accept structured JSON. Wh
 | Area | Tools |
 |---|---|
 | Recipes | `search_recipes`, `get_recipe` (with scale and unit options), `save_recipe` (structured create or update), `import_recipe` (URL or text, returns a draft), `log_cook` |
-| Planning | `get_planning_context` (eaters, verdicts, recency, pantry, calendar constraints), `propose_week_plan`, `validate_plan`, `commit_week_plan`, `get_week_plan` |
+| Planning | `get_planning_context` (eaters, verdicts, recency, pantry, calendar constraints), `propose_week_plan`, `validate_week_plan`, `commit_week_plan`, `get_week_plan` |
 | Pantry | `get_pantry`, `update_pantry` (batch), `what_can_i_make` |
 | Shopping | `get_shopping_list`, `update_shopping_list` (batch add, check, uncheck, remove) |
 | Cookbooks | `list_cookbooks`, `propose_cookbook_changes` |
@@ -65,7 +65,7 @@ An LLM asked to plan a week from 400 recipes forgets constraints and repeats its
 1. **Filter.** Hard constraints remove recipes: dietary flags and allergens per eater, time available that night, equipment, excluded foods.
 2. **Score.** Each remaining recipe gets a score per slot from: eater verdicts (a kid refusal weighs heavily), time since last cooked, pantry fit including substitutes, use of items nearing use-by, season, effort against the night's time budget.
 3. **Solve.** A constraint solver (OR-Tools CP-SAT, with beam search as a fallback; the beam search was chosen first: see [ADR 0076](../decisions/0076-the-week-solver.md)) picks the week: the right number of dinners, variety across cuisine and protein, ingredient overlap so a bunch of cilantro gets used up, and leftovers as paired slots ("cook double on Tuesday, eat Thursday").
-4. **Explain.** A model writes one line per meal on why it was chosen and offers two alternates per slot. It may suggest swaps; every suggestion is passed through `validate_plan`.
+4. **Explain.** A model writes one line per meal on why it was chosen and offers two alternates per slot. It may suggest swaps; every suggestion is passed through `validate_week_plan`.
 5. **Approve.** The plan is a proposal. You swap, lock, regenerate the unlocked slots, then accept. Accepting produces the shopping list, less what the pantry holds.
 
 ### Inputs you set each week
@@ -78,7 +78,7 @@ An LLM asked to plan a week from 400 recipes forgets constraints and repeats its
 
 ### Driven from Claude or ChatGPT
 
-The same engine sits behind the MCP tools. The user's model calls `get_planning_context`, then `propose_week_plan` with constraints, discusses the result, and calls `commit_week_plan`. Its own suggestions go through `validate_plan`, so a plan made in chat obeys the same rules as one made in the app.
+The same engine sits behind the MCP tools. The user's model calls `get_planning_context`, then `propose_week_plan` with constraints, discusses the result, and calls `commit_week_plan`. Its own suggestions go through `validate_week_plan`, so a plan made in chat obeys the same rules as one made in the app.
 
 ### What makes it improve
 

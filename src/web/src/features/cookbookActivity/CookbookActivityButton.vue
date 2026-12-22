@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { failureMessage } from '@/features/cookbook/cookbookSource'
-import { failureOf } from '@/features/recipe/recipeSource'
-import { commentDay, formerMember } from '@/features/recipeComments/recipeComments'
+import { getFailureMessage } from '@/features/cookbook/cookbookSource'
+import { toFailure } from '@/features/recipe/recipeSource'
+import { formatCommentDay, formerMember } from '@/features/recipeComments/recipeComments'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppSheet from '@/ui/AppSheet.vue'
-import { loadActivity, markActivitySeen, type CookbookActivityEntryItem } from './cookbookActivitySource'
-import { newCountText, newWord, nothingYet, verb } from './cookbookActivityWords'
+import { loadActivity, markActivitySeen, type CookbookActivityEntry } from './cookbookActivitySource'
+import { formatNewCount, newWord, nothingYet, describeActivityKind } from './cookbookActivityText'
 import { useCookbookActivity } from './useCookbookActivity'
 
 const props = defineProps<{
@@ -20,7 +20,7 @@ const props = defineProps<{
 const activity = useCookbookActivity()
 const open = ref(false)
 const status = ref<'loading' | 'ready' | 'failed'>('loading')
-const entries = ref<CookbookActivityEntryItem[]>([])
+const entries = ref<CookbookActivityEntry[]>([])
 const problem = ref<string | null>(null)
 let reading = 0
 
@@ -35,7 +35,7 @@ async function load() {
     status.value = 'ready'
   } catch (error) {
     if (mine !== reading) return
-    problem.value = failureMessage(failureOf(error))
+    problem.value = getFailureMessage(toFailure(error))
     status.value = 'failed'
     return
   }
@@ -43,7 +43,7 @@ async function load() {
   if (!newest) return
   try {
     await markActivitySeen(props.cookbookId, newest)
-    activity.seen(props.cookbookId)
+    activity.markSeen(props.cookbookId)
   } catch {
     // Silent: it is still new next time.
   }
@@ -60,7 +60,7 @@ function show() {
   <div>
     <AppButton variant="secondary" data-activity-open @click="show">
       Activity
-      <span v-if="activity.countOf(cookbookId) > 0" class="font-normal text-ink-muted" data-activity-new-count>{{ newCountText(activity.countOf(cookbookId)) }}</span>
+      <span v-if="activity.getCount(cookbookId) > 0" class="font-normal text-ink-muted" data-activity-new-count>{{ formatNewCount(activity.getCount(cookbookId)) }}</span>
     </AppButton>
     <AppSheet v-model:open="open" title="Activity">
       <div data-activity-sheet>
@@ -74,12 +74,12 @@ function show() {
           <li v-for="(entry, at) in entries" :key="at" data-activity-entry :data-kind="entry.kind">
             <p class="break-words">
               <b>{{ entry.personName ?? formerMember }}</b>
-              {{ ' ' + verb(entry.kind) + ' ' }}
+              {{ ' ' + describeActivityKind(entry.kind) + ' ' }}
               <RouterLink :to="recipeTo(entry.recipeId)" class="inline-flex min-h-(--kf-hit) items-center underline" @click="open = false">{{ entry.recipeTitle }}</RouterLink>
               {{ ' ' }}
               <span v-if="entry.isNew" class="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-soft-ink" data-activity-is-new>{{ newWord }}</span>
             </p>
-            <p class="text-sm text-ink-muted break-words">{{ [entry.householdName, commentDay(entry.at)].filter(Boolean).join(' · ') }}</p>
+            <p class="text-sm text-ink-muted break-words">{{ [entry.householdName, formatCommentDay(entry.at)].filter(Boolean).join(' · ') }}</p>
             <p v-if="entry.comment" class="line-clamp-2 break-words whitespace-pre-line" data-activity-comment>{{ entry.comment }}</p>
           </li>
         </ul>

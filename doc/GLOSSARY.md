@@ -40,7 +40,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Stock | A catalogue food in one location with a state (have, low or out) and an optional exact amount. A food is in a location once. Type: `PantryStock`. |
 | Contribution | What one ingredient line adds to a shopping item: its recipe, text, exact amount and scale. |
 | Cook mode | A full-screen layout for cooking, one step at a time ([ADR 0039](decisions/0039-cook-mode.md)). |
-| Fork | A copy of a shared recipe saved into your household, with the other household's name and a link to the original. The two are separate afterwards ([ADR 0096](decisions/0096-saving-a-copy-of-a-shared-recipe.md)). |
+| Copy (of a shared recipe) | A copy of a shared recipe saved into your household, with the other household's name and a link to the original. The two are separate afterwards ([ADR 0096](decisions/0096-saving-a-copy-of-a-shared-recipe.md)). |
 | Ingredient group | A named section of ingredients ("Marinade", "Sauce"). A recipe with no sections has one unnamed group. |
 | Ingredient line | One ingredient in a recipe: original text, quantity, unit, food, note, optional flag. The original text is always kept. |
 | Ingredient line parser | The Kitchen engine function that reads free text into quantity, unit, food and note, with no AI. |
@@ -114,7 +114,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Child import | The import made from one recipe a member chose out of a document that holds several ([ADR 0032](decisions/0032-several-recipes-in-one-document.md)). |
 | Import queue | The household's unfinished imports, newest first: "Imports in progress" ([ADR 0032](decisions/0032-several-recipes-in-one-document.md)). |
 | Discarded import | An import a member discarded before saving; only a small record stays ([ADR 0032](decisions/0032-several-recipes-in-one-document.md)). |
-| Source | Where a recipe came from: a site URL, pasted text, photo, PDF and so on. Each source type is an adapter behind the `IRecipeSource` port. |
+| Source | Where a recipe came from: a site URL, pasted text, photo, PDF and so on. Each kind of source has its own reader port, such as `IRecipePageReader` or `IPaprikaRecipeReader`. |
 
 ## Planning
 
@@ -167,7 +167,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Term | Meaning |
 |---|---|
 | Golden fixture | A shared table of inputs and expected outputs that both the C# and TypeScript Kitchen engines must pass. |
-| Port | An interface in `KungFood.Repositories` that a data source implements, such as `IRecipeStore`. |
+| Port | An interface in `KungFood.Repositories` that a data source implements, such as `IRecipeRepository`. |
 | Blob | A file kept for a household (a photo, an upload, an original), with its content type ([ADR 0008](decisions/0008-s3-emulator-and-blob-keys.md)). |
 | Adapter | A class that implements a port, inside a data source. |
 | Data source | A library under `src/DataSources` that holds the adapters for one kind of outside system. |

@@ -20,10 +20,14 @@ public class FindingWhenARecipeIsNextPlanned
         await App.Plan(sam, chili, NextWeek.AddDays(1), week: NextWeek);
         await App.Plan(sam, soup, Day(2));
 
-        var onTheDay = await App.Send<Result<DateOnly?>>(new GetNextPlanned(sam, chili.Id, Day(1)));
-        var afterIt = await App.Send<Result<DateOnly?>>(new GetNextPlanned(sam, chili.Id, Day(2)));
+        var onTheDay = await App.Send<Result<DateOnly?>>(
+            new GetNextPlannedDay(sam, chili.Id, Day(1))
+        );
+        var afterIt = await App.Send<Result<DateOnly?>>(
+            new GetNextPlannedDay(sam, chili.Id, Day(2))
+        );
         var past = await App.Send<Result<DateOnly?>>(
-            new GetNextPlanned(sam, chili.Id, NextWeek.AddDays(2))
+            new GetNextPlannedDay(sam, chili.Id, NextWeek.AddDays(2))
         );
 
         await Assert.That(onTheDay.Value).IsEqualTo(Day(1));
@@ -41,7 +45,7 @@ public class FindingWhenARecipeIsNextPlanned
         await App.Plan(sam, soup, Day(1));
         await App.PlanEatingOut(sam, Day(2));
 
-        var next = await App.Send<Result<DateOnly?>>(new GetNextPlanned(sam, chili.Id, Week));
+        var next = await App.Send<Result<DateOnly?>>(new GetNextPlannedDay(sam, chili.Id, Week));
 
         await Assert.That(next.IsSuccess).IsTrue();
         await Assert.That(next.Value).IsNull();
@@ -52,7 +56,9 @@ public class FindingWhenARecipeIsNextPlanned
     {
         var sam = await App.NewHouseholdAsync();
 
-        var next = await App.Send<Result<DateOnly?>>(new GetNextPlanned(sam, Guid.NewGuid(), Week));
+        var next = await App.Send<Result<DateOnly?>>(
+            new GetNextPlannedDay(sam, Guid.NewGuid(), Week)
+        );
 
         await Assert.That(next.IsFailed).IsTrue();
     }

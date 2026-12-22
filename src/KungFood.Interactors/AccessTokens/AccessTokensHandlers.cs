@@ -10,7 +10,7 @@ namespace KungFood.Interactors.AccessTokens;
 public static class AccessTokensHandlers
 {
     public static async Task<Result<IssuedAccessToken>> Handle(
-        MakeAccessToken command,
+        CreateAccessToken command,
         IAccessTokenRepository tokens,
         TimeProvider clock,
         CancellationToken cancellationToken
@@ -24,7 +24,7 @@ public static class AccessTokensHandlers
             return Result.Fail<IssuedAccessToken>(new AccessTokenLifetimeInvalid());
 
         var now = clock.GetUtcNow();
-        var secret = AccessTokenRules.NewSecret();
+        var secret = AccessTokenRules.GenerateSecret();
         var token = new AccessToken(
             Guid.CreateVersion7(),
             command.Caller.AccountId,
@@ -33,12 +33,12 @@ public static class AccessTokensHandlers
             now,
             null,
             command.Permissions,
-            AccessTokenRules.ExpiryOf(command.Lifetime, now)
+            AccessTokenRules.ComputeExpiry(command.Lifetime, now)
         );
         return await tokens.AddAsync(
             command.Caller.HouseholdId,
             token,
-            AccessTokenRules.HashOf(secret)!,
+            AccessTokenRules.HashSecret(secret)!,
             AccessTokenRules.MaxPerMember,
             cancellationToken
         )
@@ -83,8 +83,8 @@ public static class AccessTokensHandlers
     {
         var now = clock.GetUtcNow();
         if (
-            AccessTokenRules.HashOf(query.Secret) is not { } hash
-            || await tokens.FindAsync(hash, cancellationToken) is not { } owner
+            AccessTokenRules.HashSecret(query.Secret) is not { } hash
+            || await tokens.FindOwnerBySecretHashAsync(hash, cancellationToken) is not { } owner
             || AccessTokenRules.IsExpired(owner.ExpiresAt, now)
             || !await households.IsMemberAsync(
                 owner.HouseholdId,
@@ -92,9 +92,9 @@ public static class AccessTokensHandlers
                 cancellationToken
             )
         )
-            return Result.Fail<AccessTokenOwner>(new InvalidAccessToken());
+            return Result.Fail<AccessTokenOwner>(new AccessTokenInvalid());
 
-        await tokens.TouchAsync(
+        await tokens.RecordUseAsync(
             owner.HouseholdId,
             owner.Id,
             now,
@@ -105,7 +105,7 @@ public static class AccessTokensHandlers
     }
 
     public static Result Handle(CheckAccessTokenPermission query) =>
-        AccessTokenRules.Holds(query.Held, query.Needed)
+        AccessTokenRules.HasPermissions(query.Held, query.Needed)
             ? Result.Ok()
             : Result.Fail(new AccessTokenPermissionMissing());
 }

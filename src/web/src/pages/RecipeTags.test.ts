@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NewRecipe, RecipeDetail, RecipeListItem } from '@/api'
 import { clearOffline, writeOffline } from '@/features/offline/offlineStore'
-import { factsOfImport, factsBody } from '@/features/recipe/editor/recipeFacts'
+import { toFactsFromImport, buildFactsBody } from '@/features/recipe/editor/recipeFacts'
 import { describeChange } from '@/features/recipe/history/changeSentences'
 import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
@@ -302,13 +302,13 @@ describe('filtering the recipe list by tag', () => {
 
 describe('tags offered by an import', () => {
   it('start the review editor as ordinary tags', () => {
-    const facts = factsOfImport({ parsedYield: null, prepMinutes: null, cookMinutes: null, totalMinutes: null, notes: [], suggestedTags: ['Dinner', 'Italian'] })
+    const facts = toFactsFromImport({ parsedYield: null, prepMinutes: null, cookMinutes: null, totalMinutes: null, notes: [], suggestedTags: ['Dinner', 'Italian'] })
     expect(facts.tags).toEqual(['Dinner', 'Italian'])
-    expect(factsBody(facts).tags).toEqual(['Dinner', 'Italian'])
+    expect(buildFactsBody(facts).tags).toEqual(['Dinner', 'Italian'])
   })
 
   it('leave an older draft with none', () => {
-    const facts = factsOfImport({ parsedYield: null, prepMinutes: null, cookMinutes: null, totalMinutes: null, notes: [] } as never)
+    const facts = toFactsFromImport({ parsedYield: null, prepMinutes: null, cookMinutes: null, totalMinutes: null, notes: [] } as never)
     expect(facts.tags).toEqual([])
   })
 })

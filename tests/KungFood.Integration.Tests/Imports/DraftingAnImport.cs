@@ -152,8 +152,8 @@ public class DraftingAnImport
         var sam = await App.NewHouseholdAsync();
         var first = await ImportedAsync(sam, ImportFlows.PancakesHtml());
 
-        await App.Send(new DraftImport(sam, first.Id));
-        await App.Send(new DraftImport(sam, first.Id));
+        await App.Send(new BuildImportDraft(sam, first.Id));
+        await App.Send(new BuildImportDraft(sam, first.Id));
 
         var again = await ImportFlows.ReadAsync(App, sam, first.Id);
         await Assert.That(again.Status).IsEqualTo(ImportStatus.Drafted);
@@ -169,11 +169,11 @@ public class DraftingAnImport
         var first = await ImportedAsync(sam, UntitledPage(title));
         App.Models.Answer(
             ModelAsk.Mentioning(title),
-            new PageGapsAnswer(title, [], []),
+            new ModelRecipeAnswer(title, [], []),
             new ModelUsage("a-model", 500, 100, new ModelPrice(1m, 5m))
         );
 
-        await App.Send(new DraftImport(sam, first.Id));
+        await App.Send(new BuildImportDraft(sam, first.Id));
 
         var again = await ImportFlows.ReadAsync(App, sam, first.Id);
         await Assert.That(first.Draft!.Title).IsNull();
@@ -189,13 +189,13 @@ public class DraftingAnImport
         var url = App.Pages.NewUrl();
         var release = App.Pages.Hold(url);
         var queued = await ImportFlows.StartedAsync(App, sam, url);
-        await App.Send(new DraftImport(sam, queued.Id));
-        await App.Send(new DraftImport(sam, Guid.NewGuid()));
+        await App.Send(new BuildImportDraft(sam, queued.Id));
+        await App.Send(new BuildImportDraft(sam, Guid.NewGuid()));
         var whileQueued = await ImportFlows.ReadAsync(App, sam, queued.Id);
         release();
         var failed = await ImportFlows.SettledAsync(App, sam, queued.Id);
 
-        await App.Send(new DraftImport(sam, failed.Id));
+        await App.Send(new BuildImportDraft(sam, failed.Id));
 
         await Assert.That(whileQueued.Status).IsEqualTo(ImportStatus.Queued);
         await Assert.That(whileQueued.Draft).IsNull();
@@ -213,12 +213,12 @@ public class DraftingAnImport
         var fetched = await ImportedAsync(sam, UntitledPage(title));
         App.Models.Answer(
             ModelAsk.Mentioning(title),
-            new PageGapsAnswer(title, [], []),
+            new ModelRecipeAnswer(title, [], []),
             new ModelUsage("a-model", 500, 100, new ModelPrice(1m, 5m))
         );
         var asksBefore = App.Models.Asked(ModelAsk.Mentioning(title)).Count;
 
-        await App.Send(new DraftImport(alex, fetched.Id));
+        await App.Send(new BuildImportDraft(alex, fetched.Id));
 
         await Assert.That(App.Models.Asked(ModelAsk.Mentioning(title)).Count).IsEqualTo(asksBefore);
         var after = await ImportFlows.ReadAsync(App, sam, fetched.Id);

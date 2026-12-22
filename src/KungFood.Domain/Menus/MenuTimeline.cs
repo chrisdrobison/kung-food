@@ -13,7 +13,11 @@ public sealed record MenuTimeline(
     /// A dish starts at serving minus <see cref="Recipes.RecipeListing.ShownMinutes"/>, and starts cooking at serving minus its cook time when that is
     /// known and the shown time is unknown or longer. Entries are in time order; equal times keep dish order, a start before a start cooking, and serve last.
     /// </summary>
-    public static MenuTimeline Of(DateOnly date, TimeOnly serveTime, IEnumerable<TimedDish> dishes)
+    public static MenuTimeline BuildTimeline(
+        DateOnly date,
+        TimeOnly serveTime,
+        IEnumerable<TimedDish> dishes
+    )
     {
         var serving = date.ToDateTime(serveTime);
         var entries = new List<(MenuTimelineEntry Entry, int Order)>();
@@ -26,9 +30,16 @@ public sealed record MenuTimeline(
             if (shown is null && cook is null)
                 untimed.Add(dish.DishId);
             if (shown is { } start)
-                entries.Add((Before(serving, start, MenuTimelineKind.Start, dish), order));
+                entries.Add(
+                    (CreateEntryBefore(serving, start, MenuTimelineKind.Start, dish), order)
+                );
             if (cook is { } cooking && (shown is null || shown > cooking))
-                entries.Add((Before(serving, cooking, MenuTimelineKind.StartCooking, dish), order));
+                entries.Add(
+                    (
+                        CreateEntryBefore(serving, cooking, MenuTimelineKind.StartCooking, dish),
+                        order
+                    )
+                );
             order++;
         }
         return new MenuTimeline(
@@ -44,7 +55,7 @@ public sealed record MenuTimeline(
         );
     }
 
-    private static MenuTimelineEntry Before(
+    private static MenuTimelineEntry CreateEntryBefore(
         DateTime serving,
         int minutes,
         MenuTimelineKind kind,

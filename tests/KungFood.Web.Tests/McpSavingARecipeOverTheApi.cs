@@ -23,7 +23,7 @@ public class McpSavingARecipeOverTheApi
         "list_cookbooks",
         "propose_week_plan",
         "search_recipes",
-        "validate_plan",
+        "validate_week_plan",
     ];
 
     private static object Stew(
@@ -339,7 +339,7 @@ public class McpSavingARecipeOverTheApi
     {
         (IError Refusal, string[] Expected)[] refusals =
         [
-            (new RecipeChanged(), ["get_recipe", "Nothing was saved"]),
+            (new RecipeVersionConflict(), ["get_recipe", "Nothing was saved"]),
             (new NoSuchRecipe(), ["no recipe with that id"]),
             (new RecipeInvalid("title", "is required"), ["Nothing was saved", "title is required"]),
             (

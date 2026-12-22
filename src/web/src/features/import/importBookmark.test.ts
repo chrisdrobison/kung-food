@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bookmarkAddress, cleanPage, pageFrom, pageKind, readyWord } from './importBookmark'
+import { buildBookmarkAddress, cleanPage, readSentPage, pageKind, readyWord } from './importBookmark'
 
 const origin = 'https://recipes.example'
 const opener = { name: 'opener' }
@@ -11,9 +11,9 @@ const event = (over: { source?: unknown; origin?: string; data?: unknown } = {})
   ...over,
 })
 
-describe('pageFrom', () => {
+describe('readSentPage', () => {
   it('takes a page from the opener, from the site it names, with its host', () => {
-    expect(pageFrom(event(), opener)).toEqual({ url: page.url, title: 'Pancakes', html: '<p>Hi</p>', host: 'cook.example' })
+    expect(readSentPage(event(), opener)).toEqual({ url: page.url, title: 'Pancakes', html: '<p>Hi</p>', host: 'cook.example' })
   })
 
   it.each([
@@ -30,7 +30,7 @@ describe('pageFrom', () => {
     ['with an address that is not http', event({ origin: 'null', data: { ...page, url: 'javascript:alert(1)' } })],
     ['with an address of a file', event({ origin: 'null', data: { ...page, url: 'file:///tmp/a.html' } })],
   ])('rejects a message %s', (_, message) => {
-    expect(pageFrom(message, message.source === null ? null : opener)).toBeNull()
+    expect(readSentPage(message, message.source === null ? null : opener)).toBeNull()
   })
 })
 
@@ -77,7 +77,7 @@ describe('cleanPage', () => {
 })
 
 describe('the bookmark', () => {
-  const address = bookmarkAddress(origin)
+  const address = buildBookmarkAddress(origin)
   const source = decodeURIComponent(address.slice('javascript:'.length))
 
   function run(opened: unknown) {

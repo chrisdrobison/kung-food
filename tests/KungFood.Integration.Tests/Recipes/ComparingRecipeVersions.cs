@@ -26,7 +26,7 @@ public class ComparingRecipeVersions
             first,
             "Pancakes",
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     "Batter",
                     [WithAmount(batter.Lines[0], 5, 2), Keep(batter.Lines[1])],
                     batter.Id
@@ -59,7 +59,7 @@ public class ComparingRecipeVersions
             first,
             "Pancakes",
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     "Batter",
                     [Keep(batter.Lines[0]) with { Unit = "tbsp" }, Keep(batter.Lines[1])],
                     batter.Id
@@ -89,12 +89,12 @@ public class ComparingRecipeVersions
             first,
             "Pancakes",
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     "Batter",
-                    [Keep(flour), new IngredientLineDraft("1 tsp salt", 1, 1, "tsp", "salt", null)],
+                    [Keep(flour), new IngredientLineInput("1 tsp salt", 1, 1, "tsp", "salt", null)],
                     batter.Id
                 ),
-                new IngredientGroupDraft("Topping", [Keep(eggs)], topping.Id),
+                new IngredientGroupInput("Topping", [Keep(eggs)], topping.Id),
             ]
         );
 
@@ -125,7 +125,7 @@ public class ComparingRecipeVersions
             first,
             "Pancakes",
             [
-                new IngredientGroupDraft("Wet and dry", [.. batter.Lines.Select(Keep)], batter.Id),
+                new IngredientGroupInput("Wet and dry", [.. batter.Lines.Select(Keep)], batter.Id),
                 Keep(first.IngredientGroups[1]),
             ]
         );
@@ -148,11 +148,11 @@ public class ComparingRecipeVersions
             sam,
             first,
             "Fluffy pancakes",
-            [Keep(first.IngredientGroups[0]), new IngredientGroupDraft("Garnish", [])],
+            [Keep(first.IngredientGroups[0]), new IngredientGroupInput("Garnish", [])],
             [
-                new StepGroupDraft(
+                new StepGroupInput(
                     null,
-                    [new StepDraft("Whisk well.", steps.Steps[0].Id), new StepDraft("Serve.")],
+                    [new StepInput("Whisk well.", steps.Steps[0].Id), new StepInput("Serve.")],
                     steps.Id
                 ),
             ]
@@ -186,7 +186,7 @@ public class ComparingRecipeVersions
             first,
             "Pancakes",
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     "Batter",
                     [
                         Keep(batter.Lines[0]) with
@@ -232,7 +232,7 @@ public class ComparingRecipeVersions
             "Pancakes",
             [
                 Keep(first.IngredientGroups[1]),
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     "Batter",
                     [Keep(batter.Lines[1]), Keep(batter.Lines[0])],
                     batter.Id

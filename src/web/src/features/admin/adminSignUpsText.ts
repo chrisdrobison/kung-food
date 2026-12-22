@@ -11,6 +11,6 @@ export const infoLabel = 'About sign-ups'
 
 export const infoText = 'Household invitations still work when sign-ups are invite only. Owners can add their own people.'
 
-export const savedText = (mode: SignUpChoice) => (mode === 'inviteOnly' ? 'Sign-ups are invite only.' : 'Sign-ups are open.')
+export const formatSavedNotice = (mode: SignUpChoice) => (mode === 'inviteOnly' ? 'Sign-ups are invite only.' : 'Sign-ups are open.')
 
 export const loadFailedText = 'Could not load the sign-up setting. Check your connection and reload.'

@@ -5,7 +5,7 @@ using KungFood.Repositories;
 
 namespace KungFood.DataSources.Documents;
 
-internal sealed class PaprikaRecipeReader : IPaprikaRecipes
+internal sealed class PaprikaRecipeReader : IPaprikaRecipeReader
 {
     private static readonly JsonDocumentOptions Strict = new()
     {
@@ -35,7 +35,7 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
             if (entries.Count > PaprikaRules.MaxRecipes)
                 return PaprikaFileOutcome.Failed(ImportFailure.TooManyRecipes);
 
-            var budget = new Budget();
+            var budget = new UnpackBudget();
             List<PaprikaRecipe> recipes = [];
             List<SkippedEntry> skipped = [];
             foreach (var entry in entries)
@@ -47,12 +47,12 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
                 if (recipe is not null)
                     recipes.Add(recipe);
                 else
-                    skipped.Add(new SkippedEntry(NameShown(entry.Name), reason!));
+                    skipped.Add(new SkippedEntry(FormatEntryName(entry.Name), reason!));
             }
 
             return PaprikaFileOutcome.Read(recipes, skipped);
         }
-        catch (TooMuchException)
+        catch (UnpackLimitException)
         {
             return PaprikaFileOutcome.Failed(ImportFailure.TooLong);
         }
@@ -64,14 +64,14 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
 
     private static PaprikaFileOutcome ReadLone(byte[] content, bool withPhotos)
     {
-        var bytes = Gunzip(content, new Budget());
+        var bytes = Gunzip(content, new UnpackBudget());
         var (recipe, _) = bytes is null ? (null, null) : Parse(bytes, withPhotos);
         return recipe is null
             ? PaprikaFileOutcome.Failed(ImportFailure.Unreadable)
             : PaprikaFileOutcome.Read([recipe], []);
     }
 
-    private static string NameShown(string name)
+    private static string FormatEntryName(string name)
     {
         var shown = new string([
             .. name[..^PaprikaRules.EntrySuffix.Length].Where(c => !char.IsControl(c)),
@@ -84,7 +84,7 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
     }
 
     /// <summary>Unpacks an entry; null when damaged. Throws TooMuchException past a limit, refusing the file.</summary>
-    private static byte[]? Unpack(ZipArchiveEntry entry, Budget budget)
+    private static byte[]? Unpack(ZipArchiveEntry entry, UnpackBudget budget)
     {
         byte[] stored;
         try
@@ -103,7 +103,7 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
         return Gunzip(stored, budget);
     }
 
-    private static byte[]? Gunzip(byte[] stored, Budget budget)
+    private static byte[]? Gunzip(byte[] stored, UnpackBudget budget)
     {
         try
         {
@@ -116,7 +116,7 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
         }
     }
 
-    private static byte[] Copy(Stream source, long compressedLength, Budget budget)
+    private static byte[] Copy(Stream source, long compressedLength, UnpackBudget budget)
     {
         using var content = new MemoryStream();
         var buffer = new byte[81920];
@@ -128,13 +128,13 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
                 content.Length + count > PaprikaRules.EntryMaxBytes
                 || budget.Used > PaprikaRules.TotalMaxBytes
             )
-                throw new TooMuchException();
+                throw new UnpackLimitException();
             content.Write(buffer, 0, count);
             if (
                 content.Length > PaprikaRules.RatioFloorBytes
                 && content.Length > PaprikaRules.CompressionRatioMax * Math.Max(1, compressedLength)
             )
-                throw new TooMuchException();
+                throw new UnpackLimitException();
         }
 
         return content.ToArray();
@@ -161,32 +161,32 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
                 return (null, "It is not a recipe: its JSON is not an object.");
-            if (Text(root, "name") is not { Length: > 0 } name || name.All(char.IsWhiteSpace))
+            if (ReadText(root, "name") is not { Length: > 0 } name || name.All(char.IsWhiteSpace))
                 return (null, "It is not a recipe: it has no name.");
 
             return (
                 new PaprikaRecipe(
                     name,
-                    Text(root, "ingredients"),
-                    Text(root, "directions"),
-                    Text(root, "notes"),
-                    Text(root, "description"),
-                    Text(root, "servings"),
-                    Text(root, "prep_time"),
-                    Text(root, "cook_time"),
-                    Text(root, "total_time"),
-                    Text(root, "source"),
-                    Text(root, "source_url"),
-                    Categories(root),
-                    Text(root, "nutritional_info"),
-                    withPhotos ? Photo(Text(root, "photo_data")) : null
+                    ReadText(root, "ingredients"),
+                    ReadText(root, "directions"),
+                    ReadText(root, "notes"),
+                    ReadText(root, "description"),
+                    ReadText(root, "servings"),
+                    ReadText(root, "prep_time"),
+                    ReadText(root, "cook_time"),
+                    ReadText(root, "total_time"),
+                    ReadText(root, "source"),
+                    ReadText(root, "source_url"),
+                    ReadCategories(root),
+                    ReadText(root, "nutritional_info"),
+                    withPhotos ? DecodePhoto(ReadText(root, "photo_data")) : null
                 ),
                 null
             );
         }
     }
 
-    private static string? Text(JsonElement root, string field)
+    private static string? ReadText(JsonElement root, string field)
     {
         if (!root.TryGetProperty(field, out var value))
             return null;
@@ -199,7 +199,7 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
         };
     }
 
-    private static IReadOnlyList<string> Categories(JsonElement root)
+    private static IReadOnlyList<string> ReadCategories(JsonElement root)
     {
         if (!root.TryGetProperty("categories", out var value))
             return [];
@@ -218,7 +218,7 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
         };
     }
 
-    private static byte[]? Photo(string? data)
+    private static byte[]? DecodePhoto(string? data)
     {
         if (string.IsNullOrWhiteSpace(data))
             return null;
@@ -237,10 +237,10 @@ internal sealed class PaprikaRecipeReader : IPaprikaRecipes
         }
     }
 
-    private sealed class Budget
+    private sealed class UnpackBudget
     {
         public long Used { get; set; }
     }
 
-    private sealed class TooMuchException : Exception;
+    private sealed class UnpackLimitException : Exception;
 }

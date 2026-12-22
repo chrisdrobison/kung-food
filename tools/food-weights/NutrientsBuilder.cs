@@ -35,7 +35,7 @@ public static partial class NutrientsBuilder
             Enum.GetValues<Nutrient>()
                 .ToDictionary(n => n, n => foods.Count(f => f.Amounts.ContainsKey(n)))
         );
-        return new NutrientsResult(Write(foods), report);
+        return new NutrientsResult(SerializeNutrients(foods), report);
     }
 
     private static void CheckNutrients(string usdaFolder)
@@ -90,7 +90,9 @@ public static partial class NutrientsBuilder
         return amounts;
     }
 
-    private static string Write(List<(string FoodId, Dictionary<Nutrient, string> Amounts)> foods)
+    private static string SerializeNutrients(
+        List<(string FoodId, Dictionary<Nutrient, string> Amounts)> foods
+    )
     {
         var text = new StringBuilder();
         text.Append("{\n \"source\": ")

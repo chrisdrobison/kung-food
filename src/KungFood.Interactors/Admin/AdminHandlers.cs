@@ -23,7 +23,7 @@ public static class AdminHandlers
     /// <summary>Raises the time limit of household deletion, which outlasts Wolverine's one-minute default.</summary>
     public static void Configure(HandlerChain chain)
     {
-        if (chain.MessageType != typeof(DeleteHouseholdData))
+        if (chain.MessageType != typeof(PurgeHousehold))
             return;
 
         chain.ExecutionTimeoutInSeconds = (int)TimeSpan.FromHours(1).TotalSeconds;
@@ -61,7 +61,7 @@ public static class AdminHandlers
     {
         var now = clock.GetUtcNow();
         var month = new UsageMonth(now);
-        var counts = await overview.CountsAsync(month, cancellationToken);
+        var counts = await overview.GetCountsAsync(month, cancellationToken);
         return Result.Ok(
             new AdminOverviewSummary(
                 counts.Accounts,
@@ -69,13 +69,13 @@ public static class AdminHandlers
                 await admins.CountAsync(cancellationToken),
                 counts.Households,
                 counts.SuspendedHouseholds,
-                await settings.SignUpModeAsync(cancellationToken),
+                await settings.GetSignUpModeAsync(cancellationToken),
                 (await invites.ListOpenAsync(now, cancellationToken)).Count,
                 counts.StorageUsedBytes,
                 counts.SpendUsd,
                 month.Start,
                 await ceilings.FindSavedCeilingAsync(cancellationToken),
-                await checks.LatestAsync(StorageCheckKind.Reconcile, cancellationToken)
+                await checks.FindLatestAsync(StorageCheckKind.Reconcile, cancellationToken)
             )
         );
     }
@@ -149,7 +149,7 @@ public static class AdminHandlers
             return Result.Fail(new BudgetInvalid());
 
         var now = time.GetUtcNow();
-        var budget = Outcome(
+        var budget = ToResult(
             await budgets.SetDefaultAsync(
                 command.AdminId,
                 command.ModelBudgetUsd,
@@ -160,7 +160,7 @@ public static class AdminHandlers
         if (budget.IsFailed)
             return budget;
 
-        var quota = Outcome(
+        var quota = ToResult(
             await quotas.SetDefaultAsync(
                 command.AdminId,
                 command.StorageQuotaMb ?? 0,
@@ -170,7 +170,7 @@ public static class AdminHandlers
         );
         return quota.IsFailed
             ? quota
-            : Outcome(
+            : ToResult(
                 await ceilings.SetAsync(
                     command.AdminId,
                     command.ModelCeilingUsd,
@@ -188,7 +188,7 @@ public static class AdminHandlers
     ) =>
         command.Mb is { } mb && !StorageQuota.IsValidMegabytes(mb)
             ? Result.Fail(new StorageQuotaInvalid())
-            : Outcome(
+            : ToResult(
                 await quotas.SetHouseholdQuotaAsync(
                     command.AdminId,
                     command.HouseholdId,
@@ -204,7 +204,7 @@ public static class AdminHandlers
         TimeProvider time,
         CancellationToken cancellationToken
     ) =>
-        Outcome(
+        ToResult(
             await quotas.SetHouseholdQuotaAsync(
                 command.AdminId,
                 command.HouseholdId,
@@ -222,7 +222,7 @@ public static class AdminHandlers
     ) =>
         command.Usd is { } usd && !ModelBudget.IsValidAmount(usd)
             ? Result.Fail(new BudgetInvalid())
-            : Outcome(
+            : ToResult(
                 await budgets.SetHouseholdBudgetAsync(
                     command.AdminId,
                     command.HouseholdId,
@@ -238,7 +238,7 @@ public static class AdminHandlers
         TimeProvider time,
         CancellationToken cancellationToken
     ) =>
-        Outcome(
+        ToResult(
             await households.SetSuspendedAsync(
                 command.AdminId,
                 command.HouseholdId,
@@ -254,7 +254,7 @@ public static class AdminHandlers
         TimeProvider time,
         CancellationToken cancellationToken
     ) =>
-        Outcome(
+        ToResult(
             await households.SetSuspendedAsync(
                 command.AdminId,
                 command.HouseholdId,
@@ -265,14 +265,14 @@ public static class AdminHandlers
         );
 
     public static async Task<(Result, OutgoingMessages)> Handle(
-        DeleteHousehold command,
+        DeleteSuspendedHousehold command,
         IAdminHouseholdRepository households,
         TimeProvider time,
         CancellationToken cancellationToken
     )
     {
         var now = time.GetUtcNow();
-        if (!RecentSignIn.IsRecent(command.SignedInAt, now))
+        if (!SignInRecency.IsRecent(command.SignedInAt, now))
             return (Result.Fail(new RecentSignInRequired()), []);
 
         var change = await households.RequestDeletionAsync(
@@ -282,8 +282,8 @@ public static class AdminHandlers
             cancellationToken
         );
         return change is AdminActionResult.Changed or AdminActionResult.Unchanged
-            ? (Result.Ok(), [new DeleteHouseholdData(command.HouseholdId, command.AdminId)])
-            : (Outcome(change), []);
+            ? (Result.Ok(), [new PurgeHousehold(command.HouseholdId, command.AdminId)])
+            : (ToResult(change), []);
     }
 
     public static async Task<Result<AccountDeletionPreview>> Handle(
@@ -303,7 +303,7 @@ public static class AdminHandlers
     )
     {
         var now = time.GetUtcNow();
-        if (!RecentSignIn.IsRecent(command.SignedInAt, now))
+        if (!SignInRecency.IsRecent(command.SignedInAt, now))
             return (Result.Fail(new RecentSignInRequired()), []);
 
         var deleted = await deletions.DeleteAsync(
@@ -317,18 +317,18 @@ public static class AdminHandlers
             ? (
                 Result.Ok(),
                 [
-                    .. deleted.HouseholdIds.Select(id => new DeleteHouseholdData(
+                    .. deleted.HouseholdIds.Select(id => new PurgeHousehold(
                         id,
                         command.ActorId,
                         deleted.ActorEmail
                     )),
                 ]
             )
-            : (Outcome(deleted.Change), []);
+            : (ToResult(deleted.Change), []);
     }
 
     public static async Task Handle(
-        DeleteHouseholdData command,
+        PurgeHousehold command,
         IAdminHouseholdRepository households,
         HouseholdFiles files,
         TimeProvider time,
@@ -382,8 +382,8 @@ public static class AdminHandlers
     )
     {
         var now = time.GetUtcNow();
-        return RecentSignIn.IsRecent(command.SignedInAt, now)
-            ? Outcome(
+        return SignInRecency.IsRecent(command.SignedInAt, now)
+            ? ToResult(
                 await admins.GrantAsync(command.AdminId, command.AccountId, now, cancellationToken)
             )
             : Result.Fail(new RecentSignInRequired());
@@ -397,8 +397,8 @@ public static class AdminHandlers
     )
     {
         var now = time.GetUtcNow();
-        return RecentSignIn.IsRecent(command.SignedInAt, now)
-            ? Outcome(
+        return SignInRecency.IsRecent(command.SignedInAt, now)
+            ? ToResult(
                 await admins.RevokeAsync(command.AdminId, command.AccountId, now, cancellationToken)
             )
             : Result.Fail(new RecentSignInRequired());
@@ -410,7 +410,7 @@ public static class AdminHandlers
         TimeProvider time,
         CancellationToken cancellationToken
     ) =>
-        Outcome(
+        ToResult(
             await admins.DisableAccountAsync(
                 command.AdminId,
                 command.AccountId,
@@ -425,7 +425,7 @@ public static class AdminHandlers
         TimeProvider time,
         CancellationToken cancellationToken
     ) =>
-        Outcome(
+        ToResult(
             await admins.EnableAccountAsync(
                 command.AdminId,
                 command.AccountId,
@@ -438,7 +438,7 @@ public static class AdminHandlers
         GetSignUpMode query,
         IServerSettingsRepository settings,
         CancellationToken cancellationToken
-    ) => Result.Ok(await settings.SignUpModeAsync(cancellationToken));
+    ) => Result.Ok(await settings.GetSignUpModeAsync(cancellationToken));
 
     public static async Task<Result> Handle(
         SetSignUpMode command,
@@ -463,8 +463,8 @@ public static class AdminHandlers
         CancellationToken cancellationToken
     ) => Result.Ok(await invites.ListOpenAsync(time.GetUtcNow(), cancellationToken));
 
-    public static async Task<Result<MadeSignUpInvite>> Handle(
-        MakeSignUpInvite command,
+    public static async Task<Result<CreateSignUpInviteResult>> Handle(
+        CreateSignUpInvite command,
         ISignUpInviteRepository invites,
         IAccountRepository accounts,
         IEmailSender mail,
@@ -475,9 +475,9 @@ public static class AdminHandlers
     {
         var email = AccountRules.CleanEmail(command.Email);
         if (email.Length > 0 && !AccountRules.IsEmail(email))
-            return Result.Fail<MadeSignUpInvite>(new EmailInvalid());
+            return Result.Fail<CreateSignUpInviteResult>(new EmailInvalid());
         if (command.SendEmail && email.Length == 0)
-            return Result.Fail<MadeSignUpInvite>(new SignUpInviteNotEmailable());
+            return Result.Fail<CreateSignUpInviteResult>(new SignUpInviteNotEmailable());
 
         var issued = SignUpInviteRules.Issue(
             Guid.CreateVersion7(),
@@ -485,9 +485,9 @@ public static class AdminHandlers
             command.AdminId,
             time.GetUtcNow()
         );
-        await invites.SaveAsync(
+        await invites.AddAsync(
             issued.Invite,
-            SignUpInviteRules.HashOf(issued.Token)!,
+            SignUpInviteRules.HashToken(issued.Token)!,
             cancellationToken
         );
 
@@ -498,10 +498,10 @@ public static class AdminHandlers
             {
                 var admin = await accounts.FindAsync(command.AdminId, cancellationToken);
                 await mail.SendAsync(
-                    SignUpInviteRules.MailFor(
+                    SignUpInviteRules.BuildInviteMail(
                         email,
                         admin?.DisplayName ?? "An admin",
-                        SignUpInviteRules.LinkTo(command.PageAddress, issued.Token),
+                        SignUpInviteRules.BuildInviteLink(command.PageAddress, issued.Token),
                         issued.Invite.ExpiresAt
                     ),
                     cancellationToken
@@ -521,7 +521,12 @@ public static class AdminHandlers
         }
 
         return Result.Ok(
-            new MadeSignUpInvite(issued.Invite.Id, issued.Token, issued.Invite.ExpiresAt, emailed)
+            new CreateSignUpInviteResult(
+                issued.Invite.Id,
+                issued.Token,
+                issued.Invite.ExpiresAt,
+                emailed
+            )
         );
     }
 
@@ -540,7 +545,7 @@ public static class AdminHandlers
             ? Result.Ok()
             : Result.Fail(new NoSuchSignUpInvite());
 
-    private static Result Outcome(AdminActionResult change) =>
+    private static Result ToResult(AdminActionResult change) =>
         change switch
         {
             AdminActionResult.Changed or AdminActionResult.Unchanged => Result.Ok(),

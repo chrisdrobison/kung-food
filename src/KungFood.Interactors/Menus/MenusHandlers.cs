@@ -28,7 +28,9 @@ public static class MenusHandlers
     {
         var householdId = query.Caller.HouseholdId;
         return await menus.FindAsync(householdId, query.MenuId, cancellationToken) is { } menu
-            ? Result.Ok(await ViewAsync(menu, householdId, recipes, photos, cancellationToken))
+            ? Result.Ok(
+                await BuildMenuViewAsync(menu, householdId, recipes, photos, cancellationToken)
+            )
             : Result.Fail<MenuView>(new NoSuchMenu());
     }
 
@@ -46,11 +48,13 @@ public static class MenusHandlers
         var menu = MenuRules.Create(Guid.CreateVersion7(), name, command.Date, command.ServeTime);
         if (!await menus.AddAsync(householdId, menu, MenuRules.MaxMenus, cancellationToken))
             return Result.Fail<MenuView>(new TooManyMenus(MenuRules.MaxMenus));
-        return Result.Ok(await ViewAsync(menu, householdId, recipes, photos, cancellationToken));
+        return Result.Ok(
+            await BuildMenuViewAsync(menu, householdId, recipes, photos, cancellationToken)
+        );
     }
 
     public static async Task<Result<MenuView>> Handle(
-        ChangeMenu command,
+        UpdateMenu command,
         IMenuRepository menus,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
@@ -68,7 +72,9 @@ public static class MenusHandlers
         );
         return kept is null
             ? Result.Fail<MenuView>(new NoSuchMenu())
-            : Result.Ok(await ViewAsync(kept, householdId, recipes, photos, cancellationToken));
+            : Result.Ok(
+                await BuildMenuViewAsync(kept, householdId, recipes, photos, cancellationToken)
+            );
     }
 
     public static async Task<Result> Handle(
@@ -89,7 +95,10 @@ public static class MenusHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (CookLogRules.ScaleOf(command.ScaleNumerator, command.ScaleDenominator) is not { } scale)
+        if (
+            CookLogRules.ParseScale(command.ScaleNumerator, command.ScaleDenominator)
+            is not { } scale
+        )
             return Result.Fail<MenuView>(new DishScaleInvalid(CookLogRules.ScalePartMax));
         if (
             await recipes.FindAsync(householdId, command.RecipeId, cancellationToken)
@@ -103,7 +112,7 @@ public static class MenusHandlers
             command.MenuId,
             menu =>
             {
-                refusal = MenuRules.ProblemWithAdding(menu, recipe.Id) switch
+                refusal = MenuRules.FindAddDishProblem(menu, recipe.Id) switch
                 {
                     MenuDishProblem.RecipeOnMenu => new RecipeAlreadyOnMenu(),
                     MenuDishProblem.Full => new MenuFull(MenuRules.MaxDishes),
@@ -118,11 +127,18 @@ public static class MenusHandlers
             },
             cancellationToken
         );
-        return await AnsweredAsync(kept, refusal, householdId, recipes, photos, cancellationToken);
+        return await ToMenuResultAsync(
+            kept,
+            refusal,
+            householdId,
+            recipes,
+            photos,
+            cancellationToken
+        );
     }
 
     public static async Task<Result<MenuView>> Handle(
-        ChangeMenuDish command,
+        UpdateMenuDish command,
         IMenuRepository menus,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
@@ -130,7 +146,10 @@ public static class MenusHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (CookLogRules.ScaleOf(command.ScaleNumerator, command.ScaleDenominator) is not { } scale)
+        if (
+            CookLogRules.ParseScale(command.ScaleNumerator, command.ScaleDenominator)
+            is not { } scale
+        )
             return Result.Fail<MenuView>(new DishScaleInvalid(CookLogRules.ScalePartMax));
 
         IError? refusal = null;
@@ -145,7 +164,14 @@ public static class MenusHandlers
             },
             cancellationToken
         );
-        return await AnsweredAsync(kept, refusal, householdId, recipes, photos, cancellationToken);
+        return await ToMenuResultAsync(
+            kept,
+            refusal,
+            householdId,
+            recipes,
+            photos,
+            cancellationToken
+        );
     }
 
     public static async Task<Result<MenuView>> Handle(
@@ -169,10 +195,17 @@ public static class MenusHandlers
             },
             cancellationToken
         );
-        return await AnsweredAsync(kept, refusal, householdId, recipes, photos, cancellationToken);
+        return await ToMenuResultAsync(
+            kept,
+            refusal,
+            householdId,
+            recipes,
+            photos,
+            cancellationToken
+        );
     }
 
-    private static async Task<Result<MenuView>> AnsweredAsync(
+    private static async Task<Result<MenuView>> ToMenuResultAsync(
         Menu? kept,
         IError? refusal,
         Guid householdId,
@@ -181,10 +214,12 @@ public static class MenusHandlers
         CancellationToken cancellationToken
     ) =>
         kept is not null
-            ? Result.Ok(await ViewAsync(kept, householdId, recipes, photos, cancellationToken))
+            ? Result.Ok(
+                await BuildMenuViewAsync(kept, householdId, recipes, photos, cancellationToken)
+            )
             : Result.Fail<MenuView>(refusal ?? new NoSuchMenu());
 
-    private static async Task<MenuView> ViewAsync(
+    private static async Task<MenuView> BuildMenuViewAsync(
         Menu menu,
         Guid householdId,
         IRecipeRepository recipes,
@@ -209,6 +244,6 @@ public static class MenusHandlers
                     Photo = photoOf.GetValueOrDefault(listing.Id),
                 };
         }
-        return MenuRules.View(menu, listings);
+        return MenuRules.BuildView(menu, listings);
     }
 }

@@ -1,8 +1,8 @@
-import { makeOwner, renameHousehold, stepDown, type HouseholdSummary } from '@/api'
+import { makeOwner, renameHousehold, stepDown, type HouseholdDetail } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 
 /** Every household the account belongs to, and the one the app works in. */
-export async function loadHouseholds(): Promise<{ households: HouseholdSummary[]; current: HouseholdSummary }> {
+export async function loadHouseholds(): Promise<{ households: HouseholdDetail[]; current: HouseholdDetail }> {
   const store = useHouseholdStore()
   const households = await store.refresh()
   const current = households.find((h) => h.id === store.householdId)
@@ -10,17 +10,17 @@ export async function loadHouseholds(): Promise<{ households: HouseholdSummary[]
   return { households, current }
 }
 
-export async function renameCurrentHousehold(name: string): Promise<HouseholdSummary> {
+export async function renameCurrentHousehold(name: string): Promise<HouseholdDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await renameHousehold({ path: { householdId }, body: { name } })).data
 }
 
-export async function makeCurrentHouseholdOwner(accountId: string): Promise<HouseholdSummary> {
+export async function makeCurrentHouseholdOwner(accountId: string): Promise<HouseholdDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await makeOwner({ path: { householdId, accountId } })).data
 }
 
-export async function stepDownInCurrentHousehold(): Promise<HouseholdSummary> {
+export async function stepDownInCurrentHousehold(): Promise<HouseholdDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await stepDown({ path: { householdId } })).data
 }

@@ -5,7 +5,7 @@ import { useOnline } from '@/features/export/useOnline'
 import AppButton from '@/ui/AppButton.vue'
 import DeleteHouseholdDialog from './DeleteHouseholdDialog.vue'
 import { deleteHouseholdLabel, sectionText, sectionTitle } from './householdDeletionText'
-import type { HouseholdView } from './useHousehold'
+import type { HouseholdView } from './useAccountHousehold'
 
 const props = defineProps<{ view: HouseholdView; offline?: boolean }>()
 

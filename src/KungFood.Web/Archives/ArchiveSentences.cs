@@ -7,7 +7,7 @@ internal static class ArchiveSentences
 {
     private const string Advice = "Choose the zip that Download everything made.";
 
-    public static string Of(ArchiveProblem problem) =>
+    public static string DescribeProblem(ArchiveProblem problem) =>
         problem switch
         {
             ArchiveProblem.Empty => $"The file is empty. {Advice}",

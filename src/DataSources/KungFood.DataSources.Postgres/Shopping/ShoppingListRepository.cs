@@ -42,14 +42,14 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
                 await db
                     .ShoppingItems.Where(i => i.HouseholdId == householdId)
                     .ExecuteDeleteAsync(cancellationToken);
-                Forget();
+                DetachTrackedRows();
                 for (var at = 0; at < changed.Items.Count; at++)
                 {
                     var item = changed.Items[at];
-                    db.ShoppingItems.Add(RowOf(householdId, item, at));
+                    db.ShoppingItems.Add(ToRow(householdId, item, at));
                     db.ShoppingContributions.AddRange(
                         item.Contributions.Select(
-                            (c, position) => RowOf(householdId, item.Id, c, position)
+                            (c, position) => ToRow(householdId, item.Id, c, position)
                         )
                     );
                 }
@@ -60,7 +60,7 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
                         l => l.SetProperty(x => x.Version, x => x.Version + 1),
                         cancellationToken
                     );
-                Forget();
+                DetachTrackedRows();
                 return changed with { Version = changed.Version + 1 };
             },
             cancellationToken
@@ -105,7 +105,7 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
     }
 
     /// <summary>Detaches tracked shopping rows that bulk deletes left stale.</summary>
-    private void Forget()
+    private void DetachTrackedRows()
     {
         foreach (
             var held in db
@@ -116,7 +116,7 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
             held.State = EntityState.Detached;
     }
 
-    private static ShoppingContribution RowOf(
+    private static ShoppingContribution ToRow(
         Guid householdId,
         Guid itemId,
         Domain.Shopping.ShoppingContribution contribution,
@@ -140,7 +140,7 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
             ScaleDenominator = contribution.Scale.Denominator,
         };
 
-    private static ShoppingItem RowOf(
+    private static ShoppingItem ToRow(
         Guid householdId,
         Domain.Shopping.ShoppingItem item,
         int position

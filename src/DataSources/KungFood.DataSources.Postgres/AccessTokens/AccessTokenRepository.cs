@@ -79,7 +79,7 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
             cancellationToken
         ) > 0;
 
-    public Task<AccessTokenOwner?> FindAsync(
+    public Task<AccessTokenOwner?> FindOwnerBySecretHashAsync(
         byte[] secretHash,
         CancellationToken cancellationToken = default
     ) =>
@@ -97,7 +97,7 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
             ))
             .FirstOrDefaultAsync(cancellationToken);
 
-    public async Task TouchAsync(
+    public async Task RecordUseAsync(
         Guid householdId,
         Guid tokenId,
         DateTimeOffset now,

@@ -27,7 +27,7 @@ const googleReturn = computed(() => `/api/auth/google/sign-in?reauthenticate=tru
 onMounted(() => void methods.load())
 
 /** Retries the action after a new sign-in; another or unusable account goes to the start. */
-async function signedInAgain(result: Awaited<ReturnType<typeof session.signIn>>, before: string | undefined) {
+async function handleSignedInAgain(result: Awaited<ReturnType<typeof session.signIn>>, before: string | undefined) {
   if (result) {
     failure.value = result.message
     return
@@ -44,32 +44,32 @@ async function signedInAgain(result: Awaited<ReturnType<typeof session.signIn>>,
   if (outcome === 'sign-in-again') failure.value = 'Could not confirm your sign-in. Try again.'
 }
 
-async function usePasskey() {
+async function signInWithPasskey() {
   if (working.value) return
   const before = session.account?.id
   working.value = true
   failure.value = null
   const result = await session.signIn()
   working.value = false
-  await signedInAgain(result, before)
+  await handleSignedInAgain(result, before)
 }
 
-async function usePassword() {
+async function signInWithPassword() {
   if (working.value) return
   const before = session.account?.id
   working.value = true
   failure.value = null
   const result = await session.signInWithPassword(session.account?.email ?? '', password.value)
   working.value = false
-  await signedInAgain(result, before)
+  await handleSignedInAgain(result, before)
 }
 </script>
 
 <template>
   <AppDialog v-model:open="open" title="Sign in again" description="For your safety, sign in again to continue.">
     <div class="grid gap-3">
-      <AppButton v-if="passkeys" label="Use a passkey" icon="lucide:key-round" :loading="working" @click="usePasskey" />
-      <form v-if="methods.hasPassword" class="grid gap-3" @submit.prevent="usePassword">
+      <AppButton v-if="passkeys" label="Use a passkey" icon="lucide:key-round" :loading="working" @click="signInWithPasskey" />
+      <form v-if="methods.hasPassword" class="grid gap-3" @submit.prevent="signInWithPassword">
         <AppField :model-value="session.account?.email ?? ''" label="Email" type="email" name="email" readonly />
         <AppField v-model="password" label="Password" type="password" name="password" autocomplete="current-password" />
         <AppButton type="submit" label="Use your password" variant="secondary" :loading="working" />

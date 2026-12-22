@@ -48,7 +48,7 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
                 cancellationToken
             );
             return new Blob(
-                await ContentOf(response, cancellationToken),
+                await ReadContentAsync(response, cancellationToken),
                 response.Headers.ContentType
             );
         }
@@ -87,7 +87,7 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
         var request = new ListObjectsV2Request
         {
             BucketName = options.Bucket,
-            Prefix = BlobKeys.PrefixOf(householdId),
+            Prefix = BlobKeys.GetHouseholdPrefix(householdId),
         };
 
         ListObjectsV2Response page;
@@ -109,7 +109,7 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
         } while (page.IsTruncated == true);
     }
 
-    private static async Task<byte[]> ContentOf(
+    private static async Task<byte[]> ReadContentAsync(
         GetObjectResponse response,
         CancellationToken cancellationToken
     )
@@ -121,7 +121,7 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
             return content;
         }
 
-        using var download = new PooledDownload();
+        using var download = new PooledDownloadStream();
         await response.ResponseStream.CopyToAsync(download, cancellationToken);
         return download.ToArray();
     }

@@ -13,7 +13,7 @@ public static class SubstituteSuggestions
     public const int MaxSentenceLength = 90;
 
     /// <summary>The lines whose fit is to buy, and no other, numbered from 1 in recipe order.</summary>
-    public static IReadOnlyList<SubstituteLine> ToBuy(
+    public static IReadOnlyList<SubstituteLine> SelectLinesToBuy(
         IEnumerable<RecipeLineText> lines,
         RecipePantryFit fit,
         FoodCatalogue catalogue
@@ -46,15 +46,15 @@ public static class SubstituteSuggestions
         {
             if (!byNumber.TryGetValue(item.Line, out var line) || !seen.Add(item.Line))
                 continue;
-            if (FoodsOf(item.Foods, line, onHand, catalogue) is not { } foods)
+            if (MatchFoods(item.Foods, line, onHand, catalogue) is not { } foods)
                 continue;
-            kept.Add((line.Number, new(line.LineId, foods, SentenceOf(item.Sentence))));
+            kept.Add((line.Number, new(line.LineId, foods, CleanSentence(item.Sentence))));
         }
 
         return [.. kept.OrderBy(k => k.Number).Select(k => k.Suggestion)];
     }
 
-    private static IReadOnlyList<string>? FoodsOf(
+    private static IReadOnlyList<string>? MatchFoods(
         IReadOnlyList<string> names,
         SubstituteLine line,
         IReadOnlySet<string> onHand,
@@ -79,7 +79,7 @@ public static class SubstituteSuggestions
         return [.. foods.Select(f => f.Name)];
     }
 
-    private static string? SentenceOf(string? sentence)
+    private static string? CleanSentence(string? sentence)
     {
         var trimmed = sentence?.Trim();
         return

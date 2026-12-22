@@ -1,20 +1,20 @@
 import { h, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { exact, findUnit, ratio, toTaste, type Quantity } from '@/kitchen'
+import { createExactQuantity, findUnit, createRational, toTaste, type Quantity } from '@/kitchen'
 import { mountApp } from '@/test/mountApp'
 import RecipeScale from './RecipeScale.vue'
-import { ingredientShown, parseScale, type Ingredient, type IngredientGroup } from './recipeView'
+import { describeShownIngredient, parseScale, type Ingredient, type IngredientGroup } from './recipeModel'
 
 const line = (id: string, text: string, quantity: Quantity | null): Ingredient => ({ id, text, food: null, note: null, quantity })
-const chicken = line('chicken', '1 1/2 lb chicken thighs', exact(ratio(3n, 2n), findUnit('lb')))
-const stock = line('stock', '1 cup chicken stock', exact(ratio(1n), findUnit('cup')))
-const eggs = line('eggs', '2 eggs', exact(ratio(2n)))
+const chicken = line('chicken', '1 1/2 lb chicken thighs', createExactQuantity(createRational(3n, 2n), findUnit('lb')))
+const stock = line('stock', '1 cup chicken stock', createExactQuantity(createRational(1n), findUnit('cup')))
+const eggs = line('eggs', '2 eggs', createExactQuantity(createRational(2n)))
 const withWeight = (ingredient: Ingredient, weight: Ingredient['weight']): Ingredient => ({ ...ingredient, weight })
-const largeEggs = line('large-eggs', '3 large eggs', exact(ratio(3n)))
-const breasts = line('breasts', '2 chicken breasts', exact(ratio(2n)))
-const flour = line('flour', '2 cups all-purpose flour', exact(ratio(2n), findUnit('cup')))
-const broth = line('broth', '1 cup broth', exact(ratio(1n), findUnit('cup')))
+const largeEggs = line('large-eggs', '3 large eggs', createExactQuantity(createRational(3n)))
+const breasts = line('breasts', '2 chicken breasts', createExactQuantity(createRational(2n)))
+const flour = line('flour', '2 cups all-purpose flour', createExactQuantity(createRational(2n), findUnit('cup')))
+const broth = line('broth', '1 cup broth', createExactQuantity(createRational(1n), findUnit('cup')))
 const salt = line('salt', 'salt to taste', toTaste())
 const groups = (...ingredients: Ingredient[]): IngredientGroup[] => [{ id: 'g', title: null, ingredients }]
 
@@ -22,7 +22,7 @@ function mountScale(recipe: IngredientGroup[]) {
   const scale = ref('1')
   mountApp(() => [
     h(RecipeScale, { modelValue: scale.value, 'onUpdate:modelValue': (value: string) => (scale.value = value), groups: recipe }),
-    h('ul', recipe.flatMap((group) => group.ingredients).map((ingredient) => h('li', { 'data-shown': ingredient.id }, ingredientShown(ingredient, parseScale(scale.value), 'us').text))),
+    h('ul', recipe.flatMap((group) => group.ingredients).map((ingredient) => h('li', { 'data-shown': ingredient.id }, describeShownIngredient(ingredient, parseScale(scale.value), 'us').text))),
   ])
   return scale
 }
@@ -95,7 +95,7 @@ describe('Scale from what you have', () => {
   })
 
   it('says the multiplier with the same glyphs the page uses', async () => {
-    mountScale(groups(line('a', '3 cups flour', exact(ratio(3n), findUnit('cup')))))
+    mountScale(groups(line('a', '3 cups flour', createExactQuantity(createRational(3n), findUnit('cup')))))
     await openDialog()
     await type('1.05')
 
@@ -221,7 +221,7 @@ describe('Scale from what you have', () => {
     }
 
     it('uses the line weight, with ~ and an accessible name for a USDA estimate', async () => {
-      mountScale(groups(withWeight(largeEggs, { grams: ratio(150n) })))
+      mountScale(groups(withWeight(largeEggs, { grams: createRational(150n) })))
       await openDialog()
       await pick('select[name="unit"]', 'g')
       await type('225')
@@ -232,7 +232,7 @@ describe('Scale from what you have', () => {
     })
 
     it('shows the weight in ounces for a volume line, and offers to round', async () => {
-      mountScale(groups(withWeight(flour, { grams: ratio(250n) })))
+      mountScale(groups(withWeight(flour, { grams: createRational(250n) })))
       await openDialog()
       await pick('select[name="unit"]', 'oz')
       await type('9')
@@ -242,7 +242,7 @@ describe('Scale from what you have', () => {
     })
 
     it('shows a household weight with no ~', async () => {
-      mountScale(groups(withWeight(largeEggs, { grams: ratio(180n), source: 'household' })))
+      mountScale(groups(withWeight(largeEggs, { grams: createRational(180n), source: 'household' })))
       await openDialog()
       await pick('select[name="unit"]', 'g')
       await type('270')
@@ -293,7 +293,7 @@ describe('Scale from what you have', () => {
     })
 
     it('keeps the line unit for a count with a weight on file when count is chosen', async () => {
-      const scale = mountScale(groups(withWeight(breasts, { grams: ratio(300n) })))
+      const scale = mountScale(groups(withWeight(breasts, { grams: createRational(300n) })))
       await openDialog()
       await type('3')
 

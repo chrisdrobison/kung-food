@@ -1,7 +1,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { ApiProblem, type RecipeListItem } from '@/api'
 import { type Delta, moveGroup, moveItem, stepGroup, stepItem } from '@/features/recipe/editor/moves'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import type { SortMove } from '@/ui/sortable'
 import { useAppToast } from '@/ui/useAppToast'
 import {
@@ -10,10 +10,10 @@ import {
   type SectionIds,
   cloneLayout,
   flatten,
-  layoutOf,
+  buildLayout,
   moveToSection,
-  orderOf,
-  sectionOf,
+  buildOrderRequest,
+  findSectionId,
 } from './cookbookLayout'
 import {
   type DuplicateGroup,
@@ -24,10 +24,10 @@ import {
   addSectionTo,
   addSuggestedSectionsTo,
   addSuggestedTagsTo,
-  failureMessage,
+  getFailureMessage,
   findDuplicatesIn,
   loadCookbook,
-  recipeCount,
+  formatRecipeCount,
   removeRecipeFrom,
   removeSectionFrom,
   renameSectionOf,
@@ -36,7 +36,7 @@ import {
   suggestTagsFor,
 } from './cookbookSource'
 
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+const capitaliseFirstLetter = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 export interface CookbookState {
   recipes: RecipeListItem[]
@@ -45,7 +45,7 @@ export interface CookbookState {
 
 export interface CookbookRecipeOperations {
   reload: () => Promise<CookbookState>
-  saveOrder: (order: ReturnType<typeof orderOf>) => Promise<void>
+  saveOrder: (order: ReturnType<typeof buildOrderRequest>) => Promise<void>
   remove: (recipeId: string) => Promise<void>
   add: (recipeId: string) => Promise<void>
   /** Only the household that has the cookbook makes, renames and removes sections. */
@@ -83,7 +83,7 @@ export interface SectionSuggestion {
 }
 
 /** The household's own cookbook: the calls the cookbook page makes. */
-export const ownCookbookOperations = (cookbookId: string): CookbookRecipeOperations => ({
+export const createOwnCookbookOperations = (cookbookId: string): CookbookRecipeOperations => ({
   reload: async () => loadCookbook(cookbookId),
   saveOrder: (order) => saveOrder(cookbookId, order),
   remove: (recipeId) => removeRecipeFrom(cookbookId, recipeId),
@@ -114,9 +114,9 @@ export function useCookbookRecipes(
   cookbookId: string,
   name: () => string,
   first: CookbookState,
-  operations: CookbookRecipeOperations = ownCookbookOperations(cookbookId),
+  operations: CookbookRecipeOperations = createOwnCookbookOperations(cookbookId),
 ) {
-  const initial = layoutOf(first.recipes, first.sections)
+  const initial = buildLayout(first.recipes, first.sections)
   const layout = ref<CookbookLayout>(cloneLayout(initial))
   const recipes = computed(() => flatten(layout.value))
   const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
@@ -161,7 +161,7 @@ export function useCookbookRecipes(
   }
 
   /** Runs a dialog's change in its turn; its refusal goes to the dialog. */
-  function serial<T>(task: () => Promise<T>): Promise<T> {
+  function runInTurn<T>(task: () => Promise<T>): Promise<T> {
     const run = chain.then(task)
     chain = run.then(
       () => undefined,
@@ -172,7 +172,7 @@ export function useCookbookRecipes(
 
   async function readAgain() {
     const state = await operations.reload()
-    confirmed = layoutOf(state.recipes, state.sections)
+    confirmed = buildLayout(state.recipes, state.sections)
     layout.value = cloneLayout(confirmed)
   }
 
@@ -182,25 +182,25 @@ export function useCookbookRecipes(
     problem.value = text
   }
 
-  async function reloaded(text = 'Someone else changed this cookbook, so it was loaded again. Your change was not saved.') {
+  async function reloadWithNotice(text = 'Someone else changed this cookbook, so it was loaded again. Your change was not saved.') {
     await readAgain()
     tell(text)
     saveState.value = 'idle'
   }
 
-  const refusedAs = (error: unknown, slug: string) => error instanceof ApiProblem && error.type?.endsWith(slug)
+  const isRefusedAs = (error: unknown, slug: string) => error instanceof ApiProblem && error.type?.endsWith(slug)
 
   async function putBack(error: unknown) {
-    if (refusedAs(error, 'cookbook-order-mismatch')) {
+    if (isRefusedAs(error, 'cookbook-order-mismatch')) {
       try {
-        await reloaded()
+        await reloadWithNotice()
         return
       } catch {
         // Fall through to the plain message.
       }
     }
     layout.value = cloneLayout(confirmed)
-    tell(`The change could not be saved, so the cookbook was put back as it was. ${failureMessage(failureOf(error))}`)
+    tell(`The change could not be saved, so the cookbook was put back as it was. ${getFailureMessage(toFailure(error))}`)
     saveState.value = 'idle'
   }
 
@@ -208,54 +208,54 @@ export function useCookbookRecipes(
     problem.value = null
     layout.value = next
     announce(message)
-    const order = orderOf(next)
+    const order = buildOrderRequest(next)
     void enqueue(async () => {
       await operations.saveOrder(order)
       confirmed = cloneLayout(next)
     })
   }
 
-  const placesOf = (of: CookbookLayout): Place[] => [
+  const listPlaces = (of: CookbookLayout): Place[] => [
     { key: LOOSE, name: 'No section', items: of.loose },
     ...of.sections.map((section) => ({ key: section.id, name: section.name, items: section.recipes })),
   ]
 
-  const placed = (recipe: RecipeListItem, index: number, count: number, place: Place, sections: boolean) =>
-    `${sentence(recipe.title)} moved to position ${index + 1} of ${count}${sections ? ` in ${place.name}` : ''}.`
+  const describeRecipePlace = (recipe: RecipeListItem, index: number, count: number, place: Place, sections: boolean) =>
+    `${capitaliseFirstLetter(recipe.title)} moved to position ${index + 1} of ${count}${sections ? ` in ${place.name}` : ''}.`
 
   /** A recipe dropped at an index of a list (by its id: `LOOSE` or a section's) by mouse or touch. */
   function drop(move: SortMove) {
     const next = cloneLayout(layout.value)
-    const places = placesOf(next)
+    const places = listPlaces(next)
     const recipe = flatten(next).find((r) => r.id === move.id)
     const to = places.find((place) => place.key === move.to)
     const result = recipe && to ? moveItem(kind, places, recipe, to, move.index) : null
-    if (recipe && result) reorder(next, placed(recipe, result.index, result.count, result.group, next.sections.length > 0))
+    if (recipe && result) reorder(next, describeRecipePlace(recipe, result.index, result.count, result.group, next.sections.length > 0))
   }
 
   /** A recipe moved one place by keyboard, on into the next list at the end of one. False at the edge, which is announced. */
   function step(id: string, delta: Delta) {
     const next = cloneLayout(layout.value)
-    const places = placesOf(next)
+    const places = listPlaces(next)
     const recipe = flatten(next).find((r) => r.id === id)
     if (!recipe) return false
     const result = stepItem(kind, places, recipe, delta)
     if (!result) {
-      announce(`${sentence(recipe.title)} is already ${delta < 0 ? 'first' : 'last'}.`)
+      announce(`${capitaliseFirstLetter(recipe.title)} is already ${delta < 0 ? 'first' : 'last'}.`)
       return false
     }
-    reorder(next, placed(recipe, result.index, result.count, result.group, next.sections.length > 0))
+    reorder(next, describeRecipePlace(recipe, result.index, result.count, result.group, next.sections.length > 0))
     return true
   }
 
-  const sectionPlaced = (title: string, index: number, count: number) => `${sentence(title)} moved to position ${index + 1} of ${count}.`
+  const describeSectionPlace = (title: string, index: number, count: number) => `${capitaliseFirstLetter(title)} moved to position ${index + 1} of ${count}.`
 
   /** A section dropped at an index among the sections. */
   function dropSection(move: SortMove) {
     const next = cloneLayout(layout.value)
     const section = next.sections.find((s) => s.id === move.id)
     const result = section ? moveGroup(next.sections, section, move.index) : null
-    if (section && result) reorder(next, sectionPlaced(section.name, result.index, result.count))
+    if (section && result) reorder(next, describeSectionPlace(section.name, result.index, result.count))
   }
 
   function stepSectionBy(id: string, delta: Delta) {
@@ -264,10 +264,10 @@ export function useCookbookRecipes(
     if (!section) return false
     const result = stepGroup(next.sections, section, delta)
     if (!result) {
-      announce(`${sentence(section.name)} is already ${delta < 0 ? 'first' : 'last'}.`)
+      announce(`${capitaliseFirstLetter(section.name)} is already ${delta < 0 ? 'first' : 'last'}.`)
       return false
     }
-    reorder(next, sectionPlaced(section.name, result.index, result.count))
+    reorder(next, describeSectionPlace(section.name, result.index, result.count))
     return true
   }
 
@@ -277,7 +277,7 @@ export function useCookbookRecipes(
     const next = recipe ? moveToSection(layout.value, id, sectionId) : null
     if (!recipe || !next) return
     const target = next.sections.find((s) => s.id === sectionId)
-    reorder(next, target ? `${sentence(recipe.title)} moved to ${target.name}.` : `${sentence(recipe.title)} moved out of its section.`)
+    reorder(next, target ? `${capitaliseFirstLetter(recipe.title)} moved to ${target.name}.` : `${capitaliseFirstLetter(recipe.title)} moved out of its section.`)
   }
 
   /** True once the server has taken the recipe out of the cookbook. */
@@ -285,16 +285,16 @@ export function useCookbookRecipes(
     const recipe = recipes.value.find((r) => r.id === id)
     if (!recipe) return Promise.resolve(false)
     problem.value = null
-    const without = (list: RecipeListItem[]) => list.filter((r) => r.id !== id)
+    const removeById = (list: RecipeListItem[]) => list.filter((r) => r.id !== id)
     const dropFrom = (of: CookbookLayout): CookbookLayout => ({
-      loose: without(of.loose),
-      sections: of.sections.map((section) => ({ ...section, recipes: without(section.recipes) })),
+      loose: removeById(of.loose),
+      sections: of.sections.map((section) => ({ ...section, recipes: removeById(section.recipes) })),
     })
     return enqueue(async () => {
       await operations.remove(id)
       layout.value = dropFrom(layout.value)
       confirmed = dropFrom(confirmed)
-      announce(`${sentence(recipe.title)} removed from ${name()}.`)
+      announce(`${capitaliseFirstLetter(recipe.title)} removed from ${name()}.`)
     })
   }
 
@@ -306,13 +306,13 @@ export function useCookbookRecipes(
       await operations.add(recipe.id)
       layout.value = { ...layout.value, loose: [...layout.value.loose, recipe] }
       confirmed = { ...confirmed, loose: [...confirmed.loose, recipe] }
-      announce(`${sentence(recipe.title)} added to ${name()}.`)
+      announce(`${capitaliseFirstLetter(recipe.title)} added to ${name()}.`)
     })
   }
 
   /** The new section's id; a refusal is thrown for the dialog to show. */
   function addSection(typed: string) {
-    return serial(async () => {
+    return runInTurn(async () => {
       const made = await operations.addSection!(typed)
       const section = { id: made.id, name: made.name, recipes: [] }
       layout.value = { ...layout.value, sections: [...layout.value.sections, section] }
@@ -324,7 +324,7 @@ export function useCookbookRecipes(
   }
 
   function renameSection(sectionId: string, typed: string) {
-    return serial(async () => {
+    return runInTurn(async () => {
       const renamed = await operations.renameSection!(sectionId, typed)
       const rename = (of: CookbookLayout): CookbookLayout => ({
         ...of,
@@ -337,17 +337,17 @@ export function useCookbookRecipes(
   }
 
   function removeSection(sectionId: string) {
-    return serial(async () => {
+    return runInTurn(async () => {
       await operations.removeSection!(sectionId)
-      const without = (of: CookbookLayout): CookbookLayout => {
+      const removeSectionFromLayout = (of: CookbookLayout): CookbookLayout => {
         const gone = of.sections.find((section) => section.id === sectionId)
         return {
           loose: [...of.loose, ...(gone?.recipes ?? [])],
           sections: of.sections.filter((section) => section.id !== sectionId),
         }
       }
-      layout.value = without(layout.value)
-      confirmed = without(confirmed)
+      layout.value = removeSectionFromLayout(layout.value)
+      confirmed = removeSectionFromLayout(confirmed)
       problem.value = null
     })
   }
@@ -373,15 +373,15 @@ export function useCookbookRecipes(
 
   /** Puts the chosen recipes in sections, all or nothing. A refusal is thrown for the sheet to show, except that the cookbook was changed by someone else. */
   function acceptSections(chosen: SuggestedSection[]): Promise<AcceptedSections> {
-    return serial(async () => {
+    return runInTurn(async () => {
       const before = new Set(layout.value.sections.map((section) => section.id))
       let sections: SectionIds[]
       try {
         sections = await operations.addSuggestedSections!(chosen)
       } catch (error) {
-        if (refusedAs(error, 'cookbook-sections-mismatch')) {
+        if (isRefusedAs(error, 'cookbook-sections-mismatch')) {
           try {
-            await reloaded()
+            await reloadWithNotice()
             return { status: 'reloaded' }
           } catch {
             // Show the refusal in the sheet instead.
@@ -389,12 +389,12 @@ export function useCookbookRecipes(
         }
         throw error
       }
-      const next = layoutOf(flatten(layout.value), sections)
+      const next = buildLayout(flatten(layout.value), sections)
       layout.value = next
       confirmed = cloneLayout(next)
       problem.value = null
       const moved = chosen.reduce((sum, section) => sum + section.recipeIds.length, 0)
-      announce(`${recipeCount(moved)} moved into ${chosen.length} ${chosen.length === 1 ? 'section' : 'sections'}.`)
+      announce(`${formatRecipeCount(moved)} moved into ${chosen.length} ${chosen.length === 1 ? 'section' : 'sections'}.`)
       return { status: 'saved', first: chosen[0]!.sectionId ?? sections.find((section) => !before.has(section.id))!.id }
     })
   }
@@ -410,13 +410,13 @@ export function useCookbookRecipes(
 
   /** Puts the chosen tags on recipes and reads the cookbook's recipes again. A refusal is thrown for the sheet to show, except that the cookbook changed. */
   function acceptTags(chosen: AcceptedTag[]): Promise<AcceptedTags> {
-    return serial(async () => {
+    return runInTurn(async () => {
       try {
         await operations.addSuggestedTags!(chosen)
       } catch (error) {
-        if (refusedAs(error, 'cookbook-tags-mismatch')) {
+        if (isRefusedAs(error, 'cookbook-tags-mismatch')) {
           try {
-            await reloaded('The cookbook changed. Ask again.')
+            await reloadWithNotice('The cookbook changed. Ask again.')
             return { status: 'reloaded' }
           } catch {
             // Show the refusal in the sheet instead.
@@ -454,6 +454,6 @@ export function useCookbookRecipes(
     suggestTags,
     acceptTags,
     announce,
-    sectionOf: (recipeId: string) => sectionOf(layout.value, recipeId),
+    sectionOf: (recipeId: string) => findSectionId(layout.value, recipeId),
   }
 }

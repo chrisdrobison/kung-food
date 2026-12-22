@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RecipeDetail, UpdatedRecipe } from '@/api'
+import type { RecipeDetail, RecipeUpdate } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
@@ -216,7 +216,7 @@ describe('the shared recipe editor', () => {
 
     await save(app)
 
-    const sent = (await asked(app, 'PUT', recipePath)[0]!.json()) as UpdatedRecipe
+    const sent = (await asked(app, 'PUT', recipePath)[0]!.json()) as RecipeUpdate
     expect(sent.title).toBe('Red lentil soup')
     expect(sent.version).toBe(1)
     expect(asked(app, 'PUT', `${base}/recipes/${soupId}`)).toHaveLength(0)

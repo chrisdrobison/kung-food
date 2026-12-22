@@ -10,15 +10,15 @@ public class AccessTokenExpiry
     public async Task Each_lifetime_ends_at_an_exact_instant_after_now_and_never_has_none()
     {
         await Assert
-            .That(AccessTokenRules.ExpiryOf(AccessTokenLifetime.Days30, Now))
+            .That(AccessTokenRules.ComputeExpiry(AccessTokenLifetime.Days30, Now))
             .IsEqualTo(new DateTimeOffset(2027, 1, 6, 9, 0, 0, TimeSpan.Zero));
         await Assert
-            .That(AccessTokenRules.ExpiryOf(AccessTokenLifetime.Days90, Now))
+            .That(AccessTokenRules.ComputeExpiry(AccessTokenLifetime.Days90, Now))
             .IsEqualTo(new DateTimeOffset(2027, 3, 7, 9, 0, 0, TimeSpan.Zero));
         await Assert
-            .That(AccessTokenRules.ExpiryOf(AccessTokenLifetime.Year, Now))
+            .That(AccessTokenRules.ComputeExpiry(AccessTokenLifetime.Year, Now))
             .IsEqualTo(new DateTimeOffset(2027, 12, 7, 9, 0, 0, TimeSpan.Zero));
-        await Assert.That(AccessTokenRules.ExpiryOf(AccessTokenLifetime.Never, Now)).IsNull();
+        await Assert.That(AccessTokenRules.ComputeExpiry(AccessTokenLifetime.Never, Now)).IsNull();
     }
 
     [Test]

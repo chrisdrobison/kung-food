@@ -26,7 +26,10 @@ public class AccountsOverTheApi
             );
 
         var response = await site.Client()
-            .PostAsJsonAsync("/api/auth/register/begin", new NewAccount("sam@example.com", "S"));
+            .PostAsJsonAsync(
+                "/api/auth/register/begin",
+                new PasskeyRegistration("sam@example.com", "S")
+            );
 
         await Assert.That((int)response.StatusCode).IsEqualTo(400);
         await Assert

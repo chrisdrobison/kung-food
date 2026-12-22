@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { deleteRecipeOf, failureOf, forgetRecipe } from '../recipeSource'
+import { deleteRecipeOf, toFailure, forgetRecipe } from '../recipeSource'
 
 export interface DeleteTarget {
   recipeId: string
@@ -14,7 +14,7 @@ interface Deps {
   forget?: (recipeId: string) => Promise<void>
 }
 
-const history = (edits: number) => (edits > 0 ? `its history (${edits === 1 ? '1 edit' : `${edits} edits`})` : 'its history')
+const formatHistory = (edits: number) => (edits > 0 ? `its history (${edits === 1 ? '1 edit' : `${edits} edits`})` : 'its history')
 
 /** Deleting a recipe: what the confirmation says, and the request that does it. */
 export function useDeleteRecipe(target: DeleteTarget, { remove = deleteRecipeOf, forget = forgetRecipe }: Deps = {}) {
@@ -23,7 +23,7 @@ export function useDeleteRecipe(target: DeleteTarget, { remove = deleteRecipeOf,
   const problem = ref<string | null>(null)
 
   const lost = computed(() => {
-    const kept = history(target.edits)
+    const kept = formatHistory(target.edits)
     if (target.kept === 'page') return `The recipe, ${kept} and the saved copy of the page`
     if (target.kept === 'file') return `The recipe, ${kept} and the text taken from the file`
     if (target.kept === 'text') return `The recipe, ${kept} and the pasted text`
@@ -50,7 +50,7 @@ export function useDeleteRecipe(target: DeleteTarget, { remove = deleteRecipeOf,
       open.value = false
       return true
     } catch (error) {
-      const failure = failureOf(error)
+      const failure = toFailure(error)
       problem.value =
         failure.kind === 'unreachable' ? 'Deleting a recipe needs a connection. Try again when you are back online.' : failure.message
       return false

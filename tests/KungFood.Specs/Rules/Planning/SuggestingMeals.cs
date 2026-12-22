@@ -387,8 +387,8 @@ public class SuggestingMeals
         var plan = Planned(EatingOut(Day(3)));
 
         await Assert
-            .That(WeekProposer.EmptyDays(plan, Day(2)))
+            .That(WeekProposer.FindEmptyDays(plan, Day(2)))
             .IsEquivalentTo([Day(2), Day(4), Day(5), Day(6)], CollectionOrdering.Matching);
-        await Assert.That(WeekProposer.EmptyDays(plan, Day(10))).IsEmpty();
+        await Assert.That(WeekProposer.FindEmptyDays(plan, Day(10))).IsEmpty();
     }
 }

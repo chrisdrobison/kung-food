@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { type Delta } from '@/features/recipe/editor/moves'
-import { moveDelta } from '@/features/recipe/editor/useEditorMoves'
+import { getMoveDelta } from '@/features/recipe/editor/useEditorMoves'
 import AppDragHandle from '@/ui/AppDragHandle.vue'
 import AppSortable from '@/ui/AppSortable.vue'
-import { type SortMove, sortItem } from '@/ui/sortable'
+import { type SortMove, buildSortAttributes } from '@/ui/sortable'
 import { type CookbookLayout, LOOSE } from './cookbookLayout'
 import CookbookOrderRows from './CookbookOrderRows.vue'
 
@@ -20,24 +20,24 @@ const emit = defineEmits<{ drop: [move: SortMove]; dropSection: [move: SortMove]
 
 const root = ref<HTMLElement | null>(null)
 
-const handleOf = (id: string) => root.value?.querySelector<HTMLElement>(`[data-sort-id="${id}"] [data-sort-handle]`)
+const findDragHandle = (id: string) => root.value?.querySelector<HTMLElement>(`[data-sort-id="${id}"] [data-sort-handle]`)
 
 async function stepRecipe(id: string, delta: Delta) {
   const focused = document.activeElement as HTMLElement | null
   if (props.step(id, delta)) {
     await nextTick()
-    handleOf(id)?.focus()
+    findDragHandle(id)?.focus()
   } else focused?.focus()
 }
 
-async function sectionKey(event: KeyboardEvent, id: string) {
-  const delta = moveDelta(event)
+async function handleSectionKeydown(event: KeyboardEvent, id: string) {
+  const delta = getMoveDelta(event)
   if (delta === null) return
   event.preventDefault()
   const focused = event.currentTarget as HTMLElement | null
   if (props.stepSection(id, delta)) {
     await nextTick()
-    handleOf(id)?.focus()
+    findDragHandle(id)?.focus()
   } else focused?.querySelector<HTMLElement>('[data-sort-handle]')?.focus()
 }
 </script>
@@ -59,12 +59,12 @@ async function sectionKey(event: KeyboardEvent, id: string) {
         <section
           v-for="(section, at) in layout.sections"
           :key="section.id"
-          v-bind="sortItem('cookbook-section', section.id)"
+          v-bind="buildSortAttributes('cookbook-section', section.id)"
           role="group"
           :aria-label="section.name"
           data-order-section
         >
-          <div class="mb-1 flex items-center gap-2" @keydown="sectionKey($event, section.id)">
+          <div class="mb-1 flex items-center gap-2" @keydown="handleSectionKeydown($event, section.id)">
             <AppDragHandle
               kind="cookbook-section"
               :aria-label="`Move ${section.name}, position ${at + 1} of ${layout.sections.length}. Press Alt with the up or down arrow to move it.`"

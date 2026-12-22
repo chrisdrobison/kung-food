@@ -33,7 +33,7 @@ public interface IPantryRepository
     );
 
     /// <summary>The catalogue food id the household confirmed for the barcode, or null.</summary>
-    Task<string?> FoodOfBarcodeAsync(
+    Task<string?> FindFoodByBarcodeAsync(
         Guid householdId,
         Barcode barcode,
         CancellationToken cancellationToken = default

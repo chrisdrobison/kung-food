@@ -53,7 +53,7 @@ public class RecipeHistory
                 first,
                 "Pancakes",
                 [
-                    new IngredientGroupDraft(
+                    new IngredientGroupInput(
                         "Batter",
                         [WithAmount(batter.Lines[0], 5, 2), Keep(batter.Lines[1])],
                         batter.Id
@@ -97,7 +97,7 @@ public class RecipeHistory
                 sam,
                 first,
                 "Pancakes",
-                [new IngredientGroupDraft("Batter", [Keep(batter.Lines[0])], batter.Id)]
+                [new IngredientGroupInput("Batter", [Keep(batter.Lines[0])], batter.Id)]
             )
         ).Value;
 
@@ -121,7 +121,7 @@ public class RecipeHistory
         );
 
         var read = (await App.Send<Result<Recipe>>(new GetRecipe(sam, first.Id))).Value;
-        await Assert.That(refused.HasError<RecipeChanged>()).IsTrue();
+        await Assert.That(refused.HasError<RecipeVersionConflict>()).IsTrue();
         await Assert.That(((RecipeInvalid)unversioned.Errors.Single()).Field).IsEqualTo("version");
         await Assert.That(RecipeShape.Of(read)).IsEqualTo(RecipeShape.Of(second));
     }
@@ -184,11 +184,11 @@ public class RecipeHistory
                     sam,
                     "Dressing",
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
                             [
-                                new IngredientLineDraft("1/3 cup oil", 1, 3, "cup", "oil", null),
-                                new IngredientLineDraft(
+                                new IngredientLineInput("1/3 cup oil", 1, 3, "cup", "oil", null),
+                                new IngredientLineInput(
                                     "1-2 tbsp lemon",
                                     1,
                                     1,

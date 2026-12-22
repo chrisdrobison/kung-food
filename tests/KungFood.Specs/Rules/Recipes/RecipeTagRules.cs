@@ -31,9 +31,9 @@ public class RecipeTagRules
     [Test]
     public async Task A_tag_of_forty_characters_is_the_longest_and_one_over_is_at_fault()
     {
-        await Assert.That(RecipeTags.FirstFault([new string('t', 40)])).IsNull();
+        await Assert.That(RecipeTags.FindFirstFault([new string('t', 40)])).IsNull();
         await Assert
-            .That(RecipeTags.FirstFault(["fine", new string('t', 41)]))
+            .That(RecipeTags.FindFirstFault(["fine", new string('t', 41)]))
             .IsEqualTo(new TagFault(1, TagProblem.TooLong));
     }
 
@@ -43,10 +43,10 @@ public class RecipeTagRules
         var twenty = Enumerable.Range(0, 20).Select(i => $"tag {i}").ToList();
 
         await Assert
-            .That(RecipeTags.FirstFault(RecipeTags.CleanAll([.. twenty, "", " "])))
+            .That(RecipeTags.FindFirstFault(RecipeTags.CleanAll([.. twenty, "", " "])))
             .IsNull();
         await Assert
-            .That(RecipeTags.FirstFault([.. twenty, "tag 20"]))
+            .That(RecipeTags.FindFirstFault([.. twenty, "tag 20"]))
             .IsEqualTo(new TagFault(null, TagProblem.TooMany));
     }
 
@@ -54,10 +54,10 @@ public class RecipeTagRules
     public async Task A_tag_with_a_comma_or_a_control_character_is_at_fault_but_a_line_break_is_only_whitespace()
     {
         await Assert
-            .That(RecipeTags.FirstFault(["quick, easy"]))
+            .That(RecipeTags.FindFirstFault(["quick, easy"]))
             .IsEqualTo(new TagFault(0, TagProblem.HasComma));
         await Assert
-            .That(RecipeTags.FirstFault(["bad\u0007bell"]))
+            .That(RecipeTags.FindFirstFault(["bad\u0007bell"]))
             .IsEqualTo(new TagFault(0, TagProblem.HasControlCharacter));
         await Assert.That(RecipeTags.CleanAll(["one\npot"]).Single()).IsEqualTo("one pot");
     }
@@ -66,10 +66,10 @@ public class RecipeTagRules
     public async Task Two_tags_that_differ_only_in_case_or_accents_are_a_duplicate()
     {
         await Assert
-            .That(RecipeTags.FirstFault(["Vegetarian", "easy", "vegetarian"]))
+            .That(RecipeTags.FindFirstFault(["Vegetarian", "easy", "vegetarian"]))
             .IsEqualTo(new TagFault(2, TagProblem.Duplicate));
         await Assert
-            .That(RecipeTags.FirstFault(["Crème", "creme"]))
+            .That(RecipeTags.FindFirstFault(["Crème", "creme"]))
             .IsEqualTo(new TagFault(1, TagProblem.Duplicate));
     }
 
@@ -142,13 +142,15 @@ public class RecipeTagRules
     public async Task A_new_name_that_is_blank_has_a_comma_or_a_control_character_is_at_fault(
         string? typed,
         TagProblem problem
-    ) => await Assert.That(RecipeTags.NameFault(typed)).IsEqualTo(problem);
+    ) => await Assert.That(RecipeTags.FindNameFault(typed)).IsEqualTo(problem);
 
     [Test]
     public async Task A_new_name_of_forty_characters_is_the_longest()
     {
-        await Assert.That(RecipeTags.NameFault(new string('t', 40))).IsNull();
-        await Assert.That(RecipeTags.NameFault(new string('t', 41))).IsEqualTo(TagProblem.TooLong);
+        await Assert.That(RecipeTags.FindNameFault(new string('t', 40))).IsNull();
+        await Assert
+            .That(RecipeTags.FindNameFault(new string('t', 41)))
+            .IsEqualTo(TagProblem.TooLong);
     }
 
     [Test]

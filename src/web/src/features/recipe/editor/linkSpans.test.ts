@@ -1,27 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { editBetween, relink, replaceMention, type LinkSpan } from './linkSpans'
+import { findEdit, relink, replaceMention, type LinkSpan } from './linkSpans'
 
 const span = (lineKey: string, start: number, length: number): LinkSpan => ({ lineKey, start, length })
 
 describe('the edit between two texts', () => {
   it('finds an insertion, a deletion and a replacement', () => {
-    expect(editBetween('Whisk eggs', 'Whisk the eggs')).toEqual({ start: 6, removed: 0, inserted: 4 })
-    expect(editBetween('Whisk the eggs', 'Whisk eggs')).toEqual({ start: 6, removed: 4, inserted: 0 })
-    expect(editBetween('Whisk eggs', 'Whisk flour')).toEqual({ start: 6, removed: 4, inserted: 5 })
+    expect(findEdit('Whisk eggs', 'Whisk the eggs')).toEqual({ start: 6, removed: 0, inserted: 4 })
+    expect(findEdit('Whisk the eggs', 'Whisk eggs')).toEqual({ start: 6, removed: 4, inserted: 0 })
+    expect(findEdit('Whisk eggs', 'Whisk flour')).toEqual({ start: 6, removed: 4, inserted: 5 })
   })
 
   it('is null when nothing changed', () => {
-    expect(editBetween('same', 'same')).toBeNull()
+    expect(findEdit('same', 'same')).toBeNull()
   })
 
   it('does not let the prefix and the suffix overlap when a repeated letter is typed', () => {
-    expect(editBetween('aa', 'aaa')).toEqual({ start: 2, removed: 0, inserted: 1 })
-    expect(editBetween('abab', 'ab')).toEqual({ start: 2, removed: 2, inserted: 0 })
+    expect(findEdit('aa', 'aaa')).toEqual({ start: 2, removed: 0, inserted: 1 })
+    expect(findEdit('abab', 'ab')).toEqual({ start: 2, removed: 2, inserted: 0 })
   })
 
   it('treats a cut or a paste of any size as one edit', () => {
-    expect(editBetween('one two three', 'one three')).toEqual({ start: 5, removed: 4, inserted: 0 })
-    expect(editBetween('one', 'one two three')).toEqual({ start: 3, removed: 0, inserted: 10 })
+    expect(findEdit('one two three', 'one three')).toEqual({ start: 5, removed: 4, inserted: 0 })
+    expect(findEdit('one', 'one two three')).toEqual({ start: 3, removed: 0, inserted: 10 })
   })
 })
 

@@ -30,10 +30,10 @@ internal static class PlanningScenes
                     who,
                     title,
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
                             [
-                                .. lines.Select(l => new IngredientLineDraft(
+                                .. lines.Select(l => new IngredientLineInput(
                                     l,
                                     null,
                                     null,
@@ -62,10 +62,10 @@ internal static class PlanningScenes
                     who,
                     title,
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
                             [
-                                .. lines.Select(l => new IngredientLineDraft(
+                                .. lines.Select(l => new IngredientLineInput(
                                     l,
                                     null,
                                     null,
@@ -77,7 +77,7 @@ internal static class PlanningScenes
                         ),
                     ],
                     [],
-                    Facts: new RecipeFactsDraft(TotalMinutes: totalMinutes)
+                    Facts: new RecipeFactsInput(TotalMinutes: totalMinutes)
                 )
             )
         ).Value;
@@ -86,7 +86,7 @@ internal static class PlanningScenes
         this UseCaseSystem app,
         Caller who,
         string title,
-        params IngredientLineDraft[] lines
+        params IngredientLineInput[] lines
     ) => Shopping.ShoppingScenes.MakeRecipe(app, who, title, lines);
 
     public static async Task<Eater> Eater(this UseCaseSystem app, Caller who, string name) =>
@@ -175,7 +175,7 @@ internal static class PlanningScenes
         Guid mealId,
         DateOnly day,
         int position
-    ) => app.Send<Result<WeekPlanView>>(new PlacePlannedMeal(who, Week, mealId, day, position));
+    ) => app.Send<Result<WeekPlanView>>(new MovePlannedMeal(who, Week, mealId, day, position));
 
     public static Task<Result<WeekPlanView>> Remove(
         this UseCaseSystem app,
@@ -193,7 +193,7 @@ internal static class PlanningScenes
         string? note
     ) =>
         app.Send<Result<WeekPlanView>>(
-            new ChangePlannedMeal(who, Week, mealId, numerator, denominator, eaters, note)
+            new UpdatePlannedMeal(who, Week, mealId, numerator, denominator, eaters, note)
         );
 
     public static PlannedMealView MealOn(this WeekPlanView view, DateOnly day, int position) =>

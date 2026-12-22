@@ -5,8 +5,8 @@ import HouseholdDeletionNotices from '@/features/household/HouseholdDeletionNoti
 import SuspendedHousehold from '@/features/household/SuspendedHousehold.vue'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
-import { navName, tabName } from '@/features/cookbookActivity/cookbookActivityWords'
-import { useRecipeGroups } from '@/features/recipe/useRecipeGroups'
+import { formatNavAccessibleName, formatTabAccessibleName } from '@/features/cookbookActivity/cookbookActivityText'
+import { useCookbooksAndTagsStore } from '@/features/recipe/useCookbooksAndTagsStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppNavItem from '@/ui/AppNavItem.vue'
 import AccountLink from './AccountLink.vue'
@@ -21,13 +21,13 @@ const chrome = computed(() => !route.meta.public && !route.meta.fullscreen && !r
 
 const session = useSessionStore()
 const household = useHouseholdStore()
-const groups = useRecipeGroups()
+const groups = useCookbooksAndTagsStore()
 const activity = useCookbookActivity()
 const signedIn = computed(() => session.status === 'signedIn' || session.mayWorkOffline)
 // The account page stays open, so a member can sign out or change what is theirs.
 const suspended = computed(() => chrome.value && household.suspended && route.path !== '/account')
-watch(() => chrome.value && signedIn.value && !household.suspended, (on) => groups.want(on), { immediate: true })
-watch(() => chrome.value && signedIn.value && !household.suspended, (on) => activity.want(on), { immediate: true })
+watch(() => chrome.value && signedIn.value && !household.suspended, (on) => groups.setReading(on), { immediate: true })
+watch(() => chrome.value && signedIn.value && !household.suspended, (on) => activity.setReading(on), { immediate: true })
 watch(
   () => route.path,
   (path) => {
@@ -35,19 +35,19 @@ watch(
   },
 )
 onBeforeUnmount(() => {
-  groups.want(false)
-  activity.want(false)
+  groups.setReading(false)
+  activity.setReading(false)
 })
 
 // The total of what is new in cookbooks shows on Cookbooks at the side, and on Recipes in the tab bar, where cookbooks sit.
 const sideItems = computed(() =>
   sideNavItems.map((item) =>
-    item.to === '/cookbooks' ? { ...item, badge: activity.total, accessibleName: activity.total > 0 ? navName(item.label, activity.total) : undefined } : item,
+    item.to === '/cookbooks' ? { ...item, badge: activity.total, accessibleName: activity.total > 0 ? formatNavAccessibleName(item.label, activity.total) : undefined } : item,
   ),
 )
 const tabItems = computed(() =>
   tabNavItems.map((item) =>
-    item.to === '/recipes' ? { ...item, badge: activity.total, accessibleName: activity.total > 0 ? tabName(item.label, activity.total) : undefined } : item,
+    item.to === '/recipes' ? { ...item, badge: activity.total, accessibleName: activity.total > 0 ? formatTabAccessibleName(item.label, activity.total) : undefined } : item,
   ),
 )
 </script>

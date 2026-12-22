@@ -30,7 +30,7 @@ internal sealed class HouseholdArchiveEntries(
         var written = new Dictionary<Guid, (string Title, string Path)>();
         var savers = new Dictionary<Guid, string?>();
 
-        yield return ArchiveEntry.Of("README.txt", exportedAt, ArchiveReadme.Bytes());
+        yield return ArchiveEntry.FromBytes("README.txt", exportedAt, ArchiveReadme.GetBytes());
 
         var listed = await recipes.ListAsync(householdId, cancellationToken: cancellationToken);
         var photoOf = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>
@@ -46,7 +46,7 @@ internal sealed class HouseholdArchiveEntries(
             )
                 continue;
 
-            var name = names.Next(recipe.Id, recipe.Title);
+            var name = names.ClaimFileName(recipe.Id, recipe.Title);
             var path = $"recipes/{name}.jsonld";
             ArchivedPhoto? photo = null;
             if (photoOf.TryGetValue(recipe.Id, out var photoRecord))
@@ -64,13 +64,13 @@ internal sealed class HouseholdArchiveEntries(
 
             counts.Recipes++;
             written[recipe.Id] = (recipe.Title, path);
-            yield return ArchiveEntry.Of(
+            yield return ArchiveEntry.FromBytes(
                 path,
                 recipe.UpdatedAt,
                 RecipeJsonLd.Write(recipe, photoPath is null ? null : $"../{photoPath}")
             );
 
-            var saves = await recipes.ListVersionsAsync(householdId, recipe.Id, cancellationToken);
+            var saves = await recipes.ListSavesAsync(householdId, recipe.Id, cancellationToken);
             foreach (var save in saves.OrderBy(s => s.Version))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -91,7 +91,7 @@ internal sealed class HouseholdArchiveEntries(
                     )?.DisplayName;
 
                 counts.Versions++;
-                yield return ArchiveEntry.Of(
+                yield return ArchiveEntry.FromBytes(
                     $"versions/{name}/{save.Version}.json",
                     save.SavedAt,
                     RecipeVersionJson.Write(save, saver, kept)
@@ -102,7 +102,7 @@ internal sealed class HouseholdArchiveEntries(
             if (log.Count > 0)
             {
                 counts.CookLogEntries += log.Count;
-                yield return ArchiveEntry.Of(
+                yield return ArchiveEntry.FromBytes(
                     $"cooklog/{name}.json",
                     exportedAt,
                     CookLogJson.Write(log)
@@ -112,7 +112,7 @@ internal sealed class HouseholdArchiveEntries(
             if (photo is not null && photoPath is not null)
             {
                 counts.Photos++;
-                yield return ArchiveEntry.Of(
+                yield return ArchiveEntry.FromBytes(
                     photoPath,
                     photoRecord!.AddedAt,
                     photo.Content,
@@ -129,13 +129,13 @@ internal sealed class HouseholdArchiveEntries(
                 books.Add(book);
         }
         counts.Cookbooks = books.Count;
-        yield return ArchiveEntry.Of(
+        yield return ArchiveEntry.FromBytes(
             "cookbooks.json",
             exportedAt,
             CookbooksJson.Write(books, written)
         );
 
-        yield return ArchiveEntry.Of(
+        yield return ArchiveEntry.FromBytes(
             "manifest.json",
             exportedAt,
             ArchiveManifestJson.Write(exportedAt, householdName, counts)

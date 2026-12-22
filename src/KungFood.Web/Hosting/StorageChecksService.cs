@@ -23,7 +23,7 @@ internal sealed class StorageChecksService(
                 await using var scope = scopes.CreateAsyncScope();
                 await scope
                     .ServiceProvider.GetRequiredService<IMessageBus>()
-                    .InvokeAsync(new RunStorageChecks(), stoppingToken);
+                    .InvokeAsync(new SendDueStorageChecks(), stoppingToken);
             }
             catch (Exception problem) when (problem is not OperationCanceledException)
             {

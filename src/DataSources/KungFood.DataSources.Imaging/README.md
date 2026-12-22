@@ -1,6 +1,6 @@
 # KungFood.DataSources.Imaging
 
-The image processing adapter. It reads the facts of a photo and writes upright, resized AVIF, WebP and JPEG copies, using Meziantou.Framework.Imaging, which is fully managed ([ADR 0002](../../../doc/decisions/0002-managed-image-processing.md)). `DraftImport` calls it to make the upright JPEG a vision model reads from a photo ([ADR 0031](../../../doc/decisions/0031-reading-scans-and-photos-with-a-model.md)).
+The image processing adapter. It reads the facts of a photo and writes upright, resized AVIF, WebP and JPEG copies, using Meziantou.Framework.Imaging, which is fully managed ([ADR 0002](../../../doc/decisions/0002-managed-image-processing.md)). `BuildImportDraft` calls it to make the upright JPEG a vision model reads from a photo ([ADR 0031](../../../doc/decisions/0031-reading-scans-and-photos-with-a-model.md)).
 
 ## References
 

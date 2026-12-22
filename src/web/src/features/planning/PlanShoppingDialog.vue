@@ -2,16 +2,16 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PlannedMealDetail, WeekAddedToShoppingListDetail, WeekPlanDetail } from '@/api'
-import { ratio, add as sum, ONE, type Ratio } from '@/kitchen/rational'
-import { factorWords } from '@/features/recipe/servings'
+import { createRational, add as sum, ONE, type Rational } from '@/kitchen/rational'
+import { formatFactor } from '@/features/recipe/servings'
 import { loadPantry } from '@/features/pantry/pantrySource'
-import { loadShoppingList, failureMessage } from '@/features/shopping/shoppingSource'
+import { loadShoppingList, getFailureMessage } from '@/features/shopping/shoppingSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppInfo from '@/ui/AppInfo.vue'
-import { dayInWords, weekDays } from './weekDates'
+import { formatDayInWords, listWeekDays } from './weekDates'
 
 const props = defineProps<{
   week: WeekPlanDetail
@@ -21,12 +21,12 @@ const props = defineProps<{
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const addable = (meal: PlannedMealDetail) => meal.kind === 'Recipe' && !meal.recipeGone
+const isAddable = (meal: PlannedMealDetail) => meal.kind === 'Recipe' && !meal.recipeGone
 const days = computed(() =>
-  weekDays(props.week.week)
+  listWeekDays(props.week.week)
     .map((day) => ({
       day,
-      meals: props.week.meals.filter((meal) => meal.day === day && addable(meal)).sort((a, b) => Number(a.position) - Number(b.position)),
+      meals: props.week.meals.filter((meal) => meal.day === day && isAddable(meal)).sort((a, b) => Number(a.position) - Number(b.position)),
     }))
     .filter((entry) => entry.meals.length > 0),
 )
@@ -60,31 +60,31 @@ async function readShoppingList() {
       list.aisles.flatMap((aisle) => aisle.items.flatMap((item) => item.contributions.flatMap((line) => (line.recipeId ? [line.recipeId] : [])))),
     )
   } catch (error) {
-    checkFailed.value = failureMessage(error)
+    checkFailed.value = getFailureMessage(error)
   }
 }
 
-const scaleOf = (meal: PlannedMealDetail): Ratio => ratio(BigInt(meal.scale.numerator), BigInt(meal.scale.denominator))
+const toScaleRatio = (meal: PlannedMealDetail): Rational => createRational(BigInt(meal.scale.numerator), BigInt(meal.scale.denominator))
 
 // What each recipe among the ticked meals goes on at: the exact sum of its meals' scales.
 const recipes = computed(() => {
-  const found = new Map<string, { id: string; title: string; count: number; scale: Ratio }>()
+  const found = new Map<string, { id: string; title: string; count: number; scale: Rational }>()
   for (const meal of meals.value) {
     if (!ticked.value[meal.id] || !meal.recipeId) continue
     const known = found.get(meal.recipeId)
     if (known) {
       known.count += 1
-      known.scale = sum(known.scale, scaleOf(meal))
-    } else found.set(meal.recipeId, { id: meal.recipeId, title: meal.title ?? '', count: 1, scale: scaleOf(meal) })
+      known.scale = sum(known.scale, toScaleRatio(meal))
+    } else found.set(meal.recipeId, { id: meal.recipeId, title: meal.title ?? '', count: 1, scale: toScaleRatio(meal) })
   }
   return [...found.values()]
 })
 const replaced = computed(() => recipes.value.filter((recipe) => onList.value?.has(recipe.id)))
 const repeated = computed(() => recipes.value.filter((recipe) => recipe.count > 1))
 
-const scaleWords = (meal: PlannedMealDetail) => {
-  const scale = scaleOf(meal)
-  return scale.n === ONE.n && scale.d === ONE.d ? null : factorWords(scale)
+const formatScaleWords = (meal: PlannedMealDetail) => {
+  const scale = toScaleRatio(meal)
+  return scale.n === ONE.n && scale.d === ONE.d ? null : formatFactor(scale)
 }
 
 const working = ref(false)
@@ -124,12 +124,12 @@ const leftOutWords = computed(() => {
     </div>
     <form v-else id="plan-shop-form" class="space-y-3" data-plan-shop-dialog :data-pantry-read="pantryHasFood !== null" @submit.prevent="confirm">
       <section v-for="entry in days" :key="entry.day" class="space-y-1" data-plan-shop-day :data-date="entry.day">
-        <h3 class="font-semibold">{{ dayInWords(entry.day) }}</h3>
+        <h3 class="font-semibold">{{ formatDayInWords(entry.day) }}</h3>
         <ul class="divide-y divide-line">
           <li v-for="meal in entry.meals" :key="meal.id">
             <AppCheckbox
               v-model="ticked[meal.id]"
-              :label="`${meal.title}${scaleWords(meal) ? ` (${scaleWords(meal)})` : ''}`"
+              :label="`${meal.title}${formatScaleWords(meal) ? ` (${formatScaleWords(meal)})` : ''}`"
               :data-meal-id="meal.id"
               data-plan-shop-meal
             />
@@ -146,7 +146,7 @@ const leftOutWords = computed(() => {
       <AppAlert v-if="checkFailed" title="Could not read the shopping list">{{ checkFailed }}</AppAlert>
       <ul v-if="repeated.length > 0" class="space-y-1 text-sm">
         <li v-for="recipe in repeated" :key="recipe.id" data-plan-shop-total :data-recipe-id="recipe.id">
-          {{ recipe.title }} is planned {{ recipe.count }} times and goes on once, at {{ factorWords(recipe.scale) }}.
+          {{ recipe.title }} is planned {{ recipe.count }} times and goes on once, at {{ formatFactor(recipe.scale) }}.
         </li>
       </ul>
       <ul v-if="replaced.length > 0" class="space-y-1 text-sm">

@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import { discardImportOf } from './importSource'
 
 export interface DiscardTarget {
@@ -47,7 +47,7 @@ export function useDiscardImport(target: DiscardTarget, { discard = discardImpor
       open.value = false
       return true
     } catch (error) {
-      const failure = failureOf(error)
+      const failure = toFailure(error)
       problem.value =
         failure.kind === 'unreachable'
           ? 'Discarding an import needs a connection. Try again when you are back online.'

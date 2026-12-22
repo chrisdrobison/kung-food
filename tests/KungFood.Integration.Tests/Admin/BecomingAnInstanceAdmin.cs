@@ -121,7 +121,7 @@ public class BecomingAnInstanceAdmin
     {
         var id = Guid.NewGuid();
         var registered = await App.Through<IServiceProvider, Result>(services =>
-            AccountHandlers.Handle(
+            AccountsHandlers.Handle(
                 AccountScenes.Register(id, email),
                 services.GetRequiredService<IAccountRepository>(),
                 services.GetRequiredService<IServerSettingsRepository>(),

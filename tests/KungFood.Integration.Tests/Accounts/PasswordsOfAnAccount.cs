@@ -25,7 +25,7 @@ public class PasswordsOfAnAccount
         var registered = await RegisterWithPassword(id, $" {email.ToUpperInvariant()} ", Hash);
 
         var households = await App.Send<Result<IReadOnlyList<Household>>>(new ListHouseholds(id));
-        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         await Assert.That(registered.IsSuccess).IsTrue();
         await Assert.That(households.Value.Single().IsOwnedBy(id)).IsTrue();
         await Assert.That(found.Value).IsEqualTo(new PasswordToCheck(id, Hash));
@@ -72,8 +72,12 @@ public class PasswordsOfAnAccount
         var email = NewEmail();
         await App.Registered(email);
 
-        var noPassword = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
-        var unknown = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(NewEmail()));
+        var noPassword = await App.Send<Result<PasswordToCheck>>(
+            new FindPasswordHashByEmail(email)
+        );
+        var unknown = await App.Send<Result<PasswordToCheck>>(
+            new FindPasswordHashByEmail(NewEmail())
+        );
 
         await Assert.That(noPassword.HasError<NoPassword>()).IsTrue();
         await Assert.That(unknown.HasError<NoPassword>()).IsTrue();
@@ -86,7 +90,7 @@ public class PasswordsOfAnAccount
         var id = await Registered(email);
 
         var found = await App.Send<Result<PasswordToCheck>>(
-            new FindPasswordByEmail($" {email.ToUpperInvariant()} ")
+            new FindPasswordHashByEmail($" {email.ToUpperInvariant()} ")
         );
 
         await Assert.That(found.Value.AccountId).IsEqualTo(id);
@@ -103,11 +107,11 @@ public class PasswordsOfAnAccount
         for (var i = 0; i < 5; i++)
             wrong.Add(await Attempt(id, false));
         var rightWhileLocked = await Attempt(id, true);
-        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         App.Clock.Advance(TimeSpan.FromMinutes(14));
         var stillLocked = await Attempt(id, true);
         App.Clock.Advance(TimeSpan.FromMinutes(1));
-        var unlocked = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var unlocked = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         var right = await Attempt(id, true);
 
         await Assert.That(wrong.Take(4).All(r => r.IsSuccess)).IsTrue();
@@ -170,10 +174,10 @@ public class PasswordsOfAnAccount
         var email = NewEmail();
         var id = await App.Registered(email);
 
-        var before = await App.Send<Result<PasswordToCheck>>(new FindPasswordOfAccount(id));
-        var set = await App.Send<Result>(new SetPassword(id, Hash));
+        var before = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByAccount(id));
+        var set = await App.Send<Result>(new SetPasswordHash(id, Hash));
 
-        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         await Assert.That(before.HasError<NoPassword>()).IsTrue();
         await Assert.That(set.IsSuccess).IsTrue();
         await Assert.That(found.Value).IsEqualTo(new PasswordToCheck(id, Hash));
@@ -190,9 +194,9 @@ public class PasswordsOfAnAccount
         );
         var id = signedIn.Value.Id;
 
-        await App.Send<Result>(new SetPassword(id, Hash));
+        await App.Send<Result>(new SetPasswordHash(id, Hash));
 
-        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         await Assert.That(found.Value.AccountId).IsEqualTo(id);
         await Assert.That((await Logins(id)).Single().Subject).IsEqualTo(subject);
     }
@@ -200,7 +204,7 @@ public class PasswordsOfAnAccount
     [Test]
     public async Task Setting_a_password_for_an_account_that_does_not_exist_is_refused()
     {
-        var set = await App.Send<Result>(new SetPassword(Guid.NewGuid(), Hash));
+        var set = await App.Send<Result>(new SetPasswordHash(Guid.NewGuid(), Hash));
 
         await Assert.That(set.HasError<NoSuchAccount>()).IsTrue();
     }
@@ -213,9 +217,9 @@ public class PasswordsOfAnAccount
         for (var i = 0; i < 3; i++)
             await Attempt(id, false);
 
-        await App.Send<Result>(new SetPassword(id, "hash-two"));
+        await App.Send<Result>(new SetPasswordHash(id, "hash-two"));
 
-        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         var wrong = new List<Result>();
         for (var i = 0; i < 4; i++)
             wrong.Add(await Attempt(id, false));
@@ -232,7 +236,7 @@ public class PasswordsOfAnAccount
 
         var removed = await App.Send<Result>(new RemovePassword(id));
 
-        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         await Assert.That(removed.IsSuccess).IsTrue();
         await Assert.That(found.HasError<NoPassword>()).IsTrue();
         await Assert.That(await Has(id)).IsFalse();
@@ -268,7 +272,7 @@ public class PasswordsOfAnAccount
             new SignInWithExternalLogin("google", subject, NewEmail(), true, "Sam")
         );
         var id = signedIn.Value.Id;
-        await App.Send<Result>(new SetPassword(id, Hash));
+        await App.Send<Result>(new SetPasswordHash(id, Hash));
 
         var unlinked = await App.Send<Result>(new UnlinkExternalLogin(id, "google", subject));
 
@@ -282,7 +286,7 @@ public class PasswordsOfAnAccount
         var id = Guid.NewGuid();
         var credential = SamplePasskey.NewCredentialId();
         await App.Send<Result>(Register(id, NewEmail(), "Sam", credential));
-        await App.Send<Result>(new SetPassword(id, Hash));
+        await App.Send<Result>(new SetPasswordHash(id, Hash));
 
         var removed = await App.Send<Result>(new RemovePasskey(id, credential));
 
@@ -298,7 +302,7 @@ public class PasswordsOfAnAccount
             new SignInWithExternalLogin("google", subject, NewEmail(), true, "Sam")
         );
         var id = signedIn.Value.Id;
-        await App.Send<Result>(new SetPassword(id, Hash));
+        await App.Send<Result>(new SetPasswordHash(id, Hash));
 
         var results = await Task.WhenAll(
             App.Send<Result>(new RemovePassword(id)),

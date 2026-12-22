@@ -11,7 +11,7 @@ internal static class ArchiveManifestJson
         {
             writer.WriteStartObject();
             writer.WriteNumber("formatVersion", ExportJson.FormatVersion);
-            writer.WriteString("exportedAt", ExportJson.Instant(exportedAt));
+            writer.WriteString("exportedAt", ExportJson.FormatInstant(exportedAt));
             writer.WriteString("household", householdName);
             writer.WriteStartObject("counts");
             writer.WriteNumber("recipes", counts.Recipes);

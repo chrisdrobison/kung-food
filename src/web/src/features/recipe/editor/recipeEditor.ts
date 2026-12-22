@@ -1,14 +1,14 @@
 import { computed, reactive, ref, shallowRef } from 'vue'
-import type { IngredientLineDetail, NewIngredientLine, NewRecipe, RecipeDetail, StepLinkRequest, UpdatedIngredientLine, UpdatedRecipe } from '@/api'
+import type { IngredientLineDetail, NewIngredientLine, NewRecipe, RecipeDetail, StepLinkRequest, IngredientLineUpdate, RecipeUpdate } from '@/api'
 import { parseIngredientLine } from '@/kitchen'
 import { relink, replaceMention, type LinkSpan } from './linkSpans'
 import { filterMentionOptions, type Mention, type MentionOption } from '@/ui/mention'
 import type { AiReview } from './aiReview'
 import { isTrailingBlank, moveGroup, moveItem, removeGroup, stepGroup, stepItem, type Delta } from './moves'
 import { readPastedBlock } from './pastedBlock'
-import { amountOf, formatAmount, fromFraction, readAmount, toFraction } from './quantityText'
-import { addNotice, addTags, tagKey } from '../tags'
-import { blankFacts, checkFacts, factsBody, factsOfRecipe, filledNotes, nextNoteKey, type FactsDraft, type NoteDraft } from './recipeFacts'
+import { toAmount, formatAmount, fromFraction, readAmountText, toFraction } from './quantityText'
+import { addNotice, addTags, buildTagKey } from '../tags'
+import { createBlankFacts, checkFacts, buildFactsBody, toFactsFromRecipe, listFilledNotes, createNoteKey, type FactsDraft, type NoteDraft } from './recipeFacts'
 
 export interface Chips {
   quantity: string
@@ -97,14 +97,14 @@ export interface FieldProblem {
 }
 
 let counter = 0
-export const nextKey = () => `k${++counter}`
+export const createKey = () => `k${++counter}`
 
-export const noChips = (): Chips => ({ quantity: '', unit: '', food: '', note: '' })
+export const createEmptyChips = (): Chips => ({ quantity: '', unit: '', food: '', note: '' })
 
-export function parsedChips(text: string): Chips | null {
+export function parseChips(text: string): Chips | null {
   const parsed = parseIngredientLine(text)
   if (parsed.food === undefined) return null
-  const amount = amountOf(parsed.quantity)
+  const amount = toAmount(parsed.quantity)
   return {
     quantity: amount ? formatAmount(amount) : '',
     unit: parsed.quantity?.unit?.code ?? '',
@@ -113,9 +113,9 @@ export function parsedChips(text: string): Chips | null {
   }
 }
 
-export const sameChips = (a: Chips, b: Chips) => a.quantity === b.quantity && a.unit === b.unit && a.food === b.food && a.note === b.note
+export const areSameChips = (a: Chips, b: Chips) => a.quantity === b.quantity && a.unit === b.unit && a.food === b.food && a.note === b.note
 
-export function storedChips(line: Pick<IngredientLineDetail, 'quantity' | 'quantityTo' | 'unit' | 'food' | 'note'>): Chips {
+export function toChips(line: Pick<IngredientLineDetail, 'quantity' | 'quantityTo' | 'unit' | 'food' | 'note'>): Chips {
   let quantity = ''
   try {
     if (line.quantity) {
@@ -128,18 +128,18 @@ export function storedChips(line: Pick<IngredientLineDetail, 'quantity' | 'quant
   return { quantity, unit: line.unit ?? '', food: line.food ?? '', note: line.note ?? '' }
 }
 
-function blankLine(): LineDraft {
-  return { key: nextKey(), text: '', readable: false, chips: noChips(), corrected: false, replaced: false }
+function createBlankLine(): LineDraft {
+  return { key: createKey(), text: '', readable: false, chips: createEmptyChips(), corrected: false, replaced: false }
 }
 
-export const blankIngredientGroup = (): IngredientGroupDraft => ({ key: nextKey(), name: '', lines: [blankLine()] })
-export const blankStep = (): StepDraft => ({ key: nextKey(), text: '', links: [] })
-export const blankStepGroup = (): StepGroupDraft => ({ key: nextKey(), name: '', steps: [blankStep()] })
+export const createBlankIngredientGroup = (): IngredientGroupDraft => ({ key: createKey(), name: '', lines: [createBlankLine()] })
+export const createBlankStep = (): StepDraft => ({ key: createKey(), text: '', links: [] })
+export const createBlankStepGroup = (): StepGroupDraft => ({ key: createKey(), name: '', steps: [createBlankStep()] })
 
 type StepDetail = RecipeDetail['stepGroups'][number]['steps'][number]
 
 /** A stored step's links; a copy cached before links existed has none. */
-function linksOf(step: StepDetail, lineKeys: Map<string, string>): LinkSpan[] {
+function getStepLinks(step: StepDetail, lineKeys: Map<string, string>): LinkSpan[] {
   const links = (step.links as StepDetail['links'] | undefined) ?? []
   return links.flatMap((link) => {
     const lineKey = lineKeys.get(link.lineId)
@@ -147,18 +147,18 @@ function linksOf(step: StepDetail, lineKeys: Map<string, string>): LinkSpan[] {
   })
 }
 
-function draftOf(detail: RecipeDetail): RecipeDraft {
+function toDraft(detail: RecipeDetail): RecipeDraft {
   const lineKeys = new Map<string, string>()
   return {
     title: detail.title,
     ingredientGroups: detail.ingredientGroups.map((group) => ({
-      key: nextKey(),
+      key: createKey(),
       id: group.id,
       name: group.name ?? '',
       lines: group.lines.map((line) => {
-        const chips = storedChips(line)
-        const read = parsedChips(line.text)
-        const key = nextKey()
+        const chips = toChips(line)
+        const read = parseChips(line.text)
+        const key = createKey()
         lineKeys.set(line.id, key)
         return {
           key,
@@ -166,62 +166,62 @@ function draftOf(detail: RecipeDetail): RecipeDraft {
           text: line.text,
           readable: line.food !== null || line.quantity !== null,
           chips,
-          corrected: !read || !sameChips(chips, read),
+          corrected: !read || !areSameChips(chips, read),
           replaced: false,
           ...(line.subRecipe ? { subRecipe: { id: line.subRecipe.id, title: line.subRecipe.title } } : {}),
         }
       }),
     })),
     stepGroups: detail.stepGroups.map((group) => ({
-      key: nextKey(),
+      key: createKey(),
       id: group.id,
       name: group.name ?? '',
       steps: group.steps.map((step) => ({
-        key: nextKey(),
+        key: createKey(),
         id: step.id,
         text: step.text,
-        links: linksOf(step, lineKeys),
+        links: getStepLinks(step, lineKeys),
       })),
     })),
-    ...factsOfRecipe(detail),
+    ...toFactsFromRecipe(detail),
   }
 }
 
-const blankDraft = (): RecipeDraft => ({
+const createBlankDraft = (): RecipeDraft => ({
   title: '',
-  ingredientGroups: [blankIngredientGroup()],
-  stepGroups: [blankStepGroup()],
-  ...blankFacts(),
+  ingredientGroups: [createBlankIngredientGroup()],
+  stepGroups: [createBlankStepGroup()],
+  ...createBlankFacts(),
 })
 
 const isBlank = (text: string) => text.trim() === ''
 
-const snapshotOf = (draft: RecipeDraft) =>
+const buildSnapshot = (draft: RecipeDraft) =>
   JSON.stringify(
     {
       ...draft,
       ingredientGroups: draft.ingredientGroups.map((g) => ({ ...g, lines: g.lines.filter((l) => !isBlank(l.text)) })),
       stepGroups: draft.stepGroups.map((g) => ({ ...g, steps: g.steps.filter((x) => !isBlank(x.text)) })),
-      notes: filledNotes(draft.notes),
+      notes: listFilledNotes(draft.notes),
     },
     (name, value: unknown) => (name === 'key' || name === 'replaced' ? undefined : value),
   )
 
-const optional = (text: string) => text.trim() || null
+const toNullIfBlank = (text: string) => text.trim() || null
 
-function lineBody(line: LineDraft): NewIngredientLine {
+function buildLineBody(line: LineDraft): NewIngredientLine {
   const none = { quantity: null, quantityTo: null, unit: null, food: null, note: null }
   const uses = line.subRecipe ? { subRecipeId: line.subRecipe.id } : {}
   if (!line.readable) return { text: line.text, ...none, ...uses }
-  const reading = readAmount(line.chips.quantity)
+  const reading = readAmountText(line.chips.quantity)
   const amount = reading.ok ? reading.amount : undefined
   return {
     text: line.text,
     quantity: amount ? toFraction(amount.lo) : null,
     quantityTo: amount?.hi ? toFraction(amount.hi) : null,
-    unit: optional(line.chips.unit),
-    food: optional(line.chips.food),
-    note: optional(line.chips.note),
+    unit: toNullIfBlank(line.chips.unit),
+    food: toNullIfBlank(line.chips.food),
+    note: toNullIfBlank(line.chips.note),
     ...uses,
   }
 }
@@ -229,9 +229,9 @@ function lineBody(line: LineDraft): NewIngredientLine {
 const lineKind = { items: (group: IngredientGroupDraft) => group.lines, isBlank: (line: LineDraft) => isBlank(line.text) }
 const stepKind = { items: (group: StepGroupDraft) => group.steps, isBlank: (step: StepDraft) => isBlank(step.text) }
 
-const filled = (group: IngredientGroupDraft) => group.lines.filter((line) => !isBlank(line.text))
+const listFilledLines = (group: IngredientGroupDraft) => group.lines.filter((line) => !isBlank(line.text))
 
-const lineLabel = (line: LineDraft) => line.chips.food.trim() || line.text.trim()
+const getLineLabel = (line: LineDraft) => line.chips.food.trim() || line.text.trim()
 
 const withRef = <T extends object>(body: T, ref: string | null) => (ref === null ? body : { ...body, ref })
 
@@ -242,44 +242,44 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
   const detail = source && !imported ? (source as RecipeDetail) : undefined
   const importId = imported?.importId
   const ai = imported?.ai
-  const draft = reactive<RecipeDraft>(imported ? imported.draft : detail ? draftOf(detail) : blankDraft())
-  const baseline = ref(snapshotOf(draft))
+  const draft = reactive<RecipeDraft>(imported ? imported.draft : detail ? toDraft(detail) : createBlankDraft())
+  const baseline = ref(buildSnapshot(draft))
   let version: RecipeDetail['version'] | null = detail?.version ?? null
 
-  const dirty = computed(() => snapshotOf(draft) !== baseline.value)
+  const dirty = computed(() => buildSnapshot(draft) !== baseline.value)
 
   const pasteRecord = shallowRef<PasteRecord | null>(null)
   const pasted = computed(() => pasteRecord.value?.summary ?? null)
   const untouchedSincePaste = ref(false)
   const pastedIsFresh = computed(() => pasteRecord.value !== null && untouchedSincePaste.value)
 
-  function typedSincePaste() {
+  function recordTypingSincePaste() {
     untouchedSincePaste.value = false
   }
 
   function setLineText(line: LineDraft, text: string) {
-    typedSincePaste()
+    recordTypingSincePaste()
     readText(line, text)
   }
 
   function readText(line: LineDraft, text: string) {
     line.text = text
-    const read = parsedChips(text)
+    const read = parseChips(text)
     if (read === null) {
       if (line.corrected) line.replaced = true
       line.readable = false
-      line.chips = noChips()
+      line.chips = createEmptyChips()
       line.corrected = false
       return
     }
-    if (line.corrected && !sameChips(line.chips, read)) line.replaced = true
+    if (line.corrected && !areSameChips(line.chips, read)) line.replaced = true
     line.readable = true
     line.chips = read
     line.corrected = false
   }
 
   function setChip(line: LineDraft, chip: ChipName, value: string) {
-    typedSincePaste()
+    recordTypingSincePaste()
     line.chips[chip] = value
     if (line.imported && chip !== 'note') line.imported.doubtful = false
     line.corrected = true
@@ -287,14 +287,14 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
   }
 
   function setLineRecipe(line: LineDraft, subRecipe: SubRecipe | null) {
-    typedSincePaste()
+    recordTypingSincePaste()
     if (subRecipe) line.subRecipe = { id: subRecipe.id, title: subRecipe.title }
     else delete line.subRecipe
   }
 
   /** Drops the links to lines the recipe no longer has, so a step keeps its text and loses the link. */
   function pruneLinks() {
-    const present = new Set(draft.ingredientGroups.flatMap((group) => filled(group)).map((line) => line.key))
+    const present = new Set(draft.ingredientGroups.flatMap((group) => listFilledLines(group)).map((line) => line.key))
     for (const group of draft.stepGroups)
       for (const step of group.steps) {
         const kept = step.links.filter((link) => present.has(link.lineKey))
@@ -312,19 +312,19 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     step.text = text
   }
 
-  function linkableLines(): (MentionOption & { lineKey: string })[] {
+  function listLinkableLines(): (MentionOption & { lineKey: string })[] {
     return draft.ingredientGroups
-      .flatMap((group) => filled(group))
-      .map((line) => ({ id: line.key, lineKey: line.key, label: lineLabel(line), detail: line.text.trim() }))
+      .flatMap((group) => listFilledLines(group))
+      .map((line) => ({ id: line.key, lineKey: line.key, label: getLineLabel(line), detail: line.text.trim() }))
   }
 
-  function mentionOptions(mention: Mention) {
-    return filterMentionOptions(linkableLines(), mention.query)
+  function getMentionOptions(mention: Mention) {
+    return filterMentionOptions(listLinkableLines(), mention.query)
   }
 
   /** Replaces the `@query` with the line's name and links the inserted text; returns where the caret goes. */
   function linkLine(step: StepDraft, mention: Mention, lineKey: string) {
-    const target = linkableLines().find((option) => option.lineKey === lineKey)
+    const target = listLinkableLines().find((option) => option.lineKey === lineKey)
     if (!target) return null
     const replaced = replaceMention(step.text, mention, target.label, step.links)
     step.text = replaced.text
@@ -336,13 +336,13 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     removeFrom(step.links, link)
   }
 
-  function linkLabel(link: LinkSpan) {
+  function getLinkLabel(link: LinkSpan) {
     const line = draft.ingredientGroups.flatMap((group) => group.lines).find((candidate) => candidate.key === link.lineKey)
-    return line ? lineLabel(line) : ''
+    return line ? getLineLabel(line) : ''
   }
 
   function addLine(group: IngredientGroupDraft) {
-    const line = blankLine()
+    const line = createBlankLine()
     group.lines.push(line)
     return group.lines[group.lines.length - 1]!
   }
@@ -353,17 +353,17 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
   }
 
   function addIngredientGroup() {
-    draft.ingredientGroups.push(blankIngredientGroup())
+    draft.ingredientGroups.push(createBlankIngredientGroup())
     return draft.ingredientGroups[draft.ingredientGroups.length - 1]!
   }
 
   function addStep(group: StepGroupDraft) {
-    group.steps.push(blankStep())
+    group.steps.push(createBlankStep())
     return group.steps[group.steps.length - 1]!
   }
 
   function addStepGroup() {
-    draft.stepGroups.push(blankStepGroup())
+    draft.stepGroups.push(createBlankStepGroup())
     return draft.stepGroups[draft.stepGroups.length - 1]!
   }
 
@@ -373,8 +373,8 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     if (block.rows < 2 || at < 0) return null
 
     const record: PasteRecord = { summary: { lines: 0, groups: 0 }, lineKeys: new Set(), groupKeys: new Set() }
-    const made = (text: string) => {
-      const created = blankLine()
+    const buildPastedLine = (text: string) => {
+      const created = createBlankLine()
       readText(created, text)
       record.lineKeys.add(created.key)
       return created
@@ -386,16 +386,16 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
       if (reuse) {
         readText(line, first)
         record.reused = line
-        group.lines.splice(at + 1, 0, ...rest.map(made))
+        group.lines.splice(at + 1, 0, ...rest.map(buildPastedLine))
       } else {
-        group.lines.splice(at, 0, ...block.lines.map(made))
+        group.lines.splice(at, 0, ...block.lines.map(buildPastedLine))
       }
     }
 
     const created = block.groups.map(({ name, lines }) => {
-      const key = nextKey()
+      const key = createKey()
       record.groupKeys.add(key)
-      return { key, name, lines: [...lines.map(made), blankLine()] }
+      return { key, name, lines: [...lines.map(buildPastedLine), createBlankLine()] }
     })
     draft.ingredientGroups.splice(draft.ingredientGroups.indexOf(group) + 1, 0, ...created)
 
@@ -414,7 +414,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
       removeGroup(lineKind, draft.ingredientGroups, group)
     const reused = record.reused
     if (reused && draft.ingredientGroups.some((group) => group.lines.includes(reused))) {
-      Object.assign(reused, blankLine(), { key: reused.key, id: reused.id })
+      Object.assign(reused, createBlankLine(), { key: reused.key, id: reused.id })
     }
     pruneLinks()
     return record.summary
@@ -423,18 +423,18 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
   function pruneBlanks() {
     for (const group of draft.ingredientGroups) group.lines = group.lines.filter((line) => !isBlank(line.text))
     for (const group of draft.stepGroups) group.steps = group.steps.filter((step) => !isBlank(step.text))
-    draft.notes = filledNotes(draft.notes)
-    const emptyNew = <G extends { id?: string; name: string }>(group: G, count: number) =>
+    draft.notes = listFilledNotes(draft.notes)
+    const isEmptyNew = <G extends { id?: string; name: string }>(group: G, count: number) =>
       group.id === undefined && isBlank(group.name) && count === 0
     const keep = <G extends { id?: string; name: string }>(groups: G[], count: (group: G) => number) => {
-      const kept = groups.filter((group) => !emptyNew(group, count(group)))
+      const kept = groups.filter((group) => !isEmptyNew(group, count(group)))
       return kept.length > 0 ? kept : groups.slice(0, 1)
     }
     draft.ingredientGroups = keep(draft.ingredientGroups, (group) => group.lines.length)
     draft.stepGroups = keep(draft.stepGroups, (group) => group.steps.length)
     pruneLinks()
-    for (const group of draft.ingredientGroups) group.lines.push(blankLine())
-    for (const group of draft.stepGroups) group.steps.push(blankStep())
+    for (const group of draft.ingredientGroups) group.lines.push(createBlankLine())
+    for (const group of draft.stepGroups) group.steps.push(createBlankStep())
   }
 
   /** Drops what is blank, then names what stops a save. Nothing is sent while this returns a problem. */
@@ -445,7 +445,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     if (isBlank(draft.title)) problems.push({ field: 'title', message: 'Enter a title for the recipe.' })
     draft.ingredientGroups.forEach((group, g) =>
       group.lines.forEach((line, l) => {
-        if (line.readable && !readAmount(line.chips.quantity).ok)
+        if (line.readable && !readAmountText(line.chips.quantity).ok)
           problems.push({
             field: `ingredientGroups[${g}].lines[${l}].quantity`,
             message: 'Enter an amount such as 2, 1 1/2 or 1 to 2, or leave it empty.',
@@ -455,19 +455,19 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     return [...problems, ...checkFacts(draft)]
   }
 
-  const stepGroupsBody = () =>
+  const buildStepGroupsBody = () =>
     draft.stepGroups.map((group) => ({
       group,
-      name: optional(group.name),
+      name: toNullIfBlank(group.name),
       steps: group.steps.filter((step) => !isBlank(step.text)),
     }))
 
-  const linkedKeys = () => new Set(draft.stepGroups.flatMap((group) => group.steps.flatMap((step) => step.links.map((link) => link.lineKey))))
+  const collectLinkedKeys = () => new Set(draft.stepGroups.flatMap((group) => group.steps.flatMap((step) => step.links.map((link) => link.lineKey))))
 
-  const lineRef = (line: LineDraft, linked: Set<string>) => (line.id === undefined && linked.has(line.key) ? line.key : null)
+  const getLineRef = (line: LineDraft, linked: Set<string>) => (line.id === undefined && linked.has(line.key) ? line.key : null)
 
-  const linkBodies = (step: StepDraft): StepLinkRequest[] => {
-    const lines = new Map(draft.ingredientGroups.flatMap((group) => filled(group)).map((line) => [line.key, line]))
+  const buildLinkBodies = (step: StepDraft): StepLinkRequest[] => {
+    const lines = new Map(draft.ingredientGroups.flatMap((group) => listFilledLines(group)).map((line) => [line.key, line]))
     return step.links.flatMap((link) => {
       const line = lines.get(link.lineKey)
       if (!line) return []
@@ -477,44 +477,44 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
   }
 
   function toNewRecipe(): NewRecipe {
-    const linked = linkedKeys()
+    const linked = collectLinkedKeys()
     const keepPhoto = imported?.keepPhoto?.()
     return {
       title: draft.title.trim(),
       ingredientGroups: draft.ingredientGroups.map((group) => ({
-        name: optional(group.name),
-        lines: filled(group).map((line) => withRef(lineBody(line), lineRef(line, linked))),
+        name: toNullIfBlank(group.name),
+        lines: listFilledLines(group).map((line) => withRef(buildLineBody(line), getLineRef(line, linked))),
       })),
-      stepGroups: stepGroupsBody().map(({ name, steps }) => ({
+      stepGroups: buildStepGroupsBody().map(({ name, steps }) => ({
         name,
-        steps: steps.map((step) => ({ text: step.text, links: linkBodies(step) })),
+        steps: steps.map((step) => ({ text: step.text, links: buildLinkBodies(step) })),
       })),
-      ...factsBody(draft),
+      ...buildFactsBody(draft),
       ...(importId === undefined ? {} : { importId }),
       ...(keepPhoto === undefined ? {} : { keepPhoto }),
     }
   }
 
-  function toUpdatedRecipe(): UpdatedRecipe {
-    const linked = linkedKeys()
+  function toUpdatedRecipe(): RecipeUpdate {
+    const linked = collectLinkedKeys()
     return {
       version,
       title: draft.title.trim(),
       ingredientGroups: draft.ingredientGroups.map((group) =>
         withId(group.id, {
-          name: optional(group.name),
-          lines: filled(group).map((line): UpdatedIngredientLine => withId(line.id, withRef(lineBody(line), lineRef(line, linked)))),
+          name: toNullIfBlank(group.name),
+          lines: listFilledLines(group).map((line): IngredientLineUpdate => withId(line.id, withRef(buildLineBody(line), getLineRef(line, linked)))),
         }),
       ),
-      stepGroups: stepGroupsBody().map(({ group, name, steps }) =>
-        withId(group.id, { name, steps: steps.map((step) => withId(step.id, { text: step.text, links: linkBodies(step) })) }),
+      stepGroups: buildStepGroupsBody().map(({ group, name, steps }) =>
+        withId(group.id, { name, steps: steps.map((step) => withId(step.id, { text: step.text, links: buildLinkBodies(step) })) }),
       ),
-      ...factsBody(draft),
+      ...buildFactsBody(draft),
     }
   }
 
   function addNote() {
-    const note: NoteDraft = { key: nextNoteKey(), text: '' }
+    const note: NoteDraft = { key: createNoteKey(), text: '' }
     draft.notes.push(note)
     return draft.notes[draft.notes.length - 1]!
   }
@@ -537,15 +537,15 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
   function addTag(typed: string) {
     const result = addTags(draft.tags, typed)
     if (result.added.length > 0) {
-      typedSincePaste()
+      recordTypingSincePaste()
       draft.tags = result.tags
     }
     return addNotice(result)
   }
 
   function removeTag(label: string) {
-    typedSincePaste()
-    draft.tags = draft.tags.filter((tag) => tagKey(tag) !== tagKey(label))
+    recordTypingSincePaste()
+    draft.tags = draft.tags.filter((tag) => buildTagKey(tag) !== buildTagKey(label))
     return `Removed tag ${label}.`
   }
 
@@ -554,18 +554,18 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
 
   const markSaved = () => {
     pasteRecord.value = null
-    baseline.value = snapshotOf(draft)
+    baseline.value = buildSnapshot(draft)
   }
 
   function reset(latest: RecipeDetail) {
     pasteRecord.value = null
-    Object.assign(draft, draftOf(latest))
+    Object.assign(draft, toDraft(latest))
     version = latest.version
     markSaved()
   }
 
   function set<T extends object, K extends keyof T>(target: T, key: K, value: T[K]) {
-    typedSincePaste()
+    recordTypingSincePaste()
     target[key] = value
   }
 
@@ -586,11 +586,11 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     addIngredientGroup,
     addStep,
     setStepText,
-    mentionOptions,
-    linkableLines,
+    getMentionOptions,
+    listLinkableLines,
     linkLine,
     removeLink,
-    linkLabel,
+    getLinkLabel,
     removeStep: (group: StepGroupDraft, step: StepDraft) => removeFrom(group.steps, step),
     addStepGroup,
     moveLine: (line: LineDraft, to: IngredientGroupDraft, index: number) => moveItem(lineKind, draft.ingredientGroups, line, to, index),

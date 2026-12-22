@@ -60,7 +60,7 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
 
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<RecipeListing>>>(
             new ListRecipes(
-                http.HttpContext!.Caller(),
+                http.HttpContext!.GetCaller(),
                 query,
                 string.IsNullOrWhiteSpace(tag) ? null : [tag],
                 cookbook
@@ -68,7 +68,7 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
             cancellationToken
         );
         return listed.IsFailed
-            ? McpReply.Error(Words(listed.Errors[0]))
+            ? McpReply.Error(DescribeError(listed.Errors[0]))
             : SearchReply.From(query, [.. listed.Value.Take(wanted)]);
     }
 
@@ -106,12 +106,12 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
             return McpReply.Error(
                 "id must be a recipe id such as the ones search_recipes gives. Use search_recipes to find one."
             );
-        if (!TryUnits(units, out var chosen))
+        if (!TryParseUnits(units, out var chosen))
             return McpReply.Error("units must be US, Metric or Weight.");
 
         var read = await bus.InvokeAsync<Result<ScaledRecipe>>(
             new GetScaledRecipe(
-                http.HttpContext!.Caller(),
+                http.HttpContext!.GetCaller(),
                 recipeId,
                 scale,
                 servings?.ToString(CultureInfo.InvariantCulture),
@@ -126,7 +126,7 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
                     NoSuchRecipe =>
                         "There is no recipe with that id in this household. Use search_recipes to find one.",
                     RecipeScaleInvalid invalid => invalid.Message,
-                    var error => Words(error),
+                    var error => DescribeError(error),
                 }
             )
             : RecipeReply.From(read.Value);
@@ -197,7 +197,7 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
         var context = http.HttpContext!;
         var saved = await bus.InvokeAsync<Result<AssistantRecipeSaved>>(
             new SaveRecipeFromAssistant(
-                context.Caller(),
+                context.GetCaller(),
                 context.GetAssistantSource(),
                 recipeId,
                 version,
@@ -225,29 +225,29 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
                 {
                     NoSuchRecipe =>
                         "There is no recipe with that id in this household. Use search_recipes to find one, or leave id out to make a new recipe.",
-                    RecipeChanged =>
+                    RecipeVersionConflict =>
                         "The recipe was changed since that version. Nothing was saved. Read it again with get_recipe and send your change again with the version it gives.",
                     RecipeInvalid invalid =>
                         $"Nothing was saved: {invalid.Field} {invalid.Reason}. Fix it and send the recipe again.",
                     RecipeTagInvalid invalid =>
                         $"Nothing was saved: {invalid.Field} is not a valid tag ({invalid.Problem}). Fix it and send the recipe again.",
-                    var error => Words(error),
+                    var error => DescribeError(error),
                 }
             )
             : SavedRecipeReply.From(saved.Value);
     }
 
-    private static bool TryUnits(string? text, out RecipeUnits units)
+    private static bool TryParseUnits(string? text, out RecipeUnits units)
     {
         units = RecipeUnits.Us;
         return string.IsNullOrWhiteSpace(text)
             || (Enum.TryParse(text.Trim(), ignoreCase: true, out units) && Enum.IsDefined(units));
     }
 
-    private static string Words(IError error) =>
+    private static string DescribeError(IError error) =>
         error switch
         {
             SearchTooLong => "The query is too long: use at most 200 characters.",
-            _ => CookbookWords.Refusal(error),
+            _ => CookbookRefusals.DescribeRefusal(error),
         };
 }

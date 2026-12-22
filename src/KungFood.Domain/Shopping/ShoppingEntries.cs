@@ -27,27 +27,36 @@ public static class ShoppingEntries
                     && linked.TryGetValue(id, out var inner)
                         ? inner
                             .IngredientGroups.SelectMany(g => g.Lines)
-                            .Select(l => Own(l, recipe, scale * factor, catalogue))
-                        : [Own(line, recipe, scale, catalogue)]
+                            .Select(l => CreateOwnEntry(l, recipe, scale * factor, catalogue))
+                        : [CreateOwnEntry(line, recipe, scale, catalogue)]
                 ),
         ];
 
-    private static ShoppingEntry Own(
+    private static ShoppingEntry CreateOwnEntry(
         IngredientLine line,
         Recipe recipe,
         Rational scale,
         FoodCatalogue catalogue
-    ) => Entry(line.Text, line.Food, line.Quantity, recipe.Id, recipe.Title, scale, catalogue);
+    ) =>
+        CreateEntry(line.Text, line.Food, line.Quantity, recipe.Id, recipe.Title, scale, catalogue);
 
     /// <summary>The entry for a line typed by hand, read by the ingredient line parser.</summary>
     public static ShoppingEntry FromText(string text, FoodCatalogue catalogue)
     {
         var typed = ShoppingListRules.CleanText(text)!;
         var parsed = IngredientLineParser.Parse(typed);
-        return Entry(typed, parsed.Food, parsed.Quantity, null, null, Rational.One, catalogue);
+        return CreateEntry(
+            typed,
+            parsed.Food,
+            parsed.Quantity,
+            null,
+            null,
+            Rational.One,
+            catalogue
+        );
     }
 
-    private static ShoppingEntry Entry(
+    private static ShoppingEntry CreateEntry(
         string text,
         string? foodText,
         Quantity? quantity,
@@ -58,7 +67,7 @@ public static class ShoppingEntries
     )
     {
         var food = catalogue.Match(text, foodText);
-        var name = food?.Name ?? RecipeFoods.FoodText(text, foodText) ?? text;
+        var name = food?.Name ?? RecipeFoods.ReadFoodText(text, foodText) ?? text;
         return new ShoppingEntry(
             food?.Id,
             name,
@@ -67,14 +76,14 @@ public static class ShoppingEntries
                 recipeId,
                 recipeTitle,
                 text,
-                Stated(quantity)?.Scale(scale),
+                KeepStatedAmount(quantity)?.Scale(scale),
                 scale
             )
         );
     }
 
     /// <summary>Keeps an exact amount or a range, taking an approximate amount as exact; drops "to taste".</summary>
-    private static Quantity? Stated(Quantity? quantity) =>
+    private static Quantity? KeepStatedAmount(Quantity? quantity) =>
         quantity switch
         {
             null or { Kind: QuantityKind.ToTaste } => null,

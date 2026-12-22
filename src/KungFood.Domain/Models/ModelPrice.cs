@@ -18,7 +18,7 @@ public sealed record ModelPrice
     public decimal OutputPerMillionUsd { get; }
 
     /// <summary>The exact cost of a call, never rounded.</summary>
-    public decimal CostOf(long inputTokens, long outputTokens)
+    public decimal CalculateCost(long inputTokens, long outputTokens)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(inputTokens);
         ArgumentOutOfRangeException.ThrowIfNegative(outputTokens);

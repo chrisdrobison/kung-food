@@ -99,7 +99,7 @@ internal static class RecipeMapping
     private static Fraction ToFraction(Rational amount) =>
         new((long)amount.Numerator, (long)amount.Denominator);
 
-    private static RecipeFactsDraft ToFacts(
+    private static RecipeFactsInput ToFacts(
         YieldDetail? yield,
         int? prepMinutes,
         int? cookMinutes,
@@ -110,7 +110,7 @@ internal static class RecipeMapping
         new(
             yield is null
                 ? null
-                : new YieldDraft(
+                : new YieldInput(
                     yield.Amount?.Numerator,
                     yield.Amount?.Denominator,
                     yield.AmountTo?.Numerator,
@@ -131,10 +131,10 @@ internal static class RecipeMapping
             [.. step.Links.Select(l => new IngredientLinkDetail(l.LineId, l.Start, l.Length))]
         );
 
-    private static StepLinkDraft ToDraft(StepLinkRequest link) =>
+    private static StepLinkInput ToDraft(StepLinkRequest link) =>
         new(link.LineId, link.LineRef, link.Start, link.Length);
 
-    private static IReadOnlyList<StepLinkDraft> ToDrafts(IReadOnlyList<StepLinkRequest>? links) =>
+    private static IReadOnlyList<StepLinkInput> ToDrafts(IReadOnlyList<StepLinkRequest>? links) =>
         [.. (links ?? []).Select(ToDraft)];
 
     public static RecipeListItem ToListItem(this Domain.Recipes.RecipeListing listing) =>
@@ -159,15 +159,15 @@ internal static class RecipeMapping
             caller,
             request.Title,
             [
-                .. (request.IngredientGroups ?? []).Select(g => new IngredientGroupDraft(
+                .. (request.IngredientGroups ?? []).Select(g => new IngredientGroupInput(
                     g.Name,
                     [.. (g.Lines ?? []).Select(ToDraft)]
                 )),
             ],
             [
-                .. (request.StepGroups ?? []).Select(g => new StepGroupDraft(
+                .. (request.StepGroups ?? []).Select(g => new StepGroupInput(
                     g.Name,
-                    [.. (g.Steps ?? []).Select(s => new StepDraft(s.Text, null, ToDrafts(s.Links)))]
+                    [.. (g.Steps ?? []).Select(s => new StepInput(s.Text, null, ToDrafts(s.Links)))]
                 )),
             ],
             request.ImportId,
@@ -183,7 +183,7 @@ internal static class RecipeMapping
         );
 
     public static UpdateRecipe ToCommand(
-        this UpdatedRecipe request,
+        this RecipeUpdate request,
         Domain.Households.Caller caller,
         Guid recipeId
     ) =>
@@ -193,17 +193,17 @@ internal static class RecipeMapping
             request.Version,
             request.Title,
             [
-                .. (request.IngredientGroups ?? []).Select(g => new IngredientGroupDraft(
+                .. (request.IngredientGroups ?? []).Select(g => new IngredientGroupInput(
                     g.Name,
                     [.. (g.Lines ?? []).Select(ToDraft)],
                     g.Id
                 )),
             ],
             [
-                .. (request.StepGroups ?? []).Select(g => new StepGroupDraft(
+                .. (request.StepGroups ?? []).Select(g => new StepGroupInput(
                     g.Name,
                     [
-                        .. (g.Steps ?? []).Select(s => new StepDraft(
+                        .. (g.Steps ?? []).Select(s => new StepInput(
                             s.Text,
                             s.Id,
                             ToDrafts(s.Links)
@@ -265,7 +265,7 @@ internal static class RecipeMapping
             ? new Fraction((long)amount.Numerator, (long)amount.Denominator)
             : null;
 
-    private static IngredientLineDraft ToDraft(NewIngredientLine line) =>
+    private static IngredientLineInput ToDraft(NewIngredientLine line) =>
         new(
             line.Text,
             line.Quantity?.Numerator,
@@ -279,7 +279,7 @@ internal static class RecipeMapping
             SubRecipeId: line.SubRecipeId
         );
 
-    private static IngredientLineDraft ToDraft(UpdatedIngredientLine line) =>
+    private static IngredientLineInput ToDraft(IngredientLineUpdate line) =>
         new(
             line.Text,
             line.Quantity?.Numerator,

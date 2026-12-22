@@ -200,21 +200,21 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
         );
     }
 
-    public Task<CookbookShareAccess?> FindAsync(
+    public Task<CookbookShareAccess?> FindAccessAsync(
         Guid householdId,
         Guid cookbookId,
         CancellationToken cancellationToken = default
     ) =>
-        ReadBy(householdId)
+        SelectSharesReadBy(householdId)
             .Where(s => s.CookbookId == cookbookId)
             .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId, s.Role, s.AcceptedAt))
             .FirstOrDefaultAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<CookbookShareAccess>> ListReadAsync(
+    public async Task<IReadOnlyList<CookbookShareAccess>> ListReadableAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        await ReadBy(householdId)
+        await SelectSharesReadBy(householdId)
             .OrderBy(s => s.CookbookId)
             .Select(s => new CookbookShareAccess(s.HouseholdId, s.CookbookId, s.Role, s.AcceptedAt))
             .ToListAsync(cancellationToken);
@@ -241,7 +241,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
         Guid cookbookId,
         CancellationToken cancellationToken = default
     ) =>
-        await FindAsync(householdId, cookbookId, cancellationToken) is { } access
+        await FindAccessAsync(householdId, cookbookId, cancellationToken) is { } access
         && await db.RunInHouseholdAsync(
             access.OwnerHouseholdId,
             () =>
@@ -256,7 +256,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
         ) > 0;
 
     /// <summary>The shares another household gave this one to read.</summary>
-    private IQueryable<CookbookShare> ReadBy(Guid readingHouseholdId) =>
+    private IQueryable<CookbookShare> SelectSharesReadBy(Guid readingHouseholdId) =>
         db
             .CookbookShares.IgnoreQueryFilters()
             .AsNoTracking()

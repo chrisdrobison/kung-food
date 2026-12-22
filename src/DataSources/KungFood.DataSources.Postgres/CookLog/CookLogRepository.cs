@@ -146,9 +146,9 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
                 )
                     return 0;
 
-                db.CookLogEntries.Add(RowOf(householdId, entry));
+                db.CookLogEntries.Add(ToRow(householdId, entry));
                 db.CookLogVerdicts.AddRange(
-                    entry.Verdicts.Select(v => RowOf(householdId, entry.Id, v))
+                    entry.Verdicts.Select(v => ToRow(householdId, entry.Id, v))
                 );
                 return await db.SaveChangesAsync(cancellationToken);
             },
@@ -192,7 +192,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
                 row.ScaleDenominator = (long)entry.Scale.Denominator;
                 row.Note = entry.Note;
                 db.CookLogVerdicts.AddRange(
-                    entry.Verdicts.Select(v => RowOf(householdId, entry.Id, v))
+                    entry.Verdicts.Select(v => ToRow(householdId, entry.Id, v))
                 );
                 await db.SaveChangesAsync(cancellationToken);
                 return true;
@@ -249,7 +249,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
         ];
     }
 
-    private static CookLogEntry RowOf(Guid householdId, Domain.CookLog.CookLogEntry entry) =>
+    private static CookLogEntry ToRow(Guid householdId, Domain.CookLog.CookLogEntry entry) =>
         new()
         {
             HouseholdId = householdId,
@@ -264,7 +264,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
             PlannedMealId = entry.PlannedMealId,
         };
 
-    private static CookLogVerdict RowOf(Guid householdId, Guid entryId, EaterVerdict verdict) =>
+    private static CookLogVerdict ToRow(Guid householdId, Guid entryId, EaterVerdict verdict) =>
         new()
         {
             HouseholdId = householdId,

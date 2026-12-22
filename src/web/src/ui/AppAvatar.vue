@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
-import { initialsOf } from './initials'
+import { getInitials } from './initials'
 
 const props = defineProps<{ name?: string | null }>()
-const initials = computed(() => initialsOf(props.name))
+const initials = computed(() => getInitials(props.name))
 </script>
 
 <template>

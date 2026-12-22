@@ -15,15 +15,15 @@ public class DeletingARecipe
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static IngredientGroupDraft[] Eggs() =>
+    private static IngredientGroupInput[] Eggs() =>
         [
-            new IngredientGroupDraft(
+            new IngredientGroupInput(
                 null,
-                [new IngredientLineDraft("2 eggs", 2, 1, null, "eggs", null)]
+                [new IngredientLineInput("2 eggs", 2, 1, null, "eggs", null)]
             ),
         ];
 
-    private static StepGroupDraft[] Whisk() => [new StepGroupDraft(null, [new("Whisk.")])];
+    private static StepGroupInput[] Whisk() => [new StepGroupInput(null, [new("Whisk.")])];
 
     private async Task<Recipe> WrittenAsync(Caller who) =>
         (await App.Send<Result<Recipe>>(new CreateRecipe(who, "Omelette", Eggs(), Whisk()))).Value;

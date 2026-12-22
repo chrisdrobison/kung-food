@@ -13,18 +13,18 @@ export class PasskeyError extends Error {
 type Json = Record<string, unknown>
 type Descriptor = { id: string } & Json
 
-export function passkeysSupported() {
+export function isPasskeySupported() {
   return typeof PublicKeyCredential !== 'undefined' && typeof navigator !== 'undefined' && Boolean(navigator.credentials)
 }
 
 export async function createPasskey(options: unknown): Promise<unknown> {
-  const publicKey = creationOptions(options as Json)
+  const publicKey = toCreationOptions(options as Json)
   const credential = await ask(() => navigator.credentials.create({ publicKey }), 'create')
   return serialise(credential)
 }
 
 export async function getPasskey(options: unknown): Promise<unknown> {
-  const publicKey = requestOptions(options as Json)
+  const publicKey = toRequestOptions(options as Json)
   const credential = await ask(() => navigator.credentials.get({ publicKey }), 'get')
   return serialise(credential)
 }
@@ -32,7 +32,7 @@ export async function getPasskey(options: unknown): Promise<unknown> {
 export const unsupportedMessage = 'This browser cannot use passkeys.'
 
 export function requirePasskeys() {
-  if (!passkeysSupported()) throw new PasskeyError('unsupported', unsupportedMessage)
+  if (!isPasskeySupported()) throw new PasskeyError('unsupported', unsupportedMessage)
 }
 
 async function ask(prompt: () => Promise<Credential | null>, action: 'create' | 'get') {
@@ -60,7 +60,7 @@ function describe(error: unknown, action: 'create' | 'get') {
   )
 }
 
-function creationOptions(json: Json): PublicKeyCredentialCreationOptions {
+function toCreationOptions(json: Json): PublicKeyCredentialCreationOptions {
   if (typeof PublicKeyCredential !== 'undefined' && PublicKeyCredential.parseCreationOptionsFromJSON)
     return PublicKeyCredential.parseCreationOptionsFromJSON(json as never)
   const user = json.user as Descriptor
@@ -68,32 +68,32 @@ function creationOptions(json: Json): PublicKeyCredentialCreationOptions {
     ...json,
     challenge: toBuffer(json.challenge as string),
     user: { ...user, id: toBuffer(user.id) },
-    excludeCredentials: descriptors(json.excludeCredentials),
+    excludeCredentials: toDescriptors(json.excludeCredentials),
   } as unknown as PublicKeyCredentialCreationOptions
 }
 
-function requestOptions(json: Json): PublicKeyCredentialRequestOptions {
+function toRequestOptions(json: Json): PublicKeyCredentialRequestOptions {
   if (typeof PublicKeyCredential !== 'undefined' && PublicKeyCredential.parseRequestOptionsFromJSON)
     return PublicKeyCredential.parseRequestOptionsFromJSON(json as never)
   return {
     ...json,
     challenge: toBuffer(json.challenge as string),
-    allowCredentials: descriptors(json.allowCredentials),
+    allowCredentials: toDescriptors(json.allowCredentials),
   } as unknown as PublicKeyCredentialRequestOptions
 }
 
-function descriptors(list: unknown) {
+function toDescriptors(list: unknown) {
   return (list as Descriptor[] | undefined)?.map((d) => ({ ...d, id: toBuffer(d.id) }))
 }
 
 function serialise(credential: Credential): unknown {
   const pkc = credential as PublicKeyCredential
-  const extensions = () => pkc.getClientExtensionResults?.() ?? {}
+  const getExtensions = () => pkc.getClientExtensionResults?.() ?? {}
   if (typeof pkc.toJSON === 'function') {
     try {
       // 1Password's toJSON leaves out clientExtensionResults, which the API requires.
       const json = pkc.toJSON() as unknown as Json
-      return { ...json, clientExtensionResults: json.clientExtensionResults ?? extensions() }
+      return { ...json, clientExtensionResults: json.clientExtensionResults ?? getExtensions() }
     } catch (error) {
       if (!(error instanceof TypeError)) throw error
     }
@@ -104,7 +104,7 @@ function serialise(credential: Credential): unknown {
     rawId: toBase64Url(pkc.rawId),
     type: pkc.type,
     authenticatorAttachment: pkc.authenticatorAttachment,
-    clientExtensionResults: extensions(),
+    clientExtensionResults: getExtensions(),
     response: { clientDataJSON: toBase64Url(response.clientDataJSON) },
   }
   const body = out.response as Json

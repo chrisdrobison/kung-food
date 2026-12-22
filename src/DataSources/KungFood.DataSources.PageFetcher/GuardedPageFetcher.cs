@@ -21,25 +21,30 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
     ];
 
     /// <summary>One kind of fetch: its Accept header, accepted media types, refusal and size limit.</summary>
-    private sealed record Wanted(
+    private sealed record FetchRules(
         string Accept,
         Func<string?, bool> Accepts,
         ImportFailure WrongType,
         long MaxBytes
     );
 
-    private sealed record Got(byte[] Body, Uri FinalUrl, string? MediaType, string? Charset);
+    private sealed record FetchedResponse(
+        byte[] Body,
+        Uri FinalUrl,
+        string? MediaType,
+        string? Charset
+    );
 
     private readonly PageFetcherOptions _options;
     private readonly bool _allowLoopback;
     private readonly HttpClient _http;
-    private readonly Wanted _pageKind;
+    private readonly FetchRules _pageKind;
 
     public GuardedPageFetcher(PageFetcherOptions options, LoopbackAccess loopback)
     {
         _options = options;
         _allowLoopback = loopback.Allowed;
-        _pageKind = new Wanted(
+        _pageKind = new FetchRules(
             "text/html, application/xhtml+xml",
             type => type is not null && HtmlTypes.Contains(type),
             ImportFailure.NotAWebPage,
@@ -99,7 +104,7 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
         {
             var got = await GetAsync(
                 url,
-                new Wanted(
+                new FetchRules(
                     "image/*",
                     type => type is null || type.StartsWith("image/") || OctetTypes.Contains(type),
                     ImportFailure.NotAWebPage,
@@ -123,7 +128,11 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
 
     public void Dispose() => _http.Dispose();
 
-    private async Task<Got> GetAsync(Uri url, Wanted wanted, CancellationToken cancellationToken)
+    private async Task<FetchedResponse> GetAsync(
+        Uri url,
+        FetchRules wanted,
+        CancellationToken cancellationToken
+    )
     {
         var current = url;
         for (var redirects = 0; ; redirects++)
@@ -135,7 +144,7 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
             {
                 if (redirects >= _options.MaxRedirects)
                     throw new PageFetchException(ImportFailure.Unreachable);
-                current = RedirectTarget(current, response);
+                current = ResolveRedirectTarget(current, response);
                 continue;
             }
 
@@ -146,7 +155,7 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
             if (!wanted.Accepts(mediaType))
                 throw new PageFetchException(wanted.WrongType);
 
-            return new Got(
+            return new FetchedResponse(
                 await ReadBodyAsync(response, wanted.MaxBytes, cancellationToken),
                 current,
                 mediaType,
@@ -227,7 +236,7 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
                 or HttpStatusCode.TemporaryRedirect
                 or HttpStatusCode.PermanentRedirect;
 
-    private static Uri RedirectTarget(Uri from, HttpResponseMessage response)
+    private static Uri ResolveRedirectTarget(Uri from, HttpResponseMessage response)
     {
         try
         {
@@ -250,7 +259,7 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
             || url.UserInfo.Length > 0
             || url.HostNameType is UriHostNameType.Unknown or UriHostNameType.Basic
             || !(url.IsDefaultPort || onLoopback)
-            || (IPAddress.TryParse(url.DnsSafeHost, out var literal) && !Allowed(literal))
+            || (IPAddress.TryParse(url.DnsSafeHost, out var literal) && !IsAllowedAddress(literal))
         )
             throw new PageFetchException(ImportFailure.BlockedAddress);
     }
@@ -259,13 +268,14 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
         url.DnsSafeHost.Equals("localhost", StringComparison.OrdinalIgnoreCase)
         || (IPAddress.TryParse(url.DnsSafeHost, out var ip) && AddressPolicy.IsLoopback(ip));
 
-    private bool Allowed(IPAddress address) =>
+    private bool IsAllowedAddress(IPAddress address) =>
         AddressPolicy.IsPublic(address) || (_allowLoopback && AddressPolicy.IsLoopback(address));
 
     private ValueTask<Stream> ConnectAsync(
         SocketsHttpConnectionContext context,
         CancellationToken cancellationToken
-    ) => PublicAddresses.ConnectAsync(context.DnsEndPoint, _allowLoopback, cancellationToken);
+    ) =>
+        PublicAddressConnector.ConnectAsync(context.DnsEndPoint, _allowLoopback, cancellationToken);
 
-    private static bool IsBlocked(Exception problem) => PublicAddresses.IsBlocked(problem);
+    private static bool IsBlocked(Exception problem) => PublicAddressConnector.IsBlocked(problem);
 }

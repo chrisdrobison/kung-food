@@ -7,8 +7,8 @@ namespace KungFood.Web.PrintPages;
 
 internal static class PrintPageViews
 {
-    public static PrintCookbookView Cookbook(
-        PrintedCookbook printed,
+    public static PrintCookbookView BuildPrintCookbook(
+        PrintableCookbook printed,
         Guid householdId,
         bool showsPhotos
     )
@@ -39,7 +39,7 @@ internal static class PrintPageViews
             .SelectMany(p =>
                 p.Ids.Select(
                     (id, index) =>
-                        RecipeOf(
+                        BuildPrintRecipe(
                             byId[id],
                             numbers[id],
                             index == 0 ? p.Name : null,
@@ -52,7 +52,7 @@ internal static class PrintPageViews
         return new PrintCookbookView(
             cookbook.Name,
             string.IsNullOrWhiteSpace(cookbook.Description) ? null : cookbook.Description,
-            PublicPageText.Recipes(recipes.Count),
+            PublicPageText.FormatRecipeCount(recipes.Count),
             showsPhotos,
             showsPhotos ? "print?photos=false" : "print",
             contents,
@@ -60,7 +60,7 @@ internal static class PrintPageViews
         );
     }
 
-    private static PrintRecipeView RecipeOf(
+    private static PrintRecipeView BuildPrintRecipe(
         Recipe recipe,
         int number,
         string? part,
@@ -71,16 +71,16 @@ internal static class PrintPageViews
             number,
             part,
             recipe.Title,
-            RecipeParts.Facts(recipe),
-            showsPhotos ? PhotoOf(recipe, householdId) : null,
-            RecipeParts.Ingredients(recipe),
-            RecipeParts.Steps(recipe),
+            RecipeParts.BuildFacts(recipe),
+            showsPhotos ? PickPrintPhoto(recipe, householdId) : null,
+            RecipeParts.BuildIngredientSections(recipe),
+            RecipeParts.BuildStepSections(recipe),
             recipe.Notes,
-            RecipeParts.Source(recipe)?.Host
+            RecipeParts.GetSourceUrl(recipe)?.Host
         );
 
     /// <summary>The smallest WebP with an edge of at least 640, else the largest.</summary>
-    private static PrintPhoto? PhotoOf(Recipe recipe, Guid householdId)
+    private static PrintPhoto? PickPrintPhoto(Recipe recipe, Guid householdId)
     {
         if (recipe.Photo is not { State: RecipePhotoState.Ready } photo)
             return null;

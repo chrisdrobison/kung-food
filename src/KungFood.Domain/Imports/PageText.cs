@@ -16,14 +16,18 @@ public static partial class PageText
 
     public static string Decode(ReadOnlySpan<byte> content, string? charset = null)
     {
-        if (ByteOrderMark(content) is { } marked)
+        if (DetectByteOrderMark(content) is { } marked)
             return marked.Encoding.GetString(content[marked.Length..]);
 
         if (!string.IsNullOrWhiteSpace(charset))
-            return (Find(charset.Trim().Trim('"', '\'')) ?? Encoding.UTF8).GetString(content);
+            return (FindEncoding(charset.Trim().Trim('"', '\'')) ?? Encoding.UTF8).GetString(
+                content
+            );
 
         // A page that declares itself UTF-16 in ASCII-compatible markup is read as UTF-8, as browsers do.
-        var declared = Find(Declared(content[..Math.Min(content.Length, DeclarationWindow)]));
+        var declared = FindEncoding(
+            FindDeclaredCharset(content[..Math.Min(content.Length, DeclarationWindow)])
+        );
         return (
             declared is { CodePage: not (1200 or 1201 or 12000 or 12001) }
                 ? declared
@@ -31,7 +35,9 @@ public static partial class PageText
         ).GetString(content);
     }
 
-    private static (Encoding Encoding, int Length)? ByteOrderMark(ReadOnlySpan<byte> content) =>
+    private static (Encoding Encoding, int Length)? DetectByteOrderMark(
+        ReadOnlySpan<byte> content
+    ) =>
         content switch
         {
             [0xEF, 0xBB, 0xBF, ..] => (Encoding.UTF8, 3),
@@ -42,12 +48,12 @@ public static partial class PageText
             _ => null,
         };
 
-    private static string? Declared(ReadOnlySpan<byte> start) =>
+    private static string? FindDeclaredCharset(ReadOnlySpan<byte> start) =>
         CharsetDeclaration().Match(Encoding.Latin1.GetString(start)) is { Success: true } match
             ? match.Groups[1].Value
             : null;
 
-    private static Encoding? Find(string? name)
+    private static Encoding? FindEncoding(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
             return null;

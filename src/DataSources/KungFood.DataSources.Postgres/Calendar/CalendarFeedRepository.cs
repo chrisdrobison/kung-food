@@ -5,7 +5,7 @@ namespace KungFood.DataSources.Postgres.Calendar;
 
 internal sealed class CalendarFeedRepository(KungFoodDbContext db) : ICalendarFeedRepository
 {
-    public Task<Domain.Calendar.CalendarFeed?> GetAsync(
+    public Task<Domain.Calendar.CalendarFeed?> FindAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
@@ -31,7 +31,7 @@ internal sealed class CalendarFeedRepository(KungFoodDbContext db) : ICalendarFe
             cancellationToken
         ) > 0;
 
-    public Task<Domain.Calendar.CalendarFeed?> ReplaceAsync(
+    public Task<Domain.Calendar.CalendarFeed?> ReplaceSecretAsync(
         Guid householdId,
         byte[] secretHash,
         CancellationToken cancellationToken = default

@@ -313,12 +313,12 @@ public class ListingHouseholds
                 caller,
                 title,
                 [
-                    new IngredientGroupDraft(
+                    new IngredientGroupInput(
                         null,
-                        [new IngredientLineDraft("2 eggs", 2, 1, null, "eggs", null)]
+                        [new IngredientLineInput("2 eggs", 2, 1, null, "eggs", null)]
                     ),
                 ],
-                [new StepGroupDraft(null, [new("Whisk.")])]
+                [new StepGroupInput(null, [new("Whisk.")])]
             )
         );
 

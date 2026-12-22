@@ -38,7 +38,7 @@ public sealed class FoodsController(IMessageBus bus) : ControllerBase
     )
     {
         var found = await bus.InvokeAsync<Result<IReadOnlyList<Food>>>(
-            new SearchFoods(HttpContext.Caller(), q ?? ""),
+            new SearchFoods(HttpContext.GetCaller(), q ?? ""),
             cancellationToken
         );
         return Ok((IReadOnlyList<KnownFoodDetail>)[.. found.Value.Select(f => f.ToDetail())]);
@@ -63,13 +63,13 @@ public sealed class FoodsController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult<HouseholdFoodWeightDetail>> SetWeight(
         Guid householdId,
         string foodId,
-        HouseholdFoodWeightChange request,
+        HouseholdFoodWeightChanges request,
         CancellationToken cancellationToken
     )
     {
         var saved = await bus.InvokeAsync<Result<HouseholdFoodWeight>>(
             new SetHouseholdFoodWeight(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 foodId,
                 request.Measure,
                 request.Preparation,
@@ -77,7 +77,7 @@ public sealed class FoodsController(IMessageBus bus) : ControllerBase
             ),
             cancellationToken
         );
-        return saved.IsSuccess ? Ok(saved.Value.ToDetail()) : Refused(saved.Errors[0]);
+        return saved.IsSuccess ? Ok(saved.Value.ToDetail()) : ToRefusal(saved.Errors[0]);
     }
 
     /// <summary>Takes back the household's weight of a food, so USDA's applies again.</summary>
@@ -104,28 +104,28 @@ public sealed class FoodsController(IMessageBus bus) : ControllerBase
     )
     {
         var removed = await bus.InvokeAsync<Result>(
-            new RemoveHouseholdFoodWeight(HttpContext.Caller(), foodId, measure, preparation),
+            new RemoveHouseholdFoodWeight(HttpContext.GetCaller(), foodId, measure, preparation),
             cancellationToken
         );
-        return removed.IsSuccess ? NoContent() : Refused(removed.Errors[0]);
+        return removed.IsSuccess ? NoContent() : ToRefusal(removed.Errors[0]);
     }
 
-    private ActionResult Refused(IError error) =>
+    private ActionResult ToRefusal(IError error) =>
         error switch
         {
             NoSuchFood => StatusCode(
                 Problems.NoSuchFood.Status,
-                Problems.NoSuchFood.Refusing("The catalogue has no food with that id.")
+                Problems.NoSuchFood.CreateProblemDetails("The catalogue has no food with that id.")
             ),
-            HouseholdWeightInvalid => StatusCode(
+            HouseholdFoodWeightInvalid => StatusCode(
                 Problems.HouseholdWeightInvalid.Status,
-                Problems.HouseholdWeightInvalid.Refusing(
+                Problems.HouseholdWeightInvalid.CreateProblemDetails(
                     "Give a measure and preparation we know, and grams as a decimal with at most one decimal place."
                 )
             ),
-            HouseholdWeightOutOfRange => StatusCode(
+            HouseholdFoodWeightOutOfRange => StatusCode(
                 Problems.HouseholdWeightOutOfRange.Status,
-                Problems.HouseholdWeightOutOfRange.Refusing(
+                Problems.HouseholdWeightOutOfRange.CreateProblemDetails(
                     "That weight is not plausible. A volume weighs 0.1 to 2.0 g per mL; a count weighs more than 0 and at most 5000 g."
                 )
             ),

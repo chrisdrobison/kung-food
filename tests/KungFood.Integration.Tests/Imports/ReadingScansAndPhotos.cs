@@ -20,7 +20,7 @@ public class ReadingScansAndPhotos
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static readonly PageGapsAnswer Card = new(
+    private static readonly ModelRecipeAnswer Card = new(
         "Smoky Lentil Stew",
         [new(null, ["1½ cups brown lentils, rinsed", "2 tbsp olive oil"])],
         [new(null, ["Heat the oil in a pot.", "Add the lentils and simmer for 25 minutes."])]
@@ -86,12 +86,12 @@ public class ReadingScansAndPhotos
             sam,
             "Smoky Lentil Stew",
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     null,
                     [new("2 tbsp olive oil", 2, 1, "tbsp", "olive oil", null)]
                 ),
             ],
-            [new StepGroupDraft(null, [new("Heat the oil in a pot.")])],
+            [new StepGroupInput(null, [new("Heat the oil in a pot.")])],
             importId
         );
 
@@ -332,7 +332,11 @@ public class ReadingScansAndPhotos
     public async Task A_model_that_reads_nothing_fails_the_import_as_nothing_readable()
     {
         var sam = await App.NewHouseholdAsync();
-        App.Models.Answer(SendingPictures((370, 260)), new PageGapsAnswer(null, [], null), Used());
+        App.Models.Answer(
+            SendingPictures((370, 260)),
+            new ModelRecipeAnswer(null, [], null),
+            Used()
+        );
 
         var photo = await UploadedAsync(sam, await JpegAsync(370, 260), "blur.jpg");
 
@@ -360,7 +364,7 @@ public class ReadingScansAndPhotos
         var sam = await App.NewHouseholdAsync();
         App.Models.Answer(
             SendingPictures((410, 290)),
-            new PageGapsAnswer(
+            new ModelRecipeAnswer(
                 "Stew",
                 [new("The base:", ["2 onions"]), new("To finish", ["1 lemon"])],
                 [new("For the base", ["Fry the onions."]), new(null, ["Serve."])]
@@ -385,7 +389,7 @@ public class ReadingScansAndPhotos
         var sam = await App.NewHouseholdAsync();
         App.Models.Answer(
             SendingPictures((390, 280)),
-            new PageGapsAnswer(
+            new ModelRecipeAnswer(
                 "Stew",
                 [new(null, ["2 onions", new string('x', RecipeRules.LineTextMaxLength + 1)])],
                 null
@@ -443,7 +447,7 @@ public class ReadingScansAndPhotos
         var asked = App.Models.Asked(SendingPictures((420, 310))).Count;
 
         var alexReads = await App.Send<Result<Import>>(new GetImport(alex, import.Id));
-        await App.Send(new DraftImport(alex, import.Id));
+        await App.Send(new BuildImportDraft(alex, import.Id));
 
         await Assert.That(alexReads.HasError<NoSuchImport>()).IsTrue();
         await Assert.That(App.Models.Asked(SendingPictures((420, 310))).Count).IsEqualTo(asked);

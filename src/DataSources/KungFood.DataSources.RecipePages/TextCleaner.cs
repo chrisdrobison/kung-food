@@ -48,7 +48,7 @@ internal static partial class TextCleaner
     public static string Clean(string? text) => Collapse(Strip(Decode(text), " "));
 
     /// <summary>The non-empty lines of the text, each cleaned; a break tag or a paragraph also ends a line.</summary>
-    public static IReadOnlyList<string> Lines(string? text) =>
+    public static IReadOnlyList<string> CleanLines(string? text) =>
         [
             .. Strip(Decode(text), "\n")
                 .Split(['\r', '\n'])
@@ -57,7 +57,7 @@ internal static partial class TextCleaner
         ];
 
     /// <summary>An address with its entities decoded and its edges trimmed.</summary>
-    public static string Url(string? text) => Decode(text).Trim();
+    public static string CleanUrl(string? text) => Decode(text).Trim();
 
     private static string Decode(string? text)
     {

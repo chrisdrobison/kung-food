@@ -42,35 +42,35 @@ public sealed class Food
 
     public void SetNutrients(FoodNutrients? nutrients)
     {
-        Calories = Column(nutrients?.Calories);
-        Fat = Column(nutrients?.Fat);
-        SaturatedFat = Column(nutrients?.SaturatedFat);
-        Carbohydrate = Column(nutrients?.Carbohydrate);
-        Fiber = Column(nutrients?.Fiber);
-        Sugars = Column(nutrients?.Sugars);
-        Protein = Column(nutrients?.Protein);
-        Sodium = Column(nutrients?.Sodium);
+        Calories = ToColumnValue(nutrients?.Calories);
+        Fat = ToColumnValue(nutrients?.Fat);
+        SaturatedFat = ToColumnValue(nutrients?.SaturatedFat);
+        Carbohydrate = ToColumnValue(nutrients?.Carbohydrate);
+        Fiber = ToColumnValue(nutrients?.Fiber);
+        Sugars = ToColumnValue(nutrients?.Sugars);
+        Protein = ToColumnValue(nutrients?.Protein);
+        Sodium = ToColumnValue(nutrients?.Sodium);
     }
 
     public FoodNutrients? ToNutrients() =>
         new FoodNutrients(
-            Row(Calories),
-            Row(Fat),
-            Row(SaturatedFat),
-            Row(Carbohydrate),
-            Row(Fiber),
-            Row(Sugars),
-            Row(Protein),
-            Row(Sodium)
+            ToRational(Calories),
+            ToRational(Fat),
+            ToRational(SaturatedFat),
+            ToRational(Carbohydrate),
+            ToRational(Fiber),
+            ToRational(Sugars),
+            ToRational(Protein),
+            ToRational(Sodium)
         )
             is { } nutrients
-        && nutrients.Known().Any()
+        && nutrients.ListKnownValues().Any()
             ? nutrients
             : null;
 
-    private static decimal? Column(Rational? value) =>
+    private static decimal? ToColumnValue(Rational? value) =>
         value is { } amount ? ExactDecimal.ToDecimal(amount) : null;
 
-    private static Rational? Row(decimal? value) =>
+    private static Rational? ToRational(decimal? value) =>
         value is { } amount ? ExactDecimal.FromDecimal(amount) : null;
 }

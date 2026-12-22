@@ -25,23 +25,23 @@ public sealed class HouseholdInvitationsController(IMessageBus bus) : Controller
     /// <response code="403">The signed-in account is a member but not an owner.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
     [HttpPost(Name = "CreateInvitation")]
-    [ProducesResponseType<InvitationCreated>(StatusCodes.Status201Created)]
+    [ProducesResponseType<CreatedInvitation>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<InvitationCreated>> Create(
+    public async Task<ActionResult<CreatedInvitation>> Create(
         Guid householdId,
         CancellationToken cancellationToken
     )
     {
         var created = await bus.InvokeAsync<Result<IssuedInvitation>>(
-            new CreateInvitation(HttpContext.Caller()),
+            new CreateInvitation(HttpContext.GetCaller()),
             cancellationToken
         );
         return created.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, created.Value.ToCreated())
-            : Refused(created);
+            : ToRefusal(created);
     }
 
     /// <summary>Lists the invitations that have not been used, revoked or expired.</summary>
@@ -61,12 +61,12 @@ public sealed class HouseholdInvitationsController(IMessageBus bus) : Controller
     )
     {
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<Invitation>>>(
-            new ListInvitations(HttpContext.Caller()),
+            new ListInvitations(HttpContext.GetCaller()),
             cancellationToken
         );
         return listed.IsSuccess
             ? Ok((IReadOnlyList<InvitationSummary>)[.. listed.Value.Select(i => i.ToSummary())])
-            : Refused(listed);
+            : ToRefusal(listed);
     }
 
     /// <summary>Withdraws an invitation, so its token stops working.</summary>
@@ -90,30 +90,30 @@ public sealed class HouseholdInvitationsController(IMessageBus bus) : Controller
     )
     {
         var revoked = await bus.InvokeAsync<Result>(
-            new RevokeInvitation(HttpContext.Caller(), invitationId),
+            new RevokeInvitation(HttpContext.GetCaller(), invitationId),
             cancellationToken
         );
-        return revoked.IsSuccess ? NoContent() : Refused(revoked);
+        return revoked.IsSuccess ? NoContent() : ToRefusal(revoked);
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             NotAnOwner => StatusCode(
                 Problems.OwnerOnly.Status,
-                Problems.OwnerOnly.Refusing(
+                Problems.OwnerOnly.CreateProblemDetails(
                     "Only an owner of the household may manage its invitations."
                 )
             ),
             NoSuchInvitation => StatusCode(
                 Problems.NoSuchInvitation.Status,
-                Problems.NoSuchInvitation.Refusing(
+                Problems.NoSuchInvitation.CreateProblemDetails(
                     "The household has no open invitation with that id."
                 )
             ),
             NoSuchHousehold => StatusCode(
                 Problems.NoSuchHousehold.Status,
-                Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)
+                Problems.NoSuchHousehold.CreateProblemDetails(Problems.NoSuchHouseholdDetail)
             ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };

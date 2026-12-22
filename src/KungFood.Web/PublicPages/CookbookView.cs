@@ -8,6 +8,6 @@ public sealed record CookbookView(
     string Name,
     string? Description,
     string Count,
-    IReadOnlyList<CardView> Cards,
+    IReadOnlyList<RecipeCardView> Cards,
     IReadOnlyList<CookbookSectionView> Sections
 );

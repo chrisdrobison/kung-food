@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import UFormField from '@nuxt/ui/components/FormField.vue'
 import UTextarea from '@nuxt/ui/components/Textarea.vue'
-import { filterMentionOptions, mentionAt, type Mention, type MentionOption } from './mention'
+import { filterMentionOptions, findMentionAt, type Mention, type MentionOption } from './mention'
 
 const model = defineModel<string>({ default: '' })
 
@@ -31,7 +31,7 @@ const active = ref(0)
 
 const matches = computed(() => (mention.value ? filterMentionOptions(props.options, mention.value.query) : []))
 const open = computed(() => matches.value.length > 0)
-const optionId = (at: number) => `${listId}-${at}`
+const buildOptionId = (at: number) => `${listId}-${at}`
 const status = computed(() => (open.value ? `${matches.value.length} to pick. Use the up and down arrows and Enter.` : ''))
 
 watch(status, (message) => {
@@ -48,7 +48,7 @@ watch(
 function track() {
   const element = field.value?.textareaRef
   if (!element) return
-  const found = element.selectionStart === element.selectionEnd ? mentionAt(element.value, element.selectionStart) : null
+  const found = element.selectionStart === element.selectionEnd ? findMentionAt(element.value, element.selectionStart) : null
   if (!found) dismissedAt.value = null
   mention.value = found && found.start !== dismissedAt.value ? found : null
 }
@@ -65,7 +65,7 @@ async function choose(option: MentionOption) {
   element?.setSelectionRange(caret, caret)
 }
 
-function keydown(event: KeyboardEvent) {
+function onKeydown(event: KeyboardEvent) {
   if (!open.value || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
   const count = matches.value.length
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -98,11 +98,11 @@ function keydown(event: KeyboardEvent) {
       aria-autocomplete="list"
       :aria-expanded="open"
       :aria-controls="open ? listId : undefined"
-      :aria-activedescendant="open ? optionId(active) : undefined"
+      :aria-activedescendant="open ? buildOptionId(active) : undefined"
       @input="track"
       @click="track"
       @keyup="track"
-      @keydown="keydown"
+      @keydown="onKeydown"
       @blur="mention = null"
     />
     <ul
@@ -114,7 +114,7 @@ function keydown(event: KeyboardEvent) {
     >
       <li
         v-for="(option, at) in matches"
-        :id="optionId(at)"
+        :id="buildOptionId(at)"
         :key="option.id"
         role="option"
         :aria-selected="at === active"

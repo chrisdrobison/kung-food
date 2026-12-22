@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import type { RecipePhotoDetail } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { refreshRecipe } from '../recipeSource'
-import { photoFacts, type PhotoOwner } from './recipePhoto'
+import { buildPhotoFacts, type PhotoOwner } from './recipePhoto'
 
 export const photoPollMs = 1500
 
@@ -44,7 +44,7 @@ export function useRecipePhoto(recipeId: string, initial: RecipePhotoDetail | nu
     }, intervalMs)
   }
 
-  const visibility = () => poll()
+  const handleVisibilityChange = () => poll()
 
   onMounted(async () => {
     try {
@@ -52,17 +52,17 @@ export function useRecipePhoto(recipeId: string, initial: RecipePhotoDetail | nu
     } catch {
       owner.value = null
     }
-    document.addEventListener('visibilitychange', visibility)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     poll()
   })
 
   onBeforeUnmount(() => {
     alive = false
     stopPolling()
-    document.removeEventListener('visibilitychange', visibility)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
   })
 
-  const facts = computed(() => (photo.value ? photoFacts(owner.value, photo.value) : null))
+  const facts = computed(() => (photo.value ? buildPhotoFacts(owner.value, photo.value) : null))
 
   return { photo, owner, facts }
 }

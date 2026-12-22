@@ -25,7 +25,7 @@ internal static class RecipeSearchFoods
             .ToArray();
         var text = string.Join('\n', names);
         // Each word once and weight C: a food's name must not outrank the line's own words or a title, however many names repeat it.
-        var words = string.Join(' ', names.SelectMany(FoodKey.Words).Distinct());
+        var words = string.Join(' ', names.SelectMany(FoodKey.SplitWords).Distinct());
         return db.Database.ExecuteSqlAsync(
             $"""
             UPDATE "RecipeSearch"

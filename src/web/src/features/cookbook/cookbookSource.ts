@@ -50,7 +50,7 @@ export interface RecipeCookbook {
 // Cookbooks are read from the server each time and kept nowhere offline.
 export const needsConnection = 'Cookbooks need a connection. Check your connection and try again.'
 
-export const failureMessage = (failure: Failure) => (failure.kind === 'unreachable' ? needsConnection : failure.message)
+export const getFailureMessage = (failure: Failure) => (failure.kind === 'unreachable' ? needsConnection : failure.message)
 
 export async function loadCookbooks(): Promise<CookbookSummary[]> {
   const householdId = await useHouseholdStore().resolve()
@@ -69,7 +69,7 @@ export async function loadCookbook(cookbookId: string): Promise<CookbookContents
   return { id: data.id, name: data.name, description: data.description ?? null, recipes: data.recipes, sections: data.sections }
 }
 
-export async function createCookbookOf(name: string, description: string): Promise<CookbookSummary> {
+export async function createNamedCookbook(name: string, description: string): Promise<CookbookSummary> {
   const householdId = await useHouseholdStore().resolve()
   const { data } = await createCookbook({ path: { householdId }, body: { name, description: description || null } })
   announceRecipesChanged()
@@ -197,4 +197,4 @@ export async function loadCookbooksOfRecipe(recipeId: string): Promise<RecipeCoo
   return data.map((cookbook) => ({ id: cookbook.id, name: cookbook.name }))
 }
 
-export const recipeCount = (count: number) => `${count} ${count === 1 ? 'recipe' : 'recipes'}`
+export const formatRecipeCount = (count: number) => `${count} ${count === 1 ? 'recipe' : 'recipes'}`

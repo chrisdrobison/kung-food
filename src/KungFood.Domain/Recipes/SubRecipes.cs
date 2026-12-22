@@ -11,7 +11,7 @@ public static class SubRecipes
     /// Why recipe <paramref name="recipeId"/> may not use <paramref name="linkedId"/>, or null. <paramref name="links"/> are the household's
     /// stored links; the ones of <paramref name="recipeId"/> itself do not matter, because a way back to it never goes through them.
     /// </summary>
-    public static string? Refusal(
+    public static string? ExplainRefusal(
         Guid recipeId,
         Guid linkedId,
         IReadOnlySet<Guid> householdRecipes,
@@ -42,7 +42,7 @@ public static class SubRecipes
     }
 
     /// <summary>The recipes the recipe's lines use, once each.</summary>
-    public static IReadOnlyList<Guid> Used(Recipe recipe) =>
+    public static IReadOnlyList<Guid> ListUsedRecipeIds(Recipe recipe) =>
         [
             .. recipe
                 .IngredientGroups.SelectMany(g => g.Lines)
@@ -51,7 +51,7 @@ public static class SubRecipes
                 .Distinct(),
         ];
 
-    /// <summary>The recipe without the links that <see cref="Refusal"/> would refuse. The lines keep their text.</summary>
+    /// <summary>The recipe without the links that <see cref="ExplainRefusal"/> would refuse. The lines keep their text.</summary>
     public static Recipe WithoutRefusedLinks(
         Recipe recipe,
         IReadOnlySet<Guid> householdRecipes,
@@ -68,7 +68,8 @@ public static class SubRecipes
                         [
                             .. g.Lines.Select(l =>
                                 l.SubRecipeId is { } id
-                                && Refusal(recipe.Id, id, householdRecipes, links) is not null
+                                && ExplainRefusal(recipe.Id, id, householdRecipes, links)
+                                    is not null
                                     ? l with
                                     {
                                         SubRecipeId = null,
@@ -86,7 +87,7 @@ public static class SubRecipes
     /// <summary>The recipe with the title and yield of each linked recipe on its lines; a line whose recipe is not among <paramref name="linked"/> loses the link.</summary>
     public static Recipe WithLinked(
         Recipe recipe,
-        IReadOnlyDictionary<Guid, LinkedRecipe> linked
+        IReadOnlyDictionary<Guid, SubRecipeSummary> linked
     ) =>
         recipe with
         {

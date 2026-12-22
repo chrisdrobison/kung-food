@@ -32,10 +32,10 @@ public class MakingAndRevokingAccessTokens
         var sam = await SignedUp.RegisterAsync(App, "Sam");
 
         var first = await App.Send<Result<IssuedAccessToken>>(
-            new MakeAccessToken(sam.Caller, "  Claude Code on my laptop ")
+            new CreateAccessToken(sam.Caller, "  Claude Code on my laptop ")
         );
         var second = await App.Send<Result<IssuedAccessToken>>(
-            new MakeAccessToken(sam.Caller, "Desktop")
+            new CreateAccessToken(sam.Caller, "Desktop")
         );
 
         var listed = await ListAsync(sam);
@@ -64,9 +64,11 @@ public class MakingAndRevokingAccessTokens
         var sam = await SignedUp.RegisterAsync(App, "Sam");
 
         var blank = await App.Send<Result<IssuedAccessToken>>(
-            new MakeAccessToken(sam.Caller, "   ")
+            new CreateAccessToken(sam.Caller, "   ")
         );
-        var none = await App.Send<Result<IssuedAccessToken>>(new MakeAccessToken(sam.Caller, null));
+        var none = await App.Send<Result<IssuedAccessToken>>(
+            new CreateAccessToken(sam.Caller, null)
+        );
 
         await Assert.That(blank.HasError<AccessTokenNameInvalid>()).IsTrue();
         await Assert.That(none.HasError<AccessTokenNameInvalid>()).IsTrue();
@@ -83,20 +85,20 @@ public class MakingAndRevokingAccessTokens
             made.Add(
                 (
                     await App.Send<Result<IssuedAccessToken>>(
-                        new MakeAccessToken(sam.Caller, $"Token {i}")
+                        new CreateAccessToken(sam.Caller, $"Token {i}")
                     )
                 ).Value
             );
 
         var eleventh = await App.Send<Result<IssuedAccessToken>>(
-            new MakeAccessToken(sam.Caller, "One too many")
+            new CreateAccessToken(sam.Caller, "One too many")
         );
         var others = await App.Send<Result<IssuedAccessToken>>(
-            new MakeAccessToken(alex.Caller, "Alex's own")
+            new CreateAccessToken(alex.Caller, "Alex's own")
         );
         await App.Send<Result>(new RevokeAccessToken(sam.Caller, made[0].Token.Id));
         var afterRevoking = await App.Send<Result<IssuedAccessToken>>(
-            new MakeAccessToken(sam.Caller, "Room again")
+            new CreateAccessToken(sam.Caller, "Room again")
         );
 
         await Assert.That(eleventh.HasError<AccessTokenLimitReached>()).IsTrue();
@@ -121,7 +123,7 @@ public class MakingAndRevokingAccessTokens
         await Assert.That(resolved.Value.AccountId).IsEqualTo(sam.AccountId);
         await Assert.That(resolved.Value.HouseholdId).IsEqualTo(sam.Caller.HouseholdId);
         await Assert.That(revoked.IsSuccess).IsTrue();
-        await Assert.That(after.HasError<InvalidAccessToken>()).IsTrue();
+        await Assert.That(after.HasError<AccessTokenInvalid>()).IsTrue();
         await Assert.That(listed).IsEmpty();
     }
 
@@ -163,11 +165,11 @@ public class MakingAndRevokingAccessTokens
 
         var read = await App.Send<Result<AccessTokenOwner>>(new ResolveAccessToken(secret));
         var guess = await App.Send<Result<AccessTokenOwner>>(
-            new ResolveAccessToken(AccessTokenRules.NewSecret())
+            new ResolveAccessToken(AccessTokenRules.GenerateSecret())
         );
 
-        await Assert.That(read.HasError<InvalidAccessToken>()).IsTrue();
-        await Assert.That(guess.HasError<InvalidAccessToken>()).IsTrue();
+        await Assert.That(read.HasError<AccessTokenInvalid>()).IsTrue();
+        await Assert.That(guess.HasError<AccessTokenInvalid>()).IsTrue();
         await Assert
             .That(read.Errors.Select(e => e.Message))
             .IsEquivalentTo(guess.Errors.Select(e => e.Message));
@@ -180,7 +182,7 @@ public class MakingAndRevokingAccessTokens
         var sam = await SignedUp.RegisterAsync(App, "Sam");
         var asMember = await sam.JoinAsync(App, owner);
         var made = (
-            await App.Send<Result<IssuedAccessToken>>(new MakeAccessToken(asMember, "Laptop"))
+            await App.Send<Result<IssuedAccessToken>>(new CreateAccessToken(asMember, "Laptop"))
         ).Value;
         // No command removes a member yet (leaving a household is not built), so the row is deleted as an admin.
         await using (var admin = await Databases.Open(App.System, Databases.AdminResource))
@@ -195,7 +197,7 @@ public class MakingAndRevokingAccessTokens
             new ResolveAccessToken(made.Secret)
         );
 
-        await Assert.That(resolved.HasError<InvalidAccessToken>()).IsTrue();
+        await Assert.That(resolved.HasError<AccessTokenInvalid>()).IsTrue();
     }
 
     [Test]
@@ -225,14 +227,14 @@ public class MakingAndRevokingAccessTokens
         await MakeAsync(sam, "Laptop");
 
         await App.Send<Result<AccessTokenOwner>>(
-            new ResolveAccessToken(AccessTokenRules.NewSecret())
+            new ResolveAccessToken(AccessTokenRules.GenerateSecret())
         );
 
         await Assert.That((await LastUsed(sam)).LastUsedAt).IsNull();
     }
 
     private async Task<IssuedAccessToken> MakeAsync(SignedUp who, string name) =>
-        (await App.Send<Result<IssuedAccessToken>>(new MakeAccessToken(who.Caller, name))).Value;
+        (await App.Send<Result<IssuedAccessToken>>(new CreateAccessToken(who.Caller, name))).Value;
 
     private async Task<IReadOnlyList<AccessToken>> ListAsync(SignedUp who) =>
         (

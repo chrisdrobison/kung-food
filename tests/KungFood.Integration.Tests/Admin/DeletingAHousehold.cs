@@ -84,10 +84,10 @@ public class DeletingAHousehold
         App.Clock.Set(Noon);
 
         var old = await App.Send<Result>(
-            new DeleteHousehold(admin, sam.Caller.HouseholdId, name, Noon.AddMinutes(-6))
+            new DeleteSuspendedHousehold(admin, sam.Caller.HouseholdId, name, Noon.AddMinutes(-6))
         );
         var unknown = await App.Send<Result>(
-            new DeleteHousehold(admin, sam.Caller.HouseholdId, name, null)
+            new DeleteSuspendedHousehold(admin, sam.Caller.HouseholdId, name, null)
         );
 
         await Assert.That(old.HasError<RecentSignInRequired>()).IsTrue();
@@ -102,7 +102,7 @@ public class DeletingAHousehold
         App.Clock.Set(Noon);
 
         var result = await App.Send<Result>(
-            new DeleteHousehold(admin, Guid.NewGuid(), "Nobody", Noon)
+            new DeleteSuspendedHousehold(admin, Guid.NewGuid(), "Nobody", Noon)
         );
 
         await Assert.That(result.HasError<NoSuchHousehold>()).IsTrue();
@@ -198,7 +198,7 @@ public class DeletingAHousehold
             return 0;
         });
 
-        await App.Send(new DeleteHouseholdData(id, admin));
+        await App.Send(new PurgeHousehold(id, admin));
 
         await Assert.That(await RowsOfAsync(id)).IsEqualTo(0);
         await Assert
@@ -216,7 +216,7 @@ public class DeletingAHousehold
         var id = world.Sam.Caller.HouseholdId;
         var blobs = App.Blobs.CountOf(id);
 
-        await App.Send(new DeleteHouseholdData(id, admin));
+        await App.Send(new PurgeHousehold(id, admin));
 
         await Assert.That(await CountAsync("Households", "Id", id)).IsEqualTo(1);
         await Assert.That(App.Blobs.CountOf(id)).IsEqualTo(blobs);
@@ -234,7 +234,7 @@ public class DeletingAHousehold
         await Delete(admin, sam.Caller, name);
         await GoneAsync(sam.Caller.HouseholdId);
 
-        await App.Send(new DeleteHouseholdData(sam.Caller.HouseholdId, admin));
+        await App.Send(new PurgeHousehold(sam.Caller.HouseholdId, admin));
 
         await Assert.That(await ActionsAsync(admin, sam.Caller.HouseholdId)).HasSingleItem();
     }
@@ -337,7 +337,7 @@ public class DeletingAHousehold
     {
         App.Clock.Set(Noon);
         return App.Send<Result>(
-            new DeleteHousehold(admin, household.HouseholdId, name, Noon.AddMinutes(-1))
+            new DeleteSuspendedHousehold(admin, household.HouseholdId, name, Noon.AddMinutes(-1))
         );
     }
 

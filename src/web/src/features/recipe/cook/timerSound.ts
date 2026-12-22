@@ -3,7 +3,7 @@ export const ALARM_MS = 10_000
 
 type AudioContextClass = new () => AudioContext
 
-const contextClass = (): AudioContextClass | undefined =>
+const findAudioContextClass = (): AudioContextClass | undefined =>
   typeof window === 'undefined'
     ? undefined
     : (window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioContextClass }).webkitAudioContext)
@@ -15,7 +15,7 @@ export function createTimerSound() {
   /** Call inside the tap that starts a timer: browsers allow audio later only if a tap created or resumed the context. */
   function unlock() {
     try {
-      const Context = contextClass()
+      const Context = findAudioContextClass()
       if (!Context) return
       context ??= new Context()
       if (context.state === 'suspended') void context.resume().catch(() => {})
@@ -51,7 +51,7 @@ export function createTimerSound() {
       if (id !== undefined) clearInterval(id)
       id = undefined
     }
-    const sound = () => {
+    const playTones = () => {
       if (Date.now() - began >= ALARM_MS) return stop()
       try {
         beep()
@@ -59,8 +59,8 @@ export function createTimerSound() {
         stop()
       }
     }
-    sound()
-    id = setInterval(sound, BEEP_EVERY_MS)
+    playTones()
+    id = setInterval(playTones, BEEP_EVERY_MS)
     return stop
   }
 

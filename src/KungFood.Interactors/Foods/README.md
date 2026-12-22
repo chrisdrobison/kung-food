@@ -15,4 +15,4 @@ The catalogue of known foods and what they weigh. Decisions: [ADR 0044](../../..
 
 ## Where things are
 
-Web app: a matched line has `data-food-id`. The weight view is `UnitView`, the third choice of `unitOptions`, kept by `useRecipeView`; `Ingredient.weight` comes from `recipeFromApi`; `IngredientAmount.vue` marks an estimate (and, on the recipe page only, is the button that opens `CorrectWeightDialog`), and `RecipeView` and `CookMode` show the one note, only while a line is a USDA estimate.
+Web app: a matched line has `data-food-id`. The weight view is `UnitView`, the third choice of `unitOptions`, kept by `useRecipeViewSettings`; `Ingredient.weight` comes from `recipeFromApi`; `IngredientAmount.vue` marks an estimate (and, on the recipe page only, is the button that opens `CorrectWeightDialog`), and `RecipeView` and `CookMode` show the one note, only while a line is a USDA estimate.

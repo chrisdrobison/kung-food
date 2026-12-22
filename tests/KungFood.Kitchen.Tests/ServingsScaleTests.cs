@@ -7,9 +7,9 @@ public class ServingsScaleTests
     private static ScaledYield Run(ServingsFixtureRow row, out Rational factor)
     {
         factor = row.Wanted is { } wanted
-            ? ServingsScale.Factor(row.BaseAmount, wanted)
+            ? ServingsScale.CalculateFactor(row.BaseAmount, wanted)
             : row.Factor!.Value;
-        return ServingsScale.Scale(row.BaseAmount, row.BaseTo, factor);
+        return ServingsScale.ScaleYield(row.BaseAmount, row.BaseTo, factor);
     }
 
     [Test]
@@ -51,9 +51,9 @@ public class ServingsScaleTests
     [Test]
     public async Task Scaling_a_yield_by_its_own_factor_back_gives_the_base()
     {
-        var factor = ServingsScale.Factor(new Rational(7), new Rational(10));
-        var there = ServingsScale.Scale(new Rational(7), new Rational(9), factor);
-        var back = ServingsScale.Scale(there.Amount, there.AmountTo, new Rational(1) / factor);
+        var factor = ServingsScale.CalculateFactor(new Rational(7), new Rational(10));
+        var there = ServingsScale.ScaleYield(new Rational(7), new Rational(9), factor);
+        var back = ServingsScale.ScaleYield(there.Amount, there.AmountTo, new Rational(1) / factor);
 
         await Assert.That(back.Amount).IsEqualTo(new Rational(7));
         await Assert.That(back.AmountTo).IsEqualTo(new Rational(9));

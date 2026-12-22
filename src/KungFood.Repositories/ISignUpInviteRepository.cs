@@ -6,7 +6,7 @@ namespace KungFood.Repositories;
 public interface ISignUpInviteRepository
 {
     /// <summary>Keeps a new invite with the hash of its token and records who made it in the same transaction.</summary>
-    Task SaveAsync(
+    Task AddAsync(
         SignUpInvite invite,
         byte[] tokenHash,
         CancellationToken cancellationToken = default

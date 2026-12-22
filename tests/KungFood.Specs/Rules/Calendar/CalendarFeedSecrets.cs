@@ -8,7 +8,10 @@ public class CalendarFeedSecrets
     [Test]
     public async Task A_new_secret_is_url_safe_at_least_256_bits_and_differs_every_time()
     {
-        var secrets = Enumerable.Range(0, 200).Select(_ => CalendarFeedRules.NewSecret()).ToList();
+        var secrets = Enumerable
+            .Range(0, 200)
+            .Select(_ => CalendarFeedRules.GenerateSecret())
+            .ToList();
 
         await Assert.That(secrets.Distinct().Count()).IsEqualTo(200);
         await Assert.That(secrets.All(s => s.Length * 6 >= 256)).IsTrue();
@@ -20,16 +23,16 @@ public class CalendarFeedSecrets
     [Test]
     public async Task The_hash_of_a_secret_is_its_32_byte_SHA_256_and_not_the_secret()
     {
-        var secret = CalendarFeedRules.NewSecret();
+        var secret = CalendarFeedRules.GenerateSecret();
 
-        var hash = CalendarFeedRules.HashOf(secret)!;
+        var hash = CalendarFeedRules.HashSecret(secret)!;
 
         await Assert.That(hash.Length).IsEqualTo(32);
-        await Assert.That(hash).IsEquivalentTo(CalendarFeedRules.HashOf(secret)!);
+        await Assert.That(hash).IsEquivalentTo(CalendarFeedRules.HashSecret(secret)!);
         await Assert.That(hash).IsNotEquivalentTo(Encoding.ASCII.GetBytes(secret));
         await Assert
             .That(hash)
-            .IsNotEquivalentTo(CalendarFeedRules.HashOf(CalendarFeedRules.NewSecret())!);
+            .IsNotEquivalentTo(CalendarFeedRules.HashSecret(CalendarFeedRules.GenerateSecret())!);
     }
 
     [Test]
@@ -39,7 +42,7 @@ public class CalendarFeedSecrets
     [Arguments("not*url*safe*not*url*safe*not*url*safe*abcd")]
     public async Task Text_that_cannot_be_a_secret_we_issued_has_no_hash(string? text)
     {
-        await Assert.That(CalendarFeedRules.HashOf(text)).IsNull();
+        await Assert.That(CalendarFeedRules.HashSecret(text)).IsNull();
     }
 
     [Test]
@@ -51,6 +54,6 @@ public class CalendarFeedSecrets
         var issued = CalendarFeedRules.Issue(household, now);
 
         await Assert.That(issued.Feed).IsEqualTo(new CalendarFeed(household, now));
-        await Assert.That(CalendarFeedRules.HashOf(issued.Secret)).IsNotNull();
+        await Assert.That(CalendarFeedRules.HashSecret(issued.Secret)).IsNotNull();
     }
 }

@@ -249,10 +249,10 @@ public class RecipeCommentsOverTheApi
         {
             "comments-not-allowed" => new CommentsNotAllowed(),
             "comment-not-yours" => new CommentNotYours(),
-            "no-such-comment" => new NoSuchComment(),
+            "no-such-comment" => new NoSuchRecipeComment(),
             "no-such-cookbook" => new NoSuchCookbook(),
             "no-such-recipe" => new NoSuchRecipe(),
-            _ => new CommentInvalid(
+            _ => new RecipeCommentInvalid(
                 reason == "blank" ? RecipeCommentProblem.Blank : RecipeCommentProblem.TooLong
             ),
         };

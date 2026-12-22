@@ -23,7 +23,7 @@ public static class ImportImageRules
     /// The address to fetch: the image address resolved against the page's final address, which must then be <c>http</c> or
     /// <c>https</c> with a host and no user-info. Null otherwise, so a <c>data:</c> address is never fetched.
     /// </summary>
-    public static Uri? AddressOf(string? imageUrl, Uri pageUrl) =>
+    public static Uri? ResolveAddress(string? imageUrl, Uri pageUrl) =>
         imageUrl?.Trim() is { Length: > 0 and <= ImportRules.UrlMaxLength } text
         && Uri.TryCreate(pageUrl, text, out var address)
         && address.Scheme is "http" or "https"
@@ -33,7 +33,7 @@ public static class ImportImageRules
             : null;
 
     /// <summary>The reason a failed fetch gives, in the photo's terms.</summary>
-    public static ImportImageFailure FailureOf(ImportFailure failure) =>
+    public static ImportImageFailure ToImageFailure(ImportFailure failure) =>
         failure switch
         {
             ImportFailure.BlockedAddress => ImportImageFailure.BlockedAddress,

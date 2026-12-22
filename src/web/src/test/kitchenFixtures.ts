@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { type CountNames, type Quantity, type Ratio, type UnitSystem, ratio, ratioToString } from '@/kitchen'
+import { type CountNames, type Quantity, type Rational, type UnitSystem, createRational, ratioToString } from '@/kitchen'
 
 interface Fraction {
   n: string | number
@@ -24,7 +24,7 @@ const rows: FixtureRow[] = readdirSync(directory)
   .sort()
   .flatMap((name) => (JSON.parse(readFileSync(join(directory, name), 'utf8')) as { rows: FixtureRow[] }).rows)
 
-const value = (f: Fraction | undefined) => (f === undefined ? undefined : ratioToString(ratio(BigInt(f.n), BigInt(f.d))))
+const value = (f: Fraction | undefined) => (f === undefined ? undefined : ratioToString(createRational(BigInt(f.n), BigInt(f.d))))
 
 /**
  * The golden fixture row with this input, scale and view at the default tolerance, or undefined.
@@ -33,7 +33,7 @@ const value = (f: Fraction | undefined) => (f === undefined ? undefined : ratioT
 export function fixtureRowFor(
   quantity: Quantity,
   names: CountNames | undefined,
-  factor: Ratio,
+  factor: Rational,
   view: UnitSystem,
 ) {
   return rows.find((row) => {

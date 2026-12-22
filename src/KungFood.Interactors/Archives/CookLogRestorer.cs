@@ -74,14 +74,14 @@ internal sealed class CookLogRestorer(
                 System.Globalization.DateTimeStyles.None,
                 out var cookedOn
             )
-            || CookLogRules.DateProblem(cookedOn, DateOnly.FromDateTime(now.UtcDateTime))
+            || CookLogRules.FindDateProblem(cookedOn, DateOnly.FromDateTime(now.UtcDateTime))
                 is not null
         )
             return null;
 
         var scale = item.GetProperty("scale");
         if (
-            CookLogRules.ScaleOf(
+            CookLogRules.ParseScale(
                 scale.GetProperty("numerator").GetInt64(),
                 scale.GetProperty("denominator").GetInt64()
             )
@@ -89,7 +89,7 @@ internal sealed class CookLogRestorer(
         )
             return null;
 
-        var note = CookLogRules.CleanNote(Optional(item, "note"));
+        var note = CookLogRules.CleanNote(ReadOptionalString(item, "note"));
         if (note is { Length: > CookLogRules.NoteMaxLength })
             return null;
 
@@ -101,7 +101,7 @@ internal sealed class CookLogRestorer(
                 || !Enum.IsDefined(verdict)
             )
                 return null;
-            var verdictNote = CookLogRules.CleanNote(Optional(given, "note"));
+            var verdictNote = CookLogRules.CleanNote(ReadOptionalString(given, "note"));
             if (verdictNote is { Length: > CookLogRules.VerdictNoteMaxLength })
                 return null;
 
@@ -127,6 +127,6 @@ internal sealed class CookLogRestorer(
         );
     }
 
-    private static string? Optional(JsonElement element, string name) =>
+    private static string? ReadOptionalString(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) ? value.GetString() : null;
 }

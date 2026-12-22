@@ -6,7 +6,7 @@ namespace KungFood.Repositories;
 public interface ICalendarFeedRepository
 {
     /// <summary>The household's feed, or null when it is off.</summary>
-    Task<CalendarFeed?> GetAsync(Guid householdId, CancellationToken cancellationToken = default);
+    Task<CalendarFeed?> FindAsync(Guid householdId, CancellationToken cancellationToken = default);
 
     /// <summary>Turns the feed on with the hash of its secret; false, with nothing changed, when it already is on.</summary>
     Task<bool> TurnOnAsync(
@@ -17,7 +17,7 @@ public interface ICalendarFeedRepository
     );
 
     /// <summary>Replaces the hash of the secret of a feed that is on, so the old secret finds nothing at once; the feed, or null when it is off.</summary>
-    Task<CalendarFeed?> ReplaceAsync(
+    Task<CalendarFeed?> ReplaceSecretAsync(
         Guid householdId,
         byte[] secretHash,
         CancellationToken cancellationToken = default

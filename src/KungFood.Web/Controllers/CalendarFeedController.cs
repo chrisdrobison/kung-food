@@ -33,7 +33,7 @@ public sealed class CalendarFeedController(IMessageBus bus) : ControllerBase
         Ok(
             (
                 await bus.InvokeAsync<Result<CalendarFeed?>>(
-                    new GetCalendarFeedStatus(HttpContext.Caller()),
+                    new GetCalendarFeedStatus(HttpContext.GetCaller()),
                     cancellationToken
                 )
             ).Value.ToStatus()
@@ -59,12 +59,12 @@ public sealed class CalendarFeedController(IMessageBus bus) : ControllerBase
     )
     {
         var turnedOn = await bus.InvokeAsync<Result<IssuedCalendarFeed>>(
-            new TurnOnCalendarFeed(HttpContext.Caller()),
+            new TurnOnCalendarFeed(HttpContext.GetCaller()),
             cancellationToken
         );
         return turnedOn.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, turnedOn.Value.ToAddress())
-            : Refused(turnedOn);
+            : ToRefusal(turnedOn);
     }
 
     /// <summary>Makes a new address for the feed; the old one stops working at once.</summary>
@@ -86,10 +86,10 @@ public sealed class CalendarFeedController(IMessageBus bus) : ControllerBase
     )
     {
         var replaced = await bus.InvokeAsync<Result<IssuedCalendarFeed>>(
-            new ReplaceCalendarFeed(HttpContext.Caller()),
+            new ReplaceCalendarFeed(HttpContext.GetCaller()),
             cancellationToken
         );
-        return replaced.IsSuccess ? Ok(replaced.Value.ToAddress()) : Refused(replaced);
+        return replaced.IsSuccess ? Ok(replaced.Value.ToAddress()) : ToRefusal(replaced);
     }
 
     /// <summary>Turns the feed off; its address stops working and is forgotten.</summary>
@@ -107,24 +107,24 @@ public sealed class CalendarFeedController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult> TurnOff(Guid householdId, CancellationToken cancellationToken)
     {
         await bus.InvokeAsync<Result>(
-            new TurnOffCalendarFeed(HttpContext.Caller()),
+            new TurnOffCalendarFeed(HttpContext.GetCaller()),
             cancellationToken
         );
         return NoContent();
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             CalendarFeedAlreadyOn => StatusCode(
                 Problems.CalendarFeedAlreadyOn.Status,
-                Problems.CalendarFeedAlreadyOn.Refusing(
+                Problems.CalendarFeedAlreadyOn.CreateProblemDetails(
                     "The calendar feed is already on. Make a new address to get one."
                 )
             ),
             CalendarFeedOff => StatusCode(
                 Problems.CalendarFeedOff.Status,
-                Problems.CalendarFeedOff.Refusing(
+                Problems.CalendarFeedOff.CreateProblemDetails(
                     "The calendar feed is off, so it has no address to replace. Turn it on."
                 )
             ),

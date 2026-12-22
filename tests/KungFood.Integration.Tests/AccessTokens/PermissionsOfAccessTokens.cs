@@ -49,7 +49,7 @@ public class PermissionsOfAccessTokens
         var sam = await SignedUp.RegisterAsync(App, "Sam");
 
         var made = await App.Send<Result<IssuedAccessToken>>(
-            new MakeAccessToken(sam.Caller, "Odd", (AccessTokenPermissions)64)
+            new CreateAccessToken(sam.Caller, "Odd", (AccessTokenPermissions)64)
         );
 
         await Assert.That(made.HasError<AccessTokenPermissionInvalid>()).IsTrue();
@@ -131,7 +131,7 @@ public class PermissionsOfAccessTokens
     ) =>
         (
             await App.Send<Result<IssuedAccessToken>>(
-                new MakeAccessToken(who.Caller, name, permissions)
+                new CreateAccessToken(who.Caller, name, permissions)
             )
         ).Value;
 

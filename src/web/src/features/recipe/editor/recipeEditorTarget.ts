@@ -1,11 +1,11 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type { RecipeDetail, UpdatedRecipe } from '@/api'
-import { type Loaded, loadRecipe, saveRecipeChanges } from '../recipeSource'
+import type { RecipeDetail, RecipeUpdate } from '@/api'
+import { type LoadedCopy, loadRecipe, saveRecipeChanges } from '../recipeSource'
 
 /** Where an existing recipe is loaded from and saved to, and where Save and Cancel lead. The household's own recipe by default. */
 export interface RecipeEditorTarget {
-  loadLatest: (recipeId: string) => Promise<Loaded<RecipeDetail>>
-  save: (recipeId: string, body: UpdatedRecipe) => Promise<RecipeDetail>
+  loadLatest: (recipeId: string) => Promise<LoadedCopy<RecipeDetail>>
+  save: (recipeId: string, body: RecipeUpdate) => Promise<RecipeDetail>
   /** Where Cancel and a finished Save go. */
   back: (recipeId: string) => RouteLocationRaw
   /** False for a recipe the household does not own: no photo and no tags. */

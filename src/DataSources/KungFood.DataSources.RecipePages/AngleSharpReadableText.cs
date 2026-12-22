@@ -11,7 +11,7 @@ namespace KungFood.DataSources.RecipePages;
 /// Reads a page's visible text without its navigation, forms and comments, preferring the main or article element. A page that shows almost
 /// nothing gives its video's or its own long description.
 /// </summary>
-internal sealed class AngleSharpReadableText : IReadableText
+internal sealed class AngleSharpReadableText : IReadableTextExtractor
 {
     private const int MaxHtmlLength = 16_000_000;
     private const int EnoughForAnArticle = 300;
@@ -65,7 +65,7 @@ internal sealed class AngleSharpReadableText : IReadableText
         try
         {
             var document = new HtmlParser().ParseDocument(html);
-            var description = DescriptionOf(document);
+            var description = ReadDescription(document);
             var video = ReadVideoText(document);
             foreach (var element in document.QuerySelectorAll(Dropped).Where(IsKept).ToList())
                 element.Remove();
@@ -83,8 +83,8 @@ internal sealed class AngleSharpReadableText : IReadableText
             if (body is null)
                 return "";
 
-            var visible = TextOf(Preferred(body));
-            return Capped(
+            var visible = ExtractElementText(ChooseContentRoot(body));
+            return CapText(
                 visible.Length >= EnoughForAnArticle ? visible
                 : video is not null ? video
                 : description.Length >= EnoughForAnArticle ? description
@@ -97,10 +97,10 @@ internal sealed class AngleSharpReadableText : IReadableText
         }
     }
 
-    private static string DescriptionOf(IDocument document) =>
+    private static string ReadDescription(IDocument document) =>
         document
             .QuerySelectorAll("meta[name='description' i], meta[property='og:description' i]")
-            .Select(meta => Lines(meta.GetAttribute("content") ?? ""))
+            .Select(meta => TidyLines(meta.GetAttribute("content") ?? ""))
             .MaxBy(text => text.Length)
         ?? "";
 
@@ -125,7 +125,7 @@ internal sealed class AngleSharpReadableText : IReadableText
             var description = details.GetProperty("shortDescription").GetString();
             return string.IsNullOrWhiteSpace(description)
                 ? null
-                : Lines($"{details.GetProperty("title").GetString()}\n{description}");
+                : TidyLines($"{details.GetProperty("title").GetString()}\n{description}");
         }
         catch (Exception exception)
             when (exception is JsonException or InvalidOperationException or KeyNotFoundException)
@@ -148,13 +148,16 @@ internal sealed class AngleSharpReadableText : IReadableText
             || compact.Contains("visibility:hidden", StringComparison.Ordinal);
     }
 
-    private static IElement Preferred(IElement body)
+    private static IElement ChooseContentRoot(IElement body)
     {
-        if (body.QuerySelector("main") is { } main && TextOf(main).Length >= EnoughForAnArticle)
+        if (
+            body.QuerySelector("main") is { } main
+            && ExtractElementText(main).Length >= EnoughForAnArticle
+        )
             return main;
 
         var article = body.QuerySelectorAll("article")
-            .Select(candidate => (Element: candidate, Length: TextOf(candidate).Length))
+            .Select(candidate => (Element: candidate, Length: ExtractElementText(candidate).Length))
             .OrderByDescending(candidate => candidate.Length)
             .FirstOrDefault();
         return article.Element is not null && article.Length >= EnoughForAnArticle
@@ -162,7 +165,7 @@ internal sealed class AngleSharpReadableText : IReadableText
             : body;
     }
 
-    private static string TextOf(IElement root)
+    private static string ExtractElementText(IElement root)
     {
         var text = new StringBuilder();
         var pending = new Stack<(INode Node, bool Leaving)>();
@@ -189,14 +192,14 @@ internal sealed class AngleSharpReadableText : IReadableText
             }
         }
 
-        return Lines(text.ToString());
+        return TidyLines(text.ToString());
     }
 
-    private static string Lines(string text) =>
+    private static string TidyLines(string text) =>
         string.Join(
             '\n',
             text.Split('\n').Select(ReadableText.Tidy).Where(line => line.Length > 0)
         );
 
-    private static string Capped(string text) => ReadableText.Cut(text);
+    private static string CapText(string text) => ReadableText.Cut(text);
 }

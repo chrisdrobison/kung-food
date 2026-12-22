@@ -7,7 +7,7 @@ public static class EaterFoodRules
     public const int MaxPerEater = 50;
 
     /// <summary>The first thing wrong with a list to keep for an eater, or null: too long, a food twice, or a food the catalogue lacks.</summary>
-    public static EaterFoodsFault? FaultIn(
+    public static EaterFoodsFault? FindFault(
         IReadOnlyList<EaterFoodExclusion> foods,
         FoodCatalogue catalogue
     )
@@ -25,7 +25,7 @@ public static class EaterFoodRules
     }
 
     /// <summary>The list with each food named by the catalogue, allergies first, then by food name, ignoring case.</summary>
-    public static IReadOnlyList<EaterFoodExclusion> Named(
+    public static IReadOnlyList<EaterFoodExclusion> NameFoods(
         IEnumerable<EaterFoodExclusion> foods,
         FoodCatalogue catalogue
     ) =>
@@ -39,9 +39,9 @@ public static class EaterFoodRules
                 .ThenBy(f => f.FoodId, StringComparer.Ordinal),
         ];
 
-    public static Eater Named(this Eater eater, FoodCatalogue catalogue) =>
+    public static Eater NameFoods(this Eater eater, FoodCatalogue catalogue) =>
         eater with
         {
-            FoodExclusions = Named(eater.FoodExclusions, catalogue),
+            FoodExclusions = NameFoods(eater.FoodExclusions, catalogue),
         };
 }

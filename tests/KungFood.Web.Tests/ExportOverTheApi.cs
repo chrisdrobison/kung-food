@@ -63,7 +63,7 @@ public class ExportOverTheApi
                 && q.RecipeId == RecipeId
             )
             .RespondWith(
-                Result.Ok(new RecipeFile("apple-pie.jsonld", "application/ld+json", bytes))
+                Result.Ok(new ExportedRecipeFile("apple-pie.jsonld", "application/ld+json", bytes))
             );
 
         var response = await site.Client(Sam).GetAsync(RecipePath);
@@ -87,7 +87,7 @@ public class ExportOverTheApi
     {
         using var site = Site();
         site.Bus.WhenInvokedMessageOf<ExportRecipe>()
-            .RespondWith(Result.Fail<RecipeFile>(new NoSuchRecipe()));
+            .RespondWith(Result.Fail<ExportedRecipeFile>(new NoSuchRecipe()));
 
         var response = await site.Client(Sam).GetAsync(RecipePath);
 
@@ -103,9 +103,9 @@ public class ExportOverTheApi
         using var site = Site();
         var entries = new List<ArchiveEntry>
         {
-            ArchiveEntry.Of("README.txt", Day, "Read me."u8.ToArray()),
-            ArchiveEntry.Of("photos/pie.jpg", Day, [0xFF, 0xD8, 1, 2, 3], compress: false),
-            ArchiveEntry.Of("manifest.json", Day, "{}"u8.ToArray()),
+            ArchiveEntry.FromBytes("README.txt", Day, "Read me."u8.ToArray()),
+            ArchiveEntry.FromBytes("photos/pie.jpg", Day, [0xFF, 0xD8, 1, 2, 3], compress: false),
+            ArchiveEntry.FromBytes("manifest.json", Day, "{}"u8.ToArray()),
         };
         Writing(site, new HouseholdArchive("kung-food-2026-12-09.zip", Enumerate(entries)));
 
@@ -142,13 +142,13 @@ public class ExportOverTheApi
         var archive = new HouseholdArchive(
             "kung-food-2026-12-09.zip",
             Enumerate([
-                ArchiveEntry.Of("README.txt", Day, "Read me."u8.ToArray()),
-                ArchiveEntry.Of("photos/pie.jpg", Day, big, compress: false),
-                ArchiveEntry.Of("manifest.json", Day, "{}"u8.ToArray()),
+                ArchiveEntry.FromBytes("README.txt", Day, "Read me."u8.ToArray()),
+                ArchiveEntry.FromBytes("photos/pie.jpg", Day, big, compress: false),
+                ArchiveEntry.FromBytes("manifest.json", Day, "{}"u8.ToArray()),
             ])
         );
 
-        await ZipArchiveResponse.WriteAsync(http.Response, archive, CancellationToken.None);
+        await ZipArchiveResponseWriter.WriteAsync(http.Response, archive, CancellationToken.None);
 
         using var zip = new ZipArchive(new MemoryStream(body.Written));
         await Assert.That(zip.Entries.Count).IsEqualTo(3);

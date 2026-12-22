@@ -35,7 +35,7 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
                 [
                     .. (
                         await bus.InvokeAsync<Result<IReadOnlyList<AccessToken>>>(
-                            new ListAccessTokens(HttpContext.Caller()),
+                            new ListAccessTokens(HttpContext.GetCaller()),
                             cancellationToken
                         )
                     ).Value.Select(t => t.ToDetail()),
@@ -56,20 +56,20 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
     /// <response code="404">There is no such household.</response>
     /// <response code="409">The member already has 10 tokens in this household (`access-token-limit-reached`).</response>
     [HttpPost(Name = "MakeAccessToken")]
-    [ProducesResponseType<MadeAccessToken>(StatusCodes.Status201Created)]
+    [ProducesResponseType<CreatedAccessToken>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
-    public async Task<ActionResult<MadeAccessToken>> Make(
+    public async Task<ActionResult<CreatedAccessToken>> Make(
         Guid householdId,
         NewAccessToken request,
         CancellationToken cancellationToken
     )
     {
         var made = await bus.InvokeAsync<Result<IssuedAccessToken>>(
-            new MakeAccessToken(
-                HttpContext.Caller(),
+            new CreateAccessToken(
+                HttpContext.GetCaller(),
                 request.Name,
                 request.Permissions.ToDomain(),
                 request.Lifetime.ToLifetime()
@@ -78,7 +78,7 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
         );
         return made.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, made.Value.ToMade())
-            : Refused(made);
+            : ToRefusal(made);
     }
 
     /// <summary>Revokes one of the member's own access tokens; it stops working at once.</summary>
@@ -100,42 +100,44 @@ public sealed class AccessTokensController(IMessageBus bus) : ControllerBase
     )
     {
         var revoked = await bus.InvokeAsync<Result>(
-            new RevokeAccessToken(HttpContext.Caller(), tokenId),
+            new RevokeAccessToken(HttpContext.GetCaller(), tokenId),
             cancellationToken
         );
-        return revoked.IsSuccess ? NoContent() : Refused(revoked);
+        return revoked.IsSuccess ? NoContent() : ToRefusal(revoked);
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             AccessTokenNameInvalid => StatusCode(
                 Problems.AccessTokenNameInvalid.Status,
-                Problems.AccessTokenNameInvalid.Refusing(
+                Problems.AccessTokenNameInvalid.CreateProblemDetails(
                     "A token's name is 1 to 60 characters with no control characters."
                 )
             ),
             AccessTokenPermissionInvalid => StatusCode(
                 Problems.AccessTokenPermissionInvalid.Status,
-                Problems.AccessTokenPermissionInvalid.Refusing(
+                Problems.AccessTokenPermissionInvalid.CreateProblemDetails(
                     "A token's permissions are any of ChangeShoppingList, ChangeWeekPlan, ChangeRecipes and ChangeCookLog, each once."
                 )
             ),
             AccessTokenLifetimeInvalid => StatusCode(
                 Problems.AccessTokenLifetimeInvalid.Status,
-                Problems.AccessTokenLifetimeInvalid.Refusing(
+                Problems.AccessTokenLifetimeInvalid.CreateProblemDetails(
                     "A token's lifetime is one of Days30, Days90, Year and Never."
                 )
             ),
             AccessTokenLimitReached => StatusCode(
                 Problems.AccessTokenLimitReached.Status,
-                Problems.AccessTokenLimitReached.Refusing(
+                Problems.AccessTokenLimitReached.CreateProblemDetails(
                     "You have 10 access tokens in this household. Revoke one you no longer use."
                 )
             ),
             NoSuchAccessToken => StatusCode(
                 Problems.NoSuchAccessToken.Status,
-                Problems.NoSuchAccessToken.Refusing("You have no access token with that id.")
+                Problems.NoSuchAccessToken.CreateProblemDetails(
+                    "You have no access token with that id."
+                )
             ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };

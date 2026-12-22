@@ -64,7 +64,7 @@ internal static class OAuthHosting
                     .DisableTransportSecurityRequirement();
 
                 server.AddEventHandler<OpenIddictServerEvents.ProcessAuthenticationContext>(b =>
-                    b.UseScopedHandler<ClientIntake>()
+                    b.UseScopedHandler<ClientMetadataHandler>()
                         .SetOrder(OpenIddictServerHandlers.ValidateClientId.Descriptor.Order - 500)
                 );
                 server.RequireResource().AdvertiseClientMetadataDocuments(settings.Origin);

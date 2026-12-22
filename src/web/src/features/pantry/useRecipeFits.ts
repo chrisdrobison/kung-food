@@ -1,7 +1,7 @@
 import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { useOnline } from '@/features/export/useOnline'
 import { onHouseholdChanged } from '@/features/household/householdChange'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import type { FitFacts } from './pantryFit'
 import { loadRecipeFits } from './pantrySource'
 
@@ -42,7 +42,7 @@ export function useRecipeFits(on: Ref<boolean>) {
     } catch (error) {
       if (mine !== latest) return
       fits.value = null
-      const failure = failureOf(error)
+      const failure = toFailure(error)
       state.value = failure.kind === 'unreachable' ? 'offline' : 'failed'
       message.value = failure.message
     }

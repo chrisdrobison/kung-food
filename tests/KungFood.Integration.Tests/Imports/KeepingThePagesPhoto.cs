@@ -128,12 +128,12 @@ public class KeepingThePagesPhoto
             sam,
             "Pancakes",
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     null,
-                    [new IngredientLineDraft("2 eggs", 2, 1, null, "eggs", null)]
+                    [new IngredientLineInput("2 eggs", 2, 1, null, "eggs", null)]
                 ),
             ],
-            [new StepGroupDraft(null, [new("Whisk.")])],
+            [new StepGroupInput(null, [new("Whisk.")])],
             importId,
             KeepPhoto: keepPhoto
         );
@@ -500,7 +500,7 @@ public class KeepingThePagesPhoto
         var picture = Served(Pictures.Png(1200, 800));
         var import = await ImportedAsync(sam, picture);
 
-        await App.Send(new DraftImport(sam, import.Id));
+        await App.Send(new BuildImportDraft(sam, import.Id));
         await NeverAsync(() => App.Pages.ImageRequests(picture) > 1);
 
         await Assert.That(App.Pages.ImageRequests(picture)).IsEqualTo(1);

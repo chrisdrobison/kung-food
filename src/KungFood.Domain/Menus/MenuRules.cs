@@ -27,7 +27,7 @@ public static class MenuRules
         };
 
     /// <summary>Why the recipe cannot be added to the menu, or null.</summary>
-    public static MenuDishProblem? ProblemWithAdding(Menu menu, Guid recipeId) =>
+    public static MenuDishProblem? FindAddDishProblem(Menu menu, Guid recipeId) =>
         menu.Dishes.Any(d => d.RecipeId == recipeId) ? MenuDishProblem.RecipeOnMenu
         : menu.Dishes.Count >= MaxDishes ? MenuDishProblem.Full
         : null;
@@ -64,7 +64,7 @@ public static class MenuRules
     /// The menu as it is read. <paramref name="recipes"/> are the household's recipes by id, with their photos: a dish whose recipe is not among
     /// them is gone, and has no times.
     /// </summary>
-    public static MenuView View(Menu menu, IReadOnlyDictionary<Guid, RecipeListing> recipes)
+    public static MenuView BuildView(Menu menu, IReadOnlyDictionary<Guid, RecipeListing> recipes)
     {
         var dishes = menu
             .Dishes.Select(d =>
@@ -76,10 +76,14 @@ public static class MenuRules
         var timed = dishes
             .Where(d => !d.RecipeGone)
             .Select(d => new TimedDish(d.Dish.Id, d.Title, recipes[d.Dish.RecipeId]));
-        return new MenuView(menu, dishes, MenuTimeline.Of(menu.Date, menu.ServeTime, timed));
+        return new MenuView(
+            menu,
+            dishes,
+            MenuTimeline.BuildTimeline(menu.Date, menu.ServeTime, timed)
+        );
     }
 
-    public static MenuSummary SummaryOf(Menu menu) =>
+    public static MenuSummary Summarise(Menu menu) =>
         new(menu.Id, menu.Name, menu.Date, menu.ServeTime, menu.Dishes.Count);
 
     private static TimeOnly ToMinute(TimeOnly time) => new(time.Hour, time.Minute);

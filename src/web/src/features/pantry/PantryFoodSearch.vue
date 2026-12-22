@@ -4,7 +4,7 @@ import type { KnownFoodDetail } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
-import { failureMessage, findFoods } from './pantrySource'
+import { getFailureMessage, findFoods } from './pantrySource'
 
 const props = withDefaults(
   defineProps<{
@@ -55,7 +55,7 @@ function search(value: string) {
     } catch (error) {
       if (mine.signal.aborted) return
       found.value = null
-      problem.value = failureMessage(error)
+      problem.value = getFailureMessage(error)
     } finally {
       if (!mine.signal.aborted) searching.value = false
     }

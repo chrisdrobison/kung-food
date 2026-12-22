@@ -11,7 +11,7 @@ import {
   type ShoppingListDetail,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 
 export const needsConnection = 'The shopping list needs a connection.'
 
@@ -57,7 +57,7 @@ export const mayRetry = (error: unknown) => !(error instanceof ApiProblem) || er
 export const isGone = (error: unknown) =>
   error instanceof ApiProblem && error.status === 404 && error.type === 'urn:kungfood:problem:no-such-shopping-item'
 
-export const failureMessage = (error: unknown) => {
-  const failure = failureOf(error)
+export const getFailureMessage = (error: unknown) => {
+  const failure = toFailure(error)
   return failure.kind === 'unreachable' ? needsConnection : failure.message
 }

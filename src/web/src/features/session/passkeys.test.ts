@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createPasskey, getPasskey, passkeysSupported, PasskeyError } from './passkeys'
+import { createPasskey, getPasskey, isPasskeySupported, PasskeyError } from './passkeys'
 
 const credentials = { create: vi.fn(), get: vi.fn() }
 
@@ -30,7 +30,7 @@ async function failure(attempt: Promise<unknown>) {
 
 describe('passkeys', () => {
   it('is unsupported without the WebAuthn API, and says so in words', async () => {
-    expect(passkeysSupported()).toBe(false)
+    expect(isPasskeySupported()).toBe(false)
     const error = await failure(createPasskey(creation))
     expect(error.kind).toBe('unsupported')
     expect(error.message).toMatch(/passkeys/i)
@@ -43,7 +43,7 @@ describe('passkeys', () => {
     browserWith({ parseCreationOptionsFromJSON: parse })
     credentials.create.mockResolvedValue({ toJSON: () => ({ id: 'abc', type: 'public-key' }) })
 
-    expect(passkeysSupported()).toBe(true)
+    expect(isPasskeySupported()).toBe(true)
     await expect(createPasskey(creation)).resolves.toEqual({ id: 'abc', type: 'public-key', clientExtensionResults: {} })
     expect(parse).toHaveBeenCalledWith(creation)
     expect(credentials.create).toHaveBeenCalledWith({ publicKey: parsed })

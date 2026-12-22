@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EaterSummary } from '@/api'
+import type { EaterDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
@@ -12,8 +12,8 @@ const joinedId = '11111111-0000-4000-8000-00000000000b'
 const own = { ...household, id: ownId, name: 'Casey household', role: 'Owner' }
 const joined = { ...household, id: joinedId, name: 'Alex household', role: 'Member' }
 
-const eater = (id: string, name: string): EaterSummary => ({ id, name, hasLogin: false, dietaryFlags: [], foods: [] })
-const eaters: Record<string, EaterSummary[]> = {
+const eater = (id: string, name: string): EaterDetail => ({ id, name, hasLogin: false, dietaryFlags: [], foods: [] })
+const eaters: Record<string, EaterDetail[]> = {
   [ownId]: [eater('e1', 'Casey Jr')],
   [joinedId]: [eater('e2', 'Alex Jr')],
 }

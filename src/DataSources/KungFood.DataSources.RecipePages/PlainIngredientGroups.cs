@@ -15,5 +15,5 @@ internal static class PlainIngredientGroups
             .OfType<IElement>()
             .Distinct()
             .Where(parent => parent.Closest("li") is null)
-            .Select(HeadedLists.Under);
+            .Select(HeadedLists.ReadGroupsUnder);
 }

@@ -29,13 +29,13 @@ internal static class AdminMapping
                 : null
         );
 
-    public static AdminAccountList ToList(this Domain.Admin.AdminAccountPage page) =>
+    public static AdminAccountList ToAccountList(this Domain.Admin.AdminAccountPage page) =>
         new([.. page.Accounts.Select(ToContract)], page.Total, page.Page, page.PageSize);
 
     public static AdminSettings ToSettings(this ServerSettingsSummary settings) =>
         new(settings.ModelBudgetUsd, settings.StorageQuotaMb, settings.ModelCeilingUsd);
 
-    public static AdminHouseholdList ToList(this Domain.Admin.AdminHouseholdPage page) =>
+    public static AdminHouseholdList ToHouseholdList(this Domain.Admin.AdminHouseholdPage page) =>
         new(
             [
                 .. page.Households.Select(h => new AdminHousehold(
@@ -62,10 +62,10 @@ internal static class AdminMapping
             page.PageSize
         );
 
-    public static AdminActionList ToList(this Domain.Admin.AdminActionPage page) =>
+    public static AdminActionList ToActionList(this Domain.Admin.AdminActionPage page) =>
         new([.. page.Entries.Select(ToContract)], page.Total, page.Page, page.PageSize);
 
-    public static SignUpInviteList ToList(
+    public static SignUpInviteList ToInviteList(
         this IReadOnlyList<Domain.Admin.OpenSignUpInvite> invites,
         bool canEmail
     ) =>
@@ -82,7 +82,7 @@ internal static class AdminMapping
             canEmail
         );
 
-    public static CreatedSignUpInvite ToContract(this MadeSignUpInvite made) =>
+    public static CreatedSignUpInvite ToContract(this CreateSignUpInviteResult made) =>
         new(made.Id, made.Token, made.ExpiresAt, made.Emailed);
 
     public static SignUpMode ToContract(this Domain.Admin.SignUpMode mode) =>

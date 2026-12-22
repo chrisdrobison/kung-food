@@ -8,7 +8,7 @@ import AppSheet from '@/ui/AppSheet.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import PantryFoodChoices, { type PantryFood } from './PantryFoodChoices.vue'
 import PantryFoodSearch from './PantryFoodSearch.vue'
-import { failureMessage, photosRefusal, proposeFromPhotos, proposeFromReceipt } from './pantrySource'
+import { getFailureMessage, getPhotosRefusal, proposeFromPhotos, proposeFromReceipt } from './pantrySource'
 import { usePantry } from './usePantry'
 
 const props = withDefaults(defineProps<{ locations: PantryLocationDetail[]; mode?: 'shelf' | 'receipt' }>(), { mode: 'shelf' })
@@ -45,7 +45,7 @@ watch(
 )
 
 async function read() {
-  const why = photosRefusal(files.value)
+  const why = getPhotosRefusal(files.value)
   if (why) {
     refusal.value = why
     return
@@ -59,7 +59,7 @@ async function read() {
     choosingFor.value = null
     stage.value = 'proposed'
   } catch (error) {
-    refusal.value = failureMessage(error)
+    refusal.value = getFailureMessage(error)
     stage.value = 'choose'
   }
 }
@@ -68,7 +68,7 @@ function change(foodId: string, to: KnownFoodDetail) {
   foods.value = foods.value.map((food) => (food.id === foodId ? { id: to.id, name: to.name } : food))
 }
 
-function useFor(name: string, food: KnownFoodDetail) {
+function applyFoodToName(name: string, food: KnownFoodDetail) {
   foods.value = [...foods.value, { id: food.id, name: food.name }]
   notMatched.value = notMatched.value.filter((other) => other !== name)
   choosingFor.value = null
@@ -124,7 +124,7 @@ async function confirm() {
               :action-for="(food) => `Use ${food} for ${name}`"
               :held="foods.map((food) => food.id)"
               :start="name"
-              @choose="useFor(name, $event)"
+              @choose="applyFoodToName(name, $event)"
             />
           </li>
         </ul>

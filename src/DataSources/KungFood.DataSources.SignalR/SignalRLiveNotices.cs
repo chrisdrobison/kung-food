@@ -22,8 +22,12 @@ internal sealed class SignalRLiveNotices(
         try
         {
             await hub
-                .Clients.Group(HouseholdHub.GroupOf(householdId))
-                .SendAsync(Method, new LiveNotice(NameOf(entity), version), CancellationToken.None);
+                .Clients.Group(HouseholdHub.GetGroupName(householdId))
+                .SendAsync(
+                    Method,
+                    new LiveNotice(GetEntityName(entity), version),
+                    CancellationToken.None
+                );
         }
         catch (Exception exception)
         {
@@ -36,7 +40,7 @@ internal sealed class SignalRLiveNotices(
         }
     }
 
-    private static string NameOf(LiveEntity entity) =>
+    private static string GetEntityName(LiveEntity entity) =>
         entity switch
         {
             LiveEntity.ShoppingList => "shopping-list",

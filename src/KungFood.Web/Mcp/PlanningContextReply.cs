@@ -12,24 +12,24 @@ internal static partial class PlanningContextReply
 {
     public static CallToolResult From(PlanningContext context)
     {
-        var output = Output(context);
-        return McpReply.Success(Text(output), output);
+        var output = BuildOutput(context);
+        return McpReply.Success(FormatText(output), output);
     }
 
-    public static PlanningContextOutput Output(PlanningContext context) =>
+    public static PlanningContextOutput BuildOutput(PlanningContext context) =>
         new(
             new PlanningWeekOutput(
-                Day(context.Monday),
-                Day(context.Monday.AddDays(6)),
-                Day(context.Today),
-                [.. context.OpenDays.Select(Day)]
+                FormatDay(context.Monday),
+                FormatDay(context.Monday.AddDays(6)),
+                FormatDay(context.Today),
+                [.. context.OpenDays.Select(FormatDay)]
             ),
             [
                 .. context.Eaters.Select(e => new PlanningEaterOutput(
                     e.Id,
                     e.Name,
                     e.IsMember,
-                    [.. e.DietaryFlags.Select(Words)],
+                    [.. e.DietaryFlags.Select(ToKebabCase)],
                     [
                         .. e.FoodExclusions.Select(f => new PlanningEaterFoodOutput(
                             f.FoodId,
@@ -43,12 +43,12 @@ internal static partial class PlanningContextReply
                 .. context.Recipes.Select(r => new PlanningRecipeOutput(
                     r.Id,
                     r.Title,
-                    Day(r.LastCookedOn),
+                    FormatDay(r.LastCookedOn),
                     [
                         .. r.Verdicts.Select(v => new PlanningVerdictOutput(
                             v.EaterId,
-                            Words(v.Verdict),
-                            Day(v.CookedOn)
+                            ToKebabCase(v.Verdict),
+                            FormatDay(v.CookedOn)
                         )),
                     ],
                     r.RefusedTwiceBy
@@ -60,14 +60,14 @@ internal static partial class PlanningContextReply
                     f.FoodId,
                     f.Name,
                     f.Low,
-                    f.UseBy is { } useBy ? Day(useBy) : null
+                    f.UseBy is { } useBy ? FormatDay(useBy) : null
                 )),
             ],
             context.MorePantry,
             [.. context.Tags.Select(t => new PlanningTagOutput(t.Label, t.Count))]
         );
 
-    public static string Text(PlanningContextOutput context)
+    public static string FormatText(PlanningContextOutput context)
     {
         var names = context.Eaters.ToDictionary(e => e.Id, e => e.Name);
         var text = new StringBuilder();
@@ -138,9 +138,9 @@ internal static partial class PlanningContextReply
         return text.ToString().TrimEnd();
     }
 
-    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd");
+    private static string FormatDay(DateOnly day) => day.ToString("yyyy-MM-dd");
 
-    private static string Words<T>(T value)
+    private static string ToKebabCase<T>(T value)
         where T : struct, Enum => Capital().Replace(value.ToString(), "-$1").ToLowerInvariant();
 
     [GeneratedRegex("(?<!^)([A-Z])")]

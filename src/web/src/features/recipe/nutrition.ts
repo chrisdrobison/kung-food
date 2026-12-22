@@ -22,7 +22,7 @@ export interface NutrientRow {
   partial: boolean
 }
 
-export const nutrientRows = (nutrition: NutritionDetail): NutrientRow[] =>
+export const buildNutrientRows = (nutrition: NutritionDetail): NutrientRow[] =>
   nutrition.nutrients.flatMap((nutrient) => {
     const label = labels[nutrient.key]
     if (!label) return []
@@ -39,7 +39,7 @@ export const nutrientRows = (nutrition: NutritionDetail): NutrientRow[] =>
     ]
   })
 
-export const nutritionBasisWords = (nutrition: NutritionDetail): string => {
+export const formatNutritionBasis = (nutrition: NutritionDetail): string => {
   const lines = Number(nutrition.lines)
   return `${nutrition.basis === 'serving' ? 'Per serving' : 'Whole recipe'}, from ${Number(nutrition.counted)} of ${lines} ${lines === 1 ? 'ingredient' : 'ingredients'}.`
 }

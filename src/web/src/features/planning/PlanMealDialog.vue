@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { Fraction, PlannedEaterDetail, PlannedMealDetail } from '@/api'
-import { fractionOfScale, scaleText } from '@/features/cookLog/cookLog'
+import { parseScaleFraction, formatScaleText } from '@/features/cookLog/cookLog'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
-import { mealName } from './plannedMeals'
+import { getMealName } from './plannedMeals'
 
 
 const noteMaxLength = 200
@@ -32,7 +32,7 @@ watch(
   open,
   (now) => {
     if (!now) return
-    scaleInput.value = scaleText(props.meal.scale)
+    scaleInput.value = formatScaleText(props.meal.scale)
     note.value = props.meal.note ?? ''
     eating.value = Object.fromEntries(props.eaters.map((eater) => [eater.id, props.meal.eaterIds.includes(eater.id)]))
     scaleError.value = noteError.value = undefined
@@ -43,7 +43,7 @@ watch(
 async function submit() {
   if (working.value) return
   scaleError.value = noteError.value = undefined
-  const fraction = isRecipe.value ? fractionOfScale(scaleInput.value) : props.meal.scale
+  const fraction = isRecipe.value ? parseScaleFraction(scaleInput.value) : props.meal.scale
   if (!fraction) scaleError.value = 'Enter the scale as a whole number or a fraction, such as 2 or 1/2.'
   if (note.value.length > noteMaxLength) noteError.value = `A note is at most ${noteMaxLength} characters.`
   if (!fraction || noteError.value) return
@@ -62,7 +62,7 @@ async function submit() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="`Change ${mealName(meal)}`">
+  <AppDialog v-model:open="open" :title="`Change ${getMealName(meal)}`">
     <form id="plan-edit-form" class="space-y-4" data-plan-edit-form novalidate @submit.prevent="submit">
       <div v-if="isRecipe">
         <AppField v-model="scaleInput" label="Scale" name="scale" :error="scaleError" data-plan-edit-scale />

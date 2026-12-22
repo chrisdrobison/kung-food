@@ -5,7 +5,7 @@ import { chooseFromMenu, menuButton, menuEntriesOf } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { actionText } from './adminActivityText'
+import { describeAction } from './adminActivityText'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 const apps: { unmount(): void }[] = []
@@ -402,8 +402,8 @@ describe('suspending and resuming a household', () => {
   })
 
   it('reads in Activity as a sentence', () => {
-    expect(actionText('household-suspended')).toBe('Suspended household')
-    expect(actionText('household-resumed')).toBe('Resumed household')
+    expect(describeAction('household-suspended')).toBe('Suspended household')
+    expect(describeAction('household-resumed')).toBe('Resumed household')
   })
 })
 
@@ -512,22 +512,22 @@ describe('deleting a household', () => {
   })
 
   it('reads in Activity as a sentence', () => {
-    expect(actionText('household-deleted')).toBe('Deleted household')
+    expect(describeAction('household-deleted')).toBe('Deleted household')
   })
 })
 
 describe('the Activity words for budgets', () => {
   it('reads each action as a sentence', () => {
-    expect(actionText('model-budget-default-set')).toBe('Set the model budget default')
-    expect(actionText('household-budget-set')).toBe('Set a household budget')
-    expect(actionText('household-budget-cleared')).toBe('Cleared a household budget')
+    expect(describeAction('model-budget-default-set')).toBe('Set the model budget default')
+    expect(describeAction('household-budget-set')).toBe('Set a household budget')
+    expect(describeAction('household-budget-cleared')).toBe('Cleared a household budget')
   })
 })
 
 describe('the Activity words for storage quotas', () => {
   it('reads each action as a sentence', () => {
-    expect(actionText('storage-quota-default-set')).toBe('Set the storage quota default')
-    expect(actionText('household-storage-quota-set')).toBe('Set a household storage quota')
-    expect(actionText('household-storage-quota-cleared')).toBe('Cleared a household storage quota')
+    expect(describeAction('storage-quota-default-set')).toBe('Set the storage quota default')
+    expect(describeAction('household-storage-quota-set')).toBe('Set a household storage quota')
+    expect(describeAction('household-storage-quota-cleared')).toBe('Cleared a household storage quota')
   })
 })

@@ -38,10 +38,10 @@ public class KeepingPreferencesInAProposal
                     who,
                     title,
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
                             [
-                                .. lines.Select(l => new IngredientLineDraft(
+                                .. lines.Select(l => new IngredientLineInput(
                                     l,
                                     null,
                                     null,
@@ -53,13 +53,13 @@ public class KeepingPreferencesInAProposal
                         ),
                     ],
                     [],
-                    Facts: new RecipeFactsDraft(Tags: [tag])
+                    Facts: new RecipeFactsInput(Tags: [tag])
                 )
             )
         ).Value;
 
     private static WeekPreference Soups(int min, int? max = null) =>
-        new(PreferenceKind.Nights, MealKind.OfTag("soup"), min, max);
+        new(PreferenceKind.Nights, MealKind.FromTag("soup"), min, max);
 
     [Test]
     public async Task A_week_is_proposed_with_a_tag_a_protein_group_a_food_to_use_and_a_food_to_avoid()
@@ -77,7 +77,7 @@ public class KeepingPreferencesInAProposal
                 [Day(1), Day(2), Day(3)],
                 [
                     Soups(1),
-                    new(PreferenceKind.Day, MealKind.OfGroup(FoodCategory.Seafood), Day: Day(2)),
+                    new(PreferenceKind.Day, MealKind.FromGroup(FoodCategory.Seafood), Day: Day(2)),
                     new(PreferenceKind.UseFood, FoodId: "spinach"),
                     new(PreferenceKind.AvoidFood, FoodId: "mushroom"),
                 ]
@@ -111,7 +111,7 @@ public class KeepingPreferencesInAProposal
             await Propose(
                 sam,
                 [Day(1)],
-                [new(PreferenceKind.Nights, MealKind.OfTag("slow cooker"), 1)]
+                [new(PreferenceKind.Nights, MealKind.FromTag("slow cooker"), 1)]
             )
         ).Value;
 
@@ -134,7 +134,9 @@ public class KeepingPreferencesInAProposal
 
         await Assert
             .That(
-                await Refused(new WeekPreference(PreferenceKind.Nights, MealKind.OfTag("stew"), 1))
+                await Refused(
+                    new WeekPreference(PreferenceKind.Nights, MealKind.FromTag("stew"), 1)
+                )
             )
             .IsEqualTo(PreferenceProblem.UnknownTag);
         await Assert

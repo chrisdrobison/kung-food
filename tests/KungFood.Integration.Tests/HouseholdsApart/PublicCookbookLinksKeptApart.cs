@@ -21,13 +21,13 @@ public class PublicCookbookLinksKeptApart
         var links = scope.ServiceProvider.GetRequiredService<IPublicCookbookLinkRepository>();
         var cookbook = new Cookbook(Guid.NewGuid(), "Weeknights", null, now, now, []);
         await cookbooks.AddAsync(seeded.HouseholdA, cookbook);
-        var token = PublicCookbookRules.NewToken();
+        var token = PublicCookbookRules.GenerateToken();
         await links.TurnOnAsync(seeded.HouseholdA, cookbook.Id, seeded.AccountA, token, now);
 
         var theirs = await links.FindAsync(seeded.HouseholdB, cookbook.Id);
         var ended = await links.TurnOffAsync(seeded.HouseholdB, cookbook.Id);
         var found = await links.FindByTokenAsync(token);
-        var unknown = await links.FindByTokenAsync(PublicCookbookRules.NewToken());
+        var unknown = await links.FindByTokenAsync(PublicCookbookRules.GenerateToken());
 
         await Assert.That(theirs).IsNull();
         await Assert.That(ended).IsFalse();

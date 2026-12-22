@@ -31,8 +31,8 @@ public class CookbookActivityEntries
         var changed = Happened(CookbookActivityKind.Changed, 3);
         var commented = Happened(CookbookActivityKind.Commented, 2, comment: "Lovely");
 
-        var forward = CookbookActivityRules.Entries([added, commented, changed]);
-        var backward = CookbookActivityRules.Entries([changed, commented, added]);
+        var forward = CookbookActivityRules.GroupIntoEntries([added, commented, changed]);
+        var backward = CookbookActivityRules.GroupIntoEntries([changed, commented, added]);
 
         await Assert.That(forward.SequenceEqual([changed, commented, added])).IsTrue();
         await Assert.That(backward.SequenceEqual(forward)).IsTrue();
@@ -41,7 +41,7 @@ public class CookbookActivityEntries
     [Test]
     public async Task Seven_Saves_by_one_person_with_nothing_between_are_one_entry_at_the_last_time()
     {
-        var entries = CookbookActivityRules.Entries([
+        var entries = CookbookActivityRules.GroupIntoEntries([
             Happened(CookbookActivityKind.Changed, 1),
             Happened(CookbookActivityKind.Changed, 2),
             Happened(CookbookActivityKind.Changed, 3),
@@ -54,7 +54,7 @@ public class CookbookActivityEntries
     [Test]
     public async Task Seven_A_comment_between_two_saves_keeps_them_apart()
     {
-        var entries = CookbookActivityRules.Entries([
+        var entries = CookbookActivityRules.GroupIntoEntries([
             Happened(CookbookActivityKind.Changed, 1),
             Happened(CookbookActivityKind.Commented, 2, comment: "Nice"),
             Happened(CookbookActivityKind.Changed, 3),
@@ -72,7 +72,7 @@ public class CookbookActivityEntries
     [Test]
     public async Task Saves_by_another_person_another_household_or_another_recipe_are_not_joined()
     {
-        var entries = CookbookActivityRules.Entries([
+        var entries = CookbookActivityRules.GroupIntoEntries([
             Happened(CookbookActivityKind.Changed, 1),
             Happened(CookbookActivityKind.Changed, 2, who: Ben),
             Happened(CookbookActivityKind.Changed, 3, household: Joneses),
@@ -85,7 +85,7 @@ public class CookbookActivityEntries
     [Test]
     public async Task Only_saves_are_joined_so_two_comments_in_a_row_stay_two_entries()
     {
-        var entries = CookbookActivityRules.Entries([
+        var entries = CookbookActivityRules.GroupIntoEntries([
             Happened(CookbookActivityKind.Commented, 1, comment: "One"),
             Happened(CookbookActivityKind.Commented, 2, comment: "Two"),
         ]);
@@ -100,7 +100,7 @@ public class CookbookActivityEntries
             .Range(0, 60)
             .Select(i => Happened(CookbookActivityKind.Commented, i, comment: $"No. {i}"));
 
-        var entries = CookbookActivityRules.Entries(many);
+        var entries = CookbookActivityRules.GroupIntoEntries(many);
 
         await Assert.That(entries.Count).IsEqualTo(CookbookActivityRules.MaxEntries);
         await Assert.That(entries[0].At).IsEqualTo(At(59));
@@ -112,7 +112,7 @@ public class CookbookActivityEntries
     {
         var saves = Enumerable.Range(0, 60).Select(i => Happened(CookbookActivityKind.Changed, i));
 
-        await Assert.That(CookbookActivityRules.Entries(saves).Count).IsEqualTo(1);
+        await Assert.That(CookbookActivityRules.GroupIntoEntries(saves).Count).IsEqualTo(1);
     }
 
     [Test]
@@ -121,8 +121,8 @@ public class CookbookActivityEntries
         var one = Happened(CookbookActivityKind.Commented, 1, who: Ana, comment: "A");
         var two = Happened(CookbookActivityKind.Commented, 1, who: Ben, comment: "B");
 
-        var first = CookbookActivityRules.Entries([one, two]);
-        var second = CookbookActivityRules.Entries([two, one]);
+        var first = CookbookActivityRules.GroupIntoEntries([one, two]);
+        var second = CookbookActivityRules.GroupIntoEntries([two, one]);
 
         await Assert.That(first.SequenceEqual(second)).IsTrue();
     }

@@ -3,7 +3,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 import RenameTag from './RenameTag.vue'
-import { tagKey, type TagCount } from './tags'
+import { buildTagKey, type TagCount } from './tags'
 
 defineProps<{
   cookbooks: ReadonlyArray<{ id: string; name: string }>
@@ -47,7 +47,7 @@ const open = defineModel<boolean>('open', { default: false })
             icon="lucide:hash"
             :label="tag.label"
             :count="tag.count"
-            :pressed="selectedTags.some((chosen) => tagKey(chosen) === tagKey(tag.label))"
+            :pressed="selectedTags.some((chosen) => buildTagKey(chosen) === buildTagKey(tag.label))"
             data-tag-toggle
             @toggle="emit('toggleTag', tag.label)"
           />

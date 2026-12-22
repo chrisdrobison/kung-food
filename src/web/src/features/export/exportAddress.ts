@@ -1,4 +1,4 @@
-export const recipeExportAddress = (householdId: string, recipeId: string) =>
+export const buildRecipeExportAddress = (householdId: string, recipeId: string) =>
   `/api/households/${householdId}/recipes/${recipeId}/export`
 
-export const householdExportAddress = (householdId: string) => `/api/households/${householdId}/export`
+export const buildHouseholdExportAddress = (householdId: string) => `/api/households/${householdId}/export`

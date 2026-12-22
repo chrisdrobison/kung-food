@@ -15,8 +15,8 @@ internal static class WeekProposalReply
                 .. proposal.Days.Select(d => new ProposedDayOutput(
                     d.Day.ToString("yyyy-MM-dd"),
                     d.Day.DayOfWeek.ToString(),
-                    d.Pick is null ? null : Recipe(d.Pick),
-                    [.. d.Alternates.Select(Recipe)],
+                    d.Pick is null ? null : ToRecipeOutput(d.Pick),
+                    [.. d.Alternates.Select(ToRecipeOutput)],
                     [.. d.Eaters.Select(e => new EaterRefOutput(e.Id, e.Name))],
                     d.BudgetMinutes,
                     d.Locked,
@@ -31,12 +31,12 @@ internal static class WeekProposalReply
                 )),
             ],
             proposal.LeftOut,
-            [.. (proposal.Preferences ?? []).Select(Preference)]
+            [.. (proposal.Preferences ?? []).Select(ToPreferenceOutput)]
         );
-        return McpReply.Success(Text(output), output);
+        return McpReply.Success(FormatText(output), output);
     }
 
-    private static PreferenceOutput Preference(PreferenceOutcome outcome)
+    private static PreferenceOutput ToPreferenceOutput(PreferenceOutcome outcome)
     {
         var p = outcome.Preference;
         var kind = p.Meal is { } meal
@@ -63,10 +63,10 @@ internal static class WeekProposalReply
         return new(name, summary, outcome.Met, found);
     }
 
-    private static ProposedRecipeOutput Recipe(ProposedRecipe recipe) =>
+    private static ProposedRecipeOutput ToRecipeOutput(ProposedRecipe recipe) =>
         new(recipe.RecipeId, recipe.Title, recipe.Reasons);
 
-    private static string Text(WeekProposalOutput proposal)
+    private static string FormatText(WeekProposalOutput proposal)
     {
         var text = new StringBuilder();
         text.AppendLine($"Proposal for the week of {proposal.Week}; nothing has been planned.");
@@ -87,7 +87,7 @@ internal static class WeekProposalReply
                 text.AppendLine(
                     day.Pick is null
                         ? "  no recipe left to propose"
-                        : $"  {(day.Locked ? "kept" : "pick")}: {Line(day.Pick)}"
+                        : $"  {(day.Locked ? "kept" : "pick")}: {FormatRecipeLine(day.Pick)}"
                             + (
                                 day.Scale > 1
                                     ? $" - cook at scale {day.Scale} to cover leftovers"
@@ -95,7 +95,7 @@ internal static class WeekProposalReply
                             )
                 );
             foreach (var other in day.Alternates)
-                text.AppendLine($"  alternate: {Line(other)}");
+                text.AppendLine($"  alternate: {FormatRecipeLine(other)}");
         }
         foreach (var p in proposal.Preferences)
             text.AppendLine($"Preference {(p.Met ? "met" : "not met")}: {p.Summary}");
@@ -108,7 +108,7 @@ internal static class WeekProposalReply
         return text.ToString();
     }
 
-    private static string Line(ProposedRecipeOutput recipe) =>
+    private static string FormatRecipeLine(ProposedRecipeOutput recipe) =>
         $"{recipe.Title} (id {recipe.Id})"
         + (recipe.Reasons.Count > 0 ? $": {string.Join("; ", recipe.Reasons)}" : "");
 }

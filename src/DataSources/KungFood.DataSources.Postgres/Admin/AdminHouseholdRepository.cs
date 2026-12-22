@@ -28,7 +28,7 @@ internal sealed class AdminHouseholdRepository(
         var matching = db.Households.IgnoreQueryFilters().AsNoTracking();
         if (search.Length > 0)
         {
-            var pattern = $"%{Escaped(search)}%";
+            var pattern = $"%{EscapeLikePattern(search)}%";
             matching = matching.Where(h =>
                 EF.Functions.ILike(h.Name, pattern, "\\")
                 || db.HouseholdMembers.IgnoreQueryFilters()
@@ -81,22 +81,22 @@ internal sealed class AdminHouseholdRepository(
             .ToListAsync(cancellationToken);
 
         var ids = rows.Select(r => r.Id).ToList();
-        var members = await CountsAsync(
+        var members = await CountByHouseholdAsync(
             db.HouseholdMembers.IgnoreQueryFilters().Select(m => m.HouseholdId),
             ids,
             cancellationToken
         );
-        var eaters = await CountsAsync(
+        var eaters = await CountByHouseholdAsync(
             db.Eaters.IgnoreQueryFilters().Select(e => e.HouseholdId),
             ids,
             cancellationToken
         );
-        var recipes = await CountsAsync(
+        var recipes = await CountByHouseholdAsync(
             db.Recipes.IgnoreQueryFilters().Select(r => r.HouseholdId),
             ids,
             cancellationToken
         );
-        var photos = await CountsAsync(
+        var photos = await CountByHouseholdAsync(
             db.RecipePhotos.IgnoreQueryFilters().Select(p => p.HouseholdId),
             ids,
             cancellationToken
@@ -330,7 +330,7 @@ internal sealed class AdminHouseholdRepository(
             cancellationToken
         );
 
-    private static async Task<Dictionary<Guid, int>> CountsAsync(
+    private static async Task<Dictionary<Guid, int>> CountByHouseholdAsync(
         IQueryable<Guid> householdIds,
         List<Guid> ids,
         CancellationToken cancellationToken
@@ -341,6 +341,6 @@ internal sealed class AdminHouseholdRepository(
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
 
-    private static string Escaped(string text) =>
+    private static string EscapeLikePattern(string text) =>
         text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 }

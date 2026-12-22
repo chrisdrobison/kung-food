@@ -58,7 +58,7 @@ public class ExpiryOfAccessTokens
         var gone = await App.Send<Result<AccessTokenOwner>>(new ResolveAccessToken(revoked.Secret));
 
         await Assert.That(before.IsSuccess).IsTrue();
-        await Assert.That(at.HasError<InvalidAccessToken>()).IsTrue();
+        await Assert.That(at.HasError<AccessTokenInvalid>()).IsTrue();
         await Assert
             .That(at.Errors.Select(e => e.Message))
             .IsEquivalentTo(gone.Errors.Select(e => e.Message));
@@ -97,7 +97,7 @@ public class ExpiryOfAccessTokens
         var sam = await SignedUp.RegisterAsync(App, "Sam");
 
         var made = await App.Send<Result<IssuedAccessToken>>(
-            new MakeAccessToken(
+            new CreateAccessToken(
                 sam.Caller,
                 "Odd",
                 AccessTokenPermissions.ReadOnly,
@@ -138,8 +138,13 @@ public class ExpiryOfAccessTokens
         (
             await App.Send<Result<IssuedAccessToken>>(
                 lifetime is { } chosen
-                    ? new MakeAccessToken(who.Caller, name, AccessTokenPermissions.ReadOnly, chosen)
-                    : new MakeAccessToken(who.Caller, name)
+                    ? new CreateAccessToken(
+                        who.Caller,
+                        name,
+                        AccessTokenPermissions.ReadOnly,
+                        chosen
+                    )
+                    : new CreateAccessToken(who.Caller, name)
             )
         ).Value;
 

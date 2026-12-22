@@ -5,7 +5,7 @@ import { chooseFromMenu, menuButton, menuEntriesOf } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { actionText } from './adminActivityText'
+import { describeAction } from './adminActivityText'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 const apps: { unmount(): void }[] = []
@@ -134,7 +134,7 @@ describe('disabling and enabling an account', () => {
   })
 
   it('names the two actions in Activity', () => {
-    expect(actionText('account-disabled')).toBe('Disabled account')
-    expect(actionText('account-enabled')).toBe('Enabled account')
+    expect(describeAction('account-disabled')).toBe('Disabled account')
+    expect(describeAction('account-enabled')).toBe('Enabled account')
   })
 })

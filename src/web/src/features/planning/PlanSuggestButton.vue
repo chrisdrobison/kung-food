@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { ProposalLockRequest, ProposalNightRequest, ProposalPreferenceRequest, ProposalPantryFirst, ProposalPickRequest, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import PlanSuggestDialog from './PlanSuggestDialog.vue'
-import { offlineNoteId, suggestNoteId, suggestReason } from './plannedMeals'
+import { offlineNoteId, suggestNoteId, getSuggestDisabledReason } from './plannedMeals'
 
 const props = defineProps<{
   week: WeekPlanDetail
@@ -16,7 +16,7 @@ const props = defineProps<{
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const reason = computed(() => (props.online ? suggestReason(props.week, props.today) : null))
+const reason = computed(() => (props.online ? getSuggestDisabledReason(props.week, props.today) : null))
 const describedBy = computed(() => (!props.online ? offlineNoteId : reason.value ? suggestNoteId : undefined))
 </script>
 

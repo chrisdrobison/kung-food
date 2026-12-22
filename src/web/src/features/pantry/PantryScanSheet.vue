@@ -11,7 +11,7 @@ import { useErrorToast } from '@/ui/useErrorToast'
 import { openDetector, readPhoto, startCamera, type Detector, type RunningCamera } from './barcodeReader'
 import PantryFoodChoices from './PantryFoodChoices.vue'
 import PantryFoodSearch from './PantryFoodSearch.vue'
-import { lookupFailure, resultOf, scanHint, scanInfo, scanToast, type ScanFood, type ScanResult } from './pantryScan'
+import { describeLookupFailure, toScanResult, scanHint, scanInfo, formatScanToast, type ScanFood, type ScanResult } from './pantryScan'
 import { lookUpBarcode } from './pantrySource'
 import { usePantry } from './usePantry'
 
@@ -21,9 +21,9 @@ const open = defineModel<boolean>('open', { default: false })
 const { problem, stockFoods } = usePantry()
 const toast = useAppToast()
 
-type Step = 'scanning' | 'looking' | 'result'
+type ScanStage = 'scanning' | 'looking' | 'result'
 
-const step = ref<Step>('scanning')
+const step = ref<ScanStage>('scanning')
 const camera = ref<'starting' | 'live' | 'unavailable'>('starting')
 const typing = ref(false)
 const typed = ref('')
@@ -100,11 +100,11 @@ async function look(digits: string) {
     const found = await lookUpBarcode(digits)
     if (mine !== session) return
     barcode.value = found.barcode
-    result.value = resultOf(found)
+    result.value = toScanResult(found)
   } catch (error) {
     if (mine !== session) return
     result.value = null
-    failure.value = lookupFailure(error)
+    failure.value = describeLookupFailure(error)
     barcode.value = failure.value.canChoose ? digits : null
   }
   step.value = 'result'
@@ -145,7 +145,7 @@ function pick(food: KnownFoodDetail) {
   choosing.value = false
 }
 
-const placeName = (id: string) => props.locations.find((place) => place.id === id)?.name ?? ''
+const getPlaceName = (id: string) => props.locations.find((place) => place.id === id)?.name ?? ''
 
 async function putInPantry() {
   const entry = entries.value[0]
@@ -155,7 +155,7 @@ async function putInPantry() {
     const food = shown.value
     if (await stockFoods([{ ...entry, barcode: barcode.value }])) {
       lastLocation.value = entry.locationId
-      toast.say(scanToast(food.name, placeName(entry.locationId)))
+      toast.say(formatScanToast(food.name, getPlaceName(entry.locationId)))
       await startScanning()
     }
   } finally {

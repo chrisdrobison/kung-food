@@ -1,8 +1,8 @@
 import { nextTick, ref } from 'vue'
-import { failureMessage } from '@/features/cookbook/cookbookSource'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { getFailureMessage } from '@/features/cookbook/cookbookSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import { loadPublicPage, turnPublicPageOff, turnPublicPageOn } from './cookbookSharingSource'
-import { publicPageLink } from './sharingWords'
+import { buildPublicPageLink } from './sharingText'
 
 /** A cookbook's public page: its link while it is on, and turning it on and off. */
 export function usePublicPage(cookbookId: string) {
@@ -22,10 +22,10 @@ export function usePublicPage(cookbookId: string) {
     problem.value = null
     try {
       const path = await loadPublicPage(cookbookId)
-      link.value = path ? publicPageLink(path, window.location.origin) : null
+      link.value = path ? buildPublicPageLink(path, window.location.origin) : null
       loaded.value = true
     } catch (error) {
-      problem.value = failureMessage(failureOf(error))
+      problem.value = getFailureMessage(toFailure(error))
     }
   }
 
@@ -36,7 +36,7 @@ export function usePublicPage(cookbookId: string) {
     try {
       await action()
     } catch (error) {
-      problem.value = failureMessage(failureOf(error))
+      problem.value = getFailureMessage(toFailure(error))
     } finally {
       working.value = false
     }
@@ -44,7 +44,7 @@ export function usePublicPage(cookbookId: string) {
 
   const turnOn = () =>
     run(async () => {
-      link.value = publicPageLink(await turnPublicPageOn(cookbookId), window.location.origin)
+      link.value = buildPublicPageLink(await turnPublicPageOn(cookbookId), window.location.origin)
       await announce('Public page on.')
     })
 

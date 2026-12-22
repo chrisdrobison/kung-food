@@ -3,7 +3,7 @@ using KungFood.Repositories;
 
 namespace KungFood.DataSources.Documents;
 
-internal sealed class DocumentTextReader : IDocumentText
+internal sealed class DocumentTextReader : IDocumentTextReader
 {
     public DocumentTextOutcome Read(byte[] content, ImportFileKind kind)
     {

@@ -28,7 +28,7 @@ internal sealed class StorageCheckRepository(KungFoodDbContext db) : IStorageChe
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<DateTimeOffset?> LastRanAsync(
+    public async Task<DateTimeOffset?> FindLastRunTimeAsync(
         StorageCheckKind kind,
         CancellationToken cancellationToken = default
     ) =>
@@ -37,7 +37,7 @@ internal sealed class StorageCheckRepository(KungFoodDbContext db) : IStorageChe
             .Where(c => c.Kind == kind)
             .MaxAsync(c => (DateTimeOffset?)c.RanAt, cancellationToken);
 
-    public async Task<Domain.Storage.StorageCheck?> LatestAsync(
+    public async Task<Domain.Storage.StorageCheck?> FindLatestAsync(
         StorageCheckKind kind,
         CancellationToken cancellationToken = default
     ) =>

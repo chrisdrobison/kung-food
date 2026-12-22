@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { type Quantity, anchorFactor, anchorFactorByEach, anchorFactorByWeight, anchorOffer, approximate, exact, findUnit, range, ratio, ratioToString, toTaste } from './index'
+import { type Quantity, calculateAnchorFactor, calculateAnchorFactorByEach, calculateAnchorFactorByWeight, offerAnchorMultiplier, approximate, createExactQuantity, findUnit, createRangeQuantity, createRational, ratioToString, toTaste } from './index'
 
 interface Fraction {
   n: string | number
@@ -25,16 +25,16 @@ const rows: Row[] = readdirSync(fixtureDirectory)
   .sort()
   .flatMap((name) => (JSON.parse(readFileSync(join(fixtureDirectory, name), 'utf8')) as { rows: Row[] }).rows)
 
-const fraction = (value: Fraction) => ratio(BigInt(value.n), BigInt(value.d))
+const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
 const text = (value: Fraction | undefined) => (value ? ratioToString(fraction(value)) : null)
 
 function line(input: Row['line']): Quantity {
   if (input.kind === 'toTaste') return toTaste()
   const unit = input.unit === undefined ? undefined : findUnit(input.unit)
   const amount = fraction(input.amount!)
-  if (input.kind === 'exact') return exact(amount, unit)
+  if (input.kind === 'exact') return createExactQuantity(amount, unit)
   if (input.kind === 'approximate') return approximate(amount, unit)
-  return range(amount, fraction(input.to!), unit)
+  return createRangeQuantity(amount, fraction(input.to!), unit)
 }
 
 describe('Anchor golden fixtures', () => {
@@ -49,13 +49,13 @@ describe('Anchor golden fixtures', () => {
     const have = fraction(row.have.amount)
     const factor =
       row.by === 'weight'
-        ? anchorFactorByWeight(line(row.line), have, unit!, fraction(row.lineGrams!))
+        ? calculateAnchorFactorByWeight(line(row.line), have, unit!, fraction(row.lineGrams!))
         : row.by === 'each'
-          ? anchorFactorByEach(line(row.line), have, fraction(row.each!))
-          : anchorFactor(line(row.line), have, unit)
+          ? calculateAnchorFactorByEach(line(row.line), have, fraction(row.each!))
+          : calculateAnchorFactor(line(row.line), have, unit)
 
     expect(factor && ratioToString(factor)).toBe(text(row.expect.factor))
-    if (factor) expect((anchorOffer(factor) && ratioToString(anchorOffer(factor)!)) ?? null).toBe(text(row.expect.offer))
+    if (factor) expect((offerAnchorMultiplier(factor) && ratioToString(offerAnchorMultiplier(factor)!)) ?? null).toBe(text(row.expect.offer))
     else expect(row.expect.refused).toBe(true)
   })
 })

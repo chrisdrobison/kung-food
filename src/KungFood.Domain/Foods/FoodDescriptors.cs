@@ -159,7 +159,7 @@ public static class FoodDescriptors
 
     private static readonly IReadOnlyList<IReadOnlyList<string>> TrailingPhrases =
     [
-        .. Trailing.Select(FoodKey.Words).OrderByDescending(words => words.Count),
+        .. Trailing.Select(FoodKey.SplitWords).OrderByDescending(words => words.Count),
     ];
 
     /// <summary>How many fixed words and phrases the lists hold.</summary>

@@ -36,12 +36,12 @@ public sealed class ExportController(IMessageBus bus) : ControllerBase
         CancellationToken cancellationToken
     )
     {
-        var exported = await bus.InvokeAsync<Result<RecipeFile>>(
-            new ExportRecipe(HttpContext.Caller(), recipeId),
+        var exported = await bus.InvokeAsync<Result<ExportedRecipeFile>>(
+            new ExportRecipe(HttpContext.GetCaller(), recipeId),
             cancellationToken
         );
         if (exported.IsFailed)
-            return Refused(exported);
+            return ToRefusal(exported);
 
         Response.Headers.ContentDisposition = $"attachment; filename=\"{exported.Value.FileName}\"";
         Response.Headers.CacheControl = "no-store";
@@ -52,7 +52,7 @@ public sealed class ExportController(IMessageBus bus) : ControllerBase
     /// <summary>Downloads everything the household keeps of its recipes as one zip.</summary>
     /// <remarks>
     /// The zip holds every recipe (a JSON-LD file), every kept version, every recipe photo, the cookbooks with their order, a README and a manifest with the counts.
-    /// It is written to the response as it is read, so a large household does not wait for the whole archive, and it holds only this household's data. The layout is in ADR 0042.
+    /// It is written to the response as it is read, so a large household does not wait for the whole archive, and it holds only this household's data.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <response code="200">The zip, named `kung-food-` and today's date.</response>
@@ -68,24 +68,26 @@ public sealed class ExportController(IMessageBus bus) : ControllerBase
     )
     {
         var exported = await bus.InvokeAsync<Result>(
-            new ExportHousehold(HttpContext.Caller(), (archive, cancel) =>
-                ZipArchiveResponse.WriteAsync(Response, archive, cancel)
+            new ExportHousehold(HttpContext.GetCaller(), (archive, cancel) =>
+                ZipArchiveResponseWriter.WriteAsync(Response, archive, cancel)
             ),
             cancellationToken
         );
-        return exported.IsSuccess ? new EmptyResult() : Refused(exported);
+        return exported.IsSuccess ? new EmptyResult() : ToRefusal(exported);
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             NoSuchRecipe => StatusCode(
                 Problems.NoSuchRecipe.Status,
-                Problems.NoSuchRecipe.Refusing("There is no recipe with that id in this household.")
+                Problems.NoSuchRecipe.CreateProblemDetails(
+                    "There is no recipe with that id in this household."
+                )
             ),
             NoSuchHousehold => StatusCode(
                 Problems.NoSuchHousehold.Status,
-                Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)
+                Problems.NoSuchHousehold.CreateProblemDetails(Problems.NoSuchHouseholdDetail)
             ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };

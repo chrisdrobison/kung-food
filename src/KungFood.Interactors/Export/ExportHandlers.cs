@@ -11,7 +11,7 @@ namespace KungFood.Interactors.Export;
 [WolverineHandler]
 public static class ExportHandlers
 {
-    public static async Task<Result<RecipeFile>> Handle(
+    public static async Task<Result<ExportedRecipeFile>> Handle(
         ExportRecipe query,
         IRecipeRepository recipes,
         CancellationToken cancellationToken
@@ -19,13 +19,13 @@ public static class ExportHandlers
         await recipes.FindAsync(query.Caller.HouseholdId, query.RecipeId, cancellationToken)
             is { } recipe
             ? Result.Ok(
-                new RecipeFile(
-                    $"{ExportNames.Slug(recipe.Title)}.jsonld",
+                new ExportedRecipeFile(
+                    $"{ExportNames.MakeSlug(recipe.Title)}.jsonld",
                     RecipeJsonLd.ContentType,
                     RecipeJsonLd.Write(recipe)
                 )
             )
-            : Result.Fail<RecipeFile>(new NoSuchRecipe());
+            : Result.Fail<ExportedRecipeFile>(new NoSuchRecipe());
 
     public static async Task<Result> Handle(
         ExportHousehold query,

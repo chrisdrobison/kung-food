@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describePan, panInSteps, panText, readPan } from './panReader'
+import { describePan, findPanInSteps, formatPanInput, readPan } from './panReader'
 
 const typed: [string, string | null, string | null][] = [
   ['9', '9 in round', 'Round, 9 in across'],
@@ -40,12 +40,12 @@ describe('reading a typed pan', () => {
   it.each(typed)('%j reads as %j, described %j', (input, canonical, description) => {
     const pan = readPan(input)
 
-    expect(pan && panText(pan)).toBe(canonical)
+    expect(pan && formatPanInput(pan)).toBe(canonical)
     expect(pan && describePan(pan)).toBe(description)
   })
 
   it('reads its own canonical form back to the same pan', () => {
-    for (const [, canonical] of typed) if (canonical) expect(panText(readPan(canonical)!)).toBe(canonical)
+    for (const [, canonical] of typed) if (canonical) expect(formatPanInput(readPan(canonical)!)).toBe(canonical)
   })
 })
 
@@ -76,8 +76,8 @@ const steps: [string, string[], string | null][] = [
 
 describe('finding the pan in the steps', () => {
   it.each(steps)('%s', (_name, texts, canonical) => {
-    const pan = panInSteps(texts)
+    const pan = findPanInSteps(texts)
 
-    expect(pan && panText(pan)).toBe(canonical)
+    expect(pan && formatPanInput(pan)).toBe(canonical)
   })
 })

@@ -60,7 +60,7 @@ public partial class TheFoodSeed
     [Test]
     public async Task No_two_foods_share_a_name_so_a_name_is_never_ambiguous()
     {
-        await Assert.That(() => FoodSeed.Catalogue()).ThrowsNothing();
+        await Assert.That(() => FoodSeed.BuildCatalogue()).ThrowsNothing();
     }
 
     [Test]
@@ -109,7 +109,7 @@ public partial class TheFoodSeed
     [Test]
     public async Task The_portions_the_issue_names_are_in_it_with_the_weights_USDA_gives()
     {
-        var catalogue = FoodSeed.Catalogue();
+        var catalogue = FoodSeed.BuildCatalogue();
 
         Rational Per(string food, string measure, string? preparation) =>
             catalogue
@@ -130,7 +130,7 @@ public partial class TheFoodSeed
     [Test]
     public async Task Eggs_say_an_unsized_count_is_large_and_every_default_is_one_of_the_food_portions()
     {
-        var catalogue = FoodSeed.Catalogue();
+        var catalogue = FoodSeed.BuildCatalogue();
 
         await Assert.That(catalogue.Find("egg")!.Unsized).IsEqualTo("large");
         await Assert.That(catalogue.Find("egg-white")!.Unsized).IsEqualTo("large");
@@ -192,15 +192,15 @@ public partial class TheFoodSeed
     [Test]
     public async Task The_foods_the_issue_names_are_in_it_with_their_category_and_aisle()
     {
-        var butter = FoodSeed.Catalogue().Find("butter")!;
+        var butter = FoodSeed.BuildCatalogue().Find("butter")!;
 
         await Assert.That(butter.Category).IsEqualTo(FoodCategory.Dairy);
         await Assert.That(butter.Aisle).IsEqualTo(FoodAisle.DairyAndEggs);
         await Assert
-            .That(FoodSeed.Catalogue().Find("green-onion")!.Aisle)
+            .That(FoodSeed.BuildCatalogue().Find("green-onion")!.Aisle)
             .IsEqualTo(FoodAisle.Produce);
         await Assert
-            .That(FoodSeed.Catalogue().Find("green-onion")!.OtherNames)
+            .That(FoodSeed.BuildCatalogue().Find("green-onion")!.OtherNames)
             .Contains("scallion");
     }
 }

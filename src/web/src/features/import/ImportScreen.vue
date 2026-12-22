@@ -2,10 +2,10 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import RecipeEditor from '@/features/recipe/editor/RecipeEditor.vue'
-import { aiReviewOf } from '@/features/recipe/editor/aiReview'
+import { getAiReview } from '@/features/recipe/editor/aiReview'
 import { draftFromImport } from '@/features/recipe/editor/draftFromImport'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
@@ -13,11 +13,11 @@ import DiscardImport from './DiscardImport.vue'
 import DuplicateNotice from './DuplicateNotice.vue'
 import ImportChoice from './ImportChoice.vue'
 import ImportPhoto from './ImportPhoto.vue'
-import { importPhotoOf, keepPhotoOf } from './importPhoto'
-import { duplicateNoticeOf } from './duplicateNotice'
+import { getImportPhotoFacts, getKeepPhotoChoice } from './importPhoto'
+import { buildDuplicateNotice } from './duplicateNotice'
 import { startImportOf } from './importSource'
 import ImportSourcePanel from './ImportSourcePanel.vue'
-import { hostOf, linkable } from './sourceFacts'
+import { getHost, isLinkable } from './sourceFacts'
 import RetryWithAi from './RetryWithAi.vue'
 import { useImport } from './useImport'
 
@@ -31,7 +31,7 @@ const keepPhoto = ref(true)
 onMounted(async () => {
   householdId.value = await useHouseholdStore().resolve().catch(() => null)
 })
-const photo = computed(() => importPhotoOf(detail.value, householdId.value, searching.value))
+const photo = computed(() => getImportPhotoFacts(detail.value, householdId.value, searching.value))
 const parentLink = computed(() =>
   detail.value?.parentId ? { name: 'import', params: { importId: detail.value.parentId } } : null,
 )
@@ -92,11 +92,11 @@ const announcement = computed(() => {
   }
 })
 
-const duplicates = computed(() => duplicateNoticeOf(detail.value?.duplicates))
+const duplicates = computed(() => buildDuplicateNotice(detail.value?.duplicates))
 
 const imported = computed(() =>
   detail.value?.draft
-    ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value, file.value), ai: aiReviewOf(detail.value.draft), keepPhoto: () => keepPhotoOf(detail.value, keepPhoto.value) }
+    ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value, file.value), ai: getAiReview(detail.value.draft), keepPhoto: () => getKeepPhotoChoice(detail.value, keepPhoto.value) }
     : null,
 )
 const sourceUrl = computed(() => detail.value?.snapshot?.finalUrl ?? detail.value?.url ?? '')
@@ -113,7 +113,7 @@ async function readWithAi() {
   root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
 }
 
-async function tryAgain() {
+async function retryImport() {
   if (!detail.value?.url) return
   retrying.value = true
   retryProblem.value = undefined
@@ -121,7 +121,7 @@ async function tryAgain() {
     const started = await startImportOf(detail.value.url)
     await router.push({ name: 'import', params: { importId: started.id } })
   } catch (problem) {
-    const reason = failureOf(problem)
+    const reason = toFailure(problem)
     retryProblem.value =
       reason.kind === 'unreachable' ? 'Importing needs a connection. Try again when you are back online.' : reason.message
   } finally {
@@ -212,7 +212,7 @@ async function tryAgain() {
             <AppButton label="Paste again" :to="{ path: '/recipes/import', query: { source: 'text' } }" />
           </div>
           <div v-else class="flex flex-wrap gap-3">
-            <AppButton label="Try again" :loading="retrying" @click="tryAgain" />
+            <AppButton label="Try again" :loading="retrying" @click="retryImport" />
             <AppButton variant="quiet" label="Import another address" to="/recipes/import" />
           </div>
         </div>
@@ -223,10 +223,10 @@ async function tryAgain() {
         <div class="space-y-3 sm:max-w-xl">
           <p v-if="file">From the file {{ fileName }}.</p>
           <p v-else-if="pasted">From pasted text.</p>
-          <p v-else-if="linkable(sourceUrl)">
+          <p v-else-if="isLinkable(sourceUrl)">
             From
             <a :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-(--kf-hit) items-center [overflow-wrap:anywhere] underline"
-              >{{ hostOf(sourceUrl) }}<span class="sr-only"> (opens in a new tab)</span></a
+              >{{ getHost(sourceUrl) }}<span class="sr-only"> (opens in a new tab)</span></a
             >.
           </p>
           <AppButton v-if="detail?.recipeId" label="Open the recipe" :to="`/recipes/${detail.recipeId}`" />
@@ -240,7 +240,7 @@ async function tryAgain() {
           <p v-else-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
           <AppButton v-if="file" label="Choose the file again" :to="{ path: '/recipes/import', query: { source: 'file' } }" />
           <AppButton v-else-if="pasted" label="Paste again" :to="{ path: '/recipes/import', query: { source: 'text' } }" />
-          <AppButton v-else label="Import again" :loading="retrying" @click="tryAgain" />
+          <AppButton v-else label="Import again" :loading="retrying" @click="retryImport" />
         </div>
       </template>
 

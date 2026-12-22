@@ -9,7 +9,7 @@ public static class RecipeCommentRules
     public static string CleanText(string? typed) => (typed ?? "").Replace("\r\n", "\n").Trim();
 
     /// <summary>The first problem with cleaned text, or null.</summary>
-    public static RecipeCommentProblem? TextProblem(string cleaned) =>
+    public static RecipeCommentProblem? FindTextProblem(string cleaned) =>
         cleaned.Length switch
         {
             0 => RecipeCommentProblem.Blank,

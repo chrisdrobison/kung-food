@@ -48,10 +48,10 @@ public class InvitationTokens
             .Issue(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Now)
             .Token;
 
-        var hash = InvitationRules.HashOf(token)!;
+        var hash = InvitationRules.HashToken(token)!;
 
         await Assert.That(hash.Length).IsEqualTo(32);
-        await Assert.That(hash).IsEquivalentTo(InvitationRules.HashOf(token)!);
+        await Assert.That(hash).IsEquivalentTo(InvitationRules.HashToken(token)!);
         await Assert.That(hash).IsNotEquivalentTo(Encoding.ASCII.GetBytes(token));
     }
 
@@ -62,6 +62,6 @@ public class InvitationTokens
     [Arguments("not*url*safe*not*url*safe*not*url*safe*abcd")]
     public async Task Text_that_cannot_be_a_token_we_issued_has_no_hash(string? text)
     {
-        await Assert.That(InvitationRules.HashOf(text)).IsNull();
+        await Assert.That(InvitationRules.HashToken(text)).IsNull();
     }
 }

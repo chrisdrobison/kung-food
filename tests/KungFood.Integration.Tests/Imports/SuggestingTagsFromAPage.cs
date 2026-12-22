@@ -39,7 +39,7 @@ public class SuggestingTagsFromAPage
                 [],
                 [],
                 import.Id,
-                Facts: new RecipeFactsDraft(Tags: ["breakfast", "Brunch", "my own"])
+                Facts: new RecipeFactsInput(Tags: ["breakfast", "Brunch", "my own"])
             )
         );
 

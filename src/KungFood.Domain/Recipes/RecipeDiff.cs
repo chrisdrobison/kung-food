@@ -6,7 +6,7 @@ namespace KungFood.Domain.Recipes;
 /// </summary>
 public static class RecipeDiff
 {
-    public static IReadOnlyList<RecipeChange> Between(Recipe from, Recipe to)
+    public static IReadOnlyList<RecipeChange> Compare(Recipe from, Recipe to)
     {
         var changes = new List<RecipeChange>();
         if (!string.Equals(from.Title, to.Title, StringComparison.Ordinal))
@@ -21,16 +21,16 @@ public static class RecipeDiff
         if (from.TotalMinutes != to.TotalMinutes)
             changes.Add(new TimeChanged(RecipeTime.Total, from.TotalMinutes, to.TotalMinutes));
 
-        IngredientChanges(from, to, changes);
-        StepChanges(from, to, changes);
-        NoteChanges(from.Notes, to.Notes, changes);
+        AddIngredientChanges(from, to, changes);
+        AddStepChanges(from, to, changes);
+        AddNoteChanges(from.Notes, to.Notes, changes);
         changes.AddRange(to.Tags.Except(from.Tags).Select(t => new TagAdded(t)));
         changes.AddRange(from.Tags.Except(to.Tags).Select(t => new TagRemoved(t)));
         return changes;
     }
 
     /// <summary>Adds note changes, matching identical text first and pairing the rest in order.</summary>
-    private static void NoteChanges(
+    private static void AddNoteChanges(
         IReadOnlyList<string> from,
         IReadOnlyList<string> to,
         List<RecipeChange> changes
@@ -52,7 +52,7 @@ public static class RecipeDiff
             changes.Add(new RecipePartsReordered(RecipePart.Notes, null, null));
     }
 
-    private static void IngredientChanges(Recipe from, Recipe to, List<RecipeChange> changes)
+    private static void AddIngredientChanges(Recipe from, Recipe to, List<RecipeChange> changes)
     {
         var oldGroups = from.IngredientGroups.ToDictionary(g => g.Id);
         var newGroups = to.IngredientGroups.ToDictionary(g => g.Id);
@@ -73,7 +73,7 @@ public static class RecipeDiff
                 .Select(g => new IngredientGroupRemoved(g.Id, g.Name))
         );
         if (
-            Reordered(
+            IsReordered(
                 from.IngredientGroups.Select(g => g.Id),
                 to.IngredientGroups.Select(g => g.Id)
             )
@@ -118,14 +118,14 @@ public static class RecipeDiff
         foreach (var group in to.IngredientGroups)
             if (
                 oldGroups.TryGetValue(group.Id, out var before)
-                && Reordered(before.Lines.Select(l => l.Id), group.Lines.Select(l => l.Id))
+                && IsReordered(before.Lines.Select(l => l.Id), group.Lines.Select(l => l.Id))
             )
                 changes.Add(
                     new RecipePartsReordered(RecipePart.IngredientLines, group.Id, group.Name)
                 );
     }
 
-    private static void StepChanges(Recipe from, Recipe to, List<RecipeChange> changes)
+    private static void AddStepChanges(Recipe from, Recipe to, List<RecipeChange> changes)
     {
         var oldGroups = from.StepGroups.ToDictionary(g => g.Id);
         var newGroups = to.StepGroups.ToDictionary(g => g.Id);
@@ -145,7 +145,7 @@ public static class RecipeDiff
             from.StepGroups.Where(g => !newGroups.ContainsKey(g.Id))
                 .Select(g => new StepGroupRemoved(g.Id, g.Name))
         );
-        if (Reordered(from.StepGroups.Select(g => g.Id), to.StepGroups.Select(g => g.Id)))
+        if (IsReordered(from.StepGroups.Select(g => g.Id), to.StepGroups.Select(g => g.Id)))
             changes.Add(new RecipePartsReordered(RecipePart.StepGroups, null, null));
 
         foreach (var group in to.StepGroups)
@@ -162,7 +162,7 @@ public static class RecipeDiff
                 );
             if (!string.Equals(before.Step.Text, step.Text, StringComparison.Ordinal))
                 changes.Add(new StepTextChanged(before.Step, step));
-            if (LinksChanged(before.Step, step))
+            if (HaveLinksChanged(before.Step, step))
                 changes.Add(new StepLinksChanged(before.Step, step));
         }
         changes.AddRange(
@@ -174,13 +174,13 @@ public static class RecipeDiff
         foreach (var group in to.StepGroups)
             if (
                 oldGroups.TryGetValue(group.Id, out var before)
-                && Reordered(before.Steps.Select(s => s.Id), group.Steps.Select(s => s.Id))
+                && IsReordered(before.Steps.Select(s => s.Id), group.Steps.Select(s => s.Id))
             )
                 changes.Add(new RecipePartsReordered(RecipePart.Steps, group.Id, group.Name));
     }
 
     /// <summary>Whether a step's links changed; after a text edit only the linked lines count.</summary>
-    private static bool LinksChanged(Step before, Step after) =>
+    private static bool HaveLinksChanged(Step before, Step after) =>
         string.Equals(before.Text, after.Text, StringComparison.Ordinal)
             ? !before.Links.SequenceEqual(after.Links)
             : !before
@@ -189,7 +189,7 @@ public static class RecipeDiff
                 .SequenceEqual(after.Links.Select(l => l.LineId).Order());
 
     /// <summary>Whether the ids present on both sides changed order.</summary>
-    private static bool Reordered(IEnumerable<Guid> before, IEnumerable<Guid> after)
+    private static bool IsReordered(IEnumerable<Guid> before, IEnumerable<Guid> after)
     {
         var beforeIds = before.ToList();
         var afterIds = after.ToList();

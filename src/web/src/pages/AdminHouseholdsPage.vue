@@ -8,27 +8,27 @@ import AdminStorageQuotaDialog from '@/features/admin/AdminStorageQuotaDialog.vu
 import AdminSuspendDialog from '@/features/admin/AdminSuspendDialog.vue'
 import { loadAdminHouseholds, resume, type HouseholdSort } from '@/features/admin/adminHouseholdsSource'
 import {
-  createdText,
+  formatCreatedDate,
   deleteLabel,
   deletingChip,
-  householdCountText,
+  formatHouseholdCount,
   loadFailedText,
-  noHouseholdsMatchText,
+  formatNoHouseholdsMatch,
   ownBudgetChip,
   ownStorageQuotaChip,
-  ownersText,
+  formatOwners,
   resumeLabel,
   setBudgetLabel,
   setStorageQuotaLabel,
-  sizeText,
+  describeHouseholdSize,
   sortLabel,
   sortOptions,
-  spendText,
-  storageText,
+  formatSpend,
+  formatStorageUse,
   suspendedChip,
   suspendLabel,
 } from '@/features/admin/adminHouseholdsText'
-import { pageCount, pageInAddress, pageText } from '@/features/admin/adminAccountsText'
+import { countPages, parsePageFromAddress, formatPagePosition } from '@/features/admin/adminAccountsText'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
@@ -36,17 +36,17 @@ import AppMenu from '@/ui/AppMenu.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { failureOf } from '@/features/session/useSessionStore'
+import { toFailure } from '@/features/session/useSessionStore'
 
 const searchPause = 250
 
 const route = useRoute()
 const router = useRouter()
-const searchInAddress = () => (typeof route.query.search === 'string' ? route.query.search.trim() : '')
-const sortInAddress = (): HouseholdSort => (route.query.sort === 'spend' || route.query.sort === 'storage' ? route.query.sort : 'newest')
+const readSearchFromAddress = () => (typeof route.query.search === 'string' ? route.query.search.trim() : '')
+const readSortFromAddress = (): HouseholdSort => (route.query.sort === 'spend' || route.query.sort === 'storage' ? route.query.sort : 'newest')
 
 const draft = ref(typeof route.query.search === 'string' ? route.query.search : '')
-let committed = searchInAddress()
+let committed = readSearchFromAddress()
 let timer: ReturnType<typeof setTimeout> | undefined
 
 function commit() {
@@ -70,7 +70,7 @@ watch(draft, () => {
 watch(
   () => route.query.search,
   () => {
-    const next = searchInAddress()
+    const next = readSearchFromAddress()
     if (next === committed) return
     committed = next
     clearTimeout(timer)
@@ -81,8 +81,8 @@ watch(
 onBeforeUnmount(() => clearTimeout(timer))
 
 const sort = computed({
-  get: () => sortInAddress(),
-  set: (value: string) => void router.push({ query: { search: searchInAddress() || undefined, sort: value === 'spend' || value === 'storage' ? value : undefined } }),
+  get: () => readSortFromAddress(),
+  set: (value: string) => void router.push({ query: { search: readSearchFromAddress() || undefined, sort: value === 'spend' || value === 'storage' ? value : undefined } }),
 })
 
 const list = ref<AdminHouseholdList | null>(null)
@@ -93,14 +93,14 @@ async function load() {
   const mine = ++latest
   failed.value = false
   try {
-    const loaded = await loadAdminHouseholds(searchInAddress(), sortInAddress(), pageInAddress(route.query.page))
+    const loaded = await loadAdminHouseholds(readSearchFromAddress(), readSortFromAddress(), parsePageFromAddress(route.query.page))
     if (mine === latest) list.value = loaded
   } catch {
     if (mine === latest) failed.value = true
   }
 }
 
-watch(() => [searchInAddress(), sortInAddress(), pageInAddress(route.query.page)] as const, load, { immediate: true })
+watch(() => [readSearchFromAddress(), readSortFromAddress(), parsePageFromAddress(route.query.page)] as const, load, { immediate: true })
 
 const budgeting = ref<AdminHousehold | null>(null)
 const budgetingOpen = computed({
@@ -141,13 +141,13 @@ async function resumeHousehold(household: AdminHousehold) {
   try {
     await resume(household.id)
   } catch (error) {
-    resumeFailure.value = failureOf(error).message
+    resumeFailure.value = toFailure(error).message
     return
   }
   await load()
 }
 
-const items = (household: AdminHousehold) => [
+const buildHouseholdMenu = (household: AdminHousehold) => [
   { label: setBudgetLabel, onSelect: () => (budgeting.value = household) },
   { label: setStorageQuotaLabel, onSelect: () => (quotaing.value = household) },
   household.suspended
@@ -156,11 +156,11 @@ const items = (household: AdminHousehold) => [
   ...(household.suspended ? [{ label: deleteLabel, onSelect: () => (deleting.value = household) }] : []),
 ]
 
-const pages = computed(() => (list.value ? pageCount(list.value) : 1))
+const pages = computed(() => (list.value ? countPages(list.value) : 1))
 const page = computed(() => Number(list.value?.page ?? 1))
-const shownSearch = computed(() => searchInAddress())
-const pageLink = (to: number) => ({
-  query: { search: shownSearch.value || undefined, sort: sortInAddress() === 'newest' ? undefined : sortInAddress(), page: to > 1 ? String(to) : undefined },
+const shownSearch = computed(() => readSearchFromAddress())
+const buildPageLink = (to: number) => ({
+  query: { search: shownSearch.value || undefined, sort: readSortFromAddress() === 'newest' ? undefined : readSortFromAddress(), page: to > 1 ? String(to) : undefined },
 })
 </script>
 
@@ -173,8 +173,8 @@ const pageLink = (to: number) => ({
     </div>
     <AppAlert v-if="failed" class="mt-3" tone="caution">{{ loadFailedText }}</AppAlert>
     <template v-else-if="list">
-      <p v-if="Number(list.total) === 0 && shownSearch" class="mt-3">{{ noHouseholdsMatchText(shownSearch) }}</p>
-      <p v-else class="mt-3">{{ householdCountText(list.total) }}</p>
+      <p v-if="Number(list.total) === 0 && shownSearch" class="mt-3">{{ formatNoHouseholdsMatch(shownSearch) }}</p>
+      <p v-else class="mt-3">{{ formatHouseholdCount(list.total) }}</p>
       <ul class="mt-3 grid gap-3">
         <li v-for="household in list.households" :key="household.id" class="rounded-lg border border-line p-4" data-household>
           <div class="flex items-start justify-between gap-2">
@@ -183,25 +183,25 @@ const pageLink = (to: number) => ({
               <AppChip v-if="household.deleting" :label="deletingChip" tone="caution" />
               <AppChip v-else-if="household.suspended" :label="suspendedChip" tone="caution" />
             </span>
-            <AppMenu v-if="!household.deleting" :label="`Actions for ${household.name}`" :items="items(household)" />
+            <AppMenu v-if="!household.deleting" :label="`Actions for ${household.name}`" :items="buildHouseholdMenu(household)" />
           </div>
-          <p class="break-words text-ink-muted">{{ ownersText(household.ownerEmails) }}</p>
-          <p class="mt-2">{{ sizeText(household) }}</p>
+          <p class="break-words text-ink-muted">{{ formatOwners(household.ownerEmails) }}</p>
+          <p class="mt-2">{{ describeHouseholdSize(household) }}</p>
           <p class="mt-1 flex flex-wrap items-center gap-2">
-            <span>{{ spendText(household) }}</span>
+            <span>{{ formatSpend(household) }}</span>
             <AppChip v-if="household.hasOwnBudget" :label="ownBudgetChip" />
           </p>
           <p class="mt-1 flex flex-wrap items-center gap-2">
-            <span data-household-storage>{{ storageText(household) }}</span>
+            <span data-household-storage>{{ formatStorageUse(household) }}</span>
             <AppChip v-if="household.hasOwnStorageQuota" :label="ownStorageQuotaChip" />
           </p>
-          <p class="mt-1 text-sm text-ink-muted">{{ createdText(household.createdAt) }}</p>
+          <p class="mt-1 text-sm text-ink-muted">{{ formatCreatedDate(household.createdAt) }}</p>
         </li>
       </ul>
       <nav v-if="pages > 1" aria-label="Pages" class="mt-4 flex flex-wrap items-center gap-3">
-        <AppButton label="Previous" variant="secondary" :disabled="page <= 1" :to="page > 1 ? pageLink(Math.min(page - 1, pages)) : undefined" />
-        <span>{{ pageText(page, pages) }}</span>
-        <AppButton label="Next" variant="secondary" :disabled="page >= pages" :to="page < pages ? pageLink(page + 1) : undefined" />
+        <AppButton label="Previous" variant="secondary" :disabled="page <= 1" :to="page > 1 ? buildPageLink(Math.min(page - 1, pages)) : undefined" />
+        <span>{{ formatPagePosition(page, pages) }}</span>
+        <AppButton label="Next" variant="secondary" :disabled="page >= pages" :to="page < pages ? buildPageLink(page + 1) : undefined" />
       </nav>
     </template>
     <AdminSuspendDialog v-if="suspending" v-model:open="suspendingOpen" :household-id="suspending.id" :name="suspending.name" @changed="load" />

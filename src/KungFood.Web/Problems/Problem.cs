@@ -9,7 +9,7 @@ internal sealed record Problem(string Type, string Title, int Status, string Rai
     /// <summary>The part of <see cref="Type"/> after the last colon.</summary>
     internal string Slug => Type[(Type.LastIndexOf(':') + 1)..];
 
-    internal ProblemDetails Refusing(string detail) =>
+    internal ProblemDetails CreateProblemDetails(string detail) =>
         new()
         {
             Type = Type,
@@ -21,7 +21,7 @@ internal sealed record Problem(string Type, string Title, int Status, string Rai
     /// <summary>Writes the problem to the response, for refusals made outside a controller.</summary>
     internal Task WriteAsync(HttpContext context, string detail)
     {
-        var problem = Refusing(detail);
+        var problem = CreateProblemDetails(detail);
         problem.Instance = context.Request.Path;
         context.Response.StatusCode = Status;
         return context.Response.WriteAsJsonAsync(

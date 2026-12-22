@@ -38,7 +38,7 @@ internal sealed class GoogleCloudStorageBlobStore(StorageClient storage, BlobSto
     {
         try
         {
-            using var download = new PooledDownload();
+            using var download = new PooledDownloadStream();
             var downloaded = await storage.DownloadObjectAsync(
                 options.Bucket,
                 BlobKeys.ComposeKey(householdId, id),
@@ -80,7 +80,10 @@ internal sealed class GoogleCloudStorageBlobStore(StorageClient storage, BlobSto
         CancellationToken cancellationToken = default
     )
     {
-        var listing = storage.ListObjectsAsync(options.Bucket, BlobKeys.PrefixOf(householdId));
+        var listing = storage.ListObjectsAsync(
+            options.Bucket,
+            BlobKeys.GetHouseholdPrefix(householdId)
+        );
         await foreach (var stored in listing.WithCancellation(cancellationToken))
             try
             {

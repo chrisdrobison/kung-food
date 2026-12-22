@@ -21,4 +21,4 @@ One contract per port with an adapter that needs one, in the project root. `Imag
 
 ## Run
 
-Through the tiers that use it: `./build.ps1 Test-Specs`, `./build.ps1 Test-Imaging` and `./build.ps1 Test-Integration`. A test that needs the food catalogue as the migrator loads it takes `FoodSeed.Catalogue()` from the domain ([ADR 0044](../../doc/decisions/0044-food-catalogue.md)).
+Through the tiers that use it: `./build.ps1 Test-Specs`, `./build.ps1 Test-Imaging` and `./build.ps1 Test-Integration`. A test that needs the food catalogue as the migrator loads it takes `FoodSeed.BuildCatalogue()` from the domain ([ADR 0044](../../doc/decisions/0044-food-catalogue.md)).

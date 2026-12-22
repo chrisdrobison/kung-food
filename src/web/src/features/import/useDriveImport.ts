@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { ApiProblem, type DrivePickerSettings, type ImportDetail } from '@/api'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import { googleDrive, type GoogleDrive } from './googleDrive'
 import { startDriveImportOf } from './importSource'
 
@@ -26,9 +26,9 @@ export const couldNotOpen = 'Google Drive could not be opened. Try again.'
 export const chooseAgain = 'Choose from Drive again to send the rest.'
 const tokenRefused = 'urn:kungfood:problem:drive-access-expired'
 
-function sentenceOf(error: unknown): string {
+function getErrorSentence(error: unknown): string {
   if (error instanceof ApiProblem && error.detail) return error.detail
-  const reason = failureOf(error)
+  const reason = toFailure(error)
   return reason.kind === 'unreachable' ? 'Importing needs a connection. Try again when you are back online.' : reason.message
 }
 
@@ -72,7 +72,7 @@ export function useDriveImport(options: Options) {
     try {
       options.started((await start(id, accessToken)).id)
     } catch (error) {
-      message.value = sentenceOf(error)
+      message.value = getErrorSentence(error)
     }
   }
 
@@ -85,7 +85,7 @@ export function useDriveImport(options: Options) {
         await options.afterStart?.()
       } catch (error) {
         line.state = 'refused'
-        line.sentence = sentenceOf(error)
+        line.sentence = getErrorSentence(error)
         if (error instanceof ApiProblem && error.type === tokenRefused) {
           stopped.value = true
           return

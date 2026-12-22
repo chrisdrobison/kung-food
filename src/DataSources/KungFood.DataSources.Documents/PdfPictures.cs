@@ -6,7 +6,7 @@ namespace KungFood.DataSources.Documents;
 
 internal static class PdfPictures
 {
-    public static DocumentPicturesOutcome Of(byte[] content)
+    public static DocumentPicturesOutcome Read(byte[] content)
     {
         try
         {

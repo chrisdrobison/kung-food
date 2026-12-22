@@ -31,7 +31,7 @@ public sealed class StorageController(IMessageBus bus) : ControllerBase
         Ok(
             (
                 await bus.InvokeAsync<StorageUsedSummary>(
-                    new GetStorageUsed(HttpContext.Caller()),
+                    new GetStorageUsed(HttpContext.GetCaller()),
                     cancellationToken
                 )
             ).ToDetail()

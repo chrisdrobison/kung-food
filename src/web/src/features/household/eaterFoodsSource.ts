@@ -1,4 +1,4 @@
-import { searchFoods, setEaterFoods, type EaterFoodRequest, type EaterSummary, type KnownFoodDetail } from '@/api'
+import { searchFoods, setEaterFoods, type EaterFoodRequest, type EaterDetail, type KnownFoodDetail } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 
 export const needsConnection = 'Changing the foods someone does not eat needs a connection.'
@@ -8,7 +8,7 @@ export async function findFoods(text: string, signal?: AbortSignal): Promise<Kno
   return (await searchFoods({ path: { householdId }, query: { q: text }, signal })).data
 }
 
-export async function saveEaterFoods(eaterId: string, foods: EaterFoodRequest[]): Promise<EaterSummary> {
+export async function saveEaterFoods(eaterId: string, foods: EaterFoodRequest[]): Promise<EaterDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await setEaterFoods({ path: { householdId, eaterId }, body: { foods } })).data
 }

@@ -28,7 +28,7 @@ public static class GoogleDriveServices
 
         if (!hasKey || string.IsNullOrWhiteSpace(clientId))
         {
-            builder.Services.AddSingleton<IDriveFiles, UnconfiguredDriveFiles>();
+            builder.Services.AddSingleton<IDriveFileReader, UnconfiguredDriveFiles>();
             return null;
         }
 
@@ -44,7 +44,7 @@ public static class GoogleDriveServices
                 "Configuration 'GoogleDrive:ApiBase' must be an https address, or an http address on a loopback host."
             );
 
-        builder.Services.AddSingleton<IDriveFiles>(new DriveFilesOverHttp(apiBase));
+        builder.Services.AddSingleton<IDriveFileReader>(new GoogleDriveFileReader(apiBase));
         return new GoogleDriveSettings(clientId, options.ApiKey!, options.AppId!);
     }
 }

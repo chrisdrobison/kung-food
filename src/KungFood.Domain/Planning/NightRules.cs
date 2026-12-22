@@ -19,7 +19,7 @@ public static class NightRules
     /// Finds the faults of a recipe for the night's eaters: allergies, then foods avoided, then time, then refusals. A recipe with no total
     /// time passes a budget.
     /// </summary>
-    public static IReadOnlyList<NightFault> Faults(
+    public static IReadOnlyList<NightFault> FindFaults(
         IReadOnlyList<Eater> eaters,
         int? budgetMinutes,
         IReadOnlyList<LineFood> foods,
@@ -29,8 +29,12 @@ public static class NightRules
     {
         List<NightFault> faults = [];
         var conflicts = FoodConflicts.FindConflicts(foods, eaters);
-        faults.AddRange(Foods(conflicts, FoodExclusionKind.Allergy, NightFaultKind.Allergy));
-        faults.AddRange(Foods(conflicts, FoodExclusionKind.Avoids, NightFaultKind.Avoided));
+        faults.AddRange(
+            FindFoodFaults(conflicts, FoodExclusionKind.Allergy, NightFaultKind.Allergy)
+        );
+        faults.AddRange(
+            FindFoodFaults(conflicts, FoodExclusionKind.Avoids, NightFaultKind.Avoided)
+        );
         if (budgetMinutes is { } budget && totalMinutes is { } total && total > budget)
             faults.Add(
                 new NightFault(NightFaultKind.OverTime, Minutes: total, BudgetMinutes: budget)
@@ -45,7 +49,7 @@ public static class NightRules
         return faults;
     }
 
-    private static IEnumerable<NightFault> Foods(
+    private static IEnumerable<NightFault> FindFoodFaults(
         IReadOnlyList<RecipeFoodConflict> conflicts,
         FoodExclusionKind exclusion,
         NightFaultKind kind

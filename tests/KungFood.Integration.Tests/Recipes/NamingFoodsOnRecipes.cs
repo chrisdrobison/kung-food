@@ -19,10 +19,10 @@ public class NamingFoodsOnRecipes
                     who,
                     title,
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
                             [
-                                .. lines.Select(l => new IngredientLineDraft(
+                                .. lines.Select(l => new IngredientLineInput(
                                     l,
                                     null,
                                     null,
@@ -33,7 +33,7 @@ public class NamingFoodsOnRecipes
                             ]
                         ),
                     ],
-                    [new StepGroupDraft(null, [new StepDraft("Mix.")])]
+                    [new StepGroupInput(null, [new StepInput("Mix.")])]
                 )
             )
         ).Value;

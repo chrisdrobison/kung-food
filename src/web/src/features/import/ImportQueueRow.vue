@@ -5,7 +5,7 @@ import type { ImportListItem } from '@/api'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu from '@/ui/AppMenu.vue'
 import DiscardImport from './DiscardImport.vue'
-import { stateLabel } from './useImportQueue'
+import { getStateLabel } from './useImportQueue'
 
 const props = defineProps<{ item: ImportListItem; nested?: boolean }>()
 defineEmits<{ discarded: [] }>()
@@ -33,7 +33,7 @@ const discard = ref<InstanceType<typeof DiscardImport> | null>(null)
       >{{ item.name }}</RouterLink
     >
     <div class="col-span-2 row-start-2 min-w-0 text-ink-muted sm:col-span-1 sm:col-start-2 sm:row-start-1">
-      <p :id="statusId" data-import-status>{{ stateLabel(item.state) }}</p>
+      <p :id="statusId" data-import-status>{{ getStateLabel(item.state) }}</p>
       <p v-if="item.state === 'Failed' && item.failure" class="text-sm text-ink" data-import-failure>{{ item.failure.message }}</p>
     </div>
     <div v-if="discardable.includes(item.state)" class="col-start-2 row-start-1 justify-self-end sm:col-start-3">

@@ -16,7 +16,7 @@ The use cases: one Wolverine handler class per slice, and `AddKungFoodInteractor
 
 ## Where things go
 
-`KungFood.Interactors/<Slice>/<Slice>Handlers.cs`, for example `Eaters/EaterHandlers.cs`. Its messages are in [`KungFood.Application`](../KungFood.Application/README.md).
+`KungFood.Interactors/<Slice>/<Slice>Handlers.cs`, for example `Eaters/EatersHandlers.cs`. Its messages are in [`KungFood.Application`](../KungFood.Application/README.md).
 
 ## Slice notes
 

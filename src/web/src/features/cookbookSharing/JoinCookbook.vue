@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { failureMessage } from '@/features/cookbook/cookbookSource'
+import { getFailureMessage } from '@/features/cookbook/cookbookSource'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { acceptLink } from './cookbookSharingSource'
-import { notUsable, tokenInHash } from './sharingWords'
+import { notUsable, readTokenFromHash } from './sharingText'
 
 const route = useRoute()
 const router = useRouter()
 const household = useHouseholdStore()
 
-const token = tokenInHash(route.hash)
+const token = readTokenFromHash(route.hash)
 const refusal = ref<string | null>(token ? null : notUsable)
 const problem = ref<string | null>(null)
 useErrorToast(problem)
@@ -23,10 +23,10 @@ const heading = ref<HTMLElement | null>(null)
 const householdName = computed(() => household.households.find((h) => h.id === household.householdId)?.name ?? null)
 
 /** Shows why joining failed; a refused link is discarded, an unreached one can be retried. */
-function failed(error: unknown) {
-  const failure = failureOf(error)
-  if (failure.kind === 'unreachable') problem.value = failureMessage(failure)
-  else refusal.value = failureMessage(failure)
+function handleJoinFailure(error: unknown) {
+  const failure = toFailure(error)
+  if (failure.kind === 'unreachable') problem.value = getFailureMessage(failure)
+  else refusal.value = getFailureMessage(failure)
 }
 
 onMounted(async () => {
@@ -34,7 +34,7 @@ onMounted(async () => {
     try {
       await household.resolve()
     } catch (error) {
-      failed(error)
+      handleJoinFailure(error)
     }
   }
   await nextTick()
@@ -49,7 +49,7 @@ async function add() {
     const added = await acceptLink(token)
     await router.replace(`/cookbooks/shared/${added.id}`)
   } catch (error) {
-    failed(error)
+    handleJoinFailure(error)
     await nextTick()
     heading.value?.focus()
   } finally {

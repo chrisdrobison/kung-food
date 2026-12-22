@@ -152,7 +152,7 @@ public class SuspendingAHousehold
         var admin = await AdminAsync();
         var sam = await SignedUp.RegisterAsync(App, "Sam");
         var made = (
-            await App.Send<Result<IssuedAccessToken>>(new MakeAccessToken(sam.Caller, "Laptop"))
+            await App.Send<Result<IssuedAccessToken>>(new CreateAccessToken(sam.Caller, "Laptop"))
         ).Value;
 
         await Suspend(admin, sam.Caller);

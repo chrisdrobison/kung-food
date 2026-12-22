@@ -49,16 +49,16 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
                 await db
                     .PlannedMeals.Where(m => m.HouseholdId == householdId && m.Monday == monday)
                     .ExecuteDeleteAsync(cancellationToken);
-                Forget();
-                db.PlannedMeals.AddRange(changed.Meals.Select(m => RowOf(householdId, monday, m)));
+                DetachTrackedMeals();
+                db.PlannedMeals.AddRange(changed.Meals.Select(m => ToRow(householdId, monday, m)));
                 await db.SaveChangesAsync(cancellationToken);
-                Forget();
+                DetachTrackedMeals();
                 return changed;
             },
             cancellationToken
         );
 
-    public Task<DateOnly?> NextPlannedAsync(
+    public Task<DateOnly?> FindNextPlannedDateAsync(
         Guid householdId,
         Guid recipeId,
         DateOnly from,
@@ -126,7 +126,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
     }
 
     /// <summary>Detaches tracked meals that a bulk delete left stale.</summary>
-    private void Forget()
+    private void DetachTrackedMeals()
     {
         foreach (
             var held in db.ChangeTracker.Entries().Where(e => e.Entity is PlannedMeal).ToList()
@@ -134,7 +134,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
             held.State = EntityState.Detached;
     }
 
-    private static PlannedMeal RowOf(
+    private static PlannedMeal ToRow(
         Guid householdId,
         DateOnly monday,
         Domain.Planning.PlannedMeal meal

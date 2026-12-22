@@ -30,21 +30,21 @@ const UNIT = '(hours?|hrs?|h|minutes?|mins?|seconds?|secs?)(?![\\w])'
 const SEP = `(?:\\s*-\\s*|\\s+|(?<=[\\d½¼¾⅓⅔⅛]))`
 const LEFT = '(?<![\\w./])'
 
-const singleRe = () => new RegExp(`${LEFT}(${NUM})${SEP}${UNIT}`, 'gi')
-const rangeRe = () => new RegExp(`${LEFT}(${NUM_NO_ARTICLE})(?:\\s+(?:to|or)\\s+|\\s*[-–—]\\s*)(${NUM_NO_ARTICLE})${SEP}${UNIT}`, 'gi')
-const halfRe = () => new RegExp(`${LEFT}(?:an?\\s+)?half(?:\\s+an?|\\s+of\\s+an?)?[\\s-]+(hour|minute)s?(?![\\w])`, 'gi')
-const quarterRe = () => new RegExp(`${LEFT}(?:(three)\\s+quarters|(?:an?\\s+)?quarter)\\s+of\\s+an?\\s+hour(?![\\w])`, 'gi')
-const wholeAndHalfRe = () => new RegExp(`${LEFT}(\\d+|${WORD_NUM}|an?)\\s+(hour|minute)s?\\s+and\\s+a\\s+half(?![\\w])`, 'gi')
-const andAHalfWholeRe = () => new RegExp(`${LEFT}(\\d+|${WORD_NUM})\\s+and\\s+a\\s+half\\s+(hour|minute)s?(?![\\w])`, 'gi')
-const continuationRe = () => new RegExp(`\\s*,?\\s*(?:and\\s+)?(\\d+|${WORD_NUM})${SEP}${UNIT}`, 'iy')
+const createSingleRegex = () => new RegExp(`${LEFT}(${NUM})${SEP}${UNIT}`, 'gi')
+const createRangeRegex = () => new RegExp(`${LEFT}(${NUM_NO_ARTICLE})(?:\\s+(?:to|or)\\s+|\\s*[-–—]\\s*)(${NUM_NO_ARTICLE})${SEP}${UNIT}`, 'gi')
+const createHalfRegex = () => new RegExp(`${LEFT}(?:an?\\s+)?half(?:\\s+an?|\\s+of\\s+an?)?[\\s-]+(hour|minute)s?(?![\\w])`, 'gi')
+const createQuarterRegex = () => new RegExp(`${LEFT}(?:(three)\\s+quarters|(?:an?\\s+)?quarter)\\s+of\\s+an?\\s+hour(?![\\w])`, 'gi')
+const createWholeAndHalfRegex = () => new RegExp(`${LEFT}(\\d+|${WORD_NUM}|an?)\\s+(hour|minute)s?\\s+and\\s+a\\s+half(?![\\w])`, 'gi')
+const createAndAHalfWholeRegex = () => new RegExp(`${LEFT}(\\d+|${WORD_NUM})\\s+and\\s+a\\s+half\\s+(hour|minute)s?(?![\\w])`, 'gi')
+const createContinuationRegex = () => new RegExp(`\\s*,?\\s*(?:and\\s+)?(\\d+|${WORD_NUM})${SEP}${UNIT}`, 'iy')
 
-const unitOf = (word: string): Unit => {
+const parseUnit = (word: string): Unit => {
   const first = word.toLowerCase()[0]
   return first === 'h' ? 'hour' : first === 'm' ? 'minute' : 'second'
 }
 const isFullWord = (word: string) => /^(hour|minute|second)s?$/i.test(word)
 
-function valueOf(token: string): number {
+function parseTokenValue(token: string): number {
   const t = token.toLowerCase().trim()
   if (t === 'a' || t === 'an') return 1
   const word = WORDS.indexOf(t)
@@ -58,8 +58,8 @@ function valueOf(token: string): number {
   return Number(t)
 }
 
-const seconds = (token: string, unit: string) => Math.round(valueOf(token) * UNIT_SECONDS[unitOf(unit)])
-const within = (value: number) => Number.isFinite(value) && value > 0 && value <= MAX_SECONDS
+const toSeconds = (token: string, unit: string) => Math.round(parseTokenValue(token) * UNIT_SECONDS[parseUnit(unit)])
+const isWithinLimit = (value: number) => Number.isFinite(value) && value > 0 && value <= MAX_SECONDS
 
 /** Words that may follow "a minute" or "an hour" when it is a time and not "a minute amount" or "a second time". */
 const AFTER_ARTICLE =
@@ -73,7 +73,7 @@ interface Candidate extends StepTime {
 export function findStepTimes(text: string): StepTime[] {
   const found: Candidate[] = []
   const add = (index: number, end: number, lower: number, upper: number | null, priority: number) => {
-    if (within(lower) && (upper === null || within(upper)))
+    if (isWithinLimit(lower) && (upper === null || isWithinLimit(upper)))
       found.push({
         start: index,
         length: end - index,
@@ -83,32 +83,32 @@ export function findStepTimes(text: string): StepTime[] {
       })
   }
 
-  for (const m of text.matchAll(halfRe())) add(m.index, m.index + m[0].length, unitOf(m[1]!) === 'hour' ? 1800 : 30, null, 0)
-  for (const m of text.matchAll(quarterRe())) add(m.index, m.index + m[0].length, m[1] ? 2700 : 900, null, 0)
-  for (const m of text.matchAll(wholeAndHalfRe()))
-    add(m.index, m.index + m[0].length, Math.round(valueOf(m[1]!) * 1.5 * UNIT_SECONDS[unitOf(m[2]!)]), null, 0)
-  for (const m of text.matchAll(andAHalfWholeRe()))
-    add(m.index, m.index + m[0].length, Math.round((valueOf(m[1]!) + 0.5) * UNIT_SECONDS[unitOf(m[2]!)]), null, 0)
+  for (const m of text.matchAll(createHalfRegex())) add(m.index, m.index + m[0].length, parseUnit(m[1]!) === 'hour' ? 1800 : 30, null, 0)
+  for (const m of text.matchAll(createQuarterRegex())) add(m.index, m.index + m[0].length, m[1] ? 2700 : 900, null, 0)
+  for (const m of text.matchAll(createWholeAndHalfRegex()))
+    add(m.index, m.index + m[0].length, Math.round(parseTokenValue(m[1]!) * 1.5 * UNIT_SECONDS[parseUnit(m[2]!)]), null, 0)
+  for (const m of text.matchAll(createAndAHalfWholeRegex()))
+    add(m.index, m.index + m[0].length, Math.round((parseTokenValue(m[1]!) + 0.5) * UNIT_SECONDS[parseUnit(m[2]!)]), null, 0)
 
-  for (const m of text.matchAll(rangeRe())) {
-    const low = seconds(m[1]!, m[3]!)
-    const high = seconds(m[2]!, m[3]!)
+  for (const m of text.matchAll(createRangeRegex())) {
+    const low = toSeconds(m[1]!, m[3]!)
+    const high = toSeconds(m[2]!, m[3]!)
     if (low <= high) add(m.index, m.index + m[0].length, low, high, 1)
   }
 
-  for (const m of text.matchAll(singleRe())) {
+  for (const m of text.matchAll(createSingleRegex())) {
     const article = /^an?$/i.test(m[1]!)
     if (article && !isFullWord(m[2]!)) continue
-    let total = seconds(m[1]!, m[2]!)
+    let total = toSeconds(m[1]!, m[2]!)
     let end = m.index + m[0].length
-    let rank = UNIT_SECONDS[unitOf(m[2]!)]
+    let rank = UNIT_SECONDS[parseUnit(m[2]!)]
     for (;;) {
-      const next = continuationRe()
+      const next = createContinuationRegex()
       next.lastIndex = end
       const part = next.exec(text)
-      if (!part || UNIT_SECONDS[unitOf(part[2]!)] >= rank) break
-      total += seconds(part[1]!, part[2]!)
-      rank = UNIT_SECONDS[unitOf(part[2]!)]
+      if (!part || UNIT_SECONDS[parseUnit(part[2]!)] >= rank) break
+      total += toSeconds(part[1]!, part[2]!)
+      rank = UNIT_SECONDS[parseUnit(part[2]!)]
       end += part[0].length
     }
     if (article && !AFTER_ARTICLE.test(text.slice(end))) continue

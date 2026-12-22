@@ -22,25 +22,25 @@ public class CalendarFeedsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var feeds = scope.ServiceProvider.GetRequiredService<ICalendarFeedRepository>();
-        var hash = CalendarFeedRules.HashOf(CalendarFeedRules.NewSecret())!;
+        var hash = CalendarFeedRules.HashSecret(CalendarFeedRules.GenerateSecret())!;
         await feeds.TurnOnAsync(seeded.HouseholdA, hash, DateTimeOffset.UtcNow);
 
-        var theirs = await feeds.GetAsync(seeded.HouseholdB);
-        var replaced = await feeds.ReplaceAsync(
+        var theirs = await feeds.FindAsync(seeded.HouseholdB);
+        var replaced = await feeds.ReplaceSecretAsync(
             seeded.HouseholdB,
-            CalendarFeedRules.HashOf(CalendarFeedRules.NewSecret())!
+            CalendarFeedRules.HashSecret(CalendarFeedRules.GenerateSecret())!
         );
         var off = await feeds.TurnOffAsync(seeded.HouseholdB);
 
         await Assert.That(theirs).IsNull();
         await Assert.That(replaced).IsNull();
         await Assert.That(off).IsFalse();
-        await Assert.That(await feeds.GetAsync(seeded.HouseholdA)).IsNotNull();
+        await Assert.That(await feeds.FindAsync(seeded.HouseholdA)).IsNotNull();
         await Assert.That(await feeds.FindHouseholdAsync(hash)).IsEqualTo(seeded.HouseholdA);
         await Assert
             .That(
                 await feeds.FindHouseholdAsync(
-                    CalendarFeedRules.HashOf(CalendarFeedRules.NewSecret())!
+                    CalendarFeedRules.HashSecret(CalendarFeedRules.GenerateSecret())!
                 )
             )
             .IsNull();
@@ -53,14 +53,14 @@ public class CalendarFeedsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var feeds = scope.ServiceProvider.GetRequiredService<ICalendarFeedRepository>();
-        var first = CalendarFeedRules.HashOf(CalendarFeedRules.NewSecret())!;
-        var second = CalendarFeedRules.HashOf(CalendarFeedRules.NewSecret())!;
-        var third = CalendarFeedRules.HashOf(CalendarFeedRules.NewSecret())!;
+        var first = CalendarFeedRules.HashSecret(CalendarFeedRules.GenerateSecret())!;
+        var second = CalendarFeedRules.HashSecret(CalendarFeedRules.GenerateSecret())!;
+        var third = CalendarFeedRules.HashSecret(CalendarFeedRules.GenerateSecret())!;
         var turnedOn = new DateTimeOffset(2026, 12, 10, 6, 41, 21, TimeSpan.Zero);
 
         var on = await feeds.TurnOnAsync(seeded.HouseholdA, first, turnedOn);
         var again = await feeds.TurnOnAsync(seeded.HouseholdA, second, DateTimeOffset.UtcNow);
-        var replaced = await feeds.ReplaceAsync(seeded.HouseholdA, third);
+        var replaced = await feeds.ReplaceSecretAsync(seeded.HouseholdA, third);
         var off = await feeds.TurnOffAsync(seeded.HouseholdA);
 
         await Assert.That(on).IsTrue();
@@ -70,7 +70,7 @@ public class CalendarFeedsKeptApart
         await Assert.That(await feeds.FindHouseholdAsync(second)).IsNull();
         await Assert.That(off).IsTrue();
         await Assert.That(await feeds.FindHouseholdAsync(third)).IsNull();
-        await Assert.That(await feeds.GetAsync(seeded.HouseholdA)).IsNull();
+        await Assert.That(await feeds.FindAsync(seeded.HouseholdA)).IsNull();
     }
 
     [Test]
@@ -81,7 +81,7 @@ public class CalendarFeedsKeptApart
         await using var scope = services.CreateAsyncScope();
         var feeds = scope.ServiceProvider.GetRequiredService<ICalendarFeedRepository>();
         var issued = CalendarFeedRules.Issue(seeded.HouseholdA, DateTimeOffset.UtcNow);
-        var hash = CalendarFeedRules.HashOf(issued.Secret)!;
+        var hash = CalendarFeedRules.HashSecret(issued.Secret)!;
         await feeds.TurnOnAsync(seeded.HouseholdA, hash, issued.Feed.TurnedOnAt);
 
         await using var admin = await Databases.Open(System, Databases.AdminResource);
@@ -130,7 +130,7 @@ public class CalendarFeedsKeptApart
             WeekPlanRules.Add(plan, Out(Monday, seeded.EaterB))
         );
         await plans.UpdateAsync(seeded.HouseholdA, Monday.AddDays(7), _ =>
-            WeekPlanRules.Empty(Monday.AddDays(7))
+            WeekPlanRules.CreateEmptyPlan(Monday.AddDays(7))
         );
 
         var mine = await plans.ListAsync(

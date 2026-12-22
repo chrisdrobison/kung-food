@@ -96,7 +96,7 @@ public sealed record ImportDraft
             SourceUrl = recipe.SourceUrl,
             Method = recipe.Method,
             Unsplit = recipe.Unsplit,
-            Completeness = CompletenessScore.Of(recipe),
+            Completeness = CompletenessScore.Assess(recipe),
         };
     }
 }

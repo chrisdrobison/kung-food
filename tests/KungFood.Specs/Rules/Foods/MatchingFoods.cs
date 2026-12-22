@@ -5,7 +5,7 @@ namespace KungFood.Specs.Rules.Foods;
 
 public class MatchingFoods
 {
-    private static readonly FoodCatalogue Catalogue = FoodSeed.Catalogue();
+    private static readonly FoodCatalogue Catalogue = FoodSeed.BuildCatalogue();
 
     private static string? Matched(string? foodText) => Catalogue.Match(foodText)?.Id;
 

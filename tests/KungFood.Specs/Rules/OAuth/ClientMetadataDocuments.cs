@@ -7,7 +7,7 @@ public class ClientMetadataDocuments
 {
     private const string Id = "https://claude.ai/oauth/client.json";
 
-    private static ClientMetadataReading Read(string json) =>
+    private static ClientMetadataVerdict Read(string json) =>
         ClientMetadataRules.Read(Id, Encoding.UTF8.GetBytes(json));
 
     private static string Document(

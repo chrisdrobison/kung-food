@@ -149,7 +149,7 @@ public class CheckingStorage
         await App.Send<StorageCheckReport>(new ReconcileStoredBlobs());
 
         var last = await App.Through<IStorageCheckRepository, DateTimeOffset?>(checks =>
-            checks.LastRanAsync(StorageCheckKind.Reconcile)
+            checks.FindLastRunTimeAsync(StorageCheckKind.Reconcile)
         );
         await Assert.That(last!.Value).IsGreaterThanOrEqualTo(ran);
     }

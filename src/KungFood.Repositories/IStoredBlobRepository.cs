@@ -17,7 +17,7 @@ public interface IStoredBlobRepository
     );
 
     /// <summary>The sum of the household's rows' bytes.</summary>
-    Task<long> TotalBytesAsync(Guid householdId, CancellationToken cancellationToken = default);
+    Task<long> SumBytesAsync(Guid householdId, CancellationToken cancellationToken = default);
 
     Task<StoredBlob?> FindAsync(
         Guid householdId,

@@ -83,7 +83,7 @@ public class HouseholdFoodWeightRules
     [Test]
     public async Task A_line_of_a_food_with_a_household_weight_is_weighed_from_it_and_says_so()
     {
-        var flour = FoodSeed.Catalogue().Match("all-purpose flour", null)!;
+        var flour = FoodSeed.BuildCatalogue().Match("all-purpose flour", null)!;
         var line = new IngredientLine(
             Guid.NewGuid(),
             "2 cups all-purpose flour",
@@ -107,7 +107,7 @@ public class HouseholdFoodWeightRules
     [Test]
     public async Task Another_foods_weight_changes_nothing_and_USDAs_portions_say_USDA()
     {
-        var flour = FoodSeed.Catalogue().Match("all-purpose flour", null)!;
+        var flour = FoodSeed.BuildCatalogue().Match("all-purpose flour", null)!;
         var line = new IngredientLine(
             Guid.NewGuid(),
             "2 cups all-purpose flour",

@@ -27,7 +27,7 @@ public class ReadingAWeekPlan
         IReadOnlyDictionary<Guid, CookLogEntry>? answers = null,
         params Eater[] roster
     ) =>
-        WeekPlanRules.View(
+        WeekPlanRules.BuildView(
             plan,
             roster.Length == 0 ? [Sam, Robin] : roster,
             listings ?? new Dictionary<Guid, RecipeListing>(),
@@ -280,7 +280,7 @@ public class ReadingAWeekPlan
     [Test]
     public async Task The_week_says_when_it_was_added_to_the_shopping_list()
     {
-        var plan = WeekPlanRules.AddedToShopping(Planned(EatingOut(Day(1))), Noon);
+        var plan = WeekPlanRules.MarkAddedToShopping(Planned(EatingOut(Day(1))), Noon);
 
         await Assert.That(Read(plan).AddedToShoppingAt).IsEqualTo(Noon);
     }

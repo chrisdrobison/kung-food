@@ -473,12 +473,12 @@ public class RecipesKeptApart
         await recipes.AddAsync(seeded.HouseholdA, left, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
 
-        var mine = await recipes.ListFingerprintsOfAsync(
+        var mine = await recipes.ListFingerprintsByRecipeIdsAsync(
             seeded.HouseholdA,
             [asked.Id, theirs.Id, Guid.NewGuid()]
         );
-        var other = await recipes.ListFingerprintsOfAsync(seeded.HouseholdB, [asked.Id]);
-        var none = await recipes.ListFingerprintsOfAsync(seeded.HouseholdA, []);
+        var other = await recipes.ListFingerprintsByRecipeIdsAsync(seeded.HouseholdB, [asked.Id]);
+        var none = await recipes.ListFingerprintsByRecipeIdsAsync(seeded.HouseholdA, []);
 
         await Assert.That(mine.Select(f => f.Title)).IsEquivalentTo(["Asked"]);
         await Assert.That(mine[0].Foods).IsEquivalentTo(["olive oil", "lemon"]);
@@ -500,11 +500,11 @@ public class RecipesKeptApart
         await recipes.AddAsync(seeded.HouseholdA, other, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
 
-        var lines = await recipes.ListIngredientLinesOfAsync(
+        var lines = await recipes.ListIngredientLinesByRecipeIdsAsync(
             seeded.HouseholdA,
             [asked.Id, theirs.Id]
         );
-        var none = await recipes.ListIngredientLinesOfAsync(seeded.HouseholdA, []);
+        var none = await recipes.ListIngredientLinesByRecipeIdsAsync(seeded.HouseholdA, []);
 
         await Assert.That(lines.Select(l => l.RecipeId).Distinct()).IsEquivalentTo([asked.Id]);
         await Assert

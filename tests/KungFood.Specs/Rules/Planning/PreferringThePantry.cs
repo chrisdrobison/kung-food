@@ -239,7 +239,7 @@ public class PreferringThePantry
         );
         var seafoodNight = new WeekPreference(
             PreferenceKind.Nights,
-            MealKind.OfGroup(FoodCategory.Seafood),
+            MealKind.FromGroup(FoodCategory.Seafood),
             1
         );
 

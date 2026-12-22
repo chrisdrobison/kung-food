@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EaterFoodDetail, EaterSummary, KnownFoodDetail } from '@/api'
+import type { EaterFoodDetail, EaterDetail, KnownFoodDetail } from '@/api'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
@@ -13,9 +13,9 @@ const robin = '7d6b0b1e-0000-4000-8000-000000000002'
 
 const food = (id: string, name: string): KnownFoodDetail => ({ id, name, category: 'Vegetable', aisle: 'Produce', scaleMode: 'linear' })
 const kept = (id: string, name: string, kind: 'Allergy' | 'Avoids'): EaterFoodDetail => ({ food: id, name, kind })
-const eater = (id: string, name: string, foods: EaterFoodDetail[] = []): EaterSummary => ({ id, name, hasLogin: id === sam, dietaryFlags: [], foods })
+const eater = (id: string, name: string, foods: EaterFoodDetail[] = []): EaterDetail => ({ id, name, hasLogin: id === sam, dietaryFlags: [], foods })
 
-let eaters: EaterSummary[]
+let eaters: EaterDetail[]
 let sent: { eaterId: string; body: { foods: { food: string; kind: string }[] } }[]
 let browser: ReturnType<typeof stubPasskeyBrowser>
 

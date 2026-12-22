@@ -46,10 +46,10 @@ public class SuggestingSubstitutesFromThePantry
                     who,
                     title,
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
                             [
-                                .. lines.Select(l => new IngredientLineDraft(
+                                .. lines.Select(l => new IngredientLineInput(
                                     l,
                                     null,
                                     null,
@@ -60,7 +60,7 @@ public class SuggestingSubstitutesFromThePantry
                             ]
                         ),
                     ],
-                    [new StepGroupDraft(null, [new StepDraft(step)])]
+                    [new StepGroupInput(null, [new StepInput(step)])]
                 )
             )
         ).Value;

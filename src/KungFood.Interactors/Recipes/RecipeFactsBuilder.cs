@@ -8,12 +8,12 @@ namespace KungFood.Interactors.Recipes;
 /// <summary>Checks the yield, times, notes and tags of a create or an update and puts them on the recipe.</summary>
 internal static class RecipeFactsBuilder
 {
-    public static Result<Recipe> Apply(Recipe recipe, RecipeFactsDraft? facts)
+    public static Result<Recipe> Apply(Recipe recipe, RecipeFactsInput? facts)
     {
         if (facts is null)
             return Result.Ok(recipe);
 
-        var yield = YieldOf(facts.Yield);
+        var yield = BuildYield(facts.Yield);
         if (yield.IsFailed)
             return yield.ToResult<Recipe>();
         foreach (
@@ -47,7 +47,7 @@ internal static class RecipeFactsBuilder
                 );
 
         var tags = RecipeTags.CleanAll(facts.Tags);
-        if (RecipeTags.FirstFault(tags) is { } fault)
+        if (RecipeTags.FindFirstFault(tags) is { } fault)
             return Result.Fail<Recipe>(
                 new RecipeTagInvalid(fault.Index is { } at ? $"tags[{at}]" : "tags", fault.Problem)
             );
@@ -65,7 +65,7 @@ internal static class RecipeFactsBuilder
         );
     }
 
-    private static Result<RecipeYield?> YieldOf(YieldDraft? draft)
+    private static Result<RecipeYield?> BuildYield(YieldInput? draft)
     {
         if (draft is null)
             return Result.Ok<RecipeYield?>(null);
@@ -74,10 +74,10 @@ internal static class RecipeFactsBuilder
         if (unit?.Length > RecipeRules.YieldUnitMaxLength)
             return Fail("yield.unit", $"is over {RecipeRules.YieldUnitMaxLength} characters");
 
-        var amount = AmountOf(draft.Numerator, draft.Denominator, "yield.amount");
+        var amount = BuildAmount(draft.Numerator, draft.Denominator, "yield.amount");
         if (amount.IsFailed)
             return amount.ToResult<RecipeYield?>();
-        var to = AmountOf(draft.NumeratorTo, draft.DenominatorTo, "yield.amountTo");
+        var to = BuildAmount(draft.NumeratorTo, draft.DenominatorTo, "yield.amountTo");
         if (to.IsFailed)
             return to.ToResult<RecipeYield?>();
 
@@ -93,7 +93,7 @@ internal static class RecipeFactsBuilder
             Result.Fail<RecipeYield?>(new RecipeInvalid(field, reason));
     }
 
-    private static Result<Rational?> AmountOf(long? numerator, long? denominator, string field)
+    private static Result<Rational?> BuildAmount(long? numerator, long? denominator, string field)
     {
         if (numerator is null && denominator is null)
             return Result.Ok<Rational?>(null);

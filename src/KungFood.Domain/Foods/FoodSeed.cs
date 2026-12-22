@@ -25,7 +25,7 @@ public static class FoodSeed
     public static IReadOnlyList<Food> Foods => Loaded.Value;
 
     /// <summary>The catalogue built from <see cref="Foods"/>.</summary>
-    public static FoodCatalogue Catalogue() => new(Foods);
+    public static FoodCatalogue BuildCatalogue() => new(Foods);
 
     /// <summary>
     /// A fingerprint of the foods, their weights, their nutrients and the matcher's rules: what changes whenever a recipe's match or a food's weights may change.
@@ -53,7 +53,7 @@ public static class FoodSeed
             if (food.ScaleMode != ScaleMode.Linear)
                 text.Append("\nscale:").Append(food.ScaleMode);
             if (food.Nutrients is { } nutrients)
-                foreach (var (nutrient, per100) in nutrients.Known())
+                foreach (var (nutrient, per100) in nutrients.ListKnownValues())
                     text.Append("\nnutrient:")
                         .Append(nutrient)
                         .Append('/')
@@ -76,7 +76,7 @@ public static class FoodSeed
     }
 
     /// <summary>The nutrients per 100 g of each food in the text of a nutrients file; refuses a food that is not in <paramref name="foodIds"/>, an unknown nutrient and a number that is not a plain non-negative decimal.</summary>
-    public static IReadOnlyDictionary<string, FoodNutrients> NutrientsFrom(
+    public static IReadOnlyDictionary<string, FoodNutrients> ReadNutrients(
         string json,
         IReadOnlySet<string> foodIds
     )
@@ -124,7 +124,7 @@ public static class FoodSeed
             ?? throw new InvalidOperationException("The food weights are empty.")
         ).Foods.ToDictionary(w => w.Id);
 
-        var nutrients = NutrientsFrom(
+        var nutrients = ReadNutrients(
             ReadText(NutrientsResource),
             file.Foods.Select(f => f.Id).ToHashSet()
         );
@@ -154,7 +154,7 @@ public static class FoodSeed
                     }
                     : food;
                 food =
-                    nutrients.TryGetValue(f.Id, out var n) && n.Known().Any()
+                    nutrients.TryGetValue(f.Id, out var n) && n.ListKnownValues().Any()
                         ? food with
                         {
                             Nutrients = n,
@@ -170,13 +170,13 @@ public static class FoodSeed
                     ? food
                     : food with
                     {
-                        Unsized = CheckedUnsized(food, f.Unsized),
+                        Unsized = CheckUnsizedMeasure(food, f.Unsized),
                     };
             }),
         ];
     }
 
-    private static string CheckedUnsized(Food food, string measure)
+    private static string CheckUnsizedMeasure(Food food, string measure)
     {
         if (!PortionMeasures.IsCount(measure))
             throw new InvalidOperationException(

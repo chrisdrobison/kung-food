@@ -22,7 +22,7 @@ namespace KungFood.Web.Controllers;
 public sealed class GoogleController(
     IMessageBus bus,
     SignInManager<SessionAccount> signIn,
-    ExternalProviders providers
+    SignInAvailability providers
 ) : ControllerBase
 {
     /// <summary>Sends the browser to Google to sign in. A first sign-in creates an account.</summary>
@@ -38,7 +38,7 @@ public sealed class GoogleController(
         string? returnUrl,
         bool reauthenticate,
         CancellationToken cancellationToken
-    ) => Begin(returnUrl, reauthenticate, null, cancellationToken);
+    ) => ChallengeGoogleAsync(returnUrl, reauthenticate, null, cancellationToken);
 
     /// <summary>Sends the browser to Google to sign in, carrying the token of a household invitation or a sign-up invite to the callback. A first sign-in creates an account that joins that household, or one with a household of its own. The token is in the form, never in the address.</summary>
     /// <param name="returnUrl">A path on this site to land on afterwards. Anything else is ignored and the site root is used.</param>
@@ -54,9 +54,9 @@ public sealed class GoogleController(
         [FromForm] string? returnUrl,
         [FromForm] string? invitation,
         CancellationToken cancellationToken
-    ) => Begin(returnUrl, false, invitation, cancellationToken);
+    ) => ChallengeGoogleAsync(returnUrl, false, invitation, cancellationToken);
 
-    private async Task<ActionResult> Begin(
+    private async Task<ActionResult> ChallengeGoogleAsync(
         string? returnUrl,
         bool reauthenticate,
         string? invitation,
@@ -64,11 +64,11 @@ public sealed class GoogleController(
     )
     {
         if (!providers.Google)
-            return NotConfigured(linking: false);
+            return RefuseUnconfigured(linking: false);
 
         var properties = signIn.ConfigureExternalAuthenticationProperties(
             GoogleSignIn.Scheme,
-            Url.RouteUrl("FinishGoogleSignIn", new { returnUrl = Local(returnUrl) })
+            Url.RouteUrl("FinishGoogleSignIn", new { returnUrl = ResolveReturnPath(returnUrl) })
         );
         if (!string.IsNullOrEmpty(invitation))
             properties.Items[GoogleSignIn.InvitationItem] = invitation;
@@ -103,7 +103,7 @@ public sealed class GoogleController(
     )
     {
         if (!providers.Google)
-            return NotConfigured(linking: false);
+            return RefuseUnconfigured(linking: false);
 
         var info = await signIn.GetExternalLoginInfoAsync();
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
@@ -132,14 +132,14 @@ public sealed class GoogleController(
             cancellationToken
         );
         if (signedIn.IsFailed)
-            return Refused(signedIn, linking: false);
+            return ToRefusal(signedIn, linking: false);
 
         var session = signedIn.Value.ToSession();
         if (!await signIn.CanSignInAsync(session))
             return Refuse(Problems.AccountDisabled, Problems.AccountDisabled.Title, linking: false);
 
         await signIn.SignInAsync(session, isPersistent: true);
-        return LocalRedirect(Local(returnUrl));
+        return LocalRedirect(ResolveReturnPath(returnUrl));
     }
 
     /// <summary>Sends the browser to Google to link a Google identity to the signed-in account.</summary>
@@ -155,12 +155,12 @@ public sealed class GoogleController(
     public ActionResult BeginLink(string? returnUrl)
     {
         if (!providers.Google)
-            return NotConfigured(linking: true);
+            return RefuseUnconfigured(linking: true);
 
         var properties = signIn.ConfigureExternalAuthenticationProperties(
             GoogleSignIn.Scheme,
-            Url.RouteUrl("FinishGoogleLink", new { returnUrl = Local(returnUrl) }),
-            User.AccountId().ToString()
+            Url.RouteUrl("FinishGoogleLink", new { returnUrl = ResolveReturnPath(returnUrl) }),
+            User.GetAccountId().ToString()
         );
         return Challenge(properties, GoogleSignIn.Scheme);
     }
@@ -185,9 +185,9 @@ public sealed class GoogleController(
     )
     {
         if (!providers.Google)
-            return NotConfigured(linking: true);
+            return RefuseUnconfigured(linking: true);
 
-        var accountId = User.AccountId();
+        var accountId = User.GetAccountId();
         var info = await signIn.GetExternalLoginInfoAsync(accountId.ToString());
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
         if (info is null)
@@ -201,13 +201,15 @@ public sealed class GoogleController(
             new LinkExternalLogin(accountId, GoogleSignIn.Provider, info.ProviderKey),
             cancellationToken
         );
-        return linked.IsSuccess ? LocalRedirect(Local(returnUrl)) : Refused(linked, linking: true);
+        return linked.IsSuccess
+            ? LocalRedirect(ResolveReturnPath(returnUrl))
+            : ToRefusal(linked, linking: true);
     }
 
-    private string Local(string? returnUrl) =>
+    private string ResolveReturnPath(string? returnUrl) =>
         returnUrl is { Length: > 0 } && Url.IsLocalUrl(returnUrl) ? returnUrl : "/";
 
-    private ActionResult NotConfigured(bool linking) =>
+    private ActionResult RefuseUnconfigured(bool linking) =>
         Refuse(
             Problems.ExternalSignInNotConfigured,
             "Google sign-in is not set up on this server.",
@@ -217,10 +219,10 @@ public sealed class GoogleController(
     /// <summary>Redirects a browser navigation into the app; answers anything else with the problem.</summary>
     private ActionResult Refuse(Problem problem, string detail, bool linking) =>
         GoogleReturn.IsNavigation(Request)
-            ? LocalRedirect(GoogleReturn.PathFor(problem, linking))
-            : StatusCode(problem.Status, problem.Refusing(detail));
+            ? LocalRedirect(GoogleReturn.BuildProblemPath(problem, linking))
+            : StatusCode(problem.Status, problem.CreateProblemDetails(detail));
 
-    private ActionResult Refused(ResultBase result, bool linking) =>
+    private ActionResult ToRefusal(ResultBase result, bool linking) =>
         result.Errors[0] switch
         {
             SignUpsClosed => Refuse(
@@ -238,12 +240,12 @@ public sealed class GoogleController(
                 "This invitation is for another email address.",
                 linking
             ),
-            ExternalEmailUnverified => Refuse(
+            ExternalLoginEmailUnverified => Refuse(
                 Problems.ExternalEmailUnverified,
                 "Google has not verified that email address, so no account is made from it.",
                 linking
             ),
-            ExternalEmailInUse => Refuse(
+            ExternalLoginEmailTaken => Refuse(
                 Problems.ExternalEmailInUse,
                 "An account already uses the email of that Google account. Sign in the way you did before and link Google from your account.",
                 linking

@@ -29,7 +29,7 @@ public sealed class PublicCookbookPagesController(
     [AcceptVerbs("GET", "HEAD", Route = "/c/{token}", Name = "ReadPublicCookbook")]
     [ProducesResponseType<string>(StatusCodes.Status200OK, "text/html")]
     [ProducesResponseType<string>(StatusCodes.Status404NotFound, "text/html")]
-    public async Task<ActionResult<string>> Cookbook(
+    public async Task<ActionResult<string>> ShowCookbook(
         string token,
         CancellationToken cancellationToken
     )
@@ -39,10 +39,10 @@ public sealed class PublicCookbookPagesController(
             cancellationToken
         );
         if (read.HasError<NoSuchPublicPage>())
-            return await GoneAsync();
+            return await RenderNotFoundAsync();
 
-        var (head, model) = PublicPageViews.Cookbook(read.Value, token, settings.Origin);
-        return await PageAsync<CookbookPage>(
+        var (head, model) = PublicPageViews.BuildCookbookPage(read.Value, token, settings.Origin);
+        return await RenderPageAsync<CookbookPage>(
             new() { [nameof(CookbookPage.Head)] = head, [nameof(CookbookPage.Model)] = model }
         );
     }
@@ -53,7 +53,7 @@ public sealed class PublicCookbookPagesController(
     [AcceptVerbs("GET", "HEAD", Route = "/c/{token}/{recipeId:guid}", Name = "ReadPublicRecipe")]
     [ProducesResponseType<string>(StatusCodes.Status200OK, "text/html")]
     [ProducesResponseType<string>(StatusCodes.Status404NotFound, "text/html")]
-    public async Task<ActionResult<string>> Recipe(
+    public async Task<ActionResult<string>> ShowRecipe(
         string token,
         Guid recipeId,
         CancellationToken cancellationToken
@@ -64,10 +64,10 @@ public sealed class PublicCookbookPagesController(
             cancellationToken
         );
         if (read.HasError<NoSuchPublicPage>())
-            return await GoneAsync();
+            return await RenderNotFoundAsync();
 
-        var (head, model) = PublicPageViews.Recipe(read.Value, token, settings.Origin);
-        return await PageAsync<RecipePage>(
+        var (head, model) = PublicPageViews.BuildRecipePage(read.Value, token, settings.Origin);
+        return await RenderPageAsync<RecipePage>(
             new() { [nameof(RecipePage.Head)] = head, [nameof(RecipePage.Model)] = model }
         );
     }
@@ -83,7 +83,7 @@ public sealed class PublicCookbookPagesController(
     )]
     [ProducesResponseType(typeof(byte[]), StatusCodes.Status200OK, "image/avif", "image/webp")]
     [ProducesResponseType<string>(StatusCodes.Status404NotFound, "text/html")]
-    public async Task<ActionResult> Photo(
+    public async Task<ActionResult> GetPhotoImage(
         string token,
         Guid recipeId,
         string variant,
@@ -96,7 +96,7 @@ public sealed class PublicCookbookPagesController(
             cancellationToken
         );
         if (read.HasError<NoSuchPublicPage>())
-            return await GoneAsync();
+            return await RenderNotFoundAsync();
 
         PublicPageHeaders.Apply(Response, page: false);
         Response.Headers.CacheControl = "private, max-age=31536000, immutable";
@@ -107,16 +107,19 @@ public sealed class PublicCookbookPagesController(
     /// <response code="404">The 404 page.</response>
     [AcceptVerbs("GET", "HEAD", Route = "/c/{**rest}", Name = "ReadNoPublicPage")]
     [ProducesResponseType<string>(StatusCodes.Status404NotFound, "text/html")]
-    public async Task<ActionResult<string>> Nothing(string? rest) => await GoneAsync();
+    public async Task<ActionResult<string>> ShowNotFound(string? rest) =>
+        await RenderNotFoundAsync();
 
-    private async Task<ContentResult> PageAsync<TComponent>(Dictionary<string, object?> parameters)
+    private async Task<ContentResult> RenderPageAsync<TComponent>(
+        Dictionary<string, object?> parameters
+    )
         where TComponent : Microsoft.AspNetCore.Components.IComponent
     {
         PublicPageHeaders.Apply(Response, page: true);
         return Content(await renderer.RenderAsync<TComponent>(parameters), Html);
     }
 
-    private async Task<ContentResult> GoneAsync()
+    private async Task<ContentResult> RenderNotFoundAsync()
     {
         PublicPageHeaders.Apply(Response, page: true, gone: true);
         Response.StatusCode = StatusCodes.Status404NotFound;

@@ -10,7 +10,7 @@ import { mountApp } from '@/test/mountApp'
 import PlanSuggestDialog from './PlanSuggestDialog.vue'
 
 vi.mock('@/features/live/liveHub', async () => await import('@/test/liveHubFake'))
-vi.mock('@/features/pantry/pantrySource', () => ({ loadPantry: vi.fn(), failureMessage: () => 'Could not read the pantry.', isGone: () => false }))
+vi.mock('@/features/pantry/pantrySource', () => ({ loadPantry: vi.fn(), getFailureMessage: () => 'Could not read the pantry.', isGone: () => false }))
 
 const week = { week: '2026-12-14', eaters: [{ id: 'e1', name: 'Sam' }], meals: [], addedToShoppingAt: null } as unknown as WeekPlanDetail
 const stocked = (state: 'Have' | 'Low' | 'Out'): PantryDetail =>

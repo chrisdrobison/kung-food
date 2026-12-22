@@ -2,9 +2,9 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Fraction, MenuDishDetail } from '@/api'
-import { scaleText } from '@/features/cookLog/cookLog'
+import { formatScaleText } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { photoFacts } from '@/features/recipe/photo/recipePhoto'
+import { buildPhotoFacts } from '@/features/recipe/photo/recipePhoto'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppMenu from '@/ui/AppMenu.vue'
@@ -22,10 +22,10 @@ const props = defineProps<{
 const household = useHouseholdStore()
 const scaling = ref(false)
 
-const scale = computed(() => scaleText(props.dish.scale))
+const scale = computed(() => formatScaleText(props.dish.scale))
 const facts = computed(() =>
   props.dish.photo && props.dish.photo.state !== 'Failed' && !props.dish.recipeGone
-    ? photoFacts(household.householdId ? { householdId: household.householdId, recipeId: props.dish.recipeId } : null, props.dish.photo)
+    ? buildPhotoFacts(household.householdId ? { householdId: household.householdId, recipeId: props.dish.recipeId } : null, props.dish.photo)
     : null,
 )
 </script>

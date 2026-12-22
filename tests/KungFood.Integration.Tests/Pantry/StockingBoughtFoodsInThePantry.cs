@@ -17,7 +17,7 @@ public class StockingBoughtFoodsInThePantry
     private Task<Result<PantryView>> StockFoods(
         Domain.Households.Caller who,
         params PantryPlacement[] entries
-    ) => App.Send<Result<PantryView>>(new StockFoodsInPantry(who, entries));
+    ) => App.Send<Result<PantryView>>(new MarkPantryFoodsOnHand(who, entries));
 
     [Test]
     public async Task Green_peas_out_in_the_Freezer_become_have_and_rice_is_added_to_the_Cupboard_in_one_step()

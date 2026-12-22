@@ -30,10 +30,10 @@ public class SearchingRecipes
                     who,
                     title,
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
                             [
-                                .. (lines ?? []).Select(l => new IngredientLineDraft(
+                                .. (lines ?? []).Select(l => new IngredientLineInput(
                                     l,
                                     null,
                                     null,
@@ -44,8 +44,8 @@ public class SearchingRecipes
                             ]
                         ),
                     ],
-                    [new StepGroupDraft(null, [.. (steps ?? []).Select(s => new StepDraft(s))])],
-                    Facts: new RecipeFactsDraft(PrepMinutes: prep, CookMinutes: cook, Notes: notes)
+                    [new StepGroupInput(null, [.. (steps ?? []).Select(s => new StepInput(s))])],
+                    Facts: new RecipeFactsInput(PrepMinutes: prep, CookMinutes: cook, Notes: notes)
                 )
             )
         ).Value;

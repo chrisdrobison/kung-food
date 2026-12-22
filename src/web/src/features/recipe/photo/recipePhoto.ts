@@ -1,5 +1,5 @@
 import type { RecipePhotoDetail } from '@/api'
-import { placeholderAddress } from './blurhash'
+import { buildPlaceholderAddress } from './blurhash'
 
 export const photoMaxBytes = 15 * 1024 * 1024
 
@@ -29,28 +29,28 @@ export interface PhotoOwner {
   cookbookId?: string
 }
 
-const imageAddress = ({ householdId, recipeId, cookbookId }: PhotoOwner, edge: number | string, extension: string, version: string) =>
+const buildImageAddress = ({ householdId, recipeId, cookbookId }: PhotoOwner, edge: number | string, extension: string, version: string) =>
   `/api/households/${householdId}/${cookbookId ? `shared-cookbooks/${cookbookId}/` : ''}recipes/${recipeId}/photo/${edge}.${extension}?v=${encodeURIComponent(version)}`
 
 /** `srcset` strings built from the real pixel width of each size, so a portrait photo is not mistaken for a wider one. */
-export function photoSources(owner: PhotoOwner, photo: RecipePhotoDetail): PhotoSources | null {
+export function buildPhotoSources(owner: PhotoOwner, photo: RecipePhotoDetail): PhotoSources | null {
   const variants = [...photo.variants].sort((a, b) => Number(a.width) - Number(b.width))
   const largest = variants[variants.length - 1]
   if (!largest) return null
   const set = (extension: string) =>
-    variants.map((v) => `${imageAddress(owner, v.edge, extension, photo.version)} ${Number(v.width)}w`).join(', ')
-  return { avif: set('avif'), webp: set('webp'), src: imageAddress(owner, largest.edge, 'webp', photo.version) }
+    variants.map((v) => `${buildImageAddress(owner, v.edge, extension, photo.version)} ${Number(v.width)}w`).join(', ')
+  return { avif: set('avif'), webp: set('webp'), src: buildImageAddress(owner, largest.edge, 'webp', photo.version) }
 }
 
-export function photoFacts(owner: PhotoOwner | null, photo: RecipePhotoDetail): PhotoFacts {
+export function buildPhotoFacts(owner: PhotoOwner | null, photo: RecipePhotoDetail): PhotoFacts {
   const width = Number(photo.width)
   const height = Number(photo.height)
   return {
     state: photo.state === 'Ready' ? 'ready' : photo.state === 'Failed' ? 'failed' : 'processing',
     width,
     height,
-    placeholder: placeholderAddress(photo.placeholder, width, height),
+    placeholder: buildPlaceholderAddress(photo.placeholder, width, height),
     failureReason: photo.failureReason,
-    sources: owner && photo.state === 'Ready' ? photoSources(owner, photo) : null,
+    sources: owner && photo.state === 'Ready' ? buildPhotoSources(owner, photo) : null,
   }
 }

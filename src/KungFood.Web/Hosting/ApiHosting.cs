@@ -14,7 +14,7 @@ internal static class ApiHosting
         builder.Services.AddControllers(options =>
         {
             options.Filters.Add(new ProducesAttribute("application/json"));
-            options.Filters.Add<RefusalsAsProblemDetails>();
+            options.Filters.Add<ProblemDetailsResultFilter>();
         });
 
         builder.Services.AddProblemDetails();

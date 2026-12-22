@@ -22,7 +22,7 @@ internal static class SubstitutePrompt
     };
 
     /// <summary>The lines to buy are numbered as <see cref="SubstituteLine.Number"/>. Nothing about who eats is sent.</summary>
-    internal static string Input(
+    internal static string BuildInput(
         Recipe recipe,
         IReadOnlyList<SubstituteLine> toBuy,
         IReadOnlyList<string> onHand

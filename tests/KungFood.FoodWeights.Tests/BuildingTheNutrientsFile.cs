@@ -88,7 +88,7 @@ public class BuildingTheNutrientsFile
         await Assert.That(report.FoodsWith[Nutrient.Calories]).IsEqualTo(4);
         await Assert.That(report.FoodsWith[Nutrient.Sugars]).IsEqualTo(2);
         await Assert.That(report.FoodsWith.GetValueOrDefault(Nutrient.Fiber)).IsEqualTo(4);
-        await Assert.That(report.Text()).Contains("foods with sugars: 2");
+        await Assert.That(report.FormatText()).Contains("foods with sugars: 2");
     }
 
     [Test]

@@ -6,8 +6,8 @@ import AppButton from '@/ui/AppButton.vue'
 import ScaleFromIngredientDialog from './ScaleFromIngredientDialog.vue'
 import ScaleToPanDialog from './ScaleToPanDialog.vue'
 import ServingsStepper from './ServingsStepper.vue'
-import { parseScale, scaleOptions } from './recipeView'
-import { factorWords } from './servings'
+import { parseScale, scaleOptions } from './recipeModel'
+import { formatFactor } from './servings'
 import { useScaling, type Scalable } from './useScaling'
 
 const props = defineProps<Scalable & { large?: boolean; portal?: string }>()
@@ -26,7 +26,7 @@ const choice = computed({
   },
 })
 
-const words = computed(() => (!servings.value && choice.value === undefined ? factorWords(factor.value) : null))
+const words = computed(() => (!servings.value && choice.value === undefined ? formatFactor(factor.value) : null))
 </script>
 
 <template>

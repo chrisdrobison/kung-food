@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NewRecipe, RecipeDetail, UpdatedRecipe } from '@/api'
+import type { NewRecipe, RecipeDetail, RecipeUpdate } from '@/api'
 import { clearOffline, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
@@ -235,7 +235,7 @@ describe('editing a recipe', () => {
     })
     app.type(app.input('Title'), 'Better soup')
     await save(app)
-    const body = (await bodyOf<UpdatedRecipe>(app, 'PUT'))!
+    const body = (await bodyOf<RecipeUpdate>(app, 'PUT'))!
     expect(body.version).toBe(1)
     expect(body.title).toBe('Better soup')
     expect(body.ingredientGroups!.map((g) => g.id)).toEqual(['g1', 'g2'])
@@ -400,7 +400,7 @@ describe('linking an ingredient in a step', () => {
 
     await save(app)
 
-    const body = (await bodyOf<UpdatedRecipe>(app, 'PUT'))!
+    const body = (await bodyOf<RecipeUpdate>(app, 'PUT'))!
     expect(body.stepGroups![0]!.steps![0]).toEqual({ id: 'a', text: 'Warm the oil.', links: [] })
     expect(body.stepGroups![0]!.steps![1]!.links).toHaveLength(2)
   })
@@ -529,7 +529,7 @@ describe('yield, times and notes', () => {
     await app.settle()
     await save(app)
 
-    const body = (await bodyOf<UpdatedRecipe>(app, 'PUT'))!
+    const body = (await bodyOf<RecipeUpdate>(app, 'PUT'))!
     expect(Object.keys(body)).not.toContain('yield')
     expect(Object.keys(body)).not.toContain('prepMinutes')
     expect(body.notes).toEqual(['A', 'B'])

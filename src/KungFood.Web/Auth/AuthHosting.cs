@@ -53,7 +53,7 @@ internal static class AuthHosting
         builder.Services.Configure<PasswordHasherOptions>(options =>
             options.IterationCount = 210_000
         );
-        builder.Services.AddSingleton(provider => new PasswordSecrets(
+        builder.Services.AddSingleton(provider => new PasswordHashing(
             new PasswordHasher<SessionAccount>(
                 provider.GetRequiredService<IOptions<PasswordHasherOptions>>()
             )
@@ -73,12 +73,12 @@ internal static class AuthHosting
             options.ExpireTimeSpan = TimeSpan.FromDays(14);
             options.SlidingExpiration = true;
             options.Events.OnRedirectToLogin = context =>
-                Respond(context.Response, StatusCodes.Status401Unauthorized);
+                SetStatusCodeAsync(context.Response, StatusCodes.Status401Unauthorized);
             options.Events.OnRedirectToAccessDenied = context =>
-                Respond(context.Response, StatusCodes.Status403Forbidden);
+                SetStatusCodeAsync(context.Response, StatusCodes.Status403Forbidden);
             options.Events.OnSigningIn = context =>
             {
-                SessionSignIn.Stamp(
+                SessionSignInTime.StampSignInTime(
                     context.Properties,
                     context
                         .HttpContext.RequestServices.GetRequiredService<TimeProvider>()
@@ -86,7 +86,7 @@ internal static class AuthHosting
                 );
                 return Task.CompletedTask;
             };
-            options.Events.OnSignedIn = SendRecordSignIn;
+            options.Events.OnSignedIn = RecordSignInAsync;
             options.Events.OnValidatePrincipal = EndSessionOfDisabledAccount;
         });
 
@@ -115,7 +115,7 @@ internal static class AuthHosting
 
         var google = GoogleSettings.From(builder.Configuration);
         builder.Services.AddSingleton(
-            new ExternalProviders(Google: google is not null, PasswordReset: passwordReset)
+            new SignInAvailability(Google: google is not null, PasswordReset: passwordReset)
         );
         if (google is not null)
             builder.Services.AddAuthentication().AddGoogleSignIn(google);
@@ -159,7 +159,7 @@ internal static class AuthHosting
         );
         builder.Services.AddSingleton<
             IAuthorizationMiddlewareResultHandler,
-            HouseholdAuthorizationResultHandler
+            RefusalAuthorizationResultHandler
         >();
 
         return builder;
@@ -199,7 +199,7 @@ internal static class AuthHosting
         HttpMethods.IsPost(request.Method)
         && request.Path.Equals("/api/auth/google/sign-in", StringComparison.OrdinalIgnoreCase);
 
-    private static async Task SendRecordSignIn(CookieSignedInContext context)
+    private static async Task RecordSignInAsync(CookieSignedInContext context)
     {
         if (context.Principal?.FindAccountId() is { } accountId)
             await context
@@ -226,7 +226,7 @@ internal static class AuthHosting
         await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
     }
 
-    private static Task Respond(HttpResponse response, int statusCode)
+    private static Task SetStatusCodeAsync(HttpResponse response, int statusCode)
     {
         response.StatusCode = statusCode;
         return Task.CompletedTask;

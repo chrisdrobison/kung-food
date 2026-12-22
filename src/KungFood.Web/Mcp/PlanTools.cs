@@ -53,7 +53,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             );
 
         var read = await bus.InvokeAsync<Result<WeekPlanView>>(
-            new GetWeekPlan(http.HttpContext!.Caller(), WeekPlanRules.MondayOf(day)),
+            new GetWeekPlan(http.HttpContext!.GetCaller(), WeekPlanRules.GetMonday(day)),
             cancellationToken
         );
         return read.IsFailed ? McpReply.Error(OutsideWeeks) : WeekPlanReply.From(read.Value);
@@ -73,7 +73,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
         "Reads, for one week, what the app's planner weighs: the days from today on that have no meal; each eater with their id, diets and the foods they are allergic to or avoid; "
             + "the recipes cooked most recently (up to 40), each with when it was last cooked, each eater's newest verdict and who refused it twice (it is never proposed on a night they eat); "
             + "the foods on hand in the pantry with their use-by dates (up to 100); and the household's recipe tags (up to 50). "
-            + "Call it before propose_week_plan or validate_plan: eater ids go in nights and eaterIds, tags and food ids in preferences. Read-only."
+            + "Call it before propose_week_plan or validate_week_plan: eater ids go in nights and eaterIds, tags and food ids in preferences. Read-only."
     )]
     public async Task<CallToolResult> GetPlanningContext(
         [Description(
@@ -93,7 +93,11 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             );
 
         var read = await bus.InvokeAsync<Result<PlanningContext>>(
-            new GetPlanningContext(http.HttpContext!.Caller(), WeekPlanRules.MondayOf(day), today),
+            new GetPlanningContext(
+                http.HttpContext!.GetCaller(),
+                WeekPlanRules.GetMonday(day),
+                today
+            ),
             cancellationToken
         );
         return read.IsFailed ? McpReply.Error(OutsideWeeks) : PlanningContextReply.From(read.Value);
@@ -137,7 +141,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
         [Description(
             "Picks of an earlier answer to keep on their days; the other days are chosen again."
         )]
-            IReadOnlyList<LockedEntry>? locked = null,
+            IReadOnlyList<LockedPickEntry>? locked = null,
         [Description(
             "How many of the days to give to leftovers of an earlier pick: none by default, at most one fewer than the days."
         )]
@@ -232,17 +236,17 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             wished = [];
             foreach (var entry in preferences)
             {
-                var read = Wished(entry);
+                var read = ReadPreference(entry);
                 if (read.Error is not null)
                     return McpReply.Error(read.Error);
                 wished.Add(read.Preference!);
             }
         }
 
-        var monday = WeekPlanRules.MondayOf(anchor);
+        var monday = WeekPlanRules.GetMonday(anchor);
         var proposed = await bus.InvokeAsync<Result<WeekProposal>>(
             new ProposeWeek(
-                http.HttpContext!.Caller(),
+                http.HttpContext!.GetCaller(),
                 monday,
                 named,
                 today,
@@ -293,9 +297,9 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
                     preferenceRefusal.Problem switch
                     {
                         PreferenceProblem.TooMany =>
-                            $"preferences takes at most {WeekPreferences.Max}.",
+                            $"preferences takes at most {WeekPreferenceRules.Max}.",
                         PreferenceProblem.Counts =>
-                            $"a nights preference needs min from 0 to {WeekPreferences.MaxNights} and max at least min.",
+                            $"a nights preference needs min from 0 to {WeekPreferenceRules.MaxNights} and max at least min.",
                         PreferenceProblem.DayNotProposed =>
                             "a day preference must name one of the days being proposed for.",
                         PreferenceProblem.DayKept =>
@@ -316,7 +320,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             : WeekProposalReply.From(monday, proposed.Value);
     }
 
-    private static (WeekPreference? Preference, string? Error) Wished(PreferenceEntry entry)
+    private static (WeekPreference? Preference, string? Error) ReadPreference(PreferenceEntry entry)
     {
         var kind = entry.Kind?.Trim().ToLowerInvariant() switch
         {
@@ -364,7 +368,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
     }
 
     [McpServerTool(
-        Name = "validate_plan",
+        Name = "validate_week_plan",
         Title = "Check a meal plan against the hard rules",
         ReadOnly = true,
         Destructive = false,
@@ -379,7 +383,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             + "an allergy (blocking: commit_week_plan refuses the whole plan), a food an eater avoids, a recipe over that day's time limit, or a recipe an eater refused at their last two verdicts (warnings). "
             + "Read-only."
     )]
-    public async Task<CallToolResult> ValidatePlan(
+    public async Task<CallToolResult> ValidateWeekPlan(
         [Description("The meals to check, 1 to 21, as commit_week_plan takes them.")]
             IReadOnlyList<WeekMealEntry> meals,
         [Description(
@@ -427,7 +431,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
         }
 
         var checkedPlan = await bus.InvokeAsync<Result<IReadOnlyList<CheckedMeal>>>(
-            new CheckPlan(http.HttpContext!.Caller(), picks, budgets, MaxMeals),
+            new CheckMealPicks(http.HttpContext!.GetCaller(), picks, budgets, MaxMeals),
             cancellationToken
         );
         if (checkedPlan.IsSuccess)
@@ -466,7 +470,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             + "Each entry names a day of that week and a recipe, and may give a scale (exact, such as 1/2 or 1.5; default 1), who eats (eater ids from get_week_plan; default everyone) and a note. "
             + "An entry with leftovers true adds leftovers, not a recipe meal: its recipeId is the recipe of the meal they are of, which the week holds on that day or an earlier one or another entry adds (cook that one at scale 2). "
             + "If any entry cannot be added, nothing is added and the answer names each refused entry and why. "
-            + "A meal whose eaters include someone allergic to a food in its recipe (as far as the catalogue recognises the lines) is refused, and the answer names the eater and the food; call validate_plan first to see this and the warnings. "
+            + "A meal whose eaters include someone allergic to a food in its recipe (as far as the catalogue recognises the lines) is refused, and the answer names the eater and the food; call validate_week_plan first to see this and the warnings. "
             + "On success it answers what was added and the week as it now stands, with any food a meal's eaters avoid, shown and never a reason to refuse. "
             + "It only adds: it never moves, changes or removes a meal, and a recipe may be added once per call. Add only what the person has agreed to; ask first when unsure."
     )]
@@ -480,7 +484,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
             return McpReply.Error(
                 "date must be a calendar date written yyyy-MM-dd, such as 2026-12-14."
             );
-        var monday = WeekPlanRules.MondayOf(anchor);
+        var monday = WeekPlanRules.GetMonday(anchor);
         meals ??= [];
 
         List<ProposalPick> picks = [];
@@ -532,19 +536,19 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
                 );
         }
         if (unreadable.Count > 0)
-            return WeekPlanCommitReply.Refused(unreadable);
+            return WeekPlanCommitReply.ReplyWithRefusals(unreadable);
 
         var added = await bus.InvokeAsync<Result<WeekPlanView>>(
-            new AcceptWeekProposal(http.HttpContext!.Caller(), monday, picks, MaxMeals),
+            new AcceptWeekProposal(http.HttpContext!.GetCaller(), monday, picks, MaxMeals),
             cancellationToken
         );
         if (added.IsSuccess)
-            return WeekPlanCommitReply.Added(picks, added.Value);
+            return WeekPlanCommitReply.ReplyWithAddedMeals(picks, added.Value);
         return added.Errors[0] switch
         {
-            ProposalPicksRefused refusal => WeekPlanCommitReply.Refused([
+            ProposalPicksRefused refusal => WeekPlanCommitReply.ReplyWithRefusals([
                 .. refusal.Refusals.Select(r =>
-                    WeekPlanCommitReply.Refusal(
+                    WeekPlanCommitReply.DescribeRefusedMeal(
                         r,
                         monday,
                         meals[r.Index].Day,

@@ -41,7 +41,7 @@ public static partial class WeightsBuilder
             foods.Add((food, Choose(rows, dropped)));
         }
 
-        var json = Write(foods);
+        var json = SerializeWeights(foods);
         var report = new WeightsReport(
             mapping.Count,
             foods.Count(f => f.Portions.Count > 0),
@@ -159,13 +159,13 @@ public static partial class WeightsBuilder
             var grams = Normalize(row.Grams);
             if (amount is null || grams is null || IsZero(amount) || IsZero(grams))
             {
-                Count(dropped, DropReason.BadNumber);
+                CountDrop(dropped, DropReason.BadNumber);
                 continue;
             }
             var reading = ModifierReader.Read(row.Modifier);
             if (reading.Dropped is { } reason)
             {
-                Count(dropped, reason);
+                CountDrop(dropped, reason);
                 continue;
             }
             candidates.AddRange(
@@ -209,7 +209,7 @@ public static partial class WeightsBuilder
         ];
     }
 
-    private static void Count(Dictionary<DropReason, int> dropped, DropReason reason) =>
+    private static void CountDrop(Dictionary<DropReason, int> dropped, DropReason reason) =>
         dropped[reason] = dropped.GetValueOrDefault(reason) + 1;
 
     private static bool IsZero(string decimalText) =>
@@ -229,7 +229,9 @@ public static partial class WeightsBuilder
         return trimmed;
     }
 
-    private static string Write(List<(FoodMapping Mapping, List<ChosenPortion> Portions)> foods)
+    private static string SerializeWeights(
+        List<(FoodMapping Mapping, List<ChosenPortion> Portions)> foods
+    )
     {
         var text = new StringBuilder();
         text.Append("{\n \"source\": ").Append(Quote(Source)).Append(",\n \"foods\": [\n");

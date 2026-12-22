@@ -216,10 +216,10 @@ public class ReadingTheAdminOverview
             )
         );
 
-    private async Task<MadeSignUpInvite> MakeInviteAsync(Guid admin) =>
+    private async Task<CreateSignUpInviteResult> MakeInviteAsync(Guid admin) =>
         (
-            await App.Send<Result<MadeSignUpInvite>>(
-                new MakeSignUpInvite(admin, null, false, "https://kitchen.test/register")
+            await App.Send<Result<CreateSignUpInviteResult>>(
+                new CreateSignUpInvite(admin, null, false, "https://kitchen.test/register")
             )
         ).Value;
 

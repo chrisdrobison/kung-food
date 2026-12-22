@@ -12,7 +12,7 @@ public class ShoppingTexts
     public async Task Text_that_is_missing_or_blank_is_refused_as_missing(string? typed)
     {
         await Assert.That(CleanText(typed)).IsNull();
-        await Assert.That(TextProblem(typed)).IsEqualTo(ShoppingTextProblem.Missing);
+        await Assert.That(FindTextProblem(typed)).IsEqualTo(ShoppingTextProblem.Missing);
     }
 
     [Test]
@@ -26,8 +26,8 @@ public class ShoppingTexts
     {
         var edge = new string('a', TextMaxLength);
 
-        await Assert.That(TextProblem(edge)).IsNull();
-        await Assert.That(TextProblem($"  {edge}  ")).IsNull();
-        await Assert.That(TextProblem(edge + "a")).IsEqualTo(ShoppingTextProblem.TooLong);
+        await Assert.That(FindTextProblem(edge)).IsNull();
+        await Assert.That(FindTextProblem($"  {edge}  ")).IsNull();
+        await Assert.That(FindTextProblem(edge + "a")).IsEqualTo(ShoppingTextProblem.TooLong);
     }
 }

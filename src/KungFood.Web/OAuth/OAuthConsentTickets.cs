@@ -36,7 +36,7 @@ public sealed class OAuthConsentTickets(IDataProtectionProvider provider, TimePr
     private readonly IDataProtector _protector = provider.CreateProtector("KungFood.OAuth.Consent");
 
     /// <summary>What binds an answer to one authorization request.</summary>
-    public static string BindingOf(
+    public static string ComputeBinding(
         string? clientId,
         string? redirectUri,
         string? codeChallenge,

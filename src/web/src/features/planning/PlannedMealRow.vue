@@ -3,11 +3,11 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Fraction, PlannedMealDetail, WeekPlanDetail } from '@/api'
 import CookLogDialog from '@/features/cookLog/CookLogDialog.vue'
-import { scaleText, verdictTone } from '@/features/cookLog/cookLog'
+import { formatScaleText, getVerdictTone } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { photoFacts } from '@/features/recipe/photo/recipePhoto'
-import { factorWords, formatMinutes } from '@/features/recipe/servings'
-import { parseScale } from '@/features/recipe/recipeView'
+import { buildPhotoFacts } from '@/features/recipe/photo/recipePhoto'
+import { formatFactor, formatMinutes } from '@/features/recipe/servings'
+import { parseScale } from '@/features/recipe/recipeModel'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -17,8 +17,8 @@ import AppPhoto from '@/ui/AppPhoto.vue'
 import PlannedMealConflicts from './PlannedMealConflicts.vue'
 import PlanMealDialog from './PlanMealDialog.vue'
 import PlanMoveDialog from './PlanMoveDialog.vue'
-import { asks, byPlace, mealName } from './plannedMeals'
-import { dayInWords, weekdayName } from './weekDates'
+import { isAwaitingOutcome, compareByPlace, getMealName } from './plannedMeals'
+import { formatDayInWords, formatWeekday } from './weekDates'
 
 const props = defineProps<{
   meal: PlannedMealDetail
@@ -40,19 +40,19 @@ const skipping = ref(false)
 
 const household = useHouseholdStore()
 
-const name = computed(() => mealName(props.meal))
-const asking = computed(() => asks(props.meal, props.today))
+const name = computed(() => getMealName(props.meal))
+const asking = computed(() => isAwaitingOutcome(props.meal, props.today))
 const cooked = computed(() => (props.meal.outcome.kind === 'Cooked' ? props.meal.outcome : null))
 const leftoverCount = computed(() => props.meal.leftoverIds?.length ?? 0)
 const leftoverDays = computed(() =>
   props.week.meals
     .filter((other) => other.leftoversOf === props.meal.id)
-    .sort(byPlace)
-    .map((other) => dayInWords(other.day)),
+    .sort(compareByPlace)
+    .map((other) => formatDayInWords(other.day)),
 )
 const scaleWords = computed(() => {
-  const text = scaleText(props.meal.scale)
-  return text === '1' ? null : factorWords(parseScale(text))
+  const text = formatScaleText(props.meal.scale)
+  return text === '1' ? null : formatFactor(parseScale(text))
 })
 const eaterNames = computed(() =>
   props.meal.eaterIds.map((id) => props.week.eaters.find((eater) => eater.id === id)?.name).filter((eaterName) => eaterName !== undefined),
@@ -60,7 +60,7 @@ const eaterNames = computed(() =>
 
 const facts = computed(() =>
   props.meal.photo && props.meal.photo.state !== 'Failed' && props.meal.recipeId
-    ? photoFacts(household.householdId ? { householdId: household.householdId, recipeId: props.meal.recipeId } : null, props.meal.photo)
+    ? buildPhotoFacts(household.householdId ? { householdId: household.householdId, recipeId: props.meal.recipeId } : null, props.meal.photo)
     : null,
 )
 const hasTile = computed(() => props.meal.kind !== 'EatingOut' && !props.meal.recipeGone)
@@ -93,10 +93,10 @@ async function answerSkip(skipped: boolean) {
 /** Removes the meal, asking first when it has leftovers. */
 function ask() {
   if (leftoverCount.value > 0) confirming.value = true
-  else void take()
+  else void removeMeal()
 }
 
-async function take() {
+async function removeMeal() {
   confirming.value = false
   await props.remove()
 }
@@ -153,7 +153,7 @@ async function take() {
         <span v-if="scaleWords" data-planned-scale>{{ scaleWords }}</span>
       </p>
       <p v-if="meal.kind === 'Leftovers' && meal.sourceDay" class="text-sm text-ink-muted" data-planned-leftovers-of>
-        Cooked on {{ weekdayName(meal.sourceDay) }}
+        Cooked on {{ formatWeekday(meal.sourceDay) }}
       </p>
       <p v-if="meal.recipeGone" class="text-sm text-ink-muted" data-planned-gone>This recipe was deleted. You can only remove the meal.</p>
       <p v-if="!meal.everyone" class="text-sm break-words text-ink-muted" data-planned-eaters>
@@ -187,11 +187,11 @@ async function take() {
       </div>
       <div v-else-if="cooked" class="space-y-1" data-planned-cooked>
         <p class="text-sm font-medium">
-          Cooked<span v-if="cooked.cookedOn && cooked.cookedOn !== meal.day" class="font-normal text-ink-muted"> on {{ dayInWords(cooked.cookedOn) }}</span>
+          Cooked<span v-if="cooked.cookedOn && cooked.cookedOn !== meal.day" class="font-normal text-ink-muted"> on {{ formatDayInWords(cooked.cookedOn) }}</span>
         </p>
         <ul v-if="(cooked.verdicts ?? []).length > 0" class="flex flex-wrap gap-1" aria-label="Verdicts">
           <li v-for="verdict in cooked.verdicts" :key="verdict.eaterId" class="min-w-0 max-w-full" data-planned-verdict :data-eater-id="verdict.eaterId" :data-verdict="verdict.verdict">
-            <AppChip :label="`${verdict.eaterName}: ${verdict.verdict}`" :tone="verdictTone(verdict.verdict)" class="max-w-full [&_.truncate]:overflow-visible [&_.truncate]:break-words [&_.truncate]:whitespace-normal" />
+            <AppChip :label="`${verdict.eaterName}: ${verdict.verdict}`" :tone="getVerdictTone(verdict.verdict)" class="max-w-full [&_.truncate]:overflow-visible [&_.truncate]:break-words [&_.truncate]:whitespace-normal" />
           </li>
         </ul>
       </div>
@@ -222,14 +222,14 @@ async function take() {
       </div>
       <template #actions>
         <AppButton variant="secondary" label="Keep it" @click="confirming = false" />
-        <AppButton :label="leftoverCount === 1 ? 'Remove both' : `Remove all ${leftoverCount + 1}`" data-plan-remove-confirm-yes @click="take" />
+        <AppButton :label="leftoverCount === 1 ? 'Remove both' : `Remove all ${leftoverCount + 1}`" data-plan-remove-confirm-yes @click="removeMeal" />
       </template>
     </AppDialog>
     <CookLogDialog
       v-if="recording && meal.recipeId"
       v-model:open="recording"
       :recipe-id="meal.recipeId"
-      :scale="scaleText(meal.scale)"
+      :scale="formatScaleText(meal.scale)"
       :cooked-on="meal.day"
       :eater-ids="meal.eaterIds"
       :planned-meal="{ week: week.week, mealId: meal.id }"

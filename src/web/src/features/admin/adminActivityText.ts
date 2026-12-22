@@ -23,13 +23,13 @@ const actionNames: Record<AdminActionKind, string> = {
   'account-deleted': 'Deleted account',
 }
 
-export const actionText = (action: AdminActionKind) => actionNames[action]
+export const describeAction = (action: AdminActionKind) => actionNames[action]
 
-export const whenText = (at: string) =>
+export const formatActionTime = (at: string) =>
   new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-export const noActivityText = (filtered: boolean) => (filtered ? 'No admin actions match.' : 'No admin actions yet.')
+export const formatNoActivity = (filtered: boolean) => (filtered ? 'No admin actions match.' : 'No admin actions yet.')
 
-export const adminChipText = (email: string) => `Admin: ${email}`
+export const formatAdminChip = (email: string) => `Admin: ${email}`
 
-export const targetChipText = (name: string) => `Target: ${name}`
+export const formatTargetChip = (name: string) => `Target: ${name}`

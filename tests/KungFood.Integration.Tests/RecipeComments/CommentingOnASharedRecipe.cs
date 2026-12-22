@@ -337,7 +337,7 @@ public class CommentingOnASharedRecipe
         var refused = await SharedSay(b, cookbook, pie, "  \r\n ");
 
         await Assert
-            .That(refused.Errors.OfType<CommentInvalid>().Single().Problem)
+            .That(refused.Errors.OfType<RecipeCommentInvalid>().Single().Problem)
             .IsEqualTo(RecipeCommentProblem.Blank);
         await Assert.That(await SharedList(b, cookbook, pie)).IsEmpty();
     }
@@ -407,9 +407,9 @@ public class CommentingOnASharedRecipe
             new DeleteSharedRecipeComment(b, cookbook.Id, pie.Id, Guid.NewGuid())
         );
 
-        await Assert.That(bySharedReader.HasError<NoSuchComment>()).IsTrue();
-        await Assert.That(byOwner.HasError<NoSuchComment>()).IsTrue();
-        await Assert.That(elsewhereInTheCookbook.HasError<NoSuchComment>()).IsTrue();
+        await Assert.That(bySharedReader.HasError<NoSuchRecipeComment>()).IsTrue();
+        await Assert.That(byOwner.HasError<NoSuchRecipeComment>()).IsTrue();
+        await Assert.That(elsewhereInTheCookbook.HasError<NoSuchRecipeComment>()).IsTrue();
         await Assert.That(Texts(await SharedList(b, cookbook, pie))).IsEquivalentTo(["Mine."]);
     }
 
@@ -426,7 +426,7 @@ public class CommentingOnASharedRecipe
             new DeleteSharedRecipeComment(b, cookbook.Id, soup.Id, written.Id)
         );
 
-        await Assert.That(onSoup.HasError<NoSuchComment>()).IsTrue();
+        await Assert.That(onSoup.HasError<NoSuchRecipeComment>()).IsTrue();
         await Assert.That(await SharedList(b, cookbook, soup)).IsEmpty();
         await Assert
             .That(Texts(await SharedList(b, cookbook, pie)))

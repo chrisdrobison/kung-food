@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { maxSide, minFraction, moveCorner, moveFrame, outputPlan, rotatedSize, sourceRect, stepCorner, wholeFrame, type Frame } from './crop'
+import { maxSide, minFraction, moveCorner, moveFrame, planOutput, computeRotatedSize, computeSourceRect, stepCorner, wholeFrame, type Frame } from './crop'
 
 const half = (frame: Frame, width: number, height: number) => ({ w: (frame.right - frame.left) * width, h: (frame.bottom - frame.top) * height })
 
@@ -10,7 +10,7 @@ describe('the crop frame', () => {
 
   it('crops a 1000 by 800 photo to 500 by 800 when the right edge moves in to half', () => {
     const frame = moveCorner(wholeFrame, 'bottom-right', -0.5, 0)
-    const plan = outputPlan(1000, 800, 0, frame)
+    const plan = planOutput(1000, 800, 0, frame)
     expect([plan.width, plan.height]).toEqual([500, 800])
   })
 
@@ -40,42 +40,42 @@ describe('the crop frame', () => {
 
 describe('turning the photo', () => {
   it('swaps width and height on an odd number of quarter turns', () => {
-    expect(rotatedSize(720, 960, 0)).toEqual({ width: 720, height: 960 })
-    expect(rotatedSize(720, 960, 3)).toEqual({ width: 960, height: 720 })
-    expect(rotatedSize(720, 960, 2)).toEqual({ width: 720, height: 960 })
+    expect(computeRotatedSize(720, 960, 0)).toEqual({ width: 720, height: 960 })
+    expect(computeRotatedSize(720, 960, 3)).toEqual({ width: 960, height: 720 })
+    expect(computeRotatedSize(720, 960, 2)).toEqual({ width: 720, height: 960 })
   })
 
   it('maps the whole photo to itself with no turn', () => {
-    expect(sourceRect(400, 200, 0, wholeFrame)).toEqual({ x: 0, y: 0, width: 400, height: 200 })
+    expect(computeSourceRect(400, 200, 0, wholeFrame)).toEqual({ x: 0, y: 0, width: 400, height: 200 })
   })
 
   it('maps the left half after one clockwise turn to the bottom of the source', () => {
-    expect(sourceRect(400, 200, 1, { left: 0, top: 0, right: 0.5, bottom: 1 })).toEqual({ x: 0, y: 100, width: 400, height: 100 })
+    expect(computeSourceRect(400, 200, 1, { left: 0, top: 0, right: 0.5, bottom: 1 })).toEqual({ x: 0, y: 100, width: 400, height: 100 })
   })
 
   it('maps the left half after two clockwise turns to the right of the source', () => {
-    expect(sourceRect(400, 200, 2, { left: 0, top: 0, right: 0.5, bottom: 1 })).toEqual({ x: 200, y: 0, width: 200, height: 200 })
+    expect(computeSourceRect(400, 200, 2, { left: 0, top: 0, right: 0.5, bottom: 1 })).toEqual({ x: 200, y: 0, width: 200, height: 200 })
   })
 
   it('maps the left half after three clockwise turns to the top of the source', () => {
-    expect(sourceRect(400, 200, 3, { left: 0, top: 0, right: 0.5, bottom: 1 })).toEqual({ x: 0, y: 0, width: 400, height: 100 })
+    expect(computeSourceRect(400, 200, 3, { left: 0, top: 0, right: 0.5, bottom: 1 })).toEqual({ x: 0, y: 0, width: 400, height: 100 })
   })
 })
 
 describe('the new photo size', () => {
   it('scales 6000 by 3000 source pixels down to 4000 by 2000', () => {
-    const plan = outputPlan(6000, 3000, 0, wholeFrame)
+    const plan = planOutput(6000, 3000, 0, wholeFrame)
     expect([plan.width, plan.height]).toEqual([4000, 2000])
     expect(maxSide).toBe(4000)
   })
 
   it('never scales up', () => {
-    const plan = outputPlan(960, 720, 0, wholeFrame)
+    const plan = planOutput(960, 720, 0, wholeFrame)
     expect([plan.width, plan.height]).toEqual([960, 720])
   })
 
   it('is as wide as the turned photo: 720 by 960 turned left is 960 by 720', () => {
-    const plan = outputPlan(720, 960, 3, wholeFrame)
+    const plan = planOutput(720, 960, 3, wholeFrame)
     expect([plan.width, plan.height]).toEqual([960, 720])
   })
 })

@@ -23,7 +23,7 @@ internal static class SectionSuggestionPrompt
     };
 
     /// <summary>The recipes are numbered from 1 in the order given. No ids, ingredients, notes or photos are sent.</summary>
-    internal static string Input(Cookbook cookbook, IReadOnlyList<RecipeListing> listed) =>
+    internal static string BuildInput(Cookbook cookbook, IReadOnlyList<RecipeListing> listed) =>
         JsonSerializer.Serialize(
             new
             {
@@ -34,7 +34,7 @@ internal static class SectionSuggestionPrompt
                         new
                         {
                             number = at + 1,
-                            title = Cut(r.Title),
+                            title = TruncateTitle(r.Title),
                             tags = (r.Tags ?? []).Take(SectionSuggestionReading.MaxTags),
                         }
                 ),
@@ -42,7 +42,7 @@ internal static class SectionSuggestionPrompt
             Plain
         );
 
-    private static string Cut(string title) =>
+    private static string TruncateTitle(string title) =>
         title.Length <= SectionSuggestionReading.MaxTitleLength
             ? title
             : title[..SectionSuggestionReading.MaxTitleLength];

@@ -13,11 +13,11 @@ internal static class RecipeReply
 
     public static CallToolResult From(ScaledRecipe scaled)
     {
-        var output = Output(scaled);
-        return McpReply.Success(Text(output), output);
+        var output = BuildOutput(scaled);
+        return McpReply.Success(FormatText(output), output);
     }
 
-    public static RecipeOutput Output(ScaledRecipe scaled)
+    public static RecipeOutput BuildOutput(ScaledRecipe scaled)
     {
         var recipe = scaled.Recipe;
         return new RecipeOutput(
@@ -51,12 +51,12 @@ internal static class RecipeReply
             ],
             recipe.Notes,
             recipe.Tags,
-            Source(recipe.Provenance),
+            DescribeSource(recipe.Provenance),
             scaled.HasEstimates
         );
     }
 
-    public static string Text(RecipeOutput recipe)
+    public static string FormatText(RecipeOutput recipe)
     {
         var text = new StringBuilder();
         text.AppendLine($"# {recipe.Title}");
@@ -112,7 +112,7 @@ internal static class RecipeReply
         return text.ToString().TrimEnd();
     }
 
-    private static string? Source(RecipeProvenance? provenance) =>
+    private static string? DescribeSource(RecipeProvenance? provenance) =>
         provenance switch
         {
             null => null,

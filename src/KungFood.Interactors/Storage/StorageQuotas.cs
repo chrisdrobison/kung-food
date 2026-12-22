@@ -15,14 +15,14 @@ public sealed class StorageQuotas(
         CancellationToken cancellationToken = default
     )
     {
-        var saved = await stored.ForHouseholdAsync(householdId, cancellationToken);
+        var saved = await stored.GetForHouseholdAsync(householdId, cancellationToken);
         return (saved.Own ?? saved.Default) is { } mb ? StorageQuota.FromSaved(mb) : configured;
     }
 
     public async Task<StorageQuota> GetDefaultQuotaAsync(
         CancellationToken cancellationToken = default
     ) =>
-        await stored.SavedDefaultAsync(cancellationToken) is { } mb
+        await stored.FindSavedDefaultAsync(cancellationToken) is { } mb
             ? StorageQuota.FromSaved(mb)
             : configured;
 
@@ -34,7 +34,7 @@ public sealed class StorageQuotas(
     {
         var quota = await GetHouseholdQuotaAsync(householdId, cancellationToken);
         return quota.LimitBytes is not null
-            && quota.IsReached(await ledger.TotalBytesAsync(householdId, cancellationToken));
+            && quota.IsReached(await ledger.SumBytesAsync(householdId, cancellationToken));
     }
 
     /// <summary>True when an archive of this size is no larger than what is left of the household's quota.</summary>
@@ -46,9 +46,6 @@ public sealed class StorageQuotas(
     {
         var quota = await GetHouseholdQuotaAsync(householdId, cancellationToken);
         return quota.LimitBytes is null
-            || quota.Fits(
-                await ledger.TotalBytesAsync(householdId, cancellationToken),
-                archiveBytes
-            );
+            || quota.Fits(await ledger.SumBytesAsync(householdId, cancellationToken), archiveBytes);
     }
 }

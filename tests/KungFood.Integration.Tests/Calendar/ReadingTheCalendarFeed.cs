@@ -81,7 +81,7 @@ public class ReadingTheCalendarFeed
         var planned = (await App.PlanRecipe(sam, chili, Day(1))).Value;
         await App.PlanRecipe(sam, soup, Day(2));
         await App.Send<Result<WeekPlanView>>(
-            new SkipPlannedMeal(sam, Week, MealOn(planned, Day(1), 0).Meal.Id, true, Day(3))
+            new SetPlannedMealSkipped(sam, Week, MealOn(planned, Day(1), 0).Meal.Id, true, Day(3))
         );
         var secret = await App.TurnOn(sam);
 

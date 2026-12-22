@@ -72,7 +72,7 @@ public class StockOfThePantry
     [Test]
     public async Task An_amount_is_kept_exactly_and_can_be_cleared()
     {
-        PantryRules.TryAmount(3, 2, "kg", out var amount);
+        PantryRules.TryParseAmount(3, 2, "kg", out var amount);
 
         var set = PantryRules.SetAmount(WithPeas, Stock, amount).Changed!;
         var cleared = PantryRules.SetAmount(set, Stock, null).Changed!;
@@ -86,7 +86,7 @@ public class StockOfThePantry
     [Test]
     public async Task A_stock_moves_with_its_id_state_and_amount_and_is_added_last_in_the_other_location()
     {
-        PantryRules.TryAmount(2, 1, "cup", out var amount);
+        PantryRules.TryParseAmount(2, 1, "cup", out var amount);
         var lowAndMeasured = PantryRules
             .SetAmount(
                 PantryRules.SetState(WithPeas, Stock, StockState.Low).Changed!,
@@ -160,7 +160,7 @@ public class StockOfThePantry
     )
     {
         await Assert
-            .That(PantryRules.TryAmount(numerator, denominator, unit, out _))
+            .That(PantryRules.TryParseAmount(numerator, denominator, unit, out _))
             .IsEqualTo(valid);
     }
 
@@ -190,7 +190,7 @@ public class StockOfThePantry
             new Food("corn", "Corn", [], FoodCategory.Vegetable, FoodAisle.Produce),
         ]);
 
-        var view = PantryRules.View(pantry, catalogue);
+        var view = PantryRules.BuildView(pantry, catalogue);
 
         await Assert.That(view.Version).IsEqualTo(4);
         await Assert.That(view.Locations.Select(l => l.Name)).IsEquivalentTo(["Fridge", "Freezer"]);

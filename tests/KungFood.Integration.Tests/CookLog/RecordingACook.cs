@@ -125,7 +125,11 @@ public class RecordingACook
 
         var old = await App.Record(sam, chili, Draft(new DateOnly(1899, 12, 31)));
         var first = await App.Record(sam, chili, Draft(new DateOnly(1900, 1, 1)));
-        var missing = await App.Record(sam, chili, new CookLogDraft(null, null, null, null, []));
+        var missing = await App.Record(
+            sam,
+            chili,
+            new CookLogEntryInput(null, null, null, null, [])
+        );
 
         await Assert
             .That(old.Errors.OfType<CookLogDateInvalid>().Single().Problem)

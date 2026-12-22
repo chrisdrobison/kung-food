@@ -7,9 +7,9 @@ import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppStateButton from '@/ui/AppStateButton.vue'
-import { todayLocal } from '@/features/cookLog/cookLog'
-import { amountDraft, amountHelp, amountText, parseAmount, unitChoices } from './pantryAmount'
-import { useByWords } from './pantryUseBy'
+import { getTodayDate } from '@/features/planning/weekDates'
+import { toAmountDraft, amountHelp, formatAmountText, parseAmount, unitChoices } from './pantryAmount'
+import { formatUseByWords } from './pantryUseBy'
 
 const props = defineProps<{
   stock: PantryStockDetail
@@ -28,13 +28,13 @@ const states: { state: StockState; tone: 'neutral' | 'caution' | 'bad' }[] = [
   { state: 'Out', tone: 'bad' },
 ]
 
-const shown = computed(() => amountText(props.stock.amount))
+const shown = computed(() => formatAmountText(props.stock.amount))
 const tone = computed(() => states.find((entry) => entry.state === props.stock.state)?.tone ?? 'neutral')
 const editing = ref(false)
 const editingUseBy = ref(false)
 const useByText = ref('')
 const useByTones = { bad: 'text-tone-bad-ink', caution: 'text-tone-caution-ink', muted: 'text-ink-muted' }
-const useBy = computed(() => useByWords(props.stock.useBy, todayLocal()))
+const useBy = computed(() => formatUseByWords(props.stock.useBy, getTodayDate()))
 const text = ref('')
 const unit = ref('')
 const unreadable = ref(false)
@@ -64,7 +64,7 @@ const items = computed((): MenuItem[] => [
 ])
 
 async function edit() {
-  const draft = amountDraft(props.stock.amount)
+  const draft = toAmountDraft(props.stock.amount)
   text.value = draft.text
   unit.value = draft.unit
   unreadable.value = false

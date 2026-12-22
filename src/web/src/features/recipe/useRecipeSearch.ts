@@ -1,6 +1,6 @@
 import { ref, shallowRef, watch, type Ref } from 'vue'
 import type { RecipeListItem } from '@/api'
-import { type Failure, failureOf, searchRecipeList } from './recipeSource'
+import { type Failure, toFailure, searchRecipeList } from './recipeSource'
 
 /** Asks for the recipes matching the text, holding every tag and, when one is given, in the cookbook. Asking again cancels the earlier question, and only the newest answer is kept. */
 export function useRecipeSearch(text: Ref<string>, tags: Ref<readonly string[]>, cookbookId: Ref<string | null> = ref(null)) {
@@ -34,7 +34,7 @@ export function useRecipeSearch(text: Ref<string>, tags: Ref<readonly string[]>,
     } catch (error) {
       if (mine !== latest) return
       results.value = null
-      failure.value = failureOf(error)
+      failure.value = toFailure(error)
     } finally {
       if (mine === latest) searching.value = false
     }

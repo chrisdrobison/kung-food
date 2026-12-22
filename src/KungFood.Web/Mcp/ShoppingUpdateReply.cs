@@ -9,18 +9,21 @@ internal static class ShoppingUpdateReply
 {
     public static CallToolResult From(ShoppingListUpdate update)
     {
-        var results = update.Outcomes.Select((o, i) => Result(i + 1, o)).ToList();
+        var results = update.Outcomes.Select((o, i) => ToResultOutput(i + 1, o)).ToList();
         var output = new ShoppingListUpdateOutput(
             update.Applied && update.Outcomes.Any(o => o.Item is not null),
             !update.Applied,
             results,
-            [.. update.WouldRemove.Select(Ref)],
-            ShoppingReply.Output(update.List)
+            [.. update.WouldRemove.Select(ToItemRef)],
+            ShoppingReply.BuildOutput(update.List)
         );
-        return McpReply.Success(Text(output), output);
+        return McpReply.Success(FormatText(output), output);
     }
 
-    private static ShoppingChangeResultOutput Result(int position, ShoppingChangeOutcome outcome)
+    private static ShoppingChangeResultOutput ToResultOutput(
+        int position,
+        ShoppingChangeOutcome outcome
+    )
     {
         var item = outcome.Item;
         var name = item?.Text;
@@ -47,14 +50,14 @@ internal static class ShoppingUpdateReply
         };
         return new ShoppingChangeResultOutput(
             position,
-            Action(outcome.Change.Kind),
+            FormatAction(outcome.Change.Kind),
             result,
             message,
-            item is null ? null : Ref(item)
+            item is null ? null : ToItemRef(item)
         );
     }
 
-    private static string Action(ShoppingChangeKind kind) =>
+    private static string FormatAction(ShoppingChangeKind kind) =>
         kind switch
         {
             ShoppingChangeKind.Add => "add",
@@ -63,9 +66,9 @@ internal static class ShoppingUpdateReply
             _ => "remove",
         };
 
-    private static ShoppingItemRefOutput Ref(ShoppingItem item) => new(item.Id, item.Text);
+    private static ShoppingItemRefOutput ToItemRef(ShoppingItem item) => new(item.Id, item.Text);
 
-    private static string Text(ShoppingListUpdateOutput update)
+    private static string FormatText(ShoppingListUpdateOutput update)
     {
         var text = new StringBuilder();
         if (update.NeedsConfirmation)
@@ -92,7 +95,7 @@ internal static class ShoppingUpdateReply
                 text.AppendLine("Nothing on the list changed.");
         }
         text.AppendLine();
-        text.Append(ShoppingReply.Text(update.List));
+        text.Append(ShoppingReply.FormatText(update.List));
         return text.ToString().TrimEnd();
     }
 }

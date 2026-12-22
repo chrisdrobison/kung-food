@@ -1,5 +1,5 @@
 import type { PantryAmount } from '@/api'
-import { DEFAULT_TOLERANCE, allUnits, displayQuantity, exact, findUnit, parseIngredientLine, ratio, ratioToString, renderDisplayed } from '@/kitchen'
+import { DEFAULT_TOLERANCE, allUnits, displayQuantity, createExactQuantity, findUnit, parseIngredientLine, createRational, ratioToString, renderDisplayed } from '@/kitchen'
 
 export const noUnit = ''
 
@@ -25,17 +25,17 @@ export function parseAmount(text: string, unit: string): PantryAmount | null {
 }
 
 /** The text a held amount is edited from. */
-export function amountDraft(amount: PantryAmount | null | undefined): { text: string; unit: string } {
+export function toAmountDraft(amount: PantryAmount | null | undefined): { text: string; unit: string } {
   if (!amount?.quantity) return { text: '', unit: noUnit }
-  const value = ratio(BigInt(amount.quantity.numerator), BigInt(amount.quantity.denominator))
+  const value = createRational(BigInt(amount.quantity.numerator), BigInt(amount.quantity.denominator))
   return { text: ratioToString(value), unit: amount.unit ?? noUnit }
 }
 
 /** An amount as the household reads it: in its own unit's system, rounded for display only. Empty when it has none. */
-export function amountText(amount: PantryAmount | null | undefined): string {
+export function formatAmountText(amount: PantryAmount | null | undefined): string {
   if (!amount?.quantity) return ''
   const unit = amount.unit ? findUnit(amount.unit) : undefined
   if (amount.unit && !unit) return ''
-  const value = ratio(BigInt(amount.quantity.numerator), BigInt(amount.quantity.denominator))
-  return renderDisplayed(displayQuantity(exact(value, unit), unit?.system ?? 'us', DEFAULT_TOLERANCE))
+  const value = createRational(BigInt(amount.quantity.numerator), BigInt(amount.quantity.denominator))
+  return renderDisplayed(displayQuantity(createExactQuantity(value, unit), unit?.system ?? 'us', DEFAULT_TOLERANCE))
 }

@@ -18,11 +18,11 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 await db.LockInstanceAdminsAsync(cancellationToken);
-                if (await EmailOfAsync(accountId, cancellationToken) is not { } targetEmail)
+                if (await FindEmailAsync(accountId, cancellationToken) is not { } targetEmail)
                     return AdminActionResult.NoSuchAccount;
                 if (
                     await db.InstanceAdmins.AnyAsync(
@@ -59,11 +59,11 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 await db.LockInstanceAdminsAsync(cancellationToken);
-                if (await EmailOfAsync(accountId, cancellationToken) is not { } targetEmail)
+                if (await FindEmailAsync(accountId, cancellationToken) is not { } targetEmail)
                     return AdminActionResult.NoSuchAccount;
                 var row = await db.InstanceAdmins.FirstOrDefaultAsync(
                     a => a.AccountId == accountId,
@@ -102,7 +102,7 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 await db.LockInstanceAdminsAsync(cancellationToken);
@@ -150,7 +150,7 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 await db.LockInstanceAdminsAsync(cancellationToken);
@@ -180,7 +180,7 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
     private Task<bool> IsEnabledAsync(Guid accountId, CancellationToken cancellationToken) =>
         db.Accounts.AnyAsync(a => a.Id == accountId && a.DisabledAt == null, cancellationToken);
 
-    private Task<string?> EmailOfAsync(Guid accountId, CancellationToken cancellationToken) =>
+    private Task<string?> FindEmailAsync(Guid accountId, CancellationToken cancellationToken) =>
         db
             .Accounts.AsNoTracking()
             .Where(a => a.Id == accountId)
@@ -201,7 +201,7 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
             {
                 Id = Guid.NewGuid(),
                 AdminAccountId = adminId,
-                AdminEmail = await EmailOfAsync(adminId, cancellationToken) ?? "",
+                AdminEmail = await FindEmailAsync(adminId, cancellationToken) ?? "",
                 Action = action,
                 TargetKind = AdminActionNames.Account,
                 TargetId = targetId,

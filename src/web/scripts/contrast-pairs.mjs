@@ -1,5 +1,5 @@
 import postcss from 'postcss'
-import { contrast } from './contrast-lib.mjs'
+import { computeContrastRatio } from './contrast-lib.mjs'
 
 const lightSelectors = new Set([':root', ':host', '.light', 'html'])
 const palette = /^--color-[a-z]+-\d+$/
@@ -28,11 +28,11 @@ function readThemes(cssText) {
     })
   })
 
-  const winner = (list) =>
+  const pickWinningDeclaration = (list) =>
     list.reduce((best, e) =>
       !best || (best.layered && !e.layered) || (best.layered === e.layered && e.order > best.order) ? e : best,
     )
-  const resolver = (map) => {
+  const createResolver = (map) => {
     const resolve = (value, seen = new Set()) =>
       value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^)]*))?\)/g, (_, name, fallback) => {
         if (seen.has(name)) throw new Error(`circular var ${name}`)
@@ -41,11 +41,11 @@ function readThemes(cssText) {
           if (fallback !== undefined) return resolve(fallback, seen)
           throw new Error(`undefined custom property ${name}`)
         }
-        return resolve(winner(list).value, new Set(seen).add(name))
+        return resolve(pickWinningDeclaration(list).value, new Set(seen).add(name))
       })
     return resolve
   }
-  return { light: resolver(entries.light), dark: resolver(entries.dark), cook: resolver(entries.cook) }
+  return { light: createResolver(entries.light), dark: createResolver(entries.dark), cook: createResolver(entries.cook) }
 }
 
 export const textMin = 4.5
@@ -91,7 +91,7 @@ export function evaluate(css) {
   for (const theme of themeNames) {
     for (const pair of pairs) {
       try {
-        const ratio = contrast(themes[theme](`var(${pair.fg})`), themes[theme](`var(${pair.bg})`))
+        const ratio = computeContrastRatio(themes[theme](`var(${pair.fg})`), themes[theme](`var(${pair.bg})`))
         results.push({ theme, ...pair, ratio, ok: ratio >= pair.min })
       } catch (e) {
         results.push({ theme, ...pair, ratio: NaN, ok: false, error: e.message })

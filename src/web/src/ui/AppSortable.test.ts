@@ -2,7 +2,7 @@ import { h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountApp } from '@/test/mountApp'
 import AppSortable from './AppSortable.vue'
-import { sortItem, type SortMove } from './sortable'
+import { buildSortAttributes, type SortMove } from './sortable'
 
 const created = vi.hoisted(() => ({ options: [] as Record<string, unknown>[], destroy: vi.fn(), option: vi.fn() }))
 
@@ -21,9 +21,9 @@ function mountList(onMove: (move: SortMove) => void = () => {}) {
   const wrapper = mountApp(() =>
     h('div', [
       h(AppSortable, { tag: 'ul', kind: 'ingredient', listId: 'one', onMove }, () =>
-        ['a', 'b', 'c'].map((id) => h('li', { key: id, ...sortItem('ingredient', id) }, id)),
+        ['a', 'b', 'c'].map((id) => h('li', { key: id, ...buildSortAttributes('ingredient', id) }, id)),
       ),
-      h(AppSortable, { tag: 'ul', kind: 'ingredient', listId: 'two', onMove }, () => [h('li', { ...sortItem('ingredient', 'd') }, 'd')]),
+      h(AppSortable, { tag: 'ul', kind: 'ingredient', listId: 'two', onMove }, () => [h('li', { ...buildSortAttributes('ingredient', 'd') }, 'd')]),
     ]),
   )
   const lists = [...wrapper.root.querySelectorAll('ul')]

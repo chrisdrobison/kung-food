@@ -1,4 +1,4 @@
-export { type Ratio, compare, equals, floor, isInteger, multiply, ratio, ratioToString, sign } from './rational'
+export { type Rational, compare, equals, floor, isInteger, multiply, createRational, ratioToString, sign } from './rational'
 export { type Dimension, type Unit, type UnitSystem, allUnits, findUnit } from './units'
 export * as Units from './units'
 export {
@@ -6,8 +6,8 @@ export {
   type QuantityKind,
   approximate,
   convertTo,
-  exact,
-  range,
+  createExactQuantity,
+  createRangeQuantity,
   scale,
   toTaste,
 } from './quantity'
@@ -15,10 +15,10 @@ export type { CountNames, DisplayAmount, DisplayForm, DisplayTerm, DisplayedQuan
 export { DEFAULT_TOLERANCE, STRICT_TOLERANCE, displayQuantity } from './quantityDisplay'
 export { renderDisplayed } from './displayText'
 export type { ScaleMode } from './scaleMode'
-export { lineScaleMode } from './lineScaleMode'
-export { displayScaled, notScaled, tasteAndAdjust } from './scaleModeDisplay'
-export { type EstimatedWeight, type WeightViewAmount, weightViewAmount } from './weightViewDisplay'
-export { type ScaledYield, scaleYield, servingsFactor, yieldText } from './servings'
+export { resolveScaleMode } from './lineScaleMode'
+export { displayByScaleMode, isNotScaled, shouldTasteAndAdjust } from './scaleModeDisplay'
+export { type LineWeight, type WeightViewAmount, displayWeightView } from './weightViewDisplay'
+export { type ScaledYield, scaleYield, calculateServingsFactor, formatYield } from './servings'
 export { type ParsedIngredientLine, parseIngredientLine } from './ingredientLine'
-export { anchorFactor, anchorFactorByEach, anchorFactorByWeight, anchorOffer } from './anchor'
-export { type Pan, type PanUnit, panFactor } from './pan'
+export { calculateAnchorFactor, calculateAnchorFactorByEach, calculateAnchorFactorByWeight, offerAnchorMultiplier } from './anchor'
+export { type Pan, type PanUnit, calculatePanFactor } from './pan'

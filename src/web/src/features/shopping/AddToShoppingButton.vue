@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { RecipePantryFitDetail } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
-import type { Recipe, UnitView, WeightUnit } from '@/features/recipe/recipeView'
+import type { Recipe, UnitView, WeightUnit } from '@/features/recipe/recipeModel'
 import AppButton from '@/ui/AppButton.vue'
 import AddToShoppingDialog from './AddToShoppingDialog.vue'
 import { needsConnection } from './shoppingSource'

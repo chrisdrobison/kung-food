@@ -11,8 +11,8 @@ let sortable: Sortable | undefined
 let reducedMotion: MediaQueryList | undefined
 let next: Node | null = null
 
-const animation = () => (reducedMotion?.matches ? 0 : 150)
-const syncAnimation = () => sortable?.option('animation', animation())
+const getAnimationDuration = () => (reducedMotion?.matches ? 0 : 150)
+const syncAnimation = () => sortable?.option('animation', getAnimationDuration())
 
 onMounted(() => {
   const el = root.value
@@ -27,7 +27,7 @@ onMounted(() => {
     fallbackOnBody: true,
     fallbackTolerance: 4,
     emptyInsertThreshold: 16,
-    animation: animation(),
+    animation: getAnimationDuration(),
     ghostClass: 'kf-sort-ghost',
     fallbackClass: 'kf-sort-drag',
     onStart: (event) => {

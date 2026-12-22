@@ -10,7 +10,7 @@ public static class RecipeSnippet
     /// The text on one line, cut to <see cref="MaxLength"/> characters around the first word of
     /// <paramref name="query"/> it holds, with an ellipsis where it was cut.
     /// </summary>
-    public static string Of(string text, string query)
+    public static string CutSnippet(string text, string query)
     {
         var flat = string.Join(
             ' ',
@@ -19,7 +19,7 @@ public static class RecipeSnippet
         if (flat.Length <= MaxLength)
             return flat;
 
-        var start = Math.Max(0, FirstHit(flat, query) - 30);
+        var start = Math.Max(0, FindFirstHit(flat, query) - 30);
         var lead = start > 0 ? "…" : "";
         var end = Math.Min(flat.Length, start + MaxLength - lead.Length);
         var trail = "";
@@ -31,7 +31,7 @@ public static class RecipeSnippet
         return lead + flat[start..end].Trim() + trail;
     }
 
-    private static int FirstHit(string text, string query) =>
+    private static int FindFirstHit(string text, string query) =>
         query
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .Select(w => w.Trim('"', '-', '\''))

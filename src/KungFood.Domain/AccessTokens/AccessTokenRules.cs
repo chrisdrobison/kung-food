@@ -14,7 +14,7 @@ public static class AccessTokenRules
     private const int SecretLength = 43;
 
     /// <summary>A new secret: the prefix and 256 random bits, URL-safe.</summary>
-    public static string NewSecret() =>
+    public static string GenerateSecret() =>
         Prefix
         + Convert
             .ToBase64String(RandomNumberGenerator.GetBytes(SecretBytes))
@@ -23,7 +23,7 @@ public static class AccessTokenRules
             .Replace('/', '_');
 
     /// <summary>The SHA-256 of the secret, which is all that is stored. Null for text that cannot be a secret we issued.</summary>
-    public static byte[]? HashOf(string? secret) =>
+    public static byte[]? HashSecret(string? secret) =>
         secret is not null
         && secret.Length == Prefix.Length + SecretLength
         && secret.StartsWith(Prefix, StringComparison.Ordinal)
@@ -44,7 +44,7 @@ public static class AccessTokenRules
         | AccessTokenPermissions.ChangeCookLog;
 
     /// <summary>True when every permission in <paramref name="needed"/> is one this token has been given.</summary>
-    public static bool Holds(AccessTokenPermissions held, AccessTokenPermissions needed) =>
+    public static bool HasPermissions(AccessTokenPermissions held, AccessTokenPermissions needed) =>
         (held & needed) == needed;
 
     /// <summary>True when the value uses only permissions that exist.</summary>
@@ -54,7 +54,7 @@ public static class AccessTokenRules
     public const AccessTokenLifetime DefaultLifetime = AccessTokenLifetime.Days90;
 
     /// <summary>When a token made at <paramref name="now"/> with this lifetime stops working; null when it never does.</summary>
-    public static DateTimeOffset? ExpiryOf(AccessTokenLifetime lifetime, DateTimeOffset now) =>
+    public static DateTimeOffset? ComputeExpiry(AccessTokenLifetime lifetime, DateTimeOffset now) =>
         lifetime switch
         {
             AccessTokenLifetime.Days30 => now.AddDays(30),

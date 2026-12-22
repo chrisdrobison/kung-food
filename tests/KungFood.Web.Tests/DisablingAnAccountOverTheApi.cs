@@ -209,12 +209,12 @@ public class DisablingAnAccountOverTheApi
 
     private static void Stored(EdgeOnlySite site)
     {
-        site.Bus.WhenInvokedMessageOf<FindPasswordByEmail>(_ => true)
+        site.Bus.WhenInvokedMessageOf<FindPasswordHashByEmail>(_ => true)
             .RespondWith(
                 Result.Ok(
                     new PasswordToCheck(
                         Ben,
-                        site.Services.GetRequiredService<PasswordSecrets>().Hash(Password)
+                        site.Services.GetRequiredService<PasswordHashing>().Hash(Password)
                     )
                 )
             );

@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import type { ArchiveRestoreDetail } from '@/api'
-import { type Failure, failureOf } from '@/features/recipe/recipeSource'
-import { archiveRefusal, loadArchiveRestore, loadLatestArchiveRestore, settled, startArchiveRestoreOf } from './archiveRestore'
+import { type Failure, toFailure } from '@/features/recipe/recipeSource'
+import { getArchiveRefusal, loadArchiveRestore, loadLatestArchiveRestore, isSettled, startArchiveRestoreOf } from './archiveRestore'
 
 export const archivePollIntervalMs = 1500
 
@@ -32,7 +32,7 @@ export function useArchiveRestore(options: Options = {}) {
   }
 
   async function poll(mine: number) {
-    if (!restore.value || settled(restore.value)) return
+    if (!restore.value || isSettled(restore.value)) return
     try {
       const read = await load(restore.value.id)
       if (mine !== run) return
@@ -40,9 +40,9 @@ export function useArchiveRestore(options: Options = {}) {
       failure.value = null
     } catch (error) {
       if (mine !== run) return
-      failure.value = failureOf(error)
+      failure.value = toFailure(error)
     }
-    if (mine === run && restore.value && !settled(restore.value)) timer = setTimeout(() => void poll(mine), intervalMs)
+    if (mine === run && restore.value && !isSettled(restore.value)) timer = setTimeout(() => void poll(mine), intervalMs)
   }
 
   async function resume() {
@@ -60,7 +60,7 @@ export function useArchiveRestore(options: Options = {}) {
   }
 
   async function begin(file: File) {
-    const refusal = archiveRefusal(file)
+    const refusal = getArchiveRefusal(file)
     if (refusal) {
       failure.value = { kind: 'problem', message: refusal }
       return
@@ -75,7 +75,7 @@ export function useArchiveRestore(options: Options = {}) {
       restore.value = started
     } catch (error) {
       if (mine !== run) return
-      failure.value = failureOf(error)
+      failure.value = toFailure(error)
       return
     } finally {
       if (mine === run) starting.value = false
@@ -83,7 +83,7 @@ export function useArchiveRestore(options: Options = {}) {
     void poll(mine)
   }
 
-  const running = computed(() => !!restore.value && !settled(restore.value))
+  const running = computed(() => !!restore.value && !isSettled(restore.value))
 
   onScopeDispose(stop)
   void resume()

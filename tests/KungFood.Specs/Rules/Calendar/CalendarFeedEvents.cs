@@ -11,7 +11,7 @@ public class CalendarFeedEvents
     [Test]
     public async Task An_empty_feed_is_a_calendar_with_its_version_producer_scale_and_name_and_every_line_ends_in_CRLF()
     {
-        var text = CalendarFeedText.Write(Stamp, [], Roster);
+        var text = CalendarFeedWriter.Write(Stamp, [], Roster);
 
         await Assert
             .That(text)
@@ -25,8 +25,8 @@ public class CalendarFeedEvents
     {
         var meal = RecipeMeal("Chili", new DateOnly(2026, 12, 15));
 
-        var first = Lines(CalendarFeedText.Write(Stamp, [meal], Roster));
-        var later = Lines(CalendarFeedText.Write(Stamp.AddDays(3), [meal], Roster));
+        var first = Lines(CalendarFeedWriter.Write(Stamp, [meal], Roster));
+        var later = Lines(CalendarFeedWriter.Write(Stamp.AddDays(3), [meal], Roster));
 
         await Assert.That(first).Contains($"UID:{meal.Meal.Id}@kungfood");
         await Assert.That(first).Contains("DTSTAMP:20261211T083015Z");
@@ -43,7 +43,7 @@ public class CalendarFeedEvents
     {
         var meal = RecipeMeal("Black-eyed peas", new DateOnly(2026, 12, 31));
 
-        var lines = Lines(CalendarFeedText.Write(Stamp, [meal], Roster));
+        var lines = Lines(CalendarFeedWriter.Write(Stamp, [meal], Roster));
 
         await Assert.That(lines).Contains("DTSTART;VALUE=DATE:20261231");
         await Assert.That(lines).Contains("DTEND;VALUE=DATE:20270101");
@@ -55,7 +55,7 @@ public class CalendarFeedEvents
         var out_ = Meal(PlannedMealKind.EatingOut, null, new DateOnly(2026, 12, 15), 0);
         var leftovers = Meal(PlannedMealKind.Leftovers, "Chili", new DateOnly(2026, 12, 16), 0);
 
-        var lines = Lines(CalendarFeedText.Write(Stamp, [out_, leftovers], Roster));
+        var lines = Lines(CalendarFeedWriter.Write(Stamp, [out_, leftovers], Roster));
 
         await Assert.That(lines).Contains("SUMMARY:Eating out");
         await Assert.That(lines).Contains("SUMMARY:Leftovers: Chili");
@@ -66,7 +66,7 @@ public class CalendarFeedEvents
     {
         var gone = RecipeMeal("Old stew", new DateOnly(2026, 12, 15)) with { RecipeGone = true };
 
-        var lines = Lines(CalendarFeedText.Write(Stamp, [gone], Roster));
+        var lines = Lines(CalendarFeedWriter.Write(Stamp, [gone], Roster));
 
         await Assert.That(lines).Contains("SUMMARY:Old stew");
         await Assert
@@ -89,8 +89,8 @@ public class CalendarFeedEvents
         };
         var plain = RecipeMeal("Soup", new DateOnly(2026, 12, 16));
 
-        var described = Description(CalendarFeedText.Write(Stamp, [meal], Roster));
-        var plainly = Description(CalendarFeedText.Write(Stamp, [plain], Roster));
+        var described = Description(CalendarFeedWriter.Write(Stamp, [meal], Roster));
+        var plainly = Description(CalendarFeedWriter.Write(Stamp, [plain], Roster));
 
         await Assert.That(described).IsEqualTo("Eating: Robin\\nScale: 3/2\\nNote: Less spice");
         await Assert.That(plainly).IsEqualTo("Eating: Sam\\, Robin");
@@ -102,7 +102,7 @@ public class CalendarFeedEvents
         var meal = RecipeMeal("Chili", new DateOnly(2026, 12, 15), scale: new Rational(2, 1));
 
         await Assert
-            .That(Description(CalendarFeedText.Write(Stamp, [meal], Roster)))
+            .That(Description(CalendarFeedWriter.Write(Stamp, [meal], Roster)))
             .IsEqualTo("Eating: Sam\\, Robin\\nScale: 2");
     }
 
@@ -116,7 +116,7 @@ public class CalendarFeedEvents
         };
 
         await Assert
-            .That(Description(CalendarFeedText.Write(Stamp, [meal], Roster)))
+            .That(Description(CalendarFeedWriter.Write(Stamp, [meal], Roster)))
             .IsEqualTo("Eating: nobody listed");
     }
 
@@ -129,7 +129,7 @@ public class CalendarFeedEvents
             Outcome = PlannedOutcome.Skipped,
         };
 
-        var lines = Lines(CalendarFeedText.Write(Stamp, [kept, skipped], Roster));
+        var lines = Lines(CalendarFeedWriter.Write(Stamp, [kept, skipped], Roster));
 
         await Assert
             .That(lines.Where(l => l.StartsWith("SUMMARY:")))
@@ -143,7 +143,7 @@ public class CalendarFeedEvents
         var early = RecipeMeal("Dinner", new DateOnly(2026, 12, 15), position: 0);
         var before = RecipeMeal("Breakfast", new DateOnly(2026, 12, 14), position: 3);
 
-        var lines = Lines(CalendarFeedText.Write(Stamp, [late, before, early], Roster));
+        var lines = Lines(CalendarFeedWriter.Write(Stamp, [late, before, early], Roster));
 
         await Assert
             .That(lines.Where(l => l.StartsWith("SUMMARY:")))

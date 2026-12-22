@@ -24,7 +24,7 @@ public class ScanningWithOpenFoodFactsSwitchedOff
             await App.Send<Result<PantryBarcodeLookup>>(new LookUpPantryBarcode(sam, code))
         ).Value;
         await App.Send<Result<PantryView>>(
-            new StockFoodsInPantry(sam, [new PantryPlacement(cupboard, "flour", code)])
+            new MarkPantryFoodsOnHand(sam, [new PantryPlacement(cupboard, "flour", code)])
         );
         var remembered = (
             await App.Send<Result<PantryBarcodeLookup>>(new LookUpPantryBarcode(sam, code))

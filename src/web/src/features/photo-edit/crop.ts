@@ -44,7 +44,7 @@ export function stepCorner(frame: Frame, corner: Corner, key: string, big: boole
   return moveCorner(frame, corner, x * step, y * step)
 }
 
-export function rotatedSize(width: number, height: number, turns: number) {
+export function computeRotatedSize(width: number, height: number, turns: number) {
   return turns % 2 === 0 ? { width, height } : { width: height, height: width }
 }
 
@@ -56,8 +56,8 @@ export interface Rect {
 }
 
 /** The part of the unturned photo, in its own pixels, that the frame shows after `turns` clockwise quarter turns. */
-export function sourceRect(sourceWidth: number, sourceHeight: number, turns: number, frame: Frame): Rect {
-  const turned = rotatedSize(sourceWidth, sourceHeight, turns)
+export function computeSourceRect(sourceWidth: number, sourceHeight: number, turns: number, frame: Frame): Rect {
+  const turned = computeRotatedSize(sourceWidth, sourceHeight, turns)
   const toSource = (u: number, v: number): [number, number] => {
     switch (((turns % 4) + 4) % 4) {
       case 1:
@@ -78,9 +78,9 @@ export function sourceRect(sourceWidth: number, sourceHeight: number, turns: num
 }
 
 /** What to draw and how large the new photo is: the longer side is at most `maxSide`, and a photo is never scaled up. */
-export function outputPlan(sourceWidth: number, sourceHeight: number, turns: number, frame: Frame) {
-  const source = sourceRect(sourceWidth, sourceHeight, turns, frame)
-  const shown = rotatedSize(source.width, source.height, turns)
+export function planOutput(sourceWidth: number, sourceHeight: number, turns: number, frame: Frame) {
+  const source = computeSourceRect(sourceWidth, sourceHeight, turns, frame)
+  const shown = computeRotatedSize(source.width, source.height, turns)
   const scale = Math.min(1, maxSide / Math.max(shown.width, shown.height))
   return {
     source,

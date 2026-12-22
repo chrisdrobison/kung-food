@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RecipeListItem, UpdatedRecipe } from '@/api'
+import type { RecipeListItem, RecipeUpdate } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { chooseFromMenu, closeMenu, menuButton, menuEntries, openMenu } from '@/test/menus'
@@ -95,7 +95,7 @@ describe('the menu of an ingredient line', () => {
     expect(await entriesOf(app, 1)).toEqual(['Show the parts', 'Remove'])
     expect(text(app.root.querySelector('[data-sub-recipe]'))).toBe('Uses the recipe Pizza dough')
     await save(app)
-    const sent = (await app.requests.find((r) => r.method === 'PUT')!.json()) as UpdatedRecipe
+    const sent = (await app.requests.find((r) => r.method === 'PUT')!.json()) as RecipeUpdate
     expect(sent.ingredientGroups![0]!.lines![0]).toMatchObject({ id: 'dough', subRecipeId: doughId })
   })
 })
@@ -135,7 +135,7 @@ describe('the picker', () => {
 
     expect(text(app.root.querySelectorAll('[data-sub-recipe]')[1])).toBe('Uses the recipe Starter')
     await save(app)
-    const sent = (await app.requests.find((r) => r.method === 'PUT')!.json()) as UpdatedRecipe
+    const sent = (await app.requests.find((r) => r.method === 'PUT')!.json()) as RecipeUpdate
     expect(sent.ingredientGroups![0]!.lines![1]).toMatchObject({ text: '200 g mozzarella', subRecipeId: 's' })
     expect(sent.ingredientGroups![0]!.lines![0]).toMatchObject({ subRecipeId: doughId })
   })
@@ -161,7 +161,7 @@ describe('removing the link', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-sub-recipe]')).toBeNull())
     expect(app.input('Ingredient 1').value).toBe('1 batch pizza dough')
     await save(app)
-    const sent = (await app.requests.find((r) => r.method === 'PUT')!.json()) as UpdatedRecipe
+    const sent = (await app.requests.find((r) => r.method === 'PUT')!.json()) as RecipeUpdate
     expect(sent.ingredientGroups![0]!.lines![0]).toMatchObject({ id: 'dough', text: '1 batch pizza dough' })
     expect(sent.ingredientGroups![0]!.lines![0]).not.toHaveProperty('subRecipeId')
   })

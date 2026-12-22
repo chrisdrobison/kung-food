@@ -67,7 +67,7 @@ public class RecipeCopies
         };
 
     private static Recipe CopyOf(Recipe original, Guid? id = null) =>
-        RecipeCopy.CopyRecipe(
+        RecipeCopier.CopyRecipe(
             original,
             id ?? Guid.NewGuid(),
             "Casey Cook's household",
@@ -205,7 +205,7 @@ public class RecipeCopies
         var original = Pie();
         var cookbookId = Guid.NewGuid();
 
-        var copy = RecipeCopy.CopyRecipe(
+        var copy = RecipeCopier.CopyRecipe(
             original,
             Guid.NewGuid(),
             "Casey Cook's household",
@@ -224,7 +224,7 @@ public class RecipeCopies
         var first = new CopiedFrom("Alex's household", Guid.NewGuid(), Guid.NewGuid(), 2, Then);
         var original = Pie(copiedFrom: first);
 
-        var copy = RecipeCopy.CopyRecipe(
+        var copy = RecipeCopier.CopyRecipe(
             original,
             Guid.NewGuid(),
             "Casey Cook's household",

@@ -4,7 +4,7 @@ import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
-import { sizeWords, usedWords as usedWordsOf } from './storageText'
+import { formatSize, formatStorageUsed as usedWordsOf } from './storageText'
 
 const storagePath = `/api/households/${householdId}/storage`
 
@@ -124,7 +124,7 @@ describe('showing a size', () => {
     [1_503_238_553, '1.4 GB'],
     [5_000_000_000, '4.7 GB'],
   ])('shows %i bytes as %s', (bytes, words) => {
-    expect(sizeWords(bytes)).toBe(words)
+    expect(formatSize(bytes)).toBe(words)
   })
 })
 

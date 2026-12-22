@@ -1,6 +1,6 @@
-const clamp = (n) => Math.min(1, Math.max(0, n))
+const clampToUnit = (n) => Math.min(1, Math.max(0, n))
 
-function oklchToLinear(l, c, hDeg) {
+function convertOklchToLinear(l, c, hDeg) {
   const h = (hDeg * Math.PI) / 180
   const a = c * Math.cos(h)
   const b = c * Math.sin(h)
@@ -11,7 +11,7 @@ function oklchToLinear(l, c, hDeg) {
     4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
     -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
     -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
-  ].map(clamp)
+  ].map(clampToUnit)
 }
 
 const toLinear = (v) => {
@@ -30,12 +30,12 @@ export function parseColor(value) {
   m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*(?:[,/]\s*[\d.%]+\s*)?\)$/i.exec(text)
   if (m) return [m[1], m[2], m[3]].map((v) => toLinear(Number(v)))
   m = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)(?:deg)?\s*(?:\/\s*[\d.%]+\s*)?\)$/i.exec(text)
-  if (m) return oklchToLinear(m[2] ? Number(m[1]) / 100 : Number(m[1]), Number(m[3]), Number(m[4]))
+  if (m) return convertOklchToLinear(m[2] ? Number(m[1]) / 100 : Number(m[1]), Number(m[3]), Number(m[4]))
   throw new Error(`cannot read colour "${value}"`)
 }
 
-export function contrast(foreground, background) {
-  const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
-  const [hi, lo] = [lum(parseColor(foreground)), lum(parseColor(background))].sort((a, b) => b - a)
+export function computeContrastRatio(foreground, background) {
+  const computeLuminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+  const [hi, lo] = [computeLuminance(parseColor(foreground)), computeLuminance(parseColor(background))].sort((a, b) => b - a)
   return (hi + 0.05) / (lo + 0.05)
 }

@@ -1,4 +1,4 @@
-import { type Pan, type PanUnit, type Ratio, compare, ratio, sign } from '@/kitchen'
+import { type Pan, type PanUnit, type Rational, compare, createRational, sign } from '@/kitchen'
 
 const NUMBER = String.raw`\d+(?:\.\d+)?(?:\s+\d+/\d+)?|\d+/\d+`
 const UNIT = String.raw`(?:\s*-?\s*(?:(inch(?:es)?|in|cm)(?![a-z])|["″”]))?`
@@ -13,24 +13,24 @@ const sizeInSentence = new RegExp(String.raw`(?<![\d./])(?:${RECTANGLE}|${SINGLE
 const panWords = new RegExp(String.raw`^(?:\s*\([^)]*\))?((?:[\s-]+[a-z]+){0,4}?)[\s-]+(?:pan|tin|dish|skillet|plate|springform)\b`, 'i')
 const notReadWords = new Set(['bundt', 'tube', 'ring', 'muffin', 'cup', 'cups', 'cupcake', 'mini', 'quart', 'quarts'])
 
-function number(text: string): Ratio | null {
+function parseNumber(text: string): Rational | null {
   const mixed = /^(?:(\d+)\s+)?(\d+)\/(\d+)$/.exec(text)
   if (mixed) {
     const bottom = BigInt(mixed[3]!)
-    return bottom === 0n ? null : ratio(BigInt(mixed[1] ?? 0) * bottom + BigInt(mixed[2]!), bottom)
+    return bottom === 0n ? null : createRational(BigInt(mixed[1] ?? 0) * bottom + BigInt(mixed[2]!), bottom)
   }
   const [whole = '', places = ''] = text.split('.')
-  return ratio(BigInt(whole + places), 10n ** BigInt(places.length))
+  return createRational(BigInt(whole + places), 10n ** BigInt(places.length))
 }
 
-function unitOf(...codes: (string | undefined)[]): PanUnit {
+function parseUnit(...codes: (string | undefined)[]): PanUnit {
   const code = codes.find((candidate) => candidate)?.toLowerCase()
   return code === 'cm' ? 'cm' : 'in'
 }
 
 function build(shape: 'round' | 'square' | 'rectangle', first: string, second: string | undefined, unit: PanUnit): Pan | null {
-  const size = number(first)
-  const other = second === undefined ? size : number(second)
+  const size = parseNumber(first)
+  const other = second === undefined ? size : parseNumber(second)
   if (!size || !other || sign(size) <= 0 || sign(other) <= 0) return null
   if (shape !== 'rectangle') return { shape, size, unit }
   return compare(size, other) === 0 ? { shape: 'square', size, unit } : { shape, width: size, length: other, unit }
@@ -40,13 +40,13 @@ function build(shape: 'round' | 'square' | 'rectangle', first: string, second: s
 export function readPan(text: string): Pan | null {
   const value = text.trim()
   const rectangle = typedRectangle.exec(value)
-  if (rectangle) return build('rectangle', rectangle[1]!, rectangle[3], unitOf(rectangle[4], rectangle[2]))
+  if (rectangle) return build('rectangle', rectangle[1]!, rectangle[3], parseUnit(rectangle[4], rectangle[2]))
   const single = typedSingle.exec(value)
   if (!single) return null
-  return build(single[3]?.toLowerCase() === 'square' ? 'square' : 'round', single[1]!, undefined, unitOf(single[2]))
+  return build(single[3]?.toLowerCase() === 'square' ? 'square' : 'round', single[1]!, undefined, parseUnit(single[2]))
 }
 
-function inSentence(sentence: string): Pan | null {
+function findPanInSentence(sentence: string): Pan | null {
   for (const match of sentence.matchAll(sizeInSentence)) {
     const tail = panWords.exec(sentence.slice(match.index + match[0].length))
     if (!tail) continue
@@ -55,31 +55,31 @@ function inSentence(sentence: string): Pan | null {
     const isRectangle = match[3] !== undefined
     const unitCode = isRectangle ? match[4] ?? match[2] : match[6]
     if (isRectangle) {
-      const pan = build('rectangle', match[1]!, match[3], unitOf(unitCode))
+      const pan = build('rectangle', match[1]!, match[3], parseUnit(unitCode))
       if (pan) return pan
       continue
     }
     const shape = words.find((word) => word === 'round' || word === 'square')
     if (!unitCode && words[0] !== 'round' && words[0] !== 'square') continue
     if (words.includes('loaf')) continue
-    const pan = build(shape === 'square' ? 'square' : 'round', match[5]!, undefined, unitOf(unitCode))
+    const pan = build(shape === 'square' ? 'square' : 'round', match[5]!, undefined, parseUnit(unitCode))
     if (pan) return pan
   }
   return null
 }
 
 /** The first pan a step names: a size with a pan, tin, dish, skillet, plate or springform after it in the same sentence. Null when none does. */
-export function panInSteps(steps: readonly string[]): Pan | null {
+export function findPanInSteps(steps: readonly string[]): Pan | null {
   for (const step of steps) {
     for (const sentence of step.split(/(?<=[.!?])\s+/)) {
-      const pan = inSentence(sentence)
+      const pan = findPanInSentence(sentence)
       if (pan) return pan
     }
   }
   return null
 }
 
-function numberText(value: Ratio): string {
+function formatNumber(value: Rational): string {
   if (value.d === 1n) return `${value.n}`
   for (let places = 1; places <= 6; places++) {
     const scaled = value.n * 10n ** BigInt(places)
@@ -93,13 +93,13 @@ function numberText(value: Ratio): string {
 }
 
 /** The pan written the one way the dialog fills a field with: `9 in round`, `8 in square`, `9x13 in`, `23 cm round`. */
-export function panText(pan: Pan): string {
-  if (pan.shape === 'rectangle') return `${numberText(pan.width)}x${numberText(pan.length)} ${pan.unit}`
-  return `${numberText(pan.size)} ${pan.unit} ${pan.shape}`
+export function formatPanInput(pan: Pan): string {
+  if (pan.shape === 'rectangle') return `${formatNumber(pan.width)}x${formatNumber(pan.length)} ${pan.unit}`
+  return `${formatNumber(pan.size)} ${pan.unit} ${pan.shape}`
 }
 
 /** How a pan reads: `Round, 9 in across`, `Square, 8 in`, `Rectangle, 9 × 13 in`. */
 export function describePan(pan: Pan): string {
-  if (pan.shape === 'rectangle') return `Rectangle, ${numberText(pan.width)} × ${numberText(pan.length)} ${pan.unit}`
-  return pan.shape === 'round' ? `Round, ${numberText(pan.size)} ${pan.unit} across` : `Square, ${numberText(pan.size)} ${pan.unit}`
+  if (pan.shape === 'rectangle') return `Rectangle, ${formatNumber(pan.width)} × ${formatNumber(pan.length)} ${pan.unit}`
+  return pan.shape === 'round' ? `Round, ${formatNumber(pan.size)} ${pan.unit} across` : `Square, ${formatNumber(pan.size)} ${pan.unit}`
 }

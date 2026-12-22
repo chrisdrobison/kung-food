@@ -10,11 +10,11 @@ internal static class WeekPlanReply
 {
     public static CallToolResult From(WeekPlanView plan)
     {
-        var output = Output(plan);
-        return McpReply.Success(Text(output), output);
+        var output = BuildOutput(plan);
+        return McpReply.Success(FormatText(output), output);
     }
 
-    public static WeekPlanOutput Output(WeekPlanView plan)
+    public static WeekPlanOutput BuildOutput(WeekPlanView plan)
     {
         var names = plan.Eaters.ToDictionary(e => e.Id, e => e.Name);
         var days = Enumerable
@@ -27,7 +27,7 @@ internal static class WeekPlanReply
                     .. plan
                         .Meals.Where(m => m.Meal.Day == day)
                         .OrderBy(m => m.Meal.Position)
-                        .Select(m => Meal(m, names)),
+                        .Select(m => ToMealOutput(m, names)),
                 ]
             ))
             .ToList();
@@ -39,7 +39,10 @@ internal static class WeekPlanReply
         );
     }
 
-    private static PlanMealOutput Meal(PlannedMealView view, Dictionary<Guid, string> names) =>
+    private static PlanMealOutput ToMealOutput(
+        PlannedMealView view,
+        Dictionary<Guid, string> names
+    ) =>
         new(
             view.Meal.Id,
             view.Meal.Kind switch
@@ -73,7 +76,7 @@ internal static class WeekPlanReply
             view.RecipeGone
         );
 
-    public static string Text(WeekPlanOutput plan)
+    public static string FormatText(WeekPlanOutput plan)
     {
         var text = new StringBuilder();
         text.AppendLine(
@@ -88,14 +91,14 @@ internal static class WeekPlanReply
             if (day.Meals.Count == 0)
                 text.AppendLine("  nothing planned");
             foreach (var meal in day.Meals)
-                text.AppendLine($"  - {Line(meal)}");
+                text.AppendLine($"  - {FormatMealLine(meal)}");
         }
         if (plan.Days.All(d => d.Meals.Count == 0))
             text.AppendLine("Nothing is planned this week.");
         return text.ToString().TrimEnd();
     }
 
-    private static string Line(PlanMealOutput meal)
+    private static string FormatMealLine(PlanMealOutput meal)
     {
         var line = new StringBuilder(
             meal.Kind switch

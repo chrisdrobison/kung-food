@@ -44,7 +44,7 @@ internal static class ShoppingMapping
     /// <summary>The amount, with no parts when a fraction exceeds 64 bits.</summary>
     private static ShoppingAmountDetail ToDetail(ShoppingAmount amount)
     {
-        var parts = amount.Parts.Select(Part).ToList();
+        var parts = amount.Parts.Select(ToAmountPart).ToList();
         return parts.Any(p => p is null)
             ? new ShoppingAmountDetail([], false)
             : new ShoppingAmountDetail(
@@ -54,7 +54,7 @@ internal static class ShoppingMapping
             );
     }
 
-    private static ShoppingAmountPartDetail? Part(Quantity quantity) =>
+    private static ShoppingAmountPartDetail? ToAmountPart(Quantity quantity) =>
         TryFraction(quantity.Lo) is { } lo
         && (quantity.Hi is null || TryFraction(quantity.Hi.Value) is not null)
             ? new ShoppingAmountPartDetail(
@@ -66,7 +66,7 @@ internal static class ShoppingMapping
 
     private static ShoppingContributionDetail ToDetail(ShoppingContribution contribution)
     {
-        var quantity = contribution.Quantity is { } stated ? Part(stated) : null;
+        var quantity = contribution.Quantity is { } stated ? ToAmountPart(stated) : null;
         return new ShoppingContributionDetail(
             contribution.Id,
             contribution.LineText,

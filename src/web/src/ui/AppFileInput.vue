@@ -21,15 +21,15 @@ defineProps<{
 const id = useId()
 const input = ref<HTMLInputElement | null>(null)
 
-function sizeOf(bytes: number) {
+function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} bytes`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-const chosen = computed(() => (model.value ? `${model.value.name}, ${sizeOf(model.value.size)}` : ''))
+const chosen = computed(() => (model.value ? `${model.value.name}, ${formatFileSize(model.value.size)}` : ''))
 
-function changed(event: Event) {
+function onFileChange(event: Event) {
   model.value = (event.target as HTMLInputElement).files?.[0] ?? null
 }
 
@@ -49,7 +49,7 @@ watch(model, (file) => {
       :capture="capture"
       :disabled="disabled"
       class="peer sr-only"
-      @change="changed"
+      @change="onFileChange"
     />
     <label
       :for="id"
@@ -78,7 +78,7 @@ watch(model, (file) => {
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="[hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined"
       class="min-h-(--kf-control) w-full min-w-0 rounded-md border border-line-strong bg-surface p-0.5 text-(length:--kf-field-text) text-ink file:mr-3 file:min-h-(--kf-control-sm) file:cursor-pointer file:rounded-md file:border-0 file:bg-sunken file:px-3 file:text-(length:--kf-field-text) file:font-medium file:text-ink"
-      @change="changed"
+      @change="onFileChange"
     />
     <p v-if="chosen" class="break-all text-sm text-ink-muted" data-file-chosen>
       {{ chosen }}

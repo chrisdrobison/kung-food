@@ -27,14 +27,14 @@ internal static class WprmIngredientGroups
                         [
                             .. group
                                 .QuerySelectorAll("li.wprm-recipe-ingredient")
-                                .Select(item => Line(item, parenthesised))
+                                .Select(item => ReadLine(item, parenthesised))
                                 .Where(line => line.Length > 0),
                         ]
                     )),
             ];
     }
 
-    private static string Line(IElement item, bool parenthesised)
+    private static string ReadLine(IElement item, bool parenthesised)
     {
         var line = string.Join(
             ' ',

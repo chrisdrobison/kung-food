@@ -36,7 +36,7 @@ internal static class MenuExamples
         );
 
     public static MenuTimeline Timeline(DateOnly date, TimeOnly time, params TimedDish[] dishes) =>
-        MenuTimeline.Of(date, time, dishes);
+        MenuTimeline.BuildTimeline(date, time, dishes);
 
     public static string[] Lines(MenuTimeline timeline) =>
         [

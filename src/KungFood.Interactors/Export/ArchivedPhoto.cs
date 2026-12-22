@@ -25,7 +25,7 @@ internal sealed record ArchivedPhoto(byte[] Content, string Extension)
         if (await blobs.ReadAsync(householdId, photo.Original, cancellationToken) is { } original)
             return new ArchivedPhoto(
                 original.Content,
-                ExtensionOf(original.ContentType) ?? ExtensionOf(photo.Format)
+                GetExtension(original.ContentType) ?? GetExtension(photo.Format)
             );
 
         foreach (
@@ -37,14 +37,14 @@ internal sealed record ArchivedPhoto(byte[] Content, string Extension)
             if (await blobs.ReadAsync(householdId, variant.Blob, cancellationToken) is { } copy)
                 return new ArchivedPhoto(
                     copy.Content,
-                    ExtensionOf(copy.ContentType)
+                    GetExtension(copy.ContentType)
                         ?? (variant.Format == PhotoVariantFormat.Avif ? "avif" : "webp")
                 );
         }
         return null;
     }
 
-    private static string? ExtensionOf(string? contentType) =>
+    private static string? GetExtension(string? contentType) =>
         contentType?.Split(';')[0].Trim().ToLowerInvariant() switch
         {
             "image/jpeg" => "jpg",
@@ -56,7 +56,7 @@ internal sealed record ArchivedPhoto(byte[] Content, string Extension)
             _ => null,
         };
 
-    private static string ExtensionOf(ImageFormat format) =>
+    private static string GetExtension(ImageFormat format) =>
         format switch
         {
             ImageFormat.Jpeg => "jpg",

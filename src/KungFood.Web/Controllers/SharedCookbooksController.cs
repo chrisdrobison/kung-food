@@ -45,10 +45,10 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var accepted = await bus.InvokeAsync<Result<SharedCookbookListing>>(
-            new AcceptCookbookShare(HttpContext.Caller(), request.Token),
+            new AcceptCookbookShare(HttpContext.GetCaller(), request.Token),
             cancellationToken
         );
-        return accepted.IsSuccess ? Ok(accepted.Value.ToListItem()) : Refused(accepted);
+        return accepted.IsSuccess ? Ok(accepted.Value.ToListItem()) : ToRefusal(accepted);
     }
 
     /// <summary>Lists the cookbooks of other households that the household reads.</summary>
@@ -66,7 +66,7 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var listed = await bus.InvokeAsync<IReadOnlyList<SharedCookbookListing>>(
-            new ListSharedCookbooks(HttpContext.Caller()),
+            new ListSharedCookbooks(HttpContext.GetCaller()),
             cancellationToken
         );
         return Ok((IReadOnlyList<SharedCookbookListItem>)[.. listed.Select(c => c.ToListItem())]);
@@ -89,10 +89,10 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var read = await bus.InvokeAsync<Result<SharedCookbookContents>>(
-            new GetSharedCookbook(HttpContext.Caller(), cookbookId),
+            new GetSharedCookbook(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
-        return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
+        return read.IsSuccess ? Ok(read.Value.ToDetail()) : ToRefusal(read);
     }
 
     /// <summary>Stops the household reading a cookbook. The cookbook itself is not changed.</summary>
@@ -114,10 +114,10 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var left = await bus.InvokeAsync<Result>(
-            new LeaveSharedCookbook(HttpContext.Caller(), cookbookId),
+            new LeaveSharedCookbook(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
-        return left.IsSuccess ? NoContent() : Refused(left);
+        return left.IsSuccess ? NoContent() : ToRefusal(left);
     }
 
     /// <summary>Reads a recipe of a cookbook shared with the household.</summary>
@@ -140,10 +140,10 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var read = await bus.InvokeAsync<Result<Domain.Recipes.Recipe>>(
-            new GetSharedRecipe(HttpContext.Caller(), cookbookId, recipeId),
+            new GetSharedRecipe(HttpContext.GetCaller(), cookbookId, recipeId),
             cancellationToken
         );
-        return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
+        return read.IsSuccess ? Ok(read.Value.ToDetail()) : ToRefusal(read);
     }
 
     /// <summary>Saves a recipe of a cookbook the household may edit as the recipe's next version.</summary>
@@ -172,15 +172,15 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
         Guid householdId,
         Guid cookbookId,
         Guid recipeId,
-        UpdatedRecipe request,
+        RecipeUpdate request,
         CancellationToken cancellationToken
     )
     {
         var saved = await bus.InvokeAsync<Result<Domain.Recipes.Recipe>>(
-            request.ToSharedCommand(HttpContext.Caller(), cookbookId, recipeId),
+            request.ToSharedCommand(HttpContext.GetCaller(), cookbookId, recipeId),
             cancellationToken
         );
-        return saved.IsSuccess ? Ok(saved.Value.ToDetail()) : Refused(saved);
+        return saved.IsSuccess ? Ok(saved.Value.ToDetail()) : ToRefusal(saved);
     }
 
     /// <summary>Saves a copy of a recipe of a cookbook shared with the household as a new recipe of the household.</summary>
@@ -209,7 +209,7 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var copied = await bus.InvokeAsync<Result<Domain.Recipes.Recipe>>(
-            new SaveCopyOfSharedRecipe(HttpContext.Caller(), cookbookId, recipeId),
+            new SaveCopyOfSharedRecipe(HttpContext.GetCaller(), cookbookId, recipeId),
             cancellationToken
         );
         return copied.IsSuccess
@@ -218,7 +218,7 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
                 new { householdId, recipeId = copied.Value.Id },
                 copied.Value.ToDetail()
             )
-            : Refused(copied);
+            : ToRefusal(copied);
     }
 
     /// <summary>Takes a recipe out of a cookbook the household may edit.</summary>
@@ -245,10 +245,10 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var taken = await bus.InvokeAsync<Result>(
-            new TakeRecipeOutOfSharedCookbook(HttpContext.Caller(), cookbookId, recipeId),
+            new TakeRecipeOutOfSharedCookbook(HttpContext.GetCaller(), cookbookId, recipeId),
             cancellationToken
         );
-        return taken.IsSuccess ? NoContent() : Refused(taken);
+        return taken.IsSuccess ? NoContent() : ToRefusal(taken);
     }
 
     /// <summary>Sets the order of the recipes and sections of a cookbook the household may edit.</summary>
@@ -277,14 +277,14 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     {
         var ordered = await bus.InvokeAsync<Result>(
             new SetSharedCookbookOrder(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 cookbookId,
                 request.RecipeIds ?? [],
                 request.ToDomain()
             ),
             cancellationToken
         );
-        return ordered.IsSuccess ? NoContent() : Refused(ordered);
+        return ordered.IsSuccess ? NoContent() : ToRefusal(ordered);
     }
 
     /// <summary>Reads one sized copy of the photo of a recipe of a shared cookbook.</summary>
@@ -310,18 +310,18 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var read = await bus.InvokeAsync<Result<Blob>>(
-            new GetSharedRecipePhotoImage(HttpContext.Caller(), cookbookId, recipeId, variant),
+            new GetSharedRecipePhotoImage(HttpContext.GetCaller(), cookbookId, recipeId, variant),
             cancellationToken
         );
         if (read.IsFailed)
-            return Refused(read);
+            return ToRefusal(read);
 
         Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         Response.Headers.XContentTypeOptions = "nosniff";
         return File(read.Value.Content, read.Value.ContentType);
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             var error when RecipeRefusals.ToProblem(error) is { } problem => StatusCode(
@@ -330,41 +330,41 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
             ),
             CookbookReadOnly => StatusCode(
                 Problems.CookbookReadOnly.Status,
-                Problems.CookbookReadOnly.Refusing(
+                Problems.CookbookReadOnly.CreateProblemDetails(
                     "Your household can read this cookbook, not change it."
                 )
             ),
             CookbookOrderMismatch => StatusCode(
                 Problems.CookbookOrderMismatch.Status,
-                Problems.CookbookOrderMismatch.Refusing(
+                Problems.CookbookOrderMismatch.CreateProblemDetails(
                     "That order is not exactly the recipes and sections the cookbook holds now, each once."
                 )
             ),
             CookbookShareNotUsable => StatusCode(
                 Problems.CookbookShareNotUsable.Status,
-                Problems.CookbookShareNotUsable.Refusing(
+                Problems.CookbookShareNotUsable.CreateProblemDetails(
                     "That link cannot be used. It may have expired, been used or been withdrawn."
                 )
             ),
             CookbookAlreadyYours => StatusCode(
                 Problems.CookbookAlreadyYours.Status,
-                Problems.CookbookAlreadyYours.Refusing(
+                Problems.CookbookAlreadyYours.CreateProblemDetails(
                     "That cookbook is already your household's own."
                 )
             ),
             NoSuchCookbook => StatusCode(
                 Problems.NoSuchCookbook.Status,
-                Problems.NoSuchCookbook.Refusing(
+                Problems.NoSuchCookbook.CreateProblemDetails(
                     "No cookbook with that id is shared with this household."
                 )
             ),
             NoSuchRecipe => StatusCode(
                 Problems.NoSuchRecipe.Status,
-                Problems.NoSuchRecipe.Refusing("That recipe is not in the cookbook.")
+                Problems.NoSuchRecipe.CreateProblemDetails("That recipe is not in the cookbook.")
             ),
             NoSuchRecipePhoto => StatusCode(
                 Problems.NoSuchRecipePhoto.Status,
-                Problems.NoSuchRecipePhoto.Refusing("The recipe has no such photo.")
+                Problems.NoSuchRecipePhoto.CreateProblemDetails("The recipe has no such photo.")
             ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };

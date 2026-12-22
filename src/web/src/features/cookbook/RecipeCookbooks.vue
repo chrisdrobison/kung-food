@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ApiProblem } from '@/api'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -13,8 +13,8 @@ import {
   type RecipeCookbook,
   NAME_MAX_LENGTH,
   addRecipeTo,
-  createCookbookOf,
-  failureMessage,
+  createNamedCookbook,
+  getFailureMessage,
   loadCookbooks,
   loadCookbooksOfRecipe,
   removeRecipeFrom,
@@ -34,7 +34,7 @@ const newName = ref('')
 const nameError = ref<string | undefined>()
 
 const held = computed(() => new Set(holding.value.map((cookbook) => cookbook.id)))
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
+const compareByName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
 
 async function load() {
   if (props.offline) return
@@ -65,7 +65,7 @@ async function toggle(cookbook: { id: string; name: string }, on: boolean) {
   try {
     if (on) {
       await addRecipeTo(cookbook.id, props.recipeId)
-      holding.value = [...holding.value, { id: cookbook.id, name: cookbook.name }].sort(byName)
+      holding.value = [...holding.value, { id: cookbook.id, name: cookbook.name }].sort(compareByName)
       status.value = `${props.title} added to ${cookbook.name}.`
     } else {
       await removeRecipeFrom(cookbook.id, props.recipeId)
@@ -73,7 +73,7 @@ async function toggle(cookbook: { id: string; name: string }, on: boolean) {
       status.value = `${props.title} removed from ${cookbook.name}.`
     }
   } catch (error) {
-    problem.value = `Could not change ${cookbook.name}. ${failureMessage(failureOf(error))}`
+    problem.value = `Could not change ${cookbook.name}. ${getFailureMessage(toFailure(error))}`
     status.value = ''
   } finally {
     busy.value = null
@@ -95,14 +95,14 @@ async function create() {
   }
   busy.value = 'new'
   try {
-    const made = await createCookbookOf(name, '')
-    all.value = [...all.value, made].sort(byName)
+    const made = await createNamedCookbook(name, '')
+    all.value = [...all.value, made].sort(compareByName)
     newName.value = ''
     busy.value = null
     await toggle(made, true)
   } catch (error) {
     const type = error instanceof ApiProblem ? (error.type?.split(':').pop() ?? '') : ''
-    const message = failureMessage(failureOf(error))
+    const message = getFailureMessage(toFailure(error))
     if (type === 'cookbook-name-invalid' || type === 'cookbook-name-taken') nameError.value = message
     else problem.value = message
   } finally {

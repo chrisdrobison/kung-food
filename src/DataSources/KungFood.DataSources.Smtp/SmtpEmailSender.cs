@@ -21,7 +21,7 @@ internal sealed class SmtpEmailSender(SmtpOptions options) : IEmailSender
         mime.Body = new TextPart("plain") { Text = message.Text };
 
         using var client = new SmtpClient { Timeout = TimeoutMilliseconds };
-        await client.ConnectAsync(options.Host!, options.Port, Security(), cancellationToken);
+        await client.ConnectAsync(options.Host!, options.Port, ChooseSecurity(), cancellationToken);
         if (!string.IsNullOrEmpty(options.Username))
             await client.AuthenticateAsync(
                 options.Username,
@@ -33,7 +33,7 @@ internal sealed class SmtpEmailSender(SmtpOptions options) : IEmailSender
         await client.DisconnectAsync(quit: true, cancellationToken);
     }
 
-    private SecureSocketOptions Security() =>
+    private SecureSocketOptions ChooseSecurity() =>
         !options.RequireTls ? SecureSocketOptions.None
         : options.Port == TlsOnConnectPort ? SecureSocketOptions.SslOnConnect
         : SecureSocketOptions.StartTls;

@@ -7,7 +7,7 @@ import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { publicPageHeading, publicPageInfo, publicPageLine, turnOffQuestion, turnOffWarning } from './sharingWords'
+import { publicPageHeading, publicPageInfo, publicPageLine, turnOffQuestion, turnOffWarning } from './sharingText'
 import { usePublicPage } from './usePublicPage'
 
 const props = defineProps<{ cookbookId: string; active: boolean }>()

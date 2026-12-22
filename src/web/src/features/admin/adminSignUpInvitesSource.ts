@@ -14,4 +14,4 @@ export async function makeInvite(email: string, sendEmail: boolean) {
 export const revokeInvite = (id: string) => revokeSignUpInvite({ path: { id } })
 
 /** The link the admin hands on: the token follows `#`, so no server is sent it when the page opens. */
-export const signUpInviteLink = (token: string, origin: string) => `${origin}/register#${token}`
+export const buildSignUpInviteLink = (token: string, origin: string) => `${origin}/register#${token}`

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { useByWords } from './pantryUseBy'
+import { formatUseByWords } from './pantryUseBy'
 
 const today = '2026-12-16'
 
-describe('useByWords', () => {
+describe('formatUseByWords', () => {
   it('says nothing when there is no date', () => {
-    expect(useByWords(undefined, today)).toBeNull()
-    expect(useByWords(null, today)).toBeNull()
+    expect(formatUseByWords(undefined, today)).toBeNull()
+    expect(formatUseByWords(null, today)).toBeNull()
   })
 
   it.each([
@@ -20,16 +20,16 @@ describe('useByWords', () => {
     ['2026-12-23', 'Use by 23 Dec', 'muted'],
     ['2027-01-18', 'Use by 18 Jan 2027', 'muted'],
   ])('puts %s as "%s" in the %s tone', (date, text, tone) => {
-    expect(useByWords(date, today)).toEqual({ text, tone })
+    expect(formatUseByWords(date, today)).toEqual({ text, tone })
   })
 
   it('counts calendar days across a month and a year', () => {
-    expect(useByWords('2027-01-01', '2026-12-31')).toEqual({ text: 'Use by tomorrow', tone: 'caution' })
-    expect(useByWords('2027-01-02', '2026-12-31')).toEqual({ text: 'Use by Saturday', tone: 'muted' })
-    expect(useByWords('2026-12-31', '2027-01-01')).toEqual({ text: 'Use-by date was 31 Dec 2026', tone: 'bad' })
+    expect(formatUseByWords('2027-01-01', '2026-12-31')).toEqual({ text: 'Use by tomorrow', tone: 'caution' })
+    expect(formatUseByWords('2027-01-02', '2026-12-31')).toEqual({ text: 'Use by Saturday', tone: 'muted' })
+    expect(formatUseByWords('2026-12-31', '2027-01-01')).toEqual({ text: 'Use-by date was 31 Dec 2026', tone: 'bad' })
   })
 
   it('leaves a leap day as it is', () => {
-    expect(useByWords('2028-02-29', '2028-02-28')).toEqual({ text: 'Use by tomorrow', tone: 'caution' })
+    expect(formatUseByWords('2028-02-29', '2028-02-28')).toEqual({ text: 'Use by tomorrow', tone: 'caution' })
   })
 })

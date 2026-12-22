@@ -11,7 +11,7 @@ public static class WeekTieBreak
     private const ulong Offset = 14695981039346656037;
     private const ulong Prime = 1099511628211;
 
-    public static ulong Key(Guid recipeId, DateOnly monday)
+    public static ulong ComputeKey(Guid recipeId, DateOnly monday)
     {
         Span<byte> bytes = stackalloc byte[20];
         BinaryPrimitives.WriteInt32LittleEndian(bytes, monday.DayNumber);

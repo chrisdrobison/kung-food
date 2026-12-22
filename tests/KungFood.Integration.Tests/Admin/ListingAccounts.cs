@@ -41,7 +41,7 @@ public class ListingAccounts
         var invitation = await ana.InviteAsync(App);
         await App.Send<Result<Household>>(new AcceptInvitation(ben, invitation.Token));
         var cy = await SignedUp.RegisterAsync(App, $"Cy {token}");
-        await App.Send<Result>(new SetPassword(cy.AccountId, "hash"));
+        await App.Send<Result>(new SetPasswordHash(cy.AccountId, "hash"));
         await App.Send<Result>(
             new LinkExternalLogin(cy.AccountId, "google", AccountScenes.NewSubject())
         );

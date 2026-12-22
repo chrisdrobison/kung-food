@@ -16,7 +16,7 @@ public class ShoppingListViews
     {
         var list = OfTyped("unicorn glitter", "oat milk", "flour", "2 lemons", "milk");
 
-        var view = View(list, Catalogue);
+        var view = BuildView(list, Catalogue);
 
         await Assert
             .That(Names(view))
@@ -37,7 +37,7 @@ public class ShoppingListViews
         var lemon = list.Items.Single(i => i.FoodId == "lemon").Id;
         list = SetChecked(SetChecked(list, apple, true)!, lemon, true)!;
 
-        var view = View(list, Catalogue);
+        var view = BuildView(list, Catalogue);
 
         await Assert
             .That(view.Aisles.Single().Items.Select(i => i.Item.Text))
@@ -47,7 +47,7 @@ public class ShoppingListViews
     [Test]
     public async Task A_list_nobody_used_reads_as_no_aisles_at_its_own_version()
     {
-        var view = View(ShoppingList.Empty with { Version = 7 }, Catalogue);
+        var view = BuildView(ShoppingList.Empty with { Version = 7 }, Catalogue);
 
         await Assert.That(view.Aisles).IsEmpty();
         await Assert.That(view.Version).IsEqualTo(7);

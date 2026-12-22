@@ -30,7 +30,7 @@ internal static class HouseholdSession
     ) =>
         db.RunInHouseholdAsync(
             householdId,
-            () => db.InTransactionAsync(work, cancellationToken),
+            () => db.RunInTransactionAsync(work, cancellationToken),
             cancellationToken
         );
 }

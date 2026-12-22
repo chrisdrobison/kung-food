@@ -13,20 +13,20 @@ public class RecipeFacts
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static readonly YieldDraft SixServings = new(6, 1, null, null, "servings");
+    private static readonly YieldInput SixServings = new(6, 1, null, null, "servings");
 
-    private RecipeFactsDraft Facts(
-        YieldDraft? yield = null,
+    private RecipeFactsInput Facts(
+        YieldInput? yield = null,
         int? prep = null,
         int? cook = null,
         int? total = null,
         params string[] notes
     ) => new(yield, prep, cook, total, notes);
 
-    private Task<Result<Recipe>> Create(Caller who, RecipeFactsDraft? facts) =>
+    private Task<Result<Recipe>> Create(Caller who, RecipeFactsInput? facts) =>
         App.Send<Result<Recipe>>(new CreateRecipe(who, "Chili", [], [], Facts: facts));
 
-    private Task<Result<Recipe>> Change(Caller who, Recipe current, RecipeFactsDraft? facts) =>
+    private Task<Result<Recipe>> Change(Caller who, Recipe current, RecipeFactsInput? facts) =>
         App.Send<Result<Recipe>>(
             new UpdateRecipe(who, current.Id, current.Version, "Chili", [], [], facts)
         );
@@ -64,9 +64,9 @@ public class RecipeFacts
 
         var words = await Create(
             sam,
-            Facts(new YieldDraft(null, null, null, null, " one 9-inch pie "))
+            Facts(new YieldInput(null, null, null, null, " one 9-inch pie "))
         );
-        var empty = await Create(sam, Facts(new YieldDraft(null, null, null, null, "  ")));
+        var empty = await Create(sam, Facts(new YieldInput(null, null, null, null, "  ")));
 
         await Assert
             .That(words.Value.Yield)
@@ -79,7 +79,7 @@ public class RecipeFacts
     {
         var sam = await App.NewHouseholdAsync();
 
-        var made = await Create(sam, Facts(new YieldDraft(4, 1, 6, 1, "servings")));
+        var made = await Create(sam, Facts(new YieldInput(4, 1, 6, 1, "servings")));
 
         await Assert
             .That(made.Value.Yield)
@@ -108,7 +108,7 @@ public class RecipeFacts
 
         var made = await Create(
             sam,
-            Facts(new YieldDraft(numerator, denominator, numeratorTo, denominatorTo, "servings"))
+            Facts(new YieldInput(numerator, denominator, numeratorTo, denominatorTo, "servings"))
         );
 
         await Assert.That(made.IsFailed).IsTrue();
@@ -121,7 +121,7 @@ public class RecipeFacts
     {
         var sam = await App.NewHouseholdAsync();
 
-        var made = await Create(sam, Facts(new YieldDraft(6, 1, null, null, new string('x', 61))));
+        var made = await Create(sam, Facts(new YieldInput(6, 1, null, null, new string('x', 61))));
 
         await Assert.That(((RecipeInvalid)made.Errors.Single()).Field).IsEqualTo("yield.unit");
     }
@@ -161,12 +161,12 @@ public class RecipeFacts
 
         var many = await Create(
             sam,
-            new RecipeFactsDraft(Notes: [.. Enumerable.Range(0, 21).Select(i => $"Note {i}")])
+            new RecipeFactsInput(Notes: [.. Enumerable.Range(0, 21).Select(i => $"Note {i}")])
         );
-        var long_ = await Create(sam, new RecipeFactsDraft(Notes: ["fine", new string('n', 2001)]));
+        var long_ = await Create(sam, new RecipeFactsInput(Notes: ["fine", new string('n', 2001)]));
         var edge = await Create(
             sam,
-            new RecipeFactsDraft(
+            new RecipeFactsInput(
                 Notes: [.. Enumerable.Range(0, 20).Select(_ => new string('n', 2000))]
             )
         );
@@ -182,7 +182,7 @@ public class RecipeFacts
         var sam = await App.NewHouseholdAsync();
         var notes = Enumerable.Range(0, 20).Select(i => $"Note {i}").Concat(["", "  "]);
 
-        var made = await Create(sam, new RecipeFactsDraft(Notes: [.. notes]));
+        var made = await Create(sam, new RecipeFactsInput(Notes: [.. notes]));
 
         await Assert.That(made.Value.Notes.Count).IsEqualTo(20);
     }
@@ -198,7 +198,7 @@ public class RecipeFacts
                 sam,
                 made,
                 Facts(
-                    new YieldDraft(8, 1, null, null, "servings"),
+                    new YieldInput(8, 1, null, null, "servings"),
                     null,
                     25,
                     null,
@@ -243,7 +243,7 @@ public class RecipeFacts
             sam,
             first,
             Facts(
-                new YieldDraft(8, 1, null, null, "servings"),
+                new YieldInput(8, 1, null, null, "servings"),
                 null,
                 30,
                 50,

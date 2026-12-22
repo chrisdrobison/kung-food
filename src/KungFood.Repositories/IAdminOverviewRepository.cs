@@ -7,7 +7,7 @@ namespace KungFood.Repositories;
 public interface IAdminOverviewRepository
 {
     /// <summary>Accounts, households (not being deleted), the bytes in the stored-file ledger, and the model spend in <paramref name="month"/>.</summary>
-    Task<AdminOverviewCounts> CountsAsync(
+    Task<AdminOverviewCounts> GetCountsAsync(
         UsageMonth month,
         CancellationToken cancellationToken = default
     );

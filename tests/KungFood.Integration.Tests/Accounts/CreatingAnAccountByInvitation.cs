@@ -271,7 +271,7 @@ public class CreatingAnAccountByInvitation
         );
 
     private Task<bool> EmailInUseAsync(string email) =>
-        App.Through<IAccountRepository, bool>(accounts => accounts.EmailInUseAsync(email));
+        App.Through<IAccountRepository, bool>(accounts => accounts.IsEmailInUseAsync(email));
 
     public enum Way
     {

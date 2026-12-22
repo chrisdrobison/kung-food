@@ -19,14 +19,14 @@ public class SubRecipeRules
     {
         var links = new SubRecipeLink[] { new(Margherita, Dough) };
 
-        await Assert.That(SubRecipes.Refusal(Margherita, Dough, Household, links)).IsNull();
-        await Assert.That(SubRecipes.Refusal(Dough, Starter, Household, links)).IsNull();
+        await Assert.That(SubRecipes.ExplainRefusal(Margherita, Dough, Household, links)).IsNull();
+        await Assert.That(SubRecipes.ExplainRefusal(Dough, Starter, Household, links)).IsNull();
     }
 
     [Test]
     public async Task A_recipe_that_is_not_of_the_household_is_refused()
     {
-        var refusal = SubRecipes.Refusal(Margherita, Guid.NewGuid(), Household, []);
+        var refusal = SubRecipes.ExplainRefusal(Margherita, Guid.NewGuid(), Household, []);
 
         await Assert.That(refusal).IsEqualTo("is not a recipe of this household");
     }
@@ -34,7 +34,7 @@ public class SubRecipeRules
     [Test]
     public async Task A_recipe_may_not_use_itself()
     {
-        var refusal = SubRecipes.Refusal(Dough, Dough, Household, []);
+        var refusal = SubRecipes.ExplainRefusal(Dough, Dough, Household, []);
 
         await Assert.That(refusal).IsEqualTo("cannot be this recipe");
     }
@@ -42,7 +42,12 @@ public class SubRecipeRules
     [Test]
     public async Task A_recipe_that_uses_this_one_directly_is_refused()
     {
-        var refusal = SubRecipes.Refusal(Dough, Margherita, Household, [new(Margherita, Dough)]);
+        var refusal = SubRecipes.ExplainRefusal(
+            Dough,
+            Margherita,
+            Household,
+            [new(Margherita, Dough)]
+        );
 
         await Assert.That(refusal).IsEqualTo("already uses this recipe");
     }
@@ -50,7 +55,7 @@ public class SubRecipeRules
     [Test]
     public async Task A_recipe_that_uses_this_one_through_other_links_is_refused()
     {
-        var refusal = SubRecipes.Refusal(
+        var refusal = SubRecipes.ExplainRefusal(
             Starter,
             Margherita,
             Household,
@@ -66,7 +71,7 @@ public class SubRecipeRules
         var other = Guid.NewGuid();
         var household = new HashSet<Guid>(Household) { other };
 
-        var refusal = SubRecipes.Refusal(
+        var refusal = SubRecipes.ExplainRefusal(
             other,
             Margherita,
             household,

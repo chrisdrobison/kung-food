@@ -14,7 +14,7 @@ public class RenamingTags
     private async Task<Recipe> Create(Caller who, string title, params string[] tags) =>
         (
             await App.Send<Result<Recipe>>(
-                new CreateRecipe(who, title, [], [], Facts: new RecipeFactsDraft(Tags: tags))
+                new CreateRecipe(who, title, [], [], Facts: new RecipeFactsInput(Tags: tags))
             )
         ).Value;
 

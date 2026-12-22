@@ -18,7 +18,7 @@ public sealed record CompletenessScore(
 
     public bool IsGoodEnough => HasName && HasIngredients && HasSteps;
 
-    public static CompletenessScore Of(ExtractedRecipe recipe) =>
+    public static CompletenessScore Assess(ExtractedRecipe recipe) =>
         new(
             !string.IsNullOrWhiteSpace(recipe.Title),
             recipe.Ingredients.Count(line => !string.IsNullOrWhiteSpace(line))

@@ -18,7 +18,7 @@ public class WeekShares
             RecipeMeal(Day(5), "Bread", bread, new Rational(1, 3))
         );
 
-        var shares = WeekShopping.Shares(plan, Ids(plan));
+        var shares = WeekShopping.SumRecipeScales(plan, Ids(plan));
 
         await Assert.That(shares.Single().RecipeId).IsEqualTo(bread);
         await Assert.That(shares.Single().Scale).IsEqualTo(new Rational(10, 3));
@@ -35,7 +35,7 @@ public class WeekShares
             RecipeMeal(Day(2), "Soup", soup)
         );
 
-        var shares = WeekShopping.Shares(plan, Ids(plan));
+        var shares = WeekShopping.SumRecipeScales(plan, Ids(plan));
 
         await Assert
             .That(shares.Select(s => s.RecipeId))
@@ -49,7 +49,7 @@ public class WeekShares
         var bread = RecipeMeal(Day(3), "Bread");
         var plan = Planned(soup, bread);
 
-        var shares = WeekShopping.Shares(plan, [bread.Id]);
+        var shares = WeekShopping.SumRecipeScales(plan, [bread.Id]);
 
         await Assert.That(shares.Select(s => s.RecipeId)).IsEquivalentTo([bread.RecipeId!.Value]);
     }
@@ -60,10 +60,10 @@ public class WeekShares
         var bread = RecipeMeal(Day(1), "Bread", scale: new Rational(2));
         var plan = Planned(bread, EatingOut(Day(2)), LeftoversOf(bread, Day(3)));
 
-        var shares = WeekShopping.Shares(plan, Ids(plan));
+        var shares = WeekShopping.SumRecipeScales(plan, Ids(plan));
 
         await Assert.That(shares.Single().Scale).IsEqualTo(new Rational(2));
-        await Assert.That(WeekShopping.Shares(plan, [plan.Meals[2].Id])).IsEmpty();
+        await Assert.That(WeekShopping.SumRecipeScales(plan, [plan.Meals[2].Id])).IsEmpty();
     }
 
     [Test]
@@ -71,7 +71,7 @@ public class WeekShares
     {
         var plan = Planned(RecipeMeal(Day(1), "Bread"));
 
-        await Assert.That(WeekShopping.Shares(plan, [Guid.NewGuid()])).IsEmpty();
-        await Assert.That(WeekShopping.Shares(plan, [])).IsEmpty();
+        await Assert.That(WeekShopping.SumRecipeScales(plan, [Guid.NewGuid()])).IsEmpty();
+        await Assert.That(WeekShopping.SumRecipeScales(plan, [])).IsEmpty();
     }
 }

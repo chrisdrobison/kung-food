@@ -32,7 +32,7 @@ public class LeavingOutThePantryFromAWeek
         ]);
 
     private static WeekLeftOut LeftOut(HouseholdPantry pantry, params RecipeLineText[] lines) =>
-        WeekPantry.LeftOut(lines, Catalogue, pantry);
+        WeekPantry.FindLeftOutLines(lines, Catalogue, pantry);
 
     private static IReadOnlySet<Guid> Of(WeekLeftOut left, Guid recipe) =>
         left.LineIds.GetValueOrDefault(recipe) ?? new HashSet<Guid>();

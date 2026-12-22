@@ -15,6 +15,6 @@ public class KeepingThePagesPhoto
     {
         var page = new Uri("https://recipes.example/pancakes");
 
-        await Assert.That(ImportImageRules.AddressOf(address, page)).IsNull();
+        await Assert.That(ImportImageRules.ResolveAddress(address, page)).IsNull();
     }
 }

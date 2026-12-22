@@ -9,7 +9,7 @@ public static class SubRecipeScale
     /// The factor that makes the linked recipe produce what the line asks for, by weight, volume, batches or the thing its yield counts;
     /// null when none applies. Ranges count their low end.
     /// </summary>
-    public static Rational? Factor(
+    public static Rational? CalculateFactor(
         Quantity? line,
         string? lineFood,
         Rational? yieldAmount,
@@ -20,8 +20,8 @@ public static class SubRecipeScale
         {
             return null;
         }
-        var foodWords = Words(lineFood);
-        var yieldWords = Words(yieldUnit);
+        var foodWords = SplitWords(lineFood);
+        var yieldWords = SplitWords(yieldUnit);
         if (line.Unit is { } lineUnit)
         {
             return
@@ -42,12 +42,12 @@ public static class SubRecipeScale
         return
             yieldAmount is { Sign: > 0 } count
             && yieldWords.Length > 0
-            && InARow(foodWords, yieldWords)
+            && ContainsInARow(foodWords, yieldWords)
             ? line.Lo / count
             : null;
     }
 
-    private static string[] Words(string? text) =>
+    private static string[] SplitWords(string? text) =>
         text is null
             ? []
             :
@@ -60,11 +60,11 @@ public static class SubRecipeScale
                     .Where(word => word.Length > 0),
             ];
 
-    private static bool InARow(string[] food, string[] words)
+    private static bool ContainsInARow(string[] food, string[] words)
     {
         for (var start = 0; start + words.Length <= food.Length; start++)
         {
-            if (words.Select((word, i) => Same(food[start + i], word)).All(same => same))
+            if (words.Select((word, i) => IsSameWord(food[start + i], word)).All(same => same))
             {
                 return true;
             }
@@ -72,10 +72,12 @@ public static class SubRecipeScale
         return false;
     }
 
-    private static bool Same(string a, string b) =>
-        string.Equals(a, b, StringComparison.OrdinalIgnoreCase) || Plural(a, b) || Plural(b, a);
+    private static bool IsSameWord(string a, string b) =>
+        string.Equals(a, b, StringComparison.OrdinalIgnoreCase)
+        || IsPluralOf(a, b)
+        || IsPluralOf(b, a);
 
-    private static bool Plural(string singular, string plural) =>
+    private static bool IsPluralOf(string singular, string plural) =>
         plural.Length > singular.Length
         && (
             plural.Equals(singular + "s", StringComparison.OrdinalIgnoreCase)

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { failureOf } from '@/features/session/useSessionStore'
+import { toFailure } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { disable } from './adminDisableSource'
-import { disableBody, disableLabel, disableTitle } from './adminDisableText'
+import { disableBody, disableLabel, formatDisableTitle } from './adminDisableText'
 
 const props = defineProps<{ accountId: string; email: string }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -26,7 +26,7 @@ async function confirm() {
   try {
     await disable(props.accountId)
   } catch (error) {
-    failure.value = failureOf(error).message
+    failure.value = toFailure(error).message
     working.value = false
     return
   }
@@ -37,7 +37,7 @@ async function confirm() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="disableTitle(email)">
+  <AppDialog v-model:open="open" :title="formatDisableTitle(email)">
     <p>{{ disableBody }}</p>
     <template #actions>
       <AppButton label="Cancel" variant="secondary" @click="open = false" />

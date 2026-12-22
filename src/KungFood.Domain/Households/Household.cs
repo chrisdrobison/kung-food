@@ -23,11 +23,12 @@ public sealed record Household(
     public bool HasOtherOwner(Guid accountId) =>
         Members.Any(m => m.AccountId != accountId && m.Role == HouseholdRole.Owner);
 
-    public Household MadeOwner(Guid accountId) => WithRole(accountId, HouseholdRole.Owner);
+    public Household WithOwner(Guid accountId) => WithRole(accountId, HouseholdRole.Owner);
 
-    public Household SteppedDown(Guid accountId) => WithRole(accountId, HouseholdRole.Member);
+    public Household WithOwnerSteppedDown(Guid accountId) =>
+        WithRole(accountId, HouseholdRole.Member);
 
-    public Household Renamed(string name) => this with { Name = HouseholdRules.CleanName(name) };
+    public Household WithName(string name) => this with { Name = HouseholdRules.CleanName(name) };
 
     private Household WithRole(Guid accountId, HouseholdRole role) =>
         this with
@@ -39,10 +40,14 @@ public sealed record Household(
         };
 
     /// <summary>The household a new account starts with, which it owns.</summary>
-    public static Household StartedBy(Account owner, Guid id, DateTimeOffset createdAt) =>
+    public static Household CreateStartingHousehold(
+        Account owner,
+        Guid id,
+        DateTimeOffset createdAt
+    ) =>
         new(
             id,
-            HouseholdRules.StartingName(owner.DisplayName),
+            HouseholdRules.BuildStartingName(owner.DisplayName),
             [new Member(owner.Id, owner.DisplayName, HouseholdRole.Owner)],
             createdAt
         );

@@ -57,15 +57,15 @@ public static class UsVolumeDisplay
             );
         }
         var perUnit = unit.ToBase / Unit.Teaspoon.ToBase;
-        var low = DisplayAmount(quantity.Lo * perUnit, tolerance);
-        var high = quantity.Hi is { } hi ? DisplayAmount(hi * perUnit, tolerance) : null;
+        var low = RoundToDisplayAmount(quantity.Lo * perUnit, tolerance);
+        var high = quantity.Hi is { } hi ? RoundToDisplayAmount(hi * perUnit, tolerance) : null;
         return new DisplayedQuantity(quantity.Kind, low, high);
     }
 
-    internal static DisplayAmount Teaspoons(Rational teaspoons, Rational tolerance) =>
-        DisplayAmount(teaspoons, tolerance, teaspoonsOnly: true);
+    internal static DisplayAmount RoundTeaspoons(Rational teaspoons, Rational tolerance) =>
+        RoundToDisplayAmount(teaspoons, tolerance, teaspoonsOnly: true);
 
-    private static DisplayAmount DisplayAmount(
+    private static DisplayAmount RoundToDisplayAmount(
         Rational teaspoons,
         Rational tolerance,
         bool teaspoonsOnly = false
@@ -73,62 +73,75 @@ public static class UsVolumeDisplay
     {
         if (teaspoons.Sign == 0)
         {
-            return Measure([new DisplayTerm(Rational.Zero, Unit.Teaspoon)], isExact: true);
+            return BuildDisplayAmount(
+                [new DisplayTerm(Rational.Zero, Unit.Teaspoon)],
+                isExact: true
+            );
         }
-        var singles = Singles(teaspoons);
+        var singles = ListSingleTerms(teaspoons);
         if (teaspoonsOnly)
         {
             singles.RemoveAll(c => c[0].Unit != Unit.Teaspoon);
         }
-        if (Nearest(singles, teaspoons, tolerance) is { } single)
+        if (FindNearest(singles, teaspoons, tolerance) is { } single)
         {
-            return Measure(single, teaspoons);
+            return BuildDisplayAmount(single, teaspoons);
         }
         if (teaspoons < Eighth)
         {
             return new DisplayAmount(DisplayForm.Pinch, [], IsExact: false);
         }
-        if (!teaspoonsOnly && Nearest(Compounds(teaspoons), teaspoons, tolerance) is { } compound)
+        if (
+            !teaspoonsOnly
+            && FindNearest(ListCompoundTerms(teaspoons), teaspoons, tolerance) is { } compound
+        )
         {
-            return Measure(compound, teaspoons);
+            return BuildDisplayAmount(compound, teaspoons);
         }
         if (teaspoons < Tablespoon)
         {
             var eighths = RationalRounding.Floor(teaspoons * 8 + new Rational(1, 2));
-            return Measure([new Candidate(new Rational(eighths, 8), Unit.Teaspoon)], teaspoons);
+            return BuildDisplayAmount(
+                [new Candidate(new Rational(eighths, 8), Unit.Teaspoon)],
+                teaspoons
+            );
         }
-        return Measure(
-            Nearest([.. Singles(teaspoons), .. Compounds(teaspoons)], teaspoons, tolerance: null)!,
+        return BuildDisplayAmount(
+            FindNearest(
+                [.. ListSingleTerms(teaspoons), .. ListCompoundTerms(teaspoons)],
+                teaspoons,
+                tolerance: null
+            )!,
             teaspoons
         );
     }
 
-    private static DisplayAmount Measure(Candidate[] terms, Rational teaspoons) =>
-        Measure(
+    private static DisplayAmount BuildDisplayAmount(Candidate[] terms, Rational teaspoons) =>
+        BuildDisplayAmount(
             [.. terms.Select(t => new DisplayTerm(t.Amount, t.Unit))],
-            Teaspoons(terms) == teaspoons
+            SumTeaspoons(terms) == teaspoons
         );
 
-    private static DisplayAmount Measure(DisplayTerm[] terms, bool isExact) =>
+    private static DisplayAmount BuildDisplayAmount(DisplayTerm[] terms, bool isExact) =>
         new(DisplayForm.Measure, terms, isExact);
 
-    private static List<Candidate[]> Singles(Rational teaspoons)
+    private static List<Candidate[]> ListSingleTerms(Rational teaspoons)
     {
         var singles = new List<Candidate[]>();
         singles.AddRange(TeaspoonMeasures.Select(a => new[] { new Candidate(a, Unit.Teaspoon) }));
         singles.AddRange(
             TablespoonMeasures.Select(a => new[] { new Candidate(a, Unit.Tablespoon) })
         );
-        singles.AddRange(CupsNear(teaspoons).Select(a => new[] { new Candidate(a, Unit.Cup) }));
+        singles.AddRange(ListCupsNear(teaspoons).Select(a => new[] { new Candidate(a, Unit.Cup) }));
         return singles;
     }
 
-    private static List<Candidate[]> Compounds(Rational teaspoons)
+    private static List<Candidate[]> ListCompoundTerms(Rational teaspoons)
     {
         var compounds = new List<Candidate[]>();
         foreach (var second in CompoundTablespoons)
         {
-            foreach (var lead in CupsNear(teaspoons - second * Tablespoon))
+            foreach (var lead in ListCupsNear(teaspoons - second * Tablespoon))
             {
                 compounds.Add([
                     new Candidate(lead, Unit.Cup),
@@ -150,7 +163,7 @@ public static class UsVolumeDisplay
     }
 
     /// <summary>Lists the quarter and third cups, from a quarter cup up, on either side of the teaspoons.</summary>
-    private static IEnumerable<Rational> CupsNear(Rational teaspoons)
+    private static IEnumerable<Rational> ListCupsNear(Rational teaspoons)
     {
         var seen = new HashSet<Rational>();
         foreach (var denominator in CupDenominators)
@@ -168,26 +181,26 @@ public static class UsVolumeDisplay
         }
     }
 
-    private static Candidate[]? Nearest(
+    private static Candidate[]? FindNearest(
         List<Candidate[]> candidates,
         Rational teaspoons,
         Rational? tolerance
     ) =>
         candidates
-            .Where(c => tolerance is not { } t || Distance(c, teaspoons) <= t * teaspoons)
-            .OrderBy(c => Distance(c, teaspoons))
+            .Where(c => tolerance is not { } t || MeasureDistance(c, teaspoons) <= t * teaspoons)
+            .OrderBy(c => MeasureDistance(c, teaspoons))
             .ThenBy(c => c.Length)
-            .ThenBy(Cost)
+            .ThenBy(CalculateCost)
             .ThenByDescending(c => c[0].Amount * c[0].Unit.ToBase)
             .FirstOrDefault();
 
-    private static Rational Distance(Candidate[] terms, Rational teaspoons)
+    private static Rational MeasureDistance(Candidate[] terms, Rational teaspoons)
     {
-        var difference = Teaspoons(terms) - teaspoons;
+        var difference = SumTeaspoons(terms) - teaspoons;
         return difference.Sign < 0 ? Rational.Zero - difference : difference;
     }
 
-    private static int Cost(Candidate[] terms) =>
+    private static int CalculateCost(Candidate[] terms) =>
         terms.Sum(t =>
             t.Amount.Denominator switch
             {
@@ -200,7 +213,7 @@ public static class UsVolumeDisplay
             }
         );
 
-    private static Rational Teaspoons(IEnumerable<Candidate> terms) =>
+    private static Rational SumTeaspoons(IEnumerable<Candidate> terms) =>
         terms.Aggregate(Rational.Zero, (total, t) =>
             total + t.Amount * (t.Unit.ToBase / Unit.Teaspoon.ToBase)
         );

@@ -9,7 +9,7 @@ public static class WeekShopping
     /// The recipes of the named recipe meals, in the order the plan first has them, each at the exact sum of its meals' scales.
     /// Meals that are not recipe meals are left out; an id the plan does not have is ignored.
     /// </summary>
-    public static IReadOnlyList<WeekShare> Shares(
+    public static IReadOnlyList<WeekRecipeScale> SumRecipeScales(
         WeekPlan plan,
         IReadOnlyCollection<Guid> mealIds
     ) =>
@@ -21,7 +21,7 @@ public static class WeekShopping
                     && m.RecipeId is not null
                 )
                 .GroupBy(m => m.RecipeId!.Value)
-                .Select(g => new WeekShare(
+                .Select(g => new WeekRecipeScale(
                     g.Key,
                     g.Aggregate(Rational.Zero, (sum, meal) => sum + meal.Scale)
                 )),

@@ -6,10 +6,10 @@ import AppField from '@/ui/AppField.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSelect from '@/ui/AppSelect.vue'
-import { sortItem } from '@/ui/sortable'
+import { buildSortAttributes } from '@/ui/sortable'
 import LinkRecipeDialog from './LinkRecipeDialog.vue'
 import type { IngredientGroupDraft, LineDraft, RecipeEditor } from './recipeEditor'
-import { moveDelta, useEditorMoves } from './useEditorMoves'
+import { getMoveDelta, useEditorMoves } from './useEditorMoves'
 import { unitOptions } from './unitOptions'
 
 const props = defineProps<{
@@ -61,8 +61,8 @@ const items = computed<MenuItem[]>(() => [
   { label: 'Remove', icon: 'lucide:trash-2', danger: true, onSelect: () => emit('remove') },
 ])
 
-function keydown(event: KeyboardEvent) {
-  const delta = moveDelta(event)
+function onKeydown(event: KeyboardEvent) {
+  const delta = getMoveDelta(event)
   if (delta === null || props.placeholder) return
   event.preventDefault()
   ingredients.stepItem(props.line, delta)
@@ -77,7 +77,7 @@ function paste(event: ClipboardEvent) {
 </script>
 
 <template>
-  <li v-bind="sortItem('ingredient', line.key)" class="space-y-2" @keydown="keydown" @paste="paste">
+  <li v-bind="buildSortAttributes('ingredient', line.key)" class="space-y-2" @keydown="onKeydown" @paste="paste">
     <div class="flex items-center gap-1">
       <AppDragHandle
         v-if="!placeholder"

@@ -20,8 +20,8 @@ namespace KungFood.Web.Controllers;
 public sealed class AuthController(
     IMessageBus bus,
     SignInManager<SessionAccount> signIn,
-    ExternalProviders providers,
-    PasswordSecrets passwords,
+    SignInAvailability providers,
+    PasswordHashing passwords,
     IConfiguration configuration,
     ILogger<AuthController> logger
 ) : ControllerBase
@@ -44,7 +44,7 @@ public sealed class AuthController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult<JsonElement>> BeginRegistration(
-        NewAccount request,
+        PasskeyRegistration request,
         CancellationToken cancellationToken
     )
     {
@@ -57,7 +57,7 @@ public sealed class AuthController(
             cancellationToken
         );
         if (started.IsFailed)
-            return Refused(started);
+            return ToRefusal(started);
 
         var account = started.Value;
         var options = await signIn.MakePasskeyCreationOptionsAsync(
@@ -94,7 +94,9 @@ public sealed class AuthController(
     )
     {
         var json = credential.GetRawText();
-        var attestation = await Ceremony(() => signIn.PerformPasskeyAttestationAsync(json));
+        var attestation = await RunPasskeyCeremonyAsync(() =>
+            signIn.PerformPasskeyAttestationAsync(json)
+        );
         if (
             attestation is not { Succeeded: true }
             || !Guid.TryParse(attestation.UserEntity.Id, out var id)
@@ -104,7 +106,7 @@ public sealed class AuthController(
                 "Passkey registration rejected: {Reason}",
                 attestation?.Failure?.Message ?? "no registration was in progress"
             );
-            return PasskeyRejected();
+            return RefusePasskey();
         }
 
         var registered = await bus.InvokeAsync<Result>(
@@ -118,14 +120,14 @@ public sealed class AuthController(
             cancellationToken
         );
         if (registered.IsFailed)
-            return Refused(registered);
+            return ToRefusal(registered);
 
         var created = await bus.InvokeAsync<Result<Account>>(new GetAccount(id), cancellationToken);
         if (created.IsFailed)
-            return Refused(created);
+            return ToRefusal(created);
 
         await signIn.SignInAsync(created.Value.ToSession(), isPersistent: true);
-        return Ok(await SummariseAsync(created.Value, cancellationToken));
+        return Ok(await SummariseAccountAsync(created.Value, cancellationToken));
     }
 
     /// <summary>Returns the WebAuthn options for signing in with any passkey on this site.</summary>
@@ -157,15 +159,15 @@ public sealed class AuthController(
     )
     {
         var json = credential.GetRawText();
-        var result = await Ceremony(() => signIn.PasskeySignInAsync(json));
+        var result = await RunPasskeyCeremonyAsync(() => signIn.PasskeySignInAsync(json));
         if (result is { IsNotAllowed: true })
-            return AccountDisabledRefusal();
+            return RefuseDisabledAccount();
         if (result is not { Succeeded: true } || User.FindAccountId() is not { } id)
             return Refuse(Problems.SignInFailed, "That passkey did not sign you in.");
 
         var read = await bus.InvokeAsync<Result<Account>>(new GetAccount(id), cancellationToken);
         return read.IsSuccess
-            ? Ok(await SummariseAsync(read.Value, cancellationToken))
+            ? Ok(await SummariseAccountAsync(read.Value, cancellationToken))
             : Refuse(Problems.SignInFailed, "That passkey did not sign you in.");
     }
 
@@ -197,10 +199,10 @@ public sealed class AuthController(
             cancellationToken
         );
         if (started.IsFailed)
-            return Refused(started);
+            return ToRefusal(started);
 
         if (!PasswordRules.IsAcceptable(request.Password ?? ""))
-            return PasswordInvalid();
+            return RefuseInvalidPassword();
 
         var account = started.Value;
         var registered = await bus.InvokeAsync<Result>(
@@ -214,10 +216,10 @@ public sealed class AuthController(
             cancellationToken
         );
         if (registered.IsFailed)
-            return Refused(registered);
+            return ToRefusal(registered);
 
         await signIn.SignInAsync(account.ToSession(), isPersistent: true);
-        return Ok(await SummariseAsync(account, cancellationToken));
+        return Ok(await SummariseAccountAsync(account, cancellationToken));
     }
 
     /// <summary>Signs in with an email and a password. An unknown email, an account with no password and a wrong password are the same 401.</summary>
@@ -244,16 +246,16 @@ public sealed class AuthController(
     {
         var password = request.Password ?? "";
         var found = await bus.InvokeAsync<Result<PasswordToCheck>>(
-            new FindPasswordByEmail(request.Email ?? ""),
+            new FindPasswordHashByEmail(request.Email ?? ""),
             cancellationToken
         );
         if (found.IsFailed)
         {
             if (found.HasError<PasswordLocked>())
-                return Refused(found);
+                return ToRefusal(found);
 
-            passwords.MatchNothing(password);
-            return PasswordNotAccepted();
+            passwords.SpendVerificationTime(password);
+            return RefuseSignIn();
         }
 
         var id = found.Value.AccountId;
@@ -263,20 +265,20 @@ public sealed class AuthController(
             cancellationToken
         );
         if (recorded.IsFailed)
-            return Refused(recorded);
+            return ToRefusal(recorded);
         if (!matches)
-            return PasswordNotAccepted();
+            return RefuseSignIn();
 
         var read = await bus.InvokeAsync<Result<Account>>(new GetAccount(id), cancellationToken);
         if (read.IsFailed)
-            return PasswordNotAccepted();
+            return RefuseSignIn();
 
         var session = read.Value.ToSession();
         if (!await signIn.CanSignInAsync(session))
-            return AccountDisabledRefusal();
+            return RefuseDisabledAccount();
 
         await signIn.SignInAsync(session, isPersistent: true);
-        return Ok(await SummariseAsync(read.Value, cancellationToken));
+        return Ok(await SummariseAccountAsync(read.Value, cancellationToken));
     }
 
     /// <summary>Emails the account that uses an address a link to set a new password. It answers 202 whether or not an account does, so it does not say who has one.</summary>
@@ -318,18 +320,18 @@ public sealed class AuthController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     public async Task<ActionResult> ResetPassword(
-        PasswordResetChange request,
+        PasswordResetCompletion request,
         CancellationToken cancellationToken
     )
     {
         if (!PasswordRules.IsAcceptable(request.NewPassword ?? ""))
-            return PasswordInvalid();
+            return RefuseInvalidPassword();
 
         var reset = await bus.InvokeAsync<Result>(
             new ResetPassword(request.Token ?? "", passwords.Hash(request.NewPassword!)),
             cancellationToken
         );
-        return reset.IsSuccess ? NoContent() : Refused(reset);
+        return reset.IsSuccess ? NoContent() : ToRefusal(reset);
     }
 
     /// <summary>Sets the signed-in account's password, or changes it. An account that has one must send the current one.</summary>
@@ -355,15 +357,15 @@ public sealed class AuthController(
     )
     {
         if (!PasswordRules.IsAcceptable(request.NewPassword ?? ""))
-            return PasswordInvalid();
+            return RefuseInvalidPassword();
 
-        var id = User.AccountId();
+        var id = User.GetAccountId();
         var current = await bus.InvokeAsync<Result<PasswordToCheck>>(
-            new FindPasswordOfAccount(id),
+            new FindPasswordHashByAccount(id),
             cancellationToken
         );
         if (current.HasError<PasswordLocked>())
-            return Refused(current);
+            return ToRefusal(current);
 
         if (current.IsSuccess)
         {
@@ -373,16 +375,16 @@ public sealed class AuthController(
                 cancellationToken
             );
             if (recorded.IsFailed)
-                return Refused(recorded);
+                return ToRefusal(recorded);
             if (!matches)
                 return Refuse(Problems.CurrentPasswordWrong, "That is not the current password.");
         }
 
         var set = await bus.InvokeAsync<Result>(
-            new SetPassword(id, passwords.Hash(request.NewPassword!)),
+            new SetPasswordHash(id, passwords.Hash(request.NewPassword!)),
             cancellationToken
         );
-        return set.IsSuccess ? NoContent() : Refused(set);
+        return set.IsSuccess ? NoContent() : ToRefusal(set);
     }
 
     /// <summary>Removes the signed-in account's password. An account keeps at least one way to sign in.</summary>
@@ -399,10 +401,10 @@ public sealed class AuthController(
     public async Task<ActionResult> RemovePassword(CancellationToken cancellationToken)
     {
         var removed = await bus.InvokeAsync<Result>(
-            new RemovePassword(User.AccountId()),
+            new RemovePassword(User.GetAccountId()),
             cancellationToken
         );
-        return removed.IsSuccess ? NoContent() : Refused(removed);
+        return removed.IsSuccess ? NoContent() : ToRefusal(removed);
     }
 
     /// <summary>Ends the session.</summary>
@@ -427,17 +429,17 @@ public sealed class AuthController(
     [Authorize(Policy = SignedInPolicy.Name)]
     [ProducesResponseType<AccountDeletionPreview>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
-    public async Task<ActionResult<AccountDeletionPreview>> OwnDeletionPreview(
+    public async Task<ActionResult<AccountDeletionPreview>> PreviewOwnDeletion(
         CancellationToken cancellationToken
     )
     {
         var result = await bus.InvokeAsync<Result<Domain.Admin.AccountDeletionPreview>>(
-            new GetAccountDeletionPreview(User.AccountId()),
+            new GetAccountDeletionPreview(User.GetAccountId()),
             cancellationToken
         );
         return result.IsSuccess
             ? Ok(new AccountDeletionPreview(result.Value.HouseholdNames))
-            : Refused(result);
+            : ToRefusal(result);
     }
 
     /// <summary>Deletes the signed-in account: its sign-ins, access tokens, OAuth connections and sessions go, and each household it is the only member of is suspended and deleted. What it made in other households stays. It cannot be undone. Needs a sign-in of the last 5 minutes. The session is signed out.</summary>
@@ -455,17 +457,17 @@ public sealed class AuthController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult> DeleteOwnAccount(
-        AccountDeletion request,
+        AccountDeletionRequest request,
         CancellationToken cancellationToken
     )
     {
-        var id = User.AccountId();
+        var id = User.GetAccountId();
         var result = await bus.InvokeAsync<Result>(
-            new DeleteAccount(id, id, request.Email, await HttpContext.SignedInAtAsync()),
+            new DeleteAccount(id, id, request.Email, await HttpContext.ReadSignedInAtAsync()),
             cancellationToken
         );
         if (result.IsFailed)
-            return Refused(result);
+            return ToRefusal(result);
 
         await signIn.SignOutAsync();
         return NoContent();
@@ -478,30 +480,34 @@ public sealed class AuthController(
     [Authorize(Policy = SignedInPolicy.Name)]
     [ProducesResponseType<AccountSummary>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
-    public async Task<ActionResult<AccountSummary>> Me(CancellationToken cancellationToken)
+    public async Task<ActionResult<AccountSummary>> GetSignedInAccount(
+        CancellationToken cancellationToken
+    )
     {
         var read = await bus.InvokeAsync<Result<Account>>(
-            new GetAccount(User.AccountId()),
+            new GetAccount(User.GetAccountId()),
             cancellationToken
         );
         return read.IsSuccess
-            ? Ok(await SummariseAsync(read.Value, cancellationToken))
-            : Refused(read);
+            ? Ok(await SummariseAccountAsync(read.Value, cancellationToken))
+            : ToRefusal(read);
     }
 
     /// <summary>Says which outside sign-in providers this server is set up for, so a sign-in page knows which buttons to show.</summary>
     /// <response code="200">The providers.</response>
     [HttpGet("providers", Name = "GetExternalProviders")]
     [AllowAnonymous]
-    [ProducesResponseType<ExternalProviders>(StatusCodes.Status200OK)]
-    public ActionResult<ExternalProviders> Providers() => Ok(providers);
+    [ProducesResponseType<SignInAvailability>(StatusCodes.Status200OK)]
+    public ActionResult<SignInAvailability> ListProviders() => Ok(providers);
 
     /// <summary>Says whether this server is invite only, so a sign-up screen knows whether to show its form.</summary>
     /// <response code="200">Whether only a person with an invitation can create an account.</response>
     [HttpGet("sign-ups", Name = "GetSignUpStatus")]
     [AllowAnonymous]
     [ProducesResponseType<SignUpStatus>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<SignUpStatus>> SignUps(CancellationToken cancellationToken) =>
+    public async Task<ActionResult<SignUpStatus>> GetSignUpStatus(
+        CancellationToken cancellationToken
+    ) =>
         Ok(
             new SignUpStatus(
                 (
@@ -530,7 +536,7 @@ public sealed class AuthController(
             new CheckSignUpInvite(request.Token),
             cancellationToken
         );
-        return checkedInvite.IsSuccess ? NoContent() : Refused(checkedInvite);
+        return checkedInvite.IsSuccess ? NoContent() : ToRefusal(checkedInvite);
     }
 
     /// <summary>Lists the ways the signed-in account can sign in.</summary>
@@ -540,12 +546,14 @@ public sealed class AuthController(
     [Authorize(Policy = SignedInPolicy.Name)]
     [ProducesResponseType<SignInMethods>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
-    public async Task<ActionResult<SignInMethods>> Methods(CancellationToken cancellationToken)
+    public async Task<ActionResult<SignInMethods>> ListSignInMethods(
+        CancellationToken cancellationToken
+    )
     {
-        var id = User.AccountId();
+        var id = User.GetAccountId();
         var account = await bus.InvokeAsync<Result<Account>>(new GetAccount(id), cancellationToken);
         if (account.IsFailed)
-            return Refused(account);
+            return ToRefusal(account);
 
         var passkeys = await bus.InvokeAsync<Result<IReadOnlyList<Passkey>>>(
             new ListPasskeys(id),
@@ -591,13 +599,13 @@ public sealed class AuthController(
     )
     {
         var unlinked = await bus.InvokeAsync<Result>(
-            new UnlinkExternalLogin(User.AccountId(), provider, subject),
+            new UnlinkExternalLogin(User.GetAccountId(), provider, subject),
             cancellationToken
         );
-        return unlinked.IsSuccess ? NoContent() : Refused(unlinked);
+        return unlinked.IsSuccess ? NoContent() : ToRefusal(unlinked);
     }
 
-    private async Task<AccountSummary> SummariseAsync(
+    private async Task<AccountSummary> SummariseAccountAsync(
         Account account,
         CancellationToken cancellationToken
     )
@@ -610,7 +618,7 @@ public sealed class AuthController(
     }
 
     /// <summary>Runs a passkey ceremony, returning null when its state cookie is absent.</summary>
-    private async Task<T?> Ceremony<T>(Func<Task<T>> perform)
+    private async Task<T?> RunPasskeyCeremonyAsync<T>(Func<Task<T>> perform)
         where T : class
     {
         try
@@ -625,24 +633,24 @@ public sealed class AuthController(
     }
 
     private ObjectResult Refuse(Problem problem, string detail) =>
-        StatusCode(problem.Status, problem.Refusing(detail));
+        StatusCode(problem.Status, problem.CreateProblemDetails(detail));
 
-    private ObjectResult PasswordInvalid() =>
+    private ObjectResult RefuseInvalidPassword() =>
         Refuse(
             Problems.PasswordInvalid,
             $"A password has {PasswordRules.MinLength} to {PasswordRules.MaxLength} characters."
         );
 
-    private ObjectResult PasswordNotAccepted() =>
+    private ObjectResult RefuseSignIn() =>
         Refuse(Problems.SignInFailed, "That email and password did not sign you in.");
 
-    private ObjectResult AccountDisabledRefusal() =>
+    private ObjectResult RefuseDisabledAccount() =>
         Refuse(Problems.AccountDisabled, Problems.AccountDisabled.Title);
 
-    private ObjectResult PasskeyRejected() =>
+    private ObjectResult RefusePasskey() =>
         Refuse(Problems.PasskeyRejected, "That passkey could not be verified. Try again.");
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             EmailInvalid => Refuse(

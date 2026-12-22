@@ -16,8 +16,8 @@ let reading = false
 let readAgain = false
 let generation = 0
 
-const versionOf = (detail: PantryDetail) => Number(detail.version)
-const behind = () => pantry.value !== null && heard > versionOf(pantry.value)
+const getVersion = (detail: PantryDetail) => Number(detail.version)
+const isBehind = () => pantry.value !== null && heard > getVersion(pantry.value)
 
 function forgetHeld() {
   generation += 1
@@ -36,7 +36,7 @@ export function usePantry() {
 
   /** Takes a pantry answer, ignoring one older than what is held. */
   function adopt(next: PantryDetail, replace = false) {
-    if (replace || !pantry.value || versionOf(next) >= versionOf(pantry.value)) pantry.value = next
+    if (replace || !pantry.value || getVersion(next) >= getVersion(pantry.value)) pantry.value = next
     status.value = 'ready'
   }
 
@@ -52,7 +52,7 @@ export function usePantry() {
     } catch (error) {
       if (mine !== generation) return
       if (!pantry.value) {
-        problem.value = source.failureMessage(error)
+        problem.value = source.getFailureMessage(error)
         status.value = 'failed'
       }
     } finally {
@@ -71,7 +71,7 @@ export function usePantry() {
       return true
     } catch (error) {
       if (mine === generation) {
-        problem.value = source.failureMessage(error)
+        problem.value = source.getFailureMessage(error)
         if (source.isGone(error)) void refresh()
       }
       return false
@@ -99,7 +99,7 @@ export function usePantry() {
         } catch {
           return
         }
-      } while (readAgain && behind())
+      } while (readAgain && isBehind())
     } finally {
       reading = false
     }
@@ -107,7 +107,7 @@ export function usePantry() {
 
   /** Reads again only for a notice newer than the version held. */
   function settle() {
-    if (changing === 0 && !reading && behind()) void refresh()
+    if (changing === 0 && !reading && isBehind()) void refresh()
   }
 
   function catchUp() {

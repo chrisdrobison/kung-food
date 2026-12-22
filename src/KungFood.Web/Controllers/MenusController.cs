@@ -23,17 +23,17 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household.</response>
     [HttpGet(Name = "ListMenus")]
-    [ProducesResponseType<IReadOnlyList<MenuSummaryDetail>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<IReadOnlyList<MenuListItem>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<IReadOnlyList<MenuSummaryDetail>>> List(
+    public async Task<ActionResult<IReadOnlyList<MenuListItem>>> List(
         Guid householdId,
         CancellationToken cancellationToken
     ) =>
         Ok(
             (
                 await bus.InvokeAsync<IReadOnlyList<MenuSummary>>(
-                    new ListMenus(HttpContext.Caller()),
+                    new ListMenus(HttpContext.GetCaller()),
                     cancellationToken
                 )
             )
@@ -63,7 +63,7 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
     )
     {
         var result = await bus.InvokeAsync<Result<MenuView>>(
-            request.ToCommand(HttpContext.Caller()),
+            request.ToCommand(HttpContext.GetCaller()),
             cancellationToken
         );
         return result.IsSuccess
@@ -71,7 +71,7 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
                 $"/api/households/{householdId}/menus/{result.Value.Menu.Id}",
                 result.Value.ToDetail()
             )
-            : Refused(result.Errors[0]);
+            : ToRefusal(result.Errors[0]);
     }
 
     /// <summary>Reads a menu.</summary>
@@ -90,9 +90,9 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
         Guid menuId,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<MenuView>>(
-                new GetMenu(HttpContext.Caller(), menuId),
+                new GetMenu(HttpContext.GetCaller(), menuId),
                 cancellationToken
             )
         );
@@ -116,9 +116,9 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
         MenuChanges request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<MenuView>>(
-                request.ToCommand(HttpContext.Caller(), menuId),
+                request.ToCommand(HttpContext.GetCaller(), menuId),
                 cancellationToken
             )
         );
@@ -141,10 +141,10 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
     )
     {
         var result = await bus.InvokeAsync<Result>(
-            new DeleteMenu(HttpContext.Caller(), menuId),
+            new DeleteMenu(HttpContext.GetCaller(), menuId),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result.Errors[0]);
+        return result.IsSuccess ? NoContent() : ToRefusal(result.Errors[0]);
     }
 
     /// <summary>Puts a recipe last on a menu.</summary>
@@ -169,9 +169,9 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
         NewMenuDish request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<MenuView>>(
-                request.ToCommand(HttpContext.Caller(), menuId),
+                request.ToCommand(HttpContext.GetCaller(), menuId),
                 cancellationToken
             )
         );
@@ -197,9 +197,9 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
         MenuDishChanges request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<MenuView>>(
-                request.ToCommand(HttpContext.Caller(), menuId, dishId),
+                request.ToCommand(HttpContext.GetCaller(), menuId, dishId),
                 cancellationToken
             )
         );
@@ -222,54 +222,66 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
         Guid dishId,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<MenuView>>(
-                new RemoveMenuDish(HttpContext.Caller(), menuId, dishId),
+                new RemoveMenuDish(HttpContext.GetCaller(), menuId, dishId),
                 cancellationToken
             )
         );
 
-    private ActionResult<MenuDetail> Answer(Result<MenuView> result) =>
-        result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+    private ActionResult<MenuDetail> ToResponse(Result<MenuView> result) =>
+        result.IsSuccess ? Ok(result.Value.ToDetail()) : ToRefusal(result.Errors[0]);
 
-    private ActionResult Refused(IError error) =>
+    private ActionResult ToRefusal(IError error) =>
         error switch
         {
             MenuNameInvalid refusal => StatusCode(
                 Problems.MenuNameInvalid.Status,
-                Problems.MenuNameInvalid.Refusing(
+                Problems.MenuNameInvalid.CreateProblemDetails(
                     $"A menu's name is 1 to {refusal.Limit} characters."
                 )
             ),
             TooManyMenus refusal => StatusCode(
                 Problems.TooManyMenus.Status,
-                Problems.TooManyMenus.Refusing($"A household has at most {refusal.Limit} menus.")
+                Problems.TooManyMenus.CreateProblemDetails(
+                    $"A household has at most {refusal.Limit} menus."
+                )
             ),
             MenuFull refusal => StatusCode(
                 Problems.MenuFull.Status,
-                Problems.MenuFull.Refusing($"A menu has at most {refusal.Limit} dishes.")
+                Problems.MenuFull.CreateProblemDetails(
+                    $"A menu has at most {refusal.Limit} dishes."
+                )
             ),
             RecipeAlreadyOnMenu => StatusCode(
                 Problems.RecipeAlreadyOnMenu.Status,
-                Problems.RecipeAlreadyOnMenu.Refusing("That recipe is already on the menu.")
+                Problems.RecipeAlreadyOnMenu.CreateProblemDetails(
+                    "That recipe is already on the menu."
+                )
             ),
             DishScaleInvalid refusal => StatusCode(
                 Problems.DishScaleInvalid.Status,
-                Problems.DishScaleInvalid.Refusing(
+                Problems.DishScaleInvalid.CreateProblemDetails(
                     $"The scale must be above 0, with a numerator and a denominator of at most {refusal.Limit}."
                 )
             ),
             NoSuchDish => StatusCode(
                 Problems.NoSuchDish.Status,
-                Problems.NoSuchDish.Refusing("There is no dish with that id on this menu.")
+                Problems.NoSuchDish.CreateProblemDetails(
+                    "There is no dish with that id on this menu."
+                )
             ),
             NoSuchRecipe => StatusCode(
                 Problems.NoSuchRecipe.Status,
-                Problems.NoSuchRecipe.Refusing("There is no recipe with that id in this household.")
+                Problems.NoSuchRecipe.CreateProblemDetails(
+                    "There is no recipe with that id in this household."
+                )
             ),
             NoSuchMenu => StatusCode(
                 Problems.NoSuchMenu.Status,
-                Problems.NoSuchMenu.Refusing("There is no menu with that id in this household.")
+                Problems.NoSuchMenu.CreateProblemDetails(
+                    "There is no menu with that id in this household."
+                )
             ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };

@@ -2,11 +2,11 @@
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import type { RecipeListItem } from '@/api'
-import { todayLocal } from '@/features/cookLog/cookLog'
+import { getTodayDate } from '@/features/planning/weekDates'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { modelIsAvailable } from '@/features/models/modelUsageSource'
+import { checkModelAvailable } from '@/features/models/modelUsageSource'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import { useMediaQuery } from '@/layout/useMediaQuery'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -24,7 +24,7 @@ import FindDuplicatesSheet from './FindDuplicatesSheet.vue'
 import MoveToSectionDialog from './MoveToSectionDialog.vue'
 import SuggestSectionsSheet from './SuggestSectionsSheet.vue'
 import SuggestTagsSheet from './SuggestTagsSheet.vue'
-import { type CookbookContents, deleteCookbookOf, failureMessage } from './cookbookSource'
+import { type CookbookContents, deleteCookbookOf, getFailureMessage } from './cookbookSource'
 import CookbookActivityButton from '@/features/cookbookActivity/CookbookActivityButton.vue'
 import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
 import CookbookShareDialog from '@/features/cookbookSharing/CookbookShareDialog.vue'
@@ -36,7 +36,7 @@ const router = useRouter()
 const toast = useAppToast()
 const household = useHouseholdStore()
 const wide = useMediaQuery('(min-width: 64rem)')
-const today = todayLocal()
+const today = getTodayDate()
 const activity = useCookbookActivity()
 
 const name = ref(props.cookbook.name)
@@ -91,7 +91,7 @@ const finding = ref(false)
 const tagging = ref(false)
 const modelOffered = ref(false)
 
-void modelIsAvailable().then((offered) => (modelOffered.value = offered))
+void checkModelAvailable().then((offered) => (modelOffered.value = offered))
 
 const menu = computed<MenuItem[]>(() => {
   const items: MenuItem[] = [
@@ -127,12 +127,12 @@ const menu = computed<MenuItem[]>(() => {
   return items
 })
 
-function edited(saved: { name: string; description: string | null }) {
+function applySavedDetails(saved: { name: string; description: string | null }) {
   name.value = saved.name
   description.value = saved.description
 }
 
-const recipeMenu = (recipe: RecipeListItem): MenuItem[] => [
+const buildRecipeMenu = (recipe: RecipeListItem): MenuItem[] => [
   ...(layout.value.sections.length > 0
     ? [{ label: 'Move to section', icon: 'lucide:arrow-right-left' as const, data: { 'data-recipe-move': '' }, onSelect: () => (moving.value = recipe) }]
     : []),
@@ -140,11 +140,11 @@ const recipeMenu = (recipe: RecipeListItem): MenuItem[] => [
     label: 'Remove from cookbook',
     icon: 'lucide:x',
     data: { 'data-recipe-remove': '' },
-    onSelect: () => take(recipe.id, recipes.value.findIndex((r) => r.id === recipe.id)),
+    onSelect: () => removeRecipeAndMoveFocus(recipe.id, recipes.value.findIndex((r) => r.id === recipe.id)),
   },
 ]
 
-const sectionMenu = (section: { id: string; name: string }): MenuItem[] => [
+const buildSectionMenu = (section: { id: string; name: string }): MenuItem[] => [
   { label: 'Rename section', icon: 'lucide:pencil', data: { 'data-section-rename': '' }, onSelect: () => startRename(section) },
   {
     label: 'Remove section',
@@ -161,7 +161,7 @@ const sectionMenu = (section: { id: string; name: string }): MenuItem[] => [
 
 const madeSection = ref<string | null>(null)
 
-const madeHeading = () => root.value?.querySelector<HTMLElement>(`[data-section-id="${madeSection.value}"]`)
+const findMadeSectionHeading = () => root.value?.querySelector<HTMLElement>(`[data-section-id="${madeSection.value}"]`)
 
 async function makeSection(typed: string) {
   madeSection.value = await addSection(typed)
@@ -183,7 +183,7 @@ async function dropSectionAndRecipes() {
     await nextTick()
     heading.value?.focus()
   } catch (error) {
-    removeProblem.value = failureMessage(failureOf(error))
+    removeProblem.value = getFailureMessage(toFailure(error))
   } finally {
     removeWorking.value = false
   }
@@ -201,7 +201,7 @@ async function stopOrdering() {
   root.value?.querySelector<HTMLElement>('button[aria-label="More for this cookbook"]')?.focus()
 }
 
-async function take(id: string, at: number) {
+async function removeRecipeAndMoveFocus(id: string, at: number) {
   const next = recipes.value[at + 1] ?? recipes.value[at - 1]
   if (!(await remove(id))) return
   await nextTick()
@@ -209,7 +209,7 @@ async function take(id: string, at: number) {
   ;(target ?? root.value?.querySelector<HTMLElement>('[data-add-recipes-open]'))?.focus()
 }
 
-async function destroy() {
+async function deleteCookbook() {
   deleteWorking.value = true
   deleteProblem.value = null
   try {
@@ -218,7 +218,7 @@ async function destroy() {
     deleting.value = false
     await router.replace({ name: 'cookbooks' })
   } catch (error) {
-    deleteProblem.value = failureMessage(failureOf(error))
+    deleteProblem.value = getFailureMessage(toFailure(error))
   } finally {
     deleteWorking.value = false
   }
@@ -266,7 +266,7 @@ async function destroy() {
           <li :data-recipe-id="recipe.id" data-cookbook-recipe>
             <RecipeCard :recipe="recipe" :household-id="household.householdId" :today="today">
               <template #menu>
-                <AppMenu :label="`More for ${recipe.title}`" :items="recipeMenu(recipe)">
+                <AppMenu :label="`More for ${recipe.title}`" :items="buildRecipeMenu(recipe)">
                   <template #trigger><AppIconButton icon="lucide:ellipsis" :label="`More for ${recipe.title}`" data-recipe-menu /></template>
                 </AppMenu>
               </template>
@@ -274,18 +274,18 @@ async function destroy() {
           </li>
         </template>
         <template #section-menu="{ section }">
-          <AppMenu :label="`More for ${section.name}`" :items="sectionMenu(section)" />
+          <AppMenu :label="`More for ${section.name}`" :items="buildSectionMenu(section)" />
         </template>
       </CookbookSections>
     </div>
 
-    <CookbookFormDialog v-model:open="editing" :cookbook="{ id: cookbook.id, name, description }" @saved="edited" />
+    <CookbookFormDialog v-model:open="editing" :cookbook="{ id: cookbook.id, name, description }" @saved="applySavedDetails" />
     <AddCookbookRecipes v-model:open="adding" :cookbook-name="name" :held="ids" :add="add" />
     <CookbookShareDialog v-model:open="sharing" :cookbook-id="cookbook.id" />
     <CookbookSectionDialog
       v-model:open="newSection"
       :submit="makeSection"
-      :focus-after="madeHeading"
+      :focus-after="findMadeSectionHeading"
     />
     <SuggestSectionsSheet
       v-model:open="suggesting"
@@ -319,7 +319,7 @@ async function destroy() {
       </div>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="deleteWorking" @click="deleting = false" />
-        <AppButton variant="danger" label="Delete cookbook" :loading="deleteWorking" @click="destroy" />
+        <AppButton variant="danger" label="Delete cookbook" :loading="deleteWorking" @click="deleteCookbook" />
       </template>
     </AppDialog>
   </div>

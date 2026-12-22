@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiProblem, type OAuthConnectionDetail } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AccountRow from '@/features/account/AccountRow.vue'
 import AccountRows from '@/features/account/AccountRows.vue'
 import AccountSection from '@/features/account/AccountSection.vue'
@@ -14,7 +14,7 @@ import AppMenu from '@/ui/AppMenu.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { needsConnection } from './connectClaudeText'
 import { endConnection, loadConnections } from './oauthConnectionsSource'
-import { aboutConnections, connectionWords, connectionsTitle, serverAddress, signInSentence } from './oauthConnectionsText'
+import { aboutConnections, describeConnection, connectionsTitle, buildServerAddress, signInSentence } from './oauthConnectionsText'
 
 const online = useOnline()
 const connections = ref<OAuthConnectionDetail[] | null>(null)
@@ -24,7 +24,7 @@ const problem = ref<string | null>(null)
 useErrorToast(problem, 'Could not end the connection')
 const announcement = ref('')
 const ending = ref<OAuthConnectionDetail | null>(null)
-const address = serverAddress(window.location.origin)
+const address = buildServerAddress(window.location.origin)
 
 const state = computed(() => (connections.value ? 'ready' : loadFailure.value ? 'failed' : online.value ? 'loading' : 'offline'))
 const endOpen = computed({
@@ -39,7 +39,7 @@ async function load() {
   try {
     connections.value = await loadConnections()
   } catch (error) {
-    loadFailure.value = failureOf(error).message
+    loadFailure.value = toFailure(error).message
   }
 }
 
@@ -53,7 +53,7 @@ async function end() {
     await load()
     announcement.value = `The connection with ${connection.clientHost} is ended. It no longer works.`
   } catch (error) {
-    problem.value = failureOf(error).message
+    problem.value = toFailure(error).message
     if (error instanceof ApiProblem && error.status === 404) await load()
   } finally {
     working.value = false
@@ -105,7 +105,7 @@ onMounted(() => online.value && void load())
         :data-connection-id="connection.id"
       >
         <template #name><span data-connection-host>{{ connection.clientHost }}</span></template>
-        <span data-connection-permission>{{ connectionWords(connection.permissions, connection.householdName) }}</span>
+        <span data-connection-permission>{{ describeConnection(connection.permissions, connection.householdName) }}</span>
         <template #action>
           <AppMenu
             :label="`More for ${connection.clientHost}`"

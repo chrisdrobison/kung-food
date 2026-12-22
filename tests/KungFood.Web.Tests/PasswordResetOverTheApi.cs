@@ -82,7 +82,7 @@ public class PasswordResetOverTheApi
         await Assert.That(sent.PasswordHash).IsNotEqualTo(Fresh);
         await Assert
             .That(
-                site.Services.GetRequiredService<PasswordSecrets>()
+                site.Services.GetRequiredService<PasswordHashing>()
                     .Matches(sent.PasswordHash, Fresh)
             )
             .IsTrue();
@@ -143,5 +143,8 @@ public class PasswordResetOverTheApi
         string password
     ) =>
         site.Client()
-            .PostAsJsonAsync("/api/auth/password/reset", new PasswordResetChange(token, password));
+            .PostAsJsonAsync(
+                "/api/auth/password/reset",
+                new PasswordResetCompletion(token, password)
+            );
 }

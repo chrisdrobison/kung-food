@@ -28,14 +28,14 @@ const corners: { corner: Corner; name: string; x: 'left' | 'right'; y: 'top' | '
   { corner: 'bottom-right', name: 'Bottom right corner', x: 'right', y: 'bottom' },
 ]
 
-const percent = (fraction: number) => `${fraction * 100}%`
+const formatPercent = (fraction: number) => `${fraction * 100}%`
 const frameStyle = computed(() => ({
-  left: percent(frame.value.left),
-  top: percent(frame.value.top),
-  width: percent(frame.value.right - frame.value.left),
-  height: percent(frame.value.bottom - frame.value.top),
+  left: formatPercent(frame.value.left),
+  top: formatPercent(frame.value.top),
+  width: formatPercent(frame.value.right - frame.value.left),
+  height: formatPercent(frame.value.bottom - frame.value.top),
 }))
-const handleStyle = (c: (typeof corners)[number]) => ({ left: percent(frame.value[c.x]), top: percent(frame.value[c.y]) })
+const buildHandleStyle = (c: (typeof corners)[number]) => ({ left: formatPercent(frame.value[c.x]), top: formatPercent(frame.value[c.y]) })
 
 function release() {
   photo.value?.close()
@@ -71,7 +71,7 @@ watch([photo, turns], async () => {
   if (photo.value && canvas.value) drawPreview(canvas.value, photo.value, turns.value)
 })
 
-function rotate(by: 1 | -1) {
+function rotatePhoto(by: 1 | -1) {
   turns.value = ((turns.value + by + 4) % 4) as Turns
   frame.value = { ...wholeFrame }
 }
@@ -79,32 +79,32 @@ function rotate(by: 1 | -1) {
 type Drag = { x: number; y: number; start: Frame; width: number; height: number; corner: Corner | null }
 let drag: Drag | null = null
 
-function begin(event: PointerEvent, corner: Corner | null) {
+function startDrag(event: PointerEvent, corner: Corner | null) {
   const box = stage.value!.getBoundingClientRect()
   drag = { x: event.clientX, y: event.clientY, start: frame.value, width: box.width, height: box.height, corner }
   ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
 }
 
-function dragged(event: PointerEvent) {
+function onDrag(event: PointerEvent) {
   if (!drag) return
   const dx = (event.clientX - drag.x) / drag.width
   const dy = (event.clientY - drag.y) / drag.height
   frame.value = drag.corner ? moveCorner(drag.start, drag.corner, dx, dy) : moveFrame(drag.start, dx, dy)
 }
 
-function end(event: PointerEvent) {
+function endDrag(event: PointerEvent) {
   drag = null
   const target = event.currentTarget as HTMLElement
   if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId)
 }
 
-function key(event: KeyboardEvent, corner: Corner) {
+function onCornerKeydown(event: KeyboardEvent, corner: Corner) {
   if (!isArrow(event.key)) return
   event.preventDefault()
   frame.value = stepCorner(frame.value, corner, event.key, event.shiftKey)
 }
 
-async function use() {
+async function saveCroppedPhoto() {
   if (!photo.value) return
   saving.value = true
   failed.value = false
@@ -136,38 +136,38 @@ onBeforeUnmount(release)
               class="absolute cursor-move touch-none"
               :style="frameStyle"
               data-crop-frame
-              @pointerdown="begin($event, null)"
-              @pointermove="dragged"
-              @pointerup="end"
-              @pointercancel="end"
+              @pointerdown="startDrag($event, null)"
+              @pointermove="onDrag"
+              @pointerup="endDrag"
+              @pointercancel="endDrag"
             />
             <button
               v-for="c in corners"
               :key="c.corner"
               type="button"
               class="absolute flex size-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer touch-none items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
-              :style="handleStyle(c)"
+              :style="buildHandleStyle(c)"
               :aria-label="c.name"
               :data-crop-corner="c.corner"
-              @pointerdown.prevent="begin($event, c.corner)"
-              @pointermove="dragged"
-              @pointerup="end"
-              @pointercancel="end"
-              @keydown="key($event, c.corner)"
+              @pointerdown.prevent="startDrag($event, c.corner)"
+              @pointermove="onDrag"
+              @pointerup="endDrag"
+              @pointercancel="endDrag"
+              @keydown="onCornerKeydown($event, c.corner)"
             >
               <span class="size-4 rounded-full border-2 border-white bg-primary shadow" />
             </button>
           </div>
         </div>
         <div class="flex flex-wrap gap-2">
-          <AppButton variant="secondary" label="Rotate left" :disabled="!photo" @click="rotate(-1)" />
-          <AppButton variant="secondary" label="Rotate right" :disabled="!photo" @click="rotate(1)" />
+          <AppButton variant="secondary" label="Rotate left" :disabled="!photo" @click="rotatePhoto(-1)" />
+          <AppButton variant="secondary" label="Rotate right" :disabled="!photo" @click="rotatePhoto(1)" />
           <AppButton variant="quiet" label="Reset" :disabled="!photo" @click="reset" />
         </div>
       </template>
       <div class="flex flex-wrap justify-end gap-2">
         <AppButton variant="quiet" label="Cancel" @click="open = false" />
-        <AppButton v-if="!unreadable" label="Use photo" :disabled="!photo" :loading="saving" @click="use" />
+        <AppButton v-if="!unreadable" label="Use photo" :disabled="!photo" :loading="saving" @click="saveCroppedPhoto" />
       </div>
     </div>
   </AppSheet>

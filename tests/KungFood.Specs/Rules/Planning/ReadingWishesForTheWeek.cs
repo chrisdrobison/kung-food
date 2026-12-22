@@ -58,7 +58,7 @@ public class ReadingWishesForTheWeek
         await Assert
             .That(wishes.Preferences)
             .IsEquivalentTo([
-                new WeekPreference(PreferenceKind.Nights, MealKind.OfTag("Soup"), 2),
+                new WeekPreference(PreferenceKind.Nights, MealKind.FromTag("Soup"), 2),
                 new WeekPreference(PreferenceKind.Day, MealKind.Meatless, Day: Day(1)),
                 new WeekPreference(PreferenceKind.UseFood, FoodId: "spinach", FoodName: "Spinach"),
                 new WeekPreference(
@@ -79,7 +79,7 @@ public class ReadingWishesForTheWeek
 
         await Assert
             .That(wishes.Preferences.Single().Meal)
-            .IsEqualTo(MealKind.OfTag("Slow Cooker"));
+            .IsEqualTo(MealKind.FromTag("Slow Cooker"));
     }
 
     [Test]
@@ -93,8 +93,8 @@ public class ReadingWishesForTheWeek
         await Assert
             .That(wishes.Preferences.Select(p => p.Meal!))
             .IsEquivalentTo([
-                MealKind.OfGroup(FoodCategory.Seafood),
-                MealKind.OfGroup(FoodCategory.Egg),
+                MealKind.FromGroup(FoodCategory.Seafood),
+                MealKind.FromGroup(FoodCategory.Egg),
             ]);
     }
 
@@ -207,7 +207,7 @@ public class ReadingWishesForTheWeek
             .ToList();
         var wishes = Read(string.Join(' ', items.Select(i => i.Source)), items);
 
-        await Assert.That(wishes.Preferences.Count).IsEqualTo(WeekPreferences.Max);
+        await Assert.That(wishes.Preferences.Count).IsEqualTo(WeekPreferenceRules.Max);
         await Assert.That(wishes.NotUnderstood).IsEquivalentTo(["w12"]);
     }
 

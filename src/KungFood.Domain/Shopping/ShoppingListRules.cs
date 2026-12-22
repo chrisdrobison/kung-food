@@ -15,7 +15,7 @@ public static class ShoppingListRules
     public static string? CleanText(string? typed) =>
         string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();
 
-    public static ShoppingTextProblem? TextProblem(string? typed) =>
+    public static ShoppingTextProblem? FindTextProblem(string? typed) =>
         CleanText(typed) switch
         {
             null => ShoppingTextProblem.Missing,
@@ -148,14 +148,14 @@ public static class ShoppingListRules
     /// The list grouped by aisle in the catalogue's order, the items the catalogue does not know last; within an aisle unchecked
     /// items first, each by name. An item whose food the catalogue no longer has is read as unknown.
     /// </summary>
-    public static ShoppingListView View(ShoppingList list, FoodCatalogue catalogue) =>
+    public static ShoppingListView BuildView(ShoppingList list, FoodCatalogue catalogue) =>
         new(
             [
                 .. list
                     .Items.Select(item =>
                     {
                         var food = item.FoodId is null ? null : catalogue.Find(item.FoodId);
-                        return (Item: item, Food: food, Amount: AmountOf(item, food));
+                        return (Item: item, Food: food, Amount: SumAmount(item, food));
                     })
                     .GroupBy(i => i.Food?.Aisle)
                     .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key.Value)
@@ -173,7 +173,7 @@ public static class ShoppingListRules
             list.Version
         );
 
-    private static ShoppingAmount AmountOf(ShoppingItem item, Food? food) =>
+    private static ShoppingAmount SumAmount(ShoppingItem item, Food? food) =>
         ShoppingSum.Sum(
             [.. item.Contributions.Select(c => new ShoppingLine(c.Quantity, c.LineText))],
             [.. (food?.Portions ?? []).Select(p => p.ToWeightPortion())],

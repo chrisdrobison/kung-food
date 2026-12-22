@@ -380,7 +380,7 @@ public class HouseholdsAndSettingsOverTheApi
         await Assert.That(Sent<SetHouseholdModelBudget>(site)).IsEmpty();
         await Assert.That(Sent<SuspendHousehold>(site)).IsEmpty();
         await Assert.That(Sent<ResumeHousehold>(site)).IsEmpty();
-        await Assert.That(Sent<DeleteHousehold>(site)).IsEmpty();
+        await Assert.That(Sent<DeleteSuspendedHousehold>(site)).IsEmpty();
         await Assert.That(Sent<GetServerSettings>(site)).IsEmpty();
         await Assert.That(Sent<SetServerSettings>(site)).IsEmpty();
         await Assert.That(Sent<SetHouseholdStorageQuota>(site)).IsEmpty();

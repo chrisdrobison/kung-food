@@ -46,7 +46,7 @@ public interface IRecipeRepository
     );
 
     /// <summary>The same as <see cref="ListFingerprintsAsync"/> for only the household's recipes among <paramref name="recipeIds"/>, with no limit, in no set order.</summary>
-    Task<IReadOnlyList<RecipeFingerprint>> ListFingerprintsOfAsync(
+    Task<IReadOnlyList<RecipeFingerprint>> ListFingerprintsByRecipeIdsAsync(
         Guid householdId,
         IReadOnlyCollection<Guid> recipeIds,
         CancellationToken cancellationToken = default
@@ -62,7 +62,7 @@ public interface IRecipeRepository
     );
 
     /// <summary>The same lines as <see cref="ListIngredientLinesAsync(Guid, CancellationToken)"/>, in one read, of only the household's recipes among <paramref name="recipeIds"/>.</summary>
-    Task<IReadOnlyList<RecipeLineText>> ListIngredientLinesOfAsync(
+    Task<IReadOnlyList<RecipeLineText>> ListIngredientLinesByRecipeIdsAsync(
         Guid householdId,
         IReadOnlyCollection<Guid> recipeIds,
         CancellationToken cancellationToken = default
@@ -76,7 +76,7 @@ public interface IRecipeRepository
     );
 
     /// <summary>The titles and yields of the household's recipes among <paramref name="recipeIds"/>, by id. A recipe the household lacks is not in it.</summary>
-    Task<IReadOnlyDictionary<Guid, LinkedRecipe>> ListLinkedAsync(
+    Task<IReadOnlyDictionary<Guid, SubRecipeSummary>> ListTitlesAndYieldsAsync(
         Guid householdId,
         IReadOnlyCollection<Guid> recipeIds,
         CancellationToken cancellationToken = default
@@ -136,7 +136,7 @@ public interface IRecipeRepository
     );
 
     /// <summary>The recipe's stored saves, newest first. Empty when it has none, including when the household has no such recipe.</summary>
-    Task<IReadOnlyList<RecipeSave>> ListVersionsAsync(
+    Task<IReadOnlyList<RecipeSave>> ListSavesAsync(
         Guid householdId,
         Guid recipeId,
         CancellationToken cancellationToken = default

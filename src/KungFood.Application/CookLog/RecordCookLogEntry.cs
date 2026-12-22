@@ -6,6 +6,6 @@ namespace KungFood.Application.CookLog;
 public sealed record RecordCookLogEntry(
     Caller Caller,
     Guid RecipeId,
-    CookLogDraft Entry,
+    CookLogEntryInput Entry,
     PlannedMealReference? PlannedMeal = null
 ) : IHouseholdScoped;

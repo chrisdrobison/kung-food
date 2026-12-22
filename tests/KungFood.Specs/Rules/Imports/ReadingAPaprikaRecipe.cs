@@ -172,13 +172,13 @@ public class ReadingAPaprikaRecipe
     public async Task The_source_address_is_kept_only_when_it_is_a_usable_web_address()
     {
         await Assert
-            .That(PaprikaRecipes.SourceUrlOf(Recipe(sourceUrl: "https://example.com/soup")))
+            .That(PaprikaRecipes.ParseSourceUrl(Recipe(sourceUrl: "https://example.com/soup")))
             .IsEqualTo(new Uri("https://example.com/soup"));
         await Assert
-            .That(PaprikaRecipes.SourceUrlOf(Recipe(sourceUrl: "javascript:alert(1)")))
+            .That(PaprikaRecipes.ParseSourceUrl(Recipe(sourceUrl: "javascript:alert(1)")))
             .IsNull();
-        await Assert.That(PaprikaRecipes.SourceUrlOf(Recipe(sourceUrl: "soup.html"))).IsNull();
-        await Assert.That(PaprikaRecipes.SourceUrlOf(Recipe(sourceUrl: " "))).IsNull();
+        await Assert.That(PaprikaRecipes.ParseSourceUrl(Recipe(sourceUrl: "soup.html"))).IsNull();
+        await Assert.That(PaprikaRecipes.ParseSourceUrl(Recipe(sourceUrl: " "))).IsNull();
     }
 
     [Test]
@@ -198,7 +198,7 @@ public class ReadingAPaprikaRecipe
     [Test]
     public async Task A_found_recipe_counts_its_lines_and_steps_and_previews_three_ingredients()
     {
-        var found = PaprikaRecipes.Found(
+        var found = PaprikaRecipes.ToFoundRecipe(
             Recipe(
                 ingredients: "1 egg\n2 cups milk\n3 tbsp sugar\nsalt",
                 directions: "Mix.\n\nBake."

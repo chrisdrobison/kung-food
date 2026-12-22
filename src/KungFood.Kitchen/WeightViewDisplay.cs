@@ -55,7 +55,7 @@ public static class WeightViewDisplay
             && scaled.Kind != QuantityKind.ToTaste
             && scaled.Dimension != Dimension.Mass
             && !IsUnderATablespoon(scaled)
-            && Weight(estimate, scale, units) is { } weight
+            && DisplayWeight(estimate, scale, units) is { } weight
         )
         {
             return new WeightViewAmount(weight, IsEstimate: estimate.Source == WeightSource.Usda);
@@ -71,12 +71,16 @@ public static class WeightViewDisplay
         && scaled.ConvertTo(Unit.Milliliter) is var ml
         && (ml.Hi ?? ml.Lo) < Unit.Tablespoon.ToBase;
 
-    private static DisplayedQuantity? Weight(FoodWeight estimate, Rational scale, UnitSystem units)
+    private static DisplayedQuantity? DisplayWeight(
+        FoodWeight estimate,
+        Rational scale,
+        UnitSystem units
+    )
     {
         Func<Rational, DisplayAmount> mass =
             units == UnitSystem.Us
-                ? grams => UsWeightDisplay.Amount(grams / Unit.Ounce.ToBase)
-                : MetricDisplay.Mass;
+                ? grams => UsWeightDisplay.RoundOunces(grams / Unit.Ounce.ToBase)
+                : MetricDisplay.RoundMass;
         var low = mass(estimate.Grams * scale);
         if (low.Form == DisplayForm.Pinch)
         {

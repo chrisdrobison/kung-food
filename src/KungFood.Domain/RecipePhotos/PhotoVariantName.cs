@@ -3,10 +3,10 @@ namespace KungFood.Domain.RecipePhotos;
 /// <summary>The fixed tokens a variant is asked for by. A token names an edge and a format and never a blob.</summary>
 public static class PhotoVariantName
 {
-    public static string Of(int edge, PhotoVariantFormat format) =>
+    public static string BuildName(int edge, PhotoVariantFormat format) =>
         $"{edge}.{(format == PhotoVariantFormat.Avif ? "avif" : "webp")}";
 
-    public static string ContentTypeOf(PhotoVariantFormat format) =>
+    public static string GetContentType(PhotoVariantFormat format) =>
         format == PhotoVariantFormat.Avif ? "image/avif" : "image/webp";
 
     /// <summary>The edge and format a token names, or false when it is not a token the plan can produce.</summary>

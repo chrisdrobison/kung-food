@@ -1,6 +1,6 @@
-import { getSignUps, setSignUps, type SignUps } from '@/api'
+import { getSignUps, setSignUps, type SignUpSettings } from '@/api'
 
-export type SignUpChoice = SignUps['mode']
+export type SignUpChoice = SignUpSettings['mode']
 
 export async function loadSignUps(): Promise<SignUpChoice> {
   return (await getSignUps()).data.mode

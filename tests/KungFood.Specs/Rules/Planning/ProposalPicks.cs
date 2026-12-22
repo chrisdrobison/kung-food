@@ -41,9 +41,9 @@ public class ProposalPicks
     [Test]
     public async Task A_typed_scale_is_the_exact_fraction_and_nothing_typed_is_one()
     {
-        await Assert.That(CookLogRules.ScaleOf("3/2")).IsEqualTo(new Rational(3, 2));
-        await Assert.That(CookLogRules.ScaleOf("0.5")).IsEqualTo(new Rational(1, 2));
-        await Assert.That(CookLogRules.ScaleOf((string?)null)).IsEqualTo(Rational.One);
+        await Assert.That(CookLogRules.ParseScale("3/2")).IsEqualTo(new Rational(3, 2));
+        await Assert.That(CookLogRules.ParseScale("0.5")).IsEqualTo(new Rational(1, 2));
+        await Assert.That(CookLogRules.ParseScale((string?)null)).IsEqualTo(Rational.One);
     }
 
     [Test]
@@ -52,6 +52,6 @@ public class ProposalPicks
     [Arguments("-1")]
     public async Task A_typed_scale_that_is_not_a_number_above_zero_is_none(string typed)
     {
-        await Assert.That(CookLogRules.ScaleOf(typed)).IsNull();
+        await Assert.That(CookLogRules.ParseScale(typed)).IsNull();
     }
 }

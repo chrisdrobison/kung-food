@@ -19,7 +19,7 @@ public sealed record Eater(
     public IReadOnlyList<EaterFoodExclusion> FoodExclusions { get; init; } = [];
 
     /// <summary>A member as an eater, with the flags and foods kept for them or none.</summary>
-    public static Eater Of(Member member, Eater? kept) =>
+    public static Eater FromMember(Member member, Eater? kept) =>
         new(member.AccountId, member.DisplayName, member.AccountId, kept?.DietaryFlags ?? [])
         {
             FoodExclusions = kept?.FoodExclusions ?? [],

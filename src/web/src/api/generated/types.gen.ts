@@ -79,16 +79,6 @@ export type AccessTokenDetail = {
 };
 
 /**
- * Asks to delete an account.
- */
-export type AccountDeletion = {
-    /**
-     * The account's email, to confirm. Spaces round it and capital letters do not matter.
-     */
-    email: string;
-};
-
-/**
  * What deleting an account would delete besides the account.
  */
 export type AccountDeletionPreview = {
@@ -96,6 +86,16 @@ export type AccountDeletionPreview = {
      * The names of the households the account is the only member of, which are deleted with it.
      */
     households: Array<string>;
+};
+
+/**
+ * Asks to delete an account.
+ */
+export type AccountDeletionRequest = {
+    /**
+     * The account's email, to confirm. Spaces round it and capital letters do not matter.
+     */
+    email: string;
 };
 
 /**
@@ -379,7 +379,7 @@ export type AdminHouseholdBudget = {
 /**
  * Asks to delete a suspended household.
  */
-export type AdminHouseholdDeletion = {
+export type AdminHouseholdDeletionRequest = {
     /**
      * The household's name, exactly as it is, to confirm.
      */
@@ -556,7 +556,7 @@ export type ArchiveRestoreDetail = {
      */
     finishedAt?: null | string;
     failure?: null | ArchiveRestoreFailureDetail;
-    summary?: null | ArchiveRestoreSummaryDetail;
+    summary?: null | ArchiveRestoreResultDetail;
 };
 
 /**
@@ -579,14 +579,9 @@ export type ArchiveRestoreFailureDetail = {
 };
 
 /**
- * Where bringing an archive in stands.
- */
-export type ArchiveRestoreState = 'Queued' | 'Running' | 'Done' | 'Failed';
-
-/**
  * What bringing an archive in did.
  */
-export type ArchiveRestoreSummaryDetail = {
+export type ArchiveRestoreResultDetail = {
     /**
      * How many recipes were added.
      */
@@ -612,6 +607,11 @@ export type ArchiveRestoreSummaryDetail = {
      */
     cookbooksFilled: Array<string>;
 };
+
+/**
+ * Where bringing an archive in stands.
+ */
+export type ArchiveRestoreState = 'Queued' | 'Running' | 'Done' | 'Failed';
 
 /**
  * A file of the archive that could not be brought in.
@@ -660,16 +660,6 @@ export type CalendarFeedStatus = {
 };
 
 /**
- * A new role for a share.
- */
-export type ChangedCookbookShare = {
-    /**
-     * What the household that reads the cookbook may do from its next request: `Viewer`, `Commenter` or `Editor`.
-     */
-    role: CookbookShareRole;
-};
-
-/**
  * How much of a cookbook's activity is new for the signed-in person.
  */
 export type CookbookActivityCountItem = {
@@ -684,9 +674,19 @@ export type CookbookActivityCountItem = {
 };
 
 /**
+ * What happened in a cookbook.
+ */
+export type CookbookActivityDetail = {
+    /**
+     * The newest 50 entries, newest first.
+     */
+    entries: Array<CookbookActivityEntry>;
+};
+
+/**
  * One entry of a cookbook's activity.
  */
-export type CookbookActivityEntryItem = {
+export type CookbookActivityEntry = {
     /**
      * What happened.
      */
@@ -719,16 +719,6 @@ export type CookbookActivityEntryItem = {
      * What the comment says, as plain text with its line breaks. Only for a comment.
      */
     comment?: null | string;
-};
-
-/**
- * What happened in a cookbook.
- */
-export type CookbookActivityItem = {
-    /**
-     * The newest 50 entries, newest first.
-     */
-    entries: Array<CookbookActivityEntryItem>;
 };
 
 /**
@@ -884,6 +874,16 @@ export type CookbookSectionItem = {
 };
 
 /**
+ * A section to make in a cookbook, or the new name of one.
+ */
+export type CookbookSectionName = {
+    /**
+     * Its name, 1 to 80 characters once trimmed, and not the name of another section of the cookbook, ignoring case and accents.
+     */
+    name: null | string;
+};
+
+/**
  * What a model suggests for a cookbook's recipes in no section. Nothing is saved.
  */
 export type CookbookSectionSuggestions = {
@@ -894,21 +894,13 @@ export type CookbookSectionSuggestions = {
 };
 
 /**
- * A new link to a cookbook. The token is shown here once and cannot be read again.
+ * A new role for a share.
  */
-export type CookbookShareCreated = {
+export type CookbookShareChanges = {
     /**
-     * The share's id, used to withdraw the link.
+     * What the household that reads the cookbook may do from its next request: `Viewer`, `Commenter` or `Editor`.
      */
-    id: string;
-    /**
-     * The secret to share, 43 URL-safe characters. Whoever holds it can add the cookbook to one household until it expires or is used.
-     */
-    token: string;
-    /**
-     * When it stops working, seven days after it was made.
-     */
-    expiresAt: string;
+    role: CookbookShareRole;
 };
 
 /**
@@ -1133,6 +1125,72 @@ export type CookLogVerdictRequest = {
 };
 
 /**
+ * An access token just made, with its secret, shown once. It cannot be read again.
+ */
+export type CreatedAccessToken = {
+    /**
+     * The token's id, used to revoke it.
+     */
+    id: string;
+    /**
+     * What the member called it.
+     */
+    name: string;
+    /**
+     * When it was made.
+     */
+    createdAt: string;
+    /**
+     * What it may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` and `ChangeCookLog`; none when it only reads.
+     */
+    permissions: Array<string>;
+    /**
+     * The token, `kf_` and 43 URL-safe characters. Whoever holds it can read the household's recipes, plan and shopping list as this member, and do what its permissions add.
+     */
+    secret: string;
+    /**
+     * When it stops working. Absent for a token that never does.
+     */
+    expiresAt?: null | string;
+};
+
+/**
+ * A new link to a cookbook. The token is shown here once and cannot be read again.
+ */
+export type CreatedCookbookShare = {
+    /**
+     * The share's id, used to withdraw the link.
+     */
+    id: string;
+    /**
+     * The secret to share, 43 URL-safe characters. Whoever holds it can add the cookbook to one household until it expires or is used.
+     */
+    token: string;
+    /**
+     * When it stops working, seven days after it was made.
+     */
+    expiresAt: string;
+};
+
+/**
+ * A new invitation. The token is shown here once and cannot be read again.
+ */
+export type CreatedInvitation = {
+    /**
+     * The invitation's id, used to revoke it.
+     */
+    id: string;
+    /**
+     * The secret to share, 43 URL-safe characters. Whoever holds it can join until it expires or is used.
+     */
+    token: string;
+    /**
+     * When it stops working, seven days after it was made.
+     */
+    expiresAt: string;
+};
+
+/**
  * A sign-up invite just made.
  */
 export type CreatedSignUpInvite = {
@@ -1192,6 +1250,32 @@ export type EaterChanges = {
 };
 
 /**
+ * Someone who eats in a household.
+ */
+export type EaterDetail = {
+    /**
+     * The eater's id. For a member it is their account id.
+     */
+    id: string;
+    /**
+     * What the household calls them.
+     */
+    name: string;
+    /**
+     * Whether they are a member with an account, as opposed to an eater such as a child with none.
+     */
+    hasLogin: boolean;
+    /**
+     * The diets and avoidances they keep, without repeats.
+     */
+    dietaryFlags: Array<DietaryFlag>;
+    /**
+     * The catalogue foods they do not eat: allergies first, then by name.
+     */
+    foods: Array<EaterFoodDetail>;
+};
+
+/**
  * A food an eater does not eat.
  */
 export type EaterFoodDetail = {
@@ -1234,32 +1318,6 @@ export type EaterFoodsChanges = {
 };
 
 /**
- * Someone who eats in a household.
- */
-export type EaterSummary = {
-    /**
-     * The eater's id. For a member it is their account id.
-     */
-    id: string;
-    /**
-     * What the household calls them.
-     */
-    name: string;
-    /**
-     * Whether they are a member with an account, as opposed to an eater such as a child with none.
-     */
-    hasLogin: boolean;
-    /**
-     * The diets and avoidances they keep, without repeats.
-     */
-    dietaryFlags: Array<DietaryFlag>;
-    /**
-     * The catalogue foods they do not eat: allergies first, then by name.
-     */
-    foods: Array<EaterFoodDetail>;
-};
-
-/**
  * An outside identity an account can sign in with.
  */
 export type ExternalLoginSummary = {
@@ -1275,20 +1333,6 @@ export type ExternalLoginSummary = {
      * When the account gained this login.
      */
     linkedAt: string;
-};
-
-/**
- * Which outside sign-in providers this server has been set up for, and whether it can email a password reset.
- */
-export type ExternalProviders = {
-    /**
-     * Whether the Google endpoints work. When false they answer with a not-configured problem.
-     */
-    google: boolean;
-    /**
-     * Whether the server can send email. When false the password reset request answers with a not-configured problem.
-     */
-    passwordReset: boolean;
 };
 
 /**
@@ -1361,16 +1405,6 @@ export type HouseholdChanges = {
 };
 
 /**
- * Asks to delete the household.
- */
-export type HouseholdDeletion = {
-    /**
-     * The household's name, to confirm, letter for letter and case included.
-     */
-    name: string;
-};
-
-/**
  * A household the signed-in account belonged to, which its owner deleted.
  */
 export type HouseholdDeletionNotice = {
@@ -1419,9 +1453,45 @@ export type HouseholdDeletionPreview = {
 };
 
 /**
+ * Asks to delete the household.
+ */
+export type HouseholdDeletionRequest = {
+    /**
+     * The household's name, to confirm, letter for letter and case included.
+     */
+    name: string;
+};
+
+/**
+ * A household the signed-in account belongs to.
+ */
+export type HouseholdDetail = {
+    /**
+     * The household's id.
+     */
+    id: string;
+    /**
+     * The household's name.
+     */
+    name: string;
+    /**
+     * The signed-in account's role in it.
+     */
+    role: HouseholdRole;
+    /**
+     * Everyone in it, owners first.
+     */
+    members: Array<HouseholdMember>;
+    /**
+     * Whether an instance admin has suspended it: its members cannot open it until it is resumed.
+     */
+    suspended: boolean;
+};
+
+/**
  * What one measure of a food weighs in the household's kitchen.
  */
-export type HouseholdFoodWeightChange = {
+export type HouseholdFoodWeightChanges = {
     /**
      * A volume (`cup`, `tbsp`, `tsp`, `floz`), a size (`small`, `medium`, `large`, `extra-large`) or a piece (`clove`, `slice`, `each` and the rest of the portion measures).
      */
@@ -1480,32 +1550,6 @@ export type HouseholdMember = {
  * What a member may do in a household.
  */
 export type HouseholdRole = 'Owner' | 'Member';
-
-/**
- * A household the signed-in account belongs to.
- */
-export type HouseholdSummary = {
-    /**
-     * The household's id.
-     */
-    id: string;
-    /**
-     * The household's name.
-     */
-    name: string;
-    /**
-     * The signed-in account's role in it.
-     */
-    role: HouseholdRole;
-    /**
-     * Everyone in it, owners first.
-     */
-    members: Array<HouseholdMember>;
-    /**
-     * Whether an instance admin has suspended it: its members cannot open it until it is resumed.
-     */
-    suspended: boolean;
-};
 
 export type IFormFile = Blob | File;
 
@@ -1943,6 +1987,21 @@ export type IngredientGroupDetail = {
     lines: Array<IngredientLineDetail>;
 };
 
+export type IngredientGroupUpdate = {
+    /**
+     * The id of an ingredient group of this recipe, to keep it. Omitted for a new group.
+     */
+    id: null | string;
+    /**
+     * A section name such as Marinade, up to 100 characters. Omitted for an unnamed group.
+     */
+    name: null | string;
+    /**
+     * The ingredient lines in order. Omitted means none.
+     */
+    lines: null | Array<IngredientLineUpdate>;
+};
+
 export type IngredientLineDetail = {
     /**
      * The line's id.
@@ -1969,6 +2028,39 @@ export type IngredientLineDetail = {
     knownFood?: null | KnownFoodDetail;
     weight?: null | IngredientWeightDetail;
     subRecipe?: null | SubRecipeDetail;
+};
+
+export type IngredientLineUpdate = {
+    /**
+     * The id of a line of this recipe, in any of its groups, to keep it. Omitted for a new line.
+     */
+    id: null | string;
+    /**
+     * The original text, such as "1 1/2 cups flour, sifted". It is kept as given and returned unchanged.
+     */
+    text: null | string;
+    quantity: null | Fraction;
+    /**
+     * A unit code such as cup, tbsp or g. Needs a quantity.
+     */
+    unit: null | string;
+    /**
+     * The food as plain text, such as flour.
+     */
+    food: null | string;
+    /**
+     * A preparation note, such as sifted.
+     */
+    note: null | string;
+    quantityTo: null | Fraction;
+    /**
+     * A name for this line in this request, unique within it, so a step's link can point at the line by `lineRef` before it has an id.
+     */
+    ref?: null | string;
+    /**
+     * The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.
+     */
+    subRecipeId?: null | string;
 };
 
 /**
@@ -2010,24 +2102,6 @@ export type IngredientWeightDetail = {
      * The portion the weight came from, for one of its measure.
      */
     basis: WeightBasisDetail;
-};
-
-/**
- * A new invitation. The token is shown here once and cannot be read again.
- */
-export type InvitationCreated = {
-    /**
-     * The invitation's id, used to revoke it.
-     */
-    id: string;
-    /**
-     * The secret to share, 43 URL-safe characters. Whoever holds it can join until it expires or is used.
-     */
-    token: string;
-    /**
-     * When it stops working, seven days after it was made.
-     */
-    expiresAt: string;
 };
 
 /**
@@ -2120,36 +2194,6 @@ export type LeftOutFoodDetail = {
 export type LineFit = 'OnHand' | 'ToBuy' | 'Staple' | 'Substitute' | 'Unrecognised';
 
 /**
- * An access token just made, with its secret, shown once. It cannot be read again.
- */
-export type MadeAccessToken = {
-    /**
-     * The token's id, used to revoke it.
-     */
-    id: string;
-    /**
-     * What the member called it.
-     */
-    name: string;
-    /**
-     * When it was made.
-     */
-    createdAt: string;
-    /**
-     * What it may do besides reading: any of `ChangeShoppingList`, `ChangeWeekPlan`, `ChangeRecipes` and `ChangeCookLog`; none when it only reads.
-     */
-    permissions: Array<string>;
-    /**
-     * The token, `kf_` and 43 URL-safe characters. Whoever holds it can read the household's recipes, plan and shopping list as this member, and do what its permissions add.
-     */
-    secret: string;
-    /**
-     * When it stops working. Absent for a token that never does.
-     */
-    expiresAt?: null | string;
-};
-
-/**
  * What a menu's name, day and serving time become. Its dishes stay.
  */
 export type MenuChanges = {
@@ -2238,7 +2282,7 @@ export type MenuDishDetail = {
 /**
  * A menu as a list shows it.
  */
-export type MenuSummaryDetail = {
+export type MenuListItem = {
     /**
      * The menu's id.
      */
@@ -2341,24 +2385,6 @@ export type NewAccessToken = {
 };
 
 /**
- * Who is registering.
- */
-export type NewAccount = {
-    /**
-     * The address to register under.
-     */
-    email: null | string;
-    /**
-     * What the household calls them.
-     */
-    displayName: null | string;
-    /**
-     * The token of a household invitation, to join that household, or of a sign-up invite, to make a household of their own on an invite-only server. Leave out to start a household of their own.
-     */
-    invitation?: null | string;
-};
-
-/**
  * A cookbook to start in the household. It starts with no recipes.
  */
 export type NewCookbook = {
@@ -2370,16 +2396,6 @@ export type NewCookbook = {
      * What it is for, up to 500 characters. Omitted or blank means none.
      */
     description: null | string;
-};
-
-/**
- * A section to make in a cookbook, or the new name of one.
- */
-export type NewCookbookSection = {
-    /**
-     * Its name, 1 to 80 characters once trimmed, and not the name of another section of the cookbook, ignoring case and accents.
-     */
-    name: null | string;
 };
 
 /**
@@ -2702,6 +2718,16 @@ export type NewStepGroup = {
 };
 
 /**
+ * When a recipe is next planned.
+ */
+export type NextPlannedDayDetail = {
+    /**
+     * The first day on or after the given date on which any week plan of the household has the recipe, `yyyy-MM-dd`. Null when there is none.
+     */
+    on: null | string;
+};
+
+/**
  * One nutrient of a recipe's nutrition.
  */
 export type NutrientDetail = {
@@ -2815,7 +2841,7 @@ export type OAuthConsentAnswer = {
 /**
  * What a member is asked to allow a client that wants to connect.
  */
-export type OAuthConsentDetails = {
+export type OAuthConsentDetail = {
     /**
      * The host of the client's address, which is who is asking.
      */
@@ -2879,7 +2905,7 @@ export type PantryBarcodeLookupDetail = {
      * Where the answer came from.
      */
     source: PantryBarcodeSource;
-    food: null | PantryPhotoFoodDetail;
+    food: null | ProposedPantryFoodDetail;
     /**
      * The product's name as plain text when Open Food Facts gave one, or none.
      */
@@ -2924,16 +2950,6 @@ export type PantryLocationDetail = {
 };
 
 /**
- * The new name of a location.
- */
-export type PantryLocationName = {
-    /**
-     * 1 to 40 characters once trimmed, and not the name of another location of the household ignoring case.
-     */
-    name: null | string;
-};
-
-/**
  * The household's locations in the order they are to be shown.
  */
 export type PantryLocationOrder = {
@@ -2944,21 +2960,13 @@ export type PantryLocationOrder = {
 };
 
 /**
- * A catalogue food a model saw in the photos.
+ * The new name of a location.
  */
-export type PantryPhotoFoodDetail = {
+export type PantryLocationRename = {
     /**
-     * The catalogue food's id.
+     * 1 to 40 characters once trimmed, and not the name of another location of the household ignoring case.
      */
-    foodId: string;
-    /**
-     * The food's name.
-     */
-    name: string;
-    /**
-     * The first location in the household's order that already stocks the food, or none.
-     */
-    stockedIn: null | string;
+    name: null | string;
 };
 
 /**
@@ -2968,7 +2976,7 @@ export type PantryPhotoProposalDetail = {
     /**
      * The catalogue foods the model named, each once.
      */
-    foods: Array<PantryPhotoFoodDetail>;
+    foods: Array<ProposedPantryFoodDetail>;
     /**
      * What the model named that is no catalogue food, as plain text of letters, digits, spaces and hyphens, each once.
      */
@@ -3006,7 +3014,7 @@ export type PantryPlacements = {
 /**
  * The exact amount to set on a stock.
  */
-export type PantryStockAmount = {
+export type PantryStockAmountChange = {
     amount: null | PantryAmount;
 };
 
@@ -3040,7 +3048,7 @@ export type PantryStockDetail = {
 /**
  * The location to move a stock to.
  */
-export type PantryStockLocation = {
+export type PantryStockMove = {
     /**
      * A location of the household that does not hold the stock's food yet. Required.
      */
@@ -3050,7 +3058,7 @@ export type PantryStockLocation = {
 /**
  * The state to set on a stock.
  */
-export type PantryStockState = {
+export type PantryStockStateChange = {
     /**
      * Have, low or out. Required.
      */
@@ -3089,7 +3097,7 @@ export type PantryStockUpdates = {
 /**
  * The use-by date to set on a stock.
  */
-export type PantryStockUseBy = {
+export type PantryStockUseByChange = {
     /**
      * The day, such as `2026-12-18`, or null to clear it.
      */
@@ -3140,6 +3148,24 @@ export type PantryUseRowDetail = {
      */
     estimate: boolean;
     used?: null | PantryAmount;
+};
+
+/**
+ * Who is registering.
+ */
+export type PasskeyRegistration = {
+    /**
+     * The address to register under.
+     */
+    email: null | string;
+    /**
+     * What the household calls them.
+     */
+    displayName: null | string;
+    /**
+     * The token of a household invitation, to join that household, or of a sign-up invite, to make a household of their own on an invite-only server. Leave out to start a household of their own.
+     */
+    invitation?: null | string;
 };
 
 /**
@@ -3195,7 +3221,7 @@ export type PasswordRegistration = {
 /**
  * Sets a new password with the token from an emailed link.
  */
-export type PasswordResetChange = {
+export type PasswordResetCompletion = {
     /**
      * The token after the `#` of the link.
      */
@@ -3599,6 +3625,24 @@ export type ProposedLeftoversDetail = {
      * The recipe's title.
      */
     title: string;
+};
+
+/**
+ * A catalogue food a model saw in the photos.
+ */
+export type ProposedPantryFoodDetail = {
+    /**
+     * The catalogue food's id.
+     */
+    foodId: string;
+    /**
+     * The food's name.
+     */
+    name: string;
+    /**
+     * The first location in the household's order that already stocks the food, or none.
+     */
+    stockedIn: null | string;
 };
 
 /**
@@ -4066,16 +4110,6 @@ export type RecipePhotoDetail = {
 };
 
 /**
- * When a recipe is next planned.
- */
-export type RecipePlannedDetail = {
-    /**
-     * The first day on or after the given date on which any week plan of the household has the recipe, `yyyy-MM-dd`. Null when there is none.
-     */
-    on: null | string;
-};
-
-/**
  * Where a recipe saved from an import, or written by an assistant, came from and how it was read. Set when the recipe is saved; later edits never change it.
  */
 export type RecipeProvenanceDetail = {
@@ -4122,6 +4156,16 @@ export type RecipeProvenanceDetail = {
 };
 
 /**
+ * Asks for a recipe to be made to match one of its saved versions.
+ */
+export type RecipeRestore = {
+    /**
+     * The version of the recipe the caller last saw. A recipe changed since then is refused. Required.
+     */
+    version: null | number | string;
+};
+
+/**
  * Where a recipe came from.
  */
 export type RecipeSourceKind = 'Url' | 'Text' | 'File' | 'Assistant';
@@ -4138,6 +4182,49 @@ export type RecipeTagItem = {
      * How many of the household's recipes have it.
      */
     count: number | string;
+};
+
+/**
+ * What a recipe becomes: its title, groups, lines and steps in full, in the order given. Whatever is left out is removed, the yield, times and notes included.
+ */
+export type RecipeUpdate = {
+    /**
+     * The version of the recipe this edit started from. A recipe changed since then is refused. Required.
+     */
+    version: null | number | string;
+    /**
+     * The recipe's name, up to 200 characters.
+     */
+    title: null | string;
+    /**
+     * The ingredient groups in order. Omitted means none.
+     */
+    ingredientGroups: null | Array<IngredientGroupUpdate>;
+    /**
+     * The step groups in order. Omitted means none.
+     */
+    stepGroups: null | Array<StepGroupUpdate>;
+    yield?: null | YieldDetail;
+    /**
+     * Preparation time, a whole number of minutes from 1 to 10080. Omitted means none.
+     */
+    prepMinutes?: null | number | string;
+    /**
+     * Cooking time, a whole number of minutes from 1 to 10080. Omitted means none.
+     */
+    cookMinutes?: null | number | string;
+    /**
+     * Total time, a whole number of minutes from 1 to 10080. Omitted means none.
+     */
+    totalMinutes?: null | number | string;
+    /**
+     * Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none.
+     */
+    notes?: null | Array<string>;
+    /**
+     * Tags in order, at most 20 of 1 to 40 characters each after trimming and collapsing inner whitespace; empty ones are dropped. No comma or control character, and no two that differ only in case or accents. Omitted means none.
+     */
+    tags?: null | Array<string>;
 };
 
 /**
@@ -4160,16 +4247,6 @@ export type RecipeVersionSummary = {
      * When it was saved.
      */
     savedAt: string;
-};
-
-/**
- * Asks for a recipe to be made to match one of its saved versions.
- */
-export type RestoreRecipe = {
-    /**
-     * The version of the recipe the caller last saw. A recipe changed since then is refused. Required.
-     */
-    version: null | number | string;
 };
 
 /**
@@ -4366,6 +4443,20 @@ export type ShoppingListDetail = {
 };
 
 /**
+ * Which outside sign-in providers this server has been set up for, and whether it can email a password reset.
+ */
+export type SignInAvailability = {
+    /**
+     * Whether the Google endpoints work. When false they answer with a not-configured problem.
+     */
+    google: boolean;
+    /**
+     * Whether the server can send email. When false the password reset request answers with a not-configured problem.
+     */
+    passwordReset: boolean;
+};
+
+/**
  * The ways the signed-in account can sign in.
  */
 export type SignInMethods = {
@@ -4441,7 +4532,7 @@ export type SignUpMode = 'open' | 'inviteOnly';
 /**
  * Who may create an account on this server.
  */
-export type SignUps = {
+export type SignUpSettings = {
     /**
      * Open, or invite only.
      */
@@ -4502,6 +4593,21 @@ export type StepGroupDetail = {
     steps: Array<StepDetail>;
 };
 
+export type StepGroupUpdate = {
+    /**
+     * The id of a step group of this recipe, to keep it. Omitted for a new group.
+     */
+    id: null | string;
+    /**
+     * A section name such as Sauce, up to 100 characters. Omitted for an unnamed group.
+     */
+    name: null | string;
+    /**
+     * The steps in order. Omitted means none.
+     */
+    steps: null | Array<StepUpdate>;
+};
+
 /**
  * A span of a step's text that links an ingredient line. Name the line by exactly one of `lineId` and `lineRef`.
  */
@@ -4522,6 +4628,21 @@ export type StepLinkRequest = {
      * How many code units the span covers, at least 1. Spans of one step may not overlap.
      */
     length: null | number | string;
+};
+
+export type StepUpdate = {
+    /**
+     * The id of a step of this recipe, in any of its groups, to keep it. Omitted for a new step.
+     */
+    id: null | string;
+    /**
+     * What to do, up to 5000 characters.
+     */
+    text: null | string;
+    /**
+     * Spans of the text that link ingredient lines of this recipe. Omitted means none; a link is never dropped silently.
+     */
+    links: null | Array<StepLinkRequest>;
 };
 
 /**
@@ -4639,127 +4760,6 @@ export type TagRename = {
      * The new name, under the rules for a tag. When another tag already has it, ignoring case and accents, the two become one and that tag's spelling stays.
      */
     to: null | string;
-};
-
-export type UpdatedIngredientGroup = {
-    /**
-     * The id of an ingredient group of this recipe, to keep it. Omitted for a new group.
-     */
-    id: null | string;
-    /**
-     * A section name such as Marinade, up to 100 characters. Omitted for an unnamed group.
-     */
-    name: null | string;
-    /**
-     * The ingredient lines in order. Omitted means none.
-     */
-    lines: null | Array<UpdatedIngredientLine>;
-};
-
-export type UpdatedIngredientLine = {
-    /**
-     * The id of a line of this recipe, in any of its groups, to keep it. Omitted for a new line.
-     */
-    id: null | string;
-    /**
-     * The original text, such as "1 1/2 cups flour, sifted". It is kept as given and returned unchanged.
-     */
-    text: null | string;
-    quantity: null | Fraction;
-    /**
-     * A unit code such as cup, tbsp or g. Needs a quantity.
-     */
-    unit: null | string;
-    /**
-     * The food as plain text, such as flour.
-     */
-    food: null | string;
-    /**
-     * A preparation note, such as sifted.
-     */
-    note: null | string;
-    quantityTo: null | Fraction;
-    /**
-     * A name for this line in this request, unique within it, so a step's link can point at the line by `lineRef` before it has an id.
-     */
-    ref?: null | string;
-    /**
-     * The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.
-     */
-    subRecipeId?: null | string;
-};
-
-/**
- * What a recipe becomes: its title, groups, lines and steps in full, in the order given. Whatever is left out is removed, the yield, times and notes included.
- */
-export type UpdatedRecipe = {
-    /**
-     * The version of the recipe this edit started from. A recipe changed since then is refused. Required.
-     */
-    version: null | number | string;
-    /**
-     * The recipe's name, up to 200 characters.
-     */
-    title: null | string;
-    /**
-     * The ingredient groups in order. Omitted means none.
-     */
-    ingredientGroups: null | Array<UpdatedIngredientGroup>;
-    /**
-     * The step groups in order. Omitted means none.
-     */
-    stepGroups: null | Array<UpdatedStepGroup>;
-    yield?: null | YieldDetail;
-    /**
-     * Preparation time, a whole number of minutes from 1 to 10080. Omitted means none.
-     */
-    prepMinutes?: null | number | string;
-    /**
-     * Cooking time, a whole number of minutes from 1 to 10080. Omitted means none.
-     */
-    cookMinutes?: null | number | string;
-    /**
-     * Total time, a whole number of minutes from 1 to 10080. Omitted means none.
-     */
-    totalMinutes?: null | number | string;
-    /**
-     * Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none.
-     */
-    notes?: null | Array<string>;
-    /**
-     * Tags in order, at most 20 of 1 to 40 characters each after trimming and collapsing inner whitespace; empty ones are dropped. No comma or control character, and no two that differ only in case or accents. Omitted means none.
-     */
-    tags?: null | Array<string>;
-};
-
-export type UpdatedStep = {
-    /**
-     * The id of a step of this recipe, in any of its groups, to keep it. Omitted for a new step.
-     */
-    id: null | string;
-    /**
-     * What to do, up to 5000 characters.
-     */
-    text: null | string;
-    /**
-     * Spans of the text that link ingredient lines of this recipe. Omitted means none; a link is never dropped silently.
-     */
-    links: null | Array<StepLinkRequest>;
-};
-
-export type UpdatedStepGroup = {
-    /**
-     * The id of a step group of this recipe, to keep it. Omitted for a new group.
-     */
-    id: null | string;
-    /**
-     * A section name such as Sauce, up to 100 characters. Omitted for an unnamed group.
-     */
-    name: null | string;
-    /**
-     * The steps in order. Omitted means none.
-     */
-    steps: null | Array<UpdatedStep>;
 };
 
 /**
@@ -5036,7 +5036,7 @@ export type MakeAccessTokenResponses = {
     /**
      * The token, with its secret.
      */
-    201: MadeAccessToken;
+    201: CreatedAccessToken;
 };
 
 export type MakeAccessTokenResponse = MakeAccessTokenResponses[keyof MakeAccessTokenResponses];
@@ -5244,7 +5244,7 @@ export type DeleteHouseholdData = {
     /**
      * The household's name, to confirm.
      */
-    body: AdminHouseholdDeletion;
+    body: AdminHouseholdDeletionRequest;
     path: {
         /**
          * The household's id.
@@ -5618,7 +5618,7 @@ export type DeleteAccountAsAdminData = {
     /**
      * The account's email, to confirm.
      */
-    body: AccountDeletion;
+    body: AccountDeletionRequest;
     path: {
         /**
          * The account's id.
@@ -5743,7 +5743,7 @@ export type GetSignUpsResponses = {
     /**
      * The mode.
      */
-    200: SignUps;
+    200: SignUpSettings;
 };
 
 export type GetSignUpsResponse = GetSignUpsResponses[keyof GetSignUpsResponses];
@@ -5752,7 +5752,7 @@ export type SetSignUpsData = {
     /**
      * The mode to keep.
      */
-    body: SignUps;
+    body: SignUpSettings;
     path?: never;
     query?: never;
     url: '/api/admin/sign-ups';
@@ -5990,7 +5990,7 @@ export type BeginRegistrationData = {
     /**
      * The email and display name to register.
      */
-    body: NewAccount;
+    body: PasskeyRegistration;
     path?: never;
     query?: never;
     url: '/api/auth/register/begin';
@@ -6247,7 +6247,7 @@ export type ResetPasswordData = {
     /**
      * The token and the new password.
      */
-    body: PasswordResetChange;
+    body: PasswordResetCompletion;
     path?: never;
     query?: never;
     url: '/api/auth/password/reset';
@@ -6406,7 +6406,7 @@ export type DeleteOwnAccountData = {
     /**
      * The account's email, to confirm.
      */
-    body: AccountDeletion;
+    body: AccountDeletionRequest;
     path?: never;
     query?: never;
     url: '/api/auth/account/deletion';
@@ -6478,7 +6478,7 @@ export type GetExternalProvidersResponses = {
     /**
      * The providers.
      */
-    200: ExternalProviders;
+    200: SignInAvailability;
 };
 
 export type GetExternalProvidersResponse = GetExternalProvidersResponses[keyof GetExternalProvidersResponses];
@@ -6593,36 +6593,6 @@ export type UnlinkExternalLoginResponses = {
 };
 
 export type UnlinkExternalLoginResponse = UnlinkExternalLoginResponses[keyof UnlinkExternalLoginResponses];
-
-export type ReadCalendarFeedData = {
-    body?: never;
-    path: {
-        /**
-         * The secret of the address, as given when the feed was turned on or replaced.
-         */
-        secret: string;
-    };
-    query?: never;
-    url: '/api/calendar/{secret}.ics';
-};
-
-export type ReadCalendarFeedErrors = {
-    /**
-     * No feed has that address: it is unknown, was replaced or the feed was turned off. All of these give this one response.
-     */
-    404: ProblemDetails;
-};
-
-export type ReadCalendarFeedError = ReadCalendarFeedErrors[keyof ReadCalendarFeedErrors];
-
-export type ReadCalendarFeedResponses = {
-    /**
-     * The feed, as `text/calendar; charset=utf-8`.
-     */
-    200: string;
-};
-
-export type ReadCalendarFeedResponse = ReadCalendarFeedResponses[keyof ReadCalendarFeedResponses];
 
 export type TurnOffCalendarFeedData = {
     body?: never;
@@ -6847,7 +6817,7 @@ export type GetCookbookActivityResponses = {
     /**
      * The newest 50 entries, newest first.
      */
-    200: CookbookActivityItem;
+    200: CookbookActivityDetail;
 };
 
 export type GetCookbookActivityResponse = GetCookbookActivityResponses[keyof GetCookbookActivityResponses];
@@ -7254,7 +7224,7 @@ export type AddCookbookSectionData = {
     /**
      * The section's name.
      */
-    body: NewCookbookSection;
+    body: CookbookSectionName;
     path: {
         /**
          * The household's id.
@@ -7593,7 +7563,7 @@ export type RenameCookbookSectionData = {
     /**
      * The section's new name.
      */
-    body: NewCookbookSection;
+    body: CookbookSectionName;
     path: {
         /**
          * The household's id.
@@ -7758,7 +7728,7 @@ export type CreateCookbookShareResponses = {
     /**
      * The new link's id, its token and when it stops working.
      */
-    201: CookbookShareCreated;
+    201: CreatedCookbookShare;
 };
 
 export type CreateCookbookShareResponse = CreateCookbookShareResponses[keyof CreateCookbookShareResponses];
@@ -7813,7 +7783,7 @@ export type SetCookbookShareRoleData = {
     /**
      * The new role.
      */
-    body: ChangedCookbookShare;
+    body: CookbookShareChanges;
     path: {
         /**
          * The household's id.
@@ -8069,7 +8039,7 @@ export type ListEatersResponses = {
     /**
      * The members, owners first, then the eaters with no login by name.
      */
-    200: Array<EaterSummary>;
+    200: Array<EaterDetail>;
 };
 
 export type ListEatersResponse = ListEatersResponses[keyof ListEatersResponses];
@@ -8110,7 +8080,7 @@ export type AddEaterResponses = {
     /**
      * The new eater. They have no account.
      */
-    201: EaterSummary;
+    201: EaterDetail;
 };
 
 export type AddEaterResponse = AddEaterResponses[keyof AddEaterResponses];
@@ -8194,7 +8164,7 @@ export type GetEaterResponses = {
     /**
      * The eater.
      */
-    200: EaterSummary;
+    200: EaterDetail;
 };
 
 export type GetEaterResponse = GetEaterResponses[keyof GetEaterResponses];
@@ -8243,7 +8213,7 @@ export type UpdateEaterResponses = {
     /**
      * The eater as changed.
      */
-    200: EaterSummary;
+    200: EaterDetail;
 };
 
 export type UpdateEaterResponse = UpdateEaterResponses[keyof UpdateEaterResponses];
@@ -8288,7 +8258,7 @@ export type SetEaterFoodsResponses = {
     /**
      * The eater as changed, with the foods allergies first, then by name.
      */
-    200: EaterSummary;
+    200: EaterDetail;
 };
 
 export type SetEaterFoodsResponse = SetEaterFoodsResponses[keyof SetEaterFoodsResponses];
@@ -8459,7 +8429,7 @@ export type SetHouseholdFoodWeightData = {
     /**
      * The measure, the preparation and the grams for one of the measure.
      */
-    body: HouseholdFoodWeightChange;
+    body: HouseholdFoodWeightChanges;
     path: {
         /**
          * The household's id.
@@ -8714,7 +8684,7 @@ export type CreateInvitationResponses = {
     /**
      * The invitation and its token. The token is shown only here, and works for seven days or until it is used.
      */
-    201: InvitationCreated;
+    201: CreatedInvitation;
 };
 
 export type CreateInvitationResponse = CreateInvitationResponses[keyof CreateInvitationResponses];
@@ -8785,7 +8755,7 @@ export type ListHouseholdsResponses = {
     /**
      * The households, with their members. A new account has one, which it owns.
      */
-    200: Array<HouseholdSummary>;
+    200: Array<HouseholdDetail>;
 };
 
 export type ListHouseholdsResponse = ListHouseholdsResponses[keyof ListHouseholdsResponses];
@@ -8810,7 +8780,7 @@ export type StartHouseholdIfNoneResponses = {
     /**
      * The households, with their members. At least one.
      */
-    200: Array<HouseholdSummary>;
+    200: Array<HouseholdDetail>;
 };
 
 export type StartHouseholdIfNoneResponse = StartHouseholdIfNoneResponses[keyof StartHouseholdIfNoneResponses];
@@ -8844,7 +8814,7 @@ export type GetHouseholdResponses = {
     /**
      * The household and its members.
      */
-    200: HouseholdSummary;
+    200: HouseholdDetail;
 };
 
 export type GetHouseholdResponse = GetHouseholdResponses[keyof GetHouseholdResponses];
@@ -8889,7 +8859,7 @@ export type RenameHouseholdResponses = {
     /**
      * The household as renamed.
      */
-    200: HouseholdSummary;
+    200: HouseholdDetail;
 };
 
 export type RenameHouseholdResponse = RenameHouseholdResponses[keyof RenameHouseholdResponses];
@@ -8931,7 +8901,7 @@ export type MakeOwnerResponses = {
     /**
      * The household with its members' roles as changed.
      */
-    200: HouseholdSummary;
+    200: HouseholdDetail;
 };
 
 export type MakeOwnerResponse = MakeOwnerResponses[keyof MakeOwnerResponses];
@@ -8973,7 +8943,7 @@ export type StepDownResponses = {
     /**
      * The household with its members' roles as changed.
      */
-    200: HouseholdSummary;
+    200: HouseholdDetail;
 };
 
 export type StepDownResponse = StepDownResponses[keyof StepDownResponses];
@@ -9075,7 +9045,7 @@ export type DeleteOwnHouseholdData = {
     /**
      * The household's name, to confirm.
      */
-    body: HouseholdDeletion;
+    body: HouseholdDeletionRequest;
     path: {
         /**
          * The household's id.
@@ -9631,7 +9601,7 @@ export type AcceptInvitationResponses = {
     /**
      * The household. An account that already belongs gets it too, keeps its role and leaves the invitation open.
      */
-    200: HouseholdSummary;
+    200: HouseholdDetail;
 };
 
 export type AcceptInvitationResponse = AcceptInvitationResponses[keyof AcceptInvitationResponses];
@@ -9665,7 +9635,7 @@ export type ListMenusResponses = {
     /**
      * The menus by date, then serving time.
      */
-    200: Array<MenuSummaryDetail>;
+    200: Array<MenuListItem>;
 };
 
 export type ListMenusResponse = ListMenusResponses[keyof ListMenusResponses];
@@ -10110,7 +10080,7 @@ export type GetOAuthConsentResponses = {
     /**
      * Who is asking, where the answer goes, what was asked for and the member's households.
      */
-    200: OAuthConsentDetails;
+    200: OAuthConsentDetail;
 };
 
 export type GetOAuthConsentResponse = GetOAuthConsentResponses[keyof GetOAuthConsentResponses];
@@ -10508,7 +10478,7 @@ export type RenamePantryLocationData = {
     /**
      * The new name.
      */
-    body: PantryLocationName;
+    body: PantryLocationRename;
     path: {
         /**
          * The household's id.
@@ -10852,7 +10822,7 @@ export type SetPantryStockStateData = {
     /**
      * The state.
      */
-    body: PantryStockState;
+    body: PantryStockStateChange;
     path: {
         /**
          * The household's id.
@@ -10897,7 +10867,7 @@ export type SetPantryStockAmountData = {
     /**
      * The amount, or none to clear it.
      */
-    body: PantryStockAmount;
+    body: PantryStockAmountChange;
     path: {
         /**
          * The household's id.
@@ -10942,7 +10912,7 @@ export type SetPantryStockUseByData = {
     /**
      * The day, or null to clear it.
      */
-    body: PantryStockUseBy;
+    body: PantryStockUseByChange;
     path: {
         /**
          * The household's id.
@@ -10987,7 +10957,7 @@ export type MovePantryStockData = {
     /**
      * The location to move it to.
      */
-    body: PantryStockLocation;
+    body: PantryStockMove;
     path: {
         /**
          * The household's id.
@@ -11116,6 +11086,36 @@ export type PrintCookbookResponses = {
 };
 
 export type PrintCookbookResponse = PrintCookbookResponses[keyof PrintCookbookResponses];
+
+export type ReadCalendarFeedData = {
+    body?: never;
+    path: {
+        /**
+         * The secret of the address, as given when the feed was turned on or replaced.
+         */
+        secret: string;
+    };
+    query?: never;
+    url: '/api/calendar/{secret}.ics';
+};
+
+export type ReadCalendarFeedErrors = {
+    /**
+     * No feed has that address: it is unknown, was replaced or the feed was turned off. All of these give this one response.
+     */
+    404: ProblemDetails;
+};
+
+export type ReadCalendarFeedError = ReadCalendarFeedErrors[keyof ReadCalendarFeedErrors];
+
+export type ReadCalendarFeedResponses = {
+    /**
+     * The feed, as `text/calendar; charset=utf-8`.
+     */
+    200: string;
+};
+
+export type ReadCalendarFeedResponse = ReadCalendarFeedResponses[keyof ReadCalendarFeedResponses];
 
 export type TurnOffPublicCookbookLinkData = {
     body?: never;
@@ -11771,7 +11771,7 @@ export type UpdateRecipeData = {
     /**
      * The version the edit started from, the title, ingredient groups and step groups.
      */
-    body: UpdatedRecipe;
+    body: RecipeUpdate;
     path: {
         /**
          * The household's id.
@@ -11909,7 +11909,7 @@ export type RestoreRecipeVersionData = {
     /**
      * The version the caller last saw.
      */
-    body: RestoreRecipe;
+    body: RecipeRestore;
     path: {
         /**
          * The household's id.
@@ -12213,7 +12213,7 @@ export type UpdateSharedRecipeData = {
     /**
      * The version the edit started from, the title, ingredient groups and step groups.
      */
-    body: UpdatedRecipe;
+    body: RecipeUpdate;
     path: {
         /**
          * The household's id.
@@ -13420,7 +13420,7 @@ export type GetRecipePlannedResponses = {
     /**
      * The first planned day, or none.
      */
-    200: RecipePlannedDetail;
+    200: NextPlannedDayDetail;
 };
 
 export type GetRecipePlannedResponse = GetRecipePlannedResponses[keyof GetRecipePlannedResponses];

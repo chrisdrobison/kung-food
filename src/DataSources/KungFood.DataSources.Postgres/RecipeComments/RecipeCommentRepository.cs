@@ -65,7 +65,7 @@ internal sealed class RecipeCommentRepository(KungFoodDbContext db) : IRecipeCom
             cancellationToken
         );
 
-    public async Task<bool> DeleteAsync(
+    public async Task<bool> RemoveAsync(
         Guid householdId,
         Guid cookbookId,
         Guid recipeId,

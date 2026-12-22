@@ -49,8 +49,8 @@ public static class WeekSolver
             .SelectMany(n => n.Candidates)
             .Select(c => c.Recipe.Id)
             .Distinct()
-            .ToDictionary(id => id, id => WeekTieBreak.Key(id, monday));
-        int Order(WeekCandidate? a, WeekCandidate? b) =>
+            .ToDictionary(id => id, id => WeekTieBreak.ComputeKey(id, monday));
+        int CompareCandidates(WeekCandidate? a, WeekCandidate? b) =>
             (a, b) switch
             {
                 (null, null) => 0,
@@ -60,12 +60,12 @@ public static class WeekSolver
                     ? k
                     : a.Recipe.Id.CompareTo(b.Recipe.Id),
             };
-        int OrderSlots(Slot a, Slot b) =>
-            Order(a.Pick, b.Pick) is var o and not 0
+        int CompareSlots(Slot a, Slot b) =>
+            CompareCandidates(a.Pick, b.Pick) is var o and not 0
                 ? o
                 : (a.Source ?? -1).CompareTo(b.Source ?? -1);
 
-        IEnumerable<WeekCandidate> Best(IEnumerable<WeekCandidate> candidates) =>
+        IEnumerable<WeekCandidate> TakeBest(IEnumerable<WeekCandidate> candidates) =>
             candidates
                 .OrderByDescending(c => c.NightPoints)
                 .ThenBy(c => keys[c.Recipe.Id])
@@ -74,13 +74,13 @@ public static class WeekSolver
         var cut = nights
             .Select(n =>
             {
-                var top = Best(n.Candidates).Take(PerNight).ToList();
+                var top = TakeBest(n.Candidates).Take(PerNight).ToList();
                 if (n.Locked)
                     return top;
                 var extra = preferences
                     .Where(p => p.Kind == PreferenceKind.Nights || p.Day == n.Day)
                     .SelectMany(p =>
-                        Best(n.Candidates.Where(c => p.Meal!.Matches(c.Profile))).Take(KindCut)
+                        TakeBest(n.Candidates.Where(c => p.Meal!.Matches(c.Profile))).Take(KindCut)
                     );
                 var usingUp = useUp
                     .Foods.OrderBy(f => f.Date)
@@ -88,7 +88,7 @@ public static class WeekSolver
                     .Take(UseUpFoodsCut)
                     .Where(f => n.Day <= f.Date)
                     .SelectMany(f =>
-                        Best(n.Candidates.Where(c => c.Profile.Foods.Contains(f.FoodId)))
+                        TakeBest(n.Candidates.Where(c => c.Profile.Foods.Contains(f.FoodId)))
                             .Take(UseUpCut)
                     );
                 return top.Concat(extra).Concat(usingUp).DistinctBy(c => c.Recipe.Id).ToList();
@@ -100,7 +100,7 @@ public static class WeekSolver
             if (a.Points != b.Points)
                 return b.Points.CompareTo(a.Points);
             for (var k = 0; k < a.Slots.Count; k++)
-                if (OrderSlots(a.Slots[k], b.Slots[k]) is var o and not 0)
+                if (CompareSlots(a.Slots[k], b.Slots[k]) is var o and not 0)
                     return o;
             return 0;
         }
@@ -122,14 +122,14 @@ public static class WeekSolver
                         new Partial(
                             partial.Points
                                 + c.NightPoints
-                                + WeekProposalScoring.ForJoining(partial.Placed, day, c.Profile)
-                                + WeekProposalScoring.ForPreferences(
+                                + WeekProposalScoring.ScoreJoining(partial.Placed, day, c.Profile)
+                                + WeekProposalScoring.ScorePreferences(
                                     partial.Placed,
                                     day,
                                     c.Profile,
                                     preferences
                                 )
-                                + WeekProposalScoring.ForUsingUp(
+                                + WeekProposalScoring.ScoreUsingUp(
                                     partial.Placed,
                                     day,
                                     c.Profile,
@@ -146,7 +146,7 @@ public static class WeekSolver
                 if (
                     !nights[i].Locked
                     && partial.Leftovers < leftoversNights
-                    && SourceFor(partial, nights, i) is { } source
+                    && FindLeftoversSource(partial, nights, i) is { } source
                 )
                     grown.Add(
                         partial with
@@ -189,7 +189,7 @@ public static class WeekSolver
                         day,
                         new SolvedPick(
                             pick,
-                            LinksOf(RestOfWeek(best, planned.Count, i), day, pick)
+                            FindLinks(ListOtherMeals(best, planned.Count, i), day, pick)
                         ),
                         [],
                         null,
@@ -198,16 +198,21 @@ public static class WeekSolver
                 );
                 continue;
             }
-            var rest = RestOfWeek(best, planned.Count, i);
+            var rest = ListOtherMeals(best, planned.Count, i);
             var alternates = cut[i]
                 .Where(c => !chosen.Contains(c.Recipe.Id))
                 .Select(c =>
                     (
                         Candidate: c,
                         Total: c.NightPoints
-                            + WeekProposalScoring.ForJoining(rest, day, c.Profile)
-                            + WeekProposalScoring.ForPreferences(rest, day, c.Profile, preferences)
-                            + WeekProposalScoring.ForUsingUp(rest, day, c.Profile, useUp)
+                            + WeekProposalScoring.ScoreJoining(rest, day, c.Profile)
+                            + WeekProposalScoring.ScorePreferences(
+                                rest,
+                                day,
+                                c.Profile,
+                                preferences
+                            )
+                            + WeekProposalScoring.ScoreUsingUp(rest, day, c.Profile, useUp)
                     )
                 )
                 .OrderByDescending(x => x.Total)
@@ -218,8 +223,8 @@ public static class WeekSolver
             solved.Add(
                 new SolvedNight(
                     day,
-                    new SolvedPick(pick, LinksOf(rest, day, pick)),
-                    [.. alternates.Select(a => new SolvedPick(a, LinksOf(rest, day, a)))],
+                    new SolvedPick(pick, FindLinks(rest, day, pick)),
+                    [.. alternates.Select(a => new SolvedPick(a, FindLinks(rest, day, a)))],
                     null,
                     CoversLeftovers(best, i)
                 )
@@ -229,7 +234,7 @@ public static class WeekSolver
     }
 
     /// <summary>Lists the planned meals and every pick except the one on night <paramref name="skip"/>.</summary>
-    private static List<PlacedMeal> RestOfWeek(Partial week, int plannedCount, int skip)
+    private static List<PlacedMeal> ListOtherMeals(Partial week, int plannedCount, int skip)
     {
         var rest = week.Placed.ToList();
         rest.RemoveAt(plannedCount + week.Slots.Take(skip).Count(p => p.Pick is not null));
@@ -240,7 +245,7 @@ public static class WeekSolver
         week.Slots.Any(s => s.Source == night);
 
     /// <summary>Finds the earliest unused pick one to LeftoversReach days before night <paramref name="i"/>.</summary>
-    private static int? SourceFor(Partial week, IReadOnlyList<SolverNight> nights, int i)
+    private static int? FindLeftoversSource(Partial week, IReadOnlyList<SolverNight> nights, int i)
     {
         for (var j = 0; j < i; j++)
         {
@@ -255,7 +260,7 @@ public static class WeekSolver
         return null;
     }
 
-    private static WeekLinks LinksOf(
+    private static WeekLinks FindLinks(
         IReadOnlyList<PlacedMeal> rest,
         DateOnly day,
         WeekCandidate candidate

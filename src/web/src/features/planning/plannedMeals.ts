@@ -1,22 +1,22 @@
 import type { PlannedMealDetail, WeekPlanDetail } from '@/api'
-import { weekDays } from './weekDates'
+import { listWeekDays } from './weekDates'
 
-export const byPlace = (a: PlannedMealDetail, b: PlannedMealDetail) => a.day.localeCompare(b.day) || Number(a.position) - Number(b.position)
+export const compareByPlace = (a: PlannedMealDetail, b: PlannedMealDetail) => a.day.localeCompare(b.day) || Number(a.position) - Number(b.position)
 
 /** What a meal is called: its recipe, "Leftovers of" it, or eating out. */
-export const mealName = (meal: PlannedMealDetail) =>
+export const getMealName = (meal: PlannedMealDetail) =>
   meal.kind === 'Leftovers' ? `Leftovers of ${meal.title ?? 'a meal'}` : (meal.title ?? 'Eating out')
 
 /** The recipe meals leftovers on `day` can be of: cooked on an earlier day of the week, or on the day itself. */
-export const sourcesFor = (meals: PlannedMealDetail[], day: string) =>
-  meals.filter((meal) => meal.kind === 'Recipe' && !meal.recipeGone && meal.day <= day).sort(byPlace)
+export const findLeftoverSources = (meals: PlannedMealDetail[], day: string) =>
+  meals.filter((meal) => meal.kind === 'Recipe' && !meal.recipeGone && meal.day <= day).sort(compareByPlace)
 
 /**
  * The places in `day` that keep every leftovers meal after the meal it is of, counted among the day's other meals as the server counts.
  * The server decides; this only keeps the page from offering what it would refuse.
  */
-export function allowedPlaces(meal: PlannedMealDetail, meals: PlannedMealDetail[], day: string): number[] {
-  const others = meals.filter((other) => other.day === day && other.id !== meal.id).sort(byPlace)
+export function findAllowedPlaces(meal: PlannedMealDetail, meals: PlannedMealDetail[], day: string): number[] {
+  const others = meals.filter((other) => other.day === day && other.id !== meal.id).sort(compareByPlace)
   const every = Array.from({ length: others.length + 1 }, (_, at) => at)
   if (meal.kind === 'Leftovers') {
     const source = meals.find((other) => other.id === meal.leftoversOf)
@@ -31,14 +31,14 @@ export function allowedPlaces(meal: PlannedMealDetail, meals: PlannedMealDetail[
 }
 
 /** Whether a meal asks "How did it go?": a recipe meal with its recipe, on `today` (the device's date) or earlier, with nothing recorded for it. */
-export const asks = (meal: PlannedMealDetail, today: string) =>
+export const isAwaitingOutcome = (meal: PlannedMealDetail, today: string) =>
   meal.kind === 'Recipe' && !meal.recipeGone && meal.day <= today && meal.outcome.kind === 'None'
 
 /** How many meals of the week ask. */
-export const waitingIn = (week: WeekPlanDetail | null, today: string) => (week?.meals ?? []).filter((meal) => asks(meal, today)).length
+export const countAwaitingMeals = (week: WeekPlanDetail | null, today: string) => (week?.meals ?? []).filter((meal) => isAwaitingOutcome(meal, today)).length
 
 /** "2 meals are waiting for an answer: 1 this week, 1 last week." in the words that are true of the counts. */
-export function waitingWords(thisWeek: number, lastWeek: number) {
+export function formatWaitingWords(thisWeek: number, lastWeek: number) {
   const total = thisWeek + lastWeek
   const meals = total === 1 ? '1 meal is' : `${total} meals are`
   if (thisWeek > 0 && lastWeek > 0) return `${meals} waiting for an answer: ${thisWeek} this week, ${lastWeek} last week.`
@@ -47,11 +47,11 @@ export function waitingWords(thisWeek: number, lastWeek: number) {
 }
 
 /** Why Suggest meals is off while online, or null. */
-export const suggestReason = (week: WeekPlanDetail, today: string) =>
-  weekDays(week.week).some((day) => day >= today) ? null : 'This week is over.'
+export const getSuggestDisabledReason = (week: WeekPlanDetail, today: string) =>
+  listWeekDays(week.week).some((day) => day >= today) ? null : 'This week is over.'
 
 /** Why Add to shopping is off while online, or null. */
-export const shopReason = (week: WeekPlanDetail) =>
+export const getShopDisabledReason = (week: WeekPlanDetail) =>
   week.meals.some((meal) => meal.kind === 'Recipe' && !meal.recipeGone) ? null : 'This week has no recipe to add.'
 
 /** The id of the page's one sentence about being offline, which the buttons it turns off point at. */

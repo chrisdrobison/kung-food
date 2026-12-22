@@ -51,14 +51,18 @@ public class AccessTokenPermissionRules
         const AccessTokenPermissions recipes = AccessTokenPermissions.ChangeRecipes;
 
         await Assert
-            .That(AccessTokenRules.Holds(AccessTokenPermissions.ReadOnly, shopping))
+            .That(AccessTokenRules.HasPermissions(AccessTokenPermissions.ReadOnly, shopping))
             .IsFalse();
-        await Assert.That(AccessTokenRules.Holds(shopping, shopping)).IsTrue();
-        await Assert.That(AccessTokenRules.Holds(shopping, plan)).IsFalse();
-        await Assert.That(AccessTokenRules.Holds(plan, shopping)).IsFalse();
-        await Assert.That(AccessTokenRules.Holds(shopping | plan, plan)).IsTrue();
-        await Assert.That(AccessTokenRules.Holds(shopping | plan, shopping | plan)).IsTrue();
-        await Assert.That(AccessTokenRules.Holds(shopping | plan, shopping | recipes)).IsFalse();
+        await Assert.That(AccessTokenRules.HasPermissions(shopping, shopping)).IsTrue();
+        await Assert.That(AccessTokenRules.HasPermissions(shopping, plan)).IsFalse();
+        await Assert.That(AccessTokenRules.HasPermissions(plan, shopping)).IsFalse();
+        await Assert.That(AccessTokenRules.HasPermissions(shopping | plan, plan)).IsTrue();
+        await Assert
+            .That(AccessTokenRules.HasPermissions(shopping | plan, shopping | plan))
+            .IsTrue();
+        await Assert
+            .That(AccessTokenRules.HasPermissions(shopping | plan, shopping | recipes))
+            .IsFalse();
     }
 
     [Test]
@@ -67,14 +71,14 @@ public class AccessTokenPermissionRules
         const AccessTokenPermissions cookLog = AccessTokenPermissions.ChangeCookLog;
 
         await Assert
-            .That(AccessTokenRules.Holds(AccessTokenPermissions.ReadOnly, cookLog))
+            .That(AccessTokenRules.HasPermissions(AccessTokenPermissions.ReadOnly, cookLog))
             .IsFalse();
         await Assert
-            .That(AccessTokenRules.Holds(AccessTokenPermissions.ChangeRecipes, cookLog))
+            .That(AccessTokenRules.HasPermissions(AccessTokenPermissions.ChangeRecipes, cookLog))
             .IsFalse();
-        await Assert.That(AccessTokenRules.Holds(cookLog, cookLog)).IsTrue();
+        await Assert.That(AccessTokenRules.HasPermissions(cookLog, cookLog)).IsTrue();
         await Assert
-            .That(AccessTokenRules.Holds(AccessTokenRules.AllPermissions, cookLog))
+            .That(AccessTokenRules.HasPermissions(AccessTokenRules.AllPermissions, cookLog))
             .IsTrue();
     }
 
@@ -84,17 +88,19 @@ public class AccessTokenPermissionRules
         const AccessTokenPermissions recipes = AccessTokenPermissions.ChangeRecipes;
 
         await Assert
-            .That(AccessTokenRules.Holds(AccessTokenPermissions.ReadOnly, recipes))
+            .That(AccessTokenRules.HasPermissions(AccessTokenPermissions.ReadOnly, recipes))
             .IsFalse();
         await Assert
-            .That(AccessTokenRules.Holds(AccessTokenPermissions.ChangeShoppingList, recipes))
+            .That(
+                AccessTokenRules.HasPermissions(AccessTokenPermissions.ChangeShoppingList, recipes)
+            )
             .IsFalse();
         await Assert
-            .That(AccessTokenRules.Holds(AccessTokenPermissions.ChangeWeekPlan, recipes))
+            .That(AccessTokenRules.HasPermissions(AccessTokenPermissions.ChangeWeekPlan, recipes))
             .IsFalse();
-        await Assert.That(AccessTokenRules.Holds(recipes, recipes)).IsTrue();
+        await Assert.That(AccessTokenRules.HasPermissions(recipes, recipes)).IsTrue();
         await Assert
-            .That(AccessTokenRules.Holds(AccessTokenRules.AllPermissions, recipes))
+            .That(AccessTokenRules.HasPermissions(AccessTokenRules.AllPermissions, recipes))
             .IsTrue();
     }
 }

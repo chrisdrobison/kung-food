@@ -8,16 +8,16 @@ public class CookLogScales
     [Test]
     public async Task A_scale_with_neither_part_is_one()
     {
-        await Assert.That(CookLogRules.ScaleOf(null, null)).IsEqualTo(Rational.One);
+        await Assert.That(CookLogRules.ParseScale(null, null)).IsEqualTo(Rational.One);
     }
 
     [Test]
     public async Task A_scale_is_the_exact_fraction_in_lowest_terms()
     {
-        await Assert.That(CookLogRules.ScaleOf(2, 6)).IsEqualTo(new Rational(1, 3));
-        await Assert.That(CookLogRules.ScaleOf(3, 2)).IsEqualTo(new Rational(3, 2));
+        await Assert.That(CookLogRules.ParseScale(2, 6)).IsEqualTo(new Rational(1, 3));
+        await Assert.That(CookLogRules.ParseScale(3, 2)).IsEqualTo(new Rational(3, 2));
         await Assert
-            .That(CookLogRules.ScaleOf(CookLogRules.ScalePartMax, 1))
+            .That(CookLogRules.ParseScale(CookLogRules.ScalePartMax, 1))
             .IsEqualTo(new Rational(CookLogRules.ScalePartMax));
     }
 
@@ -34,6 +34,6 @@ public class CookLogScales
         long? denominator
     )
     {
-        await Assert.That(CookLogRules.ScaleOf(numerator, denominator)).IsNull();
+        await Assert.That(CookLogRules.ParseScale(numerator, denominator)).IsNull();
     }
 }

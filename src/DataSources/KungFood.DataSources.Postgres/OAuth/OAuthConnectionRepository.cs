@@ -23,7 +23,7 @@ internal sealed class OAuthConnectionRepository(
         CancellationToken cancellationToken = default
     ) =>
         [
-            .. (await ValidOfAsync(accountId, cancellationToken))
+            .. (await ListValidConnectionsAsync(accountId, cancellationToken))
                 .GroupBy(c => (c.ClientId, c.HouseholdId))
                 .Select(g => g.OrderByDescending(c => c.CreatedAt).First())
                 .OrderByDescending(c => c.CreatedAt),
@@ -35,7 +35,7 @@ internal sealed class OAuthConnectionRepository(
         CancellationToken cancellationToken = default
     )
     {
-        var mine = await ValidOfAsync(accountId, cancellationToken);
+        var mine = await ListValidConnectionsAsync(accountId, cancellationToken);
         if (mine.FirstOrDefault(c => c.Id == connectionId) is not { } connection)
             return false;
 
@@ -94,7 +94,7 @@ internal sealed class OAuthConnectionRepository(
         CancellationToken cancellationToken = default
     ) =>
         await RevokeAsync(
-            (await ValidOfAsync(accountId, cancellationToken)).Where(c =>
+            (await ListValidConnectionsAsync(accountId, cancellationToken)).Where(c =>
                 c.ClientId == clientId && c.HouseholdId == householdId && c.Id != keepId
             ),
             cancellationToken
@@ -117,7 +117,7 @@ internal sealed class OAuthConnectionRepository(
     }
 
     /// <summary>Lists the account's valid authorizations that name a household.</summary>
-    private async Task<List<OAuthConnection>> ValidOfAsync(
+    private async Task<List<OAuthConnection>> ListValidConnectionsAsync(
         Guid accountId,
         CancellationToken cancellationToken
     )

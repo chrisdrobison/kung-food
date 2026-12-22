@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { failureMessage } from '@/features/cookbook/cookbookSource'
-import { failureOf } from '@/features/recipe/recipeSource'
+import { getFailureMessage } from '@/features/cookbook/cookbookSource'
+import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { aboutComments, added, byline, deleted, deleteQuestion, deleteWarning, isBlank, isTooLong, tooLong } from './recipeComments'
+import { aboutComments, added, buildByline, deleted, deleteQuestion, deleteWarning, isBlank, isTooLong, tooLong } from './recipeComments'
 import type { CommentSource, RecipeCommentItem } from './recipeCommentsSource'
 
 const props = defineProps<{
@@ -52,7 +52,7 @@ async function send() {
     text.value = ''
     await announce(added)
   } catch (error) {
-    sendProblem.value = failureMessage(failureOf(error))
+    sendProblem.value = getFailureMessage(toFailure(error))
   } finally {
     sending.value = false
   }
@@ -83,7 +83,7 @@ async function remove() {
     askOpen.value = false
     await announce(deleted)
   } catch (error) {
-    removeProblem.value = failureMessage(failureOf(error))
+    removeProblem.value = getFailureMessage(toFailure(error))
   } finally {
     removing.value = false
   }
@@ -97,8 +97,8 @@ async function remove() {
       <li v-for="comment in items" :key="comment.id" class="flex items-start justify-between gap-2 py-3" data-recipe-comment>
         <div class="min-w-0">
           <p class="break-words">
-            <span class="font-semibold" data-recipe-comment-writer>{{ byline(comment.writerName, comment.householdName, comment.writtenAt).name }}</span>
-            <span class="text-ink-muted" data-recipe-comment-when> · {{ byline(comment.writerName, comment.householdName, comment.writtenAt).rest }}</span>
+            <span class="font-semibold" data-recipe-comment-writer>{{ buildByline(comment.writerName, comment.householdName, comment.writtenAt).name }}</span>
+            <span class="text-ink-muted" data-recipe-comment-when> · {{ buildByline(comment.writerName, comment.householdName, comment.writtenAt).rest }}</span>
           </p>
           <p class="mt-1 break-words whitespace-pre-line" data-recipe-comment-text>{{ comment.text }}</p>
         </div>

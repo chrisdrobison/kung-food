@@ -1,6 +1,6 @@
 # KungFood.DataSources.GoogleDrive
 
-Reads a file a member picked in Google Drive, with the member's own token, behind `IDriveFiles` ([ADR 0125](../../../doc/decisions/0125-google-drive-import.md)).
+Reads a file a member picked in Google Drive, with the member's own token, behind `IDriveFileReader` ([ADR 0125](../../../doc/decisions/0125-google-drive-import.md)).
 
 ## References
 
@@ -8,7 +8,7 @@ Reads a file a member picked in Google Drive, with the member's own token, behin
 
 ## Rules
 
-1. `DriveFilesOverHttp` implements `IDriveFiles`. It is `internal sealed`, registered by `AddKungFoodGoogleDrive`, and returns a `DriveFailure` for every file it cannot get; it throws only for the caller's own cancellation.
+1. `GoogleDriveFileReader` implements `IDriveFileReader`. It is `internal sealed`, registered by `AddKungFoodGoogleDrive`, and returns a `DriveFailure` for every file it cannot get; it throws only for the caller's own cancellation.
 2. The file id must match `DriveFileIds` before any call, so an id cannot change the path or the query. Redirects are not followed, so the token reaches only the configured host.
 3. A Google Doc is exported as `.docx` and its name gets `.docx`; any other Google type is `NotSupported`. The byte limit is checked on the declared size, on `Content-Length` and on the bytes counted while reading. One 30-second limit covers the whole read.
 4. The token is used for one read and never stored or logged; nothing here logs a request.
@@ -16,7 +16,7 @@ Reads a file a member picked in Google Drive, with the member's own token, behin
 
 ## Where things go
 
-`DriveFilesOverHttp.cs` is the adapter, `GoogleDriveOptions.cs` the settings, `GoogleDriveServices.cs` the registration, `UnconfiguredDriveFiles.cs` what is registered when Drive is not set up.
+`GoogleDriveFileReader.cs` is the adapter, `GoogleDriveOptions.cs` the settings, `GoogleDriveServices.cs` the registration, `UnconfiguredDriveFiles.cs` what is registered when Drive is not set up.
 
 ## Tests
 

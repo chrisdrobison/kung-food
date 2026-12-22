@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { RecipeListItem } from '@/api'
-import { listStatus } from './listStatus'
-import { addNotice, addTags, cleanTag, countTags, hasEveryTag, renameTagIn, suggestTags, tagKey, tagNameRefusal, tagsInAddress } from './tags'
+import { formatListStatus } from './listStatus'
+import { addNotice, addTags, cleanTag, countTags, hasEveryTag, renameTagIn, suggestTags, buildTagKey, getTagNameRefusal, parseTagsFromAddress } from './tags'
 
 const item = (id: string, createdAt: string, tags: string[]): RecipeListItem => ({ id, title: id, createdAt, tags })
 
 describe('a tag', () => {
   it('is the same tag whatever its capitals, accents or spacing', () => {
-    expect(tagKey('  Jalapeño  Night ')).toBe('jalapeno night')
-    expect(tagKey('JALAPENO night')).toBe(tagKey('Jalapeño Night'))
+    expect(buildTagKey('  Jalapeño  Night ')).toBe('jalapeno night')
+    expect(buildTagKey('JALAPENO night')).toBe(buildTagKey('Jalapeño Night'))
     expect(cleanTag('a\tb\n c')).toBe('a b c')
   })
 
@@ -80,10 +80,10 @@ describe('the tags kept on the device', () => {
 
 describe('the tags in the address', () => {
   it('are cleaned, without repeats, and at most ten', () => {
-    expect(tagsInAddress(['a', 'A', ' b ', ''])).toEqual(['a', 'b'])
-    expect(tagsInAddress('solo')).toEqual(['solo'])
-    expect(tagsInAddress(undefined)).toEqual([])
-    expect(tagsInAddress(Array.from({ length: 14 }, (_, at) => `t${at}`))).toHaveLength(10)
+    expect(parseTagsFromAddress(['a', 'A', ' b ', ''])).toEqual(['a', 'b'])
+    expect(parseTagsFromAddress('solo')).toEqual(['solo'])
+    expect(parseTagsFromAddress(undefined)).toEqual([])
+    expect(parseTagsFromAddress(Array.from({ length: 14 }, (_, at) => `t${at}`))).toHaveLength(10)
   })
 })
 
@@ -99,32 +99,32 @@ describe('what the list says it is showing', () => {
     [{ term: '', tags: [], count: 1, cookbook: 'Sundays' }, '1 recipe in the cookbook Sundays.'],
     [{ term: 'soup', tags: ['quick'], count: 0, cookbook: 'Sundays' }, 'No recipes match "soup" tagged quick in the cookbook Sundays.'],
   ])('says it for %j', (input, words) => {
-    expect(listStatus(input)).toBe(words)
+    expect(formatListStatus(input)).toBe(words)
   })
 })
 
 describe('renaming a tag', () => {
   it('puts the new label where the old one was', () => {
-    expect(renameTagIn(['quick', 'Weeknight', 'spicy'], tagKey('weeknight'), 'Dinner')).toEqual(['quick', 'Dinner', 'spicy'])
+    expect(renameTagIn(['quick', 'Weeknight', 'spicy'], buildTagKey('weeknight'), 'Dinner')).toEqual(['quick', 'Dinner', 'spicy'])
   })
 
   it('leaves one tag, with its own spelling, when the recipe has the new one already', () => {
-    expect(renameTagIn(['Weeknight', 'quick', 'supper'], tagKey('weeknight'), 'Supper')).toEqual(['quick', 'supper'])
+    expect(renameTagIn(['Weeknight', 'quick', 'supper'], buildTagKey('weeknight'), 'Supper')).toEqual(['quick', 'supper'])
   })
 
   it('changes only the spelling when the key stays the same', () => {
-    expect(renameTagIn(['quick', 'dinner'], tagKey('dinner'), 'Dinner')).toEqual(['quick', 'Dinner'])
+    expect(renameTagIn(['quick', 'dinner'], buildTagKey('dinner'), 'Dinner')).toEqual(['quick', 'Dinner'])
   })
 
   it('leaves a recipe without the tag alone', () => {
-    expect(renameTagIn(['quick'], tagKey('dinner'), 'supper')).toEqual(['quick'])
-    expect(renameTagIn(undefined, tagKey('dinner'), 'supper')).toEqual([])
+    expect(renameTagIn(['quick'], buildTagKey('dinner'), 'supper')).toEqual(['quick'])
+    expect(renameTagIn(undefined, buildTagKey('dinner'), 'supper')).toEqual([])
   })
 
   it('refuses a name that is blank, over 40 characters or has a comma, in words', () => {
-    expect(tagNameRefusal('  ')).toBe('Give the tag a name.')
-    expect(tagNameRefusal('x'.repeat(41))).toBe('A tag can be 40 characters or fewer.')
-    expect(tagNameRefusal('a, b')).toBe('A tag cannot have a comma.')
-    expect(tagNameRefusal('Dinner')).toBeNull()
+    expect(getTagNameRefusal('  ')).toBe('Give the tag a name.')
+    expect(getTagNameRefusal('x'.repeat(41))).toBe('A tag can be 40 characters or fewer.')
+    expect(getTagNameRefusal('a, b')).toBe('A tag cannot have a comma.')
+    expect(getTagNameRefusal('Dinner')).toBeNull()
   })
 })

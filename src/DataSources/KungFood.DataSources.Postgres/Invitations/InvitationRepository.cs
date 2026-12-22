@@ -7,7 +7,7 @@ namespace KungFood.DataSources.Postgres.Invitations;
 
 internal sealed class InvitationRepository(KungFoodDbContext db) : IInvitationRepository
 {
-    public Task SaveAsync(
+    public Task AddAsync(
         Guid householdId,
         Domain.Invitations.Invitation invitation,
         byte[] tokenHash,

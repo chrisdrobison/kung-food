@@ -19,19 +19,19 @@ export const copyLabel = 'Copy'
 
 export const onceText = "Copy this link now. It won't be shown again."
 
-export const sentText = (email: string) => `Sent to ${email}.`
+export const formatSentNotice = (email: string) => `Sent to ${email}.`
 
 export const notSentText = "The email didn't send. Copy the link instead."
 
-export const forText = (email: string | null | undefined) => email ?? 'Anyone'
+export const formatInvitee = (email: string | null | undefined) => email ?? 'Anyone'
 
 export const revokeLabel = 'Revoke'
 
-export const revokeAria = (email: string | null | undefined) => `Revoke the invite for ${forText(email)}`
+export const formatRevokeAriaLabel = (email: string | null | undefined) => `Revoke the invite for ${formatInvitee(email)}`
 
 export const emptyText = 'No open invites.'
 
 export const loadFailedText = 'Could not load the sign-up invites. Check your connection and reload.'
 
-export const stopsText = (at: string) =>
+export const formatInviteExpiry = (at: string) =>
   new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })

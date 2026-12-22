@@ -10,7 +10,7 @@ public sealed record NutrientsReport(
     IReadOnlyDictionary<Nutrient, int> FoodsWith
 )
 {
-    public string Text()
+    public string FormatText()
     {
         var text = new StringBuilder();
         text.Append("foods with nutrients: ").Append(FoodsWithNutrients).Append('\n');

@@ -1,7 +1,7 @@
 import { effectScope, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiProblem, type ArchiveRestoreDetail, type ArchiveRestoreState } from '@/api'
-import { archiveMaxBytes, archiveRefusal } from './archiveRestore'
+import { archiveMaxBytes, getArchiveRefusal } from './archiveRestore'
 import { useArchiveRestore } from './useArchiveRestore'
 
 const restore = (state: ArchiveRestoreState, id = 'restore-1'): ArchiveRestoreDetail => ({
@@ -38,15 +38,15 @@ describe('choosing an archive', () => {
     [zip('recipes.pdf'), 'Choose the zip'],
     [zip('kung-food.zip', 0), 'empty'],
   ])('refuses %# before anything is uploaded', (file, phrase) => {
-    expect(archiveRefusal(file)).toContain(phrase)
+    expect(getArchiveRefusal(file)).toContain(phrase)
   })
 
   it('refuses a file over 100 MB and accepts one at the limit', () => {
     const big = { name: 'a.zip', size: archiveMaxBytes + 1 } as File
     const edge = { name: 'A.ZIP', size: archiveMaxBytes } as File
 
-    expect(archiveRefusal(big)).toContain('100 MB')
-    expect(archiveRefusal(edge)).toBeUndefined()
+    expect(getArchiveRefusal(big)).toContain('100 MB')
+    expect(getArchiveRefusal(edge)).toBeUndefined()
   })
 })
 

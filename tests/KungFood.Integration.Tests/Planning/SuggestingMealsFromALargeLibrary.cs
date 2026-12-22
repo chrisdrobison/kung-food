@@ -93,7 +93,7 @@ public class SuggestingMealsFromALargeLibrary
                     .ToDictionary(
                         g => g.Key,
                         g =>
-                            RecipeFoods.MatchedLines(
+                            RecipeFoods.MatchLines(
                                 g.Select(l => (l.LineId, l.Text, l.Food)),
                                 catalogue
                             )

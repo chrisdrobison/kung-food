@@ -8,7 +8,12 @@ public class SubRecipeScaleTests
     [MethodDataSource(nameof(Rows))]
     public async Task Every_row_scales_as_the_golden_table_says(SubRecipeFixtureRow row)
     {
-        var factor = SubRecipeScale.Factor(row.Line, row.Food, row.YieldAmount, row.YieldUnit);
+        var factor = SubRecipeScale.CalculateFactor(
+            row.Line,
+            row.Food,
+            row.YieldAmount,
+            row.YieldUnit
+        );
 
         await Assert.That(factor).IsEqualTo(row.ExpectedFactor).Because($"row '{row.Id}' factor");
     }

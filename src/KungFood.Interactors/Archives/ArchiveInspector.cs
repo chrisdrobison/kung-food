@@ -75,9 +75,9 @@ internal static class ArchiveInspector
                 throw new ArchiveGuardException(ArchiveProblem.TooMuchData);
 
             if (ArchiveEntryName.IsManifest(name))
-                manifest = Once(manifest, entry);
+                manifest = TakeOnlyOne(manifest, entry);
             else if (ArchiveEntryName.IsCookbooks(name))
-                cookbooks = Once(cookbooks, entry);
+                cookbooks = TakeOnlyOne(cookbooks, entry);
             else if (ArchiveEntryName.IsRecipe(name))
                 recipes.Add(entry);
             else if (ArchiveEntryName.IsPhoto(name) && !photos.TryAdd(name, entry))
@@ -95,7 +95,7 @@ internal static class ArchiveInspector
             ? throw new ArchiveGuardException(ArchiveProblem.NotAKungFoodArchive)
             : new ArchiveLayout(zip, manifest, cookbooks, recipes, photos, cookLogs);
 
-        static ZipArchiveEntry Once(ZipArchiveEntry? held, ZipArchiveEntry entry) =>
+        static ZipArchiveEntry TakeOnlyOne(ZipArchiveEntry? held, ZipArchiveEntry entry) =>
             held is null ? entry : throw new ArchiveGuardException(ArchiveProblem.DuplicateEntry);
     }
 
@@ -106,7 +106,7 @@ internal static class ArchiveInspector
     {
         var bytes = await ArchiveEntryReader.ReadAsync(
             manifest,
-            new ReadBudget(),
+            new UnpackBudget(),
             cancellationToken
         );
         try

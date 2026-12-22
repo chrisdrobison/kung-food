@@ -41,7 +41,7 @@ public class WarningOfFoodsOnThePlan
         var recipeIds = plan
             .Meals.Where(m => m.RecipeId is not null)
             .Select(m => m.RecipeId!.Value);
-        return WeekPlanRules.View(
+        return WeekPlanRules.BuildView(
             plan,
             roster.Length == 0 ? [Sam, Robin] : roster,
             recipeIds
@@ -107,7 +107,7 @@ public class WarningOfFoodsOnThePlan
         var source = Satay(Day(1), Sam, Robin);
         var plan = Planned(source, LeftoversOf(source, Day(3)));
 
-        var view = WeekPlanRules.View(
+        var view = WeekPlanRules.BuildView(
             plan,
             [Sam, Robin],
             new Dictionary<Guid, RecipeListing>(),

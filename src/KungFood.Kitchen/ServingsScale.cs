@@ -4,7 +4,7 @@ namespace KungFood.Kitchen;
 public static class ServingsScale
 {
     /// <summary>The factor that turns the base yield amount into the wanted one. Refuses a base or a wanted amount of zero or less.</summary>
-    public static Rational Factor(Rational baseAmount, Rational wanted)
+    public static Rational CalculateFactor(Rational baseAmount, Rational wanted)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(baseAmount.Sign, nameof(baseAmount));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(wanted.Sign, nameof(wanted));
@@ -12,7 +12,7 @@ public static class ServingsScale
     }
 
     /// <summary>The amount, and the high end of a range, times the factor. Refuses a factor of zero or less.</summary>
-    public static ScaledYield Scale(Rational amount, Rational? amountTo, Rational factor)
+    public static ScaledYield ScaleYield(Rational amount, Rational? amountTo, Rational factor)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(factor.Sign, nameof(factor));
         return new ScaledYield(amount * factor, amountTo is { } to ? to * factor : null);

@@ -4,8 +4,8 @@ import { RouterLink } from 'vue-router'
 import type { RecipeListItem } from '@/api'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppPhoto from '@/ui/AppPhoto.vue'
-import { photoFacts } from './photo/recipePhoto'
-import { recipeLine } from './recipeLine'
+import { buildPhotoFacts } from './photo/recipePhoto'
+import { formatRecipeLine } from './recipeLine'
 
 const props = defineProps<{
   recipe: RecipeListItem
@@ -22,11 +22,11 @@ const target = computed(() => props.to ?? `/recipes/${props.recipe.id}`)
 
 const facts = computed(() =>
   props.recipe.photo && props.recipe.photo.state !== 'Failed'
-    ? photoFacts(props.householdId ? { householdId: props.householdId, recipeId: props.recipe.id, cookbookId: props.cookbookId } : null, props.recipe.photo)
+    ? buildPhotoFacts(props.householdId ? { householdId: props.householdId, recipeId: props.recipe.id, cookbookId: props.cookbookId } : null, props.recipe.photo)
     : null,
 )
 const line = computed(() =>
-  recipeLine(
+  formatRecipeLine(
     props.recipe.totalMinutes == null ? undefined : Number(props.recipe.totalMinutes),
     props.recipe.lastCookedOn ?? undefined,
     props.today,

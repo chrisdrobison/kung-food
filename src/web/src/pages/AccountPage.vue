@@ -11,14 +11,14 @@ import DeleteHouseholdSection from '@/features/household/DeleteHouseholdSection.
 import EatersSection from '@/features/household/EatersSection.vue'
 import HouseholdSection from '@/features/household/HouseholdSection.vue'
 import { useEaters } from '@/features/household/useEaters'
-import { useHousehold } from '@/features/household/useHousehold'
+import { useAccountHousehold } from '@/features/household/useAccountHousehold'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import ConnectClaudeSection from '@/features/mcp/ConnectClaudeSection.vue'
 import OAuthConnectionsSection from '@/features/mcp/OAuthConnectionsSection.vue'
 import ModelUsageSection from '@/features/models/ModelUsageSection.vue'
 import GoogleSignInRows from '@/features/session/GoogleSignInRows.vue'
 import PasswordRow from '@/features/session/PasswordRow.vue'
-import { googleProblemIn } from '@/features/session/googleSignIn'
+import { findGoogleProblem } from '@/features/session/googleSignIn'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import { useSignInMethodsStore } from '@/features/session/useSignInMethodsStore'
 import StorageSection from '@/features/storage/StorageSection.vue'
@@ -34,7 +34,7 @@ const session = useSessionStore()
 const methods = useSignInMethodsStore()
 const household = useHouseholdStore()
 const roster = useEaters()
-const current = useHousehold()
+const current = useAccountHousehold()
 const route = useRoute()
 const router = useRouter()
 const toast = useAppToast()
@@ -65,7 +65,7 @@ async function signOut() {
 }
 
 onMounted(async () => {
-  const refused = googleProblemIn(route)
+  const refused = findGoogleProblem(route)
   if (refused) toast.fail(refused.message, refused.title)
   void household.resolve().catch(() => undefined)
   void roster.load()

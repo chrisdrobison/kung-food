@@ -129,7 +129,7 @@ public class ReadingAPublicCookbook
         var (a, _) = await App.TwoHouseholdsAsync();
         var (cookbook, link) = await App.PublishedAsync(a, "Weeknights", "Pie");
         var pie = (await App.Opened(a, cookbook)).Recipes.Single();
-        var unknown = PublicCookbookRules.NewToken();
+        var unknown = PublicCookbookRules.GenerateToken();
 
         foreach (
             var token in new[]
@@ -170,13 +170,13 @@ public class ReadingAPublicCookbook
                     a,
                     "Pancakes",
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             "Batter",
-                            [new IngredientLineDraft("1 cup flour", 1, 1, "cup", "flour", null)]
+                            [new IngredientLineInput("1 cup flour", 1, 1, "cup", "flour", null)]
                         ),
                     ],
-                    [new StepGroupDraft(null, [new StepDraft("Whisk.")])],
-                    Facts: new RecipeFactsDraft(
+                    [new StepGroupInput(null, [new StepInput("Whisk.")])],
+                    Facts: new RecipeFactsInput(
                         Notes: ["Good cold."],
                         PrepMinutes: 5,
                         Tags: ["breakfast"]
@@ -197,7 +197,7 @@ public class ReadingAPublicCookbook
             new RecordCookLogEntry(
                 a,
                 recipe.Id,
-                new CookLogDraft(new DateOnly(2026, 12, 8), 1, 1, "Burnt the first.", [])
+                new CookLogEntryInput(new DateOnly(2026, 12, 8), 1, 1, "Burnt the first.", [])
             )
         );
         var link = (
@@ -239,7 +239,7 @@ public class ReadingAPublicCookbook
                     a,
                     "Pie </script><b>x</b> & more",
                     [],
-                    [new StepGroupDraft(null, [new StepDraft("Bake </script>.")])],
+                    [new StepGroupInput(null, [new StepInput("Bake </script>.")])],
                     Provenance: new RecipeProvenance(
                         new Uri("https://example.com/pie"),
                         ExtractionSource.JsonLd,
@@ -309,7 +309,7 @@ public class ReadingAPublicCookbook
         await Assert
             .That(recipe.JsonLd)
             .Contains(
-                $"\"image\": \"{Origin}{PublicCookbookRules.PhotoPath(link.Token, pie.Id, recipe.Recipe.Photo!, PublicCookbookRules.PreviewVariant(recipe.Recipe.Photo)!)}\""
+                $"\"image\": \"{Origin}{PublicCookbookRules.BuildPhotoPath(link.Token, pie.Id, recipe.Recipe.Photo!, PublicCookbookRules.FindPreviewVariant(recipe.Recipe.Photo)!)}\""
             );
 
         await App.Send<Result>(new TurnOffPublicCookbookLink(a, cookbook.Id));

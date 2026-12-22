@@ -67,14 +67,14 @@ public class ImportingAPaprikaFile
             sam,
             import.Draft!.Title!,
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     null,
-                    [new IngredientLineDraft("1 tbsp olive oil", 1, 1, "tbsp", "olive oil", null)]
+                    [new IngredientLineInput("1 tbsp olive oil", 1, 1, "tbsp", "olive oil", null)]
                 ),
             ],
-            [new StepGroupDraft(null, [new("Simmer for 20 minutes.")])],
+            [new StepGroupInput(null, [new("Simmer for 20 minutes.")])],
             import.Id,
-            Facts: new RecipeFactsDraft(Tags: [.. import.Draft.SuggestedTags]),
+            Facts: new RecipeFactsInput(Tags: [.. import.Draft.SuggestedTags]),
             KeepPhoto: keepPhoto
         );
 

@@ -9,7 +9,7 @@ internal static class SavedRecipeReply
 {
     public static CallToolResult From(AssistantRecipeSaved saved)
     {
-        var recipe = RecipeReply.Output(saved.Recipe);
+        var recipe = RecipeReply.BuildOutput(saved.Recipe);
         var unsure = saved
             .UnsureLines.Select(l => new UnsureLineOutput(l.GroupName, l.GroupNumber, l.Text))
             .ToList();
@@ -40,7 +40,7 @@ internal static class SavedRecipeReply
                     $"  - {(line.Group is null ? $"group {line.GroupNumber}" : $"group {line.GroupNumber} \"{line.Group}\"")}: {line.Text}"
                 );
         }
-        text.AppendLine().Append(RecipeReply.Text(recipe));
+        text.AppendLine().Append(RecipeReply.FormatText(recipe));
         return McpReply.Success(
             text.ToString(),
             new SavedRecipeOutput(

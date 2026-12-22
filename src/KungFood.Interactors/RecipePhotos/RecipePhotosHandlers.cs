@@ -67,7 +67,7 @@ public static class RecipePhotosHandlers
 
         var read = images.ReadFacts(command.Content);
         if (read.IsRefused)
-            return (Result.Fail<RecipePhoto>(Refusal(read.Refusal.Value)), []);
+            return (Result.Fail<RecipePhoto>(ToError(read.Refusal.Value)), []);
 
         var facts = read.Value;
         if (!RecipePhotoRules.IsAcceptedFormat(facts.Format))
@@ -78,7 +78,7 @@ public static class RecipePhotosHandlers
 
         var original = await blobs.StoreAsync(
             householdId,
-            new Blob(command.Content, RecipePhotoRules.ContentTypeOf(facts.Format)),
+            new Blob(command.Content, RecipePhotoRules.GetContentType(facts.Format)),
             BlobKind.Photo,
             cancellationToken
         );
@@ -189,10 +189,10 @@ public static class RecipePhotosHandlers
                 allowed.Token
             );
             if (preview.IsRefused)
-                return await FailAsync(FailureOf(preview.Refusal.Value));
+                return await FailAsync(ToPhotoFailure(preview.Refusal.Value));
 
             var planned = RecipePhotoRules
-                .EdgesFor(Math.Max(photo.Width, photo.Height))
+                .ChooseEdges(Math.Max(photo.Width, photo.Height))
                 .SelectMany(edge => Formats.Select(format => (Edge: edge, Format: format)))
                 .ToArray();
             var written = await images.WriteVariantsAsync(
@@ -211,14 +211,14 @@ public static class RecipePhotosHandlers
                 allowed.Token
             );
             if (written.IsRefused)
-                return await FailAsync(FailureOf(written.Refusal.Value));
+                return await FailAsync(ToPhotoFailure(written.Refusal.Value));
 
             var variants = new List<PhotoVariant>();
             foreach (var ((edge, format), image) in planned.Zip(written.Value))
             {
                 var id = await blobs.StoreAsync(
                     householdId,
-                    new Blob(image.Content, PhotoVariantName.ContentTypeOf(format)),
+                    new Blob(image.Content, PhotoVariantName.GetContentType(format)),
                     BlobKind.Photo,
                     allowed.Token
                 );
@@ -239,18 +239,18 @@ public static class RecipePhotosHandlers
                 await photos.MarkReadyAsync(
                     householdId,
                     photo.Id,
-                    Blurhash.Of(preview.Value),
+                    Blurhash.EncodeAutoComponents(preview.Value),
                     variants,
                     allowed.Token
                 )
             )
                 return [];
 
-            return await DropMadeAsync();
+            return await RemoveMadeBlobsAsync();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await DropMadeAsync();
+            await RemoveMadeBlobsAsync();
             throw;
         }
         catch (OperationCanceledException) when (budget.IsCancellationRequested)
@@ -277,7 +277,7 @@ public static class RecipePhotosHandlers
         }
 
         /// <summary>Removes this attempt's blobs; those the store refuses go to a durable removal.</summary>
-        async Task<OutgoingMessages> DropMadeAsync()
+        async Task<OutgoingMessages> RemoveMadeBlobsAsync()
         {
             var left = new List<BlobId>();
             foreach (var id in made)
@@ -298,7 +298,7 @@ public static class RecipePhotosHandlers
 
         async Task<OutgoingMessages> FailAsync(RecipePhotoFailure reason)
         {
-            var messages = await DropMadeAsync();
+            var messages = await RemoveMadeBlobsAsync();
             await photos.MarkFailedAsync(householdId, photo.Id, reason, cancellationToken);
             return messages;
         }
@@ -333,7 +333,7 @@ public static class RecipePhotosHandlers
             throw new IOException("Some blobs of a removed photo were not removed.", failed);
     }
 
-    private static RecipePhotoFailure FailureOf(ImageRefusal refusal) =>
+    private static RecipePhotoFailure ToPhotoFailure(ImageRefusal refusal) =>
         refusal switch
         {
             ImageRefusal.Unsupported => RecipePhotoFailure.Unsupported,
@@ -341,7 +341,7 @@ public static class RecipePhotosHandlers
             _ => RecipePhotoFailure.Damaged,
         };
 
-    private static Error Refusal(ImageRefusal refusal) =>
+    private static Error ToError(ImageRefusal refusal) =>
         refusal switch
         {
             ImageRefusal.TooLarge => new RecipePhotoTooLarge(),

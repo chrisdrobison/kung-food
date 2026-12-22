@@ -27,7 +27,9 @@ public class PublicCookbookAddresses
     [Test]
     public async Task A_made_token_is_one_of_ours_and_text_of_another_shape_is_not()
     {
-        await Assert.That(PublicCookbookRules.IsToken(PublicCookbookRules.NewToken())).IsTrue();
+        await Assert
+            .That(PublicCookbookRules.IsToken(PublicCookbookRules.GenerateToken()))
+            .IsTrue();
         await Assert.That(PublicCookbookRules.IsToken(null)).IsFalse();
         await Assert.That(PublicCookbookRules.IsToken("")).IsFalse();
         await Assert.That(PublicCookbookRules.IsToken(new string('a', 42))).IsFalse();
@@ -39,16 +41,16 @@ public class PublicCookbookAddresses
     [Test]
     public async Task The_paths_are_under_c_and_a_photo_names_its_variant_and_its_version()
     {
-        var token = PublicCookbookRules.NewToken();
+        var token = PublicCookbookRules.GenerateToken();
         var recipe = Guid.NewGuid();
         var photo = Photo(Variant(640, PhotoVariantFormat.WebP));
 
-        await Assert.That(PublicCookbookRules.CookbookPath(token)).IsEqualTo($"/c/{token}");
+        await Assert.That(PublicCookbookRules.BuildCookbookPath(token)).IsEqualTo($"/c/{token}");
         await Assert
-            .That(PublicCookbookRules.RecipePath(token, recipe))
+            .That(PublicCookbookRules.BuildRecipePath(token, recipe))
             .IsEqualTo($"/c/{token}/{recipe}");
         await Assert
-            .That(PublicCookbookRules.PhotoPath(token, recipe, photo, photo.Variants[0]))
+            .That(PublicCookbookRules.BuildPhotoPath(token, recipe, photo, photo.Variants[0]))
             .IsEqualTo($"/c/{token}/{recipe}/photo/640.webp?v={photo.Id:N}");
     }
 
@@ -67,14 +69,16 @@ public class PublicCookbookAddresses
             Variant(1920, PhotoVariantFormat.WebP)
         );
 
-        await Assert.That(PublicCookbookRules.PreviewVariant(several)!.Edge).IsEqualTo(1280);
+        await Assert.That(PublicCookbookRules.FindPreviewVariant(several)!.Edge).IsEqualTo(1280);
         await Assert
-            .That(PublicCookbookRules.PreviewVariant(several)!.Format)
+            .That(PublicCookbookRules.FindPreviewVariant(several)!.Format)
             .IsEqualTo(PhotoVariantFormat.WebP);
-        await Assert.That(PublicCookbookRules.PreviewVariant(onlyLarge)!.Edge).IsEqualTo(1920);
+        await Assert.That(PublicCookbookRules.FindPreviewVariant(onlyLarge)!.Edge).IsEqualTo(1920);
         await Assert
-            .That(PublicCookbookRules.PreviewVariant(Photo(Variant(320, PhotoVariantFormat.Avif))))
+            .That(
+                PublicCookbookRules.FindPreviewVariant(Photo(Variant(320, PhotoVariantFormat.Avif)))
+            )
             .IsNull();
-        await Assert.That(PublicCookbookRules.PreviewVariant(null)).IsNull();
+        await Assert.That(PublicCookbookRules.FindPreviewVariant(null)).IsNull();
     }
 }

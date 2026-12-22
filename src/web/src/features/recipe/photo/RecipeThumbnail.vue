@@ -3,13 +3,13 @@ import { computed } from 'vue'
 import type { RecipePhotoDetail } from '@/api'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppPhoto from '@/ui/AppPhoto.vue'
-import { photoFacts } from './recipePhoto'
+import { buildPhotoFacts } from './recipePhoto'
 
 const props = defineProps<{ householdId: string | null; recipeId: string; photo?: RecipePhotoDetail | null; cookbookId?: string }>()
 
 const facts = computed(() =>
   props.photo && props.photo.state !== 'Failed'
-    ? photoFacts(props.householdId ? { householdId: props.householdId, recipeId: props.recipeId, cookbookId: props.cookbookId } : null, props.photo)
+    ? buildPhotoFacts(props.householdId ? { householdId: props.householdId, recipeId: props.recipeId, cookbookId: props.cookbookId } : null, props.photo)
     : null,
 )
 </script>

@@ -4,8 +4,8 @@ import { useOnline } from '@/features/export/useOnline'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
-import { failureOf, renameTag } from './recipeSource'
-import { tagNameRefusal, type TagCount } from './tags'
+import { toFailure, renameTag } from './recipeSource'
+import { getTagNameRefusal, type TagCount } from './tags'
 
 const props = defineProps<{ tags: readonly TagCount[] }>()
 const emit = defineEmits<{ renamed: [from: string, to: TagCount] }>()
@@ -40,7 +40,7 @@ function stop() {
 
 async function save() {
   if (working.value || !online.value) return
-  error.value = tagNameRefusal(name.value) ?? undefined
+  error.value = getTagNameRefusal(name.value) ?? undefined
   if (error.value) return focus('[data-tag-rename-name] input')
   working.value = true
   try {
@@ -48,7 +48,7 @@ async function save() {
     emit('renamed', from.value, renamed)
     stop()
   } catch (failed) {
-    error.value = failureOf(failed).message
+    error.value = toFailure(failed).message
   } finally {
     working.value = false
   }

@@ -5,7 +5,7 @@ import { useOnline } from '@/features/export/useOnline'
 import AccountRow from '@/features/account/AccountRow.vue'
 import AccountRows from '@/features/account/AccountRows.vue'
 import AccountSection from '@/features/account/AccountSection.vue'
-import { loadFailed, needsConnection, usedWords } from './storageText'
+import { loadFailed, needsConnection, formatStorageUsed } from './storageText'
 import { loadStorageUsed } from './storageSource'
 
 const online = useOnline()
@@ -30,7 +30,7 @@ onMounted(async () => {
     </template>
     <AccountRows>
       <AccountRow name="Photos and files">
-        <span v-if="used" data-storage-used>{{ usedWords(used.bytes, used.quotaBytes) }}</span>
+        <span v-if="used" data-storage-used>{{ formatStorageUsed(used.bytes, used.quotaBytes) }}</span>
         <span v-else-if="state === 'loading'">Loading…</span>
         <span v-else data-storage-used>{{ failed ? loadFailed : needsConnection }}</span>
       </AccountRow>

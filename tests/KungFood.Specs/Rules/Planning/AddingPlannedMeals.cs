@@ -56,8 +56,8 @@ public class AddingPlannedMeals
     {
         var plan = Planned(EatingOut(Day(4)), EatingOut(Day(4)), EatingOut(Day(5)));
 
-        await Assert.That(WeekPlanRules.CountOn(plan, Day(4))).IsEqualTo(2);
-        await Assert.That(WeekPlanRules.CountOn(plan, Day(0))).IsEqualTo(0);
+        await Assert.That(WeekPlanRules.CountMealsOn(plan, Day(4))).IsEqualTo(2);
+        await Assert.That(WeekPlanRules.CountMealsOn(plan, Day(0))).IsEqualTo(0);
     }
 
     [Test]
@@ -72,19 +72,19 @@ public class AddingPlannedMeals
     [Test]
     public async Task A_week_is_named_by_a_Monday_within_the_dates_kept()
     {
-        await Assert.That(WeekPlanRules.ProblemWithWeek(Week)).IsNull();
-        await Assert.That(WeekPlanRules.ProblemWithWeek(Day(1))).IsEqualTo(WeekProblem.NotMonday);
-        await Assert.That(WeekPlanRules.ProblemWithWeek(WeekPlanRules.EarliestMonday)).IsNull();
-        await Assert.That(WeekPlanRules.ProblemWithWeek(WeekPlanRules.LatestMonday)).IsNull();
+        await Assert.That(WeekPlanRules.FindWeekProblem(Week)).IsNull();
+        await Assert.That(WeekPlanRules.FindWeekProblem(Day(1))).IsEqualTo(WeekProblem.NotMonday);
+        await Assert.That(WeekPlanRules.FindWeekProblem(WeekPlanRules.EarliestMonday)).IsNull();
+        await Assert.That(WeekPlanRules.FindWeekProblem(WeekPlanRules.LatestMonday)).IsNull();
         await Assert
-            .That(WeekPlanRules.ProblemWithWeek(WeekPlanRules.EarliestMonday.AddDays(-7)))
+            .That(WeekPlanRules.FindWeekProblem(WeekPlanRules.EarliestMonday.AddDays(-7)))
             .IsEqualTo(WeekProblem.OutOfRange);
         await Assert
-            .That(WeekPlanRules.ProblemWithWeek(WeekPlanRules.LatestMonday.AddDays(7)))
+            .That(WeekPlanRules.FindWeekProblem(WeekPlanRules.LatestMonday.AddDays(7)))
             .IsEqualTo(WeekProblem.OutOfRange);
         await Assert
             .That(
-                WeekPlanRules.ProblemWithWeek(
+                WeekPlanRules.FindWeekProblem(
                     DateOnly.MaxValue.AddDays(-DateOnly.MaxValue.DayNumber % 7)
                 )
             )
@@ -94,9 +94,9 @@ public class AddingPlannedMeals
     [Test]
     public async Task The_Monday_of_a_day_is_the_Monday_on_or_before_it()
     {
-        await Assert.That(WeekPlanRules.MondayOf(Day(0))).IsEqualTo(Week);
-        await Assert.That(WeekPlanRules.MondayOf(Day(6))).IsEqualTo(Week);
-        await Assert.That(WeekPlanRules.MondayOf(Day(7))).IsEqualTo(Day(7));
+        await Assert.That(WeekPlanRules.GetMonday(Day(0))).IsEqualTo(Week);
+        await Assert.That(WeekPlanRules.GetMonday(Day(6))).IsEqualTo(Week);
+        await Assert.That(WeekPlanRules.GetMonday(Day(7))).IsEqualTo(Day(7));
     }
 
     [Test]

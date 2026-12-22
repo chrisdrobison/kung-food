@@ -196,7 +196,7 @@ public class SigningUpOverTheApi
         await site.Client()
             .PostAsJsonAsync(
                 "/api/auth/register/begin",
-                new NewAccount("sam@example.com", "Sam", Token)
+                new PasskeyRegistration("sam@example.com", "Sam", Token)
             );
 
         await Assert.That(Sent<StartRegistration>(site).Single().InvitationToken).IsEqualTo(Token);

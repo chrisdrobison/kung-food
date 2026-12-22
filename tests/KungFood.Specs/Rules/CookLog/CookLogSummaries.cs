@@ -121,8 +121,8 @@ public class CookLogSummaries
             .OrderBy(e => e.Id)
             .ToArray();
 
-        var listed = CookLogRules.NewestFirst([oldest, sameDayEarlier, middle, sameDayLater]);
-        var ties = CookLogRules.NewestFirst([tied[0], tied[1]]);
+        var listed = CookLogRules.SortNewestFirst([oldest, sameDayEarlier, middle, sameDayLater]);
+        var ties = CookLogRules.SortNewestFirst([tied[0], tied[1]]);
 
         await Assert
             .That(listed.Select(e => e.Id))

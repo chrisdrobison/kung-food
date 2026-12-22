@@ -13,7 +13,7 @@ internal static class SharedCookbookAccess
     /// <summary>Finds a shared cookbook and the caller's role; without a share it is not found.</summary>
     public static async Task<
         Result<(Guid OwnerHouseholdId, Cookbook Cookbook, CookbookShareRole Role)>
-    > InCookbookAsync(
+    > FindSharedCookbookAsync(
         Caller caller,
         Guid cookbookId,
         Guid? recipeId,
@@ -23,7 +23,7 @@ internal static class SharedCookbookAccess
     )
     {
         if (
-            await shares.FindAsync(caller.HouseholdId, cookbookId, cancellationToken)
+            await shares.FindAccessAsync(caller.HouseholdId, cookbookId, cancellationToken)
                 is not { } access
             || await cookbooks.FindAsync(
                 access.OwnerHouseholdId,

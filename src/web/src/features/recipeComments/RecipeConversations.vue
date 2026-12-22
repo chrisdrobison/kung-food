@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useOnline } from '@/features/export/useOnline'
 import CommentThread from './CommentThread.vue'
-import { loadConversations, ownSource, type RecipeConversation } from './recipeCommentsSource'
+import { loadConversations, createOwnCommentSource, type RecipeConversation } from './recipeCommentsSource'
 
 const props = defineProps<{ recipeId: string; offline?: boolean }>()
 
@@ -24,7 +24,7 @@ onMounted(async () => {
     <h2 id="recipe-comments-heading" tabindex="-1" class="text-lg font-semibold outline-none">Comments</h2>
     <div v-for="conversation in conversations" :key="conversation.cookbookId" class="mt-5" data-recipe-conversation>
       <h3 :id="`recipe-comments-${conversation.cookbookId}`" tabindex="-1" class="font-semibold break-words outline-none">{{ conversation.cookbookName }}</h3>
-      <CommentThread :comments="conversation.comments" can-comment :source="ownSource(conversation.cookbookId, recipeId)" :heading-id="`recipe-comments-${conversation.cookbookId}`" />
+      <CommentThread :comments="conversation.comments" can-comment :source="createOwnCommentSource(conversation.cookbookId, recipeId)" :heading-id="`recipe-comments-${conversation.cookbookId}`" />
     </div>
   </section>
 </template>

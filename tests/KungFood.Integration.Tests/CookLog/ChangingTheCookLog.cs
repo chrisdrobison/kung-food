@@ -109,7 +109,7 @@ public class ChangingTheCookLog
         var entry = await App.Recorded(sam, chili, Draft());
 
         var changed = await App.Send<Result<CookLogEntry>>(
-            new ChangeCookLogEntry(sam, soup.Id, entry.Id, Draft(note: "x"))
+            new UpdateCookLogEntry(sam, soup.Id, entry.Id, Draft(note: "x"))
         );
         var deleted = await App.Send<Result>(new DeleteCookLogEntry(sam, soup.Id, entry.Id));
 

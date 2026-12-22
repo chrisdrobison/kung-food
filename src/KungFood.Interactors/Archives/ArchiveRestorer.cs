@@ -39,19 +39,22 @@ internal sealed class ArchiveRestorer(
     )
     {
         await using var layout = await ArchiveInspector.OpenAsync(content, cancellationToken);
-        var check = new ReadBudget();
+        var check = new UnpackBudget();
         foreach (var entry in layout.Readable)
             await ArchiveEntryReader.DrainAsync(entry, check, cancellationToken);
 
         var householdId = caller.HouseholdId;
-        var budget = new ReadBudget();
-        var household = new HouseholdRecipes(householdId, recipes);
+        var budget = new UnpackBudget();
+        var household = new DuplicateRecipeFinder(householdId, recipes);
         var logs = new CookLogRestorer(
             householdId,
             caller.AccountId,
             clock.GetUtcNow(),
             await households.FindAsync(householdId, cancellationToken) is { } current
-                ? EaterRules.Roster(current, await eaters.ListAsync(householdId, cancellationToken))
+                ? EaterRules.BuildRoster(
+                    current,
+                    await eaters.ListAsync(householdId, cancellationToken)
+                )
                 : [],
             cookLog
         );
@@ -181,7 +184,7 @@ internal sealed class ArchiveRestorer(
         CookLogRestorer logs,
         string recipeFile,
         Guid recipeId,
-        ReadBudget budget,
+        UnpackBudget budget,
         List<ArchiveUnreadable> unreadable,
         CancellationToken cancellationToken
     )
@@ -214,7 +217,7 @@ internal sealed class ArchiveRestorer(
         ArchiveLayout layout,
         ArchivedRecipe read,
         string recipeFile,
-        ReadBudget budget,
+        UnpackBudget budget,
         OutgoingMessages messages,
         List<ArchiveUnreadable> unreadable,
         CancellationToken cancellationToken

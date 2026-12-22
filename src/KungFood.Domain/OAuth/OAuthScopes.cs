@@ -23,17 +23,17 @@ public static class OAuthScopes
     [.. Pairs.Select(p => p.Scope), OfflineAccess];
 
     /// <summary>The permissions the scopes name; a scope that is not one of ours names none.</summary>
-    public static AccessTokenPermissions PermissionsOf(IEnumerable<string> scopes) =>
+    public static AccessTokenPermissions ToPermissions(IEnumerable<string> scopes) =>
         Pairs
             .Where(p => scopes.Contains(p.Scope))
             .Aggregate(AccessTokenPermissions.ReadOnly, (all, p) => all | p.Permission);
 
     /// <summary>The scopes of the permissions, in a fixed order.</summary>
-    public static IReadOnlyList<string> ScopesOf(AccessTokenPermissions permissions) =>
+    public static IReadOnlyList<string> ToScopes(AccessTokenPermissions permissions) =>
         [.. Pairs.Where(p => (permissions & p.Permission) == p.Permission).Select(p => p.Scope)];
 
     /// <summary>The scopes a client asked for in a request's <c>scope</c> value, those of ours only, each once.</summary>
-    public static IReadOnlyList<string> RequestedIn(string? scope) =>
+    public static IReadOnlyList<string> ParseRequestedScopes(string? scope) =>
         [
             .. (scope ?? "")
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries)
@@ -42,6 +42,6 @@ public static class OAuthScopes
         ];
 
     /// <summary>The scopes a grant carries: those of the permissions the member chose, and always offline access.</summary>
-    public static IReadOnlyList<string> GrantedFor(AccessTokenPermissions chosen) =>
-        [.. ScopesOf(chosen), OfflineAccess];
+    public static IReadOnlyList<string> ListGrantedScopes(AccessTokenPermissions chosen) =>
+        [.. ToScopes(chosen), OfflineAccess];
 }

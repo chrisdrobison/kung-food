@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import type { ImportListItem } from '@/api'
-import { type Failure, failureOf } from '@/features/recipe/recipeSource'
+import { type Failure, toFailure } from '@/features/recipe/recipeSource'
 import { loadImportQueue } from './importSource'
 import { pollIntervalMs } from './useImport'
 
@@ -15,10 +15,10 @@ export interface QueueEntry {
   children: ImportListItem[]
 }
 
-export const beingRead = (item: ImportListItem) => item.state === 'Queued' || item.state === 'Fetched'
+export const isBeingRead = (item: ImportListItem) => item.state === 'Queued' || item.state === 'Fetched'
 
 /** What each state is called to a member. */
-export const stateLabel = (state: ImportListItem['state']) =>
+export const getStateLabel = (state: ImportListItem['state']) =>
   state === 'Queued' || state === 'Fetched'
     ? 'Being read'
     : state === 'NeedsChoice'
@@ -54,7 +54,7 @@ export function useImportQueue(options: Options = {}) {
 
   function schedule(mine: number) {
     clearTimeout(timer)
-    if (mine !== run || !items.value?.some(beingRead) || hidden()) return
+    if (mine !== run || !items.value?.some(isBeingRead) || hidden()) return
     timer = setTimeout(() => {
       if (!hidden()) void read(mine)
     }, intervalMs)
@@ -68,7 +68,7 @@ export function useImportQueue(options: Options = {}) {
       failure.value = null
     } catch (error) {
       if (mine !== run) return
-      failure.value = failureOf(error)
+      failure.value = toFailure(error)
       return
     }
     schedule(mine)

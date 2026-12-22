@@ -7,34 +7,34 @@ public static class PaprikaRecipes
 {
     public static ExtractedRecipe ToExtracted(PaprikaRecipe recipe)
     {
-        var steps = Steps(recipe.Directions);
+        var steps = SplitSteps(recipe.Directions);
         var notes = new List<string>();
-        notes.AddRange(Paragraphs(recipe.Description));
-        notes.AddRange(Paragraphs(recipe.Notes));
-        if (Line(recipe.Source) is { } source)
+        notes.AddRange(SplitParagraphs(recipe.Description));
+        notes.AddRange(SplitParagraphs(recipe.Notes));
+        if (JoinIntoLine(recipe.Source) is { } source)
             notes.Add($"Source: {source}");
-        if (Line(recipe.NutritionalInfo) is { } nutrition)
+        if (JoinIntoLine(recipe.NutritionalInfo) is { } nutrition)
             notes.Add($"Nutrition: {nutrition}");
 
         return new ExtractedRecipe
         {
-            Title = Line(recipe.Name),
-            Ingredients = Lines(recipe.Ingredients),
+            Title = JoinIntoLine(recipe.Name),
+            Ingredients = SplitNonBlankLines(recipe.Ingredients),
             StepSections = steps.Count == 0 ? [] : [new ExtractedStepSection(null, steps)],
             Notes = notes,
             Categories = [.. recipe.Categories],
-            Yield = Line(recipe.Servings),
+            Yield = JoinIntoLine(recipe.Servings),
             PrepTime = PaprikaTimes.Parse(recipe.PrepTime),
             CookTime = PaprikaTimes.Parse(recipe.CookTime),
             TotalTime = PaprikaTimes.Parse(recipe.TotalTime),
-            Author = Line(recipe.Source),
-            SourceUrl = SourceUrlOf(recipe)?.AbsoluteUri,
+            Author = JoinIntoLine(recipe.Source),
+            SourceUrl = ParseSourceUrl(recipe)?.AbsoluteUri,
             Method = ExtractionSource.PaprikaFile,
         };
     }
 
     /// <summary>The recipe as the list of found recipes shows it; its text is the recipe as the chosen import's snapshot keeps it.</summary>
-    public static FoundRecipe Found(PaprikaRecipe recipe, int index)
+    public static FoundRecipe ToFoundRecipe(PaprikaRecipe recipe, int index)
     {
         var extracted = ToExtracted(recipe);
         var title = extracted.Title ?? "";
@@ -51,11 +51,11 @@ public static class PaprikaRecipes
     }
 
     /// <summary>The recipe's own web address when it is a usable one (absolute, http or https); null otherwise.</summary>
-    public static Uri? SourceUrlOf(PaprikaRecipe recipe) =>
+    public static Uri? ParseSourceUrl(PaprikaRecipe recipe) =>
         ImportRules.ParseSource(recipe.SourceUrl);
 
     /// <summary>The text with every kind of line ending made one, control characters dropped and each line trimmed.</summary>
-    private static List<string> TextLines(string? text)
+    private static List<string> SplitTextLines(string? text)
     {
         var plain = new StringBuilder((text ?? "").Length);
         foreach (var c in text ?? "")
@@ -70,21 +70,21 @@ public static class PaprikaRecipes
     }
 
     /// <summary>One string for a single-line field: its lines joined by spaces; null when nothing is left.</summary>
-    private static string? Line(string? text)
+    private static string? JoinIntoLine(string? text)
     {
-        var joined = string.Join(' ', TextLines(text).Where(l => l.Length > 0));
+        var joined = string.Join(' ', SplitTextLines(text).Where(l => l.Length > 0));
         return joined.Length == 0 ? null : joined;
     }
 
-    private static IReadOnlyList<string> Lines(string? text) =>
-        [.. TextLines(text).Where(l => l.Length > 0)];
+    private static IReadOnlyList<string> SplitNonBlankLines(string? text) =>
+        [.. SplitTextLines(text).Where(l => l.Length > 0)];
 
     /// <summary>Blank-line-separated paragraphs, each with its line breaks turned into spaces.</summary>
-    private static List<string> Paragraphs(string? text)
+    private static List<string> SplitParagraphs(string? text)
     {
         var paragraphs = new List<string>();
         var current = new List<string>();
-        foreach (var line in TextLines(text))
+        foreach (var line in SplitTextLines(text))
         {
             if (line.Length > 0)
             {
@@ -107,9 +107,11 @@ public static class PaprikaRecipes
     }
 
     /// <summary>One step per paragraph; a text with no blank line at all is one step per line.</summary>
-    private static List<string> Steps(string? text)
+    private static List<string> SplitSteps(string? text)
     {
-        var paragraphs = Paragraphs(text);
-        return paragraphs.Count == 1 && Lines(text).Count > 1 ? [.. Lines(text)] : paragraphs;
+        var paragraphs = SplitParagraphs(text);
+        return paragraphs.Count == 1 && SplitNonBlankLines(text).Count > 1
+            ? [.. SplitNonBlankLines(text)]
+            : paragraphs;
     }
 }

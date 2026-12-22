@@ -263,7 +263,7 @@ public class UsingFoodByItsDate
         );
         var wish = new WeekPreference(
             PreferenceKind.Nights,
-            MealKind.OfGroup(FoodCategory.Seafood),
+            MealKind.FromGroup(FoodCategory.Seafood),
             1
         );
 

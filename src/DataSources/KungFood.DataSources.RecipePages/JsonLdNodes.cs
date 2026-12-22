@@ -15,7 +15,7 @@ internal static class JsonLdNodes
     ];
 
     /// <summary>Every object that has an <c>@id</c> and says more than that, so a reference to it can be followed.</summary>
-    public static IReadOnlyDictionary<string, JsonElement> Index(JsonElement root)
+    public static IReadOnlyDictionary<string, JsonElement> IndexById(JsonElement root)
     {
         var ids = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         Collect(root, ids, 0);
@@ -46,22 +46,22 @@ internal static class JsonLdNodes
     }
 
     public static bool IsOfType(JsonElement node, string type) =>
-        Types(node).Any(name => string.Equals(name, type, StringComparison.OrdinalIgnoreCase));
+        ListTypes(node).Any(name => string.Equals(name, type, StringComparison.OrdinalIgnoreCase));
 
-    public static IEnumerable<string> Types(JsonElement node)
+    public static IEnumerable<string> ListTypes(JsonElement node)
     {
         if (node.ValueKind != JsonValueKind.Object || !node.TryGetProperty("@type", out var types))
             yield break;
 
         if (types.ValueKind == JsonValueKind.String)
-            yield return LocalName(types.GetString()!);
+            yield return GetLocalName(types.GetString()!);
         else if (types.ValueKind == JsonValueKind.Array)
             foreach (var type in types.EnumerateArray())
                 if (type.ValueKind == JsonValueKind.String)
-                    yield return LocalName(type.GetString()!);
+                    yield return GetLocalName(type.GetString()!);
     }
 
-    private static string LocalName(string type)
+    private static string GetLocalName(string type)
     {
         type = type.Trim();
         foreach (var prefix in SchemaPrefixes)

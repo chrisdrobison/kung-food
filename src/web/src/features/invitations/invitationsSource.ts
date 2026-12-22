@@ -1,4 +1,4 @@
-import { acceptInvitation, createInvitation, listInvitations, revokeInvitation, type HouseholdSummary } from '@/api'
+import { acceptInvitation, createInvitation, listInvitations, revokeInvitation, type HouseholdDetail } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 
 export interface OpenInvitation {
@@ -24,6 +24,6 @@ export async function withdrawInvitation(invitationId: string) {
   await revokeInvitation({ path: { householdId, invitationId } })
 }
 
-export async function acceptToken(token: string): Promise<HouseholdSummary> {
+export async function acceptToken(token: string): Promise<HouseholdDetail> {
   return (await acceptInvitation({ body: { token } })).data
 }

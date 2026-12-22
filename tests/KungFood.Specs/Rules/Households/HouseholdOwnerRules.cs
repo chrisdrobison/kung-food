@@ -19,7 +19,7 @@ public class HouseholdOwnerRules
     {
         var household = Home(HouseholdRole.Member);
 
-        var made = household.MadeOwner(Ben);
+        var made = household.WithOwner(Ben);
 
         await Assert.That(made.IsOwnedBy(Ben)).IsTrue();
         await Assert.That(made.IsOwnedBy(Ana)).IsTrue();
@@ -32,7 +32,7 @@ public class HouseholdOwnerRules
     {
         var household = Home(HouseholdRole.Owner);
 
-        var stepped = household.SteppedDown(Ana);
+        var stepped = household.WithOwnerSteppedDown(Ana);
 
         await Assert.That(stepped.IsOwnedBy(Ana)).IsFalse();
         await Assert

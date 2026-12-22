@@ -1,6 +1,6 @@
 import { deleteOwnHousehold, dismissHouseholdDeletionNotice, getHouseholdDeletionPreview, listHouseholdDeletionNotices } from '@/api'
 
-export const loadDeletionPreview = async (householdId: string) => (await getHouseholdDeletionPreview({ path: { householdId } })).data
+export const loadHouseholdDeletionPreview = async (householdId: string) => (await getHouseholdDeletionPreview({ path: { householdId } })).data
 
 export const deleteHousehold = (householdId: string, name: string) => deleteOwnHousehold({ path: { householdId }, body: { name } })
 

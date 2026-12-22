@@ -37,9 +37,9 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         DateOnly monday,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<WeekPlanView>>(
-                new GetWeekPlan(HttpContext.Caller(), monday),
+                new GetWeekPlan(HttpContext.GetCaller(), monday),
                 cancellationToken
             )
         );
@@ -70,9 +70,9 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         NewPlannedMeal request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<WeekPlanView>>(
-                request.ToCommand(HttpContext.Caller(), monday),
+                request.ToCommand(HttpContext.GetCaller(), monday),
                 cancellationToken
             )
         );
@@ -99,9 +99,9 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         PlannedMealChanges request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<WeekPlanView>>(
-                request.ToCommand(HttpContext.Caller(), monday, mealId),
+                request.ToCommand(HttpContext.GetCaller(), monday, mealId),
                 cancellationToken
             )
         );
@@ -133,10 +133,10 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         PlannedMealPlace request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<WeekPlanView>>(
-                new PlacePlannedMeal(
-                    HttpContext.Caller(),
+                new MovePlannedMeal(
+                    HttpContext.GetCaller(),
                     monday,
                     mealId,
                     request.Day,
@@ -166,9 +166,9 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         Guid mealId,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<WeekPlanView>>(
-                new RemovePlannedMeal(HttpContext.Caller(), monday, mealId),
+                new RemovePlannedMeal(HttpContext.GetCaller(), monday, mealId),
                 cancellationToken
             )
         );
@@ -201,10 +201,10 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         PlannedMealSkip request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<WeekPlanView>>(
-                new SkipPlannedMeal(
-                    HttpContext.Caller(),
+                new SetPlannedMealSkipped(
+                    HttpContext.GetCaller(),
                     monday,
                     mealId,
                     request.Skipped,
@@ -241,14 +241,14 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     {
         var added = await bus.InvokeAsync<Result<WeekAddedToShoppingList>>(
             new AddWeekToShoppingList(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 monday,
                 request.MealIds,
                 request.LeaveOutPantry
             ),
             cancellationToken
         );
-        return added.IsSuccess ? Ok(added.Value.ToDetail()) : Refused(added.Errors[0]);
+        return added.IsSuccess ? Ok(added.Value.ToDetail()) : ToRefusal(added.Errors[0]);
     }
 
     /// <summary>Proposes recipes for days of a week.</summary>
@@ -260,7 +260,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// limit for some days; the rest are for everyone with no limit. `locked` keeps picks of an earlier answer: they stay on their days, count for the week's variety and overlap, are never proposed for another day and have no alternates, and only
     /// the other days are chosen; a kept pick is checked against the rules of its night as it is now. `leftoversNights` gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;
     /// fewer are given when too few days have such a pick. `preferences` are wishes for the week, at most 12, kept by points that outweigh the others, so they never break a night's rules: `nights` (between `min` and `max` meals of a `meal` kind: a tag, a protein group or meatless), `day` (that day's pick is of the kind), `use-food` (recipes with a catalogue food are preferred) and `avoid-food` (a recipe with the food is never proposed or offered as an alternate). Each comes back in `preferences` in the order asked, with whether the week meets it. `pantryFirst` (`off`, `some` or `most`; `off` when left out) prefers recipes with less to buy given the household's pantry: a food counts as on hand when it is have or low in some location, spices, oils and baking staples are never to buy, and the setting only moves picks by a few points, so it never removes a recipe, breaks a night's rules or outweighs a wish; a pick says so when the pantry has its main foods. Except when `off`, a food of the pantry dated from today to the week's Sunday is to be used up: the first meal that uses it on or before its date earns week points (6 for `some`, 20 for `most`, for at most 3 foods a meal), still never above a wish, and says "Uses the chicken thigh by Thursday"; a food counts as on hand on a night only up to its last date. The same facts always give the same answer.
-    /// It changes nothing, and is a POST only because of its body. The client passes its own date as `today`.
+    /// It changes nothing. The client passes its own date as `today`.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
@@ -285,7 +285,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     {
         var proposed = await bus.InvokeAsync<Result<WeekProposal>>(
             new ProposeWeek(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 monday,
                 request.Days,
                 request.Today,
@@ -311,7 +311,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
             ),
             cancellationToken
         );
-        return proposed.IsSuccess ? Ok(proposed.Value.ToDetail()) : Refused(proposed.Errors[0]);
+        return proposed.IsSuccess ? Ok(proposed.Value.ToDetail()) : ToRefusal(proposed.Errors[0]);
     }
 
     /// <summary>Reads a member's wishes for a week, written in their own words, into preferences to accept.</summary>
@@ -319,7 +319,6 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// A model reads the text; it changes nothing and keeps nothing, and no preference applies until the member sends it with a proposal request.
     /// The answer gives, in the shape a proposal request takes, the `preferences` that were understood (a tag is the household's spelling, a food is a catalogue food), the time limits for nights, the parts of the text that could not be placed
     /// in the member's own words, and the wishes that disagree. An allergy, a person, a cost or anything else outside those kinds is never turned into a preference: it comes back in `notUnderstood`. At most 12 preferences; a tag the household has no recipe with, a food the catalogue does not know or a day not in `days` is left out and its words come back.
-    /// A POST only because of its body.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
@@ -353,10 +352,10 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     )
     {
         var read = await bus.InvokeAsync<Result<WeekWishes>>(
-            new ReadWeekWishes(HttpContext.Caller(), monday, request.Days, request.Text),
+            new ReadWeekWishes(HttpContext.GetCaller(), monday, request.Days, request.Text),
             cancellationToken
         );
-        return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read.Errors[0]);
+        return read.IsSuccess ? Ok(read.Value.ToDetail()) : ToRefusal(read.Errors[0]);
     }
 
     /// <summary>Adds the recipes of a proposal to a week.</summary>
@@ -385,10 +384,10 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         AcceptWeekProposalRequest request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<WeekPlanView>>(
                 new AcceptWeekProposal(
-                    HttpContext.Caller(),
+                    HttpContext.GetCaller(),
                     monday,
                     [
                         .. request.Picks.Select(p => new ProposalPick(
@@ -418,11 +417,11 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such recipe in it.</response>
     [HttpGet("recipes/{recipeId:guid}/planned", Name = "GetRecipePlanned")]
-    [ProducesResponseType<RecipePlannedDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<NextPlannedDayDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<RecipePlannedDetail>> GetPlanned(
+    public async Task<ActionResult<NextPlannedDayDetail>> GetPlanned(
         Guid householdId,
         Guid recipeId,
         [FromQuery] DateOnly from,
@@ -430,18 +429,20 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     )
     {
         var next = await bus.InvokeAsync<Result<DateOnly?>>(
-            new GetNextPlanned(HttpContext.Caller(), recipeId, from),
+            new GetNextPlannedDay(HttpContext.GetCaller(), recipeId, from),
             cancellationToken
         );
-        return next.IsSuccess ? Ok(new RecipePlannedDetail(next.Value)) : Refused(next.Errors[0]);
+        return next.IsSuccess
+            ? Ok(new NextPlannedDayDetail(next.Value))
+            : ToRefusal(next.Errors[0]);
     }
 
-    private ActionResult<WeekPlanDetail> Answer(Result<WeekPlanView> result) =>
-        result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+    private ActionResult<WeekPlanDetail> ToResponse(Result<WeekPlanView> result) =>
+        result.IsSuccess ? Ok(result.Value.ToDetail()) : ToRefusal(result.Errors[0]);
 
-    private ObjectResult LockedPickRefused(LockedPicksRefused refusal)
+    private ObjectResult RefuseLockedPicks(LockedPicksRefused refusal)
     {
-        var problem = Problems.LockedPickBreaksNightRules.Refusing(
+        var problem = Problems.LockedPickBreaksNightRules.CreateProblemDetails(
             "Nothing was proposed: "
                 + string.Join(
                     "; ",
@@ -482,9 +483,9 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         return StatusCode(Problems.LockedPickBreaksNightRules.Status, problem);
     }
 
-    private ObjectResult AllergyConflict(IReadOnlyList<ProposalPickRefusal> refusals)
+    private ObjectResult RefuseAllergyConflict(IReadOnlyList<ProposalPickRefusal> refusals)
     {
-        var problem = Problems.PlanHasAllergyConflict.Refusing(
+        var problem = Problems.PlanHasAllergyConflict.CreateProblemDetails(
             "Some meals have a food someone eating them is allergic to, so none was added."
         );
         problem.Extensions["meals"] = refusals
@@ -508,12 +509,12 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         return StatusCode(Problems.PlanHasAllergyConflict.Status, problem);
     }
 
-    private ActionResult Refused(IError error)
+    private ActionResult ToRefusal(IError error)
     {
         switch (error)
         {
             case WeekInvalid refusal:
-                var week = Problems.WeekInvalid.Refusing(
+                var week = Problems.WeekInvalid.CreateProblemDetails(
                     refusal.Problem == WeekProblem.NotMonday
                         ? "A week is named by its Monday."
                         : "The week is outside the dates kept."
@@ -522,7 +523,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                     refusal.Problem == WeekProblem.NotMonday ? "not-monday" : "out-of-range";
                 return StatusCode(Problems.WeekInvalid.Status, week);
             case PlannedPlaceInvalid refusal:
-                var place = Problems.PlannedPlaceInvalid.Refusing(
+                var place = Problems.PlannedPlaceInvalid.CreateProblemDetails(
                     refusal.DayOutsideWeek
                         ? "The day must be one of the seven days of the week."
                         : "The position must be 0 or more."
@@ -534,26 +535,26 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
             case PlannedMealKindInvalid:
                 return StatusCode(
                     Problems.PlannedMealKindInvalid.Status,
-                    Problems.PlannedMealKindInvalid.Refusing(
+                    Problems.PlannedMealKindInvalid.CreateProblemDetails(
                         "A recipe meal needs a recipe, and an eating-out meal has none."
                     )
                 );
             case PlannedMealScaleInvalid refusal:
                 return StatusCode(
                     Problems.PlannedMealScaleInvalid.Status,
-                    Problems.PlannedMealScaleInvalid.Refusing(
+                    Problems.PlannedMealScaleInvalid.CreateProblemDetails(
                         $"The scale must be above 0, with a numerator and a denominator of at most {refusal.Limit}."
                     )
                 );
             case PlannedMealNoteTooLong refusal:
                 return StatusCode(
                     Problems.PlannedMealNoteTooLong.Status,
-                    Problems.PlannedMealNoteTooLong.Refusing(
+                    Problems.PlannedMealNoteTooLong.CreateProblemDetails(
                         $"A note is at most {refusal.Limit} characters."
                     )
                 );
             case PlannedMealEatersInvalid refusal:
-                var eaters = Problems.PlannedMealEatersInvalid.Refusing(
+                var eaters = Problems.PlannedMealEatersInvalid.CreateProblemDetails(
                     refusal.Problem switch
                     {
                         PlannedMealEatersProblem.Empty => "At least one eater must be eating.",
@@ -571,17 +572,19 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
             case PlanDayFull refusal:
                 return StatusCode(
                     Problems.PlanDayFull.Status,
-                    Problems.PlanDayFull.Refusing($"A day holds at most {refusal.Limit} meals.")
+                    Problems.PlanDayFull.CreateProblemDetails(
+                        $"A day holds at most {refusal.Limit} meals."
+                    )
                 );
             case LeftoversSourceInvalid:
                 return StatusCode(
                     Problems.LeftoversSourceInvalid.Status,
-                    Problems.LeftoversSourceInvalid.Refusing(
+                    Problems.LeftoversSourceInvalid.CreateProblemDetails(
                         "Leftovers can only be of a recipe meal, not of eating out or of other leftovers."
                     )
                 );
             case LeftoversBeforeSource refusal:
-                var order = Problems.LeftoversBeforeSource.Refusing(
+                var order = Problems.LeftoversBeforeSource.CreateProblemDetails(
                     refusal.SourceMoved
                         ? "A meal cannot come after its leftovers: move the leftovers later first."
                         : "Leftovers must come on a later day than the meal they are of, or later on the same day."
@@ -592,71 +595,71 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                 return StatusCode(Problems.LeftoversBeforeSource.Status, order);
             case ProposalPicksRefused refusal:
                 return refusal.Refusals.All(r => r.Error is PickHasAllergyConflict)
-                    ? AllergyConflict(refusal.Refusals)
-                    : Refused(
+                    ? RefuseAllergyConflict(refusal.Refusals)
+                    : ToRefusal(
                         refusal.Refusals.First(r => r.Error is not PickHasAllergyConflict).Error
                     );
             case NoSuchPlannedMeal:
                 return StatusCode(
                     Problems.NoSuchPlannedMeal.Status,
-                    Problems.NoSuchPlannedMeal.Refusing(
+                    Problems.NoSuchPlannedMeal.CreateProblemDetails(
                         "There is no meal with that id planned in that week of this household."
                     )
                 );
             case PlannedMealNotRecipeMeal:
                 return StatusCode(
                     Problems.PlannedMealNotRecipeMeal.Status,
-                    Problems.PlannedMealNotRecipeMeal.Refusing(
+                    Problems.PlannedMealNotRecipeMeal.CreateProblemDetails(
                         "Only a recipe meal can be skipped, not eating out or leftovers."
                     )
                 );
             case PlannedMealInTheFuture:
                 return StatusCode(
                     Problems.PlannedMealInTheFuture.Status,
-                    Problems.PlannedMealInTheFuture.Refusing(
+                    Problems.PlannedMealInTheFuture.CreateProblemDetails(
                         "A meal can be skipped on its day or after it, not before."
                     )
                 );
             case PlannedMealAlreadyRecorded:
                 return StatusCode(
                     Problems.PlannedMealAlreadyRecorded.Status,
-                    Problems.PlannedMealAlreadyRecorded.Refusing(
+                    Problems.PlannedMealAlreadyRecorded.CreateProblemDetails(
                         "The meal already has a cook log entry, so it cannot also be skipped."
                     )
                 );
             case NoRecipeMealsToShop:
                 return StatusCode(
                     Problems.NoRecipeMealsToShop.Status,
-                    Problems.NoRecipeMealsToShop.Refusing(
+                    Problems.NoRecipeMealsToShop.CreateProblemDetails(
                         "Name at least one recipe meal of the week whose recipe still exists."
                     )
                 );
             case ProposalDaysInvalid:
                 return StatusCode(
                     Problems.ProposalDaysInvalid.Status,
-                    Problems.ProposalDaysInvalid.Refusing(
+                    Problems.ProposalDaysInvalid.CreateProblemDetails(
                         "Name at least one day, each once, from today on and within the week."
                     )
                 );
             case ProposalWithoutTooLong refusal:
                 return StatusCode(
                     Problems.ProposalWithoutTooLong.Status,
-                    Problems.ProposalWithoutTooLong.Refusing(
+                    Problems.ProposalWithoutTooLong.CreateProblemDetails(
                         $"At most {refusal.Limit} recipes can be left out."
                     )
                 );
             case ProposalPreferenceInvalid refusal:
                 return StatusCode(
                     Problems.ProposalPreferenceInvalid.Status,
-                    Problems.ProposalPreferenceInvalid.Refusing(
+                    Problems.ProposalPreferenceInvalid.CreateProblemDetails(
                         refusal.Problem switch
                         {
                             PreferenceProblem.TooMany =>
-                                $"At most {WeekPreferences.Max} preferences can be given.",
+                                $"At most {WeekPreferenceRules.Max} preferences can be given.",
                             PreferenceProblem.Shape =>
                                 "A preference gives the fields its kind uses and no others.",
                             PreferenceProblem.Counts =>
-                                $"A nights preference has 0 to {WeekPreferences.MaxNights} meals, and a maximum of at least its minimum.",
+                                $"A nights preference has 0 to {WeekPreferenceRules.MaxNights} meals, and a maximum of at least its minimum.",
                             PreferenceProblem.DayNotProposed =>
                                 "A day preference names a day being proposed for.",
                             PreferenceProblem.DayKept =>
@@ -670,23 +673,23 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
             case ProposalLeftoversInvalid refusal:
                 return StatusCode(
                     Problems.ProposalLeftoversInvalid.Status,
-                    Problems.ProposalLeftoversInvalid.Refusing(
+                    Problems.ProposalLeftoversInvalid.CreateProblemDetails(
                         refusal.Max == 0
                             ? "These days leave no night to give to leftovers."
                             : $"Ask for 0 to {refusal.Max} leftovers nights, leaving a night to cook on."
                     )
                 );
             case LockedPicksRefused refusal:
-                return LockedPickRefused(refusal);
+                return RefuseLockedPicks(refusal);
             case ProposalBudgetInvalid refusal:
                 return StatusCode(
                     Problems.ProposalBudgetInvalid.Status,
-                    Problems.ProposalBudgetInvalid.Refusing(
+                    Problems.ProposalBudgetInvalid.CreateProblemDetails(
                         $"A time limit is {refusal.Min} to {refusal.Max} minutes."
                     )
                 );
             case ProposalPicksInvalid refusal:
-                var picks = Problems.ProposalPicksInvalid.Refusing(
+                var picks = Problems.ProposalPicksInvalid.CreateProblemDetails(
                     refusal.Problem switch
                     {
                         ProposalPicksProblem.Empty => "Name at least one recipe to add.",
@@ -705,14 +708,14 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
             case NoSuchRecipe:
                 return StatusCode(
                     Problems.NoSuchRecipe.Status,
-                    Problems.NoSuchRecipe.Refusing(
+                    Problems.NoSuchRecipe.CreateProblemDetails(
                         "There is no recipe with that id in this household."
                     )
                 );
             case WishTextInvalid refusal:
                 return StatusCode(
                     Problems.WishTextInvalid.Status,
-                    Problems.WishTextInvalid.Refusing(
+                    Problems.WishTextInvalid.CreateProblemDetails(
                         $"Write 1 to {refusal.Limit} characters about the week."
                     )
                 );

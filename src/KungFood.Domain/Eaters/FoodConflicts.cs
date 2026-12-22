@@ -44,7 +44,7 @@ public static class FoodConflicts
         ];
     }
 
-    public static bool Any(IReadOnlyList<LineFood> matched, IReadOnlyList<Eater> eaters) =>
+    public static bool HasConflict(IReadOnlyList<LineFood> matched, IReadOnlyList<Eater> eaters) =>
         matched.Count > 0
         && eaters.Any(e => e.FoodExclusions.Any(x => matched.Any(m => m.Food.Id == x.FoodId)));
 }

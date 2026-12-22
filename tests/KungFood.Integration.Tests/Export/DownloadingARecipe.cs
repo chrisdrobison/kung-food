@@ -174,8 +174,10 @@ public class DownloadingARecipe
         var toast = ExportFixtures.HandwrittenToast(ExportFixtures.OwnIds());
         await App.Keep(sam, toast);
 
-        var theirs = await App.Send<Result<RecipeFile>>(new ExportRecipe(alex, toast.Id));
-        var missing = await App.Send<Result<RecipeFile>>(new ExportRecipe(sam, Guid.NewGuid()));
+        var theirs = await App.Send<Result<ExportedRecipeFile>>(new ExportRecipe(alex, toast.Id));
+        var missing = await App.Send<Result<ExportedRecipeFile>>(
+            new ExportRecipe(sam, Guid.NewGuid())
+        );
 
         await Assert.That(theirs.HasError<NoSuchRecipe>()).IsTrue();
         await Assert.That(missing.HasError<NoSuchRecipe>()).IsTrue();
@@ -191,21 +193,21 @@ public class DownloadingARecipe
                     sam,
                     "Apple Pie: the \"best\"",
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             "Crust",
-                            [new IngredientLineDraft("1/3 cup butter", 1, 3, "cup", "butter", null)]
+                            [new IngredientLineInput("1/3 cup butter", 1, 3, "cup", "butter", null)]
                         ),
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
-                            [new IngredientLineDraft("6 apples", null, null, null, null, null)]
+                            [new IngredientLineInput("6 apples", null, null, null, null, null)]
                         ),
                     ],
                     [
-                        new StepGroupDraft("Crust", [new("Rub the butter in.")]),
-                        new StepGroupDraft("Bake", [new("Bake 1 hour.")]),
+                        new StepGroupInput("Crust", [new("Rub the butter in.")]),
+                        new StepGroupInput("Bake", [new("Bake 1 hour.")]),
                     ],
-                    Facts: new RecipeFactsDraft(
-                        new YieldDraft(6, 1, null, null, "servings"),
+                    Facts: new RecipeFactsInput(
+                        new YieldInput(6, 1, null, null, "servings"),
                         15,
                         60,
                         75,

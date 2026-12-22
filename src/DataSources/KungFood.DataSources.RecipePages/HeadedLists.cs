@@ -6,7 +6,7 @@ namespace KungFood.DataSources.RecipePages;
 /// <summary>The lists directly under an element, each headed by the paragraph of only bold text before it, if there is one.</summary>
 internal static class HeadedLists
 {
-    public static IReadOnlyList<PageIngredientGroup> Under(IElement body)
+    public static IReadOnlyList<PageIngredientGroup> ReadGroupsUnder(IElement body)
     {
         var groups = new List<PageIngredientGroup>();
         string? heading = null;
@@ -22,7 +22,7 @@ internal static class HeadedLists
                         [
                             .. child
                                 .Children.Where(item => item.LocalName == "li")
-                                .Select(Line)
+                                .Select(ReadLine)
                                 .Where(line => line.Length > 0),
                         ]
                     )
@@ -40,7 +40,7 @@ internal static class HeadedLists
         && TextCleaner.Clean(paragraph.TextContent)
             == TextCleaner.Clean(paragraph.Children[0].TextContent);
 
-    private static string Line(IElement item)
+    private static string ReadLine(IElement item)
     {
         var text = new StringBuilder();
         var pending = new Stack<INode>([item]);

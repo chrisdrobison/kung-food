@@ -36,7 +36,7 @@ function flush() {
 }
 
 /** Runs the chosen item after Reka has returned focus, two timers later. */
-const afterClose = () => void setTimeout(() => setTimeout(flush, 0), 0)
+const runAfterClose = () => void setTimeout(() => setTimeout(flush, 0), 0)
 onBeforeUnmount(() => clearTimeout(fallback))
 
 const entries = computed<DropdownMenuItem[]>(() => {
@@ -68,7 +68,7 @@ const entries = computed<DropdownMenuItem[]>(() => {
   <UDropdownMenu
     :items="entries"
     :portal="portal ?? true"
-    :content="{ align: 'end', sideOffset: 4, collisionPadding: 8, onCloseAutoFocus: afterClose }"
+    :content="{ align: 'end', sideOffset: 4, collisionPadding: 8, onCloseAutoFocus: runAfterClose }"
     :ui="{
       content: 'min-w-44',
       item: 'min-h-8 pointer-coarse:min-h-11 items-center px-2 text-sm pointer-coarse:text-base',

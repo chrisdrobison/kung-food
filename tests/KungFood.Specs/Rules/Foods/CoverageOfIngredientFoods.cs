@@ -34,7 +34,7 @@ public class CoverageOfIngredientFoods
     [Test]
     public async Task Every_expected_food_is_in_the_catalogue()
     {
-        var catalogue = FoodSeed.Catalogue();
+        var catalogue = FoodSeed.BuildCatalogue();
 
         await Assert
             .That(Rows().Where(r => r.Expected is not null && catalogue.Find(r.Expected) is null))
@@ -44,7 +44,7 @@ public class CoverageOfIngredientFoods
     [Test]
     public async Task At_least_85_percent_of_the_texts_with_a_food_match_it_and_none_matches_a_wrong_food()
     {
-        var catalogue = FoodSeed.Catalogue();
+        var catalogue = FoodSeed.BuildCatalogue();
         var rows = Rows();
         var results = rows.Select(r => (Row: r, Got: catalogue.Match(r.Text)?.Id)).ToList();
         var withFood = results.Where(r => r.Row.Expected is not null).ToList();

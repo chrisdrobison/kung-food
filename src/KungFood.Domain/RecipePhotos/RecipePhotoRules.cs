@@ -26,7 +26,7 @@ public static class RecipePhotoRules
     public static bool IsAcceptedFormat(ImageFormat format) =>
         format is ImageFormat.Jpeg or ImageFormat.Png or ImageFormat.WebP or ImageFormat.Heic;
 
-    public static string ContentTypeOf(ImageFormat format) =>
+    public static string GetContentType(ImageFormat format) =>
         format switch
         {
             ImageFormat.Jpeg => "image/jpeg",
@@ -41,7 +41,7 @@ public static class RecipePhotoRules
     /// picture, then the smallest edge that covers it, made at the picture's own size so nothing is enlarged. A picture larger than
     /// every edge gets them all.
     /// </summary>
-    public static IReadOnlyList<int> EdgesFor(int longest)
+    public static IReadOnlyList<int> ChooseEdges(int longest)
     {
         List<int> chosen = [.. Edges.Where(e => e < longest)];
         if (Edges.Where(e => e >= longest).Select(e => (int?)e).FirstOrDefault() is { } covering)

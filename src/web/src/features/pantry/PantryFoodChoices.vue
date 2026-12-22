@@ -32,10 +32,10 @@ const changing = ref<string | null>(null)
 
 const options = computed(() => props.locations.map((location) => ({ label: location.name, value: location.id })))
 
-const stockedIn = (foodId: string) => props.locations.find((location) => location.stock.some((stock) => stock.foodId === foodId))?.id
+const findStockedLocationId = (foodId: string) => props.locations.find((location) => location.stock.some((stock) => stock.foodId === foodId))?.id
 
-function startingPlace(foodId: string) {
-  const stocked = stockedIn(foodId)
+function getStartingPlace(foodId: string) {
+  const stocked = findStockedLocationId(foodId)
   if (stocked) return stocked
   const chosen = props.locations.find((location) => location.id === props.fallback)
   return (chosen ?? props.locations[0])?.id ?? ''
@@ -43,7 +43,7 @@ function startingPlace(foodId: string) {
 
 function arrange() {
   ticked.value = Object.fromEntries(props.foods.map((food) => [food.id, ticked.value[food.id] ?? true]))
-  where.value = Object.fromEntries(props.foods.map((food) => [food.id, where.value[food.id] ?? startingPlace(food.id)]))
+  where.value = Object.fromEntries(props.foods.map((food) => [food.id, where.value[food.id] ?? getStartingPlace(food.id)]))
 }
 
 function choose(foodId: string, locationId: string) {
@@ -52,7 +52,7 @@ function choose(foodId: string, locationId: string) {
 }
 
 function change(foodId: string, to: KnownFoodDetail) {
-  where.value[to.id] = stockedIn(to.id) ?? where.value[foodId] ?? startingPlace(to.id)
+  where.value[to.id] = findStockedLocationId(to.id) ?? where.value[foodId] ?? getStartingPlace(to.id)
   ticked.value[to.id] = true
   changing.value = null
   emit('change', foodId, to)

@@ -35,7 +35,7 @@ internal static class PdfText
             foreach (var page in document.GetPages())
             {
                 hasLetters |= page.Letters.Count > 0;
-                foreach (var line in Lines(page))
+                foreach (var line in ReadLines(page))
                 {
                     text.Append(PlainText.Clean(line)).Append('\n');
                     if (text.Length > ImportRules.TextMaxLength + 1)
@@ -54,7 +54,7 @@ internal static class PdfText
     }
 
     /// <summary>Joins words sharing a baseline band into lines, left to right, top to bottom.</summary>
-    private static IEnumerable<string> Lines(Page page)
+    private static IEnumerable<string> ReadLines(Page page)
     {
         var lines = new List<(double Y, double Height, List<Word> Words)>();
         foreach (

@@ -34,10 +34,10 @@ public sealed class PublicCookbookLinksController(IMessageBus bus) : ControllerB
     )
     {
         var read = await bus.InvokeAsync<Result<PublicCookbookLink?>>(
-            new GetPublicCookbookLink(HttpContext.Caller(), cookbookId),
+            new GetPublicCookbookLink(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
-        return read.IsSuccess ? Ok(read.Value.ToStatus()) : Refused(read);
+        return read.IsSuccess ? Ok(read.Value.ToStatus()) : ToRefusal(read);
     }
 
     /// <summary>Turns the cookbook's public page on.</summary>
@@ -60,10 +60,10 @@ public sealed class PublicCookbookLinksController(IMessageBus bus) : ControllerB
     )
     {
         var turnedOn = await bus.InvokeAsync<Result<PublicCookbookLink>>(
-            new TurnOnPublicCookbookLink(HttpContext.Caller(), cookbookId),
+            new TurnOnPublicCookbookLink(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
-        return turnedOn.IsSuccess ? Ok(turnedOn.Value.ToStatus()) : Refused(turnedOn);
+        return turnedOn.IsSuccess ? Ok(turnedOn.Value.ToStatus()) : ToRefusal(turnedOn);
     }
 
     /// <summary>Turns the cookbook's public page off.</summary>
@@ -86,18 +86,18 @@ public sealed class PublicCookbookLinksController(IMessageBus bus) : ControllerB
     )
     {
         var turnedOff = await bus.InvokeAsync<Result>(
-            new TurnOffPublicCookbookLink(HttpContext.Caller(), cookbookId),
+            new TurnOffPublicCookbookLink(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
-        return turnedOff.IsSuccess ? NoContent() : Refused(turnedOff);
+        return turnedOff.IsSuccess ? NoContent() : ToRefusal(turnedOff);
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             NoSuchCookbook => StatusCode(
                 Problems.NoSuchCookbook.Status,
-                Problems.NoSuchCookbook.Refusing(
+                Problems.NoSuchCookbook.CreateProblemDetails(
                     "There is no cookbook with that id in this household."
                 )
             ),

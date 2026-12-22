@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bitmapAddress, decodeBlurhash, isBlurhash, placeholderAddress } from './blurhash'
+import { buildBitmapAddress, decodeBlurhash, isBlurhash, buildPlaceholderAddress } from './blurhash'
 
 // Both hashes were made by the C# encoder (pinned in tests/KungFood.Specs/RecipePhotos/PlanningPhotoVariants.cs).
 const red = 'LfTI:j|cfQ|c|csUfQsUfQfQfQfQ'
@@ -38,19 +38,19 @@ describe('the placeholder address', () => {
       const view = new DataView(bytesOf(address).buffer)
       return [view.getInt32(18, true), view.getInt32(22, true)]
     }
-    const wide = placeholderAddress(red, 400, 200)!
+    const wide = buildPlaceholderAddress(red, 400, 200)!
     expect(wide.startsWith('data:image/bmp;base64,')).toBe(true)
     expect(size(wide)).toEqual([32, 16])
-    expect(size(placeholderAddress(red, 200, 400)!)).toEqual([16, 32])
+    expect(size(buildPlaceholderAddress(red, 200, 400)!)).toEqual([16, 32])
   })
 
   it('is null for a missing or damaged hash', () => {
-    expect(placeholderAddress(null, 10, 10)).toBeNull()
-    expect(placeholderAddress('nope', 10, 10)).toBeNull()
+    expect(buildPlaceholderAddress(null, 10, 10)).toBeNull()
+    expect(buildPlaceholderAddress('nope', 10, 10)).toBeNull()
   })
 
   it('writes the rows bottom first with blue first', () => {
-    const bytes = bytesOf(bitmapAddress(new Uint8Array([1, 2, 3, 4, 5, 6]), 1, 2))
+    const bytes = bytesOf(buildBitmapAddress(new Uint8Array([1, 2, 3, 4, 5, 6]), 1, 2))
     expect([...bytes.slice(54, 57)]).toEqual([6, 5, 4])
     expect([...bytes.slice(58, 61)]).toEqual([3, 2, 1])
   })

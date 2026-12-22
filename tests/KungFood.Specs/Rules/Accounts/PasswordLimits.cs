@@ -35,9 +35,9 @@ public class PasswordLimits
     {
         var now = new DateTimeOffset(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
 
-        await Assert.That(PasswordRules.LockedUntil(4, now)).IsNull();
-        await Assert.That(PasswordRules.LockedUntil(5, now)).IsEqualTo(now.AddMinutes(15));
-        await Assert.That(PasswordRules.LockedUntil(6, now)).IsEqualTo(now.AddMinutes(15));
+        await Assert.That(PasswordRules.GetLockoutEnd(4, now)).IsNull();
+        await Assert.That(PasswordRules.GetLockoutEnd(5, now)).IsEqualTo(now.AddMinutes(15));
+        await Assert.That(PasswordRules.GetLockoutEnd(6, now)).IsEqualTo(now.AddMinutes(15));
     }
 
     [Test]

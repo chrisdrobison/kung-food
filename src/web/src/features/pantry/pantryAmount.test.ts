@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amountDraft, amountText, parseAmount, unitChoices } from './pantryAmount'
+import { toAmountDraft, formatAmountText, parseAmount, unitChoices } from './pantryAmount'
 
 const frac = (numerator: number, denominator = 1) => ({ numerator, denominator })
 
@@ -27,33 +27,33 @@ describe('parseAmount', () => {
   })
 })
 
-describe('amountDraft', () => {
+describe('toAmountDraft', () => {
   it('turns a held amount back into editable text and unit', () => {
-    expect(amountDraft({ quantity: frac(3, 2), unit: 'kg' })).toEqual({ text: '3/2', unit: 'kg' })
-    expect(parseAmount(amountDraft({ quantity: frac(3, 2), unit: 'kg' }).text, 'kg')).toEqual({ quantity: frac(3, 2), unit: 'kg' })
+    expect(toAmountDraft({ quantity: frac(3, 2), unit: 'kg' })).toEqual({ text: '3/2', unit: 'kg' })
+    expect(parseAmount(toAmountDraft({ quantity: frac(3, 2), unit: 'kg' }).text, 'kg')).toEqual({ quantity: frac(3, 2), unit: 'kg' })
   })
 
   it('is empty for no amount', () => {
-    expect(amountDraft(null)).toEqual({ text: '', unit: '' })
+    expect(toAmountDraft(null)).toEqual({ text: '', unit: '' })
   })
 })
 
 describe('amountText', () => {
   it('shows a metric amount in its own unit', () => {
-    expect(amountText({ quantity: frac(3, 2), unit: 'kg' })).toBe('1.5 kg')
+    expect(formatAmountText({ quantity: frac(3, 2), unit: 'kg' })).toBe('1.5 kg')
   })
 
   it('shows a count without a unit', () => {
-    expect(amountText({ quantity: frac(3) })).toBe('3')
+    expect(formatAmountText({ quantity: frac(3) })).toBe('3')
   })
 
   it('is empty for no amount', () => {
-    expect(amountText(null)).toBe('')
-    expect(amountText(undefined)).toBe('')
+    expect(formatAmountText(null)).toBe('')
+    expect(formatAmountText(undefined)).toBe('')
   })
 })
 
-describe('unitChoices', () => {
+describe('listUnitChoices', () => {
   it('starts with no unit and has every engine unit once', () => {
     expect(unitChoices[0]).toEqual({ label: 'No unit', value: '' })
     expect(new Set(unitChoices.map((choice) => choice.value)).size).toBe(unitChoices.length)

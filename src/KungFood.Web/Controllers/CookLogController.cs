@@ -36,12 +36,12 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
     )
     {
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<CookLogEntry>>>(
-            new ListCookLog(HttpContext.Caller(), recipeId),
+            new ListCookLog(HttpContext.GetCaller(), recipeId),
             cancellationToken
         );
         return listed.IsSuccess
             ? Ok((IReadOnlyList<CookLogEntryDetail>)[.. listed.Value.Select(e => e.ToDetail())])
-            : Refused(listed);
+            : ToRefusal(listed);
     }
 
     /// <summary>Records that the recipe was cooked.</summary>
@@ -74,7 +74,7 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
     {
         var recorded = await bus.InvokeAsync<Result<CookLogEntry>>(
             new RecordCookLogEntry(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 recipeId,
                 request.ToDraft(),
                 request.ToReference()
@@ -87,7 +87,7 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
                 new { householdId, recipeId },
                 recorded.Value.ToDetail()
             )
-            : Refused(recorded);
+            : ToRefusal(recorded);
     }
 
     /// <summary>Changes a cook log entry.</summary>
@@ -114,10 +114,10 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
     )
     {
         var changed = await bus.InvokeAsync<Result<CookLogEntry>>(
-            new ChangeCookLogEntry(HttpContext.Caller(), recipeId, entryId, request.ToDraft()),
+            new UpdateCookLogEntry(HttpContext.GetCaller(), recipeId, entryId, request.ToDraft()),
             cancellationToken
         );
-        return changed.IsSuccess ? Ok(changed.Value.ToDetail()) : Refused(changed);
+        return changed.IsSuccess ? Ok(changed.Value.ToDetail()) : ToRefusal(changed);
     }
 
     /// <summary>Deletes a cook log entry with its verdicts.</summary>
@@ -141,18 +141,18 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
     )
     {
         var deleted = await bus.InvokeAsync<Result>(
-            new DeleteCookLogEntry(HttpContext.Caller(), recipeId, entryId),
+            new DeleteCookLogEntry(HttpContext.GetCaller(), recipeId, entryId),
             cancellationToken
         );
-        return deleted.IsSuccess ? NoContent() : Refused(deleted);
+        return deleted.IsSuccess ? NoContent() : ToRefusal(deleted);
     }
 
-    private ActionResult Refused(ResultBase result)
+    private ActionResult ToRefusal(ResultBase result)
     {
         switch (result.Errors[0])
         {
             case CookLogDateInvalid refusal:
-                var date = Problems.CookLogDateInvalid.Refusing(
+                var date = Problems.CookLogDateInvalid.CreateProblemDetails(
                     refusal.Problem switch
                     {
                         CookLogDateProblem.Missing => "Say the date it was cooked.",
@@ -171,19 +171,19 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
             case CookLogScaleInvalid refusal:
                 return StatusCode(
                     Problems.CookLogScaleInvalid.Status,
-                    Problems.CookLogScaleInvalid.Refusing(
+                    Problems.CookLogScaleInvalid.CreateProblemDetails(
                         $"The scale must be above 0, with a numerator and a denominator of at most {refusal.Limit}."
                     )
                 );
             case CookLogNoteTooLong refusal:
                 return StatusCode(
                     Problems.CookLogNoteTooLong.Status,
-                    Problems.CookLogNoteTooLong.Refusing(
+                    Problems.CookLogNoteTooLong.CreateProblemDetails(
                         $"A note is at most {refusal.Limit} characters."
                     )
                 );
             case CookLogVerdictInvalid refusal:
-                var verdict = Problems.CookLogVerdictInvalid.Refusing(
+                var verdict = Problems.CookLogVerdictInvalid.CreateProblemDetails(
                     refusal.Problem == CookLogVerdictProblem.UnknownEater
                         ? "A verdict names someone who does not eat in this household."
                         : "An eater can have only one verdict on an entry."
@@ -196,12 +196,12 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
             case NoSuchCookLogEntry:
                 return StatusCode(
                     Problems.NoSuchCookLogEntry.Status,
-                    Problems.NoSuchCookLogEntry.Refusing(
+                    Problems.NoSuchCookLogEntry.CreateProblemDetails(
                         "There is no cook log entry with that id on this recipe."
                     )
                 );
             case WeekInvalid refusal:
-                var week = Problems.WeekInvalid.Refusing(
+                var week = Problems.WeekInvalid.CreateProblemDetails(
                     refusal.Problem == WeekProblem.NotMonday
                         ? "A week is named by its Monday."
                         : "The week is outside the dates kept."
@@ -212,35 +212,35 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
             case NoSuchPlannedMeal:
                 return StatusCode(
                     Problems.NoSuchPlannedMeal.Status,
-                    Problems.NoSuchPlannedMeal.Refusing(
+                    Problems.NoSuchPlannedMeal.CreateProblemDetails(
                         "There is no meal with that id planned in that week of this household."
                     )
                 );
             case PlannedMealNotRecipeMeal:
                 return StatusCode(
                     Problems.PlannedMealNotRecipeMeal.Status,
-                    Problems.PlannedMealNotRecipeMeal.Refusing(
+                    Problems.PlannedMealNotRecipeMeal.CreateProblemDetails(
                         "Eating out and leftovers have no cook to record."
                     )
                 );
-            case PlannedMealOtherRecipe:
+            case PlannedMealRecipeMismatch:
                 return StatusCode(
                     Problems.PlannedMealOtherRecipe.Status,
-                    Problems.PlannedMealOtherRecipe.Refusing(
+                    Problems.PlannedMealOtherRecipe.CreateProblemDetails(
                         "The planned meal is of another recipe than the one being recorded."
                     )
                 );
             case PlannedMealAlreadyRecorded:
                 return StatusCode(
                     Problems.PlannedMealAlreadyRecorded.Status,
-                    Problems.PlannedMealAlreadyRecorded.Refusing(
+                    Problems.PlannedMealAlreadyRecorded.CreateProblemDetails(
                         "The planned meal already has a cook log entry. Delete it first to record another."
                     )
                 );
             case NoSuchRecipe:
                 return StatusCode(
                     Problems.NoSuchRecipe.Status,
-                    Problems.NoSuchRecipe.Refusing(
+                    Problems.NoSuchRecipe.CreateProblemDetails(
                         "There is no recipe with that id in this household."
                     )
                 );

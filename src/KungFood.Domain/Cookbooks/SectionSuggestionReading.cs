@@ -28,7 +28,7 @@ public static class SectionSuggestionReading
         foreach (var section in answer.Sections)
         {
             var name = CookbookRules.CleanName(section.Name);
-            if (CookbookRules.NameProblem(name) is not null)
+            if (CookbookRules.FindNameProblem(name) is not null)
                 continue;
 
             var key = TextKey.BuildTextKey(name);

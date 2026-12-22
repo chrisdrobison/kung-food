@@ -70,7 +70,7 @@ public static partial class RecipeSplitter
                 .Range(heading + 1, next - heading - 1)
                 .Any(i => lines[i].Length > 0);
             var floor = headings.LastOrDefault(h => h < heading, -1);
-            if (hasLines && TitleAbove(lines, heading, floor) is { } title)
+            if (hasLines && FindTitleAbove(lines, heading, floor) is { } title)
                 starts.Add(title);
             else if (starts.Count == 0)
                 return [];
@@ -100,7 +100,11 @@ public static partial class RecipeSplitter
         return found;
     }
 
-    private static (int Line, string Title)? TitleAbove(List<string> lines, int heading, int floor)
+    private static (int Line, string Title)? FindTitleAbove(
+        List<string> lines,
+        int heading,
+        int floor
+    )
     {
         var looked = 0;
         for (var i = heading - 1; i > floor && looked < LinesSearchedForTitle; i--)
@@ -108,20 +112,20 @@ public static partial class RecipeSplitter
             if (lines[i].Length == 0 || PageNumber().IsMatch(lines[i]))
                 continue;
             looked++;
-            if (TitleOf(lines[i]) is { } title)
+            if (ReadTitle(lines[i]) is { } title)
                 return (i, title);
         }
         return null;
     }
 
-    private static string? TitleOf(string line)
+    private static string? ReadTitle(string line)
     {
         if (line.StartsWith('-') || line.StartsWith('*') || line.StartsWith('•'))
             return null;
         if (PastedTextReader.IsHeading(line) || ContentsLeader().IsMatch(line))
             return null;
 
-        var plain = PastedTextReader.PlainOf(line);
+        var plain = PastedTextReader.StripHeadingMarks(line);
         var title = Numbering().Replace(plain, "").Trim();
         if (title.Length is 0 or > TitleMaxLength || !title.Any(char.IsLetter))
             return null;

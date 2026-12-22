@@ -42,7 +42,7 @@ public class ImportsOverTheApi
     {
         const string flatbreads = "Sunday Flatbreads Integration";
         System.Model.Answer(
-            "PageGapsAnswer",
+            "ModelRecipeAnswer",
             flatbreads,
             $$"""{"title":"{{flatbreads}}","ingredients":[{"heading":null,"lines":["– 2 cups plain flour","1 tsp fine salt"]}],"steps":[{"heading":null,"steps":["Mix and knead.","Cook in a hot pan."]}]}"""
         );
@@ -91,7 +91,7 @@ public class ImportsOverTheApi
                     .Model.Requests.Where(r => r.UserText.Contains(flatbreads))
                     .Select(r => r.SchemaName)
             )
-            .IsEquivalentTo(["PageGapsAnswer"]);
+            .IsEquivalentTo(["ModelRecipeAnswer"]);
 
         var body = new
         {
@@ -202,7 +202,7 @@ public class ImportsOverTheApi
     public async Task An_uploaded_photo_is_read_by_the_model_into_a_draft_that_needs_confirming_and_saves_naming_the_model()
     {
         System.Model.Answer(
-            "PageGapsAnswer",
+            "ModelRecipeAnswer",
             "The attached pages are one recipe",
             """{"title":"Photographed Soup","ingredients":[{"heading":null,"lines":["2 cups stock","1 onion, diced"]}],"steps":[{"heading":null,"steps":["Simmer the stock.","Add the onion."]}]}"""
         );

@@ -21,12 +21,12 @@ public static class WeekProposer
         && days.All(d => WeekPlanRules.IsInWeek(monday, d) && d >= today);
 
     /// <summary>The days of the week from <paramref name="today"/> on that hold no meal.</summary>
-    public static IReadOnlyList<DateOnly> EmptyDays(WeekPlan plan, DateOnly today) =>
+    public static IReadOnlyList<DateOnly> FindEmptyDays(WeekPlan plan, DateOnly today) =>
         [
             .. Enumerable
                 .Range(0, 7)
                 .Select(plan.Monday.AddDays)
-                .Where(day => day >= today && WeekPlanRules.CountOn(plan, day) == 0),
+                .Where(day => day >= today && WeekPlanRules.CountMealsOn(plan, day) == 0),
         ];
 
     /// <summary>The first thing wrong with a list of picks to add, or null.</summary>
@@ -86,7 +86,7 @@ public static class WeekProposer
             .ToDictionary(
                 id => id,
                 id =>
-                    MealProfile.Of(
+                    MealProfile.FromLines(
                         facts.FoodsByRecipe.TryGetValue(id, out var lines) ? lines : noLines,
                         facts.Recipes.FirstOrDefault(r => r.Id == id)?.Tags
                     )
@@ -105,7 +105,7 @@ public static class WeekProposer
                     .OrderBy(f => f.Date)
                     .ThenBy(f => f.FoodId, StringComparer.Ordinal),
             ],
-            WeekProposalScoring.UseUpPoints(pantryFirst)
+            WeekProposalScoring.GetUseUpPoints(pantryFirst)
         );
         var foodNames =
             useUp.Foods.Count == 0
@@ -127,16 +127,16 @@ public static class WeekProposer
         )
             if (facts.Recipes.FirstOrDefault(r => r.Id == locked[nights[i].Day]) is { } kept)
                 candidates[i]
-                    .Add(new WeekCandidate(kept, Score(nights[i], kept), ProfileOf(kept.Id)));
+                    .Add(new WeekCandidate(kept, Score(nights[i], kept), GetProfile(kept.Id)));
         foreach (var recipe in open)
         {
-            var profile = ProfileOf(recipe.Id);
+            var profile = GetProfile(recipe.Id);
             if (avoided.Overlaps(profile.Foods))
                 continue;
             var kept = 0;
             foreach (var i in free)
             {
-                var faults = Faults(nights[i], recipe);
+                var faults = FindFaults(nights[i], recipe);
                 if (faults.Count == 0)
                     candidates[i].Add(new WeekCandidate(recipe, Score(nights[i], recipe), profile));
                 if (faults.Any(f => f.Kind is NightFaultKind.Allergy or NightFaultKind.Avoided))
@@ -153,7 +153,7 @@ public static class WeekProposer
                     (n, i) => new SolverNight(n.Day, candidates[i], locked.ContainsKey(n.Day))
                 ),
             ],
-            [.. facts.PlannedThisWeek.Select(p => new PlacedMeal(p.Day, ProfileOf(p.RecipeId)))],
+            [.. facts.PlannedThisWeek.Select(p => new PlacedMeal(p.Day, GetProfile(p.RecipeId)))],
             facts.LeftoversNights,
             preferences,
             useUp
@@ -164,7 +164,7 @@ public static class WeekProposer
             .ToList();
         List<(DateOnly Day, MealProfile Profile)> week =
         [
-            .. facts.PlannedThisWeek.Select(p => (p.Day, ProfileOf(p.RecipeId))),
+            .. facts.PlannedThisWeek.Select(p => (p.Day, GetProfile(p.RecipeId))),
             .. picked,
         ];
         var days = nights
@@ -173,9 +173,12 @@ public static class WeekProposer
                     new ProposedDay(
                         night.Day,
                         solved[i].Pick is { } pick
-                            ? Proposed(night, pick, locked.ContainsKey(night.Day))
+                            ? ToProposedRecipe(night, pick, locked.ContainsKey(night.Day))
                             : null,
-                        [.. solved[i].Alternates.Select(a => Proposed(night, a, false, true))],
+                        [
+                            .. solved[i]
+                                .Alternates.Select(a => ToProposedRecipe(night, a, false, true)),
+                        ],
                         [.. night.Eaters.Select(e => new ProposedEater(e.Id, e.Name))],
                         night.BudgetMinutes,
                         locked.ContainsKey(night.Day),
@@ -190,9 +193,9 @@ public static class WeekProposer
                     )
             )
             .ToList();
-        return new WeekProposal(days, leftOut, [.. preferences.Select(Outcome)]);
+        return new WeekProposal(days, leftOut, [.. preferences.Select(EvaluatePreference)]);
 
-        PreferenceOutcome Outcome(WeekPreference p)
+        PreferenceOutcome EvaluatePreference(WeekPreference p)
         {
             switch (p.Kind)
             {
@@ -215,20 +218,20 @@ public static class WeekProposer
             }
         }
 
-        List<(DateOnly Day, MealProfile Profile)> MealsBefore(DateOnly day, bool alternate) =>
+        List<(DateOnly Day, MealProfile Profile)> ListMealsBefore(DateOnly day, bool alternate) =>
             alternate
                 ? [.. week.Where(m => !(m.Day == day && picked.Contains(m)))]
                 : [.. week.Take(facts.PlannedThisWeek.Count + picked.FindIndex(m => m.Day == day))];
 
         /// <summary>Describes the foods this meal uses in time that no earlier meal does.</summary>
-        string? UsesBy(DateOnly day, MealProfile profile, bool alternate) =>
+        string? DescribeUseUp(DateOnly day, MealProfile profile, bool alternate) =>
             useUp.Foods.Count == 0
                 ? null
-                : WeekProposalReasons.UsesBy([
+                : WeekProposalReasons.DescribeFoodsUsedUp([
                     .. WeekProposalScoring
-                        .UsedUp(
+                        .FindFoodsUsedInTime(
                             [
-                                .. MealsBefore(day, alternate)
+                                .. ListMealsBefore(day, alternate)
                                     .Select(m => new PlacedMeal(m.Day, m.Profile)),
                             ],
                             day,
@@ -239,9 +242,9 @@ public static class WeekProposer
                 ]);
 
         /// <summary>Describes the first preference this meal earned points for.</summary>
-        string? Asked(DateOnly day, MealProfile profile, bool alternate)
+        string? DescribeMetPreference(DateOnly day, MealProfile profile, bool alternate)
         {
-            var before = MealsBefore(day, alternate).Select(m => m.Profile).ToList();
+            var before = ListMealsBefore(day, alternate).Select(m => m.Profile).ToList();
             foreach (var p in preferences)
                 if (
                     p.Kind switch
@@ -254,12 +257,12 @@ public static class WeekProposer
                         _ => false,
                     }
                 )
-                    return WeekProposalReasons.Asked(p);
+                    return WeekProposalReasons.DescribePreference(p);
             return null;
         }
 
         /// <summary>Finds the foods still on hand on a day.</summary>
-        IReadOnlySet<string> OnHandOn(DateOnly day)
+        IReadOnlySet<string> GetOnHandFoods(DateOnly day)
         {
             if (useBy is null)
                 return onHand;
@@ -270,40 +273,40 @@ public static class WeekProposer
             return set;
         }
 
-        PantryFit FitOf(Guid recipeId, DateOnly day)
+        PantryFit AssessPantryFit(Guid recipeId, DateOnly day)
         {
             if (pantryFirst == PantryFirst.Off)
                 return PantryFit.None;
             if (!fits.TryGetValue((recipeId, day), out var fit))
-                fits[(recipeId, day)] = fit = PantryFit.Of(
+                fits[(recipeId, day)] = fit = PantryFit.Assess(
                     facts.FoodsByRecipe.TryGetValue(recipeId, out var lines) ? lines : noLines,
                     facts.UnrecognisedByRecipe?.GetValueOrDefault(recipeId) ?? 0,
-                    OnHandOn(day),
+                    GetOnHandFoods(day),
                     outOfStock
                 );
             return fit;
         }
 
-        MealProfile ProfileOf(Guid recipeId) =>
+        MealProfile GetProfile(Guid recipeId) =>
             profiles.TryGetValue(recipeId, out var profile) ? profile : MealProfile.None;
 
-        IReadOnlyList<NightFault> Faults(ProposalNight night, CandidateRecipe recipe) =>
-            NightRules.Faults(
+        IReadOnlyList<NightFault> FindFaults(ProposalNight night, CandidateRecipe recipe) =>
+            NightRules.FindFaults(
                 night.Eaters,
                 night.BudgetMinutes,
                 facts.FoodsByRecipe.TryGetValue(recipe.Id, out var foods) ? foods : [],
                 recipe.TotalMinutes,
-                NightVerdicts(night, recipe)
+                ListNightVerdicts(night, recipe)
             );
 
-        List<ProposalVerdict> NightVerdicts(ProposalNight night, CandidateRecipe recipe) =>
+        List<ProposalVerdict> ListNightVerdicts(ProposalNight night, CandidateRecipe recipe) =>
             [.. verdicts[recipe.Id].Where(v => night.Eaters.Any(e => e.Id == v.EaterId))];
 
         int Score(ProposalNight night, CandidateRecipe recipe) =>
-            NightVerdicts(night, recipe).Sum(v => WeekProposalScoring.ForVerdict(v.Verdict))
-            + WeekProposalScoring.ForRecency(LastCooked(recipe), night.Day)
-            + WeekProposalScoring.ForUsingFoods(ProfileOf(recipe.Id), preferences)
-            + WeekProposalScoring.ForPantry(pantryFirst, FitOf(recipe.Id, night.Day))
+            ListNightVerdicts(night, recipe).Sum(v => WeekProposalScoring.ScoreVerdict(v.Verdict))
+            + WeekProposalScoring.ScoreRecency(FindLastCooked(recipe), night.Day)
+            + WeekProposalScoring.ScoreAskedFoods(GetProfile(recipe.Id), preferences)
+            + WeekProposalScoring.ScorePantryFit(pantryFirst, AssessPantryFit(recipe.Id, night.Day))
             + (facts.PlannedLastWeek.Contains(recipe.Id) ? WeekProposalScoring.PlannedLastWeek : 0)
             + (
                 night.BudgetMinutes is not null && recipe.TotalMinutes is null
@@ -311,10 +314,10 @@ public static class WeekProposer
                     : 0
             );
 
-        DateOnly? LastCooked(CandidateRecipe recipe) =>
+        DateOnly? FindLastCooked(CandidateRecipe recipe) =>
             facts.LastCooked.TryGetValue(recipe.Id, out var on) ? on : null;
 
-        ProposedRecipe Proposed(
+        ProposedRecipe ToProposedRecipe(
             ProposalNight night,
             SolvedPick pick,
             bool kept,
@@ -328,17 +331,19 @@ public static class WeekProposer
                 kept
                     ? []
                     : WeekProposalReasons.BuildReasons(
-                        NightVerdicts(night, recipe),
-                        LastCooked(recipe),
+                        ListNightVerdicts(night, recipe),
+                        FindLastCooked(recipe),
                         facts.Today,
                         facts.PlannedLastWeek.Contains(recipe.Id),
                         night.BudgetMinutes is not null ? recipe.TotalMinutes : null,
                         pick.Links,
-                        Asked(night.Day, pick.Candidate.Profile, alternate),
+                        DescribeMetPreference(night.Day, pick.Candidate.Profile, alternate),
                         pantryFirst == PantryFirst.Off
                             ? null
-                            : WeekProposalReasons.PantryWords(FitOf(recipe.Id, night.Day)),
-                        UsesBy(night.Day, pick.Candidate.Profile, alternate)
+                            : WeekProposalReasons.DescribePantryFit(
+                                AssessPantryFit(recipe.Id, night.Day)
+                            ),
+                        DescribeUseUp(night.Day, pick.Candidate.Profile, alternate)
                     )
             );
         }

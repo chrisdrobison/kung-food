@@ -14,18 +14,18 @@ import AppSearchField from '@/ui/AppSearchField.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { enable } from '@/features/admin/adminDisableSource'
 import { disableLabel, enableLabel } from '@/features/admin/adminDisableText'
-import { failureOf, useSessionStore } from '@/features/session/useSessionStore'
+import { toFailure, useSessionStore } from '@/features/session/useSessionStore'
 import { loadAdminAccounts } from '@/features/admin/adminAccountsSource'
 import {
-  accountCountText,
-  householdsText,
-  joinedText,
-  lastSignInText,
-  noAccountsMatchText,
-  pageCount,
-  pageInAddress,
-  pageText,
-  signInMethodsText,
+  formatAccountCount,
+  formatHouseholdNames,
+  formatJoinedDate,
+  formatLastSignIn,
+  formatNoAccountsMatch,
+  countPages,
+  parsePageFromAddress,
+  formatPagePosition,
+  formatSignInMethods,
 } from '@/features/admin/adminAccountsText'
 
 const searchPause = 250
@@ -33,10 +33,10 @@ const searchPause = 250
 const route = useRoute()
 const session = useSessionStore()
 const router = useRouter()
-const searchInAddress = () => (typeof route.query.search === 'string' ? route.query.search.trim() : '')
+const readSearchFromAddress = () => (typeof route.query.search === 'string' ? route.query.search.trim() : '')
 
 const draft = ref(typeof route.query.search === 'string' ? route.query.search : '')
-let committed = searchInAddress()
+let committed = readSearchFromAddress()
 let timer: ReturnType<typeof setTimeout> | undefined
 
 function commit() {
@@ -60,7 +60,7 @@ watch(draft, () => {
 watch(
   () => route.query.search,
   () => {
-    const next = searchInAddress()
+    const next = readSearchFromAddress()
     if (next === committed) return
     committed = next
     clearTimeout(timer)
@@ -75,7 +75,7 @@ const failed = ref(false)
 let latest = 0
 
 watch(
-  () => [searchInAddress(), pageInAddress(route.query.page)] as const,
+  () => [readSearchFromAddress(), parsePageFromAddress(route.query.page)] as const,
   async ([search, page]) => {
     const mine = ++latest
     failed.value = false
@@ -118,13 +118,13 @@ async function enableAccount(account: AdminAccountList['accounts'][number]) {
   try {
     await enable(account.id)
   } catch (error) {
-    enableFailure.value = failureOf(error).message
+    enableFailure.value = toFailure(error).message
     return
   }
-  await reload()
+  await reloadAccounts()
 }
 
-const items = (account: AdminAccountList['accounts'][number]) => [
+const buildAccountMenu = (account: AdminAccountList['accounts'][number]) => [
   account.isInstanceAdmin
     ? { label: 'Remove admin', onSelect: () => (changing.value = { mode: 'revoke' as const, id: account.id, email: account.email }) }
     : { label: 'Make admin', onSelect: () => (changing.value = { mode: 'grant' as const, id: account.id, email: account.email }) },
@@ -136,18 +136,18 @@ const items = (account: AdminAccountList['accounts'][number]) => [
   { label: deleteAccountLabel, onSelect: () => (deleting.value = { id: account.id, email: account.email }) },
 ]
 
-async function reload() {
+async function reloadAccounts() {
   try {
-    list.value = await loadAdminAccounts(searchInAddress(), pageInAddress(route.query.page))
+    list.value = await loadAdminAccounts(readSearchFromAddress(), parsePageFromAddress(route.query.page))
   } catch {
     failed.value = true
   }
 }
 
-const pages = computed(() => (list.value ? pageCount(list.value) : 1))
+const pages = computed(() => (list.value ? countPages(list.value) : 1))
 const page = computed(() => Number(list.value?.page ?? 1))
-const shownSearch = computed(() => searchInAddress())
-const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefined, page: to > 1 ? String(to) : undefined } })
+const shownSearch = computed(() => readSearchFromAddress())
+const buildPageLink = (to: number) => ({ query: { search: shownSearch.value || undefined, page: to > 1 ? String(to) : undefined } })
 </script>
 
 <template>
@@ -156,8 +156,8 @@ const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefi
     <AppSearchField v-model="draft" class="mt-3" label="Search by email or name" @clear="clear" @submit="commit" />
     <AppAlert v-if="failed" class="mt-3" tone="caution">Could not load the accounts. Check your connection and reload.</AppAlert>
     <template v-else-if="list">
-      <p v-if="Number(list.total) === 0 && shownSearch" class="mt-3">{{ noAccountsMatchText(shownSearch) }}</p>
-      <p v-else class="mt-3">{{ accountCountText(list.total) }}</p>
+      <p v-if="Number(list.total) === 0 && shownSearch" class="mt-3">{{ formatNoAccountsMatch(shownSearch) }}</p>
+      <p v-else class="mt-3">{{ formatAccountCount(list.total) }}</p>
       <ul class="mt-3 grid gap-3">
         <li v-for="account in list.accounts" :key="account.id" class="rounded-lg border border-line p-4">
           <div class="flex items-start justify-between gap-2">
@@ -166,33 +166,33 @@ const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefi
               <AppChip v-if="account.isInstanceAdmin" label="Admin" />
               <AppChip v-if="account.isDisabled" label="Disabled" tone="caution" />
             </p>
-            <AppMenu :label="`Actions for ${account.email}`" :items="items(account)" />
+            <AppMenu :label="`Actions for ${account.email}`" :items="buildAccountMenu(account)" />
           </div>
           <p class="break-words text-ink-muted">{{ account.email }}</p>
           <dl class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
             <div>
               <dt class="text-sm text-ink-muted">Joined</dt>
-              <dd>{{ joinedText(account.createdAt) }}</dd>
+              <dd>{{ formatJoinedDate(account.createdAt) }}</dd>
             </div>
             <div>
               <dt class="text-sm text-ink-muted">Last sign-in</dt>
-              <dd>{{ lastSignInText(account.lastSignInAt) }}</dd>
+              <dd>{{ formatLastSignIn(account.lastSignInAt) }}</dd>
             </div>
             <div>
               <dt class="text-sm text-ink-muted">Signs in with</dt>
-              <dd>{{ signInMethodsText(account.signInMethods) }}</dd>
+              <dd>{{ formatSignInMethods(account.signInMethods) }}</dd>
             </div>
             <div>
               <dt class="text-sm text-ink-muted">Households</dt>
-              <dd>{{ householdsText(account.households) }}</dd>
+              <dd>{{ formatHouseholdNames(account.households) }}</dd>
             </div>
           </dl>
         </li>
       </ul>
       <nav v-if="pages > 1" aria-label="Pages" class="mt-4 flex flex-wrap items-center gap-3">
-        <AppButton label="Previous" variant="secondary" :disabled="page <= 1" :to="page > 1 ? pageLink(Math.min(page - 1, pages)) : undefined" />
-        <span>{{ pageText(page, pages) }}</span>
-        <AppButton label="Next" variant="secondary" :disabled="page >= pages" :to="page < pages ? pageLink(page + 1) : undefined" />
+        <AppButton label="Previous" variant="secondary" :disabled="page <= 1" :to="page > 1 ? buildPageLink(Math.min(page - 1, pages)) : undefined" />
+        <span>{{ formatPagePosition(page, pages) }}</span>
+        <AppButton label="Next" variant="secondary" :disabled="page >= pages" :to="page < pages ? buildPageLink(page + 1) : undefined" />
       </nav>
     </template>
     <AdminDisableDialog
@@ -200,14 +200,14 @@ const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefi
       v-model:open="disablingOpen"
       :account-id="disabling.id"
       :email="disabling.email"
-      @changed="reload"
+      @changed="reloadAccounts"
     />
     <DeleteAccountDialog
       v-if="deleting"
       v-model:open="deletingOpen"
       :account-id="deleting.id"
       :email="deleting.email"
-      @changed="reload"
+      @changed="reloadAccounts"
     />
     <AdminRoleDialog
       v-if="changing"
@@ -215,7 +215,7 @@ const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefi
       :mode="changing.mode"
       :account-id="changing.id"
       :email="changing.email"
-      @changed="reload"
+      @changed="reloadAccounts"
     />
   </div>
 </template>

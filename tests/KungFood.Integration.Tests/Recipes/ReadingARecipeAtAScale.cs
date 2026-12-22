@@ -11,7 +11,7 @@ public class ReadingARecipeAtAScale
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private IngredientLineDraft Line(
+    private IngredientLineInput Line(
         string text,
         long? amount,
         string? unit,
@@ -19,14 +19,14 @@ public class ReadingARecipeAtAScale
         string? note = null
     ) => new(text, amount, amount is null ? null : 1, unit, food, note);
 
-    private async Task<Recipe> Wrote(Caller who, YieldDraft? yield) =>
+    private async Task<Recipe> Wrote(Caller who, YieldInput? yield) =>
         (
             await App.Send<Result<Recipe>>(
                 new CreateRecipe(
                     who,
                     "Pancakes",
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             "Batter",
                             [
                                 Line("2 cups all-purpose flour", 2, "cup", "all-purpose flour"),
@@ -35,13 +35,13 @@ public class ReadingARecipeAtAScale
                             ]
                         ),
                     ],
-                    [new StepGroupDraft(null, [new StepDraft("Mix.")])],
-                    Facts: new RecipeFactsDraft(yield, Notes: ["Best warm."], Tags: ["breakfast"])
+                    [new StepGroupInput(null, [new StepInput("Mix.")])],
+                    Facts: new RecipeFactsInput(yield, Notes: ["Best warm."], Tags: ["breakfast"])
                 )
             )
         ).Value;
 
-    private async Task<(Caller, Recipe)> StartAsync(YieldDraft? yield = null)
+    private async Task<(Caller, Recipe)> StartAsync(YieldInput? yield = null)
     {
         var sam = await App.NewHouseholdAsync();
         return (sam, await Wrote(sam, yield));
@@ -119,7 +119,7 @@ public class ReadingARecipeAtAScale
     [Test]
     public async Task Servings_scale_by_the_yield_and_the_yield_is_shown_scaled()
     {
-        var (sam, made) = await StartAsync(new YieldDraft(4, 1, null, null, "servings"));
+        var (sam, made) = await StartAsync(new YieldInput(4, 1, null, null, "servings"));
 
         var read = await App.Send<Result<ScaledRecipe>>(
             new GetScaledRecipe(sam, made.Id, Servings: "6")
@@ -134,7 +134,7 @@ public class ReadingARecipeAtAScale
     public async Task Servings_for_a_recipe_with_no_yield_amount_or_with_a_scale_as_well_are_refused()
     {
         var (sam, made) = await StartAsync();
-        var (sam2, withYield) = await StartAsync(new YieldDraft(4, 1, null, null, "servings"));
+        var (sam2, withYield) = await StartAsync(new YieldInput(4, 1, null, null, "servings"));
 
         var noYield = await App.Send<Result<ScaledRecipe>>(
             new GetScaledRecipe(sam, made.Id, Servings: "6")

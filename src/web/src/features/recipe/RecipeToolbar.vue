@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { equals, ratio } from '@/kitchen'
+import { equals, createRational } from '@/kitchen'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
@@ -8,8 +8,8 @@ import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import ScaleFromIngredientDialog from './ScaleFromIngredientDialog.vue'
 import ScaleToPanDialog from './ScaleToPanDialog.vue'
 import ServingsStepper from './ServingsStepper.vue'
-import { amountViews, parseScale, scaleOptions, type UnitView, type WeightUnit } from './recipeView'
-import { factorWords } from './servings'
+import { amountViews, parseScale, scaleOptions, type UnitView, type WeightUnit } from './recipeModel'
+import { formatFactor } from './servings'
 import { useScaling, type Scalable } from './useScaling'
 
 const props = defineProps<Scalable>()
@@ -23,7 +23,7 @@ const root = ref<HTMLElement | null>(null)
 const fromOpen = ref(false)
 const panOpen = ref(false)
 
-const scaled = computed(() => !equals(factor.value, ratio(1n)))
+const scaled = computed(() => !equals(factor.value, createRational(1n)))
 
 const scaleItems = computed<MenuItem[]>(() => {
   const dialogs: MenuItem[] = []
@@ -73,7 +73,7 @@ async function reset() {
       </AppMenu>
     </div>
     <p v-if="scaled" class="mt-1 flex items-center gap-1 text-sm text-ink-muted" data-scale-words>
-      <span><span class="sr-only">Scaled by </span>{{ factorWords(factor) }}</span>
+      <span><span class="sr-only">Scaled by </span>{{ formatFactor(factor) }}</span>
       <span aria-hidden="true">·</span>
       <button type="button" class="kf-hit rounded-sm font-medium text-ink underline" aria-label="Reset the scale" data-scale-reset @click="reset">Reset</button>
     </p>

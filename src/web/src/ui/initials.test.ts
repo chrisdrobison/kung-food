@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { initialsOf } from './initials'
+import { getInitials } from './initials'
 
-describe('initialsOf', () => {
+describe('getInitials', () => {
   it.each([
     ['Casey Cook', 'CC'],
     ['casey cook', 'CC'],
@@ -14,6 +14,6 @@ describe('initialsOf', () => {
     ['   ', ''],
     [undefined, ''],
   ])('%j gives %j', (name, expected) => {
-    expect(initialsOf(name)).toBe(expected)
+    expect(getInitials(name)).toBe(expected)
   })
 })

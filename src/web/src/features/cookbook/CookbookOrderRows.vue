@@ -2,11 +2,11 @@
 import type { RecipeListItem } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { type Delta } from '@/features/recipe/editor/moves'
-import { moveDelta } from '@/features/recipe/editor/useEditorMoves'
+import { getMoveDelta } from '@/features/recipe/editor/useEditorMoves'
 import RecipeThumbnail from '@/features/recipe/photo/RecipeThumbnail.vue'
 import AppDragHandle from '@/ui/AppDragHandle.vue'
 import AppSortable from '@/ui/AppSortable.vue'
-import { type SortMove, sortItem } from '@/ui/sortable'
+import { type SortMove, buildSortAttributes } from '@/ui/sortable'
 
 defineProps<{
   listId: string
@@ -18,8 +18,8 @@ const emit = defineEmits<{ drop: [move: SortMove]; step: [id: string, delta: Del
 
 const household = useHouseholdStore()
 
-function keydown(event: KeyboardEvent, id: string) {
-  const delta = moveDelta(event)
+function onKeydown(event: KeyboardEvent, id: string) {
+  const delta = getMoveDelta(event)
   if (delta === null) return
   event.preventDefault()
   emit('step', id, delta)
@@ -38,14 +38,14 @@ function keydown(event: KeyboardEvent, id: string) {
     <li
       v-for="(recipe, at) in recipes"
       :key="recipe.id"
-      v-bind="sortItem('cookbook-recipe', recipe.id)"
+      v-bind="buildSortAttributes('cookbook-recipe', recipe.id)"
       class="flex items-center gap-2 py-2"
       data-cookbook-recipe
     >
       <AppDragHandle
         kind="cookbook-recipe"
         :aria-label="`Move ${recipe.title}, position ${at + 1} of ${recipes.length}. Press Alt with the up or down arrow to move it.`"
-        @keydown="keydown($event, recipe.id)"
+        @keydown="onKeydown($event, recipe.id)"
       />
       <RecipeThumbnail class="size-10!" :household-id="household.householdId" :recipe-id="recipe.id" :photo="recipe.photo" :cookbook-id="cookbookId" />
       <span class="min-w-0 flex-1 break-words font-semibold" data-recipe-title>{{ recipe.title }}</span>
