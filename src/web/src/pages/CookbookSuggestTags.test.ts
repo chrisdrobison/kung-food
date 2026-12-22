@@ -1,33 +1,31 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ModelUsageDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast, readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, readText } from '@/test/queries'
+import { findDialog, findRequests, readText } from '@/test/queries'
+import { makeCookbookItem } from '@/test/cookbookFakes'
+import { makeUsage } from '@/test/modelUsageFakes'
 
 const bookId = '44444444-0000-4000-8000-000000000001'
 const base = `/api/households/${householdId}`
 const bookPath = `${base}/cookbooks/${bookId}`
 
-const makeItem = (id: string, title: string) => ({ id, title, createdAt: '2026-12-01T10:00:00Z', tags: [] as string[] })
-const lentils = { ...makeItem('55555555-0000-4000-8000-000000000001', 'Lentil soup'), tags: ['Soup'] }
-const stew = makeItem('55555555-0000-4000-8000-000000000002', 'Bean stew')
-const penne = makeItem('55555555-0000-4000-8000-000000000003', 'Penne bake')
-const gnocchi = makeItem('55555555-0000-4000-8000-000000000004', 'Gnocchi')
-const tart = makeItem('55555555-0000-4000-8000-000000000005', 'Apple tart')
-
-const makeUsage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
+const lentils = { ...makeCookbookItem('55555555-0000-4000-8000-000000000001', 'Lentil soup'), tags: ['Soup'] }
+const stew = makeCookbookItem('55555555-0000-4000-8000-000000000002', 'Bean stew')
+const penne = makeCookbookItem('55555555-0000-4000-8000-000000000003', 'Penne bake')
+const gnocchi = makeCookbookItem('55555555-0000-4000-8000-000000000004', 'Gnocchi')
+const tart = makeCookbookItem('55555555-0000-4000-8000-000000000005', 'Apple tart')
 
 interface Book {
   id: string
   name: string
-  recipes: ReturnType<typeof makeItem>[]
+  recipes: ReturnType<typeof makeCookbookItem>[]
   sections: { id: string; name: string; recipeIds: string[] }[]
 }
 let cookbook: Book
@@ -54,7 +52,6 @@ async function open(extra: Answers = {}) {
 }
 
 type App = Awaited<ReturnType<typeof open>>
-const requests = (app: App, method: string, path: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
 const bookMenu = (app: App) => findMenuButton(app.root, 'More for this cookbook')!
 const summary = () => readText(findDialog()!.querySelector('[data-suggest-summary]'))
 const row = (label: string) => findDialog()!.querySelector<HTMLElement>(`[data-suggest-tag][data-tag-label="${label}"]`)!
@@ -106,7 +103,7 @@ describe('Suggest tags in the cookbook menu', () => {
     const app = await open()
     await vi.waitFor(async () => {
       await openMenu(bookMenu(app))
-      expect(readEntryNamed('Suggest tags')).toBeDefined()
+      expect(findEntryNamed('Suggest tags')).toBeDefined()
     })
     const names = [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => readText(e))
     expect(names.indexOf('Suggest tags')).toBe(names.indexOf('Suggest sections') + 1)
@@ -117,24 +114,24 @@ describe('Suggest tags in the cookbook menu', () => {
     ['the budget is spent', () => Response.json(makeUsage({ budgetSpent: true }))],
   ])('is not offered when %s', async (_, model) => {
     const app = await open({ [`GET ${base}/model-usage`]: model })
-    await vi.waitFor(() => expect(requests(app, 'GET', `${base}/model-usage`).length).toBeGreaterThan(0))
+    await vi.waitFor(() => expect(findRequests(app, 'GET', `${base}/model-usage`).length).toBeGreaterThan(0))
     await app.settle()
 
     await openMenu(bookMenu(app))
 
-    expect(readEntryNamed('New section')).toBeDefined()
-    expect(readEntryNamed('Suggest tags')).toBeUndefined()
+    expect(findEntryNamed('New section')).toBeDefined()
+    expect(findEntryNamed('Suggest tags')).toBeUndefined()
   })
 
   it('is not offered when the cookbook has no recipe', async () => {
     cookbook.recipes = []
     const app = await open()
-    await vi.waitFor(() => expect(requests(app, 'GET', `${base}/model-usage`).length).toBeGreaterThan(0))
+    await vi.waitFor(() => expect(findRequests(app, 'GET', `${base}/model-usage`).length).toBeGreaterThan(0))
     await app.settle()
 
     await openMenu(bookMenu(app))
 
-    expect(readEntryNamed('Suggest tags')).toBeUndefined()
+    expect(findEntryNamed('Suggest tags')).toBeUndefined()
   })
 })
 
@@ -149,7 +146,7 @@ describe('the suggested tags sheet', () => {
     expect(findDialog()!.querySelector('[role="status"]')!.textContent).toBe('Finding tags…')
     answer(Response.json({ tags: suggestion }))
     await vi.waitFor(() => expect(findDialog()!.querySelector('[data-suggest-tags]')).not.toBeNull())
-    expect(requests(app, 'POST', `${bookPath}/tag-suggestions`)).toHaveLength(1)
+    expect(findRequests(app, 'POST', `${bookPath}/tag-suggestions`)).toHaveLength(1)
     expect(summary()).toBe('2 tags go on 3 recipes.')
     expect(readText(row('Soup'))).toContain('1 recipe')
     expect(readText(row('Pasta'))).toContain('2 recipes')
@@ -262,19 +259,19 @@ describe('adding the suggested tags', () => {
     app.type(field, 'Noodles')
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await vi.waitFor(() => expect(row('Noodles')).not.toBeNull())
-    const before = requests(app, 'GET', bookPath).length
+    const before = findRequests(app, 'GET', bookPath).length
 
     button('Add tags')!.click()
 
     await vi.waitFor(() => expect(findDialog()).toBeNull())
-    expect(await requests(app, 'POST', `${bookPath}/tags/accepted`)[0]!.json()).toEqual({
+    expect(await findRequests(app, 'POST', `${bookPath}/tags/accepted`)[0]!.json()).toEqual({
       tags: [
         { label: 'Soup', recipeIds: [stew.id] },
         { label: 'Noodles', recipeIds: [penne.id] },
       ],
     })
-    await vi.waitFor(() => expect(requests(app, 'GET', bookPath).length).toBe(before + 1))
-    await vi.waitFor(() => expect(requests(app, 'GET', `${base}/recipes`).length).toBeGreaterThan(0))
+    await vi.waitFor(() => expect(findRequests(app, 'GET', bookPath).length).toBe(before + 1))
+    await vi.waitFor(() => expect(findRequests(app, 'GET', `${base}/recipes`).length).toBeGreaterThan(0))
     await vi.waitFor(() => expect(readToasts()).toEqual(['Tags added.']))
   })
 

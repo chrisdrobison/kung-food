@@ -8,7 +8,7 @@ import { chooseFromMenu, findMenuButton, openMenu, findMenuEntries } from '@/tes
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, readText } from '@/test/queries'
+import { findDialog, findRequests, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const bakeId = '44444444-0000-4000-8000-000000000001'
@@ -65,8 +65,6 @@ async function open(path: string, extra: Answers = {}) {
   apps.push(app)
   return app
 }
-
-const asked = (app: App, method: string, path: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
 
 beforeEach(async () => {
   shared = [{ id: bakeId, name: 'Sunday lunches', recipeCount: 2, householdName: 'The Nguyens' }]
@@ -230,8 +228,8 @@ describe('a shared recipe', () => {
     })
     await new Promise((resolve) => setTimeout(resolve, 1800))
 
-    expect(asked(app, 'GET', recipePath)).toHaveLength(1)
-    expect(asked(app, 'GET', `${base}/recipes/${soupId}`)).toHaveLength(0)
+    expect(findRequests(app, 'GET', recipePath)).toHaveLength(1)
+    expect(findRequests(app, 'GET', `${base}/recipes/${soupId}`)).toHaveLength(0)
     expect(await readOfflineWithPrefix('recipe')).toEqual([])
     expect(Object.keys(localStorage).filter((key) => key.includes(soupId))).toEqual([])
   })

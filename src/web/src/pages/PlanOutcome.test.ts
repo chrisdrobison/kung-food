@@ -5,10 +5,10 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { household, householdId, soupId } from '@/test/recipeFakes'
+import { household, householdId, makeFraction, soupId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { makeFraction, readText } from '@/test/queries'
+import { readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const week = (monday: string) => `${base}/week-plans/${monday}`

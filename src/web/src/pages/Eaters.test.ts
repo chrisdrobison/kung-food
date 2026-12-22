@@ -6,7 +6,7 @@ import { household, householdId } from '@/test/recipeFakes'
 import { chooseFromMenu, findMenuButton, readMenuEntries } from '@/test/menus'
 import { expectToast, readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, readText } from '@/test/queries'
+import { clickElement, findDialog, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const sam = '7d6b0b1e-0000-4000-8000-000000000001'
@@ -72,19 +72,18 @@ const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-eat
 const row = (app: Mounted, id: string) => section(app).querySelector<HTMLElement>(`[data-eater][data-eater-id="${id}"]`)!
 const names = (app: Mounted) => [...section(app).querySelectorAll('[data-eater-name]')].map((n) => n.textContent)
 const input = (app: Mounted, hook: string) => app.root.querySelector<HTMLInputElement>(`input[${hook}]`)!
-const click = (element: Element | null | undefined) => (element as HTMLElement).click()
 const menuOf = (app: Mounted, name: string) => findMenuButton(section(app), `More for ${name}`)!
 const addOpen = (app: Mounted) => section(app).querySelector<HTMLButtonElement>('[data-eater-add-open]')!
 
 async function startAdd(app: Mounted) {
-  click(addOpen(app))
+  clickElement(addOpen(app))
   await vi.waitFor(() => expect(section(app).querySelector('[data-eater-add-name]')).not.toBeNull())
 }
 
 async function addNamed(app: Mounted, name: string) {
   if (!section(app).querySelector('[data-eater-add-name]')) await startAdd(app)
   app.type(input(app, 'data-eater-add-name'), name)
-  click(section(app).querySelector('[data-eater-add]'))
+  clickElement(section(app).querySelector('[data-eater-add]'))
 }
 
 async function startRename(app: Mounted, id: string, name: string) {
@@ -144,7 +143,7 @@ describe('people who eat here, on the account page', () => {
     const app = await open()
 
     await startAdd(app)
-    click(section(app).querySelector('[data-eater-add-cancel]'))
+    clickElement(section(app).querySelector('[data-eater-add-cancel]'))
     await vi.waitFor(() => expect(section(app).querySelector('[data-eater-add-name]')).toBeNull())
 
     await vi.waitFor(() => expect(document.activeElement).toBe(addOpen(app)))
@@ -198,7 +197,7 @@ describe('people who eat here, on the account page', () => {
     await startRename(app, robin, 'Robin')
     expect(document.activeElement).toBe(input(app, 'data-eater-rename-name'))
     app.type(input(app, 'data-eater-rename-name'), 'Rowan')
-    click(row(app, robin).querySelector('[data-eater-rename-save]'))
+    clickElement(row(app, robin).querySelector('[data-eater-rename-save]'))
     await vi.waitFor(() => expect(names(app)).toEqual(['Cook', 'Rowan']))
 
     expect(sent).toEqual([{ method: 'PUT', path: `/eaters/${robin}`, body: { name: 'Rowan', dietaryFlags: [] } }])
@@ -214,7 +213,7 @@ describe('people who eat here, on the account page', () => {
 
     await startRename(app, robin, 'Robin')
     app.type(input(app, 'data-eater-rename-name'), 'Rowan')
-    click(row(app, robin).querySelector('[data-eater-rename-save]'))
+    clickElement(row(app, robin).querySelector('[data-eater-rename-save]'))
     await vi.waitFor(() => expect(sent.length).toBe(1))
 
     expect(sent[0]!.body).toEqual({ name: 'Rowan', dietaryFlags: ['Vegetarian'] })
@@ -226,7 +225,7 @@ describe('people who eat here, on the account page', () => {
 
     await startRename(app, robin, 'Robin')
     app.type(input(app, 'data-eater-rename-name'), 'Rowan')
-    click(row(app, robin).querySelector('[data-eater-rename-cancel]'))
+    clickElement(row(app, robin).querySelector('[data-eater-rename-cancel]'))
     await vi.waitFor(() => expect(row(app, robin).querySelector('[data-eater-rename-name]')).toBeNull())
     expect(names(app)).toEqual(['Cook', 'Robin'])
 
@@ -243,12 +242,12 @@ describe('people who eat here, on the account page', () => {
 
     await startRename(app, robin, 'Robin')
     app.type(input(app, 'data-eater-rename-name'), ' Robin ')
-    click(row(app, robin).querySelector('[data-eater-rename-save]'))
+    clickElement(row(app, robin).querySelector('[data-eater-rename-save]'))
     await vi.waitFor(() => expect(row(app, robin).querySelector('[data-eater-rename-name]')).toBeNull())
 
     await startRename(app, robin, 'Robin')
     app.type(input(app, 'data-eater-rename-name'), '')
-    click(row(app, robin).querySelector('[data-eater-rename-save]'))
+    clickElement(row(app, robin).querySelector('[data-eater-rename-save]'))
     await vi.waitFor(() => expect(readText(row(app, robin))).toContain('An eater needs a name.'))
 
     expect(sent).toEqual([])
@@ -260,7 +259,7 @@ describe('people who eat here, on the account page', () => {
 
     await startRename(app, robin, 'Robin')
     app.type(input(app, 'data-eater-rename-name'), 'Rowan')
-    click(row(app, robin).querySelector('[data-eater-rename-save]'))
+    clickElement(row(app, robin).querySelector('[data-eater-rename-save]'))
     await vi.waitFor(() => expect(readToasts()).toHaveLength(1))
 
     expect(input(app, 'data-eater-rename-name').value).toBe('Rowan')
@@ -298,7 +297,7 @@ describe('people who eat here, on the account page', () => {
 
     await chooseFromMenu(menuOf(app, 'Robin'), 'Remove')
     await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    click(findDialog()!.querySelector('[data-eater-remove-yes]'))
+    clickElement(findDialog()!.querySelector('[data-eater-remove-yes]'))
     await vi.waitFor(() => expect(names(app)).toEqual(['Cook']))
 
     expect(sent).toEqual([{ method: 'DELETE', path: `/eaters/${robin}` }])
@@ -313,7 +312,7 @@ describe('people who eat here, on the account page', () => {
 
     await chooseFromMenu(menuOf(app, 'Robin'), 'Remove')
     await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    click(findDialog()!.querySelector('[data-eater-remove-cancel]'))
+    clickElement(findDialog()!.querySelector('[data-eater-remove-cancel]'))
     await vi.waitFor(() => expect(findDialog()).toBeNull())
 
     expect(sent).toEqual([])
@@ -327,7 +326,7 @@ describe('people who eat here, on the account page', () => {
 
     await chooseFromMenu(menuOf(app, 'Robin'), 'Remove')
     await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    click(findDialog()!.querySelector('[data-eater-remove-yes]'))
+    clickElement(findDialog()!.querySelector('[data-eater-remove-yes]'))
     await expectToast('The eater is a member of the household.')
 
     expect(names(app)).toEqual(['Cook', 'Robin'])

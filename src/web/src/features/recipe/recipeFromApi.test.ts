@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { IngredientLineDetail } from '@/api'
-import { makeFrac, makeLine, linkedSoup, soup } from '@/test/recipeFakes'
-import { makeFixtureRowFor } from '@/test/kitchenFixtures'
+import { makeFraction, makeLine, linkedSoup, soup } from '@/test/recipeFakes'
+import { findFixtureRow } from '@/test/kitchenFixtures'
 import type { UnitSystem } from '@/kitchen'
 import { recipeFromApi } from './recipeFromApi'
 import { type Ingredient, type Step, type UnitView, formatSpokenEstimate, formatFoodNote, formatIngredientAmount, formatIngredientLabel, describeShownIngredient, parseScale, splitStepIntoPieces } from './recipeModel'
@@ -58,36 +58,36 @@ describe('mapping a recipe from the API', () => {
   })
 
   it('shows the original text, with no amount, for a quantity without a food or with a unit we do not know', () => {
-    const noFood = only({ text: '2 cups of something', quantity: makeFrac(2), unit: 'cup' })
+    const noFood = only({ text: '2 cups of something', quantity: makeFraction(2), unit: 'cup' })
     expect([formatAmount(noFood), formatIngredientLabel(noFood)]).toEqual(['', '2 cups of something'])
-    const odd = only({ text: 'a dash', quantity: makeFrac(1), unit: 'dash', food: 'bitters' })
+    const odd = only({ text: 'a dash', quantity: makeFraction(1), unit: 'dash', food: 'bitters' })
     expect(odd.quantity).toBeNull()
   })
 
   it('does not throw on a fraction it cannot read', () => {
-    expect(only({ quantity: makeFrac(1, 0), food: 'x' }).quantity).toBeNull()
-    expect(only({ quantity: makeFrac(2), quantityTo: makeFrac(1), unit: 'g', food: 'x' }).quantity).toBeNull()
+    expect(only({ quantity: makeFraction(1, 0), food: 'x' }).quantity).toBeNull()
+    expect(only({ quantity: makeFraction(2), quantityTo: makeFraction(1), unit: 'g', food: 'x' }).quantity).toBeNull()
   })
 })
 
 describe('the estimated weight of a line', () => {
-  const makeWeight = (grams: Parameters<typeof makeFrac>[0], gramsTo: ReturnType<typeof makeFrac> | null = null) => ({
-    grams: makeFrac(grams),
+  const makeWeight = (grams: Parameters<typeof makeFraction>[0], gramsTo: ReturnType<typeof makeFraction> | null = null) => ({
+    grams: makeFraction(grams),
     gramsTo,
     source: 'usda',
     estimate: true,
-    basis: { measure: 'cup', preparation: null, grams: makeFrac(125) },
+    basis: { measure: 'cup', preparation: null, grams: makeFraction(125) },
   })
-  const flour = { text: '2 cups flour', quantity: makeFrac(2), unit: 'cup', food: 'flour' }
+  const flour = { text: '2 cups flour', quantity: makeFraction(2), unit: 'cup', food: 'flour' }
 
   it('is kept as exact fractions, with the high end of a range', () => {
     const basis = { measure: 'cup', preparation: null, grams: { n: 125n, d: 1n } }
     expect(only({ ...flour, weight: makeWeight(250) }).weight).toEqual({ grams: { n: 250n, d: 1n }, source: 'usda', basis })
-    expect(only({ ...flour, weight: makeWeight(125, makeFrac(375, 2)) }).weight).toEqual({ grams: { n: 125n, d: 1n }, gramsTo: { n: 375n, d: 2n }, source: 'usda', basis })
+    expect(only({ ...flour, weight: makeWeight(125, makeFraction(375, 2)) }).weight).toEqual({ grams: { n: 125n, d: 1n }, gramsTo: { n: 375n, d: 2n }, source: 'usda', basis })
   })
 
   it('says whose weight it is and the portion it came from, for one of the measure', () => {
-    const household = { grams: makeFrac(240), gramsTo: null, source: 'household', estimate: false, basis: { measure: 'cup', preparation: 'sifted', grams: makeFrac(120) } }
+    const household = { grams: makeFraction(240), gramsTo: null, source: 'household', estimate: false, basis: { measure: 'cup', preparation: 'sifted', grams: makeFraction(120) } }
     expect(only({ ...flour, weight: household }).weight).toEqual({
       grams: { n: 240n, d: 1n },
       source: 'household',
@@ -96,7 +96,7 @@ describe('the estimated weight of a line', () => {
   })
 
   it('is USDA\'s, with no basis, for a recipe cached before household weights', () => {
-    const cached = { grams: makeFrac(250), gramsTo: null, source: 'usda', estimate: true }
+    const cached = { grams: makeFraction(250), gramsTo: null, source: 'usda', estimate: true }
     expect(only({ ...flour, weight: cached as never }).weight).toEqual({ grams: { n: 250n, d: 1n }, source: 'usda' })
   })
 
@@ -107,7 +107,7 @@ describe('the estimated weight of a line', () => {
 
   it('is dropped with a quantity that could not be read, and when it cannot be read itself', () => {
     expect(only({ ...flour, unit: 'dash', weight: makeWeight(250) }).weight).toBeUndefined()
-    expect(only({ ...flour, weight: makeWeight(250, makeFrac(1, 0)) }).weight).toBeUndefined()
+    expect(only({ ...flour, weight: makeWeight(250, makeFraction(1, 0)) }).weight).toBeUndefined()
   })
 
   it('makes the weight view show it, scaled exactly', () => {
@@ -151,7 +151,7 @@ describe('the amounts shown', () => {
     let pinned = 0
     for (const ingredient of ingredients) {
       if (!ingredient.quantity) continue
-      const row = makeFixtureRowFor(ingredient.quantity, undefined, parseScale(scale), view)
+      const row = findFixtureRow(ingredient.quantity, undefined, parseScale(scale), view)
       if (!row) continue
       pinned++
       expect(formatAmount(ingredient, scale, view), ingredient.id).toBe(row.expect.text)

@@ -4,7 +4,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog } from '@/test/queries'
+import { findDialog, readDialogText } from '@/test/queries'
 
 type Answer = (request: Request) => Response | Promise<Response>
 type Role = 'Owner' | 'Member'
@@ -46,7 +46,6 @@ const open = async (role: Role = 'Owner', extra: Record<string, Answer> = {}, pr
 type Mounted = Awaited<ReturnType<typeof open>>
 
 const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-delete-household]')
-const dialogText = () => findDialog()?.textContent?.replace(/\s+/g, ' ').trim()
 const press = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!
 const field = () => findDialog()!.querySelector<HTMLInputElement>('input[name="confirm-household-name"]')!
 const typeInto = async (value: string) => {
@@ -57,7 +56,7 @@ const typeInto = async (value: string) => {
 const calls = (app: Mounted, method: string, path: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
 const openPage = async (app: Mounted) => {
   section(app)!.querySelector<HTMLButtonElement>('[data-delete-household-open]')!.click()
-  await vi.waitFor(() => expect(dialogText()).toContain('are deleted for everyone'))
+  await vi.waitFor(() => expect(readDialogText()).toContain('are deleted for everyone'))
 }
 
 beforeEach(() => {
@@ -93,12 +92,12 @@ describe('deleting the household from the account page', () => {
 
     await openPage(app)
 
-    expect(dialogText()).toContain('Delete Rivera Kitchen?')
-    expect(dialogText()).toContain('3 members, 12 recipes, 40 photos and 212 MB of files are deleted for everyone. This cannot be undone.')
-    expect(dialogText()).toContain('Download everything first to keep a copy.')
+    expect(readDialogText()).toContain('Delete Rivera Kitchen?')
+    expect(readDialogText()).toContain('3 members, 12 recipes, 40 photos and 212 MB of files are deleted for everyone. This cannot be undone.')
+    expect(readDialogText()).toContain('Download everything first to keep a copy.')
     const download = [...findDialog()!.querySelectorAll('a')].find((a) => a.textContent?.includes('Download everything'))!
     expect(download.getAttribute('href')).toBe(`${base}/export`)
-    expect(dialogText()).toContain('Type Rivera Kitchen to confirm')
+    expect(readDialogText()).toContain('Type Rivera Kitchen to confirm')
   })
 
   it('uses the singular for one of each and 0 MB for nothing stored', async () => {
@@ -106,7 +105,7 @@ describe('deleting the household from the account page', () => {
 
     await openPage(app)
 
-    expect(dialogText()).toContain('1 member, 1 recipe, 1 photo and 0 MB of files are deleted for everyone.')
+    expect(readDialogText()).toContain('1 member, 1 recipe, 1 photo and 0 MB of files are deleted for everyone.')
   })
 
   it('enables Delete household only for the exact name, then deletes, closes and reads the households again', async () => {
@@ -155,7 +154,7 @@ describe('deleting the household from the account page', () => {
     await typeInto('Rivera Kitchen')
     await vi.waitFor(() => expect(press('Delete household').disabled).toBe(false))
     press('Delete household').click()
-    await vi.waitFor(() => expect(dialogText()).toContain('Sign in again'))
+    await vi.waitFor(() => expect(readDialogText()).toContain('Sign in again'))
     press('Use a passkey').click()
 
     await vi.waitFor(() => expect(asked).toBe(2))

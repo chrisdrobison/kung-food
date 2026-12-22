@@ -5,9 +5,9 @@ import type { RecipeChangeDetail, RecipeVersionSummary } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { makeFrac, household, householdId, makeLine, soup, soupId } from '@/test/recipeFakes'
+import { makeFraction, household, householdId, makeLine, soup, soupId } from '@/test/recipeFakes'
 import { expectToast, readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
@@ -25,7 +25,7 @@ const threeSaves = [
   saveRecipeInEditor(1, 'Cook', '2026-12-01T10:00:00Z'),
 ]
 
-const flour = (quantity: number) => makeLine('flour', { text: 'flour', quantity: makeFrac(quantity), unit: 'cup', food: 'flour' })
+const flour = (quantity: number) => makeLine('flour', { text: 'flour', quantity: makeFraction(quantity), unit: 'cup', food: 'flour' })
 const empty = {
   title: null,
   previousTitle: null,
@@ -43,7 +43,7 @@ const saltAdded: RecipeChangeDetail = {
   ...empty,
   kind: 'IngredientLineAdded',
   groupName: 'For the sauce',
-  line: makeLine('salt', { text: 'salt', quantity: makeFrac(1), unit: 'tsp', food: 'salt' }),
+  line: makeLine('salt', { text: 'salt', quantity: makeFraction(1), unit: 'tsp', food: 'salt' }),
 }
 
 const online = (over: Record<string, () => Response> = {}): Record<string, () => Response> => ({
@@ -120,7 +120,7 @@ describe('the history of a recipe saved three times', () => {
     expect(findEntries(app).map((e) => !!findMenuButton(e, `More for version ${e.querySelector('h2')!.textContent!.match(/\d+/)![0]}`))).toEqual([false, true, true])
     expect(findButtonIn(findEntries(app)[1]!, 'Restore this version')).toBeUndefined()
     await openMenu(findMenuButton(findEntries(app)[1]!, 'More for version 2')!)
-    expect(readEntryNamed('Restore this version')).toBeDefined()
+    expect(findEntryNamed('Restore this version')).toBeDefined()
   })
 
   it('has a link back to the recipe above the title', async () => {

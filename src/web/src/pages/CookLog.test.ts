@@ -5,9 +5,10 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { chooseFromMenu, readEntryNamed, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
+import { readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const logPath = `${base}/recipes/${soupId}/cook-log`
@@ -54,7 +55,6 @@ async function open(extra: Answers = {}) {
 }
 
 const sheet = () => document.body.querySelector<HTMLElement>('[data-cook-log-form]')
-const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim()
 
 beforeEach(async () => {
   entries = [entry]
@@ -77,12 +77,12 @@ describe('the cook log on a recipe', () => {
     const app = await open()
 
     const section = app.root.querySelector('[data-cook-log-summary]')!
-    expect(text(section)).not.toContain('Last cooked')
-    expect(text(app.root.querySelector('[data-recipe-facts]'))).toMatch(/Cooked .+ ago/)
-    expect(text(section.querySelector('[data-cook-count]'))).toBe('Cooked once')
-    expect(text(section.querySelector('[data-latest-verdict]'))).toBe('Robin: Refused')
+    expect(readText(section)).not.toContain('Last cooked')
+    expect(readText(app.root.querySelector('[data-recipe-facts]'))).toMatch(/Cooked .+ ago/)
+    expect(readText(section.querySelector('[data-cook-count]'))).toBe('Cooked once')
+    expect(readText(section.querySelector('[data-latest-verdict]'))).toBe('Robin: Refused')
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
-    expect(text(app.root.querySelector('[data-cook-log-entry]'))).toContain('Doubled for a party')
+    expect(readText(app.root.querySelector('[data-cook-log-entry]'))).toContain('Doubled for a party')
   })
 
   it('shows nothing about cooking in the facts when the recipe was never cooked', async () => {
@@ -93,7 +93,7 @@ describe('the cook log on a recipe', () => {
     expect(app.root.querySelector('[data-cook-log-summary]')).toBeNull()
     expect(app.root.querySelector('[data-cook-log-none]')).toBeNull()
     expect(app.root.textContent).not.toContain('Not cooked yet.')
-    expect(text(app.root.querySelector('main'))).not.toMatch(/Cooked .+ ago/)
+    expect(readText(app.root.querySelector('main'))).not.toMatch(/Cooked .+ ago/)
   })
 
   it('records a cook with a verdict for one eater and shows the new summary', async () => {
@@ -147,7 +147,7 @@ describe('the cook log on a recipe', () => {
     field.dispatchEvent(new Event('input', { bubbles: true }))
     sheet()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
 
-    await vi.waitFor(() => expect(text(sheet())).toContain('whole number or a fraction'))
+    await vi.waitFor(() => expect(readText(sheet())).toContain('whole number or a fraction'))
     expect(app.requests.some((request) => request.method === 'POST')).toBe(false)
   })
 
@@ -159,12 +159,12 @@ describe('the cook log on a recipe', () => {
     field.value = 'lots'
     field.dispatchEvent(new Event('input', { bubbles: true }))
     sheet()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
-    await vi.waitFor(() => expect(text(sheet())).toContain('whole number or a fraction'))
+    await vi.waitFor(() => expect(readText(sheet())).toContain('whole number or a fraction'))
 
     field.value = '2'
     field.dispatchEvent(new Event('input', { bubbles: true }))
 
-    await vi.waitFor(() => expect(text(sheet())).not.toContain('whole number or a fraction'))
+    await vi.waitFor(() => expect(readText(sheet())).not.toContain('whole number or a fraction'))
   })
 
   it('names no planned meal when recorded from the recipe page', async () => {
@@ -195,7 +195,7 @@ describe('the cook log on a recipe', () => {
 
     const marks = app.root.querySelectorAll('[data-recipe-line]')
     expect(marks).toHaveLength(1)
-    expect(text(marks[0]!)).toBe('Cooked on 1 January 2000')
+    expect(readText(marks[0]!)).toBe('Cooked on 1 January 2000')
   })
 
   it('keeps Edit and Delete of an entry in a menu named for its date, Delete last and as a danger', async () => {
@@ -207,7 +207,7 @@ describe('the cook log on a recipe', () => {
     await openMenu(findMenuButton(entryRow, 'More for the cook on 1 December 2026')!)
 
     expect(findMenuEntries().map((item) => item.textContent?.trim())).toEqual(['Edit', 'Delete'])
-    expect(readEntryNamed('Delete')!.className).toContain('text-error')
+    expect(findEntryNamed('Delete')!.className).toContain('text-error')
   })
 
   it('opens the editor from the menu', async () => {
@@ -228,8 +228,8 @@ describe('the cook log on a recipe', () => {
 
     await openMenu(findMenuButton(app.root, 'More for the cook on 1 December 2026')!)
 
-    expect(readEntryNamed('Edit')!.getAttribute('data-disabled')).not.toBeNull()
-    expect(readEntryNamed('Delete')!.getAttribute('data-disabled')).not.toBeNull()
+    expect(findEntryNamed('Edit')!.getAttribute('data-disabled')).not.toBeNull()
+    expect(findEntryNamed('Delete')!.getAttribute('data-disabled')).not.toBeNull()
   })
 
   it('deletes an entry after asking and puts focus on the next entry menu', async () => {
@@ -286,6 +286,6 @@ describe('the cook log on a recipe', () => {
 
     expect(app.root.querySelector('[data-cook-log-section] h2')?.textContent).toBe('Cooked')
     expect(app.root.querySelector('[data-cook-log-summary]')).not.toBeNull()
-    expect(text(app.root.querySelector('[data-cook-log-offline]'))).toBe('The list of cooks and changing it need a connection.')
+    expect(readText(app.root.querySelector('[data-cook-log-offline]'))).toBe('The list of cooks and changing it need a connection.')
   })
 })

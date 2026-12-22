@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RecipeChangeDetail } from '@/api'
-import { makeFrac, makeLine } from '@/test/recipeFakes'
+import { makeFraction, makeLine } from '@/test/recipeFakes'
 import { describeChange, describeChanges } from './changeSentences'
 
 const makeChange = (over: Partial<RecipeChangeDetail> & Pick<RecipeChangeDetail, 'kind'>): RecipeChangeDetail => ({
@@ -17,13 +17,13 @@ const makeChange = (over: Partial<RecipeChangeDetail> & Pick<RecipeChangeDetail,
   ...over,
 })
 
-const flour = (over = {}) => makeLine('flour', { text: '2 cups flour', quantity: makeFrac(2), unit: 'cup', food: 'flour', ...over })
-const salt = makeLine('salt', { text: '1 tsp salt', quantity: makeFrac(1), unit: 'tsp', food: 'salt' })
+const flour = (over = {}) => makeLine('flour', { text: '2 cups flour', quantity: makeFraction(2), unit: 'cup', food: 'flour', ...over })
+const salt = makeLine('salt', { text: '1 tsp salt', quantity: makeFraction(1), unit: 'tsp', food: 'salt' })
 
 describe('describing a change in recipe terms', () => {
   it('says an amount changed with the old and the new amount', () => {
     const sentence = describeChange(
-      makeChange({ kind: 'IngredientAmountChanged', previousLine: flour(), line: flour({ quantity: makeFrac(5, 2) }) }),
+      makeChange({ kind: 'IngredientAmountChanged', previousLine: flour(), line: flour({ quantity: makeFraction(5, 2) }) }),
     )
     expect(sentence).toBe('Flour: 2 cups → 2½ cups')
   })
@@ -33,8 +33,8 @@ describe('describing a change in recipe terms', () => {
       describeChange(
         makeChange({
           kind: 'IngredientAmountChanged',
-          previousLine: flour({ quantity: makeFrac(1, 3) }),
-          line: flour({ quantity: makeFrac(1, 2), quantityTo: makeFrac(2, 3) }),
+          previousLine: flour({ quantity: makeFraction(1, 3) }),
+          line: flour({ quantity: makeFraction(1, 2), quantityTo: makeFraction(2, 3) }),
         }),
       ),
     ).toBe('Flour: ⅓ cup → ½ to ⅔ cup')
@@ -58,14 +58,14 @@ describe('describing a change in recipe terms', () => {
 
   it('shows the exact fractions when the rounded amounts would read the same', () => {
     const sentence = describeChange(
-      makeChange({ kind: 'IngredientAmountChanged', previousLine: flour({ quantity: makeFrac(200) }), line: flour({ quantity: makeFrac(2001, 10) }) }),
+      makeChange({ kind: 'IngredientAmountChanged', previousLine: flour({ quantity: makeFraction(200) }), line: flour({ quantity: makeFraction(2001, 10) }) }),
     )
     expect(sentence).toBe('Flour: 200 cup → 200 1/10 cup')
   })
 
   it('shows metric amounts when the recipe is viewed in metric', () => {
     const sentence = describeChange(
-      makeChange({ kind: 'IngredientAmountChanged', previousLine: flour(), line: flour({ quantity: makeFrac(3) }) }),
+      makeChange({ kind: 'IngredientAmountChanged', previousLine: flour(), line: flour({ quantity: makeFraction(3) }) }),
       'metric',
     )
     expect(sentence).toMatch(/^Flour: \d+ mL → \d+ mL$/)
@@ -189,8 +189,8 @@ describe('describing a change of the recipe a line uses', () => {
 describe('describing a list of changes', () => {
   it('leaves out a text change that goes with a change to the amount of the same line', () => {
     const sentences = describeChanges([
-      makeChange({ kind: 'IngredientAmountChanged', previousLine: flour(), line: flour({ quantity: makeFrac(5, 2), text: '2 1/2 cups flour' }) }),
-      makeChange({ kind: 'IngredientTextChanged', previousLine: flour(), line: flour({ quantity: makeFrac(5, 2), text: '2 1/2 cups flour' }) }),
+      makeChange({ kind: 'IngredientAmountChanged', previousLine: flour(), line: flour({ quantity: makeFraction(5, 2), text: '2 1/2 cups flour' }) }),
+      makeChange({ kind: 'IngredientTextChanged', previousLine: flour(), line: flour({ quantity: makeFraction(5, 2), text: '2 1/2 cups flour' }) }),
     ])
     expect(sentences).toEqual(['Flour: 2 cups → 2½ cups'])
   })
@@ -203,15 +203,15 @@ describe('describing a list of changes', () => {
 
 describe('describing yield, times and notes', () => {
   it('says a yield was added, changed and removed', () => {
-    const six = { amount: makeFrac(6), amountTo: null, unit: 'servings' }
-    const eight = { amount: makeFrac(8), amountTo: null, unit: 'servings' }
+    const six = { amount: makeFraction(6), amountTo: null, unit: 'servings' }
+    const eight = { amount: makeFraction(8), amountTo: null, unit: 'servings' }
     expect(describeChange(makeChange({ kind: 'YieldChanged', yield: six }))).toBe('Yield added: 6 servings')
     expect(describeChange(makeChange({ kind: 'YieldChanged', previousYield: six, yield: eight }))).toBe('Yield changed from 6 servings to 8 servings')
     expect(describeChange(makeChange({ kind: 'YieldChanged', previousYield: six }))).toBe('Yield removed (was 6 servings)')
   })
 
   it('says a range and a yield in words', () => {
-    const range = { amount: makeFrac(4), amountTo: makeFrac(6), unit: 'servings' }
+    const range = { amount: makeFraction(4), amountTo: makeFraction(6), unit: 'servings' }
     const words = { amount: null, amountTo: null, unit: 'one 9-inch pie' }
     expect(describeChange(makeChange({ kind: 'YieldChanged', previousYield: words, yield: range }))).toBe(
       'Yield changed from one 9-inch pie to 4 to 6 servings',

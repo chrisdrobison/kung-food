@@ -35,7 +35,7 @@ public class ChangingAndMovingPlannedMeals
     {
         var source = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
         var outMeal = CreateEatingOutMeal(GetDayOfWeek(2));
-        var leftovers = FindLeftovers(source, GetDayOfWeek(3));
+        var leftovers = CreateLeftoversMeal(source, GetDayOfWeek(3));
         var plan = CreatePlan(source, outMeal, leftovers);
 
         var changed = WeekPlanRules.Change(plan, outMeal.Id, new Rational(4), [], "Date night")!;

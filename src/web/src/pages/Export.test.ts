@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -50,7 +50,7 @@ describe('downloading a recipe', () => {
   it('is an item in the recipe menu that links to the recipe export', async () => {
     const app = await openRecipe()
     await openMenu(moreFor(app))
-    const item = readEntryNamed('Download')!
+    const item = findEntryNamed('Download')!
 
     expect(item.getAttribute('href')).toBe(`/api/households/${householdId}/recipes/${soupId}/export`)
     expect(item.hasAttribute('download')).toBe(true)
@@ -69,7 +69,7 @@ describe('downloading a recipe', () => {
       [recipePath]: throwFetchFailure,
     })
     await openMenu(moreFor(second))
-    const item = readEntryNamed('Download')!
+    const item = findEntryNamed('Download')!
 
     expect(item.hasAttribute('data-disabled')).toBe(true)
     expect(item.getAttribute('href')).toBeNull()
@@ -81,7 +81,7 @@ describe('downloading a recipe', () => {
     setOnLine(false)
     const app = await openRecipe()
     await openMenu(moreFor(app))
-    const item = readEntryNamed('Download')!
+    const item = findEntryNamed('Download')!
 
     expect(item.hasAttribute('data-disabled')).toBe(true)
     expect(item.getAttribute('href')).toBeNull()

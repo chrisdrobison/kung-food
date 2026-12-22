@@ -61,7 +61,7 @@ public class WeekShares
         var plan = CreatePlan(
             bread,
             CreateEatingOutMeal(GetDayOfWeek(2)),
-            FindLeftovers(bread, GetDayOfWeek(3))
+            CreateLeftoversMeal(bread, GetDayOfWeek(3))
         );
 
         var shares = WeekShopping.SumRecipeScales(plan, GetIds(plan));

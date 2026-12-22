@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, readEntryNamed, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -163,14 +163,14 @@ describe('sharing a cookbook', () => {
 
     await openMenu(trigger)
     expect(findMenuEntries().map((e) => readText(e))).toEqual(['Let them comment', 'Let them edit', 'Stop sharing'])
-    readEntryNamed('Let them comment')!.click()
+    findEntryNamed('Let them comment')!.click()
 
     await vi.waitFor(() => expect(sent).toEqual(['PUT share-a Commenter']))
     await vi.waitFor(() => expect(readText(findAllRows()[0])).toContain('Can comment · added 16 December'))
     expect(readText(hook('announcement'))).toBe('The Nguyens can comment now.')
     await openMenu(findMenuButton(findDialog()!, 'More for The Nguyens')!)
     expect(findMenuEntries().map((e) => readText(e))).toEqual(['Only let them read', 'Let them edit', 'Stop sharing'])
-    readEntryNamed('Let them edit')!.click()
+    findEntryNamed('Let them edit')!.click()
     await vi.waitFor(() => expect(readText(hook('announcement'))).toBe('The Nguyens can edit now.'))
     expect(readText(findAllRows()[0])).toContain('Can edit · added 16 December')
     await chooseFromMenu(findMenuButton(findDialog()!, 'More for The Nguyens')!, 'Let them comment')

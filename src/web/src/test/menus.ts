@@ -7,7 +7,7 @@ export const findMenuButton = (root: ParentNode, label: string) => root.querySel
 
 export const findMenuEntries = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"],[role="menuitemcheckbox"]')]
 
-export const readEntryNamed = (name: string) => findMenuEntries().find((entry) => entry.textContent?.trim() === name)
+export const findEntryNamed = (name: string) => findMenuEntries().find((entry) => entry.textContent?.trim() === name)
 
 export async function openMenu(trigger: HTMLElement) {
   trigger.focus()
@@ -18,7 +18,7 @@ export async function openMenu(trigger: HTMLElement) {
 
 export async function chooseFromMenu(trigger: HTMLElement, name: string) {
   await openMenu(trigger)
-  readEntryNamed(name)!.click()
+  findEntryNamed(name)!.click()
   await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
 }
 

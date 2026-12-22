@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -61,7 +61,7 @@ describe('an ingredient line in the editor', () => {
 
     await openMenu(lineMenu(app, 1))
     expect(menuNames()).toEqual(['Hide the parts', 'Link a recipe', 'Remove'])
-    readEntryNamed('Hide the parts')!.click()
+    findEntryNamed('Hide the parts')!.click()
     await vi.waitFor(() => expect(partsOf(app)).toHaveLength(0))
   })
 

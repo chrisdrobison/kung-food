@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ShoppingAmountDetail } from '@/api'
 import { formatAisleTitle, formatShownAmount, listRecipes } from './shoppingAmount'
-import { makeFraction } from '@/test/queries'
+import { makeFraction } from '@/test/recipeFakes'
 
 describe('formatShownAmount', () => {
   it('shows an exact volume in the chosen unit system, unmarked', () => {

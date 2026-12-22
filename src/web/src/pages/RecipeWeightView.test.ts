@@ -8,15 +8,15 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { readMenuEntries } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { chooseFactor, chooseUnits, findUnitsButton } from '@/test/recipeToolbar'
-import { makeFrac, household, householdId, makeLine, soupId } from '@/test/recipeFakes'
+import { makeFraction, household, householdId, makeLine, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 const makeEstimate = (grams: number, gramsTo: number | null = null): IngredientLineDetail['weight'] => ({
-  grams: makeFrac(grams),
-  gramsTo: gramsTo === null ? null : makeFrac(gramsTo),
+  grams: makeFraction(grams),
+  gramsTo: gramsTo === null ? null : makeFraction(gramsTo),
   source: 'usda',
   estimate: true,
-  basis: { measure: 'cup', preparation: null, grams: makeFrac(grams) },
+  basis: { measure: 'cup', preparation: null, grams: makeFraction(grams) },
 })
 
 const bakes: RecipeDetail = {
@@ -25,17 +25,17 @@ const bakes: RecipeDetail = {
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
   version: 1,
-  yield: { amount: makeFrac(4), amountTo: null, unit: 'servings' },
+  yield: { amount: makeFraction(4), amountTo: null, unit: 'servings' },
   ingredientGroups: [
     {
       id: 'g1',
       name: null,
       lines: [
-        makeLine('flour', { text: '2 cups all-purpose flour', quantity: makeFrac(2), unit: 'cup', food: 'all-purpose flour', weight: makeEstimate(250) }),
-        makeLine('butter', { text: '200 g butter', quantity: makeFrac(200), unit: 'g', food: 'butter' }),
-        makeLine('salt', { text: '1/2 tsp salt', quantity: makeFrac(1, 2), unit: 'tsp', food: 'salt', weight: makeEstimate(3) }),
-        makeLine('garlic', { text: '2 to 3 cloves garlic', quantity: makeFrac(2), quantityTo: makeFrac(3), food: 'garlic', weight: makeEstimate(6, 9) }),
-        makeLine('nectar', { text: '1 cup dragon fruit nectar', quantity: makeFrac(1), unit: 'cup', food: 'dragon fruit nectar' }),
+        makeLine('flour', { text: '2 cups all-purpose flour', quantity: makeFraction(2), unit: 'cup', food: 'all-purpose flour', weight: makeEstimate(250) }),
+        makeLine('butter', { text: '200 g butter', quantity: makeFraction(200), unit: 'g', food: 'butter' }),
+        makeLine('salt', { text: '1/2 tsp salt', quantity: makeFraction(1, 2), unit: 'tsp', food: 'salt', weight: makeEstimate(3) }),
+        makeLine('garlic', { text: '2 to 3 cloves garlic', quantity: makeFraction(2), quantityTo: makeFraction(3), food: 'garlic', weight: makeEstimate(6, 9) }),
+        makeLine('nectar', { text: '1 cup dragon fruit nectar', quantity: makeFraction(1), unit: 'cup', food: 'dragon fruit nectar' }),
         makeLine('loose', { text: 'a handful of parsley' }),
       ],
     },

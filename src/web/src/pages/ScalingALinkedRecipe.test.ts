@@ -4,7 +4,7 @@ import type { RecipeDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { doughId, makeFrac, household, householdId, makeLine, pizzaId } from '@/test/recipeFakes'
+import { doughId, makeFraction, household, householdId, makeLine, pizzaId } from '@/test/recipeFakes'
 import { readText } from '@/test/queries'
 
 const recipes = `/api/households/${householdId}/recipes`
@@ -19,7 +19,7 @@ const makePizzaWith = (dough: Parameters<typeof makeLine>[1]): RecipeDetail => (
   stepGroups: [{ id: 'ps1', name: null, steps: [{ id: 'pa', text: 'Bake it.', links: [] }] }],
 })
 
-const twoCups = { text: '2 cups pizza dough', quantity: makeFrac(2), unit: 'cup', food: 'pizza dough' }
+const twoCups = { text: '2 cups pizza dough', quantity: makeFraction(2), unit: 'cup', food: 'pizza dough' }
 
 const dough: RecipeDetail = {
   id: doughId,
@@ -27,7 +27,7 @@ const dough: RecipeDetail = {
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
   version: 1,
-  ingredientGroups: [{ id: 'dg1', name: null, lines: [makeLine('flour', { text: '3 cups flour', quantity: makeFrac(3), unit: 'cup', food: 'flour' })] }],
+  ingredientGroups: [{ id: 'dg1', name: null, lines: [makeLine('flour', { text: '3 cups flour', quantity: makeFraction(3), unit: 'cup', food: 'flour' })] }],
   stepGroups: [{ id: 'ds1', name: null, steps: [{ id: 'da', text: 'Knead.', links: [] }] }],
 }
 
@@ -60,7 +60,7 @@ afterEach(() => {
 
 describe('a linked line on the recipe page', () => {
   it('says how much of the linked recipe the line asks for, and the link opens it at that scale', async () => {
-    const app = await open(`/recipes/${pizzaId}`, makePizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: makeFrac(1, 2) } }))
+    const app = await open(`/recipes/${pizzaId}`, makePizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: makeFraction(1, 2) } }))
 
     expect(linkLine(app)).toBe('Recipe: Pizza dough, at ½×')
     expect(app.root.querySelector('[data-not-scaled]')).toBeNull()
@@ -70,7 +70,7 @@ describe('a linked line on the recipe page', () => {
 
   it('multiplies in the scale the page itself is at', async () => {
     localStorage.setItem(`kf-recipe-view:${pizzaId}`, JSON.stringify({ scale: '2' }))
-    const app = await open(`/recipes/${pizzaId}`, makePizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: makeFrac(1, 2) } }))
+    const app = await open(`/recipes/${pizzaId}`, makePizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: makeFraction(1, 2) } }))
 
     expect(linkLine(app)).toBe('Recipe: Pizza dough, at 1×')
   })
@@ -97,7 +97,7 @@ describe('a linked line on the recipe page', () => {
 
 describe('a recipe opened from a link with a scale', () => {
   it('takes the scale as its own, keeps it and drops it from the address', async () => {
-    const app = await open(`/recipes/${pizzaId}`, makePizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: makeFrac(3, 2) } }))
+    const app = await open(`/recipes/${pizzaId}`, makePizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: makeFraction(3, 2) } }))
 
     app.root.querySelector<HTMLAnchorElement>('[data-sub-recipe] a')!.click()
     await vi.waitFor(() => expect(readText(app.root.querySelector('h1'))).toBe('Pizza dough'))

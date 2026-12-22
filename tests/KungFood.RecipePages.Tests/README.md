@@ -4,7 +4,7 @@ Tests of the recipe page reader on saved pages. No Docker, no network. The pages
 
 ## References
 
-`KungFood.DataSources.RecipePages` only. The reader is built the way the host registers it (`SavedPages`) and used through `IRecipePageReader`; no private code is called.
+`KungFood.DataSources.RecipePages` only. The reader is built the way the host registers it (`RecipePageReading`) and used through `IRecipePageReader`; no private code is called.
 
 ## Rules
 

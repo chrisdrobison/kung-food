@@ -5,7 +5,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household } from '@/test/recipeFakes'
 import { chooseFromMenu, findMenuButton } from '@/test/menus'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, readText } from '@/test/queries'
+import { clickElement, findDialog, readText } from '@/test/queries'
 
 const claude = '7d6b0b1e-0000-4000-8000-0000000000a1'
 const chatgpt = '7d6b0b1e-0000-4000-8000-0000000000a2'
@@ -44,7 +44,6 @@ const hook = (app: Mounted, name: string) => section(app).querySelector<HTMLElem
 const findAllRows = (app: Mounted) => [...section(app).querySelectorAll<HTMLElement>('[data-connection]')]
 const cell = (row: Element, name: string) => readText(row.querySelector(`[data-connection-${name}]`))
 const inDialog = (name: string) => findDialog()!.querySelector<HTMLButtonElement>(`[data-connection-${name}]`)!
-const click = (element: Element | null | undefined) => (element as HTMLElement).click()
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -104,10 +103,10 @@ describe('the Connections section on the account page', () => {
     const app = await open()
 
     expect(readText(hook(app, 'address'))).toBe(`${window.location.origin}/mcp`)
-    click(hook(app, 'copy'))
+    clickElement(hook(app, 'copy'))
     await vi.waitFor(() => expect(copied).toEqual([`${window.location.origin}/mcp`]))
     expect(readText(section(app))).not.toContain('add a custom connector')
-    click(hook(app, 'about'))
+    clickElement(hook(app, 'about'))
     await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
     expect(readText(document.body.querySelector('[data-info-content]'))).toContain('In Claude, add a custom connector with this address, then sign in.')
     expect(readText(document.body.querySelector('[data-info-content]'))).toContain('go by its address')
@@ -128,7 +127,7 @@ describe('the Connections section on the account page', () => {
     await vi.waitFor(() => expect(findDialog()).not.toBeNull())
     expect(readText(findDialog()!.querySelector('[data-connection-end-confirm]'))).toBe('claude.ai stops working at once.')
     expect(sent).toEqual([])
-    click(inDialog('end-yes'))
+    clickElement(inDialog('end-yes'))
 
     await vi.waitFor(() => expect(findAllRows(app).map((r) => cell(r, 'host'))).toEqual(['chatgpt.com']))
     expect(sent).toEqual(['DELETE claude'])
@@ -141,7 +140,7 @@ describe('the Connections section on the account page', () => {
 
     await end(app, 'claude.ai')
     await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    click(inDialog('end-cancel'))
+    clickElement(inDialog('end-cancel'))
 
     await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(sent).toEqual([])

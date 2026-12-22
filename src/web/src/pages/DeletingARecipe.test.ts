@@ -4,7 +4,7 @@ import type { RecipeDetail } from '@/api'
 import { clearOffline, readOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { expectToast, readToasts } from '@/test/toasts'
@@ -180,7 +180,7 @@ describe('deleting a recipe', () => {
     await vi.waitFor(() => expect(app.root.textContent).toContain('Showing the copy saved on this device'))
 
     await openMenu(menuTrigger(app))
-    expect(readEntryNamed('Delete')!.hasAttribute('data-disabled')).toBe(true)
+    expect(findEntryNamed('Delete')!.hasAttribute('data-disabled')).toBe(true)
     expect(app.root.querySelector('[data-offline-needs]')!.textContent).toContain('delete')
   })
 })

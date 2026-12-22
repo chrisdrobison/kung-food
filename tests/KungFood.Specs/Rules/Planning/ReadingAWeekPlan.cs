@@ -100,7 +100,7 @@ public class ReadingAWeekPlan
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
         var rice = CreateRecipeMeal(GetDayOfWeek(1), "Rice");
         var photo = CreatePhoto(dal.RecipeId!.Value);
-        var left = FindLeftovers(dal, GetDayOfWeek(2));
+        var left = CreateLeftoversMeal(dal, GetDayOfWeek(2));
         var view = Read(
             CreatePlan(dal, rice, left, CreateEatingOutMeal(GetDayOfWeek(3))),
             CreateListingsById(
@@ -126,7 +126,7 @@ public class ReadingAWeekPlan
     {
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
 
-        var meal = Read(CreatePlan(dal, FindLeftovers(dal, GetDayOfWeek(2)))).Meals;
+        var meal = Read(CreatePlan(dal, CreateLeftoversMeal(dal, GetDayOfWeek(2)))).Meals;
 
         await Assert.That(meal.All(m => m.Photo is null && m.ShownMinutes is null)).IsTrue();
     }
@@ -197,8 +197,8 @@ public class ReadingAWeekPlan
     public async Task Leftovers_name_the_meal_they_are_of_and_its_day_and_the_source_lists_them_by_day()
     {
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
-        var late = FindLeftovers(dal, GetDayOfWeek(4));
-        var early = FindLeftovers(dal, GetDayOfWeek(2));
+        var late = CreateLeftoversMeal(dal, GetDayOfWeek(4));
+        var early = CreateLeftoversMeal(dal, GetDayOfWeek(2));
         var plan = CreatePlan(dal, late, early);
 
         var view = Read(plan, CreateListingsById(CreateListing(dal, "Dal")));
@@ -222,7 +222,7 @@ public class ReadingAWeekPlan
     public async Task Leftovers_of_a_gone_recipe_say_it_is_gone_under_the_title_of_the_meal()
     {
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
-        var plan = CreatePlan(dal, FindLeftovers(dal, GetDayOfWeek(3)));
+        var plan = CreatePlan(dal, CreateLeftoversMeal(dal, GetDayOfWeek(3)));
 
         var view = Read(plan);
 
@@ -280,7 +280,7 @@ public class ReadingAWeekPlan
         var plan = CreatePlan(
             dal,
             CreateEatingOutMeal(GetDayOfWeek(2)),
-            FindLeftovers(dal, GetDayOfWeek(3))
+            CreateLeftoversMeal(dal, GetDayOfWeek(3))
         );
 
         var view = Read(plan);

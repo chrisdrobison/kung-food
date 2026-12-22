@@ -9,9 +9,9 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 import { readText } from '@/test/queries'
+import { makeUsage } from '@/test/modelUsageFakes'
 
 const base = `/api/households/${householdId}`
-const makeUsage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
 const makeLine = (lineId: string, fit: string, similar: string[] = []) => ({ lineId, fit, substitute: fit === 'Substitute' ? 'Use the same amount of butter.' : null, similar })
 
 let fit: unknown

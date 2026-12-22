@@ -4,7 +4,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { readText } from '@/test/queries'
+import { clickElement, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 
@@ -39,13 +39,12 @@ type Mounted = Awaited<ReturnType<typeof open>>
 
 const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-household]')!
 const input = (app: Mounted) => app.root.querySelector<HTMLInputElement>('input[data-household-name-input]')!
-const click = (element: Element | null | undefined) => (element as HTMLElement).click()
 
 async function rename(app: Mounted, name: string) {
-  click(section(app).querySelector('[data-household-rename]'))
+  clickElement(section(app).querySelector('[data-household-rename]'))
   await vi.waitFor(() => expect(input(app)).not.toBeNull())
   app.type(input(app), name)
-  click(section(app).querySelector('[data-household-save]'))
+  clickElement(section(app).querySelector('[data-household-save]'))
 }
 
 beforeEach(() => {
@@ -79,11 +78,11 @@ describe('the household name, on the account page', () => {
     expect(rename.getAttribute('aria-label')).toBe('Rename the household')
     expect(rename.textContent?.trim()).toBe('')
     expect(section(app).querySelector('[data-household-save]')).toBeNull()
-    click(rename)
+    clickElement(rename)
     await vi.waitFor(() => expect(section(app).querySelector('[data-household-save]')).not.toBeNull())
     expect(section(app).querySelector('[data-household-cancel]')).not.toBeNull()
     expect(readText(section(app))).not.toContain('Up to 100 characters')
-    click(section(app).querySelector('[data-household-cancel]'))
+    clickElement(section(app).querySelector('[data-household-cancel]'))
     await vi.waitFor(() => expect(section(app).querySelector('[data-household-save]')).toBeNull())
     await vi.waitFor(() => expect(document.activeElement).toBe(section(app).querySelector('[data-household-rename]')))
     app.stop()
@@ -104,7 +103,7 @@ describe('the household name, on the account page', () => {
     await rename(app, '   ')
     await vi.waitFor(() => expect(readText(section(app))).toContain('A household needs a name.'))
     app.type(input(app), 'x'.repeat(101))
-    click(section(app).querySelector('[data-household-save]'))
+    clickElement(section(app).querySelector('[data-household-save]'))
     await vi.waitFor(() => expect(readText(section(app))).toContain("A household's name is at most 100 characters."))
 
     expect(sent).toEqual([])

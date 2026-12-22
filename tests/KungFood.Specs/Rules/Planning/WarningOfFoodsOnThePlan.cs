@@ -87,7 +87,7 @@ public class WarningOfFoodsOnThePlan
     public async Task Leftovers_warn_for_their_own_eaters_from_the_recipe_of_the_meal_they_are_of()
     {
         var source = CreateSatayMeal(GetDayOfWeek(1), Sam, Robin);
-        var leftovers = FindLeftovers(source, GetDayOfWeek(3)) with { EaterIds = [Robin.Id] };
+        var leftovers = CreateLeftoversMeal(source, GetDayOfWeek(3)) with { EaterIds = [Robin.Id] };
 
         var view = Read(CreatePlan(source, leftovers));
 
@@ -107,7 +107,7 @@ public class WarningOfFoodsOnThePlan
     public async Task A_meal_whose_recipe_is_gone_never_warns()
     {
         var source = CreateSatayMeal(GetDayOfWeek(1), Sam, Robin);
-        var plan = CreatePlan(source, FindLeftovers(source, GetDayOfWeek(3)));
+        var plan = CreatePlan(source, CreateLeftoversMeal(source, GetDayOfWeek(3)));
 
         var view = WeekPlanRules.BuildView(
             plan,

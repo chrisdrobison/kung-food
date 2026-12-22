@@ -6,17 +6,17 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { makeFrac, household, householdId, makeLine, soupId } from '@/test/recipeFakes'
+import { makeFraction, household, householdId, makeLine, soupId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 type Weight = NonNullable<IngredientLineDetail['weight']>
 const makeUsda = (grams: number, measure: string, basisGrams: number): Weight => ({
-  grams: makeFrac(grams),
+  grams: makeFraction(grams),
   gramsTo: null,
   source: 'usda',
   estimate: true,
-  basis: { measure, preparation: null, grams: makeFrac(basisGrams) },
+  basis: { measure, preparation: null, grams: makeFraction(basisGrams) },
 })
 const openOwnRecipe = (grams: number, measure: string, basisGrams: number): Weight => ({ ...makeUsda(grams, measure, basisGrams), source: 'household', estimate: false })
 const makeFood = (id: string, name: string) => ({ id, name, category: 'BakingStaple', aisle: 'BakingAndSweeteners', scaleMode: 'linear' }) as IngredientLineDetail['knownFood']
@@ -34,9 +34,9 @@ const makeRecipe = (): RecipeDetail => ({
       id: 'g1',
       name: null,
       lines: [
-        makeLine('flour', { text: '2 cups all-purpose flour', quantity: makeFrac(2), unit: 'cup', food: 'all-purpose flour', knownFood: makeFood('flour', 'Flour'), weight: flour }),
-        makeLine('eggs', { text: '3 eggs', quantity: makeFrac(3), food: 'eggs', knownFood: makeFood('egg', 'Egg'), weight: eggs }),
-        makeLine('butter', { text: '200 g butter', quantity: makeFrac(200), unit: 'g', food: 'butter', knownFood: makeFood('butter', 'Butter') }),
+        makeLine('flour', { text: '2 cups all-purpose flour', quantity: makeFraction(2), unit: 'cup', food: 'all-purpose flour', knownFood: makeFood('flour', 'Flour'), weight: flour }),
+        makeLine('eggs', { text: '3 eggs', quantity: makeFraction(3), food: 'eggs', knownFood: makeFood('egg', 'Egg'), weight: eggs }),
+        makeLine('butter', { text: '200 g butter', quantity: makeFraction(200), unit: 'g', food: 'butter', knownFood: makeFood('butter', 'Butter') }),
         makeLine('loose', { text: 'a handful of parsley' }),
       ],
     },

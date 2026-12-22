@@ -3,23 +3,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { expectToast, readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { findDialog } from '@/test/queries'
+import { makeCookbookItem } from '@/test/cookbookFakes'
 
 const bakeId = '44444444-0000-4000-8000-000000000001'
 const base = `/api/households/${householdId}`
 const bookPath = `${base}/cookbooks/${bakeId}`
 
-const makeItem = (id: string, title: string) => ({ id, title, createdAt: '2026-12-01T10:00:00Z', tags: [] as string[] })
-const lentils = makeItem(soupId, 'Lentil soup')
-const bread = makeItem('55555555-0000-4000-8000-000000000001', 'Soda bread')
-const stew = makeItem('55555555-0000-4000-8000-000000000002', 'Bean stew')
+const lentils = makeCookbookItem(soupId, 'Lentil soup')
+const bread = makeCookbookItem('55555555-0000-4000-8000-000000000001', 'Soda bread')
+const stew = makeCookbookItem('55555555-0000-4000-8000-000000000002', 'Bean stew')
 
-let cookbook: { id: string; name: string; description?: string; recipes: ReturnType<typeof makeItem>[]; sections: unknown[] }
+let cookbook: { id: string; name: string; description?: string; recipes: ReturnType<typeof makeCookbookItem>[]; sections: unknown[] }
 let listed: { id: string; name: string; recipeCount: number; description?: string }[]
 let holding: { id: string; name: string }[]
 
@@ -312,7 +312,7 @@ describe('a cookbook page', () => {
 
     await openMenu(bookMenu(app))
 
-    expect(readEntryNamed('Print')).toBeUndefined()
+    expect(findEntryNamed('Print')).toBeUndefined()
   })
 
   it('does not offer Change order for a cookbook with fewer than two recipes', async () => {
@@ -321,7 +321,7 @@ describe('a cookbook page', () => {
 
     await openMenu(bookMenu(app))
 
-    expect(readEntryNamed('Change order')).toBeUndefined()
+    expect(findEntryNamed('Change order')).toBeUndefined()
   })
 
   it('replaces the grid by a list with a handle for each recipe and a Done button, and gives focus back to the menu on Done', async () => {

@@ -7,7 +7,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { readText } from '@/test/queries'
+import { clickElement, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const feedPath = `${base}/calendar-feed`
@@ -73,7 +73,6 @@ const findDialogs = () => [...document.body.querySelectorAll<HTMLElement>('[role
 const dialog = () => findDialogs().at(-1) ?? null
 const inDialog = (hookName: string) => dialog()!.querySelector<HTMLButtonElement>(`[data-calendar-${hookName}]`)!
 const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
-const click = (element: Element | null | undefined) => (element as HTMLElement).click()
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -111,7 +110,7 @@ describe('the calendar feed on the plan page', () => {
   it('closes with Close, and with Escape', async () => {
     await openFeed()
 
-    click(dialog()!.querySelector('[data-calendar-close]'))
+    clickElement(dialog()!.querySelector('[data-calendar-close]'))
     await vi.waitFor(() => expect(dialog()).toBeNull())
 
     await chooseFromMenu(findMenuButton(document.body, 'More for the plan')!, 'Calendar feed')
@@ -123,7 +122,7 @@ describe('the calendar feed on the plan page', () => {
   it('turns on, shows the address once in a read-only field with Copy and a webcal Subscribe link, and says so', async () => {
     await openFeed()
 
-    click(hook('turn-on'))
+    clickElement(hook('turn-on'))
     await vi.waitFor(() => expect(hook('address')).not.toBeNull())
 
     const field = hook('address') as HTMLInputElement
@@ -143,10 +142,10 @@ describe('the calendar feed on the plan page', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { ...navigator, onLine: true, clipboard: { writeText } })
     await openFeed()
-    click(hook('turn-on'))
+    clickElement(hook('turn-on'))
     await vi.waitFor(() => expect(hook('copy')).not.toBeNull())
 
-    click(hook('copy'))
+    clickElement(hook('copy'))
 
     await vi.waitFor(() => expect(readText(hook('announcement'))).toBe('The address was copied.'))
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/api/calendar/${secret}.ics`)
@@ -155,10 +154,10 @@ describe('the calendar feed on the plan page', () => {
   it('says it could not copy when the browser refuses, and leaves the address to copy by hand', async () => {
     vi.stubGlobal('navigator', { ...navigator, onLine: true, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('no')) } })
     await openFeed()
-    click(hook('turn-on'))
+    clickElement(hook('turn-on'))
     await vi.waitFor(() => expect(hook('copy')).not.toBeNull())
 
-    click(hook('copy'))
+    clickElement(hook('copy'))
 
     await vi.waitFor(() => expect(readText(hook('announcement'))).toContain('could not be copied'))
     expect(hook('address')).not.toBeNull()
@@ -180,19 +179,19 @@ describe('the calendar feed on the plan page', () => {
     feed = { on: true, turnedOnAt: '2026-12-11T09:00:00Z' }
     await openFeed()
 
-    click(hook('replace'))
+    clickElement(hook('replace'))
     await vi.waitFor(() => expect(findDialogs()).toHaveLength(2))
     expect(readText(dialog())).toContain('The old address stops working at once')
     expect(sent).toEqual([])
-    click(inDialog('replace-cancel'))
+    clickElement(inDialog('replace-cancel'))
     await vi.waitFor(() => expect(findDialogs()).toHaveLength(1))
     expect(readText(dialog())).toContain('Calendar feed')
     expect(sent).toEqual([])
 
-    click(hook('replace'))
+    clickElement(hook('replace'))
     await vi.waitFor(() => expect(findDialogs()).toHaveLength(2))
     secrets = [newSecret]
-    click(inDialog('replace-yes'))
+    clickElement(inDialog('replace-yes'))
 
     await vi.waitFor(() => expect((hook('address') as HTMLInputElement | null)?.value).toContain(newSecret))
     expect(sent).toEqual(['POST replacement'])
@@ -202,16 +201,16 @@ describe('the calendar feed on the plan page', () => {
     feed = { on: true, turnedOnAt: '2026-12-11T09:00:00Z' }
     await openFeed()
 
-    click(hook('off'))
+    clickElement(hook('off'))
     await vi.waitFor(() => expect(findDialogs()).toHaveLength(2))
     expect(readText(dialog())).toContain('The address stops working')
     expect(sent).toEqual([])
     escape()
     await vi.waitFor(() => expect(findDialogs()).toHaveLength(1))
     expect(sent).toEqual([])
-    click(hook('off'))
+    clickElement(hook('off'))
     await vi.waitFor(() => expect(findDialogs()).toHaveLength(2))
-    click(inDialog('off-yes'))
+    clickElement(inDialog('off-yes'))
 
     await vi.waitFor(() => expect(section().getAttribute('data-state')).toBe('off'))
     expect(sent).toEqual(['DELETE'])
@@ -230,7 +229,7 @@ describe('the calendar feed on the plan page', () => {
       },
     })
 
-    click(hook('turn-on'))
+    clickElement(hook('turn-on'))
 
     await vi.waitFor(() => expect(section().getAttribute('data-state')).toBe('on'))
     await expectToast('already on')
@@ -245,7 +244,7 @@ describe('the calendar feed on the plan page', () => {
     expect(hook('load-failed')).not.toBeNull()
 
     fail = false
-    click(hook('retry'))
+    clickElement(hook('retry'))
 
     await vi.waitFor(() => expect(section().getAttribute('data-state')).toBe('off'))
   })

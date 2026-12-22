@@ -33,7 +33,7 @@ Keeping suggestions (`Features/SuggestingMeals.feature`, third scenario): a memb
 
 People who eat here (`Features/PeopleWhoEatHere.feature`, `Screens/PeopleScreen.cs`): a member adds a child on the account page, sees them under the foods someone does not eat, finds a verdict row for them in the cook form, and removes them after the question. The cook form is closed before the next page is opened.
 
-Control sizes (`Features/ControlSizes.feature`, `Screens/ControlSizesScreen.cs`): with a mouse the recipe list's buttons and search field are 34 px high; in the `@phone` context every button, link and field on the same screen has a tap area of at least 44 by 44 px, measured by where a tap lands at the middle of each edge of that area (a field's label counts as part of it). The same feature checks that a pantry row and a shopping row are at most 40 px high with a mouse and at least 44 px on a phone, and that the shopping list's controls have that tap area.
+Control sizes (`Features/ControlSizes.feature`, `Screens/ControlSizeChecks.cs`): with a mouse the recipe list's buttons and search field are 34 px high; in the `@phone` context every button, link and field on the same screen has a tap area of at least 44 by 44 px, measured by where a tap lands at the middle of each edge of that area (a field's label counts as part of it). The same feature checks that a pantry row and a shopping row are at most 40 px high with a mouse and at least 44 px on a phone, and that the shopping list's controls have that tap area.
 
 Shopping and pantry rows (`Features/ShoppingRowsOnAPhone.feature`, `Features/StockingThePantryByHand.feature`): on a `@phone` a tap on a shopping row's amount, or on the right end of the row, ticks the item and a second tap on the amount unticks it; three pantry locations sit side by side on a wide screen and one under the other on a phone; peas set to Low from their state button and moved to the Fridge from their menu are there as Low after a reload (`Screens/PantryScreen.cs`, `Screens/ShoppingScreen.cs`).
 
@@ -66,7 +66,7 @@ Run it again after a Playwright package bump.
 
 ## Run
 
-Docker must be running; the target installs the web packages. The AppHost starts once per run, and `Support/WarmUp.cs` then opens the sign-in screen once in a browser, because the Vite dev server counts as running before it has served the app; no scenario starts before that visit succeeds.
+Docker must be running; the target installs the web packages. The AppHost starts once per run, and `Support/AppWarmer.cs` then opens the sign-in screen once in a browser, because the Vite dev server counts as running before it has served the app; no scenario starts before that visit succeeds.
 
 ```
 ./build.ps1 Test-Acceptance

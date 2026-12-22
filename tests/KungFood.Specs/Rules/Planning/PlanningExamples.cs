@@ -36,7 +36,7 @@ internal static class PlanningExamples
     public static PlannedMeal CreateEatingOutMeal(DateOnly day) =>
         new(Guid.NewGuid(), day, 0, PlannedMealKind.EatingOut, null, null, Rational.One, [], null);
 
-    public static PlannedMeal FindLeftovers(PlannedMeal source, DateOnly day) =>
+    public static PlannedMeal CreateLeftoversMeal(PlannedMeal source, DateOnly day) =>
         new(
             Guid.NewGuid(),
             day,

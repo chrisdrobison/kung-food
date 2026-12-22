@@ -31,7 +31,7 @@ No project of its own. Specs call its public API directly:
 
 `Recipes/TagKey.cs` is the one rule for "the same tag" (lower case, accents removed), `RecipeTags.cs` the label rules (1 to 40 characters, at most 20, no comma or control character, no repeat by key) and `Suggest`, which turns a page's keywords, categories and cuisines into suggested tags; `TagAdded` and `TagRemoved` are the history's changes ([ADR 0038](../../doc/decisions/0038-recipe-tags.md)).
 
-`Text/TextKey.cs` is the shared "same text" rule (`Clean`, `Of`) that `TagKey` and a cookbook's name key use. `Cookbooks/` holds `Cookbook` (the recipe ids in the cookbook's own order), `CookbookRules` (name 1 to 80, description 500, at most 500 recipes, `IsReorderingOf`), and the read shapes `CookbookListing`, `CookbookContents` and `CookbookRef` ([ADR 0041](../../doc/decisions/0041-cookbooks.md)).
+`Text/TextKey.cs` is the shared "same text" rule (`Clean`, `Of`) that `TagKey` and a cookbook's name key use. `Cookbooks/` holds `Cookbook` (the recipe ids in the cookbook's own order), `CookbookRules` (name 1 to 80, description 500, at most 500 recipes, `IsOrderOf`), and the read shapes `CookbookListing`, `CookbookContents` and `CookbookRef` ([ADR 0041](../../doc/decisions/0041-cookbooks.md)).
 
 `CookLog/` is the cook log ([ADR 0045](../../doc/decisions/0045-cook-log.md)): `CookLogEntry` (the date cooked as a `DateOnly`, the exact `Rational` scale, the verdicts), `EaterVerdict` with the `Verdict` values, `CookLogRules` (note limits, the date rule, the scale rule, `SortNewestFirst` and `Summarise`), `CookLogSummary` with `LatestVerdict`, and `RecipeLastCooked` for the list. `Recipe.CookLog` and `RecipeListing.LastCookedOn` are filled by handlers and are not part of any version.
 

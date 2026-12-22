@@ -4,7 +4,7 @@ The catalogue of known foods and what they weigh. Decisions: [ADR 0044](../../..
 
 ## Rules
 
-1. The catalogue is reference data shared by every household: `src/KungFood.Domain/Data/foods.json`, embedded and read by `FoodSeed` into a `FoodCatalogue`. The port `IFoodCatalogue` takes no household; `PostgresFoodCatalogue` and `KungFood.Testing.InMemoryFoodCatalogue` implement it.
+1. The catalogue is reference data shared by every household: `src/KungFood.Domain/Data/foods.json`, embedded and read by `FoodSeed` into a `FoodCatalogue`. The port `IFoodCatalogue` takes no household; `PostgresFoodCatalogue` implements it.
 2. A match is never stored on a recipe. `FoodCatalogue.Match` is pure; the Recipes handlers (Get, Create, Update, Restore) set `IngredientLine.KnownFood` on each read.
 3. The migrator (`LoadFoodCatalogueAsync`) upserts the seed on every run. When the seed's hash changed it rebuilds the food columns of every search document (`RecipeSearch.FoodLineIds`, `FoodNames`, `FoodVector`, `FoodText`, otherwise written by `KeepSearchableAsync`).
 4. `food-weights.json` is written by `tools/food-weights` from USDA files and the mapping `food-usda.json`. Do not edit it by hand. `Food.Unsized` and `Food.ScaleMode` (optional `scaleMode`, absent is Linear) are curated in `foods.json`.

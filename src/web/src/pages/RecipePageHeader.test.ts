@@ -6,9 +6,9 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { getTodayDate } from '@/features/planning/weekDates'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, readEntryNamed, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { makeFrac, household, householdId, makeLine, soup, soupId } from '@/test/recipeFakes'
+import { makeFraction, household, householdId, makeLine, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 import { readText } from '@/test/queries'
 
@@ -74,9 +74,9 @@ describe('the buttons on a recipe', () => {
     await openMenu(moreForThisRecipe(app))
 
     expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['Edit', 'Cookbooks', 'History', 'Download', 'Delete'])
-    expect(readEntryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
-    expect(readEntryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
-    const download = readEntryNamed('Download')!
+    expect(findEntryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
+    expect(findEntryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
+    const download = findEntryNamed('Download')!
     expect(download.getAttribute('href')).toBe(`${base}/recipes/${soupId}/export`)
     expect(download.hasAttribute('download')).toBe(true)
   })
@@ -145,7 +145,7 @@ describe('the header of a recipe', () => {
       ...soup,
       prepMinutes: 15,
       cookMinutes: 25,
-      yield: { amount: makeFrac(4), amountTo: null, unit: 'servings' },
+      yield: { amount: makeFraction(4), amountTo: null, unit: 'servings' },
       cookLog: { lastCookedOn: cooked, timesCooked: 3, verdicts: [] },
     } as RecipeDetail)
 
@@ -209,10 +209,10 @@ describe('a recipe shown from the copy on the device', () => {
     expect(disabled('Add to shopping')).toBe(true)
     expect(disabled('Cooked this')).toBe(true)
     await openMenu(moreForThisRecipe(offlineApp))
-    expect(readEntryNamed('Delete')!.hasAttribute('data-disabled')).toBe(true)
-    expect(readEntryNamed('Download')!.hasAttribute('data-disabled')).toBe(true)
-    expect(readEntryNamed('Edit')!.hasAttribute('data-disabled')).toBe(false)
-    expect(readEntryNamed('Cookbooks')).toBeUndefined()
+    expect(findEntryNamed('Delete')!.hasAttribute('data-disabled')).toBe(true)
+    expect(findEntryNamed('Download')!.hasAttribute('data-disabled')).toBe(true)
+    expect(findEntryNamed('Edit')!.hasAttribute('data-disabled')).toBe(false)
+    expect(findEntryNamed('Cookbooks')).toBeUndefined()
     expect(offlineApp.root.textContent).not.toContain('Deleting a recipe needs a connection')
     expect(offlineApp.root.textContent).not.toContain('Downloading needs a connection')
   })
@@ -260,7 +260,7 @@ describe('what the mark on an estimated weight means', () => {
       {
         id: 'g1',
         name: null,
-        lines: [makeLine('flour', { text: '2 cups flour', quantity: makeFrac(2), unit: 'cup', food: 'flour', weight: { grams: makeFrac(250), gramsTo: null, source: 'usda', estimate: true, basis: { measure: 'cup', preparation: null, grams: makeFrac(125) } } })],
+        lines: [makeLine('flour', { text: '2 cups flour', quantity: makeFraction(2), unit: 'cup', food: 'flour', weight: { grams: makeFraction(250), gramsTo: null, source: 'usda', estimate: true, basis: { measure: 'cup', preparation: null, grams: makeFraction(125) } } })],
       },
     ],
   } as RecipeDetail

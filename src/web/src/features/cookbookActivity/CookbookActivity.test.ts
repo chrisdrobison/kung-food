@@ -8,6 +8,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 import { findDialog, readText } from '@/test/queries'
+import { makeCookbookItem } from '@/test/cookbookFakes'
 
 const base = `/api/households/${householdId}`
 const ownId = '44444444-0000-4000-8000-000000000001'
@@ -19,7 +20,6 @@ const breadId = '55555555-0000-4000-8000-000000000002'
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 type App = Awaited<ReturnType<typeof mountRoutedApp>>
 
-const makeItem = (id: string, title: string) => ({ id, title, createdAt: '2026-12-01T10:00:00Z', tags: [] as string[] })
 const makeEntry = (kind: string, at: string, extra: object = {}) => ({
   kind,
   recipeId: pieId,
@@ -40,18 +40,18 @@ let apps: App[]
 const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
-  [`GET ${base}/recipes`]: () => Response.json([makeItem(pieId, 'Leek pie')]),
+  [`GET ${base}/recipes`]: () => Response.json([makeCookbookItem(pieId, 'Leek pie')]),
   [`GET ${base}/recipes/tags`]: () => Response.json([]),
   [`GET ${base}/cookbooks`]: () =>
     Response.json([
       { id: ownId, name: 'Weeknights', description: null, recipeCount: 1 },
       { id: aloneId, name: 'Just ours', description: null, recipeCount: 1 },
     ]),
-  [`GET ${base}/cookbooks/${ownId}`]: () => Response.json({ id: ownId, name: 'Weeknights', description: null, recipes: [makeItem(pieId, 'Leek pie'), makeItem(breadId, 'Soda bread')], sections: [] }),
-  [`GET ${base}/cookbooks/${aloneId}`]: () => Response.json({ id: aloneId, name: 'Just ours', description: null, recipes: [makeItem(pieId, 'Leek pie')], sections: [] }),
+  [`GET ${base}/cookbooks/${ownId}`]: () => Response.json({ id: ownId, name: 'Weeknights', description: null, recipes: [makeCookbookItem(pieId, 'Leek pie'), makeCookbookItem(breadId, 'Soda bread')], sections: [] }),
+  [`GET ${base}/cookbooks/${aloneId}`]: () => Response.json({ id: aloneId, name: 'Just ours', description: null, recipes: [makeCookbookItem(pieId, 'Leek pie')], sections: [] }),
   [`GET ${base}/shared-cookbooks`]: () => Response.json([{ id: sharedId, name: 'Sunday lunches', recipeCount: 1, householdName: 'The Nguyens' }]),
   [`GET ${base}/shared-cookbooks/${sharedId}`]: () =>
-    Response.json({ id: sharedId, name: 'Sunday lunches', description: null, householdName: 'The Nguyens', role: 'Viewer', recipes: [makeItem(pieId, 'Leek pie')], sections: [] }),
+    Response.json({ id: sharedId, name: 'Sunday lunches', description: null, householdName: 'The Nguyens', role: 'Viewer', recipes: [makeCookbookItem(pieId, 'Leek pie')], sections: [] }),
   [`GET ${base}/cookbook-activity`]: () => (failReads ? Response.json({ title: 'Down', status: 500 }, { status: 500 }) : Response.json(counts)),
   [`GET ${base}/cookbook-activity/${sharedId}`]: () => Response.json({ entries }),
   [`GET ${base}/cookbook-activity/${ownId}`]: () => Response.json({ entries }),

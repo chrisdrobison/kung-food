@@ -625,26 +625,26 @@ describe('an import that failed', () => {
 })
 
 describe('an import of a web address that failed where the bookmark helps', () => {
-  const makeFailedWith = (code: ImportFailureCode, over: Partial<ImportDetail> = {}) =>
+  const makeFailedImport = (code: ImportFailureCode, over: Partial<ImportDetail> = {}) =>
     makeDetail({ state: 'Failed', draft: null, failure: { code, message: 'It failed.' }, ...over })
   const hint = (app: App) => app.root.querySelector('[data-import-bookmark-hint]')
 
   it.each(['BadStatus', 'Unreachable', 'TimedOut'] as const)('points to the bookmark after %s', async (code) => {
-    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeFailedWith(code)) })
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeFailedImport(code)) })
 
     expect(hint(app)!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Open the page yourself and use the bookmark.')
     expect(hint(app)!.querySelector('a')!.getAttribute('href')).toBe('/recipes/import#bookmark')
   })
 
   it.each(['NothingReadable', 'BlockedAddress', 'TooLarge', 'NotAWebPage'] as const)('does not after %s', async (code) => {
-    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeFailedWith(code)) })
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeFailedImport(code)) })
 
     expect(hint(app)).toBeNull()
   })
 
   it('does not for a file or pasted text that failed', async () => {
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(makeFailedWith('Unreachable', { kind: 'Text', url: null })),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeFailedImport('Unreachable', { kind: 'Text', url: null })),
     })
 
     expect(hint(app)).toBeNull()

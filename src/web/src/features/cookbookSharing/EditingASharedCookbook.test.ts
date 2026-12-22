@@ -10,7 +10,8 @@ import { pressAndWait } from '@/test/pressAndWait'
 import { household, householdId, pizzaWithDough, soup, soupId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, readText } from '@/test/queries'
+import { findDialog, findRequests, readText } from '@/test/queries'
+import { makeCookbookItem } from '@/test/cookbookFakes'
 
 const base = `/api/households/${householdId}`
 const bakeId = '44444444-0000-4000-8000-000000000001'
@@ -22,7 +23,6 @@ const readOnly = 'Your household can read this cookbook, not change it.'
 type App = Awaited<ReturnType<typeof mountRoutedApp>>
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 
-const makeItem = (id: string, title: string) => ({ id, title, createdAt: '2026-12-01T10:00:00Z', tags: [] as string[] })
 const makeRefusalResponse = (status: number, slug: string, detail: string, extra: object = {}) =>
   Response.json({ type: `urn:kungfood:problem:${slug}`, title: slug, status, detail, ...extra }, { status, headers: { 'Content-Type': 'application/problem+json' } })
 
@@ -37,7 +37,7 @@ const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   [`GET ${base}/cookbooks`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks`]: () => Response.json([]),
   [`GET ${bookPath}`]: () =>
-    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [makeItem(soupId, 'Lentil soup'), makeItem(breadId, 'Soda bread')], sections: [] }),
+    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [makeCookbookItem(soupId, 'Lentil soup'), makeCookbookItem(breadId, 'Soda bread')], sections: [] }),
   [`GET ${recipePath}`]: () => Response.json(openSharedRecipe()),
   ...extra,
 })
@@ -50,7 +50,6 @@ async function open(path: string, extra: Answers = {}) {
   return app
 }
 
-const asked = (app: App, method: string, path: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
 const altDown = (el: HTMLElement) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true }))
 
 beforeEach(async () => {
@@ -82,7 +81,7 @@ describe('a shared cookbook for an editor', () => {
 
   it('does not offer Change order for a cookbook with one recipe', async () => {
     const app = await open(`/cookbooks/shared/${bakeId}`, {
-      [`GET ${bookPath}`]: () => Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [makeItem(soupId, 'Lentil soup')], sections: [] }),
+      [`GET ${bookPath}`]: () => Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [makeCookbookItem(soupId, 'Lentil soup')], sections: [] }),
     })
     await vi.waitFor(() => expect(app.root.querySelector('[data-shared-recipe]')).not.toBeNull())
 
@@ -102,7 +101,7 @@ describe('a shared cookbook for an editor', () => {
     expect(readText(findDialog()!.querySelector('[data-take-out-warning]'))).toBe("You cannot add it back. Casey Cook's household keeps the recipe.")
     ;[...findDialog()!.querySelectorAll('button')].find((b) => readText(b) === 'Cancel')!.click()
     await vi.waitFor(() => expect(findDialog()).toBeNull())
-    expect(asked(app, 'DELETE', `${recipePath}`)).toHaveLength(0)
+    expect(findRequests(app, 'DELETE', `${recipePath}`)).toHaveLength(0)
     expect(app.root.querySelectorAll('[data-shared-recipe]')).toHaveLength(2)
   })
 
@@ -115,7 +114,7 @@ describe('a shared cookbook for an editor', () => {
     findDialog()!.querySelector<HTMLButtonElement>('[data-take-out-confirm]')!.click()
 
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shared-recipe]')).toHaveLength(1))
-    expect(asked(app, 'DELETE', recipePath)).toHaveLength(1)
+    expect(findRequests(app, 'DELETE', recipePath)).toHaveLength(1)
     expect(readText(app.root.querySelector('h1'))).toBe('Sunday lunches 1')
     await vi.waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('More for Soda bread'))
   })
@@ -140,8 +139,8 @@ describe('a shared cookbook for an editor', () => {
 
     altDown(app.root.querySelectorAll<HTMLElement>('[data-cookbook-recipe] [data-sort-handle]')[0]!)
 
-    await vi.waitFor(() => expect(asked(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
-    expect(await asked(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({ recipeIds: [breadId, soupId], sections: [] })
+    await vi.waitFor(() => expect(findRequests(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
+    expect(await findRequests(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({ recipeIds: [breadId, soupId], sections: [] })
     expect(readText(app.root.querySelector('[data-cookbook-announcement]'))).toBe('Lentil soup moved to position 2 of 2.')
   })
 
@@ -215,10 +214,10 @@ describe('the shared recipe editor', () => {
 
     await save(app)
 
-    const sent = (await asked(app, 'PUT', recipePath)[0]!.json()) as RecipeUpdate
+    const sent = (await findRequests(app, 'PUT', recipePath)[0]!.json()) as RecipeUpdate
     expect(sent.title).toBe('Red lentil soup')
     expect(sent.version).toBe(1)
-    expect(asked(app, 'PUT', `${base}/recipes/${soupId}`)).toHaveLength(0)
+    expect(findRequests(app, 'PUT', `${base}/recipes/${soupId}`)).toHaveLength(0)
     await vi.waitFor(() => expect(app.where().fullPath).toBe(`/cookbooks/shared/${bakeId}/recipes/${soupId}`))
   })
 
@@ -244,7 +243,7 @@ describe('the shared recipe editor', () => {
     app.button('Load the latest version').click()
 
     await vi.waitFor(() => expect(app.input('Title').value).toBe('Lentil soup, by Casey'))
-    expect(asked(app, 'GET', `${base}/recipes/${soupId}`)).toHaveLength(0)
+    expect(findRequests(app, 'GET', `${base}/recipes/${soupId}`)).toHaveLength(0)
   })
 
   it('keeps what was typed and shows the server\'s sentence on a refusal', async () => {

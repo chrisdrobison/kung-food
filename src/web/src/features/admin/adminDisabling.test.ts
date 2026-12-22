@@ -6,7 +6,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { describeAction } from './adminActivityText'
-import { findDialog } from '@/test/queries'
+import { findDialog, readDialogText } from '@/test/queries'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 const apps: { unmount(): void }[] = []
@@ -46,7 +46,6 @@ const open = async (extra: Extra = {}, accounts: () => AdminAccount[] = () => [a
   return app
 }
 
-const dialogText = () => findDialog()?.textContent?.replace(/\s+/g, ' ').trim()
 const press = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label))!.click()
 const menuFor = (app: Awaited<ReturnType<typeof open>>, email: string) => findMenuButton(app.root, `Actions for ${email}`)!
 const findRowOf = (app: Awaited<ReturnType<typeof open>>, email: string) =>
@@ -89,8 +88,8 @@ describe('disabling and enabling an account', () => {
 
     await chooseFromMenu(menuFor(app, ben.email), 'Disable account')
 
-    expect(dialogText()).toContain('Disable ben@example.test?')
-    expect(dialogText()).toContain(
+    expect(readDialogText()).toContain('Disable ben@example.test?')
+    expect(readDialogText()).toContain(
       "They're signed out at once and can't sign in. Their access tokens stop working until you enable the account.",
     )
     press('Disable account')

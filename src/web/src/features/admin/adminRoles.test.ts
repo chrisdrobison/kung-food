@@ -5,7 +5,7 @@ import { chooseFromMenu, findMenuButton } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog } from '@/test/queries'
+import { findDialog, readDialogText } from '@/test/queries'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 const apps: { unmount(): void }[] = []
@@ -47,7 +47,6 @@ const open = async (extra: Extra = {}, me: () => object = () => ana) => {
   return app
 }
 
-const dialogText = () => findDialog()?.textContent?.replace(/\s+/g, ' ').trim()
 const press = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label))!.click()
 const menuFor = (app: Awaited<ReturnType<typeof open>>, email: string) => findMenuButton(app.root, `Actions for ${email}`)!
 const requestsTo = (app: Awaited<ReturnType<typeof open>>, method: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname.endsWith('/admin') )
@@ -69,8 +68,8 @@ describe('making and removing an admin', () => {
 
     await chooseFromMenu(menuFor(app, ben.email), 'Make admin')
 
-    expect(dialogText()).toContain('Make ben@example.test an admin?')
-    expect(dialogText()).toContain('They can manage every account and household on this server.')
+    expect(readDialogText()).toContain('Make ben@example.test an admin?')
+    expect(readDialogText()).toContain('They can manage every account and household on this server.')
     press('Make admin')
     await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(requestsTo(app, 'POST')).toHaveLength(1)
@@ -81,8 +80,8 @@ describe('making and removing an admin', () => {
 
     await chooseFromMenu(menuFor(app, ana.email), 'Remove admin')
 
-    expect(dialogText()).toContain('Remove admin from ana@example.test?')
-    expect(dialogText()).toContain('You will lose access to the admin pages.')
+    expect(readDialogText()).toContain('Remove admin from ana@example.test?')
+    expect(readDialogText()).toContain('You will lose access to the admin pages.')
     press('Cancel')
     await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(requestsTo(app, 'DELETE')).toHaveLength(0)
@@ -121,15 +120,15 @@ describe('making and removing an admin', () => {
 
     await chooseFromMenu(menuFor(app, ben.email), 'Make admin')
     press('Make admin')
-    await vi.waitFor(() => expect(dialogText()).toContain('Sign in again'))
+    await vi.waitFor(() => expect(readDialogText()).toContain('Sign in again'))
 
-    expect(dialogText()).toContain('For your safety, sign in again to continue.')
+    expect(readDialogText()).toContain('For your safety, sign in again to continue.')
     const email = findDialog()!.querySelector<HTMLInputElement>('input[type="email"]')!
     expect(email.value).toBe('ana@example.test')
     expect(email.readOnly).toBe(true)
-    expect(dialogText()).toContain('Use a passkey')
-    expect(dialogText()).toContain('Use your password')
-    expect(dialogText()).toContain('Continue with Google')
+    expect(readDialogText()).toContain('Use a passkey')
+    expect(readDialogText()).toContain('Use your password')
+    expect(readDialogText()).toContain('Continue with Google')
 
     press('Use a passkey')
     await vi.waitFor(() => expect(findDialog()).toBeNull())
@@ -145,7 +144,7 @@ describe('making and removing an admin', () => {
 
     await chooseFromMenu(menuFor(app, ben.email), 'Make admin')
     press('Make admin')
-    await vi.waitFor(() => expect(dialogText()).toContain('Sign in again'))
+    await vi.waitFor(() => expect(readDialogText()).toContain('Sign in again'))
     press('Use a passkey')
 
     await vi.waitFor(() => expect(app.where().path).toBe('/recipes'))

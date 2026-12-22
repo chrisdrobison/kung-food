@@ -8,6 +8,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, linkedSoup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
+import { setVisibility } from '@/test/pageVisibility'
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
 const timersKey = `kf-cook-timers:${soupId}`
@@ -80,10 +81,6 @@ const spokenAnnouncement = (app: Mounted) => app.root.querySelector('[data-timer
 const advanceTime = async (ms: number) => {
   await vi.advanceTimersByTimeAsync(ms)
   await flushPromises()
-}
-const setVisibility = (state: 'visible' | 'hidden') => {
-  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
-  document.dispatchEvent(new Event('visibilitychange'))
 }
 
 const audio = { contexts: 0, resumes: 0, starts: 0, state: 'running' }

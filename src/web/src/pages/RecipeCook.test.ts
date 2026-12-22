@@ -10,6 +10,7 @@ import { readScaleWords } from '@/test/recipeToolbar'
 import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 import { findDialog } from '@/test/queries'
+import { setVisibility } from '@/test/pageVisibility'
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
 const buildAnswerRoutes = (detail: RecipeDetail = linkedSoup) => ({
@@ -95,11 +96,6 @@ function fakeWakeLock() {
   })
   Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } })
   return { request, held: () => sentinels.filter((s) => !s.released).length, sentinels }
-}
-
-const setVisibility = (state: 'visible' | 'hidden') => {
-  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
-  document.dispatchEvent(new Event('visibilitychange'))
 }
 
 const fourSteps: RecipeDetail = {

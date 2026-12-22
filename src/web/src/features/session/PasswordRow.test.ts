@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { chooseFromMenu, readEntryNamed, findMenuButton, openMenu, closeMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu, closeMenu } from '@/test/menus'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { findDialog } from '@/test/queries'
@@ -92,8 +92,8 @@ describe('the password row on the account page', () => {
     const app = await open(() => ({ passkeys: 1, externalLogins: [], password: true }))
 
     await openMenu(findMenuButton(app.root, 'More for Password')!)
-    expect(readEntryNamed('Change')).toBeDefined()
-    expect(readEntryNamed('Remove')).toBeDefined()
+    expect(findEntryNamed('Change')).toBeDefined()
+    expect(findEntryNamed('Remove')).toBeDefined()
     const names = [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim())
     expect(names).toEqual(['Change', 'Remove'])
     await closeMenu()

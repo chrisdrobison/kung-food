@@ -6,10 +6,10 @@ import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { household, householdId } from '@/test/recipeFakes'
+import { household, householdId, makeFraction } from '@/test/recipeFakes'
 import { expectToast, readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, makeFraction } from '@/test/queries'
+import { findDialog, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const listPath = `${base}/shopping-list`
@@ -68,7 +68,6 @@ const findRows = () => [...findDialog()!.querySelectorAll<HTMLElement>('[data-pa
 const rowOf = (foodId: string) => findDialog()!.querySelector<HTMLElement>(`[data-pantry-put][data-food-id="${foodId}"]`)!
 const selectOf = (foodId: string) => rowOf(foodId).querySelector<HTMLSelectElement>('select')!
 const ticked = (foodId: string) => rowOf(foodId).querySelector('[role="checkbox"]')!.getAttribute('aria-checked') === 'true'
-const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim()
 
 const listMenu = (app: Awaited<ReturnType<typeof open>>) => findMenuButton(app.root, 'More for the shopping list')!
 
@@ -127,7 +126,7 @@ describe('putting checked items in the pantry', () => {
     expect(ticked('rice')).toBe(true)
     expect(selectOf('green-pea').value).toBe(freezerId)
     expect(selectOf('rice').value).toBe(cupboardId)
-    expect(text(findDialog()!.querySelector('[data-pantry-put-not-foods]'))).toContain('2 checked items are not foods')
+    expect(readText(findDialog()!.querySelector('[data-pantry-put-not-foods]'))).toContain('2 checked items are not foods')
   })
 
   it('names no count when every checked item is a food', async () => {

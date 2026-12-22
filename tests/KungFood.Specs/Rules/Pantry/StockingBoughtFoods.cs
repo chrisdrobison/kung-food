@@ -19,7 +19,7 @@ public class StockingBoughtFoods
 
     private static HouseholdPantry GetChangedPantry(PantryChange change) => change.Changed!;
 
-    private static PantryStock CreateStock(HouseholdPantry pantry, Guid location, string food) =>
+    private static PantryStock FindStock(HouseholdPantry pantry, Guid location, string food) =>
         pantry.Locations.Single(l => l.Id == location).Stock.Single(s => s.FoodId == food);
 
     [Test]
@@ -32,10 +32,10 @@ public class StockingBoughtFoods
         );
 
         await Assert
-            .That(CreateStock(GetChangedPantry(change), Freezer, "green-pea").State)
+            .That(FindStock(GetChangedPantry(change), Freezer, "green-pea").State)
             .IsEqualTo(StockState.Have);
         await Assert
-            .That(CreateStock(GetChangedPantry(change), Cupboard, "flour").State)
+            .That(FindStock(GetChangedPantry(change), Cupboard, "flour").State)
             .IsEqualTo(StockState.Have);
     }
 
@@ -47,14 +47,14 @@ public class StockingBoughtFoods
         var cupboard = GetChangedPantry(change).Locations.Single(l => l.Id == Cupboard);
         await Assert.That(cupboard.Stock.Select(s => s.FoodId)).IsEquivalentTo(["flour", "rice"]);
         await Assert
-            .That(CreateStock(GetChangedPantry(change), Cupboard, "rice").State)
+            .That(FindStock(GetChangedPantry(change), Cupboard, "rice").State)
             .IsEqualTo(StockState.Have);
-        await Assert.That(CreateStock(GetChangedPantry(change), Cupboard, "rice").Amount).IsNull();
+        await Assert.That(FindStock(GetChangedPantry(change), Cupboard, "rice").Amount).IsNull();
         await Assert
-            .That(CreateStock(GetChangedPantry(change), Cupboard, "flour").State)
+            .That(FindStock(GetChangedPantry(change), Cupboard, "flour").State)
             .IsEqualTo(StockState.Low);
         await Assert
-            .That(CreateStock(GetChangedPantry(change), Freezer, "green-pea").State)
+            .That(FindStock(GetChangedPantry(change), Freezer, "green-pea").State)
             .IsEqualTo(StockState.Out);
     }
 
@@ -69,7 +69,7 @@ public class StockingBoughtFoods
             Guid.NewGuid
         );
 
-        var flour = CreateStock(GetChangedPantry(change), Cupboard, "flour");
+        var flour = FindStock(GetChangedPantry(change), Cupboard, "flour");
         await Assert.That(flour.State).IsEqualTo(StockState.Have);
         await Assert.That(flour.Amount).IsEqualTo(amount);
     }

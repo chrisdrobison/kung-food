@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PantryUseRowDetail } from '@/api'
 import { formatAmountFieldText, buildUndoStockUpdate, chooseState, formatDetailLine, doesRowDiffer, buildStockUpdate, showsField, startDraft, getUnitLabel, isUnreadable } from './pantryUse'
-import { makeFraction } from '@/test/queries'
+import { makeFraction } from '@/test/recipeFakes'
 
 const eggs: PantryUseRowDetail = {
   stockId: 'eggs',

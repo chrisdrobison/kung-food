@@ -12,12 +12,12 @@ import {
   findUnit,
   createRangeQuantity,
   ratioToString,
-  createRational,
   renderDisplayed,
   scale,
   toTaste,
   displayWeightView,
 } from './index'
+import { parseFraction } from '@/test/kitchenFixtures'
 
 interface Fraction {
   n: string | number
@@ -52,21 +52,19 @@ const rows: Row[] = readdirSync(fixtureDirectory)
   .sort()
   .flatMap((name) => (JSON.parse(readFileSync(join(fixtureDirectory, name), 'utf8')) as { rows: Row[] }).rows)
 
-const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
-
 function toInputQuantity(input: Row['input']): Quantity {
   if (input.kind === 'toTaste') {
     return toTaste()
   }
   const unit = input.unit === undefined ? undefined : findUnit(input.unit)
-  const amount = fraction(input.amount!)
+  const amount = parseFraction(input.amount!)
   switch (input.kind) {
     case 'exact':
       return createExactQuantity(amount, unit)
     case 'approximate':
       return approximate(amount, unit)
     case 'range':
-      return createRangeQuantity(amount, fraction(input.to!), unit)
+      return createRangeQuantity(amount, parseFraction(input.to!), unit)
     default:
       throw new Error(`Unknown input kind '${input.kind}'.`)
   }
@@ -76,7 +74,7 @@ function describeExpected(amount?: ExpectedAmount) {
   if (!amount) {
     return null
   }
-  const terms = amount.terms.map((t) => ({ amount: ratioToString(fraction(t.amount)), unit: t.unit ?? null }))
+  const terms = amount.terms.map((t) => ({ amount: ratioToString(parseFraction(t.amount)), unit: t.unit ?? null }))
   return { form: amount.form, exact: amount.exact, terms }
 }
 
@@ -99,7 +97,7 @@ describe('Kitchen golden fixtures', () => {
 
   it.each(rows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
     const view = (row.view ?? 'us') as UnitSystem
-    const shown = displayQuantity(scale(toInputQuantity(row.input), fraction(row.scale)), view, fraction(row.tolerance))
+    const shown = displayQuantity(scale(toInputQuantity(row.input), parseFraction(row.scale)), view, parseFraction(row.tolerance))
 
     expect(describeShown(shown)).toEqual({
       kind: row.expect.kind,
@@ -134,12 +132,12 @@ describe('Weight view golden fixtures', () => {
   it.each(weightViewRows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
     const estimate = row.weight
       ? {
-          grams: fraction(row.weight.grams),
-          ...(row.weight.gramsTo ? { gramsTo: fraction(row.weight.gramsTo) } : {}),
+          grams: parseFraction(row.weight.grams),
+          ...(row.weight.gramsTo ? { gramsTo: parseFraction(row.weight.gramsTo) } : {}),
           ...(row.weight.source ? { source: row.weight.source } : {}),
         }
       : undefined
-    const shown = displayWeightView(toInputQuantity(row.input), estimate, fraction(row.scale), row.view ?? 'metric')
+    const shown = displayWeightView(toInputQuantity(row.input), estimate, parseFraction(row.scale), row.view ?? 'metric')
 
     expect(shown.text).toBe(row.expect.text)
     expect(shown.isEstimate).toBe(row.expect.estimate)

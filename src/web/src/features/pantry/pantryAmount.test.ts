@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toAmountDraft, formatAmountText, parseAmount, unitChoices } from './pantryAmount'
-import { makeFraction } from '@/test/queries'
+import { makeFraction } from '@/test/recipeFakes'
 
 describe('parseAmount', () => {
   it.each([

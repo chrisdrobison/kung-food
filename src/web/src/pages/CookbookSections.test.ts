@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, readText } from '@/test/queries'
+import { findDialog, findRequests, readText } from '@/test/queries'
+import { makeCookbookItem } from '@/test/cookbookFakes'
 
 const bakeId = '44444444-0000-4000-8000-000000000001'
 const soupsId = '66666666-0000-4000-8000-000000000001'
@@ -16,12 +17,11 @@ const bakesId = '66666666-0000-4000-8000-000000000002'
 const base = `/api/households/${householdId}`
 const bookPath = `${base}/cookbooks/${bakeId}`
 
-const makeItem = (id: string, title: string) => ({ id, title, createdAt: '2026-12-01T10:00:00Z', tags: [] as string[] })
-const lentils = makeItem(soupId, 'Lentil soup')
-const bread = makeItem('55555555-0000-4000-8000-000000000001', 'Soda bread')
-const stew = makeItem('55555555-0000-4000-8000-000000000002', 'Bean stew')
+const lentils = makeCookbookItem(soupId, 'Lentil soup')
+const bread = makeCookbookItem('55555555-0000-4000-8000-000000000001', 'Soda bread')
+const stew = makeCookbookItem('55555555-0000-4000-8000-000000000002', 'Bean stew')
 
-let cookbook: { id: string; name: string; recipes: ReturnType<typeof makeItem>[]; sections: { id: string; name: string; recipeIds: string[] }[] }
+let cookbook: { id: string; name: string; recipes: ReturnType<typeof makeCookbookItem>[]; sections: { id: string; name: string; recipeIds: string[] }[] }
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
@@ -46,7 +46,6 @@ async function open(extra: Answers = {}) {
 
 type App = Awaited<ReturnType<typeof open>>
 const inDialog = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement
-const requests = (app: App, method: string, path: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
 const bookMenu = (app: App) => findMenuButton(app.root, 'More for this cookbook')!
 const announced = (app: App) => app.root.querySelector('[data-cookbook-announcement]')!.textContent
 const headings = (app: App) => [...app.root.querySelectorAll('[data-section-heading]')].map((h) => readText(h))
@@ -106,7 +105,7 @@ describe('the sections of a cookbook page', () => {
     inDialog('Add section').click()
 
     await vi.waitFor(() => expect(headings(app)).toEqual(['Soups 1', 'Bakes 0', 'Sides 0']))
-    expect(await requests(app, 'POST', `${bookPath}/sections`)[0]!.json()).toEqual({ name: ' Sides ' })
+    expect(await findRequests(app, 'POST', `${bookPath}/sections`)[0]!.json()).toEqual({ name: ' Sides ' })
     await vi.waitFor(() => expect(announced(app)).toBe('Sides added.'))
     await vi.waitFor(() => expect(readText(document.activeElement)).toBe('Sides 0'))
   })
@@ -133,7 +132,7 @@ describe('the sections of a cookbook page', () => {
     inDialog('Save').click()
 
     await vi.waitFor(() => expect(headings(app)).toEqual(['Stews 1', 'Bakes 0']))
-    expect(await requests(app, 'PUT', `${bookPath}/sections/${soupsId}`)[0]!.json()).toEqual({ name: 'Stews' })
+    expect(await findRequests(app, 'PUT', `${bookPath}/sections/${soupsId}`)[0]!.json()).toEqual({ name: 'Stews' })
   })
 
   it('asks before removing a section, keeps its recipes in the cookbook at the end of those in no section and leaves the others', async () => {
@@ -146,7 +145,7 @@ describe('the sections of a cookbook page', () => {
 
     await vi.waitFor(() => expect(headings(app)).toEqual(['Bakes 0']))
     expect(titles(app.root.querySelector('[data-recipe-list]'))).toEqual(['Bean stew', 'Soda bread', 'Lentil soup'])
-    expect(requests(app, 'DELETE', `${bookPath}/sections/${soupsId}`)).toHaveLength(1)
+    expect(findRequests(app, 'DELETE', `${bookPath}/sections/${soupsId}`)).toHaveLength(1)
   })
 
   it('offers Move to section above Remove from cookbook only when there are sections', async () => {
@@ -176,8 +175,8 @@ describe('the sections of a cookbook page', () => {
     await vi.waitFor(() => expect(announced(app)).toBe('Bean stew moved to Soups.'))
     expect(titles([...app.root.querySelectorAll('[data-recipe-list]')][1])).toEqual(['Lentil soup', 'Bean stew'])
     await vi.waitFor(() => expect(document.activeElement).toBe(recipeMenuOf(app, 'Bean stew')))
-    await vi.waitFor(() => expect(requests(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
-    expect(await requests(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({
+    await vi.waitFor(() => expect(findRequests(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
+    expect(await findRequests(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({
       recipeIds: [bread.id],
       sections: [
         { id: soupsId, recipeIds: [lentils.id, stew.id] },
@@ -223,8 +222,8 @@ describe('changing the order with sections', () => {
 
     await vi.waitFor(() => expect(announced(app)).toBe('Soda bread moved to position 1 of 2 in Soups.'))
     await vi.waitFor(() => expect(document.activeElement).toBe(findRecipeHandle(app, 'Soda bread')))
-    await vi.waitFor(() => expect(requests(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
-    expect(await requests(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({
+    await vi.waitFor(() => expect(findRequests(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
+    expect(await findRequests(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({
       recipeIds: [stew.id],
       sections: [
         { id: soupsId, recipeIds: [bread.id, lentils.id] },
@@ -242,8 +241,8 @@ describe('changing the order with sections', () => {
 
     await vi.waitFor(() => expect(announced(app)).toBe('Soups moved to position 2 of 2.'))
     await vi.waitFor(() => expect(document.activeElement).toBe(findSectionHandle(app, 'Soups')))
-    await vi.waitFor(() => expect(requests(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
-    expect((await requests(app, 'PUT', `${bookPath}/order`)[0]!.json()).sections.map((s: { id: string }) => s.id)).toEqual([bakesId, soupsId])
+    await vi.waitFor(() => expect(findRequests(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
+    expect((await findRequests(app, 'PUT', `${bookPath}/order`)[0]!.json()).sections.map((s: { id: string }) => s.id)).toEqual([bakesId, soupsId])
   })
 
   it('says a section is already first instead of moving it', async () => {
@@ -253,7 +252,7 @@ describe('changing the order with sections', () => {
     altKey(findSectionHandle(app, 'Soups'), 'ArrowUp')
 
     await vi.waitFor(() => expect(announced(app)).toBe('Soups is already first.'))
-    expect(requests(app, 'PUT', `${bookPath}/order`)).toHaveLength(0)
+    expect(findRequests(app, 'PUT', `${bookPath}/order`)).toHaveLength(0)
   })
 
   it('shows every section while the order is changed, an empty one too, and offers Change order for a lone recipe when there is a section', async () => {
@@ -261,8 +260,8 @@ describe('changing the order with sections', () => {
     const app = await open()
 
     await openMenu(bookMenu(app))
-    expect(readEntryNamed('Change order')).toBeDefined()
-    readEntryNamed('Change order')!.click()
+    expect(findEntryNamed('Change order')).toBeDefined()
+    findEntryNamed('Change order')!.click()
 
     await vi.waitFor(() => expect(findSectionHandle(app, 'Bakes')).toBeDefined())
   })

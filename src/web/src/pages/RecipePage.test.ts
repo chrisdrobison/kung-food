@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { chooseFactor, chooseUnits } from '@/test/recipeToolbar'
 import { doughId, household, householdId, linkedSoup, pizzaWithDough, soup, soupId } from '@/test/recipeFakes'
@@ -165,13 +165,13 @@ describe('opening a recipe', () => {
   it('offers an Edit control that opens the editor', async () => {
     const app = await openRecipe(1360, 1120)
     await openMenu(findMenuButton(app.root, 'More for this recipe')!)
-    expect(readEntryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
+    expect(findEntryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
   })
 
   it('offers a History link that opens the versions of the recipe', async () => {
     const app = await openRecipe(1360, 1120)
     await openMenu(findMenuButton(app.root, 'More for this recipe')!)
-    expect(readEntryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
+    expect(findEntryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
   })
 
   it('shows 1/3, a range, a count and a line with no quantity', async () => {

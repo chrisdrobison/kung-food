@@ -11,8 +11,8 @@ public class LeftoversInTheWeekPlan
     {
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
 
-        var later = CreatePlan(dal, FindLeftovers(dal, GetDayOfWeek(3)));
-        var same = CreatePlan(dal, FindLeftovers(dal, GetDayOfWeek(1)));
+        var later = CreatePlan(dal, CreateLeftoversMeal(dal, GetDayOfWeek(3)));
+        var same = CreatePlan(dal, CreateLeftoversMeal(dal, GetDayOfWeek(1)));
 
         await Assert.That(WeekPlanRules.FindLeftoversProblem(later)).IsNull();
         await Assert.That(WeekPlanRules.FindLeftoversProblem(same)).IsNull();
@@ -24,7 +24,7 @@ public class LeftoversInTheWeekPlan
     {
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
 
-        var plan = CreatePlan(dal, FindLeftovers(dal, GetDayOfWeek(0)));
+        var plan = CreatePlan(dal, CreateLeftoversMeal(dal, GetDayOfWeek(0)));
 
         await Assert
             .That(WeekPlanRules.FindLeftoversProblem(plan))
@@ -35,7 +35,7 @@ public class LeftoversInTheWeekPlan
     public async Task Leftovers_moved_before_their_meal_on_the_same_day_are_before_their_source()
     {
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
-        var leftovers = FindLeftovers(dal, GetDayOfWeek(1));
+        var leftovers = CreateLeftoversMeal(dal, GetDayOfWeek(1));
         var plan = CreatePlan(dal, leftovers);
 
         var moved = WeekPlanRules.Place(plan, leftovers.Id, GetDayOfWeek(1), 0)!;
@@ -49,7 +49,7 @@ public class LeftoversInTheWeekPlan
     public async Task A_source_moved_after_its_leftovers_leaves_them_before_it()
     {
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
-        var plan = CreatePlan(dal, FindLeftovers(dal, GetDayOfWeek(3)));
+        var plan = CreatePlan(dal, CreateLeftoversMeal(dal, GetDayOfWeek(3)));
 
         var toFriday = WeekPlanRules.Place(plan, dal.Id, GetDayOfWeek(4), 0)!;
 
@@ -64,8 +64,8 @@ public class LeftoversInTheWeekPlan
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
         var plan = CreatePlan(
             dal,
-            FindLeftovers(dal, GetDayOfWeek(1)),
-            FindLeftovers(dal, GetDayOfWeek(1))
+            CreateLeftoversMeal(dal, GetDayOfWeek(1)),
+            CreateLeftoversMeal(dal, GetDayOfWeek(1))
         );
 
         var between = WeekPlanRules.Place(plan, dal.Id, GetDayOfWeek(1), 1)!;
@@ -84,11 +84,11 @@ public class LeftoversInTheWeekPlan
     {
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
         var outMeal = CreateEatingOutMeal(GetDayOfWeek(2));
-        var leftovers = FindLeftovers(dal, GetDayOfWeek(3));
+        var leftovers = CreateLeftoversMeal(dal, GetDayOfWeek(3));
         var base_ = CreatePlan(dal, outMeal, leftovers);
 
-        var ofOut = WeekPlanRules.Add(base_, FindLeftovers(outMeal, GetDayOfWeek(4)));
-        var ofLeftovers = WeekPlanRules.Add(base_, FindLeftovers(leftovers, GetDayOfWeek(4)));
+        var ofOut = WeekPlanRules.Add(base_, CreateLeftoversMeal(outMeal, GetDayOfWeek(4)));
+        var ofLeftovers = WeekPlanRules.Add(base_, CreateLeftoversMeal(leftovers, GetDayOfWeek(4)));
 
         await Assert
             .That(WeekPlanRules.FindLeftoversProblem(ofOut))
@@ -103,7 +103,7 @@ public class LeftoversInTheWeekPlan
     {
         var elsewhere = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
 
-        var plan = CreatePlan(FindLeftovers(elsewhere, GetDayOfWeek(3)));
+        var plan = CreatePlan(CreateLeftoversMeal(elsewhere, GetDayOfWeek(3)));
 
         await Assert
             .That(WeekPlanRules.FindLeftoversProblem(plan))
@@ -116,8 +116,8 @@ public class LeftoversInTheWeekPlan
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
         var plan = CreatePlan(
             dal,
-            FindLeftovers(dal, GetDayOfWeek(3)),
-            FindLeftovers(dal, GetDayOfWeek(2))
+            CreateLeftoversMeal(dal, GetDayOfWeek(3)),
+            CreateLeftoversMeal(dal, GetDayOfWeek(2))
         );
 
         await Assert.That(WeekPlanRules.CountLeftovers(plan, dal.Id)).IsEqualTo(2);
@@ -129,7 +129,7 @@ public class LeftoversInTheWeekPlan
     {
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
         var outMeal = CreateEatingOutMeal(GetDayOfWeek(2));
-        var leftovers = FindLeftovers(dal, GetDayOfWeek(3));
+        var leftovers = CreateLeftoversMeal(dal, GetDayOfWeek(3));
         var plan = CreatePlan(dal, outMeal, leftovers);
 
         var raised = WeekPlanRules.SetScale(plan, dal.Id, new Rational(2))!;

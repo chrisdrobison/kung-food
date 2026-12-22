@@ -6,7 +6,7 @@ import { chooseFromMenu, findMenuButton, readMenuEntries } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog } from '@/test/queries'
+import { findDialog, readDialogText } from '@/test/queries'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 const apps: { unmount(): void }[] = []
@@ -26,7 +26,6 @@ const makeAccount = (id: string, email: string, isInstanceAdmin = false): AdminA
 const anaAccount = makeAccount(ana.id, ana.email, true)
 const ben = makeAccount('11111111-0000-4000-8000-000000000002', 'ben@example.test')
 
-const dialogText = () => findDialog()?.textContent?.replace(/\s+/g, ' ').trim()
 const press = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!
 const field = () => findDialog()!.querySelector<HTMLInputElement>('input[name="confirm-email"]')!
 const typeInto = async (value: string) => {
@@ -102,12 +101,12 @@ describe('deleting your own account', () => {
 
     section(app).querySelector<HTMLButtonElement>('[data-delete-account-open]')!.click()
     await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    await vi.waitFor(() => expect(dialogText()).toContain('Also deleted'))
+    await vi.waitFor(() => expect(readDialogText()).toContain('Also deleted'))
 
-    expect(dialogText()).toContain('Delete your account?')
-    expect(dialogText()).toContain('Your sign-ins, access tokens and connections are deleted at once. This cannot be undone.')
-    expect(dialogText()).toContain('Also deleted, since you are the only member: The Smiths, Weekend cabin.')
-    expect(dialogText()).toContain('Type your email to confirm')
+    expect(readDialogText()).toContain('Delete your account?')
+    expect(readDialogText()).toContain('Your sign-ins, access tokens and connections are deleted at once. This cannot be undone.')
+    expect(readDialogText()).toContain('Also deleted, since you are the only member: The Smiths, Weekend cabin.')
+    expect(readDialogText()).toContain('Type your email to confirm')
   })
 
   it('says nothing about households when none goes with it', async () => {
@@ -117,14 +116,14 @@ describe('deleting your own account', () => {
     await vi.waitFor(() => expect(findDialog()).not.toBeNull())
     await vi.waitFor(() => expect(app.requests.some((r) => r.url.endsWith('/api/auth/account/deletion'))).toBe(true))
 
-    expect(dialogText()).not.toContain('Also deleted')
+    expect(readDialogText()).not.toContain('Also deleted')
   })
 
   it('keeps Delete account disabled until the email matches ignoring case, then deletes and ends up signed out at the start', async () => {
     const app = await openOwnAccountPage(['The Smiths'], { 'POST /api/auth/account/deletion': () => new Response(null, { status: 204 }), 'POST /api/auth/sign-out': () => makeProblemResponse(401, 'unauthorised', 'Sign in.') })
 
     section(app).querySelector<HTMLButtonElement>('[data-delete-account-open]')!.click()
-    await vi.waitFor(() => expect(dialogText()).toContain('Also deleted'))
+    await vi.waitFor(() => expect(readDialogText()).toContain('Also deleted'))
     expect(press('Delete account').disabled).toBe(true)
     await typeInto('someone@example.com')
     expect(press('Delete account').disabled).toBe(true)
@@ -169,7 +168,7 @@ describe('deleting your own account', () => {
     await typeInto(cook.email)
     await vi.waitFor(() => expect(press('Delete account').disabled).toBe(false))
     press('Delete account').click()
-    await vi.waitFor(() => expect(dialogText()).toContain('Sign in again'))
+    await vi.waitFor(() => expect(readDialogText()).toContain('Sign in again'))
     press('Use a passkey').click()
 
     await vi.waitFor(() => expect(app.where().name).toBe('sign-in'))
@@ -189,12 +188,12 @@ describe('deleting an account as an admin', () => {
     const app = await openAdminPage({}, ['The Smiths'])
 
     await chooseFromMenu(findMenuButton(app.root, `Actions for ${ben.email}`)!, 'Delete account')
-    await vi.waitFor(() => expect(dialogText()).toContain('Also deleted'))
+    await vi.waitFor(() => expect(readDialogText()).toContain('Also deleted'))
 
-    expect(dialogText()).toContain('Delete ben@example.test?')
-    expect(dialogText()).toContain('Their sign-ins, access tokens and connections are deleted at once. This cannot be undone.')
-    expect(dialogText()).toContain('Also deleted, since they are the only member: The Smiths.')
-    expect(dialogText()).toContain('Type ben@example.test to confirm')
+    expect(readDialogText()).toContain('Delete ben@example.test?')
+    expect(readDialogText()).toContain('Their sign-ins, access tokens and connections are deleted at once. This cannot be undone.')
+    expect(readDialogText()).toContain('Also deleted, since they are the only member: The Smiths.')
+    expect(readDialogText()).toContain('Type ben@example.test to confirm')
   })
 
   it('deletes the account once its email is typed and reloads the list', async () => {

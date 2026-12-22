@@ -6,7 +6,7 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { makeFrac, household, householdId, makeLine, soupId } from '@/test/recipeFakes'
+import { makeFraction, household, householdId, makeLine, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 type KnownFood = NonNullable<IngredientLineDetail['knownFood']>
@@ -24,9 +24,9 @@ const makeRecipe = (scaleMode: { salt?: KnownFood['scaleMode']; eggs?: KnownFood
       id: 'g1',
       name: null,
       lines: [
-        makeLine('salt', { text: '1 tsp salt', quantity: makeFrac(1), unit: 'tsp', food: 'salt', knownFood: makeKnown('salt', 'Salt', scaleMode.salt) }),
-        makeLine('flour', { text: '1 cup flour', quantity: makeFrac(1), unit: 'cup', food: 'flour', knownFood: makeKnown('flour', 'Flour', 'linear') }),
-        makeLine('eggs', { text: '3 eggs', quantity: makeFrac(3), food: 'eggs', knownFood: makeKnown('egg', 'Egg', scaleMode.eggs) }),
+        makeLine('salt', { text: '1 tsp salt', quantity: makeFraction(1), unit: 'tsp', food: 'salt', knownFood: makeKnown('salt', 'Salt', scaleMode.salt) }),
+        makeLine('flour', { text: '1 cup flour', quantity: makeFraction(1), unit: 'cup', food: 'flour', knownFood: makeKnown('flour', 'Flour', 'linear') }),
+        makeLine('eggs', { text: '3 eggs', quantity: makeFraction(3), food: 'eggs', knownFood: makeKnown('egg', 'Egg', scaleMode.eggs) }),
       ],
     },
   ],
@@ -40,8 +40,8 @@ const makeByPurpose = (): RecipeDetail => ({
       id: 'g1',
       name: null,
       lines: [
-        makeLine('butter', { text: '2 tbsp butter, for greasing', quantity: makeFrac(2), unit: 'tbsp', food: 'butter', note: 'for greasing', knownFood: makeKnown('butter', 'Butter', 'linear') }),
-        makeLine('parsley', { text: '1 tbsp parsley, chopped, for garnish', quantity: makeFrac(1), unit: 'tbsp', food: 'parsley', note: 'chopped, for garnish', knownFood: makeKnown('parsley', 'Parsley', 'linear') }),
+        makeLine('butter', { text: '2 tbsp butter, for greasing', quantity: makeFraction(2), unit: 'tbsp', food: 'butter', note: 'for greasing', knownFood: makeKnown('butter', 'Butter', 'linear') }),
+        makeLine('parsley', { text: '1 tbsp parsley, chopped, for garnish', quantity: makeFraction(1), unit: 'tbsp', food: 'parsley', note: 'chopped, for garnish', knownFood: makeKnown('parsley', 'Parsley', 'linear') }),
       ],
     },
   ],

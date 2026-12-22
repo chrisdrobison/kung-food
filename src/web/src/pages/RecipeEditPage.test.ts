@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { NewRecipe, RecipeDetail, RecipeUpdate } from '@/api'
 import { clearOffline, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
-import { chooseFromMenu, readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { pressAndWait } from '@/test/pressAndWait'
 import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
@@ -546,7 +546,7 @@ describe('yield, times and notes', () => {
     await chooseFromMenu(noteMenu(1), 'Move down')
     await vi.waitFor(() => expect(notes()).toEqual(['C', 'A', 'B']))
     await openMenu(noteMenu(1))
-    expect(readEntryNamed('Move up')!.hasAttribute('data-disabled')).toBe(true)
+    expect(findEntryNamed('Move up')!.hasAttribute('data-disabled')).toBe(true)
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
     await chooseFromMenu(noteMenu(2), 'Remove')

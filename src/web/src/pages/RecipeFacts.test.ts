@@ -8,14 +8,14 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, readMenuEntries } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { chooseFactor, findScaleMenuButton, readScaleWords } from '@/test/recipeToolbar'
-import { makeFrac, household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { makeFraction, household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
 
 const openImportWithFacts = (over: Partial<RecipeDetail> = {}): RecipeDetail => ({
   ...soup,
-  yield: { amount: makeFrac(6), amountTo: null, unit: 'servings' },
+  yield: { amount: makeFraction(6), amountTo: null, unit: 'servings' },
   prepMinutes: 10,
   cookMinutes: 30,
   notes: ['Better the next day.', '<b>not bold</b>'],
@@ -114,7 +114,7 @@ describe('the facts of a recipe', () => {
     ['servings', ['yield', 'Yield', '4 to 6 servings']],
     [null, ['yield', 'Servings', '4 to 6']],
   ])('shows a range with the unit %s as the page gave it, as the servings field has only its low end', async (unit, shown) => {
-    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(4), amountTo: makeFrac(6), unit } }))
+    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFraction(4), amountTo: makeFraction(6), unit } }))
 
     expect(readFacts(app)[0]).toEqual(shown)
   })
@@ -153,13 +153,13 @@ describe('scaling by servings', () => {
   })
 
   it('takes its name from the yield, and "Servings" when the yield has no unit', async () => {
-    const cookies = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(24), amountTo: null, unit: 'cookies' } }))
+    const cookies = await openRecipe(openImportWithFacts({ yield: { amount: makeFraction(24), amountTo: null, unit: 'cookies' } }))
     const readNames = (app: Mounted) => [stepper(app)!.getAttribute('aria-label'), servingsUnit(app)]
     expect(readNames(cookies)).toEqual(['Cookies', 'cookies'])
     cookies.stop()
     cookies.root.remove()
 
-    const bare = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(6), amountTo: null, unit: null } }))
+    const bare = await openRecipe(openImportWithFacts({ yield: { amount: makeFraction(6), amountTo: null, unit: null } }))
     expect(readNames(bare)).toEqual(['Servings', 'servings'])
   })
 
@@ -212,7 +212,7 @@ describe('scaling by servings', () => {
   })
 
   it('says "serving" for one', async () => {
-    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(1), amountTo: null, unit: 'servings' } }))
+    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFraction(1), amountTo: null, unit: 'servings' } }))
 
     expect(servingsUnit(app)).toBe('serving')
   })
@@ -246,7 +246,7 @@ describe('scaling by servings', () => {
   })
 
   it('cannot go below 1 serving', async () => {
-    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(2), amountTo: null, unit: 'servings' } }))
+    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFraction(2), amountTo: null, unit: 'servings' } }))
 
     await press(app, 'data-stepper-fewer')
     expect(stepper(app)!.value).toBe('1')
@@ -264,7 +264,7 @@ describe('scaling by servings', () => {
   })
 
   it('shows the scaled yield of a range, scaled by its low end', async () => {
-    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(4), amountTo: makeFrac(6), unit: 'servings' } }))
+    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFraction(4), amountTo: makeFraction(6), unit: 'servings' } }))
 
     await typeServings(app, '8')
 
@@ -272,7 +272,7 @@ describe('scaling by servings', () => {
   })
 
   it('works from a base that is not a whole number, such as 1 1/2 dozen', async () => {
-    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(3, 2), amountTo: null, unit: 'dozen' } }))
+    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFraction(3, 2), amountTo: null, unit: 'dozen' } }))
 
     expect([stepper(app)!.value, servingsUnit(app)]).toEqual(['1.5', 'dozen'])
     await press(app, 'data-stepper-more')

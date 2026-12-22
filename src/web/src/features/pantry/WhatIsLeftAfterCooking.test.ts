@@ -7,9 +7,9 @@ import { api, type CookLogEntryDetail, type PantryUseRowDetail } from '@/api'
 import CookLogDialog from '@/features/cookLog/CookLogDialog.vue'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { mountApp } from '@/test/mountApp'
-import { household, householdId } from '@/test/recipeFakes'
+import { household, householdId, makeFraction } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
-import { findDialog, makeFraction } from '@/test/queries'
+import { findDialog } from '@/test/queries'
 
 const recipeId = '22222222-0000-4000-8000-000000000001'
 const base = `/api/households/${householdId}`

@@ -8,7 +8,8 @@ import { chooseFromMenu, findMenuButton } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, readText } from '@/test/queries'
+import { findDialog, findRequests, readText } from '@/test/queries'
+import { makeCookbookItem } from '@/test/cookbookFakes'
 
 const base = `/api/households/${householdId}`
 const bakeId = '44444444-0000-4000-8000-000000000001'
@@ -20,8 +21,6 @@ const emptyId = '66666666-0000-4000-8000-000000000002'
 
 type App = Awaited<ReturnType<typeof mountRoutedApp>>
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
-
-const makeItem = (id: string, title: string) => ({ id, title, createdAt: '2026-12-01T10:00:00Z', tags: [] as string[] })
 
 let role: 'Viewer' | 'Commenter' | 'Editor'
 let sections: { id: string; name: string; recipeIds: string[] }[]
@@ -35,7 +34,7 @@ const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   [`GET ${base}/cookbooks`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks`]: () => Response.json([]),
   [`GET ${bookPath}`]: () =>
-    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [makeItem(soupId, 'Lentil soup'), makeItem(breadId, 'Soda bread')], sections }),
+    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [makeCookbookItem(soupId, 'Lentil soup'), makeCookbookItem(breadId, 'Soda bread')], sections }),
   [`GET ${recipePath}`]: () => Response.json(openSharedRecipe()),
   ...extra,
 })
@@ -47,8 +46,6 @@ async function open(path: string, extra: Answers = {}) {
   apps.push(app)
   return app
 }
-
-const asked = (app: App, method: string, path: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
 
 beforeEach(async () => {
   role = 'Editor'
@@ -98,8 +95,8 @@ describe('the sections of a shared cookbook', () => {
     ;[...findDialog()!.querySelectorAll('button')].find((b) => readText(b) === 'Move')!.click()
 
     await vi.waitFor(() => expect(readText(app.root.querySelector('[data-cookbook-announcement]'))).toBe('Soda bread moved to Bakes.'))
-    await vi.waitFor(() => expect(asked(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
-    expect(await asked(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({
+    await vi.waitFor(() => expect(findRequests(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
+    expect(await findRequests(app, 'PUT', `${bookPath}/order`)[0]!.json()).toEqual({
       recipeIds: [],
       sections: [
         { id: soupsId, recipeIds: [soupId] },

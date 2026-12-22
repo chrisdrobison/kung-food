@@ -13,11 +13,11 @@ Tests of the API host, run in process through `Microsoft.AspNetCore.Mvc.Testing`
 
 ## Where things go
 
-One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocumentation.cs`. `BuiltSite.cs` builds the host for the platform tests (documentation, contract, protection, serving the web app); it registers no repository of ours.
+One file per behaviour: `ProtectingTheApi.cs`, `ServingTheWebApp.cs`, `ApiDocumentation.cs`. `StubbedWebRootSite.cs` builds the host for the platform tests (documentation, contract, protection, serving the web app); it registers no repository of ours.
 
 `EdgeOnlySite.cs` is the host with nothing behind it: Wolverine's `TestMessageContext` is the bus and answers each message with what the test told it, and a request is signed in by `TestAccountAuthentication`. A migrated slice's endpoints are tested over it, one test per endpoint and mapping (`CookbooksOverTheApi.cs`); what the slice does is not tested here ([tests README](../README.md#one-home-per-behaviour)).
 
-`RecipePhotosOverTheApi.cs` and the import files (`ImportsOverTheApi.cs`, `ImportFilesOverTheApi.cs`, `ImportReadsOverTheApi.cs`, `SavingAnImportOverTheApi.cs`, helpers in `ImportsEdge.cs`) are on `EdgeOnlySite`: the status and problem of each refusal, the wire JSON, the response headers, the multipart binding (a missing or empty part, the bytes and file name reaching the command), the size limit refused before the body is read, and a signed-out and a non-member request for every endpoint. What the handlers do is in `KungFood.Integration.Tests`.
+`RecipePhotosOverTheApi.cs` and the import files (`ImportsOverTheApi.cs`, `ImportFilesOverTheApi.cs`, `ImportReadsOverTheApi.cs`, `SavingAnImportOverTheApi.cs`, helpers in `ImportApiFixtures.cs`) are on `EdgeOnlySite`: the status and problem of each refusal, the wire JSON, the response headers, the multipart binding (a missing or empty part, the bytes and file name reaching the command), the size limit refused before the body is read, and a signed-out and a non-member request for every endpoint. What the handlers do is in `KungFood.Integration.Tests`.
 
 ## Run
 

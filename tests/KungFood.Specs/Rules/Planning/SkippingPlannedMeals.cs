@@ -14,7 +14,7 @@ public class SkippingPlannedMeals
             var meal in new[]
             {
                 CreateEatingOutMeal(GetDayOfWeek(1)),
-                FindLeftovers(dal, GetDayOfWeek(2)),
+                CreateLeftoversMeal(dal, GetDayOfWeek(2)),
             }
         )
         {

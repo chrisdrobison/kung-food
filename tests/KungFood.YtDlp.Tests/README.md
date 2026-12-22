@@ -8,7 +8,7 @@ Tests of the YouTube video reader ([ADR 0164](../../doc/decisions/0164-youtube-v
 
 ## Rules
 
-1. Never run the real program or reach the network. `StandIn` records each run's arguments and environment and writes the files the test chose.
+1. Never run the real program or reach the network. `StandInYtDlp` records each run's arguments and environment and writes the files the test chose.
 2. Choosing the captions is pure and tested directly (`ChoosingCaptions`). Everything else goes through `IVideoReader.ReadAsync`.
 3. All text is invented, never a real video's.
 4. The stand-in is a shell script, so these tests do not run on Windows.

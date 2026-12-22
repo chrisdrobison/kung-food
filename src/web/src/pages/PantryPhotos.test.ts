@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { File as NodeFile } from 'node:buffer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ModelUsageDetail, PantryDetail, PantryPhotoProposalDetail } from '@/api'
+import type { PantryDetail, PantryPhotoProposalDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { getPhotosRefusal } from '@/features/pantry/pantrySource'
 import { cook, makeProblemResponse } from '@/test/authFakes'
@@ -11,13 +11,12 @@ import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { findDialog, readText } from '@/test/queries'
+import { makeUsage } from '@/test/modelUsageFakes'
 
 const base = `/api/households/${householdId}`
 const pantryPath = `${base}/pantry`
 const freezerId = 'bbbbbbbb-0000-4000-8000-000000000001'
 const cupboardId = 'bbbbbbbb-0000-4000-8000-000000000002'
-
-const makeUsage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
 
 let pantry: PantryDetail
 let proposal: PantryPhotoProposalDetail

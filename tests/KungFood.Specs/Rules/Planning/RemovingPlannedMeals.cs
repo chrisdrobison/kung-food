@@ -30,8 +30,8 @@ public class RemovingPlannedMeals
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
         var plan = CreatePlan(
             dal,
-            FindLeftovers(dal, GetDayOfWeek(3)),
-            FindLeftovers(dal, GetDayOfWeek(3)),
+            CreateLeftoversMeal(dal, GetDayOfWeek(3)),
+            CreateLeftoversMeal(dal, GetDayOfWeek(3)),
             CreateRecipeMeal(GetDayOfWeek(3), "Rice"),
             CreateRecipeMeal(GetDayOfWeek(1), "Pie")
         );
@@ -49,7 +49,7 @@ public class RemovingPlannedMeals
     public async Task Removing_leftovers_leaves_their_source_as_it_was()
     {
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal", scale: new Kitchen.Rational(2));
-        var leftovers = FindLeftovers(dal, GetDayOfWeek(3));
+        var leftovers = CreateLeftoversMeal(dal, GetDayOfWeek(3));
         var plan = CreatePlan(dal, leftovers);
 
         var removed = WeekPlanRules.Remove(plan, leftovers.Id)!;

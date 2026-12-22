@@ -6,10 +6,10 @@ import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMealMenu, findMealMenuButton, readMenuEntries } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { household, householdId, soupId } from '@/test/recipeFakes'
+import { household, householdId, makeFraction, soupId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, makeFraction, readText } from '@/test/queries'
+import { findDialog, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const week = `${base}/week-plans/2026-12-14`

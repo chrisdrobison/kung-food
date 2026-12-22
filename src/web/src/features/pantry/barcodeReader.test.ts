@@ -55,7 +55,7 @@ describe('startCamera', () => {
     vi.unstubAllGlobals()
   })
 
-  function findCameraInput() {
+  function stubCamera() {
     const stop = vi.fn()
     const getUserMedia = vi.fn(async () => ({ getTracks: () => [{ stop }] }))
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
@@ -65,7 +65,7 @@ describe('startCamera', () => {
 
   it('asks for the rear camera, looks about every 200 ms, and stops at the first number', async () => {
     vi.useFakeTimers()
-    const { stop, getUserMedia, video } = findCameraInput()
+    const { stop, getUserMedia, video } = stubCamera()
     const detect = vi.fn<Detector['detect']>().mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValue(makeReading('5000157024671'))
     const onRead = vi.fn()
 
@@ -90,7 +90,7 @@ describe('startCamera', () => {
 
   it('stops looking and releases the camera when asked', async () => {
     vi.useFakeTimers()
-    const { stop, video } = findCameraInput()
+    const { stop, video } = stubCamera()
     const detect = vi.fn<Detector['detect']>().mockResolvedValue([])
 
     const running = await startCamera({ detect }, video, vi.fn())
