@@ -65,7 +65,7 @@ const lineMenu = (app: App, line = 1, group = 1) => menuButton(app.root, `More f
 
 const showParts = async (app: App, line = 1) => {
   await chooseFromMenu(lineMenu(app, line), 'Show the parts')
-  await app.settle()
+  await vi.waitFor(() => expect(app.input('Quantity')).not.toBeNull())
 }
 
 const fieldsOf = (app: App, label: string) =>
