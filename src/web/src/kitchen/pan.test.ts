@@ -23,26 +23,26 @@ interface Row {
   expect: { refused?: boolean; factor?: Fraction; offer?: Fraction }
 }
 
-const rows = (JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../fixtures/kitchen/pan/pan.json'), 'utf8')) as { rows: Row[] }).rows
+const makeRows = (JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../fixtures/kitchen/pan/pan.json'), 'utf8')) as { rows: Row[] }).rows
 
 const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
-const text = (value: Fraction | undefined) => (value ? ratioToString(fraction(value)) : null)
+const readText = (value: Fraction | undefined) => (value ? ratioToString(fraction(value)) : null)
 
-function pan(row: PanRow): Pan {
+function toPan(row: PanRow): Pan {
   if (row.shape === 'rectangle') return { shape: 'rectangle', width: fraction(row.width!), length: fraction(row.length!), unit: row.unit }
   return { shape: row.shape, size: fraction(row.size!), unit: row.unit }
 }
 
 describe('Pan golden fixtures', () => {
   it('reads the shared fixture file', () => {
-    expect(rows.length).toBeGreaterThanOrEqual(15)
+    expect(makeRows.length).toBeGreaterThanOrEqual(15)
   })
 
-  it.each(rows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
-    const factor = calculatePanFactor(pan(row.recipe), pan(row.yours))
+  it.each(makeRows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
+    const factor = calculatePanFactor(toPan(row.recipe), toPan(row.yours))
 
-    expect(factor && ratioToString(factor)).toBe(text(row.expect.factor))
-    if (factor) expect((offerAnchorMultiplier(factor) && ratioToString(offerAnchorMultiplier(factor)!)) ?? null).toBe(text(row.expect.offer))
+    expect(factor && ratioToString(factor)).toBe(readText(row.expect.factor))
+    if (factor) expect((offerAnchorMultiplier(factor) && ratioToString(offerAnchorMultiplier(factor)!)) ?? null).toBe(readText(row.expect.offer))
     else expect(row.expect.refused).toBe(true)
   })
 })

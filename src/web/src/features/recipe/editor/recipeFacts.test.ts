@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createBlankFacts, checkFacts, buildFactsBody, toFactsFromImport, toFactsFromRecipe, listFilledNotes } from './recipeFacts'
 
-const facts = (over: Partial<ReturnType<typeof createBlankFacts>> = {}) => ({ ...createBlankFacts(), ...over })
-const withYield = (amount: string, amountTo = '', unit = '') => facts({ yield: { amount, amountTo, unit } })
-const note = (text: string) => ({ key: text, text })
+const makeFacts = (over: Partial<ReturnType<typeof createBlankFacts>> = {}) => ({ ...createBlankFacts(), ...over })
+const withYield = (amount: string, amountTo = '', unit = '') => makeFacts({ yield: { amount, amountTo, unit } })
+const makeNote = (text: string) => ({ key: text, text })
 
 describe('checking the yield, times and notes', () => {
   it('finds nothing wrong with empty facts', () => {
@@ -30,17 +30,17 @@ describe('checking the yield, times and notes', () => {
   })
 
   it.each([['0'], ['1.5'], ['abc'], ['10081'], ['-3']])('refuses the minutes %s', (minutes) => {
-    expect(checkFacts(facts({ prepMinutes: minutes })).map((p) => p.field)).toEqual(['prepMinutes'])
+    expect(checkFacts(makeFacts({ prepMinutes: minutes })).map((p) => p.field)).toEqual(['prepMinutes'])
   })
 
   it('accepts the smallest and the largest minutes', () => {
-    expect(checkFacts(facts({ prepMinutes: '1', cookMinutes: '10080' }))).toEqual([])
+    expect(checkFacts(makeFacts({ prepMinutes: '1', cookMinutes: '10080' }))).toEqual([])
   })
 
   it('refuses more than 20 notes and a note over 2000 characters, ignoring empty notes', () => {
-    expect(checkFacts(facts({ notes: Array.from({ length: 21 }, (_, i) => note(`n${i}`)) })).map((p) => p.field)).toEqual(['notes'])
-    expect(checkFacts(facts({ notes: [...Array.from({ length: 20 }, (_, i) => note(`n${i}`)), note('  ')] }))).toEqual([])
-    expect(checkFacts(facts({ notes: [note('x'.repeat(2001))] })).map((p) => p.field)).toEqual(['notes[0]'])
+    expect(checkFacts(makeFacts({ notes: Array.from({ length: 21 }, (_, i) => makeNote(`n${i}`)) })).map((p) => p.field)).toEqual(['notes'])
+    expect(checkFacts(makeFacts({ notes: [...Array.from({ length: 20 }, (_, i) => makeNote(`n${i}`)), makeNote('  ')] }))).toEqual([])
+    expect(checkFacts(makeFacts({ notes: [makeNote('x'.repeat(2001))] })).map((p) => p.field)).toEqual(['notes[0]'])
   })
 })
 
@@ -51,7 +51,7 @@ describe('the body sent for facts', () => {
 
   it('sends the exact yield, whole minutes and trimmed notes', () => {
     expect(
-      buildFactsBody(facts({ yield: { amount: '1 1/2', amountTo: '2', unit: ' dozen ' }, prepMinutes: '10', totalMinutes: '90', notes: [note(' Keeps. '), note(' ')] })),
+      buildFactsBody(makeFacts({ yield: { amount: '1 1/2', amountTo: '2', unit: ' dozen ' }, prepMinutes: '10', totalMinutes: '90', notes: [makeNote(' Keeps. '), makeNote(' ')] })),
     ).toEqual({
       yield: { amount: { numerator: 3, denominator: 2 }, amountTo: { numerator: 2, denominator: 1 }, unit: 'dozen' },
       prepMinutes: 10,

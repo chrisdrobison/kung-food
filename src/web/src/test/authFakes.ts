@@ -23,7 +23,7 @@ export function stubPasskeyBrowser() {
   }
 }
 
-export function problem(status: number, slug: string, detail: string) {
+export function makeProblemResponse(status: number, slug: string, detail: string) {
   return Response.json(
     { type: `urn:kungfood:problem:${slug}`, title: slug, status, detail },
     { status, headers: { 'Content-Type': 'application/problem+json' } },

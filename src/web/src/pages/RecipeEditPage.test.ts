@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { NewRecipe, RecipeDetail, RecipeUpdate } from '@/api'
 import { clearOffline, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
-import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
+import { chooseFromMenu, readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { pressAndWait } from '@/test/pressAndWait'
 import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
@@ -15,13 +15,13 @@ const base = {
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
 }
-const refusal = (status: number, slug: string, detail: string, extra: object = {}) =>
+const makeRefusalResponse = (status: number, slug: string, detail: string, extra: object = {}) =>
   Response.json(
     { type: `urn:kungfood:problem:${slug}`, title: slug, status, detail, ...extra },
     { status, headers: { 'Content-Type': 'application/problem+json' } },
   )
 
-const saved = (over: Partial<RecipeDetail> = {}): RecipeDetail => ({
+const saveRecipeInEditor = (over: Partial<RecipeDetail> = {}): RecipeDetail => ({
   ...soup,
   id: 'new-recipe',
   title: 'Flatbread',
@@ -53,14 +53,14 @@ const typeLine = async (app: App, text: string) => {
   await app.settle()
 }
 
-const lineMenu = (app: App, line = 1, group = 1) => menuButton(app.root, `More for Ingredient ${line} of ingredient group ${group}`)!
+const lineMenu = (app: App, line = 1, group = 1) => findMenuButton(app.root, `More for Ingredient ${line} of ingredient group ${group}`)!
 
 const showParts = async (app: App, line = 1) => {
   await chooseFromMenu(lineMenu(app, line), 'Show the parts')
   await vi.waitFor(() => expect(app.input('Quantity')).not.toBeNull())
 }
 
-const fieldsOf = (app: App, label: string) =>
+const findAllFieldsOf = (app: App, label: string) =>
   [...app.root.querySelectorAll('label')].filter((l) => l.textContent?.trim() === label)
 
 // A save opens this page; its first load can take longer than a wait allows.
@@ -88,7 +88,7 @@ describe('the chips on a line', () => {
   })
 
   it('keep a correction and send it with the original text', async () => {
-    const app = await open('/recipes/new', { [`POST ${recipes}`]: () => Response.json(saved(), { status: 201 }) })
+    const app = await open('/recipes/new', { [`POST ${recipes}`]: () => Response.json(saveRecipeInEditor(), { status: 201 }) })
     app.type(app.input('Title'), 'Flatbread')
     await typeLine(app, '2 cups flour')
     await showParts(app)
@@ -113,7 +113,7 @@ describe('the chips on a line', () => {
 
 describe('saving a new recipe', () => {
   it('sends the recipe, keeps the offline copy and shows the recipe', async () => {
-    const created = saved()
+    const created = saveRecipeInEditor()
     const app = await open('/recipes/new', {
       [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
       [`GET ${recipes}/new-recipe`]: () => Response.json(created),
@@ -162,10 +162,10 @@ describe('saving a new recipe', () => {
   })
 
   it('keeps the blank rows after a failed save, so the line can be typed without adding one', async () => {
-    const app = await open('/recipes/new', { [`POST ${recipes}`]: () => Response.json(saved(), { status: 201 }) })
+    const app = await open('/recipes/new', { [`POST ${recipes}`]: () => Response.json(saveRecipeInEditor(), { status: 201 }) })
     await save(app)
-    expect(fieldsOf(app, 'Ingredient 1')).toHaveLength(1)
-    expect(fieldsOf(app, 'Step 1')).toHaveLength(1)
+    expect(findAllFieldsOf(app, 'Ingredient 1')).toHaveLength(1)
+    expect(findAllFieldsOf(app, 'Step 1')).toHaveLength(1)
     app.type(app.input('Title'), 'Flatbread')
     await typeLine(app, '2 cups flour')
     await save(app)
@@ -177,7 +177,7 @@ describe('saving a new recipe', () => {
   it('shows a recipe-invalid message at the field the problem names and focuses it', async () => {
     const app = await open('/recipes/new', {
       [`POST ${recipes}`]: () =>
-        refusal(400, 'recipe-invalid', "The recipe's ingredientGroups[0].lines[0].unit needs a quantity.", {
+        makeRefusalResponse(400, 'recipe-invalid', "The recipe's ingredientGroups[0].lines[0].unit needs a quantity.", {
           field: 'ingredientGroups[0].lines[0].unit',
         }),
     })
@@ -217,11 +217,11 @@ describe('saving a new recipe', () => {
 })
 
 describe('editing a recipe', () => {
-  const edit = (answers: Answers = {}) =>
+  const openRecipeEditor = (answers: Answers = {}) =>
     open(`/recipes/${soupId}/edit`, { [`GET ${recipes}/${soupId}`]: () => Response.json(soup), ...answers })
 
   it('fills the form from the saved recipe', async () => {
-    const app = await edit()
+    const app = await openRecipeEditor()
     expect(app.input('Title').value).toBe('Lentil soup')
     expect(app.input('Ingredient 1').value).toBe('1/3 cup flour')
     expect(app.input('Step 2').value).toBe('Add the lentils.')
@@ -229,7 +229,7 @@ describe('editing a recipe', () => {
 
   it('sends the version and the ids it kept, then shows the recipe', async () => {
     let current = soup
-    const app = await edit({
+    const app = await openRecipeEditor({
       [`GET ${recipes}/${soupId}`]: () => Response.json(current),
       [`PUT ${recipes}/${soupId}`]: () => Response.json((current = { ...soup, title: 'Better soup', version: 2 })),
     })
@@ -247,9 +247,9 @@ describe('editing a recipe', () => {
 
   it('says someone else saved first, keeps what was typed and offers the latest version', async () => {
     let reads = 0
-    const app = await edit({
+    const app = await openRecipeEditor({
       [`GET ${recipes}/${soupId}`]: () => Response.json(reads++ === 0 ? soup : { ...soup, title: 'Their soup', version: 3 }),
-      [`PUT ${recipes}/${soupId}`]: () => refusal(409, 'recipe-changed', 'The recipe was changed.'),
+      [`PUT ${recipes}/${soupId}`]: () => makeRefusalResponse(409, 'recipe-changed', 'The recipe was changed.'),
     })
     app.type(app.input('Title'), 'My soup')
     await save(app)
@@ -300,14 +300,14 @@ describe('leaving with unsaved changes', () => {
 
   it('asks the browser before the page unloads, only when something changed', async () => {
     const app = await open('/recipes/new')
-    const unload = () => {
+    const dispatchUnload = () => {
       const event = new Event('beforeunload', { cancelable: true })
       window.dispatchEvent(event)
       return event.defaultPrevented
     }
-    expect(unload()).toBe(false)
+    expect(dispatchUnload()).toBe(false)
     app.type(app.input('Title'), 'Flatbread')
-    expect(unload()).toBe(true)
+    expect(dispatchUnload()).toBe(true)
   })
 })
 
@@ -318,11 +318,11 @@ describe('adding and removing', () => {
     app.type(first, '1 cup rice')
     first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await app.settle()
-    expect(fieldsOf(app, 'Ingredient 2')).toHaveLength(1)
+    expect(findAllFieldsOf(app, 'Ingredient 2')).toHaveLength(1)
     expect(document.activeElement).toBe(app.input('Ingredient 2'))
 
     await chooseFromMenu(lineMenu(app, 2), 'Remove')
-    await vi.waitFor(() => expect(fieldsOf(app, 'Ingredient 2')).toHaveLength(0))
+    await vi.waitFor(() => expect(findAllFieldsOf(app, 'Ingredient 2')).toHaveLength(0))
   })
 
   it('adds an ingredient group and a step group', async () => {
@@ -345,17 +345,17 @@ describe('linking an ingredient in a step', () => {
     return area
   }
 
-  const options = (app: App) => [...app.root.querySelectorAll<HTMLElement>('[role="option"]')]
+  const findAllOptions = (app: App) => [...app.root.querySelectorAll<HTMLElement>('[role="option"]')]
 
   const pick = async (app: App, at: number) => {
-    const option = options(app)[at]!
+    const option = findAllOptions(app)[at]!
     option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
     option.click()
     await app.settle()
   }
 
   it('shows the picked line inline as a chip, and sends the link by ref with the new line', async () => {
-    const created = saved()
+    const created = saveRecipeInEditor()
     const app = await open('/recipes/new', {
       [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
       [`GET ${recipes}/new-recipe`]: () => Response.json(created),
@@ -363,7 +363,7 @@ describe('linking an ingredient in a step', () => {
     app.type(app.input('Title'), 'Omelette')
     app.type(app.input('Ingredient 1'), '2 eggs')
     await typeAt(app, 'Step 1', 'Whisk @e')
-    expect(options(app).map((o) => o.textContent)).toEqual(['eggs2 eggs'])
+    expect(findAllOptions(app).map((o) => o.textContent)).toEqual(['eggs2 eggs'])
 
     await pick(app, 0)
 
@@ -417,7 +417,7 @@ describe('linking an ingredient in a step', () => {
     const app = await open(`/recipes/${soupId}/edit`, {
       [`GET ${recipes}/${soupId}`]: () => Response.json(linkedSoup),
       [`PUT ${recipes}/${soupId}`]: () =>
-        refusal(400, 'recipe-invalid', "The recipe's stepGroups[0].steps[0].links[0].lineId is not a line of this recipe.", {
+        makeRefusalResponse(400, 'recipe-invalid', "The recipe's stepGroups[0].steps[0].links[0].lineId is not a line of this recipe.", {
           field: 'stepGroups[0].steps[0].links[0].lineId',
         }),
     })
@@ -428,7 +428,7 @@ describe('linking an ingredient in a step', () => {
 })
 
 describe('yield, times and notes', () => {
-  const created = () => ({ [`POST ${recipes}`]: () => Response.json(saved(), { status: 201 }), [`GET ${recipes}/new-recipe`]: () => Response.json(saved()) })
+  const created = () => ({ [`POST ${recipes}`]: () => Response.json(saveRecipeInEditor(), { status: 201 }), [`GET ${recipes}/new-recipe`]: () => Response.json(saveRecipeInEditor()) })
 
   it('keeps the editor bar small on a phone: a smaller heading, Save for the visible word, Save recipe as its name, no outline on the heading', async () => {
     const app = await open('/recipes/new')
@@ -540,13 +540,13 @@ describe('yield, times and notes', () => {
     const app = await open(`/recipes/${soupId}/edit`, { [`GET ${recipes}/${soupId}`]: () => Response.json(withNotes) })
     const notes = () => [...app.root.querySelectorAll<HTMLTextAreaElement>('[data-note] textarea')].map((t) => t.value)
 
-    const noteMenu = (n: number) => menuButton(app.root, `More for note ${n}`)!
+    const noteMenu = (n: number) => findMenuButton(app.root, `More for note ${n}`)!
     await chooseFromMenu(noteMenu(3), 'Move up')
     await vi.waitFor(() => expect(notes()).toEqual(['A', 'C', 'B']))
     await chooseFromMenu(noteMenu(1), 'Move down')
     await vi.waitFor(() => expect(notes()).toEqual(['C', 'A', 'B']))
     await openMenu(noteMenu(1))
-    expect(entryNamed('Move up')!.hasAttribute('data-disabled')).toBe(true)
+    expect(readEntryNamed('Move up')!.hasAttribute('data-disabled')).toBe(true)
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
     await chooseFromMenu(noteMenu(2), 'Remove')

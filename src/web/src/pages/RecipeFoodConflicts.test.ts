@@ -8,7 +8,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
-const conflict = (eaterName: string, food: string, kind: 'Allergy' | 'Avoids'): RecipeFoodConflictDetail => ({
+const makeConflict = (eaterName: string, food: string, kind: 'Allergy' | 'Avoids'): RecipeFoodConflictDetail => ({
   eaterId: `eater-${eaterName}`,
   eaterName,
   food: food.toLowerCase(),
@@ -33,7 +33,7 @@ async function openRecipe(detail: RecipeDetail) {
   return app
 }
 
-const notices = (app: Awaited<ReturnType<typeof openRecipe>>) =>
+const findAllNotices = (app: Awaited<ReturnType<typeof openRecipe>>) =>
   [...app.root.querySelectorAll<HTMLElement>('[data-recipe-conflict]')].map((n) => [n.getAttribute('data-kind'), n.getAttribute('data-food'), n.textContent?.replace(/\s+/g, ' ').trim()])
 
 beforeEach(async () => {
@@ -51,14 +51,14 @@ describe('the foods on a recipe that someone does not eat', () => {
     const app = await openRecipe({
       ...soup,
       foodConflicts: [
-        conflict('Robin', 'Mushroom', 'Avoids'),
-        conflict('Sam', 'Peanut', 'Allergy'),
-        conflict('Ada', 'Peanut', 'Allergy'),
-        conflict('Sam', 'Mushroom', 'Avoids'),
+        makeConflict('Robin', 'Mushroom', 'Avoids'),
+        makeConflict('Sam', 'Peanut', 'Allergy'),
+        makeConflict('Ada', 'Peanut', 'Allergy'),
+        makeConflict('Sam', 'Mushroom', 'Avoids'),
       ],
     })
 
-    expect(notices(app)).toEqual([
+    expect(findAllNotices(app)).toEqual([
       ['Allergy', 'peanut', 'Contains peanut: Ada and Sam are allergic.'],
       ['Avoids', 'mushroom', 'Contains mushroom: Robin and Sam do not eat it.'],
     ])
@@ -70,7 +70,7 @@ describe('the foods on a recipe that someone does not eat', () => {
   it('shows an allergy as an alert with the warning icon and a food avoided as a quieter notice with another icon', async () => {
     const app = await openRecipe({
       ...soup,
-      foodConflicts: [conflict('Sam', 'Peanut', 'Allergy'), conflict('Robin', 'Mushroom', 'Avoids')],
+      foodConflicts: [makeConflict('Sam', 'Peanut', 'Allergy'), makeConflict('Robin', 'Mushroom', 'Avoids')],
     })
 
     const allergy = app.root.querySelector<HTMLElement>('[data-recipe-conflict][data-kind="Allergy"]')!

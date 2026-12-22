@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { entryNamed, menuButton, openMenu } from '@/test/menus'
+import { readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -16,7 +16,7 @@ const online = {
   [`GET /api/households/${householdId}/recipes/${soupId}/cookbooks`]: () => Response.json([]),
   [`GET /api/households/${householdId}/cookbooks`]: () => Response.json([]),
 }
-const unreachable = () => {
+const throwFetchFailure = () => {
   throw new TypeError('Failed to fetch')
 }
 
@@ -45,12 +45,12 @@ afterEach(() => {
 })
 
 describe('downloading a recipe', () => {
-  const moreFor = (app: Awaited<ReturnType<typeof openRecipe>>) => menuButton(app.root, 'More for this recipe')!
+  const moreFor = (app: Awaited<ReturnType<typeof openRecipe>>) => findMenuButton(app.root, 'More for this recipe')!
 
   it('is an item in the recipe menu that links to the recipe export', async () => {
     const app = await openRecipe()
     await openMenu(moreFor(app))
-    const item = entryNamed('Download')!
+    const item = readEntryNamed('Download')!
 
     expect(item.getAttribute('href')).toBe(`/api/households/${householdId}/recipes/${soupId}/export`)
     expect(item.hasAttribute('download')).toBe(true)
@@ -64,12 +64,12 @@ describe('downloading a recipe', () => {
     const app = await openRecipe(online)
     app.stop()
     const second = await openRecipe({
-      'GET /api/auth/me': unreachable,
-      'GET /api/households': unreachable,
-      [recipePath]: unreachable,
+      'GET /api/auth/me': throwFetchFailure,
+      'GET /api/households': throwFetchFailure,
+      [recipePath]: throwFetchFailure,
     })
     await openMenu(moreFor(second))
-    const item = entryNamed('Download')!
+    const item = readEntryNamed('Download')!
 
     expect(item.hasAttribute('data-disabled')).toBe(true)
     expect(item.getAttribute('href')).toBeNull()
@@ -81,7 +81,7 @@ describe('downloading a recipe', () => {
     setOnLine(false)
     const app = await openRecipe()
     await openMenu(moreFor(app))
-    const item = entryNamed('Download')!
+    const item = readEntryNamed('Download')!
 
     expect(item.hasAttribute('data-disabled')).toBe(true)
     expect(item.getAttribute('href')).toBeNull()
@@ -132,7 +132,7 @@ describe('downloading everything', () => {
   })
 
   it('is disabled with its reason when the account page cannot reach the server', async () => {
-    const app = await openAccount({ ...account, 'GET /api/auth/sign-in-methods': unreachable })
+    const app = await openAccount({ ...account, 'GET /api/auth/sign-in-methods': throwFetchFailure })
     await vi.waitFor(() => expect(app.root.querySelector('[data-your-data]')!.textContent).toContain('Downloading and bringing in an archive need a connection.'))
 
     expect(app.root.querySelector('[data-your-data] a')).toBeNull()

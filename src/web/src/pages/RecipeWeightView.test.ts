@@ -5,18 +5,18 @@ import type { IngredientLineDetail, RecipeDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { menuEntriesOf } from '@/test/menus'
+import { readMenuEntries } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { chooseFactor, chooseUnits, unitsButton } from '@/test/recipeToolbar'
-import { frac, household, householdId, line, soupId } from '@/test/recipeFakes'
+import { chooseFactor, chooseUnits, findUnitsButton } from '@/test/recipeToolbar'
+import { makeFrac, household, householdId, makeLine, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
-const estimate = (grams: number, gramsTo: number | null = null): IngredientLineDetail['weight'] => ({
-  grams: frac(grams),
-  gramsTo: gramsTo === null ? null : frac(gramsTo),
+const makeEstimate = (grams: number, gramsTo: number | null = null): IngredientLineDetail['weight'] => ({
+  grams: makeFrac(grams),
+  gramsTo: gramsTo === null ? null : makeFrac(gramsTo),
   source: 'usda',
   estimate: true,
-  basis: { measure: 'cup', preparation: null, grams: frac(grams) },
+  basis: { measure: 'cup', preparation: null, grams: makeFrac(grams) },
 })
 
 const bakes: RecipeDetail = {
@@ -25,18 +25,18 @@ const bakes: RecipeDetail = {
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
   version: 1,
-  yield: { amount: frac(4), amountTo: null, unit: 'servings' },
+  yield: { amount: makeFrac(4), amountTo: null, unit: 'servings' },
   ingredientGroups: [
     {
       id: 'g1',
       name: null,
       lines: [
-        line('flour', { text: '2 cups all-purpose flour', quantity: frac(2), unit: 'cup', food: 'all-purpose flour', weight: estimate(250) }),
-        line('butter', { text: '200 g butter', quantity: frac(200), unit: 'g', food: 'butter' }),
-        line('salt', { text: '1/2 tsp salt', quantity: frac(1, 2), unit: 'tsp', food: 'salt', weight: estimate(3) }),
-        line('garlic', { text: '2 to 3 cloves garlic', quantity: frac(2), quantityTo: frac(3), food: 'garlic', weight: estimate(6, 9) }),
-        line('nectar', { text: '1 cup dragon fruit nectar', quantity: frac(1), unit: 'cup', food: 'dragon fruit nectar' }),
-        line('loose', { text: 'a handful of parsley' }),
+        makeLine('flour', { text: '2 cups all-purpose flour', quantity: makeFrac(2), unit: 'cup', food: 'all-purpose flour', weight: makeEstimate(250) }),
+        makeLine('butter', { text: '200 g butter', quantity: makeFrac(200), unit: 'g', food: 'butter' }),
+        makeLine('salt', { text: '1/2 tsp salt', quantity: makeFrac(1, 2), unit: 'tsp', food: 'salt', weight: makeEstimate(3) }),
+        makeLine('garlic', { text: '2 to 3 cloves garlic', quantity: makeFrac(2), quantityTo: makeFrac(3), food: 'garlic', weight: makeEstimate(6, 9) }),
+        makeLine('nectar', { text: '1 cup dragon fruit nectar', quantity: makeFrac(1), unit: 'cup', food: 'dragon fruit nectar' }),
+        makeLine('loose', { text: 'a handful of parsley' }),
       ],
     },
   ],
@@ -60,18 +60,18 @@ const bakes: RecipeDetail = {
 }
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
-const answers = (detail: RecipeDetail = bakes) => ({
+const buildAnswerRoutes = (detail: RecipeDetail = bakes) => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
   [recipePath]: () => Response.json(detail),
 })
-const offline = () => {
+const throwOfflineError = () => {
   throw new TypeError('Failed to fetch')
 }
 
 const mounted: { stop: () => void; root: HTMLElement }[] = []
 
-async function open(path = `/recipes/${soupId}`, table: Record<string, () => Response> = answers()) {
+async function open(path = `/recipes/${soupId}`, table: Record<string, () => Response> = buildAnswerRoutes()) {
   stubViewport(1360)
   stubContainerWidth(1120)
   const app = await mountRoutedApp(path, table, true)
@@ -86,10 +86,10 @@ const amounts = (app: Mounted) => [...app.root.querySelectorAll('[data-ingredien
 const setView = (units: string, scale = '1', weightUnit?: string) =>
   localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale, units, ...(weightUnit ? { weightUnit } : {}) }))
 const pageNote = (app: Mounted) => app.root.querySelector('[data-weight-note]')?.textContent?.trim()
-const infoButton = (app: Mounted, within = 'main') =>
+const findInfoButton = (app: Mounted, within = 'main') =>
   app.root.querySelector<HTMLElement>(`${within} button[aria-label="About estimated weights"]`)
 async function openNote(app: Mounted, within = 'main', inside = 'body') {
-  infoButton(app, within)!.click()
+  findInfoButton(app, within)!.click()
   await vi.waitFor(() => expect(document.querySelector(`${inside} [data-weight-note]`)).not.toBeNull())
   return document.querySelector(`${inside} [data-weight-note]`)!
 }
@@ -112,14 +112,14 @@ afterEach(() => {
 describe('the weight view of a recipe', () => {
   it('is Grams and Ounces in the units menu, beside US and Metric, and US is the start', async () => {
     const app = await open()
-    const entries = await menuEntriesOf(unitsButton(app.root))
+    const entries = await readMenuEntries(findUnitsButton(app.root))
     expect(entries.map((e) => [e.textContent!.trim(), e.getAttribute('aria-checked')])).toEqual([
       ['US', 'true'],
       ['Metric', 'false'],
       ['Grams', 'false'],
       ['Ounces', 'false'],
     ])
-    expect(unitsButton(app.root).getAttribute('aria-label')).toBe('Units: US')
+    expect(findUnitsButton(app.root).getAttribute('aria-label')).toBe('Units: US')
     expect(amounts(app)[0]).toBe('2 cups')
     expect(pageNote(app)).toBeUndefined()
   })
@@ -174,7 +174,7 @@ describe('the weight view of a recipe', () => {
 
   it('has no note and no mark for a recipe with nothing to weigh', async () => {
     const plain = { ...bakes, ingredientGroups: [{ id: 'g', name: null, lines: [bakes.ingredientGroups[0]!.lines[1]!, bakes.ingredientGroups[0]!.lines[4]!] }] }
-    const app = await open(`/recipes/${soupId}`, answers(plain))
+    const app = await open(`/recipes/${soupId}`, buildAnswerRoutes(plain))
     await chooseUnits(app.root, 'Grams')
 
     expect(amounts(app)).toEqual(['200 g', '240 mL'])
@@ -196,7 +196,7 @@ describe('the weight view of a recipe', () => {
   it('shows a recipe cached before weights existed with no weights', async () => {
     const cached = JSON.parse(JSON.stringify(bakes)) as RecipeDetail
     for (const lineDetail of cached.ingredientGroups[0]!.lines) delete (lineDetail as { weight?: unknown }).weight
-    const app = await open(`/recipes/${soupId}`, answers(cached))
+    const app = await open(`/recipes/${soupId}`, buildAnswerRoutes(cached))
     await chooseUnits(app.root, 'Grams')
 
     expect(amounts(app)).toEqual(['475 mL', '200 g', '½ tsp', '2 to 3', '240 mL', ''])
@@ -210,7 +210,7 @@ describe('the weight view of a recipe', () => {
     setView('weight')
 
     localStorage.setItem('kf-signed-in', '1')
-    const second = await open(`/recipes/${soupId}`, { 'GET /api/auth/me': offline, 'GET /api/households': offline, [recipePath]: offline })
+    const second = await open(`/recipes/${soupId}`, { 'GET /api/auth/me': throwOfflineError, 'GET /api/households': throwOfflineError, [recipePath]: throwOfflineError })
 
     expect(second.root.querySelector('main')!.textContent).toContain('saved on this device')
     expect(amounts(second)[0]).toBe('~250 g')
@@ -259,7 +259,7 @@ describe('the weight view in ounces', () => {
 })
 
 describe('cook mode in the weight view', () => {
-  const stepRows = (app: Mounted) =>
+  const readStepRows = (app: Mounted) =>
     [...app.root.querySelectorAll('[data-step-ingredient]')].map((li) => [li.querySelector('[data-amount]')!.textContent!.trim(), li.querySelector('[data-name]')!.textContent!.trim()])
 
   it('shows the linked ingredients with the same weights and the same note', async () => {
@@ -267,7 +267,7 @@ describe('cook mode in the weight view', () => {
     const app = await open(`/recipes/${soupId}/cook`)
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 
-    expect(stepRows(app)).toEqual([
+    expect(readStepRows(app)).toEqual([
       ['200 g', 'butter'],
       ['~250 g', 'all-purpose flour'],
     ])
@@ -281,7 +281,7 @@ describe('cook mode in the weight view', () => {
     const app = await open(`/recipes/${soupId}/cook`)
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 
-    expect(stepRows(app).map(([amount]) => amount)).toEqual(['400 g', '~500 g'])
+    expect(readStepRows(app).map(([amount]) => amount)).toEqual(['400 g', '~500 g'])
   })
 
   it('follows grams or ounces, with the same marks and note', async () => {
@@ -289,12 +289,12 @@ describe('cook mode in the weight view', () => {
     const app = await open(`/recipes/${soupId}/cook`)
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 
-    expect(stepRows(app)).toEqual([
+    expect(readStepRows(app)).toEqual([
       ['7 oz', 'butter'],
       ['~9 oz', 'all-purpose flour'],
     ])
     expect(app.root.querySelector('[data-step-ingredient] [data-weight-estimate]')!.getAttribute('aria-label')).toBe('about 9 ounces, estimated')
-    expect(infoButton(app, '[data-step-ingredients]')).not.toBeNull()
+    expect(findInfoButton(app, '[data-step-ingredients]')).not.toBeNull()
     expect([...app.root.querySelectorAll('[data-inline-amount]')].map((a) => a.textContent!.trim())).toEqual(['(7 oz)', '(~9 oz)'])
   })
 
@@ -303,8 +303,8 @@ describe('cook mode in the weight view', () => {
     const app = await open(`/recipes/${soupId}/cook`)
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 
-    expect(stepRows(app).map(([amount]) => amount)).toEqual(['7 oz', '2 cups'])
-    expect(infoButton(app, '[data-cook-mode]')).toBeNull()
+    expect(readStepRows(app).map(([amount]) => amount)).toEqual(['7 oz', '2 cups'])
+    expect(findInfoButton(app, '[data-cook-mode]')).toBeNull()
   })
 
   it('gives the ingredient list the weights and the estimate in words', async () => {

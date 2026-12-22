@@ -24,7 +24,7 @@ const rows: Row[] = readdirSync(fixtureDirectory)
   .flatMap((name) => (JSON.parse(readFileSync(join(fixtureDirectory, name), 'utf8')) as { rows: Row[] }).rows)
 
 const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
-const text = (value: Fraction | undefined) => (value ? ratioToString(fraction(value)) : null)
+const readText = (value: Fraction | undefined) => (value ? ratioToString(fraction(value)) : null)
 
 function run(row: Row) {
   const base = fraction(row.base.amount)
@@ -45,10 +45,10 @@ describe('Servings golden fixtures', () => {
     const { factor, scaled } = run(row)
 
     if (row.expect.factor) {
-      expect(ratioToString(factor)).toBe(text(row.expect.factor))
+      expect(ratioToString(factor)).toBe(readText(row.expect.factor))
     }
-    expect(ratioToString(scaled.amount)).toBe(text(row.expect.amount))
-    expect(scaled.amountTo ? ratioToString(scaled.amountTo) : null).toBe(text(row.expect.to))
+    expect(ratioToString(scaled.amount)).toBe(readText(row.expect.amount))
+    expect(scaled.amountTo ? ratioToString(scaled.amountTo) : null).toBe(readText(row.expect.to))
     expect(formatYield(scaled)).toBe(row.expect.text)
   })
 })

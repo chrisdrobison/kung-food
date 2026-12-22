@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { problem } from '@/test/authFakes'
+import { makeProblemResponse } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 
 const token = 'Tq3v9Xk2mP7aLr4Zc8Nw1Yb6Hd5Js0GfUeRoIiSt_-'
 const saved = { 'POST /api/auth/password/reset': () => new Response(null, { status: 204 }) }
 const newPassword = 'a long enough password'
-const linkTo = (root: HTMLElement, text: string) =>
+const findLinkTo = (root: HTMLElement, text: string) =>
   [...root.querySelectorAll('a')].find((a) => a.textContent?.includes(text))
 
 function arriveWith(hash: string) {
@@ -60,7 +60,7 @@ describe('reset password page', () => {
 
   it('keeps the form and the token when the password is refused, so the same link can try again', async () => {
     arriveWith(`#${token}`)
-    let answer = problem(400, 'password-invalid', 'Use at least 12 characters.')
+    let answer = makeProblemResponse(400, 'password-invalid', 'Use at least 12 characters.')
     const app = await mountRoutedApp('/reset-password', { 'POST /api/auth/password/reset': () => answer })
     await save(app, 'short')
 
@@ -79,7 +79,7 @@ describe('reset password page', () => {
   it('says the link no longer works, with a way to ask for a new one, when the server refuses the token', async () => {
     arriveWith(`#${token}`)
     const app = await mountRoutedApp('/reset-password', {
-      'POST /api/auth/password/reset': () => problem(404, 'password-reset-not-usable', 'Gone.'),
+      'POST /api/auth/password/reset': () => makeProblemResponse(404, 'password-reset-not-usable', 'Gone.'),
     })
     await save(app)
 
@@ -87,7 +87,7 @@ describe('reset password page', () => {
     expect(alert.textContent).toContain('This link no longer works')
     expect(alert.textContent).toContain('Ask for a new one.')
     expect(app.root.querySelector('form')).toBeNull()
-    expect(linkTo(app.root, 'Forgot password')?.getAttribute('href')).toBe('/forgot-password')
+    expect(findLinkTo(app.root, 'Forgot password')?.getAttribute('href')).toBe('/forgot-password')
     app.stop()
   })
 
@@ -96,7 +96,7 @@ describe('reset password page', () => {
     const app = await mountRoutedApp('/reset-password', saved)
 
     expect(app.root.textContent).toContain('This link no longer works')
-    expect(linkTo(app.root, 'Forgot password')?.getAttribute('href')).toBe('/forgot-password')
+    expect(findLinkTo(app.root, 'Forgot password')?.getAttribute('href')).toBe('/forgot-password')
     expect(app.root.querySelector('form')).toBeNull()
     expect(app.requests.some((r) => r.url.endsWith('/password/reset'))).toBe(false)
     app.stop()

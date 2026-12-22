@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PlannedMealDetail } from '@/api'
 import { isAwaitingOutcome, formatWaitingWords } from './plannedMeals'
 
-const meal = (over: Partial<PlannedMealDetail> = {}): PlannedMealDetail => ({
+const makeMeal = (over: Partial<PlannedMealDetail> = {}): PlannedMealDetail => ({
   id: 'm',
   day: '2026-12-15',
   position: 0,
@@ -20,17 +20,17 @@ describe('whether a meal asks how it went', () => {
   const today = '2026-12-16'
 
   it('asks from the meal day on, never before', () => {
-    expect(isAwaitingOutcome(meal({ day: '2026-12-15' }), today)).toBe(true)
-    expect(isAwaitingOutcome(meal({ day: today }), today)).toBe(true)
-    expect(isAwaitingOutcome(meal({ day: '2026-12-17' }), today)).toBe(false)
+    expect(isAwaitingOutcome(makeMeal({ day: '2026-12-15' }), today)).toBe(true)
+    expect(isAwaitingOutcome(makeMeal({ day: today }), today)).toBe(true)
+    expect(isAwaitingOutcome(makeMeal({ day: '2026-12-17' }), today)).toBe(false)
   })
 
   it('asks only for a recipe meal whose recipe is there and that nobody answered', () => {
-    expect(isAwaitingOutcome(meal({ kind: 'EatingOut' }), today)).toBe(false)
-    expect(isAwaitingOutcome(meal({ kind: 'Leftovers' }), today)).toBe(false)
-    expect(isAwaitingOutcome(meal({ recipeGone: true }), today)).toBe(false)
-    expect(isAwaitingOutcome(meal({ outcome: { kind: 'Skipped' } }), today)).toBe(false)
-    expect(isAwaitingOutcome(meal({ outcome: { kind: 'Cooked' } }), today)).toBe(false)
+    expect(isAwaitingOutcome(makeMeal({ kind: 'EatingOut' }), today)).toBe(false)
+    expect(isAwaitingOutcome(makeMeal({ kind: 'Leftovers' }), today)).toBe(false)
+    expect(isAwaitingOutcome(makeMeal({ recipeGone: true }), today)).toBe(false)
+    expect(isAwaitingOutcome(makeMeal({ outcome: { kind: 'Skipped' } }), today)).toBe(false)
+    expect(isAwaitingOutcome(makeMeal({ outcome: { kind: 'Cooked' } }), today)).toBe(false)
   })
 })
 

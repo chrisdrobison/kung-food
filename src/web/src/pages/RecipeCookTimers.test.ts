@@ -30,7 +30,7 @@ const supper: RecipeDetail = {
   ],
 }
 
-const answers = (detail: RecipeDetail = supper) => ({
+const buildAnswerRoutes = (detail: RecipeDetail = supper) => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
   [recipePath]: () => Response.json(detail),
@@ -41,7 +41,7 @@ const mounted: { unmount: () => void }[] = []
 async function openCook(query = '', detail: RecipeDetail = supper) {
   stubViewport(390)
   stubContainerWidth(390)
-  const app = await mountRoutedApp(`/recipes/${soupId}/cook${query}`, answers(detail), true)
+  const app = await mountRoutedApp(`/recipes/${soupId}/cook${query}`, buildAnswerRoutes(detail), true)
   await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
   mounted.push(app)
   return app
@@ -55,17 +55,17 @@ const tap = async (app: Mounted, label: string) => {
   target.click()
   await flushPromises()
 }
-const rows = (app: Mounted) => [...app.root.querySelectorAll<HTMLElement>('[data-timer-id]')]
-const rowNames = (app: Mounted) => rows(app).map((row) => row.querySelector('[data-timer-name]')!.textContent!.trim())
-const clockOf = (app: Mounted, name: string) =>
-  rows(app)
+const findAllRows = (app: Mounted) => [...app.root.querySelectorAll<HTMLElement>('[data-timer-id]')]
+const rowNames = (app: Mounted) => findAllRows(app).map((row) => row.querySelector('[data-timer-name]')!.textContent!.trim())
+const readClockOf = (app: Mounted, name: string) =>
+  findAllRows(app)
     .find((row) => row.getAttribute('aria-label') === `${name} timer`)
     ?.querySelector('[data-timer-clock]')
     ?.textContent?.trim()
 /** Expects a timer clock to be within one second of the expected time. */
-const nearly = (app: Mounted, name: string, expected: string) => {
+const expectClockNear = (app: Mounted, name: string, expected: string) => {
   const seconds = (clock: string | undefined) => (clock ?? '').split(':').reduce((sum, part) => sum * 60 + Number(part), 0)
-  expect(Math.abs(seconds(clockOf(app, name)) - seconds(expected)), `${clockOf(app, name)} is not near ${expected}`).toBeLessThanOrEqual(1)
+  expect(Math.abs(seconds(readClockOf(app, name)) - seconds(expected)), `${readClockOf(app, name)} is not near ${expected}`).toBeLessThanOrEqual(1)
 }
 const stepText = (app: Mounted) => app.root.querySelector('[data-cook-text]')!.textContent!.replace(/\s+/g, ' ').trim()
 const heading = (app: Mounted) => app.root.querySelector('[data-cook-heading]')!.textContent!.trim()
@@ -77,7 +77,7 @@ const next = async (app: Mounted, times = 1) => {
 }
 const spokenAnnouncement = (app: Mounted) => app.root.querySelector('[data-timer-announcement]')!.textContent!.trim()
 
-const pass = async (ms: number) => {
+const advanceTime = async (ms: number) => {
   await vi.advanceTimersByTimeAsync(ms)
   await flushPromises()
 }
@@ -181,9 +181,9 @@ describe('starting and watching a timer', () => {
     const app = await openCook('?step=3')
     await tap(app, 'Start a 30 minute timer')
     expect(rowNames(app)).toEqual(['Step 3'])
-    expect(clockOf(app, 'Step 3')).toBe('30:00')
-    await pass(65_000)
-    nearly(app, 'Step 3', '28:55')
+    expect(readClockOf(app, 'Step 3')).toBe('30:00')
+    await advanceTime(65_000)
+    expectClockNear(app, 'Step 3', '28:55')
   })
 
   it('shows on the button that the timer runs, and a second tap starts no second one but goes to the running one', async () => {
@@ -194,8 +194,8 @@ describe('starting and watching a timer', () => {
     expect(chip.getAttribute('aria-label')).toBe('30 minute timer running. Show it')
     chip.click()
     await flushPromises()
-    expect(rows(app)).toHaveLength(1)
-    expect(document.activeElement).toBe(rows(app)[0])
+    expect(findAllRows(app)).toHaveLength(1)
+    expect(document.activeElement).toBe(findAllRows(app)[0])
   })
 
   it('keeps showing on other steps, with the time left', async () => {
@@ -204,8 +204,8 @@ describe('starting and watching a timer', () => {
     await next(app, 2)
     expect(heading(app)).toBe('Step 5 of 6')
     expect(rowNames(app)).toEqual(['Step 3'])
-    await pass(10_000)
-    nearly(app, 'Step 3', '29:50')
+    await advanceTime(10_000)
+    expectClockNear(app, 'Step 3', '29:50')
   })
 
   it('takes the tray out of the layout when there are no timers, and caps its height when there are', async () => {
@@ -248,25 +248,25 @@ describe('pause, resume, one more minute and cancel', () => {
   it('pauses where it is and carries on from there', async () => {
     const app = await openCook('?step=3')
     await tap(app, 'Start a 30 minute timer')
-    await pass(60_000)
+    await advanceTime(60_000)
     await tap(app, 'Pause Step 3 timer')
-    expect(clockOf(app, 'Step 3')).toBe('29:00')
-    await pass(120_000)
-    expect(clockOf(app, 'Step 3')).toBe('29:00')
-    expect(rows(app)[0]!.getAttribute('data-timer-state')).toBe('paused')
+    expect(readClockOf(app, 'Step 3')).toBe('29:00')
+    await advanceTime(120_000)
+    expect(readClockOf(app, 'Step 3')).toBe('29:00')
+    expect(findAllRows(app)[0]!.getAttribute('data-timer-state')).toBe('paused')
     await tap(app, 'Resume Step 3 timer')
-    await pass(30_000)
-    nearly(app, 'Step 3', '28:30')
+    await advanceTime(30_000)
+    expectClockNear(app, 'Step 3', '28:30')
   })
 
   it('adds a minute to a running and to a paused timer', async () => {
     const app = await openCook('?step=3')
     await tap(app, 'Start a 30 minute timer')
     await tap(app, '+1 min, Step 3 timer')
-    expect(clockOf(app, 'Step 3')).toBe('31:00')
+    expect(readClockOf(app, 'Step 3')).toBe('31:00')
     await tap(app, 'Pause Step 3 timer')
     await tap(app, '+1 min, Step 3 timer')
-    expect(clockOf(app, 'Step 3')).toBe('32:00')
+    expect(readClockOf(app, 'Step 3')).toBe('32:00')
   })
 
   it('cancels, leaving no tray', async () => {
@@ -294,38 +294,38 @@ describe('when a timer ends', () => {
     const app = await openCook('?step=2')
     await startShort(app)
     expect(audio.contexts).toBe(1)
-    await pass(46_000)
-    const row = rows(app)[0]!
+    await advanceTime(46_000)
+    const row = findAllRows(app)[0]!
     expect(row.getAttribute('data-timer-state')).toBe('done')
     expect(row.textContent).toContain('Done')
     expect(spokenAnnouncement(app)).toBe('Step 2 timer is done')
     expect(app.root.querySelector('[data-timer-announcement]')!.getAttribute('aria-live')).toBe('assertive')
     expect(audio.starts).toBeGreaterThanOrEqual(2)
     expect(navigator.vibrate).toHaveBeenCalledTimes(1)
-    await pass(120_000)
-    expect(rows(app)[0]!.getAttribute('data-timer-state')).toBe('done')
+    await advanceTime(120_000)
+    expect(findAllRows(app)[0]!.getAttribute('data-timer-state')).toBe('done')
     await next(app)
-    expect(rows(app)[0]!.getAttribute('data-timer-state')).toBe('done')
+    expect(findAllRows(app)[0]!.getAttribute('data-timer-state')).toBe('done')
   })
 
   it('stops the beeping after ten seconds', async () => {
     const app = await openCook('?step=2')
     await startShort(app)
-    await pass(46_000)
+    await advanceTime(46_000)
     expect(audio.starts).toBeGreaterThan(0)
-    await pass(12_000)
+    await advanceTime(12_000)
     const after = audio.starts
-    await pass(5_000)
+    await advanceTime(5_000)
     expect(audio.starts).toBe(after)
   })
 
   it('stops the beeping when dismissed and removes the row', async () => {
     const app = await openCook('?step=2')
     await startShort(app)
-    await pass(46_000)
+    await advanceTime(46_000)
     await tap(app, 'Dismiss Step 2 timer')
     const after = audio.starts
-    await pass(5_000)
+    await advanceTime(5_000)
     expect(audio.starts).toBe(after)
     expect(app.root.querySelector('[data-timer-tray]')).toBeNull()
   })
@@ -340,9 +340,9 @@ describe('when a timer ends', () => {
     await flushPromises()
     expect(app.root.querySelector('[data-timer-sound]')!.textContent).toContain('Sound off')
     expect(localStorage.getItem('kf-cook-sound')).toBe('off')
-    await pass(46_000)
+    await advanceTime(46_000)
     expect(audio.starts).toBe(0)
-    expect(rows(app)[0]!.getAttribute('data-timer-state')).toBe('done')
+    expect(findAllRows(app)[0]!.getAttribute('data-timer-state')).toBe('done')
   })
 
   it('remembers that sound is off', async () => {
@@ -365,8 +365,8 @@ describe('when a timer ends', () => {
     vi.stubGlobal('AudioContext', undefined)
     const app = await openCook('?step=2')
     await startShort(app)
-    await pass(46_000)
-    expect(rows(app)[0]!.getAttribute('data-timer-state')).toBe('done')
+    await advanceTime(46_000)
+    expect(findAllRows(app)[0]!.getAttribute('data-timer-state')).toBe('done')
   })
 
   it('carries on where the audio throws', async () => {
@@ -380,8 +380,8 @@ describe('when a timer ends', () => {
     )
     const app = await openCook('?step=2')
     await startShort(app)
-    await pass(46_000)
-    expect(rows(app)[0]!.getAttribute('data-timer-state')).toBe('done')
+    await advanceTime(46_000)
+    expect(findAllRows(app)[0]!.getAttribute('data-timer-state')).toBe('done')
   })
 })
 
@@ -391,10 +391,10 @@ describe('while the page is hidden', () => {
     await tap(app, 'Start a 30 minute timer')
     setVisibility('hidden')
     vi.setSystemTime(Date.now() + 5 * 60_000)
-    await pass(3000)
+    await advanceTime(3000)
     setVisibility('visible')
     await flushPromises()
-    nearly(app, 'Step 3', '24:57')
+    expectClockNear(app, 'Step 3', '24:57')
   })
 
   it('shows a timer that ended meanwhile as done, with how long ago, and sounds once', async () => {
@@ -402,11 +402,11 @@ describe('while the page is hidden', () => {
     await tap(app, 'Start a 2 minute timer')
     setVisibility('hidden')
     vi.setSystemTime(Date.now() + 5 * 60_000)
-    await pass(3000)
+    await advanceTime(3000)
     expect(audio.starts).toBe(0)
     setVisibility('visible')
     await flushPromises()
-    const row = rows(app)[0]!
+    const row = findAllRows(app)[0]!
     expect(row.getAttribute('data-timer-state')).toBe('done')
     expect(row.querySelector('[data-timer-ago]')!.textContent).toBe('ended 3 min ago')
     expect(audio.starts).toBe(2)
@@ -423,7 +423,7 @@ describe('leaving and coming back', () => {
     vi.setSystemTime(Date.now() + 90_000)
     const again = await openCook()
     expect(rowNames(again)).toEqual(['Step 3'])
-    nearly(again, 'Step 3', '28:30')
+    expectClockNear(again, 'Step 3', '28:30')
   })
 
   it('keeps a paused timer paused', async () => {
@@ -434,8 +434,8 @@ describe('leaving and coming back', () => {
     mounted.pop()
     vi.setSystemTime(Date.now() + 600_000)
     const again = await openCook()
-    expect(clockOf(again, 'Step 3')).toBe('30:00')
-    expect(rows(again)[0]!.getAttribute('data-timer-state')).toBe('paused')
+    expect(readClockOf(again, 'Step 3')).toBe('30:00')
+    expect(findAllRows(again)[0]!.getAttribute('data-timer-state')).toBe('paused')
   })
 
   it('keeps them in session storage, not local storage', async () => {

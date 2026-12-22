@@ -1,7 +1,7 @@
 import { defineComponent, h, ref, type VNode } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountApp } from '@/test/mountApp'
-import { expectToast, toasts } from '@/test/toasts'
+import { expectToast, readToasts } from '@/test/toasts'
 import AppDialog from './AppDialog.vue'
 import { useAppToast } from './useAppToast'
 import { useErrorToast } from './useErrorToast'
@@ -32,9 +32,9 @@ describe('a toast', () => {
     vi.useFakeTimers()
     toast.say('“Lentil soup” was deleted.')
     await vi.advanceTimersByTimeAsync(3000)
-    expect(toasts()).toEqual(['“Lentil soup” was deleted.'])
+    expect(readToasts()).toEqual(['“Lentil soup” was deleted.'])
     await vi.advanceTimersByTimeAsync(3000)
-    expect(toasts()).toEqual([])
+    expect(readToasts()).toEqual([])
   })
 
   it('stays longer for a problem, then goes away by itself', async () => {
@@ -46,9 +46,9 @@ describe('a toast', () => {
     vi.useFakeTimers()
     problem.value = 'You are offline.'
     await vi.advanceTimersByTimeAsync(6000)
-    expect(toasts()).toEqual(['Could not save You are offline.'])
+    expect(readToasts()).toEqual(['Could not save You are offline.'])
     await vi.advanceTimersByTimeAsync(3000)
-    expect(toasts()).toEqual([])
+    expect(readToasts()).toEqual([])
   })
 
   it('goes when the problem is cleared, and comes back when the same thing goes wrong again', async () => {
@@ -57,7 +57,7 @@ describe('a toast', () => {
     await expectToast('Could not save You are offline.')
 
     problem.value = null
-    await vi.waitFor(() => expect(toasts()).toEqual([]))
+    await vi.waitFor(() => expect(readToasts()).toEqual([]))
 
     problem.value = 'You are offline.'
     await expectToast('Could not save You are offline.')

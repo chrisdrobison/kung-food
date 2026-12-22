@@ -6,10 +6,11 @@ import { mountApp } from '@/test/mountApp'
 import RecipeScale from './RecipeScale.vue'
 import { describeShownIngredient, parseScale, type IngredientGroup, type StepGroup } from './recipeModel'
 import { formatFactor } from './servings'
+import { findDialog } from '@/test/queries'
 
 const flour: IngredientGroup[] = [{ id: 'g', title: null, ingredients: [{ id: 'flour', text: '2 cups flour', food: null, note: null, quantity: createExactQuantity(createRational(2n), findUnit('cup')) }] }]
-const stepsOf = (...texts: string[]): StepGroup[] => [{ id: 's', title: null, steps: texts.map((text, index) => ({ id: `step-${index}`, text, links: [] })) }]
-const cake = stepsOf('Preheat the oven.', 'Grease a 9-inch round cake pan.')
+const makeStepsOf = (...texts: string[]): StepGroup[] => [{ id: 's', title: null, steps: texts.map((text, index) => ({ id: `step-${index}`, text, links: [] })) }]
+const cake = makeStepsOf('Preheat the oven.', 'Grease a 9-inch round cake pan.')
 
 function mountScale(stepGroups: StepGroup[], groups: IngredientGroup[] = flour) {
   const scale = ref('1')
@@ -21,15 +22,14 @@ function mountScale(stepGroups: StepGroup[], groups: IngredientGroup[] = flour) 
 }
 
 const opener = () => document.body.querySelector<HTMLButtonElement>('[data-scale-to-pan]')
-const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
-const field = (name: string) => dialog()!.querySelector<HTMLInputElement>(`input[name="${name}"]`)!
-const text = () => dialog()!.textContent!.replace(/\s+/g, ' ')
-const buttons = () => [...dialog()!.querySelectorAll('button')].map((button) => button.textContent!.trim())
-const button = (label: string) => [...dialog()!.querySelectorAll('button')].find((candidate) => candidate.textContent!.trim() === label)!
+const field = (name: string) => findDialog()!.querySelector<HTMLInputElement>(`input[name="${name}"]`)!
+const text = () => findDialog()!.textContent!.replace(/\s+/g, ' ')
+const buttons = () => [...findDialog()!.querySelectorAll('button')].map((button) => button.textContent!.trim())
+const button = (label: string) => [...findDialog()!.querySelectorAll('button')].find((candidate) => candidate.textContent!.trim() === label)!
 
 async function openDialog() {
   opener()!.click()
-  await vi.waitFor(() => expect(dialog()).not.toBeNull())
+  await vi.waitFor(() => expect(findDialog()).not.toBeNull())
 }
 
 async function type(name: string, value: string) {
@@ -47,9 +47,9 @@ describe('Scale to your pan', () => {
   })
 
   it.each([
-    ['names no pan size', stepsOf('Bake until golden.', 'Grease a baking pan.')],
-    ['names a bundt pan', stepsOf('Grease a 10-inch bundt pan.')],
-    ['names a muffin tin', stepsOf('Fill a 12-cup muffin tin.')],
+    ['names no pan size', makeStepsOf('Bake until golden.', 'Grease a baking pan.')],
+    ['names a bundt pan', makeStepsOf('Grease a 10-inch bundt pan.')],
+    ['names a muffin tin', makeStepsOf('Fill a 12-cup muffin tin.')],
     ['has no steps', []],
   ])('is not offered when the recipe %s', (_name, steps) => {
     mountScale(steps)
@@ -88,7 +88,7 @@ describe('Scale to your pan', () => {
     button('Scale exactly').click()
     await flushPromises()
     expect(scale.value).toBe('5876/3195')
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
   })
 
   it('rounds to the multiplier offered', async () => {
@@ -164,7 +164,7 @@ describe('Scale to your pan', () => {
     await openDialog()
     await type('your-pan', '9x13')
     button('Cancel').click()
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(scale.value).toBe('1')
 
     await openDialog()

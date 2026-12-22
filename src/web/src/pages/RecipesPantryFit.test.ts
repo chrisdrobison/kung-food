@@ -8,11 +8,11 @@ import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
-const recipe = (id: string, title: string, tags: string[] = []): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags })
-const list = [recipe('a', 'Stew', ['dinner']), recipe('b', 'Leek rice'), recipe('c', 'Toast', ['dinner']), recipe('d', 'Water')]
+const makeRecipe = (id: string, title: string, tags: string[] = []): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags })
+const list = [makeRecipe('a', 'Stew', ['dinner']), makeRecipe('b', 'Leek rice'), makeRecipe('c', 'Toast', ['dinner']), makeRecipe('d', 'Water')]
 let fits: unknown
 
-const answers = () => ({
+const buildAnswerRoutes = () => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
   [`GET ${base}/recipes`]: (request: Request) => Response.json(new URL(request.url).searchParams.has('tag') ? [list[0], list[2]] : list),
@@ -22,7 +22,7 @@ const answers = () => ({
 })
 
 async function open(path: string) {
-  const app = await mountRoutedApp(path, answers(), true)
+  const app = await mountRoutedApp(path, buildAnswerRoutes(), true)
   await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-list]')).not.toBeNull())
   return app
 }

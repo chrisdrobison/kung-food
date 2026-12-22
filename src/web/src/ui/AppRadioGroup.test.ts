@@ -18,21 +18,21 @@ function mountGroup(initial = 'none') {
       'onUpdate:modelValue': (v: string | undefined) => (model.value = v ?? ''),
     }),
   )
-  const radios = () => [...wrapper.root.querySelectorAll<HTMLElement>('[role="radio"]')]
-  return { model, radios, wrapper }
+  const findAllRadios = () => [...wrapper.root.querySelectorAll<HTMLElement>('[role="radio"]')]
+  return { model, findAllRadios, wrapper }
 }
 
 describe('AppRadioGroup', () => {
   it('is a named radio group with one radio per option, the current one checked', () => {
-    const { radios, wrapper } = mountGroup('soups')
+    const { findAllRadios, wrapper } = mountGroup('soups')
     expect(wrapper.root.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe('Section')
-    expect(radios().map((r) => r.closest('label')?.textContent?.trim())).toEqual(['No section', 'Soups'])
-    expect(radios().map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+    expect(findAllRadios().map((r) => r.closest('label')?.textContent?.trim())).toEqual(['No section', 'Soups'])
+    expect(findAllRadios().map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true'])
   })
 
   it('selects an option when it is clicked', () => {
-    const { radios, model } = mountGroup()
-    radios()[1]!.click()
+    const { findAllRadios, model } = mountGroup()
+    findAllRadios()[1]!.click()
     expect(model.value).toBe('soups')
   })
 })

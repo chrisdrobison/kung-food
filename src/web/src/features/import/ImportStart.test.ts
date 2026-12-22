@@ -80,7 +80,7 @@ describe('a photo on the import page', () => {
     input.dispatchEvent(new Event('change', { bubbles: true }))
     await flushPromises()
   }
-  const coarse = (matches: boolean) =>
+  const stubCoarsePointer = (matches: boolean) =>
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: matches && query.includes('pointer: coarse'),
       media: query,
@@ -98,18 +98,18 @@ describe('a photo on the import page', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('offers Take a photo only where the main pointer is coarse', async () => {
-    coarse(false)
+    stubCoarsePointer(false)
     await open('/recipes/import?source=file')
     expect(field('camera')).toBeNull()
 
     document.body.innerHTML = ''
-    coarse(true)
+    stubCoarsePointer(true)
     await open('/recipes/import?source=file')
     expect(field('camera')!.getAttribute('capture')).toBe('environment')
   })
 
   it('makes the photo taken the chosen file, with its preview and Crop and rotate', async () => {
-    coarse(true)
+    stubCoarsePointer(true)
     await open('/recipes/import?source=file')
     const input = field('camera')!
     Object.defineProperty(input, 'files', { value: [jpeg()], configurable: true })

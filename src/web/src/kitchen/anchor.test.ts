@@ -26,9 +26,9 @@ const rows: Row[] = readdirSync(fixtureDirectory)
   .flatMap((name) => (JSON.parse(readFileSync(join(fixtureDirectory, name), 'utf8')) as { rows: Row[] }).rows)
 
 const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
-const text = (value: Fraction | undefined) => (value ? ratioToString(fraction(value)) : null)
+const readText = (value: Fraction | undefined) => (value ? ratioToString(fraction(value)) : null)
 
-function line(input: Row['line']): Quantity {
+function toLineQuantity(input: Row['line']): Quantity {
   if (input.kind === 'toTaste') return toTaste()
   const unit = input.unit === undefined ? undefined : findUnit(input.unit)
   const amount = fraction(input.amount!)
@@ -49,13 +49,13 @@ describe('Anchor golden fixtures', () => {
     const have = fraction(row.have.amount)
     const factor =
       row.by === 'weight'
-        ? calculateAnchorFactorByWeight(line(row.line), have, unit!, fraction(row.lineGrams!))
+        ? calculateAnchorFactorByWeight(toLineQuantity(row.line), have, unit!, fraction(row.lineGrams!))
         : row.by === 'each'
-          ? calculateAnchorFactorByEach(line(row.line), have, fraction(row.each!))
-          : calculateAnchorFactor(line(row.line), have, unit)
+          ? calculateAnchorFactorByEach(toLineQuantity(row.line), have, fraction(row.each!))
+          : calculateAnchorFactor(toLineQuantity(row.line), have, unit)
 
-    expect(factor && ratioToString(factor)).toBe(text(row.expect.factor))
-    if (factor) expect((offerAnchorMultiplier(factor) && ratioToString(offerAnchorMultiplier(factor)!)) ?? null).toBe(text(row.expect.offer))
+    expect(factor && ratioToString(factor)).toBe(readText(row.expect.factor))
+    if (factor) expect((offerAnchorMultiplier(factor) && ratioToString(offerAnchorMultiplier(factor)!)) ?? null).toBe(readText(row.expect.offer))
     else expect(row.expect.refused).toBe(true)
   })
 })

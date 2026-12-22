@@ -6,7 +6,7 @@ import { api } from '@/api'
 import AppShell from '@/layout/AppShell.vue'
 import { installSessionGuard } from '@/features/session/sessionGuard'
 import { routes } from '@/router'
-import { problem } from './authFakes'
+import { makeProblemResponse } from './authFakes'
 import { mountApp } from './mountApp'
 
 type Answer = (request: Request) => Response | Promise<Response>
@@ -14,7 +14,7 @@ type Answer = (request: Request) => Response | Promise<Response>
 /** Mounts the real routes and guard with the API answering from a "METHOD /path" table. */
 export async function mountRoutedApp(path: string, answers: Record<string, Answer> = {}, shell = false) {
   const table: Record<string, Answer> = {
-    'GET /api/auth/me': () => problem(401, 'unauthorised', 'Sign in.'),
+    'GET /api/auth/me': () => makeProblemResponse(401, 'unauthorised', 'Sign in.'),
     ...answers,
   }
   const requests: Request[] = []

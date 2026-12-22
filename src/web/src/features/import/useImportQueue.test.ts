@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImportListItem, ImportState } from '@/api'
 import { groupQueue, getStateLabel, useImportQueue } from './useImportQueue'
 
-const item = (id: string, state: ImportState, over: Partial<ImportListItem> = {}): ImportListItem => ({
+const makeItem = (id: string, state: ImportState, over: Partial<ImportListItem> = {}): ImportListItem => ({
   id,
   kind: 'File',
   state,
@@ -19,7 +19,7 @@ const item = (id: string, state: ImportState, over: Partial<ImportListItem> = {}
 let scope: EffectScope | undefined
 let hidden = false
 
-function watching(answers: Array<ImportListItem[] | Error>) {
+function watchImportQueue(answers: Array<ImportListItem[] | Error>) {
   const load = vi.fn(async () => {
     const next = answers.length > 1 ? answers.shift()! : answers[0]!
     if (next instanceof Error) throw next
@@ -44,11 +44,11 @@ afterEach(() => {
 describe('grouping the queue', () => {
   it('puts chosen recipes under their document in the order of the document, and leaves a recipe whose document is not listed on its own', () => {
     const entries = groupQueue([
-      item('b', 'Drafted', { parentId: 'doc', partIndex: 2 }),
-      item('doc', 'NeedsChoice'),
-      item('a', 'Fetched', { parentId: 'doc', partIndex: 0 }),
-      item('orphan', 'Failed', { parentId: 'gone', partIndex: 1 }),
-      item('single', 'Drafted'),
+      makeItem('b', 'Drafted', { parentId: 'doc', partIndex: 2 }),
+      makeItem('doc', 'NeedsChoice'),
+      makeItem('a', 'Fetched', { parentId: 'doc', partIndex: 0 }),
+      makeItem('orphan', 'Failed', { parentId: 'gone', partIndex: 1 }),
+      makeItem('single', 'Drafted'),
     ])
 
     expect(entries.map((entry) => entry.item.id)).toEqual(['doc', 'orphan', 'single'])
@@ -67,7 +67,7 @@ describe('grouping the queue', () => {
 
 describe('reading the queue while something is being read', () => {
   it('reads again after the interval while an item is being read and stops once none is', async () => {
-    const { load, entries } = watching([[item('a', 'Queued')], [item('a', 'Fetched')], [item('a', 'Drafted')]])
+    const { load, entries } = watchImportQueue([[makeItem('a', 'Queued')], [makeItem('a', 'Fetched')], [makeItem('a', 'Drafted')]])
 
     await vi.advanceTimersByTimeAsync(0)
     expect(load).toHaveBeenCalledTimes(1)
@@ -82,7 +82,7 @@ describe('reading the queue while something is being read', () => {
   })
 
   it('does not poll a queue that only waits for people', async () => {
-    const { load } = watching([[item('a', 'NeedsChoice'), item('b', 'Drafted'), item('c', 'Failed')]])
+    const { load } = watchImportQueue([[makeItem('a', 'NeedsChoice'), makeItem('b', 'Drafted'), makeItem('c', 'Failed')]])
 
     await vi.advanceTimersByTimeAsync(10_000)
 
@@ -90,7 +90,7 @@ describe('reading the queue while something is being read', () => {
   })
 
   it('stops reading when the page is left', async () => {
-    const { load } = watching([[item('a', 'Queued')]])
+    const { load } = watchImportQueue([[makeItem('a', 'Queued')]])
     await vi.advanceTimersByTimeAsync(1000)
     expect(load).toHaveBeenCalledTimes(2)
 
@@ -101,7 +101,7 @@ describe('reading the queue while something is being read', () => {
   })
 
   it('does not read while the page is hidden and reads at once when it is shown again', async () => {
-    const { load } = watching([[item('a', 'Queued')]])
+    const { load } = watchImportQueue([[makeItem('a', 'Queued')]])
     await vi.advanceTimersByTimeAsync(0)
     expect(load).toHaveBeenCalledTimes(1)
 
@@ -119,7 +119,7 @@ describe('reading the queue while something is being read', () => {
   })
 
   it('keeps the failure and what was listed before when a read fails, and does not keep reading', async () => {
-    const { load, failure, items } = watching([[item('a', 'Queued')], new TypeError('Failed to fetch')])
+    const { load, failure, items } = watchImportQueue([[makeItem('a', 'Queued')], new TypeError('Failed to fetch')])
 
     await vi.advanceTimersByTimeAsync(1000)
     await vi.advanceTimersByTimeAsync(10_000)

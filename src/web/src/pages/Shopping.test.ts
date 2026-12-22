@@ -3,26 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ShoppingItemDetail, ShoppingListDetail } from '@/api'
 import { useLiveStore } from '@/features/live/useLiveStore'
 import { clearOffline, writeOffline } from '@/features/offline/offlineStore'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { chooseFromMenu, entryNamed, menuButton, menuEntries, openMenu } from '@/test/menus'
+import { chooseFromMenu, readEntryNamed, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
 import { doughId, household, householdId, pizzaId, pizzaWithDough, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
+import { makeFraction } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const listPath = `${base}/shopping-list`
-const frac = (numerator: number, denominator = 1) => ({ numerator, denominator })
 
 const flour: ShoppingItemDetail = {
   id: 'cccccccc-0000-4000-8000-000000000001',
   text: 'Flour',
   checked: false,
   foodId: 'flour',
-  amount: { parts: [{ quantity: frac(325), unit: 'g' }], estimate: true, source: 'usda' },
+  amount: { parts: [{ quantity: makeFraction(325), unit: 'g' }], estimate: true, source: 'usda' },
   contributions: [
-    { id: 'd1', lineText: '200 g flour', scale: frac(1), recipeId: 'r1', recipeTitle: 'Bread', quantity: frac(200), unit: 'g' },
-    { id: 'd2', lineText: '1 cup flour', scale: frac(1), recipeId: 'r2', recipeTitle: 'Cake', quantity: frac(1), unit: 'cup' },
+    { id: 'd1', lineText: '200 g flour', scale: makeFraction(1), recipeId: 'r1', recipeTitle: 'Bread', quantity: makeFraction(200), unit: 'g' },
+    { id: 'd2', lineText: '1 cup flour', scale: makeFraction(1), recipeId: 'r2', recipeTitle: 'Cake', quantity: makeFraction(1), unit: 'cup' },
   ],
 }
 const lemons: ShoppingItemDetail = {
@@ -30,21 +30,21 @@ const lemons: ShoppingItemDetail = {
   text: 'Lemon',
   checked: false,
   foodId: 'lemon',
-  amount: { parts: [{ quantity: frac(2) }], estimate: false },
-  contributions: [{ id: 'd3', lineText: '2 lemons', scale: frac(1), quantity: frac(2) }],
+  amount: { parts: [{ quantity: makeFraction(2) }], estimate: false },
+  contributions: [{ id: 'd3', lineText: '2 lemons', scale: makeFraction(1), quantity: makeFraction(2) }],
 }
 const glitter: ShoppingItemDetail = {
   id: 'cccccccc-0000-4000-8000-000000000003',
   text: 'unicorn glitter',
   checked: true,
-  amount: { parts: [{ quantity: frac(2), unit: 'tbsp' }, { quantity: frac(100), unit: 'g' }], estimate: false },
-  contributions: [{ id: 'd4', lineText: '2 tbsp unicorn glitter', scale: frac(1), quantity: frac(2), unit: 'tbsp' }],
+  amount: { parts: [{ quantity: makeFraction(2), unit: 'tbsp' }, { quantity: makeFraction(100), unit: 'g' }], estimate: false },
+  contributions: [{ id: 'd4', lineText: '2 tbsp unicorn glitter', scale: makeFraction(1), quantity: makeFraction(2), unit: 'tbsp' }],
 }
 
 let list: ShoppingListDetail
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
-const answers = (extra: Answers = {}): Answers => ({
+const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
   [`GET ${base}/recipes/${soupId}`]: () => Response.json(soup),
@@ -57,7 +57,7 @@ const apps: { unmount: () => void }[] = []
 async function open(path: string, extra: Answers = {}) {
   stubViewport(1360)
   stubContainerWidth(1120)
-  const app = await mountRoutedApp(path, answers(extra), true)
+  const app = await mountRoutedApp(path, buildAnswerRoutes(extra), true)
   apps.push(app)
   return app
 }
@@ -104,7 +104,7 @@ describe('the shopping page', () => {
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
     expect(app.root.querySelector('[data-weight-note]')).toBeNull()
 
-    menuButton(app.root, 'About estimated weights')!.click()
+    findMenuButton(app.root, 'About estimated weights')!.click()
 
     await vi.waitFor(() => expect(text(document.body.querySelector('[data-weight-note]'))).toBe('~ marks an estimate from USDA average weights.'))
   })
@@ -114,7 +114,7 @@ describe('the shopping page', () => {
     const app = await open('/shopping')
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(1))
 
-    expect(menuButton(app.root, 'About estimated weights')).toBeNull()
+    expect(findMenuButton(app.root, 'About estimated weights')).toBeNull()
   })
 
   it('reads a row as one checkbox named by the item, its recipes and its amount', async () => {
@@ -149,7 +149,7 @@ describe('the shopping page', () => {
 
     await vi.waitFor(() => expect(app.root.querySelector('input[name="shopping-item"]')).not.toBeNull())
     expect(app.root.querySelector('[data-shopping-count]')).toBeNull()
-    expect(menuButton(app.root, 'More for the shopping list')).toBeNull()
+    expect(findMenuButton(app.root, 'More for the shopping list')).toBeNull()
     expect(text(app.root.querySelector('[data-shopping-page]'))).not.toContain('empty')
   })
 
@@ -169,8 +169,8 @@ describe('the shopping page', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-food-id="lemon"]')?.getAttribute('data-checked')).toBe('true'))
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(1))
     expect(sent).toEqual({ checked: true })
-    await openMenu(menuButton(app.root, 'More for the shopping list')!)
-    expect(menuEntries().map((entry) => text(entry))).toContain('Clear checked')
+    await openMenu(findMenuButton(app.root, 'More for the shopping list')!)
+    expect(findMenuEntries().map((entry) => text(entry))).toContain('Clear checked')
   })
 
   it('adds an item by hand and clears the box', async () => {
@@ -212,13 +212,13 @@ describe('the shopping page', () => {
     })
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
 
-    await openMenu(menuButton(app.root, 'More for Flour')!)
-    expect(menuEntries().map((entry) => text(entry))).toEqual(['Remove Bread from the list', 'Remove Cake from the list', 'Delete'])
-    entryNamed('Remove Bread from the list')!.click()
+    await openMenu(findMenuButton(app.root, 'More for Flour')!)
+    expect(findMenuEntries().map((entry) => text(entry))).toEqual(['Remove Bread from the list', 'Remove Cake from the list', 'Delete'])
+    readEntryNamed('Remove Bread from the list')!.click()
     await vi.waitFor(() => expect(calls).toEqual(['recipe']))
-    await chooseFromMenu(menuButton(app.root, 'More for Lemon')!, 'Delete')
+    await chooseFromMenu(findMenuButton(app.root, 'More for Lemon')!, 'Delete')
     await vi.waitFor(() => expect(calls).toEqual(['recipe', 'item']))
-    await chooseFromMenu(menuButton(app.root, 'More for the shopping list')!, 'Clear checked')
+    await chooseFromMenu(findMenuButton(app.root, 'More for the shopping list')!, 'Clear checked')
     await vi.waitFor(() => expect(calls).toEqual(['recipe', 'item', 'checked']))
   })
 
@@ -228,44 +228,44 @@ describe('the shopping page', () => {
       await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
       expect(text(app.root.querySelector('[data-checked="true"] [data-shopping-amount]'))).toBe('2 tbsp + 3½ oz')
 
-      await openMenu(menuButton(app.root, 'More for the shopping list')!)
-      expect(menuEntries().map((entry) => text(entry))).toEqual(['Show metric units', 'Clear checked'])
-      entryNamed('Show metric units')!.click()
+      await openMenu(findMenuButton(app.root, 'More for the shopping list')!)
+      expect(findMenuEntries().map((entry) => text(entry))).toEqual(['Show metric units', 'Clear checked'])
+      readEntryNamed('Show metric units')!.click()
 
       await vi.waitFor(() => expect(text(app.root.querySelector('[data-checked="true"] [data-shopping-amount]'))).toBe('30 mL + 100 g'))
       expect(localStorage.getItem('kf-shopping-units')).toBe('metric')
-      await openMenu(menuButton(app.root, 'More for the shopping list')!)
-      expect(menuEntries().map((entry) => text(entry))[0]).toBe('Show US units')
+      await openMenu(findMenuButton(app.root, 'More for the shopping list')!)
+      expect(findMenuEntries().map((entry) => text(entry))[0]).toBe('Show US units')
     })
 
     it('offers neither Put checked in pantry nor Clear checked when nothing is checked', async () => {
       list = { aisles: [{ aisle: 'Produce', items: [lemons] }], version: 1 }
       const app = await open('/shopping')
       await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(1))
-      await openMenu(menuButton(app.root, 'More for the shopping list')!)
-      expect(menuEntries().map((entry) => text(entry))).toEqual(['Show metric units'])
+      await openMenu(findMenuButton(app.root, 'More for the shopping list')!)
+      expect(findMenuEntries().map((entry) => text(entry))).toEqual(['Show metric units'])
     })
 
     it('offers Put checked in pantry when a checked item is a food, and not when only items that are not foods are checked', async () => {
       list = { aisles: [{ aisle: 'Produce', items: [{ ...lemons, checked: true }, glitter] }], version: 1 }
       const app = await open('/shopping')
       await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(2))
-      await openMenu(menuButton(app.root, 'More for the shopping list')!)
+      await openMenu(findMenuButton(app.root, 'More for the shopping list')!)
 
-      expect(menuEntries().map((entry) => text(entry))).toEqual(['Show metric units', 'Put checked in pantry', 'Clear checked'])
+      expect(findMenuEntries().map((entry) => text(entry))).toEqual(['Show metric units', 'Put checked in pantry', 'Clear checked'])
     })
 
     it('does not offer Put checked in pantry when only items that are not foods are checked', async () => {
       const app = await open('/shopping')
       await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
-      await openMenu(menuButton(app.root, 'More for the shopping list')!)
+      await openMenu(findMenuButton(app.root, 'More for the shopping list')!)
 
-      expect(menuEntries().map((entry) => text(entry))).toEqual(['Show metric units', 'Clear checked'])
+      expect(findMenuEntries().map((entry) => text(entry))).toEqual(['Show metric units', 'Clear checked'])
     })
   })
 
   describe('after an item is deleted', () => {
-    const deleting = (ids: string[]) =>
+    const buildDeleteRoutes = (ids: string[]) =>
       Object.fromEntries(
         ids.map((id) => [
           `DELETE ${listPath}/items/${id}`,
@@ -277,22 +277,22 @@ describe('the shopping page', () => {
       )
 
     it('puts focus on the menu of the next row, or the one before when it was the last', async () => {
-      const app = await open('/shopping', deleting([lemons.id, glitter.id]))
+      const app = await open('/shopping', buildDeleteRoutes([lemons.id, glitter.id]))
       await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
 
-      await chooseFromMenu(menuButton(app.root, 'More for Lemon')!, 'Delete')
-      await vi.waitFor(() => expect(document.activeElement).toBe(menuButton(app.root, 'More for Flour')))
+      await chooseFromMenu(findMenuButton(app.root, 'More for Lemon')!, 'Delete')
+      await vi.waitFor(() => expect(document.activeElement).toBe(findMenuButton(app.root, 'More for Flour')))
 
-      await chooseFromMenu(menuButton(app.root, 'More for unicorn glitter')!, 'Delete')
-      await vi.waitFor(() => expect(document.activeElement).toBe(menuButton(app.root, 'More for Flour')))
+      await chooseFromMenu(findMenuButton(app.root, 'More for unicorn glitter')!, 'Delete')
+      await vi.waitFor(() => expect(document.activeElement).toBe(findMenuButton(app.root, 'More for Flour')))
     })
 
     it('puts focus on the field to add an item when no row is left', async () => {
       list = { aisles: [{ aisle: 'Produce', items: [lemons] }], version: 1 }
-      const app = await open('/shopping', deleting([lemons.id]))
+      const app = await open('/shopping', buildDeleteRoutes([lemons.id]))
       await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(1))
 
-      await chooseFromMenu(menuButton(app.root, 'More for Lemon')!, 'Delete')
+      await chooseFromMenu(findMenuButton(app.root, 'More for Lemon')!, 'Delete')
 
       await vi.waitFor(() => expect(document.activeElement).toBe(app.root.querySelector('input[name="shopping-item"]')))
     })
@@ -378,7 +378,7 @@ describe('adding a recipe to the shopping list', () => {
         {
           ...pizzaWithDough.ingredientGroups[0]!,
           lines: [
-            { ...dough!, subRecipe: { id: doughId, title: 'Pizza dough', scale: frac(1, 2) } },
+            { ...dough!, subRecipe: { id: doughId, title: 'Pizza dough', scale: makeFraction(1, 2) } },
             { ...dough!, id: 'plain', subRecipe: { id: doughId, title: 'Pizza dough' } },
             cheese!,
           ],
@@ -399,7 +399,7 @@ describe('adding a recipe to the shopping list', () => {
   })
 
   it('starts with only the lines to buy or to check ticked, not those with a substitute, when the pantry has said what it has, and says so', async () => {
-    const fit = (lineId: string, fit: string, substitute: string | null = null) => ({ lineId, fit, substitute, similar: [] })
+    const makeFit = (lineId: string, fit: string, substitute: string | null = null) => ({ lineId, fit, substitute, similar: [] })
     const app = await open(`/recipes/${soupId}`, {
       [`GET ${base}/pantry/recipes/${soupId}`]: () =>
         Response.json({
@@ -408,7 +408,7 @@ describe('adding a recipe to the shopping list', () => {
           substituted: ['Oil'],
           unrecognised: 2,
           useSoon: [],
-          lines: [fit('flour', 'OnHand'), fit('garlic', 'ToBuy'), fit('chilli', 'Unrecognised'), fit('salt', 'Staple'), fit('loose', 'Unrecognised'), fit('oil', 'Substitute', 'Use the same amount of butter.')],
+          lines: [makeFit('flour', 'OnHand'), makeFit('garlic', 'ToBuy'), makeFit('chilli', 'Unrecognised'), makeFit('salt', 'Staple'), makeFit('loose', 'Unrecognised'), makeFit('oil', 'Substitute', 'Use the same amount of butter.')],
         }),
     })
     await vi.waitFor(() => expect(app.root.querySelector('[data-fit-words]')).not.toBeNull())
@@ -527,17 +527,17 @@ describe('the shopping page without a connection', () => {
     expect(text(app.root.querySelector('[data-shopping-device-copy]'))).toMatch(/^Offline, last in step .+; recipe changes, Put in pantry and Clear checked need a connection\.$/)
     expect(app.root.querySelector('[data-shopping-live-down]')).toBeNull()
     expect(app.root.querySelector<HTMLButtonElement>('[data-shopping-add-submit]')!.disabled).toBe(false)
-    expect(menuButton(app.root, 'More for Lemon')!.disabled).toBe(false)
-    await openMenu(menuButton(app.root, 'More for Flour')!)
-    expect(menuEntries().map((entry) => [text(entry), entry.hasAttribute('data-disabled')])).toEqual([
+    expect(findMenuButton(app.root, 'More for Lemon')!.disabled).toBe(false)
+    await openMenu(findMenuButton(app.root, 'More for Flour')!)
+    expect(findMenuEntries().map((entry) => [text(entry), entry.hasAttribute('data-disabled')])).toEqual([
       ['Remove Bread from the list', true],
       ['Remove Cake from the list', true],
       ['Delete', false],
     ])
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
-    await openMenu(menuButton(app.root, 'More for the shopping list')!)
-    expect(menuEntries().map((entry) => [text(entry), entry.hasAttribute('data-disabled')])).toEqual([
+    await openMenu(findMenuButton(app.root, 'More for the shopping list')!)
+    expect(findMenuEntries().map((entry) => [text(entry), entry.hasAttribute('data-disabled')])).toEqual([
       ['Show metric units', false],
       ['Clear checked', true],
     ])
@@ -597,7 +597,7 @@ describe('the shopping page without a connection', () => {
         sent.push('tick')
         return Response.json(list)
       },
-      [`POST ${listPath}/items`]: () => problem(400, 'shopping-text-invalid', 'An item is at most 1000 characters.'),
+      [`POST ${listPath}/items`]: () => makeProblemResponse(400, 'shopping-text-invalid', 'An item is at most 1000 characters.'),
     })
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
     goOffline(true)

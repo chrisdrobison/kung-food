@@ -2,12 +2,13 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecipeDetail, RecipePhotoDetail } from '@/api'
 import { clearOffline, readOfflineWithPrefix } from '@/features/offline/offlineStore'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, menuButton, openMenu, menuEntries } from '@/test/menus'
+import { chooseFromMenu, findMenuButton, openMenu, findMenuEntries } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
+import { findDialog, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const bakeId = '44444444-0000-4000-8000-000000000001'
@@ -17,7 +18,7 @@ const recipePath = `${bookPath}/recipes/${soupId}`
 type App = Awaited<ReturnType<typeof mountRoutedApp>>
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 
-const item = (id: string, title: string, extra: object = {}) => ({ id, title, createdAt: '2026-12-01T10:00:00Z', tags: [] as string[], ...extra })
+const makeItem = (id: string, title: string, extra: object = {}) => ({ id, title, createdAt: '2026-12-01T10:00:00Z', tags: [] as string[], ...extra })
 const photo: RecipePhotoDetail = {
   state: 'Ready',
   width: 1200,
@@ -27,8 +28,8 @@ const photo: RecipePhotoDetail = {
   failureReason: null,
   variants: [{ edge: 600, width: 600, height: 400 }],
 }
-const lentils = item(soupId, 'Lentil soup', { photo })
-const bread = item('55555555-0000-4000-8000-000000000001', 'Soda bread')
+const lentils = makeItem(soupId, 'Lentil soup', { photo })
+const bread = makeItem('55555555-0000-4000-8000-000000000001', 'Soda bread')
 
 let shared: { id: string; name: string; recipeCount: number; householdName: string }[]
 let apps: App[]
@@ -42,7 +43,7 @@ const imported: RecipeDetail = {
   notes: ['Keeps three days.'],
 }
 
-const answers = (extra: Answers = {}): Answers => ({
+const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
   [`GET ${base}/cookbooks`]: () => Response.json([{ id: 'own', name: 'Weeknights', recipeCount: 1 }]),
@@ -60,13 +61,11 @@ const answers = (extra: Answers = {}): Answers => ({
 async function open(path: string, extra: Answers = {}) {
   stubViewport(1360)
   stubContainerWidth(1120)
-  const app = await mountRoutedApp(path, answers(extra), true)
+  const app = await mountRoutedApp(path, buildAnswerRoutes(extra), true)
   apps.push(app)
   return app
 }
 
-const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
-const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
 const asked = (app: App, method: string, path: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
 
 beforeEach(async () => {
@@ -91,11 +90,11 @@ describe('Shared with you', () => {
     const app = await open('/cookbooks')
     await vi.waitFor(() => expect(app.root.querySelector('[data-shared-cookbook]')).not.toBeNull())
 
-    expect(text(app.root.querySelector('#shared-with-you'))).toBe('Shared with you')
+    expect(readText(app.root.querySelector('#shared-with-you'))).toBe('Shared with you')
     const tile = app.root.querySelector('[data-shared-cookbook]')!
-    expect(text(tile.querySelector('span:nth-child(1)'))).toBe('Sunday lunches')
-    expect(text(tile.querySelector('[data-cookbook-row-count]'))).toBe('2 recipes')
-    expect(text(tile.querySelector('[data-cookbook-row-from]'))).toBe('From The Nguyens')
+    expect(readText(tile.querySelector('span:nth-child(1)'))).toBe('Sunday lunches')
+    expect(readText(tile.querySelector('[data-cookbook-row-count]'))).toBe('2 recipes')
+    expect(readText(tile.querySelector('[data-cookbook-row-from]'))).toBe('From The Nguyens')
     expect(tile.getAttribute('href')).toBe(`/cookbooks/shared/${bakeId}`)
     expect(app.root.querySelectorAll('[data-cookbook-row]')).toHaveLength(1)
   })
@@ -126,10 +125,10 @@ describe('a shared cookbook', () => {
     const app = await open(`/cookbooks/shared/${bakeId}`)
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shared-recipe]')).toHaveLength(2))
 
-    expect(text(app.root.querySelector('h1'))).toBe('Sunday lunches 2')
-    expect(text(app.root.querySelector('[data-shared-from]'))).toBe('From The Nguyens')
+    expect(readText(app.root.querySelector('h1'))).toBe('Sunday lunches 2')
+    expect(readText(app.root.querySelector('[data-shared-from]'))).toBe('From The Nguyens')
     const cards = [...app.root.querySelectorAll('[data-shared-recipe]')]
-    expect(cards.map((c) => text(c.querySelector('[data-recipe-title]')))).toEqual(['Lentil soup', 'Soda bread'])
+    expect(cards.map((c) => readText(c.querySelector('[data-recipe-title]')))).toEqual(['Lentil soup', 'Soda bread'])
     expect(cards[0]!.querySelector('[data-recipe-card]')!.getAttribute('href')).toBe(`/cookbooks/shared/${bakeId}/recipes/${soupId}`)
     expect(cards[0]!.querySelector('img')!.getAttribute('src')).toBe(
       `${base}/shared-cookbooks/${bakeId}/recipes/${soupId}/photo/600.webp?v=p1`,
@@ -143,13 +142,13 @@ describe('a shared cookbook', () => {
     const app = await open(`/cookbooks/shared/${bakeId}`)
     await vi.waitFor(() => expect(app.root.querySelector('[data-shared-recipe]')).not.toBeNull())
 
-    await openMenu(menuButton(app.root, 'More for this cookbook')!)
-    expect(menuEntries().map((e) => e.textContent?.trim())).toEqual(['Remove'])
-    menuEntries()[0]!.click()
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    await openMenu(findMenuButton(app.root, 'More for this cookbook')!)
+    expect(findMenuEntries().map((e) => e.textContent?.trim())).toEqual(['Remove'])
+    findMenuEntries()[0]!.click()
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
 
-    expect(text(dialog())).toContain('You will need a new link to read it again.')
-    const buttons = [...dialog()!.querySelectorAll('button')].map((b) => text(b))
+    expect(readText(findDialog())).toContain('You will need a new link to read it again.')
+    const buttons = [...findDialog()!.querySelectorAll('button')].map((b) => readText(b))
     expect(buttons.indexOf('Cancel')).toBeLessThan(buttons.indexOf('Remove'))
     expect(removed).toBe(0)
   })
@@ -157,11 +156,11 @@ describe('a shared cookbook', () => {
   it('leaves the cookbook on Remove and goes back to Cookbooks', async () => {
     const app = await open(`/cookbooks/shared/${bakeId}`)
     await vi.waitFor(() => expect(app.root.querySelector('[data-shared-recipe]')).not.toBeNull())
-    await chooseFromMenu(menuButton(app.root, 'More for this cookbook')!, 'Remove')
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    await chooseFromMenu(findMenuButton(app.root, 'More for this cookbook')!, 'Remove')
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
     shared = []
 
-    dialog()!.querySelector<HTMLButtonElement>('[data-shared-cookbook-remove-confirm]')!.click()
+    findDialog()!.querySelector<HTMLButtonElement>('[data-shared-cookbook-remove-confirm]')!.click()
 
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/cookbooks'))
     expect(removed).toBe(1)
@@ -171,21 +170,21 @@ describe('a shared cookbook', () => {
   it('does not close or remove when asked to cancel', async () => {
     const app = await open(`/cookbooks/shared/${bakeId}`)
     await vi.waitFor(() => expect(app.root.querySelector('[data-shared-recipe]')).not.toBeNull())
-    await chooseFromMenu(menuButton(app.root, 'More for this cookbook')!, 'Remove')
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    await chooseFromMenu(findMenuButton(app.root, 'More for this cookbook')!, 'Remove')
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
 
-    ;[...dialog()!.querySelectorAll('button')].find((b) => text(b) === 'Cancel')!.click()
+    ;[...findDialog()!.querySelectorAll('button')].find((b) => readText(b) === 'Cancel')!.click()
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(removed).toBe(0)
     expect(app.where().name).toBe('shared-cookbook')
   })
 
   it('is calmly not found when the cookbook is not shared with this household', async () => {
-    const app = await open(`/cookbooks/shared/${bakeId}`, { [`GET ${bookPath}`]: () => problem(404, 'no-such-cookbook', 'No such cookbook.') })
+    const app = await open(`/cookbooks/shared/${bakeId}`, { [`GET ${bookPath}`]: () => makeProblemResponse(404, 'no-such-cookbook', 'No such cookbook.') })
     await vi.waitFor(() => expect(app.root.querySelector('[data-shared-not-found]')).not.toBeNull())
 
-    expect(text(app.root.querySelector('h1'))).toBe('Cookbook not found')
+    expect(readText(app.root.querySelector('h1'))).toBe('Cookbook not found')
     expect(app.root.querySelector('[data-shared-recipe]')).toBeNull()
   })
 })
@@ -200,17 +199,17 @@ describe('a shared recipe', () => {
   it('shows the title, who it is from, the way back, the photo, warnings, source, ingredients, method and notes', async () => {
     const app = await openRecipe()
 
-    expect(text(app.root.querySelector('h1'))).toBe('Lentil soup')
-    expect(text(app.root.querySelector('[data-shared-from]'))).toBe('From The Nguyens')
+    expect(readText(app.root.querySelector('h1'))).toBe('Lentil soup')
+    expect(readText(app.root.querySelector('[data-shared-from]'))).toBe('From The Nguyens')
     expect(app.root.querySelector('[data-shared-back]')!.getAttribute('href')).toBe(`/cookbooks/shared/${bakeId}`)
-    expect(text(app.root.querySelector('[data-shared-back]'))).toBe('Sunday lunches')
+    expect(readText(app.root.querySelector('[data-shared-back]'))).toBe('Sunday lunches')
     expect(app.root.querySelector('[data-recipe-photo] img')!.getAttribute('src')).toContain(`/shared-cookbooks/${bakeId}/recipes/${soupId}/photo/`)
-    expect(text(app.root.querySelector('[data-recipe-source] a'))).toContain('recipes.example')
-    expect(text(app.root)).toContain('Contains peanut: Sam is allergic.')
+    expect(readText(app.root.querySelector('[data-recipe-source] a'))).toContain('recipes.example')
+    expect(readText(app.root)).toContain('Contains peanut: Sam is allergic.')
     expect(app.root.querySelectorAll('[data-ingredient]').length).toBeGreaterThan(0)
-    expect(text(app.root)).toContain('Warm the oil.')
-    expect(text(app.root.querySelector('[data-notes]'))).toBe('Keeps three days.')
-    expect(text(app.root)).toMatch(/Ingredients.*US/)
+    expect(readText(app.root)).toContain('Warm the oil.')
+    expect(readText(app.root.querySelector('[data-notes]'))).toBe('Keeps three days.')
+    expect(readText(app.root)).toMatch(/Ingredients.*US/)
   })
 
   it('has none of the household recipe page\'s controls and no pantry marks', async () => {
@@ -219,7 +218,7 @@ describe('a shared recipe', () => {
 
     expect(page.querySelector('button[aria-label="More for this recipe"]')).toBeNull()
     for (const label of ['Cook', 'Plan', 'Add to shopping', 'Cooked this', 'Edit', 'History', 'Delete']) {
-      expect([...page.querySelectorAll('button, a')].some((e) => text(e) === label)).toBe(false)
+      expect([...page.querySelectorAll('button, a')].some((e) => readText(e) === label)).toBe(false)
     }
     expect(page.querySelector('[data-recipe-tags], [data-cook-log], [data-fit-words], [data-fit-mark], [data-offline-needs]')).toBeNull()
     expect(app.requests.some((r) => /pantry|cook-log|planned|fit/.test(new URL(r.url).pathname))).toBe(false)
@@ -238,9 +237,9 @@ describe('a shared recipe', () => {
   })
 
   it('is calmly not found when the recipe is not in the cookbook', async () => {
-    const app = await open(`/cookbooks/shared/${bakeId}/recipes/${soupId}`, { [`GET ${recipePath}`]: () => problem(404, 'no-such-recipe', 'No such recipe.') })
+    const app = await open(`/cookbooks/shared/${bakeId}/recipes/${soupId}`, { [`GET ${recipePath}`]: () => makeProblemResponse(404, 'no-such-recipe', 'No such recipe.') })
     await vi.waitFor(() => expect(app.root.querySelector('[data-shared-not-found]')).not.toBeNull())
 
-    expect(text(app.root.querySelector('h1'))).toBe('Recipe not found')
+    expect(readText(app.root.querySelector('h1'))).toBe('Recipe not found')
   })
 })

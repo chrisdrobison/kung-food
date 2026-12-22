@@ -5,30 +5,30 @@ import type { RecipeDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, menuEntriesOf } from '@/test/menus'
+import { chooseFromMenu, readMenuEntries } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { chooseFactor, scaleMenuButton, scaleWords } from '@/test/recipeToolbar'
-import { frac, household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { chooseFactor, findScaleMenuButton, readScaleWords } from '@/test/recipeToolbar'
+import { makeFrac, household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
 
-const withFacts = (over: Partial<RecipeDetail> = {}): RecipeDetail => ({
+const openImportWithFacts = (over: Partial<RecipeDetail> = {}): RecipeDetail => ({
   ...soup,
-  yield: { amount: frac(6), amountTo: null, unit: 'servings' },
+  yield: { amount: makeFrac(6), amountTo: null, unit: 'servings' },
   prepMinutes: 10,
   cookMinutes: 30,
   notes: ['Better the next day.', '<b>not bold</b>'],
   ...over,
 })
 
-const answering = (recipe: RecipeDetail) => ({
+const buildRecipeRoutes = (recipe: RecipeDetail) => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
   [recipePath]: () => Response.json(recipe),
 })
 
-async function openRecipe(recipe: RecipeDetail, answers: Record<string, () => Response> = answering(recipe)) {
+async function openRecipe(recipe: RecipeDetail, answers: Record<string, () => Response> = buildRecipeRoutes(recipe)) {
   stubViewport(1360)
   stubContainerWidth(1120)
   const app = await mountRoutedApp(`/recipes/${soupId}`, answers, true)
@@ -39,7 +39,7 @@ async function openRecipe(recipe: RecipeDetail, answers: Record<string, () => Re
 type Mounted = Awaited<ReturnType<typeof openRecipe>>
 
 const text = (app: Mounted, selector: string) => app.root.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim()
-const facts = (app: Mounted) =>
+const readFacts = (app: Mounted) =>
   [...app.root.querySelectorAll('[data-recipe-facts] [data-fact]')].map((fact) => [
     fact.getAttribute('data-fact'),
     fact.querySelector('dt')!.textContent!.trim(),
@@ -51,7 +51,7 @@ const press = async (app: Mounted, attribute: string) => {
   app.root.querySelector<HTMLButtonElement>(`[${attribute}]`)!.click()
   await flushPromises()
 }
-const factorOn = async (app: Mounted) => (await menuEntriesOf(scaleMenuButton(app.root))).filter((e) => e.getAttribute('aria-checked') === 'true').map((e) => e.textContent!.trim())
+const factorOn = async (app: Mounted) => (await readMenuEntries(findScaleMenuButton(app.root))).filter((e) => e.getAttribute('aria-checked') === 'true').map((e) => e.textContent!.trim())
 const servingsUnit = (app: Mounted) => text(app, '[data-stepper-unit]')
 const typeServings = async (app: Mounted, value: string) => {
   const input = stepper(app)!
@@ -73,9 +73,9 @@ afterEach(() => {
 
 describe('the facts of a recipe', () => {
   it('shows prep, cook and total as a description list with real labels, near the title, and leaves the servings to their field', async () => {
-    const app = await openRecipe(withFacts({ totalMinutes: 45 }))
+    const app = await openRecipe(openImportWithFacts({ totalMinutes: 45 }))
 
-    expect(facts(app)).toEqual([
+    expect(readFacts(app)).toEqual([
       ['prep', 'Prep', '10 min'],
       ['cook', 'Cook', '30 min'],
       ['total', 'Total', '45 min'],
@@ -86,21 +86,21 @@ describe('the facts of a recipe', () => {
   })
 
   it('shows the sum of prep and cook as the total when the recipe gives none, and never stores it', async () => {
-    const app = await openRecipe(withFacts({ prepMinutes: 40, cookMinutes: 50 }))
+    const app = await openRecipe(openImportWithFacts({ prepMinutes: 40, cookMinutes: 50 }))
 
-    expect(facts(app).find(([key]) => key === 'total')).toEqual(['total', 'Total', '1 hr 30 min'])
+    expect(readFacts(app).find(([key]) => key === 'total')).toEqual(['total', 'Total', '1 hr 30 min'])
   })
 
   it('shows no total when only one of prep and cook is given', async () => {
-    const app = await openRecipe(withFacts({ prepMinutes: 10, cookMinutes: null }))
+    const app = await openRecipe(openImportWithFacts({ prepMinutes: 10, cookMinutes: null }))
 
-    expect(facts(app).map(([key]) => key)).toEqual(['prep'])
+    expect(readFacts(app).map(([key]) => key)).toEqual(['prep'])
   })
 
   it('shows hours without minutes as "2 hr"', async () => {
-    const app = await openRecipe(withFacts({ prepMinutes: 120, cookMinutes: null }))
+    const app = await openRecipe(openImportWithFacts({ prepMinutes: 120, cookMinutes: null }))
 
-    expect(facts(app).find(([key]) => key === 'prep')![2]).toBe('2 hr')
+    expect(readFacts(app).find(([key]) => key === 'prep')![2]).toBe('2 hr')
   })
 
   it('shows only the facts the recipe has, and no list for a recipe with none', async () => {
@@ -114,15 +114,15 @@ describe('the facts of a recipe', () => {
     ['servings', ['yield', 'Yield', '4 to 6 servings']],
     [null, ['yield', 'Servings', '4 to 6']],
   ])('shows a range with the unit %s as the page gave it, as the servings field has only its low end', async (unit, shown) => {
-    const app = await openRecipe(withFacts({ yield: { amount: frac(4), amountTo: frac(6), unit } }))
+    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(4), amountTo: makeFrac(6), unit } }))
 
-    expect(facts(app)[0]).toEqual(shown)
+    expect(readFacts(app)[0]).toEqual(shown)
   })
 })
 
 describe('the notes of a recipe', () => {
   it('are shown in order in the Notes section, as text and never as markup', async () => {
-    const app = await openRecipe(withFacts())
+    const app = await openRecipe(openImportWithFacts())
 
     const notes = [...app.root.querySelectorAll('[data-notes] li')]
     expect(notes.map((n) => n.textContent)).toEqual(['Better the next day.', '<b>not bold</b>'])
@@ -140,31 +140,31 @@ describe('the notes of a recipe', () => {
 
 describe('scaling by servings', () => {
   it('offers a Servings stepper that starts at the yield, with the factors in the menu beside it', async () => {
-    const app = await openRecipe(withFacts())
+    const app = await openRecipe(openImportWithFacts())
 
     expect(stepper(app)!.value).toBe('6')
     expect(stepper(app)!.getAttribute('aria-label')).toBe('Servings')
     expect(servingsUnit(app)).toBe('servings')
     expect(app.root.querySelector('[data-stepper-fewer]')!.getAttribute('aria-label')).toBe('Fewer servings')
     expect(app.root.querySelector('[data-stepper-more]')!.getAttribute('aria-label')).toBe('More servings')
-    const entries = await menuEntriesOf(scaleMenuButton(app.root))
+    const entries = await readMenuEntries(findScaleMenuButton(app.root))
     expect(entries.map((e) => e.textContent!.trim())).toEqual(['½×', '1×', '2×', '3×', 'Scale from what you have'])
     expect(await factorOn(app)).toEqual(['1×'])
   })
 
   it('takes its name from the yield, and "Servings" when the yield has no unit', async () => {
-    const cookies = await openRecipe(withFacts({ yield: { amount: frac(24), amountTo: null, unit: 'cookies' } }))
-    const names = (app: Mounted) => [stepper(app)!.getAttribute('aria-label'), servingsUnit(app)]
-    expect(names(cookies)).toEqual(['Cookies', 'cookies'])
+    const cookies = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(24), amountTo: null, unit: 'cookies' } }))
+    const readNames = (app: Mounted) => [stepper(app)!.getAttribute('aria-label'), servingsUnit(app)]
+    expect(readNames(cookies)).toEqual(['Cookies', 'cookies'])
     cookies.stop()
     cookies.root.remove()
 
-    const bare = await openRecipe(withFacts({ yield: { amount: frac(6), amountTo: null, unit: null } }))
-    expect(names(bare)).toEqual(['Servings', 'servings'])
+    const bare = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(6), amountTo: null, unit: null } }))
+    expect(readNames(bare)).toEqual(['Servings', 'servings'])
   })
 
   it('makes every amount one and a half times its base when the servings are set from 6 to 9', async () => {
-    const app = await openRecipe(withFacts())
+    const app = await openRecipe(openImportWithFacts())
     const before = amounts(app)
 
     await typeServings(app, '9')
@@ -176,12 +176,12 @@ describe('scaling by servings', () => {
   })
 
   it('says the factor with a way back whenever the recipe is scaled, and nothing when it is not', async () => {
-    const app = await openRecipe(withFacts())
-    expect(scaleWords(app.root)).toBeUndefined()
+    const app = await openRecipe(openImportWithFacts())
+    expect(readScaleWords(app.root)).toBeUndefined()
 
     await typeServings(app, '9')
     expect(await factorOn(app)).toEqual([])
-    expect(scaleWords(app.root)).toContain('1½×')
+    expect(readScaleWords(app.root)).toContain('1½×')
 
     const reset = app.root.querySelector<HTMLButtonElement>('[data-scale-reset]')!
     expect(reset.textContent!.trim()).toBe('Reset')
@@ -190,35 +190,35 @@ describe('scaling by servings', () => {
     await flushPromises()
     expect(stepper(app)!.value).toBe('6')
     expect(amounts(app)[1]).toBe('4')
-    expect(scaleWords(app.root)).toBeUndefined()
-    expect(document.activeElement).toBe(scaleMenuButton(app.root))
+    expect(readScaleWords(app.root)).toBeUndefined()
+    expect(document.activeElement).toBe(findScaleMenuButton(app.root))
   })
 
   it('has a Scale button in place of the stepper on a recipe with no yield, and still says the factor', async () => {
     localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale: '3/2' }))
-    const app = await openRecipe(withFacts({ yield: undefined }))
+    const app = await openRecipe(openImportWithFacts({ yield: undefined }))
 
     expect(stepper(app)).toBeNull()
-    expect(scaleMenuButton(app.root).textContent!.trim()).toBe('Scale')
-    expect(scaleWords(app.root)).toContain('1½×')
+    expect(findScaleMenuButton(app.root).textContent!.trim()).toBe('Scale')
+    expect(readScaleWords(app.root)).toContain('1½×')
   })
 
   it('opens the dialog of Scale from what you have from the menu', async () => {
-    const app = await openRecipe(withFacts())
+    const app = await openRecipe(openImportWithFacts())
 
-    await chooseFromMenu(scaleMenuButton(app.root), 'Scale from what you have')
+    await chooseFromMenu(findScaleMenuButton(app.root), 'Scale from what you have')
 
     await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Scale from what you have'))
   })
 
   it('says "serving" for one', async () => {
-    const app = await openRecipe(withFacts({ yield: { amount: frac(1), amountTo: null, unit: 'servings' } }))
+    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(1), amountTo: null, unit: 'servings' } }))
 
     expect(servingsUnit(app)).toBe('serving')
   })
 
   it('selects the matching factor choice when the servings make one', async () => {
-    const app = await openRecipe(withFacts())
+    const app = await openRecipe(openImportWithFacts())
 
     await typeServings(app, '12')
 
@@ -226,7 +226,7 @@ describe('scaling by servings', () => {
   })
 
   it('sets the servings when a factor is chosen, base times factor', async () => {
-    const app = await openRecipe(withFacts())
+    const app = await openRecipe(openImportWithFacts())
 
     await chooseFactor(app.root, '3×')
 
@@ -236,7 +236,7 @@ describe('scaling by servings', () => {
   })
 
   it('steps by whole servings with the plus and minus buttons', async () => {
-    const app = await openRecipe(withFacts())
+    const app = await openRecipe(openImportWithFacts())
 
     await press(app, 'data-stepper-more')
     expect(stepper(app)!.value).toBe('7')
@@ -246,7 +246,7 @@ describe('scaling by servings', () => {
   })
 
   it('cannot go below 1 serving', async () => {
-    const app = await openRecipe(withFacts({ yield: { amount: frac(2), amountTo: null, unit: 'servings' } }))
+    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(2), amountTo: null, unit: 'servings' } }))
 
     await press(app, 'data-stepper-fewer')
     expect(stepper(app)!.value).toBe('1')
@@ -254,7 +254,7 @@ describe('scaling by servings', () => {
   })
 
   it('puts back the servings when what is typed is not at least 1', async () => {
-    const app = await openRecipe(withFacts())
+    const app = await openRecipe(openImportWithFacts())
 
     await typeServings(app, '0')
     expect(stepper(app)!.value).toBe('6')
@@ -264,15 +264,15 @@ describe('scaling by servings', () => {
   })
 
   it('shows the scaled yield of a range, scaled by its low end', async () => {
-    const app = await openRecipe(withFacts({ yield: { amount: frac(4), amountTo: frac(6), unit: 'servings' } }))
+    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(4), amountTo: makeFrac(6), unit: 'servings' } }))
 
     await typeServings(app, '8')
 
-    expect(facts(app)[0]![2]).toBe('8 to 12 servings')
+    expect(readFacts(app)[0]![2]).toBe('8 to 12 servings')
   })
 
   it('works from a base that is not a whole number, such as 1 1/2 dozen', async () => {
-    const app = await openRecipe(withFacts({ yield: { amount: frac(3, 2), amountTo: null, unit: 'dozen' } }))
+    const app = await openRecipe(openImportWithFacts({ yield: { amount: makeFrac(3, 2), amountTo: null, unit: 'dozen' } }))
 
     expect([stepper(app)!.value, servingsUnit(app)]).toEqual(['1.5', 'dozen'])
     await press(app, 'data-stepper-more')
@@ -280,22 +280,22 @@ describe('scaling by servings', () => {
   })
 
   it('offers only the factor choices for a yield in words, which cannot drive servings', async () => {
-    const app = await openRecipe(withFacts({ yield: { amount: null, amountTo: null, unit: 'one 9-inch pie' } }))
+    const app = await openRecipe(openImportWithFacts({ yield: { amount: null, amountTo: null, unit: 'one 9-inch pie' } }))
 
-    expect(facts(app)[0]).toEqual(['yield', 'Yield', 'one 9-inch pie'])
+    expect(readFacts(app)[0]).toEqual(['yield', 'Yield', 'one 9-inch pie'])
     expect(stepper(app)).toBeNull()
     await chooseFactor(app.root, '2×')
-    expect(facts(app)[0]![2]).toBe('one 9-inch pie')
+    expect(readFacts(app)[0]![2]).toBe('one 9-inch pie')
     expect(amounts(app)[1]).toBe('8')
   })
 
   it('opens at the servings last set, as the factor is kept for the recipe', async () => {
-    const first = await openRecipe(withFacts())
+    const first = await openRecipe(openImportWithFacts())
     await typeServings(first, '9')
     first.stop()
     first.root.remove()
 
-    const second = await openRecipe(withFacts())
+    const second = await openRecipe(openImportWithFacts())
 
     expect(stepper(second)!.value).toBe('9')
     expect(amounts(second)[1]).toBe('6')
@@ -303,17 +303,17 @@ describe('scaling by servings', () => {
 })
 
 describe('the facts offline', () => {
-  const offline = () => {
+  const throwOfflineError = () => {
     throw new TypeError('Failed to fetch')
   }
 
   it('show from the saved copy, and scaling by servings works from it', async () => {
-    const first = await openRecipe(withFacts())
+    const first = await openRecipe(openImportWithFacts())
     first.stop()
     first.root.remove()
 
     localStorage.setItem('kf-signed-in', '1')
-    const second = await openRecipe(withFacts(), { 'GET /api/auth/me': offline, 'GET /api/households': offline, [recipePath]: offline })
+    const second = await openRecipe(openImportWithFacts(), { 'GET /api/auth/me': throwOfflineError, 'GET /api/households': throwOfflineError, [recipePath]: throwOfflineError })
     expect(second.root.querySelector('main')!.textContent).toContain('saved on this device')
     expect(stepper(second)!.value).toBe('6')
 
@@ -328,7 +328,7 @@ describe('the facts offline', () => {
     first.root.remove()
 
     localStorage.setItem('kf-signed-in', '1')
-    const second = await openRecipe(soup, { 'GET /api/auth/me': offline, 'GET /api/households': offline, [recipePath]: offline })
+    const second = await openRecipe(soup, { 'GET /api/auth/me': throwOfflineError, 'GET /api/households': throwOfflineError, [recipePath]: throwOfflineError })
 
     expect(second.root.querySelector('[data-recipe-facts]')).toBeNull()
     expect(second.root.querySelector('main')!.textContent).not.toContain('No notes yet.')

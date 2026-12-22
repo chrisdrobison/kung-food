@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminHousehold, AdminHouseholdList } from '@/api'
-import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
-import { chooseFromMenu, menuButton, menuEntriesOf } from '@/test/menus'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
+import { chooseFromMenu, findMenuButton, readMenuEntries } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { describeAction } from './adminActivityText'
+import { findDialog, readText } from '@/test/queries'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 const apps: { unmount(): void }[] = []
@@ -46,7 +47,7 @@ const birch: AdminHousehold = {
   storageQuotaBytes: null,
   hasOwnStorageQuota: true,
 }
-const page = (households: AdminHousehold[], total = households.length): AdminHouseholdList => ({ households, total, page: 1, pageSize: 50 })
+const makePage = (households: AdminHousehold[], total = households.length): AdminHouseholdList => ({ households, total, page: 1, pageSize: 50 })
 
 const admin = { ...cook, displayName: 'Ana', isInstanceAdmin: true }
 type Extra = Record<string, (request: Request) => Response | Promise<Response>>
@@ -59,7 +60,7 @@ async function open(path = '/admin/households', households: () => AdminHousehold
       'GET /api/auth/providers': () => Response.json({ google: false }),
       'GET /api/auth/sign-in-methods': () => Response.json({ passkeys: 1, externalLogins: [] }),
       'GET /api/admin/overview': () => Response.json({ instanceAdmins: 1 }),
-      'GET /api/admin/households': () => Response.json(page(households())),
+      'GET /api/admin/households': () => Response.json(makePage(households())),
       'POST /api/auth/sign-in/begin': () => Response.json({ challenge: 'BAUG' }),
       ...extra,
     },
@@ -71,14 +72,12 @@ async function open(path = '/admin/households', households: () => AdminHousehold
 
 type Mounted = Awaited<ReturnType<typeof open>>
 
-const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim()
-const rows = (app: Mounted) => [...app.root.querySelectorAll('[data-household]')]
+const findAllRows = (app: Mounted) => [...app.root.querySelectorAll('[data-household]')]
 const asked = (app: Mounted) => app.requests.filter((r) => new URL(r.url).pathname === '/api/admin/households').map((r) => new URL(r.url).searchParams.toString())
-const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
-const dialogText = () => text(dialog())
-const press = (label: string) => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!.click()
-const field = () => dialog()!.querySelector<HTMLInputElement>('input')!
-const menuFor = (app: Mounted, name: string) => menuButton(app.root, `Actions for ${name}`)!
+const dialogText = () => readText(findDialog())
+const press = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!.click()
+const field = () => findDialog()!.querySelector<HTMLInputElement>('input')!
+const menuFor = (app: Mounted, name: string) => findMenuButton(app.root, `Actions for ${name}`)!
 
 beforeEach(() => {
   localStorage.clear()
@@ -96,33 +95,33 @@ describe('the Households page', () => {
     const app = await open()
 
     expect(app.root.querySelector('h1')?.textContent).toBe('Households')
-    expect(text(app.root)).toContain('2 households')
-    const [first, second] = rows(app)
-    expect(text(first!.querySelector('strong'))).toBe('Alder')
-    expect(text(first)).toContain('Owners: ana@example.com, ben@example.com')
-    expect(text(first)).toContain('2 members · 3 eaters · 41 recipes · 12 photos')
-    expect(text(first)).toContain('$0.42 of $1.00 this month')
-    expect(text(first)).not.toContain('Own budget')
-    expect(text(first)).toContain('Created 3 March 2026')
-    expect(text(second)).toContain('1 member · 1 eater · 1 recipe · 0 photos')
-    expect(text(second)).toContain('$3.00 of $3.00 this month')
-    expect(text(second)).toContain('Own budget')
-    expect(text(second)).toContain('Created: unknown')
+    expect(readText(app.root)).toContain('2 households')
+    const [first, second] = findAllRows(app)
+    expect(readText(first!.querySelector('strong'))).toBe('Alder')
+    expect(readText(first)).toContain('Owners: ana@example.com, ben@example.com')
+    expect(readText(first)).toContain('2 members · 3 eaters · 41 recipes · 12 photos')
+    expect(readText(first)).toContain('$0.42 of $1.00 this month')
+    expect(readText(first)).not.toContain('Own budget')
+    expect(readText(first)).toContain('Created 3 March 2026')
+    expect(readText(second)).toContain('1 member · 1 eater · 1 recipe · 0 photos')
+    expect(readText(second)).toContain('$3.00 of $3.00 this month')
+    expect(readText(second)).toContain('Own budget')
+    expect(readText(second)).toContain('Created: unknown')
   })
 
   it('offers Set budget and Set storage quota on a row’s menu', async () => {
     const app = await open()
 
-    expect((await menuEntriesOf(menuFor(app, 'Alder'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Set storage quota', 'Suspend'])
+    expect((await readMenuEntries(menuFor(app, 'Alder'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Set storage quota', 'Suspend'])
   })
 
   it('badges a suspended household and offers Resume in place of Suspend', async () => {
     const app = await open()
-    const [first, second] = rows(app)
+    const [first, second] = findAllRows(app)
 
-    expect(text(first)).not.toContain('Suspended')
-    expect(text(second)).toContain('Suspended')
-    expect((await menuEntriesOf(menuFor(app, 'Birch'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Set storage quota', 'Resume', 'Delete'])
+    expect(readText(first)).not.toContain('Suspended')
+    expect(readText(second)).toContain('Suspended')
+    expect((await readMenuEntries(menuFor(app, 'Birch'))).map((e) => e.textContent?.trim())).toEqual(['Set budget', 'Set storage quota', 'Resume', 'Delete'])
   })
 
   it('searches by what is typed and keeps it, with the sort, in the address', async () => {
@@ -158,12 +157,12 @@ describe('the Households page', () => {
 
   it('shows what each household stored against its quota, with the Own quota chip', async () => {
     const app = await open()
-    const [first, second] = rows(app)
+    const [first, second] = findAllRows(app)
 
-    expect(text(first!.querySelector('[data-household-storage]'))).toBe('212 MB of 1 GB stored')
-    expect(text(first)).not.toContain('Own quota')
-    expect(text(second!.querySelector('[data-household-storage]'))).toBe('5 MB stored, no limit')
-    expect(text(second)).toContain('Own quota')
+    expect(readText(first!.querySelector('[data-household-storage]'))).toBe('212 MB of 1 GB stored')
+    expect(readText(first)).not.toContain('Own quota')
+    expect(readText(second!.querySelector('[data-household-storage]'))).toBe('5 MB stored, no limit')
+    expect(readText(second)).toContain('Own quota')
   })
 
   it('shows what no household matches', async () => {
@@ -173,7 +172,7 @@ describe('the Households page', () => {
   })
 
   it('says so when the list cannot be loaded', async () => {
-    const app = await open('/admin/households', () => [], { 'GET /api/admin/households': () => problem(500, 'server-error', 'Something went wrong.') })
+    const app = await open('/admin/households', () => [], { 'GET /api/admin/households': () => makeProblemResponse(500, 'server-error', 'Something went wrong.') })
 
     expect(app.root.textContent).toContain('Could not load the households.')
   })
@@ -188,7 +187,7 @@ describe('setting a household’s budget', () => {
     expect(dialogText()).toContain('Budget for Alder')
     expect(dialogText()).toContain('$0 turns AI off for this household.')
     expect(field().value).toBe('1.00')
-    expect([...dialog()!.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Cancel', 'Save'])
+    expect([...findDialog()!.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Cancel', 'Save'])
   })
 
   it('saves the amount typed and shows the list again', async () => {
@@ -206,10 +205,10 @@ describe('setting a household’s budget', () => {
     app.type(field(), '2.5')
     press('Save')
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(puts).toEqual([{ usd: 2.5 }])
-    await vi.waitFor(() => expect(text(rows(app)[0])).toContain('$0.42 of $2.50 this month'))
-    expect(text(rows(app)[0])).toContain('Own budget')
+    await vi.waitFor(() => expect(readText(findAllRows(app)[0])).toContain('$0.42 of $2.50 this month'))
+    expect(readText(findAllRows(app)[0])).toContain('Own budget')
   })
 
   it('offers Use server default for a household with its own budget and clears it', async () => {
@@ -222,7 +221,7 @@ describe('setting a household’s budget', () => {
     expect(field().value).toBe('3.00')
     press('Use server default')
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(deletes).toEqual([`/api/admin/households/${birch.id}/budget`])
   })
 
@@ -232,16 +231,16 @@ describe('setting a household’s budget', () => {
     await chooseFromMenu(menuFor(app, 'Alder'), 'Set budget')
     app.type(field(), '')
     await app.settle()
-    expect([...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Save')!.disabled).toBe(true)
+    expect([...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Save')!.disabled).toBe(true)
     press('Cancel')
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(app.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
   })
 
   it('shows the server’s refusal in the dialog and keeps it open', async () => {
     const app = await open('/admin/households', () => [alder, birch], {
-      [`PUT /api/admin/households/${alder.id}/budget`]: () => problem(400, 'budget-invalid', 'A budget is from $0 to $10,000, in whole cents.'),
+      [`PUT /api/admin/households/${alder.id}/budget`]: () => makeProblemResponse(400, 'budget-invalid', 'A budget is from $0 to $10,000, in whole cents.'),
     })
 
     await chooseFromMenu(menuFor(app, 'Alder'), 'Set budget')
@@ -253,7 +252,7 @@ describe('setting a household’s budget', () => {
 })
 
 describe('setting a household’s storage quota', () => {
-  const noLimit = () => dialog()!.querySelector<HTMLInputElement>('input[type="checkbox"], [role="checkbox"]')
+  const noLimit = () => findDialog()!.querySelector<HTMLInputElement>('input[type="checkbox"], [role="checkbox"]')
 
   it('opens with the quota it has, the one sentence and no Use server default without its own quota', async () => {
     const app = await open()
@@ -263,7 +262,7 @@ describe('setting a household’s storage quota', () => {
     expect(dialogText()).toContain('Storage quota for Alder')
     expect(dialogText()).toContain('At the quota, new uploads are refused.')
     expect(field().value).toBe('1024')
-    expect([...dialog()!.querySelectorAll('button')].map((b) => b.textContent?.trim())).toContain('Save')
+    expect([...findDialog()!.querySelectorAll('button')].map((b) => b.textContent?.trim())).toContain('Save')
     expect(dialogText()).not.toContain('Use server default')
   })
 
@@ -282,10 +281,10 @@ describe('setting a household’s storage quota', () => {
     app.type(field(), '2')
     press('Save')
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(puts).toEqual([{ mb: 2 }])
-    await vi.waitFor(() => expect(text(rows(app)[0]!.querySelector('[data-household-storage]'))).toBe('212 MB of 2 MB stored'))
-    expect(text(rows(app)[0])).toContain('Own quota')
+    await vi.waitFor(() => expect(readText(findAllRows(app)[0]!.querySelector('[data-household-storage]'))).toBe('212 MB of 2 MB stored'))
+    expect(readText(findAllRows(app)[0])).toContain('Own quota')
   })
 
   it('sends no limit as null, with the field disabled, for a household that has none', async () => {
@@ -299,7 +298,7 @@ describe('setting a household’s storage quota', () => {
     expect(field().value).toBe('')
     press('Save')
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(puts).toEqual([{ mb: null }])
   })
 
@@ -315,7 +314,7 @@ describe('setting a household’s storage quota', () => {
     expect(field().disabled).toBe(true)
     press('Save')
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(puts).toEqual([{ mb: null }])
   })
 
@@ -328,7 +327,7 @@ describe('setting a household’s storage quota', () => {
     await chooseFromMenu(menuFor(app, 'Birch'), 'Set storage quota')
     press('Use server default')
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(deletes).toEqual([`/api/admin/households/${birch.id}/storage-quota`])
   })
 
@@ -338,10 +337,10 @@ describe('setting a household’s storage quota', () => {
     await chooseFromMenu(menuFor(app, 'Alder'), 'Set storage quota')
     app.type(field(), '1.5')
     await app.settle()
-    expect([...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Save')!.disabled).toBe(true)
+    expect([...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Save')!.disabled).toBe(true)
     app.type(field(), '2000000')
     await app.settle()
-    expect([...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Save')!.disabled).toBe(true)
+    expect([...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Save')!.disabled).toBe(true)
     expect(app.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
   })
 })
@@ -357,13 +356,13 @@ describe('suspending and resuming a household', () => {
     await chooseFromMenu(menuFor(app, 'Alder'), 'Suspend')
 
     expect(dialogText()).toContain("Members can't open Alder until you resume it. Nothing is deleted.")
-    expect([...dialog()!.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Cancel', 'Suspend'])
+    expect([...findDialog()!.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Cancel', 'Suspend'])
     expect(puts).toEqual([])
     press('Suspend')
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(puts).toEqual([`/api/admin/households/${alder.id}/suspended`])
-    await vi.waitFor(() => expect(text(rows(app)[0])).toContain('Suspended'))
+    await vi.waitFor(() => expect(readText(findAllRows(app)[0])).toContain('Suspended'))
   })
 
   it('sends nothing when cancelled', async () => {
@@ -372,13 +371,13 @@ describe('suspending and resuming a household', () => {
     await chooseFromMenu(menuFor(app, 'Alder'), 'Suspend')
     press('Cancel')
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(app.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
   })
 
   it('shows the server’s refusal in the dialog and keeps it open', async () => {
     const app = await open('/admin/households', () => [alder, birch], {
-      [`PUT /api/admin/households/${alder.id}/suspended`]: () => problem(404, 'no-such-household', 'There is no household with that id.'),
+      [`PUT /api/admin/households/${alder.id}/suspended`]: () => makeProblemResponse(404, 'no-such-household', 'There is no household with that id.'),
     })
 
     await chooseFromMenu(menuFor(app, 'Alder'), 'Suspend')
@@ -396,9 +395,9 @@ describe('suspending and resuming a household', () => {
 
     await chooseFromMenu(menuFor(app, 'Birch'), 'Resume')
 
-    expect(dialog()).toBeNull()
+    expect(findDialog()).toBeNull()
     expect(deletes).toEqual([`/api/admin/households/${birch.id}/suspended`])
-    await vi.waitFor(() => expect(text(rows(app)[1])).not.toContain('Suspended'))
+    await vi.waitFor(() => expect(readText(findAllRows(app)[1])).not.toContain('Suspended'))
   })
 
   it('reads in Activity as a sentence', () => {
@@ -408,24 +407,24 @@ describe('suspending and resuming a household', () => {
 })
 
 describe('deleting a household', () => {
-  const sure = () => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Delete household')!
+  const sure = () => [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Delete household')!
   const deletion = (app: Mounted) => app.requests.filter((r) => r.method === 'POST' && new URL(r.url).pathname === `/api/admin/households/${birch.id}/deletion`)
 
   it('offers Delete only on a suspended household', async () => {
     const app = await open()
 
-    expect((await menuEntriesOf(menuFor(app, 'Alder'))).map((e) => e.textContent?.trim())).not.toContain('Delete')
-    expect((await menuEntriesOf(menuFor(app, 'Birch'))).map((e) => e.textContent?.trim())).toContain('Delete')
+    expect((await readMenuEntries(menuFor(app, 'Alder'))).map((e) => e.textContent?.trim())).not.toContain('Delete')
+    expect((await readMenuEntries(menuFor(app, 'Birch'))).map((e) => e.textContent?.trim())).toContain('Delete')
   })
 
   it('badges a household being deleted and offers nothing on its row', async () => {
     const app = await open('/admin/households', () => [alder, { ...birch, deleting: true }])
-    const [, second] = rows(app)
+    const [, second] = findAllRows(app)
 
-    expect(text(second)).toContain('Deleting')
-    expect(text(second)).not.toContain('Suspended')
-    expect(menuButton(app.root, 'Actions for Birch')).toBeFalsy()
-    expect(menuButton(app.root, 'Actions for Alder')).toBeTruthy()
+    expect(readText(second)).toContain('Deleting')
+    expect(readText(second)).not.toContain('Suspended')
+    expect(findMenuButton(app.root, 'Actions for Birch')).toBeFalsy()
+    expect(findMenuButton(app.root, 'Actions for Alder')).toBeTruthy()
   })
 
   it('says what goes and who stays, with the singular forms for one', async () => {
@@ -463,10 +462,10 @@ describe('deleting a household', () => {
     expect(deletion(app)).toHaveLength(0)
     sure().click()
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(deletion(app)).toHaveLength(1)
     expect(await deletion(app)[0]!.json()).toEqual({ name: 'Birch' })
-    await vi.waitFor(() => expect(text(rows(app)[1])).toContain('Deleting'))
+    await vi.waitFor(() => expect(readText(findAllRows(app)[1])).toContain('Deleting'))
   })
 
   it('sends nothing when cancelled', async () => {
@@ -475,13 +474,13 @@ describe('deleting a household', () => {
     await chooseFromMenu(menuFor(app, 'Birch'), 'Delete')
     press('Cancel')
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(app.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
   })
 
   it('shows the server’s refusal in the dialog and keeps it open', async () => {
     const app = await open('/admin/households', () => [alder, birch], {
-      [`POST /api/admin/households/${birch.id}/deletion`]: () => problem(409, 'household-not-suspended', 'Suspend the household first.'),
+      [`POST /api/admin/households/${birch.id}/deletion`]: () => makeProblemResponse(409, 'household-not-suspended', 'Suspend the household first.'),
     })
 
     await chooseFromMenu(menuFor(app, 'Birch'), 'Delete')
@@ -495,7 +494,7 @@ describe('deleting a household', () => {
   it('goes on to signing in again when the API asks for it, and asks again by itself after a passkey', async () => {
     let calls = 0
     const app = await open('/admin/households', () => [alder, birch], {
-      [`POST /api/admin/households/${birch.id}/deletion`]: () => (++calls === 1 ? problem(403, 'sign-in-again', 'Sign in again to continue.') : new Response(null, { status: 202 })),
+      [`POST /api/admin/households/${birch.id}/deletion`]: () => (++calls === 1 ? makeProblemResponse(403, 'sign-in-again', 'Sign in again to continue.') : new Response(null, { status: 202 })),
       'POST /api/auth/sign-in/finish': () => Response.json(admin),
     })
 
@@ -507,7 +506,7 @@ describe('deleting a household', () => {
 
     press('Use a passkey')
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(calls).toBe(2)
   })
 

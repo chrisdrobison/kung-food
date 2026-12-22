@@ -51,7 +51,7 @@ const lineRows = readRows<LineRow>('line-modes.json')
 
 const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
 
-function inputQuantity(input: Row['input']): Quantity {
+function toInputQuantity(input: Row['input']): Quantity {
   if (input.kind === 'toTaste') return toTaste()
   const unit = input.unit === undefined ? undefined : findUnit(input.unit)
   const amount = fraction(input.amount!)
@@ -66,7 +66,7 @@ describe('Scale mode golden fixtures', () => {
   })
 
   it.each(rows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
-    const quantity = inputQuantity(row.input)
+    const quantity = toInputQuantity(row.input)
     const factor = fraction(row.scale)
     let text: string
     if (row.view === 'weight') {

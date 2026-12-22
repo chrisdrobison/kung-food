@@ -7,7 +7,7 @@ import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { pressAndWait } from '@/test/pressAndWait'
 import { household, householdId, soup } from '@/test/recipeFakes'
-import { expectToast, toasts } from '@/test/toasts'
+import { expectToast, readToasts } from '@/test/toasts'
 
 const imports = `/api/households/${householdId}/imports`
 const recipes = `/api/households/${householdId}/recipes`
@@ -16,13 +16,13 @@ const base = {
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
 }
-const refusal = (status: number, slug: string, detail: string) =>
+const makeRefusalResponse = (status: number, slug: string, detail: string) =>
   Response.json(
     { type: `urn:kungfood:problem:${slug}`, title: slug, status, detail },
     { status, headers: { 'Content-Type': 'application/problem+json' } },
   )
 
-const pageLine = (over: Partial<ImportDraftLineDetail> = {}): ImportDraftLineDetail => ({
+const makePageLine = (over: Partial<ImportDraftLineDetail> = {}): ImportDraftLineDetail => ({
   text: '1 1/2 cups flour, sifted',
   quantity: { numerator: 3, denominator: 2 },
   quantityTo: null,
@@ -34,11 +34,11 @@ const pageLine = (over: Partial<ImportDraftLineDetail> = {}): ImportDraftLineDet
   doubtful: false,
   ...over,
 })
-const unsureLine = pageLine({ text: 'a squeeze of ??? to finish', quantity: null, unit: null, food: null, note: null, unsure: true })
+const unsureLine = makePageLine({ text: 'a squeeze of ??? to finish', quantity: null, unit: null, food: null, note: null, unsure: true })
 
-const draft = (over: Partial<ImportDraftDetail> = {}): ImportDraftDetail => ({
+const makeDraft = (over: Partial<ImportDraftDetail> = {}): ImportDraftDetail => ({
   title: 'Buttermilk Pancakes',
-  ingredientGroups: [{ name: null, lines: [pageLine(), unsureLine] }],
+  ingredientGroups: [{ name: null, lines: [makePageLine(), unsureLine] }],
   stepGroups: [{ name: null, steps: ['Whisk.', 'Fry.'] }],
   notes: ['Keeps two days.'],
   yield: '4 servings',
@@ -55,7 +55,7 @@ const draft = (over: Partial<ImportDraftDetail> = {}): ImportDraftDetail => ({
   ...over,
 })
 
-const detail = (over: Partial<ImportDetail> = {}): ImportDetail => ({
+const makeDetail = (over: Partial<ImportDetail> = {}): ImportDetail => ({
   id: importId,
   url: 'https://recipes.example/pancakes',
   state: 'Drafted',
@@ -69,7 +69,7 @@ const detail = (over: Partial<ImportDetail> = {}): ImportDetail => ({
     contentType: 'text/html',
     sizeBytes: 10,
   },
-  draft: draft(),
+  draft: makeDraft(),
   duplicates: [],
   ...over,
 })
@@ -104,8 +104,8 @@ afterEach(() => {
 describe('starting an import', () => {
   it('posts the address and goes to the import by its id', async () => {
     const app = await open('/recipes/import', {
-      [`POST ${imports}`]: () => Response.json(detail({ state: 'Queued', draft: null, snapshot: null }), { status: 202 }),
-      [`GET ${imports}/${importId}`]: () => Response.json(detail({ state: 'Queued', draft: null, snapshot: null })),
+      [`POST ${imports}`]: () => Response.json(makeDetail({ state: 'Queued', draft: null, snapshot: null }), { status: 202 }),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ state: 'Queued', draft: null, snapshot: null })),
     })
 
     app.type(app.input('Recipe web address'), ' https://recipes.example/pancakes ')
@@ -117,7 +117,7 @@ describe('starting an import', () => {
 
   it('shows an address the server refuses on the field and moves focus there', async () => {
     const app = await open('/recipes/import', {
-      [`POST ${imports}`]: () => refusal(400, 'import-url-invalid', 'Give the full address of a web page, starting with http:// or https://.'),
+      [`POST ${imports}`]: () => makeRefusalResponse(400, 'import-url-invalid', 'Give the full address of a web page, starting with http:// or https://.'),
     })
 
     app.type(app.input('Recipe web address'), 'not an address')
@@ -151,7 +151,7 @@ describe('starting an import', () => {
 })
 
 describe('starting an import of a file', () => {
-  const pdf = (name = 'stew.pdf', size = 1000) => {
+  const makePdf = (name = 'stew.pdf', size = 1000) => {
     const made = new NodeFile(['%PDF'], name, { type: 'application/pdf' }) as unknown as File
     Object.defineProperty(made, 'size', { value: size })
     return made
@@ -161,7 +161,7 @@ describe('starting an import of a file', () => {
     Object.defineProperty(input, 'files', { value: [chosen], configurable: true })
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }
-  const queued = () => Response.json(detail({ state: 'Queued', kind: 'File', url: null, fileName: 'stew.pdf', draft: null, snapshot: null }), { status: 202 })
+  const queued = () => Response.json(makeDetail({ state: 'Queued', kind: 'File', url: null, fileName: 'stew.pdf', draft: null, snapshot: null }), { status: 202 })
   const files = `${imports}/files`
 
   it('offers File beside the other two choices and preselects it with ?source=file', async () => {
@@ -196,10 +196,10 @@ describe('starting an import of a file', () => {
   it('posts the file as multipart and goes to the import by its id', async () => {
     const app = await open('/recipes/import?source=file', {
       [`POST ${files}`]: queued,
-      [`GET ${imports}/${importId}`]: () => Response.json(detail({ state: 'Queued', kind: 'File', url: null, draft: null, snapshot: null })),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ state: 'Queued', kind: 'File', url: null, draft: null, snapshot: null })),
     })
 
-    choose(app, pdf())
+    choose(app, makePdf())
     await pressAndWait(app.button('Import file'))
 
     const request = posted(app, files)[0]!
@@ -210,9 +210,9 @@ describe('starting an import of a file', () => {
 
   it.each([
     ['no file', undefined, 'Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file.'],
-    ['a file of another type', pdf('stew.doc'), 'Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file. Save an old .doc file as .docx or PDF first.'],
-    ['an empty file', pdf('stew.pdf', 0), 'This file is empty. Choose a different one.'],
-    ['a file over 10 MB', pdf('stew.pdf', 10 * 1024 * 1024 + 1), 'This file is larger than 10 MB. Choose a smaller one.'],
+    ['a file of another type', makePdf('stew.doc'), 'Choose a PDF, a Word .docx file, a photo or a Paprika .paprikarecipes file. Save an old .doc file as .docx or PDF first.'],
+    ['an empty file', makePdf('stew.pdf', 0), 'This file is empty. Choose a different one.'],
+    ['a file over 10 MB', makePdf('stew.pdf', 10 * 1024 * 1024 + 1), 'This file is larger than 10 MB. Choose a smaller one.'],
   ])('refuses %s on the field, moves focus there and sends nothing', async (_name, chosen, message) => {
     const app = await open('/recipes/import?source=file')
 
@@ -227,10 +227,10 @@ describe('starting an import of a file', () => {
 
   it('drops the refusal once another file is chosen', async () => {
     const app = await open('/recipes/import?source=file')
-    choose(app, pdf('stew.pdf', 10 * 1024 * 1024 + 1))
+    choose(app, makePdf('stew.pdf', 10 * 1024 * 1024 + 1))
     await pressAndWait(app.button('Import file'))
 
-    choose(app, pdf())
+    choose(app, makePdf())
     await app.settle()
 
     expect(text(app)).not.toContain('This file is larger than 10 MB.')
@@ -239,10 +239,10 @@ describe('starting an import of a file', () => {
 
   it('shows what the server says about a file it refuses on the field', async () => {
     const app = await open('/recipes/import?source=file', {
-      [`POST ${files}`]: () => refusal(413, 'import-file-too-large', 'The file is larger than 10 MB.'),
+      [`POST ${files}`]: () => makeRefusalResponse(413, 'import-file-too-large', 'The file is larger than 10 MB.'),
     })
 
-    choose(app, pdf())
+    choose(app, makePdf())
     await pressAndWait(app.button('Import file'))
 
     expect(text(app)).toContain('The file is larger than 10 MB.')
@@ -252,7 +252,7 @@ describe('starting an import of a file', () => {
   it('says importing needs a connection when the server cannot be reached', async () => {
     const app = await open('/recipes/import?source=file')
 
-    choose(app, pdf())
+    choose(app, makePdf())
     await pressAndWait(app.button('Import file'))
 
     await expectToast('Importing needs a connection. Try again when you are back online.')
@@ -261,23 +261,23 @@ describe('starting an import of a file', () => {
 })
 
 describe('an import of a file', () => {
-  const fileImport = (over: Partial<ImportDetail> = {}) =>
-    detail({ kind: 'File', url: null, fileName: 'stew.pdf', snapshot: null, text: 'Stew\n\nIngredients\n1 cup flour', ...over })
-  const view = (over: Partial<ImportDetail> = {}) =>
-    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(fileImport(over)) })
+  const makeFileImport = (over: Partial<ImportDetail> = {}) =>
+    makeDetail({ kind: 'File', url: null, fileName: 'stew.pdf', snapshot: null, text: 'Stew\n\nIngredients\n1 cup flour', ...over })
+  const openImportView = (over: Partial<ImportDetail> = {}) =>
+    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeFileImport(over)) })
 
   it.each([
     ['Queued', 'Reading the file. A scan or photo is read by AI, which takes longer.'],
     ['Fetched', 'Reading the recipe from the file.'],
   ] as const)('says in words that it is %s', async (state, words) => {
-    const app = await view({ state, draft: null })
+    const app = await openImportView({ state, draft: null })
 
     expect(app.root.querySelector('[data-progress]')!.textContent).toContain(words)
     expect(text(app)).toContain('stew.pdf')
   })
 
   it('shows the file name and its text beside the draft, and labels the lines "From the file"', async () => {
-    const app = await view({ draft: draft({ method: 'DocumentText', sourceUrl: null }) })
+    const app = await openImportView({ draft: makeDraft({ method: 'DocumentText', sourceUrl: null }) })
 
     const panel = app.root.querySelector('[data-source-panel]')!
     expect(panel.querySelector('h2')!.textContent).toBe("The file's text")
@@ -292,10 +292,10 @@ describe('an import of a file', () => {
   })
 
   it('shows a Paprika draft with its tags and the recipe beside it', async () => {
-    const app = await view({
+    const app = await openImportView({
       fileName: 'library.paprikarecipes',
       text: 'Lentil Soup\n\nIngredients\n2 cups red lentils',
-      draft: draft({ method: 'PaprikaFile', sourceUrl: null, suggestedTags: ['Soups', 'Weeknight'] }),
+      draft: makeDraft({ method: 'PaprikaFile', sourceUrl: null, suggestedTags: ['Soups', 'Weeknight'] }),
     })
 
     const panel = app.root.querySelector('[data-source-panel]')!
@@ -307,10 +307,10 @@ describe('an import of a file', () => {
   })
 
   it('shows a draft read from a photo with the file name, no text pane, and the AI notice', async () => {
-    const app = await view({
+    const app = await openImportView({
       fileName: 'card.jpg',
       text: null,
-      draft: draft({ method: 'ImageRead', sourceUrl: null, aiFilled: { title: true, ingredients: true, steps: true }, needsAiReview: true }),
+      draft: makeDraft({ method: 'ImageRead', sourceUrl: null, aiFilled: { title: true, ingredients: true, steps: true }, needsAiReview: true }),
     })
 
     const panel = app.root.querySelector('[data-source-panel]')!
@@ -327,7 +327,7 @@ describe('an import of a file', () => {
     ['NeedsModel', 'A photo or a scan is read by an AI model, and that model is not available right now.'],
     ['TooManyPages', 'This scan has more than 10 pages.'],
   ] as const)('shows the plain reason when a file fails as %s', async (code, message) => {
-    const app = await view({ state: 'Failed', draft: null, fileName: 'card.jpg', failure: { code, message } })
+    const app = await openImportView({ state: 'Failed', draft: null, fileName: 'card.jpg', failure: { code, message } })
 
     expect(text(app)).toContain(message)
     expect(text(app)).toContain('card.jpg')
@@ -335,20 +335,20 @@ describe('an import of a file', () => {
   })
 
   it('shows the file name as text, never as markup', async () => {
-    const app = await view({ fileName: '<img src=x>.pdf', draft: draft({ method: 'DocumentText', sourceUrl: null }) })
+    const app = await openImportView({ fileName: '<img src=x>.pdf', draft: makeDraft({ method: 'DocumentText', sourceUrl: null }) })
 
     expect(app.root.querySelector('[data-source-file]')!.textContent).toBe('<img src=x>.pdf')
     expect(app.root.querySelector('[data-source-panel] img')).toBeNull()
   })
 
   it('says in the unsplit notice, for a file too, that all the text is in the first step', async () => {
-    const app = await view({ draft: draft({ method: 'DocumentText', sourceUrl: null, unsplit: true }) })
+    const app = await openImportView({ draft: makeDraft({ method: 'DocumentText', sourceUrl: null, unsplit: true }) })
 
     expect(app.root.querySelector('[data-unsplit-notice]')!.textContent).toContain('No Ingredients or Instructions heading was found, so all the text is in the first step.')
   })
 
   it('shows why it failed and offers Choose another file in place of Try again', async () => {
-    const app = await view({
+    const app = await openImportView({
       state: 'Failed',
       draft: null,
       failure: { code: 'NoTextLayer', message: 'This PDF has no text that can be selected. It may be a scan.' },
@@ -363,13 +363,13 @@ describe('an import of a file', () => {
   })
 
   it('says which file a saved import came from', async () => {
-    const app = await view({ state: 'Saved', draft: null, recipeId: 'saved-recipe' })
+    const app = await openImportView({ state: 'Saved', draft: null, recipeId: 'saved-recipe' })
 
     expect(text(app)).toContain('From the file stew.pdf.')
   })
 
   it('offers Choose the file again when its recipe was deleted', async () => {
-    const app = await view({ state: 'RecipeDeleted', draft: null, recipeDeletedAt: '2026-12-08T11:00:00Z' })
+    const app = await openImportView({ state: 'RecipeDeleted', draft: null, recipeDeletedAt: '2026-12-08T11:00:00Z' })
 
     const link = [...app.root.querySelectorAll('a')].find((a) => a.textContent?.includes('Choose the file again'))!
     expect(link.getAttribute('href')).toBe('/recipes/import?source=file')
@@ -383,7 +383,7 @@ describe('an import in progress', () => {
     ['Fetched', 'Reading the recipe from it.'],
   ] as const)('says in words that it is %s and announces it', async (state, words) => {
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(detail({ state, draft: null })),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ state, draft: null })),
     })
 
     expect(app.root.querySelector('h1')!.textContent).toBe('Importing a recipe')
@@ -393,11 +393,11 @@ describe('an import in progress', () => {
 })
 
 describe('a draft', () => {
-  const open_ = () =>
-    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(detail()) })
+  const openDraft = () =>
+    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()) })
 
   it('shows the draft in the editor with the page beside it: a link that opens in a new tab, the method, the author, the notes and what is missing', async () => {
-    const app = await open_()
+    const app = await openDraft()
 
     expect(app.input('Title').value).toBe('Buttermilk Pancakes')
     expect(app.input('Ingredient 1').value).toBe('1 1/2 cups flour, sifted')
@@ -424,13 +424,13 @@ describe('a draft', () => {
 
   it('has AI read the page again on request and shows the new draft in place of the edited one', async () => {
     let read = false
-    const again = draft({
-      ingredientGroups: [{ name: 'Batter', lines: [pageLine()] }],
+    const again = makeDraft({
+      ingredientGroups: [{ name: 'Batter', lines: [makePageLine()] }],
       aiFilled: { title: false, ingredients: true, steps: true },
       needsAiReview: true,
     })
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(detail(read ? { draft: again } : {})),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail(read ? { draft: again } : {})),
       [`POST ${imports}/${importId}/ai-reading`]: () => {
         read = true
         return new Response(null, { status: 204 })
@@ -447,8 +447,8 @@ describe('a draft', () => {
 
   it('says why AI could not read the page again and keeps what the member changed', async () => {
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(detail()),
-      [`POST ${imports}/${importId}/ai-reading`]: () => refusal(503, 'model-unavailable', 'No model is available right now.'),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()),
+      [`POST ${imports}/${importId}/ai-reading`]: () => makeRefusalResponse(503, 'model-unavailable', 'No model is available right now.'),
     })
     app.type(app.input('Ingredient 1'), 'something else')
 
@@ -460,27 +460,27 @@ describe('a draft', () => {
 
   it('offers no AI retry for a scan, which AI has read already', async () => {
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(detail({ draft: draft({ method: 'ImageRead' }) })),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ draft: makeDraft({ method: 'ImageRead' }) })),
     })
 
     expect(app.button('Retry with AI')).toBeUndefined()
   })
 
   it('gives the review editor no photo picker of its own', async () => {
-    const app = await open_()
+    const app = await openDraft()
 
     expect(app.root.querySelector('[data-recipe-photo]')).toBeNull()
     expect(app.root.querySelector('input[type="file"][name="photo"]')).toBeNull()
   })
 
   it('moves focus to the heading when the draft appears', async () => {
-    const app = await open_()
+    const app = await openDraft()
     await vi.waitFor(() => expect(app.root.querySelector('h1')!.textContent).toBe('Review the imported recipe'))
     expect(app.root.querySelector('h1')!.getAttribute('tabindex')).toBe('-1')
   })
 
   it('flags the line the parser was unsure of with words and an icon, shows its original text and lets the member fill in the parts', async () => {
-    const app = await open_()
+    const app = await openDraft()
 
     const flagged = app.root.querySelector('[data-unsure]')!
     expect(flagged.textContent).toContain('Not sure about this line')
@@ -497,9 +497,9 @@ describe('a draft', () => {
   })
 
   it('flags a doubtful line with words and an icon, shows its original text, and clears the flag when the quantity, unit or food is edited but not the note', async () => {
-    const doubtful = pageLine({ text: 'juice of ½ lemon', quantity: null, unit: null, food: 'juice of ½ lemon', note: null, doubtful: true })
+    const doubtful = makePageLine({ text: 'juice of ½ lemon', quantity: null, unit: null, food: 'juice of ½ lemon', note: null, doubtful: true })
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(detail({ draft: draft({ ingredientGroups: [{ name: null, lines: [pageLine(), doubtful] }] }) })),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ draft: makeDraft({ ingredientGroups: [{ name: null, lines: [makePageLine(), doubtful] }] }) })),
     })
 
     const flagged = app.root.querySelector('[data-doubtful]')!
@@ -518,7 +518,7 @@ describe('a draft', () => {
   })
 
   it('keeps the original text of a line the parser read, on demand', async () => {
-    const app = await open_()
+    const app = await openDraft()
 
     const details = app.root.querySelector('[data-imported-line] details')!
     expect(details.querySelector('summary')!.textContent).toContain('As written on the page')
@@ -530,7 +530,7 @@ describe('saving a reviewed draft', () => {
   it('sends the import id and the reviewed lines, then shows the new recipe', async () => {
     const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(detail()),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()),
       [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
       [`GET ${recipes}/new-recipe`]: () => Response.json(created),
     })
@@ -556,7 +556,7 @@ describe('saving a reviewed draft', () => {
 
   it('creates nothing when the member leaves without saving', async () => {
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(detail()),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()),
       [`GET ${recipes}`]: () => Response.json([]),
     })
 
@@ -568,7 +568,7 @@ describe('saving a reviewed draft', () => {
   })
 
   it('asks before leaving a draft that was changed', async () => {
-    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(detail()) })
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()) })
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     app.type(app.input('Title'), 'Pancakes, my way')
     await app.settle()
@@ -582,8 +582,8 @@ describe('saving a reviewed draft', () => {
 
   it('shows the refusal of a second save and keeps what was typed', async () => {
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(detail()),
-      [`POST ${recipes}`]: () => refusal(409, 'import-already-saved', 'A recipe was already saved from that import.'),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()),
+      [`POST ${recipes}`]: () => makeRefusalResponse(409, 'import-already-saved', 'A recipe was already saved from that import.'),
     })
 
     await pressAndWait(app.button('Save recipe'))
@@ -594,7 +594,7 @@ describe('saving a reviewed draft', () => {
 })
 
 describe('an import that failed', () => {
-  const failed = detail({
+  const failed = makeDetail({
     state: 'Failed',
     draft: null,
     failure: { code: 'NothingReadable', message: 'The page was fetched, but no recipe could be read from it.' },
@@ -613,8 +613,8 @@ describe('an import that failed', () => {
     const next = '33333333-0000-4000-8000-000000000002'
     const app = await open(`/recipes/import/${importId}`, {
       [`GET ${imports}/${importId}`]: () => Response.json(failed),
-      [`POST ${imports}`]: () => Response.json(detail({ id: next, state: 'Queued', draft: null, snapshot: null }), { status: 202 }),
-      [`GET ${imports}/${next}`]: () => Response.json(detail({ id: next, state: 'Queued', draft: null, snapshot: null })),
+      [`POST ${imports}`]: () => Response.json(makeDetail({ id: next, state: 'Queued', draft: null, snapshot: null }), { status: 202 }),
+      [`GET ${imports}/${next}`]: () => Response.json(makeDetail({ id: next, state: 'Queued', draft: null, snapshot: null })),
     })
 
     await pressAndWait(app.button('Try again'))
@@ -625,26 +625,26 @@ describe('an import that failed', () => {
 })
 
 describe('an import of a web address that failed where the bookmark helps', () => {
-  const failedWith = (code: ImportFailureCode, over: Partial<ImportDetail> = {}) =>
-    detail({ state: 'Failed', draft: null, failure: { code, message: 'It failed.' }, ...over })
+  const makeFailedWith = (code: ImportFailureCode, over: Partial<ImportDetail> = {}) =>
+    makeDetail({ state: 'Failed', draft: null, failure: { code, message: 'It failed.' }, ...over })
   const hint = (app: App) => app.root.querySelector('[data-import-bookmark-hint]')
 
   it.each(['BadStatus', 'Unreachable', 'TimedOut'] as const)('points to the bookmark after %s', async (code) => {
-    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(failedWith(code)) })
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeFailedWith(code)) })
 
     expect(hint(app)!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Open the page yourself and use the bookmark.')
     expect(hint(app)!.querySelector('a')!.getAttribute('href')).toBe('/recipes/import#bookmark')
   })
 
   it.each(['NothingReadable', 'BlockedAddress', 'TooLarge', 'NotAWebPage'] as const)('does not after %s', async (code) => {
-    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(failedWith(code)) })
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeFailedWith(code)) })
 
     expect(hint(app)).toBeNull()
   })
 
   it('does not for a file or pasted text that failed', async () => {
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(failedWith('Unreachable', { kind: 'Text', url: null })),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeFailedWith('Unreachable', { kind: 'Text', url: null })),
     })
 
     expect(hint(app)).toBeNull()
@@ -652,7 +652,7 @@ describe('an import of a web address that failed where the bookmark helps', () =
 })
 
 describe('the import from your browser section of the start page', () => {
-  const pointer = (fine: boolean) =>
+  const stubPointer = (fine: boolean) =>
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: fine && query.includes('any-pointer: fine'),
       media: query,
@@ -677,7 +677,7 @@ describe('the import from your browser section of the start page', () => {
   })
 
   it('with a mouse offers a draggable link that does nothing when clicked, and a button to copy the code', async () => {
-    pointer(true)
+    stubPointer(true)
     const app = await open('/recipes/import')
 
     expect(section(app).textContent).toContain('Drag this to your bookmarks bar, then press it on any recipe page.')
@@ -691,7 +691,7 @@ describe('the import from your browser section of the start page', () => {
   })
 
   it('with a finger only offers the code to copy and no link', async () => {
-    pointer(false)
+    stubPointer(false)
     const app = await open('/recipes/import')
 
     expect(section(app).textContent).toContain('Copy this code, save it as the address of a bookmark, then press that on any recipe page.')
@@ -701,7 +701,7 @@ describe('the import from your browser section of the start page', () => {
   })
 
   it('copies the same address the link has and says so in a toast', async () => {
-    pointer(true)
+    stubPointer(true)
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     const app = await open('/recipes/import')
@@ -710,7 +710,7 @@ describe('the import from your browser section of the start page', () => {
     await app.settle()
 
     expect(writeText).toHaveBeenCalledWith(section(app).querySelector('a[data-bookmark-link]')!.getAttribute('href'))
-    await vi.waitFor(() => expect(toasts()).toEqual(['Copied.']))
+    await vi.waitFor(() => expect(readToasts()).toEqual(['Copied.']))
   })
 
   it('shows the code selected in a field when the clipboard refuses', async () => {
@@ -737,7 +737,7 @@ describe('the import from your browser section of the start page', () => {
 describe('an import that was saved', () => {
   it('links to its recipe instead of showing the editor', async () => {
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(detail({ state: 'Saved', draft: null, recipeId: 'saved-recipe' })),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ state: 'Saved', draft: null, recipeId: 'saved-recipe' })),
     })
 
     expect(app.root.querySelector('h1')!.textContent).toBe('Already saved')
@@ -748,7 +748,7 @@ describe('an import that was saved', () => {
 })
 
 describe('an import whose recipe was deleted', () => {
-  const undone = detail({ state: 'RecipeDeleted', draft: null, snapshot: null, recipeDeletedAt: '2026-12-08T11:00:00Z' })
+  const undone = makeDetail({ state: 'RecipeDeleted', draft: null, snapshot: null, recipeDeletedAt: '2026-12-08T11:00:00Z' })
 
   it('says the recipe was deleted, and shows the address and no editor', async () => {
     const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(undone) })
@@ -763,8 +763,8 @@ describe('an import whose recipe was deleted', () => {
     const next = '33333333-0000-4000-8000-000000000002'
     const app = await open(`/recipes/import/${importId}`, {
       [`GET ${imports}/${importId}`]: () => Response.json(undone),
-      [`POST ${imports}`]: () => Response.json(detail({ id: next, state: 'Queued', draft: null, snapshot: null }), { status: 202 }),
-      [`GET ${imports}/${next}`]: () => Response.json(detail({ id: next, state: 'Queued', draft: null, snapshot: null })),
+      [`POST ${imports}`]: () => Response.json(makeDetail({ id: next, state: 'Queued', draft: null, snapshot: null }), { status: 202 }),
+      [`GET ${imports}/${next}`]: () => Response.json(makeDetail({ id: next, state: 'Queued', draft: null, snapshot: null })),
     })
 
     await pressAndWait(app.button('Import again'))
@@ -774,7 +774,7 @@ describe('an import whose recipe was deleted', () => {
   })
 
   it('offers Paste again for pasted text, with no address', async () => {
-    const pasted = detail({ state: 'RecipeDeleted', url: null, kind: 'Text', draft: null, snapshot: null, recipeDeletedAt: '2026-12-08T11:00:00Z' })
+    const pasted = makeDetail({ state: 'RecipeDeleted', url: null, kind: 'Text', draft: null, snapshot: null, recipeDeletedAt: '2026-12-08T11:00:00Z' })
     const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(pasted) })
 
     expect(app.root.querySelector('[data-recipe-deleted]')).not.toBeNull()
@@ -786,7 +786,7 @@ describe('an import whose recipe was deleted', () => {
 describe('an import that cannot be opened', () => {
   it('says there is none at an address the server does not know', async () => {
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => refusal(404, 'no-such-import', 'There is no import with that id in this household.'),
+      [`GET ${imports}/${importId}`]: () => makeRefusalResponse(404, 'no-such-import', 'There is no import with that id in this household.'),
     })
 
     expect(app.root.querySelector('h1')!.textContent).toBe('Import not found')
@@ -801,8 +801,8 @@ describe('an import that cannot be opened', () => {
 })
 
 describe('a draft a model filled in', () => {
-  const aiDraft = () =>
-    draft({
+  const makeAiDraft = () =>
+    makeDraft({
       method: 'PageText',
       aiFilled: { title: true, ingredients: true, steps: false },
       needsAiReview: true,
@@ -810,23 +810,23 @@ describe('a draft a model filled in', () => {
         {
           name: null,
           lines: [
-            pageLine(),
-            pageLine({ text: '– 2 cups rice', quantity: { numerator: 2, denominator: 1 }, unit: 'cup', food: 'rice', note: null, suggestedByAi: true }),
+            makePageLine(),
+            makePageLine({ text: '– 2 cups rice', quantity: { numerator: 2, denominator: 1 }, unit: 'cup', food: 'rice', note: null, suggestedByAi: true }),
           ],
         },
       ],
     })
-  const openAi = (extra: Answers = {}) =>
-    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(detail({ draft: aiDraft() })), ...extra })
+  const openAiDraft = (extra: Answers = {}) =>
+    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ draft: makeAiDraft() })), ...extra })
 
   it('says in a notice at the top only that AI filled in part of the recipe', async () => {
-    const app = await openAi()
+    const app = await openAiDraft()
 
     expect(app.root.querySelector('[data-ai-notice]')!.textContent!.trim()).toBe('AI filled in part of this recipe')
   })
 
   it('marks the title and the ingredients with words and an icon, and not the steps', async () => {
-    const app = await openAi()
+    const app = await openAiDraft()
 
     for (const part of ['title', 'ingredients']) {
       const mark = app.root.querySelector(`[data-ai-mark="${part}"]`)!
@@ -837,7 +837,7 @@ describe('a draft a model filled in', () => {
   })
 
   it('marks the line AI read with words and an icon and keeps the original text in view', async () => {
-    const app = await openAi()
+    const app = await openAiDraft()
 
     const marked = app.root.querySelectorAll('[data-ai-line]')
     expect(marked).toHaveLength(1)
@@ -848,7 +848,7 @@ describe('a draft a model filled in', () => {
 
   it('saves on the first press', async () => {
     const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
-    const app = await openAi({
+    const app = await openAiDraft({
       [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
       [`GET ${recipes}/new-recipe`]: () => Response.json(created),
     })
@@ -861,7 +861,7 @@ describe('a draft a model filled in', () => {
   })
 
   it('shows no notice or marks for a draft the page gave on its own', async () => {
-    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(detail()) })
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()) })
 
     expect(app.root.querySelector('[data-ai-notice], [data-ai-mark], [data-ai-line]')).toBeNull()
   })
@@ -872,7 +872,7 @@ describe('a draft of a recipe the household already has', () => {
   const sameSource = { recipeId: existing, title: 'Our pancakes', reason: 'SameSource' as const }
   const similar = { recipeId: '44444444-0000-4000-8000-000000000002', title: 'Fluffy pancakes', reason: 'SimilarContent' as const }
   const openWith = (duplicates: ImportDetail['duplicates'], extra: Answers = {}, over: Partial<ImportDetail> = {}) =>
-    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(detail({ duplicates, ...over })), ...extra })
+    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ duplicates, ...over })), ...extra })
   const notice = (app: App) => app.root.querySelector('[data-duplicate-notice]')
 
   it('tells the member plainly when the same page is already in the library and lists the recipe as a link', async () => {
@@ -930,7 +930,7 @@ describe('a draft of a recipe the household already has', () => {
 
   it('leads a link to a recipe that has since gone to the not found page', async () => {
     const app = await openWith([sameSource], {
-      [`GET ${recipes}/${existing}`]: () => refusal(404, 'no-such-recipe', 'No such recipe.'),
+      [`GET ${recipes}/${existing}`]: () => makeRefusalResponse(404, 'no-such-recipe', 'No such recipe.'),
     })
 
     await app.router.push(`/recipes/${existing}`)
@@ -942,7 +942,7 @@ describe('a draft of a recipe the household already has', () => {
     const app = await openWith(
       [sameSource],
       {},
-      { draft: draft({ method: 'PageText', aiFilled: { title: true, ingredients: false, steps: false }, needsAiReview: true }) },
+      { draft: makeDraft({ method: 'PageText', aiFilled: { title: true, ingredients: false, steps: false }, needsAiReview: true }) },
     )
 
     const order = notice(app)!.compareDocumentPosition(app.root.querySelector('[data-ai-notice]')!)
@@ -952,20 +952,20 @@ describe('a draft of a recipe the household already has', () => {
 
 describe('the photo copied from the page', () => {
   const keptImage = { state: 'Kept', width: 1200, height: 800, version: 'abc123', failureReason: null } as const
-  const withImage = (image: ImportDetail['image'], over: Partial<ImportDraftDetail> = {}) =>
-    detail({ draft: draft({ imageUrl: 'https://cdn.example/pancakes.jpg', ...over }), image })
+  const makeImportWithImage = (image: ImportDetail['image'], over: Partial<ImportDraftDetail> = {}) =>
+    makeDetail({ draft: makeDraft({ imageUrl: 'https://cdn.example/pancakes.jpg', ...over }), image })
   const openWith = async (image: ImportDetail['image'], extra: Answers = {}) => {
-    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(withImage(image)), ...extra })
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeImportWithImage(image)), ...extra })
     if (image) await vi.waitFor(() => expect(app.root.querySelector('[data-import-photo]')).not.toBeNull())
     return app
   }
   const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
-  const saving = (): Answers => ({
+  const buildSavingRoutes = (): Answers => ({
     [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
     [`GET ${recipes}/new-recipe`]: () => Response.json(created),
   })
   const keep = (app: App) => app.root.querySelector<HTMLElement>('[data-import-photo-keep] [role="checkbox"]')!
-  const saved = async (app: App) => {
+  const saveRecipeInEditor = async (app: App) => {
     await pressAndWait(app.button('Save recipe'))
     return (await posted(app, recipes)[0]!.json()) as NewRecipe
   }
@@ -987,7 +987,7 @@ describe('the photo copied from the page', () => {
     const app = await open(`/recipes/import/${importId}`, {
       [`GET ${imports}/${importId}`]: () =>
         Response.json(
-          detail({ kind: 'File', url: null, fileName: 'library.paprikarecipes', text: 'Soup', draft: draft({ method: 'PaprikaFile', sourceUrl: null }), image: keptImage }),
+          makeDetail({ kind: 'File', url: null, fileName: 'library.paprikarecipes', text: 'Soup', draft: makeDraft({ method: 'PaprikaFile', sourceUrl: null }), image: keptImage }),
         ),
     })
     await vi.waitFor(() => expect(app.root.querySelector('[data-import-photo]')).not.toBeNull())
@@ -1006,14 +1006,14 @@ describe('the photo copied from the page', () => {
   })
 
   it('sends keepPhoto true when it is left ticked and false once it is unticked', async () => {
-    const ticked = await openWith(keptImage, saving())
-    expect((await saved(ticked)).keepPhoto).toBe(true)
+    const ticked = await openWith(keptImage, buildSavingRoutes())
+    expect((await saveRecipeInEditor(ticked)).keepPhoto).toBe(true)
 
-    const unticked = await openWith(keptImage, saving())
+    const unticked = await openWith(keptImage, buildSavingRoutes())
     keep(unticked).click()
     await unticked.settle()
     expect(keep(unticked).getAttribute('aria-checked')).toBe('false')
-    expect((await saved(unticked)).keepPhoto).toBe(false)
+    expect((await saveRecipeInEditor(unticked)).keepPhoto).toBe(false)
   })
 
   it('can be reached and changed from the keyboard', async () => {
@@ -1025,46 +1025,46 @@ describe('the photo copied from the page', () => {
   })
 
   it('shows a quiet wait while the photo is being copied, sends keepPhoto false and shows no picture', async () => {
-    const app = await openWith({ state: 'Fetching', width: 0, height: 0, version: '', failureReason: null }, saving())
+    const app = await openWith({ state: 'Fetching', width: 0, height: 0, version: '', failureReason: null }, buildSavingRoutes())
 
     const photo = app.root.querySelector('[data-import-photo]')!
     expect(photo.getAttribute('data-photo-state')).toBe('fetching')
     expect(photo.textContent).toContain("Looking for the page's photo")
     expect(app.root.querySelector('[data-import-photo] img')).toBeNull()
-    expect((await saved(app)).keepPhoto).toBe(false)
+    expect((await saveRecipeInEditor(app)).keepPhoto).toBe(false)
   })
 
   it('shows one quiet line when the photo could not be copied, and no picture or box', async () => {
     const app = await openWith(
       { state: 'Failed', width: 0, height: 0, version: '', failureReason: 'The page\'s picture is too small to be a photo, so it was not copied.' },
-      saving(),
+      buildSavingRoutes(),
     )
 
     const photo = app.root.querySelector('[data-import-photo]')!
     expect(photo.getAttribute('data-photo-state')).toBe('failed')
     expect(photo.textContent).toBe("The page's photo could not be copied.")
     expect(app.root.querySelector('[data-import-photo] img, [data-import-photo-keep]')).toBeNull()
-    expect((await saved(app)).keepPhoto).toBe(false)
+    expect((await saveRecipeInEditor(app)).keepPhoto).toBe(false)
   })
 
   it('shows nothing and sends nothing about a photo for an import that has none', async () => {
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(detail()),
-      ...saving(),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()),
+      ...buildSavingRoutes(),
     })
 
     expect(app.root.querySelector('[data-import-photo]')).toBeNull()
-    expect('keepPhoto' in (await saved(app))).toBe(false)
+    expect('keepPhoto' in (await saveRecipeInEditor(app))).toBe(false)
   })
 })
 
 describe('the yield, times and notes of a draft', () => {
-  const withFacts = () =>
+  const openImportWithFacts = () =>
     open(`/recipes/import/${importId}`, {
       [`GET ${imports}/${importId}`]: () =>
         Response.json(
-          detail({
-            draft: draft({
+          makeDetail({
+            draft: makeDraft({
               yield: 'Serves 4 to 6',
               parsedYield: { amount: { numerator: 4, denominator: 1 }, amountTo: { numerator: 6, denominator: 1 }, unit: 'servings' },
               prepMinutes: 10,
@@ -1075,7 +1075,7 @@ describe('the yield, times and notes of a draft', () => {
     })
 
   it('prefills the review editor with the yield, times and notes', async () => {
-    const app = await withFacts()
+    const app = await openImportWithFacts()
 
     expect(app.input('Servings').value).toBe('4')
     expect(app.input('Up to (optional)').value).toBe('6')
@@ -1087,7 +1087,7 @@ describe('the yield, times and notes of a draft', () => {
   })
 
   it('no longer says they are not saved', async () => {
-    const app = await withFacts()
+    const app = await openImportWithFacts()
 
     expect(app.root.textContent).not.toContain('not saved with the recipe yet')
     expect(app.root.querySelector('[data-source-left-out]')).toBeNull()
@@ -1096,7 +1096,7 @@ describe('the yield, times and notes of a draft', () => {
   it('sends them when the recipe is saved', async () => {
     const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(detail({ draft: draft({ parsedYield: { amount: { numerator: 4, denominator: 1 }, amountTo: null, unit: 'servings' }, prepMinutes: 10 }) })),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ draft: makeDraft({ parsedYield: { amount: { numerator: 4, denominator: 1 }, amountTo: null, unit: 'servings' }, prepMinutes: 10 }) })),
       [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
       [`GET ${recipes}/new-recipe`]: () => Response.json(created),
     })

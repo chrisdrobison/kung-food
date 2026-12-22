@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FoodExclusionKind, RecipeFoodConflictDetail } from '@/api'
 import { buildFoodConflictNotices } from './foodConflictNotices'
 
-const conflict = (eaterName: string, food: string, kind: FoodExclusionKind): RecipeFoodConflictDetail => ({
+const makeConflict = (eaterName: string, food: string, kind: FoodExclusionKind): RecipeFoodConflictDetail => ({
   eaterId: `id-${eaterName}`,
   eaterName,
   food: food.toLowerCase().replace(/ /g, '-'),
@@ -13,7 +13,7 @@ const conflict = (eaterName: string, food: string, kind: FoodExclusionKind): Rec
 
 describe('the notices for the foods on a recipe that someone does not eat', () => {
   it('says an allergy and an avoided food in their own words', () => {
-    expect(buildFoodConflictNotices([conflict('Sam', 'Peanut', 'Allergy'), conflict('Robin', 'Mushroom', 'Avoids')]).map((n) => n.text)).toEqual([
+    expect(buildFoodConflictNotices([makeConflict('Sam', 'Peanut', 'Allergy'), makeConflict('Robin', 'Mushroom', 'Avoids')]).map((n) => n.text)).toEqual([
       'Contains peanut: Sam is allergic.',
       'Contains mushroom: Robin does not eat it.',
     ])
@@ -21,10 +21,10 @@ describe('the notices for the foods on a recipe that someone does not eat', () =
 
   it('puts allergies first, then foods by name, whatever order they came in', () => {
     const notices = buildFoodConflictNotices([
-      conflict('Robin', 'Mushroom', 'Avoids'),
-      conflict('Sam', 'Soy', 'Allergy'),
-      conflict('Ada', 'Olive', 'Avoids'),
-      conflict('Sam', 'Egg', 'Allergy'),
+      makeConflict('Robin', 'Mushroom', 'Avoids'),
+      makeConflict('Sam', 'Soy', 'Allergy'),
+      makeConflict('Ada', 'Olive', 'Avoids'),
+      makeConflict('Sam', 'Egg', 'Allergy'),
     ])
 
     expect(notices.map((n) => [n.kind, n.food])).toEqual([
@@ -37,11 +37,11 @@ describe('the notices for the foods on a recipe that someone does not eat', () =
 
   it('groups the eaters of one food and kind in name order', () => {
     const notices = buildFoodConflictNotices([
-      conflict('Sam', 'Peanut', 'Allergy'),
-      conflict('robin', 'Peanut', 'Allergy'),
-      conflict('Ada', 'Peanut', 'Allergy'),
-      conflict('Sam', 'Mushroom', 'Avoids'),
-      conflict('Robin', 'Mushroom', 'Avoids'),
+      makeConflict('Sam', 'Peanut', 'Allergy'),
+      makeConflict('robin', 'Peanut', 'Allergy'),
+      makeConflict('Ada', 'Peanut', 'Allergy'),
+      makeConflict('Sam', 'Mushroom', 'Avoids'),
+      makeConflict('Robin', 'Mushroom', 'Avoids'),
     ])
 
     expect(notices.map((n) => n.text)).toEqual([
@@ -51,7 +51,7 @@ describe('the notices for the foods on a recipe that someone does not eat', () =
   })
 
   it('keeps an allergy and an avoided food apart when they are the same food', () => {
-    const notices = buildFoodConflictNotices([conflict('Sam', 'Peanut', 'Allergy'), conflict('Robin', 'Peanut', 'Avoids')])
+    const notices = buildFoodConflictNotices([makeConflict('Sam', 'Peanut', 'Allergy'), makeConflict('Robin', 'Peanut', 'Avoids')])
 
     expect(notices.map((n) => n.text)).toEqual(['Contains peanut: Sam is allergic.', 'Contains peanut: Robin does not eat it.'])
   })

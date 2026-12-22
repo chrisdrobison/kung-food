@@ -3,9 +3,9 @@ import type { Fraction, IngredientLineDetail, RecipeDetail } from '@/api'
 export const householdId = '11111111-0000-4000-8000-000000000001'
 export const soupId = '22222222-0000-4000-8000-000000000001'
 
-export const frac = (numerator: number, denominator = 1): Fraction => ({ numerator, denominator })
+export const makeFrac = (numerator: number, denominator = 1): Fraction => ({ numerator, denominator })
 
-export const line = (id: string, over: Partial<IngredientLineDetail> = {}): IngredientLineDetail => ({
+export const makeLine = (id: string, over: Partial<IngredientLineDetail> = {}): IngredientLineDetail => ({
   id,
   text: id,
   quantity: null,
@@ -27,14 +27,14 @@ export const soup: RecipeDetail = {
       id: 'g1',
       name: 'Soup',
       lines: [
-        line('flour', { text: '1/3 cup flour', quantity: frac(1, 3), unit: 'cup', food: 'flour', note: 'sifted' }),
-        line('garlic', { text: '4 garlic', quantity: frac(4), food: 'garlic' }),
-        line('chilli', { text: '1/2 to 1 tsp chilli', quantity: frac(1, 2), quantityTo: frac(1), unit: 'tsp', food: 'chilli flakes' }),
-        line('salt', { text: 'salt to taste', food: 'salt', note: 'to taste' }),
-        line('loose', { text: 'a handful of parsley, torn' }),
+        makeLine('flour', { text: '1/3 cup flour', quantity: makeFrac(1, 3), unit: 'cup', food: 'flour', note: 'sifted' }),
+        makeLine('garlic', { text: '4 garlic', quantity: makeFrac(4), food: 'garlic' }),
+        makeLine('chilli', { text: '1/2 to 1 tsp chilli', quantity: makeFrac(1, 2), quantityTo: makeFrac(1), unit: 'tsp', food: 'chilli flakes' }),
+        makeLine('salt', { text: 'salt to taste', food: 'salt', note: 'to taste' }),
+        makeLine('loose', { text: 'a handful of parsley, torn' }),
       ],
     },
-    { id: 'g2', name: 'Finish', lines: [line('oil', { text: '1 tbsp oil', quantity: frac(1), unit: 'tbsp', food: 'olive oil' })] },
+    { id: 'g2', name: 'Finish', lines: [makeLine('oil', { text: '1 tbsp oil', quantity: makeFrac(1), unit: 'tbsp', food: 'olive oil' })] },
   ],
   stepGroups: [
     { id: 's1', name: 'Cook', steps: [{ id: 'a', text: 'Warm the oil.', links: [] }, { id: 'b', text: 'Add the lentils.', links: [] }] },
@@ -80,8 +80,8 @@ export const pizzaWithDough: RecipeDetail = {
       id: 'pg1',
       name: null,
       lines: [
-        line('dough', { text: '1 batch pizza dough', food: 'pizza dough', subRecipe: { id: doughId, title: 'Pizza dough' } }),
-        line('cheese', { text: '200 g mozzarella', quantity: frac(200), unit: 'g', food: 'mozzarella' }),
+        makeLine('dough', { text: '1 batch pizza dough', food: 'pizza dough', subRecipe: { id: doughId, title: 'Pizza dough' } }),
+        makeLine('cheese', { text: '200 g mozzarella', quantity: makeFrac(200), unit: 'g', food: 'mozzarella' }),
       ],
     },
   ],

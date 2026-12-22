@@ -24,27 +24,27 @@ const rows: FixtureRow[] = readdirSync(directory)
   .sort()
   .flatMap((name) => (JSON.parse(readFileSync(join(directory, name), 'utf8')) as { rows: FixtureRow[] }).rows)
 
-const value = (f: Fraction | undefined) => (f === undefined ? undefined : ratioToString(createRational(BigInt(f.n), BigInt(f.d))))
+const formatFraction = (f: Fraction | undefined) => (f === undefined ? undefined : ratioToString(createRational(BigInt(f.n), BigInt(f.d))))
 
 /**
  * The golden fixture row with this input, scale and view at the default tolerance, or undefined.
  * A to-taste row is found by view alone, because scaling cannot change it.
  */
-export function fixtureRowFor(
+export function makeFixtureRowFor(
   quantity: Quantity,
   names: CountNames | undefined,
   factor: Rational,
   view: UnitSystem,
 ) {
   return rows.find((row) => {
-    if (row.input.kind !== quantity.kind || (row.view ?? 'us') !== view || value(row.tolerance) !== '1/20') return false
+    if (row.input.kind !== quantity.kind || (row.view ?? 'us') !== view || formatFraction(row.tolerance) !== '1/20') return false
     if (quantity.kind === 'toTaste') return true
     return (
-      value(row.input.amount) === ratioToString(quantity.lo) &&
-      value(row.input.to) === (quantity.hi ? ratioToString(quantity.hi) : undefined) &&
+      formatFraction(row.input.amount) === ratioToString(quantity.lo) &&
+      formatFraction(row.input.to) === (quantity.hi ? ratioToString(quantity.hi) : undefined) &&
       row.input.unit === quantity.unit?.code &&
       row.names?.singular === names?.singular &&
-      value(row.scale) === ratioToString(factor)
+      formatFraction(row.scale) === ratioToString(factor)
     )
   })
 }

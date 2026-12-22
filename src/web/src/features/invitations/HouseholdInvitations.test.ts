@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
+import { readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const benId = '7d6b0b1e-0000-4000-8000-000000000002'
@@ -18,7 +19,7 @@ type Role = 'Owner' | 'Member'
 let open: (typeof first)[]
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
-const withRole = (mine: Role) => ({
+const makeWithRole = (mine: Role) => ({
   ...household,
   name: 'Maple Street',
   role: mine,
@@ -33,7 +34,7 @@ async function mount(mine: Role, extra: Record<string, Answer> = {}) {
     'GET /api/auth/me': () => Response.json({ ...cook, displayName: 'Ana' }),
     'GET /api/auth/providers': () => Response.json({ google: false }),
     'GET /api/auth/sign-in-methods': () => Response.json({ passkeys: 1, externalLogins: [] }),
-    'GET /api/households': () => Response.json([withRole(mine)]),
+    'GET /api/households': () => Response.json([makeWithRole(mine)]),
     [`GET ${base}/eaters`]: () => Response.json([]),
     [`GET ${base}/invitations`]: () => Response.json(open),
     [`POST ${base}/invitations`]: () => {
@@ -54,8 +55,7 @@ async function mount(mine: Role, extra: Record<string, Answer> = {}) {
 type Mounted = Awaited<ReturnType<typeof mount>>
 
 const invitations = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-invitations]')
-const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
-const rows = (app: Mounted) => [...app.root.querySelectorAll('[data-invitation] > span')].map(text)
+const findAllRows = (app: Mounted) => [...app.root.querySelectorAll('[data-invitation] > span')].map(readText)
 const invite = (app: Mounted) => app.root.querySelector<HTMLButtonElement>('[data-invitation-make]')!
 
 beforeEach(() => {
@@ -72,9 +72,9 @@ afterEach(() => {
 describe('invitation links, on the account page', () => {
   it('lists the open invitations oldest first, each with who made it and the day it stops working', async () => {
     const app = await mount('Owner')
-    await vi.waitFor(() => expect(rows(app)).toHaveLength(3))
+    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(3))
 
-    expect(rows(app)).toEqual([
+    expect(findAllRows(app)).toEqual([
       'Link from Ana, works until 19 December',
       'Link from Ben, works until 21 December',
       'Link, works until 22 December',
@@ -84,7 +84,7 @@ describe('invitation links, on the account page', () => {
 
   it('makes a link on request and shows it once, with how long it works, and adds it to the list', async () => {
     const app = await mount('Owner')
-    await vi.waitFor(() => expect(rows(app)).toHaveLength(3))
+    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(3))
 
     invite(app).click()
 
@@ -92,9 +92,9 @@ describe('invitation links, on the account page', () => {
     const field = app.root.querySelector<HTMLInputElement>('[data-invitation-link]')!
     expect(field.value).toBe(`${window.location.origin}/households/join#${token}`)
     expect(field.readOnly).toBe(true)
-    expect(text(invitations(app))).toContain('It works once, for 7 days. You will not see it again.')
-    await vi.waitFor(() => expect(rows(app)).toHaveLength(4))
-    expect(rows(app)[3]).toBe('Link from Ana, works until 26 December')
+    expect(readText(invitations(app))).toContain('It works once, for 7 days. You will not see it again.')
+    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(4))
+    expect(findAllRows(app)[3]).toBe('Link from Ana, works until 26 December')
     app.stop()
   })
 
@@ -113,21 +113,21 @@ describe('invitation links, on the account page', () => {
 
   it('withdraws a link at once, without asking, and takes its row away', async () => {
     const app = await mount('Owner')
-    await vi.waitFor(() => expect(rows(app)).toHaveLength(3))
+    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(3))
     const withdraw = app.root.querySelector<HTMLButtonElement>('[data-invitation] button')!
     expect(withdraw.getAttribute('aria-label')).toBe('Withdraw this link')
 
     withdraw.click()
 
-    await vi.waitFor(() => expect(rows(app)).toHaveLength(2))
-    expect(rows(app)[0]).toContain('Link from Ben')
+    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(2))
+    expect(findAllRows(app)[0]).toContain('Link from Ben')
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
     app.stop()
   })
 
   it('shows what the server refused', async () => {
-    const app = await mount('Owner', { [`POST ${base}/invitations`]: () => problem(403, 'not-an-owner', 'Only an owner can invite people.') })
-    await vi.waitFor(() => expect(rows(app)).toHaveLength(3))
+    const app = await mount('Owner', { [`POST ${base}/invitations`]: () => makeProblemResponse(403, 'not-an-owner', 'Only an owner can invite people.') })
+    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(3))
 
     invite(app).click()
 
@@ -147,14 +147,14 @@ describe('invitation links, on the account page', () => {
 
   it('disables making and withdrawing while offline, under the household’s needs-a-connection line', async () => {
     const app = await mount('Owner')
-    await vi.waitFor(() => expect(rows(app)).toHaveLength(3))
+    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(3))
 
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     window.dispatchEvent(new Event('offline'))
 
     await vi.waitFor(() => expect(invite(app).disabled).toBe(true))
     expect(app.root.querySelector<HTMLButtonElement>('[data-invitation] button')!.disabled).toBe(true)
-    expect(text(app.root.querySelector('[data-household-offline]'))).toBe('Changing the household needs a connection.')
+    expect(readText(app.root.querySelector('[data-household-offline]'))).toBe('Changing the household needs a connection.')
     app.stop()
   })
 })

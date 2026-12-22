@@ -54,7 +54,7 @@ const rows: Row[] = readdirSync(fixtureDirectory)
 
 const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
 
-function inputQuantity(input: Row['input']): Quantity {
+function toInputQuantity(input: Row['input']): Quantity {
   if (input.kind === 'toTaste') {
     return toTaste()
   }
@@ -99,7 +99,7 @@ describe('Kitchen golden fixtures', () => {
 
   it.each(rows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
     const view = (row.view ?? 'us') as UnitSystem
-    const shown = displayQuantity(scale(inputQuantity(row.input), fraction(row.scale)), view, fraction(row.tolerance))
+    const shown = displayQuantity(scale(toInputQuantity(row.input), fraction(row.scale)), view, fraction(row.tolerance))
 
     expect(describeShown(shown)).toEqual({
       kind: row.expect.kind,
@@ -139,7 +139,7 @@ describe('Weight view golden fixtures', () => {
           ...(row.weight.source ? { source: row.weight.source } : {}),
         }
       : undefined
-    const shown = displayWeightView(inputQuantity(row.input), estimate, fraction(row.scale), row.view ?? 'metric')
+    const shown = displayWeightView(toInputQuantity(row.input), estimate, fraction(row.scale), row.view ?? 'metric')
 
     expect(shown.text).toBe(row.expect.text)
     expect(shown.isEstimate).toBe(row.expect.estimate)

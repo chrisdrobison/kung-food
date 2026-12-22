@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { maxSide, minFraction, moveCorner, moveFrame, planOutput, computeRotatedSize, computeSourceRect, stepCorner, wholeFrame, type Frame } from './crop'
 
-const half = (frame: Frame, width: number, height: number) => ({ w: (frame.right - frame.left) * width, h: (frame.bottom - frame.top) * height })
+const makeHalf = (frame: Frame, width: number, height: number) => ({ w: (frame.right - frame.left) * width, h: (frame.bottom - frame.top) * height })
 
 describe('the crop frame', () => {
   it('starts as the whole photo', () => {
@@ -27,7 +27,7 @@ describe('the crop frame', () => {
     const moved = moveFrame({ left: 0.2, top: 0.2, right: 0.6, bottom: 0.6 }, 2, -2)
     expect(moved.right).toBe(1)
     expect(moved.top).toBe(0)
-    expect(half(moved, 1, 1).w).toBeCloseTo(0.4)
+    expect(makeHalf(moved, 1, 1).w).toBeCloseTo(0.4)
   })
 
   it('moves the left edge in by a tenth of the width on Shift+Right at the top left handle, and a hundredth without Shift', () => {

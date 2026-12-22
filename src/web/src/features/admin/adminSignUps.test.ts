@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { toasts } from '@/test/toasts'
+import { readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { describeAction } from './adminActivityText'
+import { readText } from '@/test/queries'
 
 const apps: { unmount(): void }[] = []
 let mode: 'open' | 'inviteOnly'
@@ -30,8 +31,7 @@ const open = async (extra: Record<string, (request: Request) => Response | Promi
   return app
 }
 
-const radios = (app: Awaited<ReturnType<typeof open>>) => [...app.root.querySelectorAll<HTMLElement>('[role="radio"]')]
-const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim()
+const findAllRadios = (app: Awaited<ReturnType<typeof open>>) => [...app.root.querySelectorAll<HTMLElement>('[role="radio"]')]
 
 beforeEach(() => {
   localStorage.clear()
@@ -47,12 +47,12 @@ describe('the Sign-ups page', () => {
     const app = await open()
 
     expect(app.root.querySelector('h1')?.textContent).toBe('Sign-ups')
-    expect(text(app.root)).toContain('Who can create an account')
+    expect(readText(app.root)).toContain('Who can create an account')
     expect(app.root.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe('Who can create an account')
-    const labels = radios(app).map((r) => text(r.closest('label')))
+    const labels = findAllRadios(app).map((r) => readText(r.closest('label')))
     expect(labels[0]).toMatch(/^Anyone\s*Anyone who opens this server can create an account\.$/)
     expect(labels[1]).toMatch(/^Invite only\s*Only people with an invitation can create an account\.$/)
-    expect(radios(app).map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+    expect(findAllRadios(app).map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true'])
   })
 
   it('explains in an info popover that household invitations still work', async () => {
@@ -60,7 +60,7 @@ describe('the Sign-ups page', () => {
 
     app.root.querySelector<HTMLButtonElement>('[data-info]')!.click()
     await vi.waitFor(() =>
-      expect(text(document.body.querySelector('[data-info-content]'))).toBe(
+      expect(readText(document.body.querySelector('[data-info-content]'))).toBe(
         'Household invitations still work when sign-ups are invite only. Owners can add their own people.',
       ),
     )
@@ -69,11 +69,11 @@ describe('the Sign-ups page', () => {
   it('saves at once when Invite only is chosen and says so in a toast', async () => {
     const app = await open()
 
-    radios(app)[1]!.click()
+    findAllRadios(app)[1]!.click()
     await app.settle()
 
     expect(saved).toEqual([{ mode: 'inviteOnly' }])
-    expect(radios(app).map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+    expect(findAllRadios(app).map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true'])
     await vi.waitFor(() => expect(document.body.textContent).toContain('Sign-ups are invite only.'))
   })
 
@@ -81,7 +81,7 @@ describe('the Sign-ups page', () => {
     mode = 'inviteOnly'
     const app = await open()
 
-    radios(app)[0]!.click()
+    findAllRadios(app)[0]!.click()
     await app.settle()
 
     expect(saved).toEqual([{ mode: 'open' }])
@@ -89,21 +89,21 @@ describe('the Sign-ups page', () => {
   })
 
   it('puts the choice back and shows the error when saving fails', async () => {
-    const app = await open({ 'PUT /api/admin/sign-ups': () => problem(500, 'server-error', 'Something went wrong.') })
+    const app = await open({ 'PUT /api/admin/sign-ups': () => makeProblemResponse(500, 'server-error', 'Something went wrong.') })
 
-    radios(app)[1]!.click()
+    findAllRadios(app)[1]!.click()
     await app.settle()
 
-    expect(radios(app).map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false'])
-    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
+    expect(findAllRadios(app).map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false'])
+    await vi.waitFor(() => expect(readToasts()).toHaveLength(1))
     expect(document.body.textContent).not.toContain('Sign-ups are invite only.')
   })
 
   it('says so when the setting cannot be loaded', async () => {
-    const app = await open({ 'GET /api/admin/sign-ups': () => problem(500, 'server-error', 'Something went wrong.') })
+    const app = await open({ 'GET /api/admin/sign-ups': () => makeProblemResponse(500, 'server-error', 'Something went wrong.') })
 
     expect(app.root.textContent).toContain('Could not load the sign-up setting.')
-    expect(radios(app)).toHaveLength(0)
+    expect(findAllRadios(app)).toHaveLength(0)
   })
 })
 

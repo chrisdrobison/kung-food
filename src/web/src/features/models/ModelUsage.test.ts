@@ -5,6 +5,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 import { formatMoney } from './modelUsageText'
+import { readText } from '@/test/queries'
 
 const usagePath = `/api/households/${householdId}/model-usage`
 
@@ -31,8 +32,7 @@ async function open(answer: () => Response = () => Response.json(usage)) {
 type Mounted = Awaited<ReturnType<typeof open>>
 
 const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-model-usage]')!
-const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
-const sentence = (app: Mounted) => text(section(app).querySelector('[data-model-usage-sentence]'))
+const sentence = (app: Mounted) => readText(section(app).querySelector('[data-model-usage-sentence]'))
 
 beforeEach(() => {
   usage = { modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0.37, capUsd: 1, calls: 12, resetsAt: '2027-01-01T00:00:00Z' }
@@ -53,7 +53,7 @@ describe('model usage on the account page', () => {
 
     expect(section(app).querySelector('h2')!.textContent).toBe('Model usage')
     expect(sentence(app)).toBe('Used $0.37 of $1.00')
-    expect(text(section(app).querySelector('li'))).toContain('This month')
+    expect(readText(section(app).querySelector('li'))).toContain('This month')
     expect(section(app).querySelector('[data-model-usage-spent]')).toBeNull()
   })
 

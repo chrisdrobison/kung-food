@@ -30,7 +30,7 @@ async function open(path = '/recipes') {
   await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-list]')).not.toBeNull())
   return app
 }
-const chips = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('[data-chip-row] button')]
+const findAllChips = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('[data-chip-row] button')]
 const filterButton = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-filter-open]')!
 
 beforeEach(async () => {
@@ -94,15 +94,15 @@ describe('the controls above the recipes on a phone', () => {
   it('show one row of the first five cookbooks and then the first five tags, as toggles without counts', async () => {
     const app = await open()
 
-    expect(chips(app.root).map((c) => c.textContent?.trim())).toEqual([
+    expect(findAllChips(app.root).map((c) => c.textContent?.trim())).toEqual([
       'What can I make', 'Weeknights', 'Sundays', 'Baking', 'Grilling', 'Soups', 'dinner', 'quick', 'vegetarian', 'batch', 'breakfast',
     ])
-    expect(chips(app.root).every((c) => !c.hasAttribute('aria-label'))).toBe(true)
+    expect(findAllChips(app.root).every((c) => !c.hasAttribute('aria-label'))).toBe(true)
   })
 
   it('add tags up but choose one cookbook at a time', async () => {
     const app = await open()
-    const chip = (name: string) => chips(app.root).find((c) => c.textContent?.trim() === name)!
+    const chip = (name: string) => findAllChips(app.root).find((c) => c.textContent?.trim() === name)!
 
     chip('dinner').click()
     await vi.waitFor(() => expect([app.where().query.tag].flat()).toEqual(['dinner']))
@@ -121,9 +121,9 @@ describe('the controls above the recipes on a phone', () => {
   it('also show a chosen cookbook or tag that falls beyond the first five', async () => {
     const app = await open(`/recipes?cookbook=${id(7)}&tag=party`)
 
-    await vi.waitFor(() => expect(chips(app.root).map((c) => c.textContent?.trim())).toContain('Archive'))
-    expect(chips(app.root).map((c) => c.textContent?.trim())).toContain('party')
-    expect(chips(app.root)).toHaveLength(13)
+    await vi.waitFor(() => expect(findAllChips(app.root).map((c) => c.textContent?.trim())).toContain('Archive'))
+    expect(findAllChips(app.root).map((c) => c.textContent?.trim())).toContain('party')
+    expect(findAllChips(app.root)).toHaveLength(13)
   })
 
   it('count the filters on in the Filter button name', async () => {

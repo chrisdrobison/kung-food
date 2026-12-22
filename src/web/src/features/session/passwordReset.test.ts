@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/api'
-import { problem } from '@/test/authFakes'
+import { makeProblemResponse } from '@/test/authFakes'
 import { requestPasswordReset, setNewPassword } from './passwordReset'
 
 const fetchStub = vi.fn<typeof fetch>()
@@ -20,7 +20,7 @@ describe('requestPasswordReset', () => {
   })
 
   it('says the server sends no email in the problem detail', async () => {
-    fetchStub.mockResolvedValue(problem(404, 'email-not-configured', 'This server sends no email.'))
+    fetchStub.mockResolvedValue(makeProblemResponse(404, 'email-not-configured', 'This server sends no email.'))
     expect(await requestPasswordReset('ana@example.com')).toEqual({ message: 'This server sends no email.' })
   })
 
@@ -40,12 +40,12 @@ describe('setNewPassword', () => {
   })
 
   it('puts a refused password on the password field', async () => {
-    fetchStub.mockResolvedValue(problem(400, 'password-invalid', 'Use at least 12 characters.'))
+    fetchStub.mockResolvedValue(makeProblemResponse(400, 'password-invalid', 'Use at least 12 characters.'))
     expect(await setNewPassword('tok', 'short')).toEqual({ field: 'password', message: 'Use at least 12 characters.' })
   })
 
   it('marks a link that cannot be used', async () => {
-    fetchStub.mockResolvedValue(problem(404, 'password-reset-not-usable', 'Gone.'))
+    fetchStub.mockResolvedValue(makeProblemResponse(404, 'password-reset-not-usable', 'Gone.'))
     expect(await setNewPassword('tok', 'a long enough password')).toMatchObject({ unusable: true })
   })
 

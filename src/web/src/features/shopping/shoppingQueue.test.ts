@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { ShoppingItemDetail, ShoppingListDetail } from '@/api'
 import { applyChange, applyQueue, enqueue, describeChangeLabel, createItemId, type ShoppingChange, type QueuedShoppingChange } from './shoppingQueue'
 
-const item = (id: string, text: string, checked = false): ShoppingItemDetail => ({
+const makeItem = (id: string, text: string, checked = false): ShoppingItemDetail => ({
   id,
   text,
   checked,
   amount: { parts: [], estimate: false },
   contributions: [{ id: `${id}-c`, lineText: text, scale: { numerator: 1, denominator: 1 } }],
 })
-const list = (...aisles: ShoppingListDetail['aisles']): ShoppingListDetail => ({ aisles, version: 4 })
+const makeList = (...aisles: ShoppingListDetail['aisles']): ShoppingListDetail => ({ aisles, version: 4 })
 const names = (shown: ShoppingListDetail) => shown.aisles.flatMap((aisle) => aisle.items.map((held) => held.text))
 
 let seq = 0
@@ -67,7 +67,7 @@ describe('the queue of changes waiting to be sent', () => {
 })
 
 describe('showing a change before the server knows', () => {
-  const base = list({ aisle: 'Produce', items: [item('lemon', 'Lemon'), item('lime', 'Lime', true)] })
+  const base = makeList({ aisle: 'Produce', items: [makeItem('lemon', 'Lemon'), makeItem('lime', 'Lime', true)] })
 
   it('ticks and unticks an item', () => {
     expect(applyChange(base, { kind: 'check', itemId: 'lemon', checked: true }).aisles[0]!.items[0]!.checked).toBe(true)
@@ -80,7 +80,7 @@ describe('showing a change before the server knows', () => {
   })
 
   it('puts a new item among the unchecked ones of the group with no aisle, or makes the group', () => {
-    const withOther = list({ items: [item('a', 'Alpha'), item('z', 'Zed', true)] })
+    const withOther = makeList({ items: [makeItem('a', 'Alpha'), makeItem('z', 'Zed', true)] })
 
     expect(names(applyChange(withOther, { kind: 'add', itemId: 'n', text: 'limes' }))).toEqual(['Alpha', 'limes', 'Zed'])
     const made = applyChange(base, { kind: 'add', itemId: 'n', text: 'limes' })
@@ -113,7 +113,7 @@ describe('showing a change before the server knows', () => {
 })
 
 describe('naming a change', () => {
-  const held = list({ items: [item('a', 'Lemon')] })
+  const held = makeList({ items: [makeItem('a', 'Lemon')] })
 
   it('says what was asked, by the item name', () => {
     expect(describeChangeLabel({ kind: 'add', itemId: 'n', text: 'limes' }, held)).toBe('Adding "limes"')

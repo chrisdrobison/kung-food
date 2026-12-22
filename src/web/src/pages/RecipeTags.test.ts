@@ -13,8 +13,8 @@ const base = {
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
 }
-const item = (id: string, title: string, tags: string[]): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags })
-const everything = [item(soupId, 'Lentil soup', ['Weeknight', 'Vegetarian']), item('b', 'Barley stew', ['Weeknight']), item('c', 'Pancakes', [])]
+const makeItem = (id: string, title: string, tags: string[]): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags })
+const everything = [makeItem(soupId, 'Lentil soup', ['Weeknight', 'Vegetarian']), makeItem('b', 'Barley stew', ['Weeknight']), makeItem('c', 'Pancakes', [])]
 const householdTags = [
   { label: 'Weeknight', count: 2 },
   { label: 'Vegetarian', count: 1 },
@@ -197,7 +197,7 @@ describe('tags on a recipe', () => {
 })
 
 describe('filtering the recipe list by tag', () => {
-  const listAnswers = (seen: URL[] = []): Answers => ({
+  const buildListRoutes = (seen: URL[] = []): Answers => ({
     ...tagsAnswer,
     [`GET ${recipes}`]: (request) => {
       const url = new URL(request.url)
@@ -206,8 +206,8 @@ describe('filtering the recipe list by tag', () => {
       return Response.json(everything.filter((r) => wanted.every((t) => r.tags.some((x) => x.toLowerCase() === t))))
     },
   })
-  const toggles = () => [...document.body.querySelectorAll<HTMLButtonElement>('[data-tag-toggle]')]
-  const sheetOpen = async (app: App) => {
+  const findAllToggles = () => [...document.body.querySelectorAll<HTMLButtonElement>('[data-tag-toggle]')]
+  const openFilterSheet = async (app: App) => {
     app.root.querySelector<HTMLButtonElement>('[data-filter-open]')!.click()
     await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).not.toBeNull())
   }
@@ -215,33 +215,33 @@ describe('filtering the recipe list by tag', () => {
   const status = (app: App) => app.root.querySelector('[data-search-status]')!.textContent!.trim()
 
   it('shows the household tags with their counts as toggle buttons in the Filter sheet, most used first', async () => {
-    const app = await open('/recipes', listAnswers())
-    await sheetOpen(app)
-    expect(toggles().map((b) => b.getAttribute('aria-label'))).toEqual(['Weeknight (2)', 'Vegetarian (1)'])
-    expect(toggles().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false'])
+    const app = await open('/recipes', buildListRoutes())
+    await openFilterSheet(app)
+    expect(findAllToggles().map((b) => b.getAttribute('aria-label'))).toEqual(['Weeknight (2)', 'Vegetarian (1)'])
+    expect(findAllToggles().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false'])
   })
 
   it('does not spell the tags of each recipe in its row', async () => {
-    const app = await open('/recipes', listAnswers())
+    const app = await open('/recipes', buildListRoutes())
     expect(app.root.querySelector('[data-recipe-list]')!.textContent).not.toContain('Weeknight')
   })
 
   it('puts a chosen tag in the address, lists the recipes that have it and says so', async () => {
     const seen: URL[] = []
-    const app = await open('/recipes', listAnswers(seen))
-    await sheetOpen(app)
-    toggles()[0]!.click()
+    const app = await open('/recipes', buildListRoutes(seen))
+    await openFilterSheet(app)
+    findAllToggles()[0]!.click()
     await vi.waitFor(() => expect(status(app)).toBe('2 recipes tagged Weeknight.'))
     expect([app.where().query.tag].flat()).toEqual(['Weeknight'])
     expect(titles(app)).toEqual(['Lentil soup', 'Barley stew'])
-    expect(toggles()[0]!.getAttribute('aria-pressed')).toBe('true')
+    expect(findAllToggles()[0]!.getAttribute('aria-pressed')).toBe('true')
     expect(seen.at(-1)!.searchParams.has('q')).toBe(false)
   })
 
   it('repeats the tag in the address for two filters and lists only recipes with both', async () => {
-    const app = await open('/recipes?tag=Weeknight', listAnswers())
-    await sheetOpen(app)
-    toggles()[1]!.click()
+    const app = await open('/recipes?tag=Weeknight', buildListRoutes())
+    await openFilterSheet(app)
+    findAllToggles()[1]!.click()
     await vi.waitFor(() => expect(status(app)).toBe('1 recipe tagged Weeknight and Vegetarian.'))
     expect(app.where().fullPath).toContain('tag=Weeknight&tag=Vegetarian')
     expect(titles(app)).toEqual(['Lentil soup'])
@@ -250,7 +250,7 @@ describe('filtering the recipe list by tag', () => {
   it('opens already filtered from the address and combines with the search words', async () => {
     const seen: URL[] = []
     const app = await open('/recipes?tag=weeknight&q=lentl', {
-      ...listAnswers(seen),
+      ...buildListRoutes(seen),
       [`GET ${recipes}`]: (request) => {
         const url = new URL(request.url)
         seen.push(url)
@@ -264,7 +264,7 @@ describe('filtering the recipe list by tag', () => {
   })
 
   it('says so when no recipe has the tags, and clears the search and the filters together', async () => {
-    const app = await open('/recipes?tag=Vegetarian&tag=nothing', listAnswers())
+    const app = await open('/recipes?tag=Vegetarian&tag=nothing', buildListRoutes())
     await vi.waitFor(() => expect(status(app)).toBe('No recipes tagged Vegetarian and nothing.'))
     const clear = app.root.querySelector<HTMLButtonElement>('[data-clear-filters]')!
     expect(clear.getAttribute('aria-label')).toBe('Clear search and filters')
@@ -275,17 +275,17 @@ describe('filtering the recipe list by tag', () => {
 
   it('offers every tag in the Filter sheet, however many there are', async () => {
     const many = Array.from({ length: 15 }, (_, at) => ({ label: `tag ${String(at).padStart(2, '0')}`, count: 20 - at }))
-    const app = await open('/recipes', { ...listAnswers(), [`GET ${recipes}/tags`]: () => Response.json(many) })
-    await sheetOpen(app)
-    expect(toggles()).toHaveLength(15)
+    const app = await open('/recipes', { ...buildListRoutes(), [`GET ${recipes}/tags`]: () => Response.json(many) })
+    await openFilterSheet(app)
+    expect(findAllToggles()).toHaveLength(15)
   })
 
   it('shows no filter control when the household has no tags', async () => {
     const app = await open('/recipes', {
       [`GET ${recipes}/tags`]: () => Response.json([]),
-      [`GET ${recipes}`]: () => Response.json([item('c', 'Pancakes', [])]),
+      [`GET ${recipes}`]: () => Response.json([makeItem('c', 'Pancakes', [])]),
     })
-    await sheetOpen(app)
+    await openFilterSheet(app)
     expect(document.body.querySelector('[data-tag-filter]')).toBeNull()
     expect(app.root.querySelector('[data-side-group="tags"]')).toBeNull()
   })
@@ -295,8 +295,8 @@ describe('filtering the recipe list by tag', () => {
     const app = await open('/recipes?tag=Weeknight')
     await vi.waitFor(() => expect(titles(app)).toEqual(['Lentil soup', 'Barley stew']))
     expect(app.root.querySelector('[data-search-on-device]')).not.toBeNull()
-    await sheetOpen(app)
-    expect(toggles().map((b) => b.getAttribute('aria-label'))).toEqual(['Weeknight (2)', 'Vegetarian (1)'])
+    await openFilterSheet(app)
+    expect(findAllToggles().map((b) => b.getAttribute('aria-label'))).toEqual(['Weeknight (2)', 'Vegetarian (1)'])
   })
 })
 
@@ -315,8 +315,8 @@ describe('tags offered by an import', () => {
 
 describe('the history of tags', () => {
   it('reads as sentences', () => {
-    const change = (kind: 'TagAdded' | 'TagRemoved') => ({ kind, tag: 'weeknight' }) as never
-    expect(describeChange(change('TagAdded'))).toBe('Tag added: weeknight')
-    expect(describeChange(change('TagRemoved'))).toBe('Tag removed: weeknight')
+    const makeChange = (kind: 'TagAdded' | 'TagRemoved') => ({ kind, tag: 'weeknight' }) as never
+    expect(describeChange(makeChange('TagAdded'))).toBe('Tag added: weeknight')
+    expect(describeChange(makeChange('TagRemoved'))).toBe('Tag removed: weeknight')
   })
 })

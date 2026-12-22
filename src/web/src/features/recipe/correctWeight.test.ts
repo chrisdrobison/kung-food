@@ -2,24 +2,24 @@ import { describe, expect, it } from 'vitest'
 import { createRational } from '@/kitchen'
 import { formatBasisFood, formatGramsInput } from './correctWeight'
 
-const basis = (measure: string, preparation: string | null = null) => ({ measure, preparation, grams: createRational(1n) })
+const makeBasis = (measure: string, preparation: string | null = null) => ({ measure, preparation, grams: createRational(1n) })
 
 describe('the sentence a weight is corrected in', () => {
   it('puts the amount of one, the measure, the preparation and then the food', () => {
-    expect(formatBasisFood(basis('cup'), 'Flour')).toBe('1 cup flour')
-    expect(formatBasisFood(basis('cup', 'sifted'), 'Flour')).toBe('1 cup sifted flour')
-    expect(formatBasisFood(basis('tbsp', 'chopped'), 'Green onion')).toBe('1 tbsp chopped green onion')
-    expect(formatBasisFood(basis('floz'), 'Milk')).toBe('1 fl oz milk')
+    expect(formatBasisFood(makeBasis('cup'), 'Flour')).toBe('1 cup flour')
+    expect(formatBasisFood(makeBasis('cup', 'sifted'), 'Flour')).toBe('1 cup sifted flour')
+    expect(formatBasisFood(makeBasis('tbsp', 'chopped'), 'Green onion')).toBe('1 tbsp chopped green onion')
+    expect(formatBasisFood(makeBasis('floz'), 'Milk')).toBe('1 fl oz milk')
   })
 
   it('names a size or a piece the way a recipe does', () => {
-    expect(formatBasisFood(basis('large'), 'Egg')).toBe('1 large egg')
-    expect(formatBasisFood(basis('clove'), 'Garlic')).toBe('1 clove garlic')
-    expect(formatBasisFood(basis('stick'), 'Butter')).toBe('1 stick butter')
+    expect(formatBasisFood(makeBasis('large'), 'Egg')).toBe('1 large egg')
+    expect(formatBasisFood(makeBasis('clove'), 'Garlic')).toBe('1 clove garlic')
+    expect(formatBasisFood(makeBasis('stick'), 'Butter')).toBe('1 stick butter')
   })
 
   it('leaves out "each"', () => {
-    expect(formatBasisFood(basis('each'), 'Egg')).toBe('1 egg')
+    expect(formatBasisFood(makeBasis('each'), 'Egg')).toBe('1 egg')
   })
 })
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { stubViewport } from '@/test/viewport'
 
@@ -8,7 +8,7 @@ let browser: ReturnType<typeof stubPasskeyBrowser>
 const ana = { ...cook, displayName: 'Ana', isInstanceAdmin: true }
 const ben = { ...cook, displayName: 'Ben', isInstanceAdmin: false }
 
-const signedInAs = (account: object) => ({
+const buildSignedInRoutes = (account: object) => ({
   'GET /api/auth/me': () => Response.json(account),
   'GET /api/auth/providers': () => Response.json({ google: false }),
   'GET /api/auth/sign-in-methods': () => Response.json({ passkeys: 1, externalLogins: [] }),
@@ -28,7 +28,7 @@ const signedInAs = (account: object) => ({
   }),
 })
 
-const adminLinks = (root: HTMLElement) =>
+const findAllAdminLinks = (root: HTMLElement) =>
   [...root.querySelectorAll<HTMLAnchorElement>('a')].filter((a) => a.getAttribute('href') === '/admin')
 const sideBar = (root: HTMLElement) => root.querySelector<HTMLElement>('nav[aria-label="Main"]')!
 
@@ -52,7 +52,7 @@ afterEach(() => {
 describe('the Admin link', () => {
   it('is in the desktop sidebar for an instance admin, above their account link', async () => {
     stubViewport(1280)
-    const app = await open('/recipes', signedInAs(ana), true)
+    const app = await open('/recipes', buildSignedInRoutes(ana), true)
 
     const links = [...sideBar(app.root).querySelectorAll('a')]
     const admin = links.find((a) => a.getAttribute('href') === '/admin')!
@@ -63,9 +63,9 @@ describe('the Admin link', () => {
 
   it('is not in the sidebar for anyone else', async () => {
     stubViewport(1280)
-    const app = await open('/recipes', signedInAs(ben), true)
+    const app = await open('/recipes', buildSignedInRoutes(ben), true)
 
-    expect(adminLinks(app.root)).toHaveLength(0)
+    expect(findAllAdminLinks(app.root)).toHaveLength(0)
   })
 
   it.each([
@@ -73,30 +73,30 @@ describe('the Admin link', () => {
     ['phone', 390],
   ])('is on the account page on %s for an instance admin', async (_name, width) => {
     stubViewport(width)
-    const app = await open('/account', signedInAs(ana), true)
+    const app = await open('/account', buildSignedInRoutes(ana), true)
 
-    expect(adminLinks(app.root.querySelector('main')!)).toHaveLength(1)
+    expect(findAllAdminLinks(app.root.querySelector('main')!)).toHaveLength(1)
   })
 
   it('is not on the account page for anyone else', async () => {
     stubViewport(390)
-    const app = await open('/account', signedInAs(ben), true)
+    const app = await open('/account', buildSignedInRoutes(ben), true)
 
-    expect(adminLinks(app.root)).toHaveLength(0)
+    expect(findAllAdminLinks(app.root)).toHaveLength(0)
   })
 
   it('is not in the phone tab bar', async () => {
     stubViewport(390)
-    const app = await open('/recipes', signedInAs(ana), true)
+    const app = await open('/recipes', buildSignedInRoutes(ana), true)
 
-    expect(adminLinks(sideBar(app.root))).toHaveLength(0)
+    expect(findAllAdminLinks(sideBar(app.root))).toHaveLength(0)
   })
 })
 
 describe('the admin route', () => {
   it('opens the admin layout and Overview for an instance admin, with no app navigation', async () => {
     stubViewport(1280)
-    const app = await open('/admin', signedInAs(ana), true)
+    const app = await open('/admin', buildSignedInRoutes(ana), true)
 
     expect(app.where().path).toBe('/admin')
     expect(app.root.querySelector('header')?.textContent).toContain('Kung Food admin')
@@ -110,7 +110,7 @@ describe('the admin route', () => {
 
   it('shows the not-found page at the same address for someone who is not an instance admin', async () => {
     stubViewport(1280)
-    const app = await open('/admin', signedInAs(ben), true)
+    const app = await open('/admin', buildSignedInRoutes(ben), true)
 
     expect(app.where().fullPath).toBe('/admin')
     expect(app.root.textContent).toContain('Page not found.')
@@ -122,7 +122,7 @@ describe('the admin route', () => {
 
   it('shows the not-found page for a path nothing serves', async () => {
     stubViewport(1280)
-    const app = await open('/no/such/page', signedInAs(ben), true)
+    const app = await open('/no/such/page', buildSignedInRoutes(ben), true)
 
     expect(app.where().fullPath).toBe('/no/such/page')
     expect(app.root.textContent).toContain('Page not found.')
@@ -130,7 +130,7 @@ describe('the admin route', () => {
 
   it('asks a signed-out visitor to sign in first', async () => {
     stubViewport(1280)
-    const app = await open('/admin', { 'GET /api/auth/me': () => problem(401, 'unauthorised', 'Sign in.') })
+    const app = await open('/admin', { 'GET /api/auth/me': () => makeProblemResponse(401, 'unauthorised', 'Sign in.') })
 
     expect(app.where().name).toBe('sign-in')
     expect(app.where().query.redirect).toBe('/admin')

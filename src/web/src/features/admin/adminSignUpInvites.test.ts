@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
+import { readText } from '@/test/queries'
 
 type Invite = { id: string; email: string | null; madeBy: string; createdAt: string; expiresAt: string }
 
@@ -37,9 +38,8 @@ const open = async (extra: Record<string, (request: Request) => Response | Promi
   return app
 }
 
-const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim()
-const rows = (app: Awaited<ReturnType<typeof open>>) => [...app.root.querySelectorAll('[data-sign-up-invite]')]
-const fields = (row: Element | undefined) => [...row!.querySelectorAll('dt, dd')].map((e) => text(e))
+const findAllRows = (app: Awaited<ReturnType<typeof open>>) => [...app.root.querySelectorAll('[data-sign-up-invite]')]
+const fields = (row: Element | undefined) => [...row!.querySelectorAll('dt, dd')].map((e) => readText(e))
 const section = (app: Awaited<ReturnType<typeof open>>) => app.root.querySelector('[data-sign-up-invites]')!
 const checkbox = (app: Awaited<ReturnType<typeof open>>) => section(app).querySelector<HTMLElement>('[role="checkbox"]')
 
@@ -62,12 +62,12 @@ describe('the Sign-up invites section', () => {
   it('has a heading under the mode, an info popover and an empty line when nothing is open', async () => {
     const app = await open()
 
-    expect(text(section(app).querySelector('h2'))).toBe('Sign-up invites')
-    expect(text(section(app))).toContain('No open invites.')
-    expect(rows(app)).toHaveLength(0)
+    expect(readText(section(app).querySelector('h2'))).toBe('Sign-up invites')
+    expect(readText(section(app))).toContain('No open invites.')
+    expect(findAllRows(app)).toHaveLength(0)
     section(app).querySelector<HTMLButtonElement>('[data-info]')!.click()
     await vi.waitFor(() =>
-      expect(text(document.body.querySelector('[data-info-content]'))).toBe(
+      expect(readText(document.body.querySelector('[data-info-content]'))).toBe(
         'A sign-up invite lets one person make an account and a household of their own, even when sign-ups are invite only. It works once, for 14 days. Bound to an email, only that email can use it.',
       ),
     )
@@ -77,17 +77,17 @@ describe('the Sign-up invites section', () => {
     invites = [cy, anyone]
     const app = await open()
 
-    expect(rows(app)).toHaveLength(2)
-    expect(fields(rows(app)[0])).toEqual(['For', 'cy@example.com', 'Made by', 'Ana', 'Stops working', '2 Jan 2027'])
-    expect(fields(rows(app)[1])).toEqual(['For', 'Anyone', 'Made by', 'Ben', 'Stops working', '2 Jan 2027'])
-    expect(rows(app).map((r) => text([...r.querySelectorAll('button')].at(-1)))).toEqual(['Revoke', 'Revoke'])
-    expect(text(section(app))).not.toContain('No open invites.')
+    expect(findAllRows(app)).toHaveLength(2)
+    expect(fields(findAllRows(app)[0])).toEqual(['For', 'cy@example.com', 'Made by', 'Ana', 'Stops working', '2 Jan 2027'])
+    expect(fields(findAllRows(app)[1])).toEqual(['For', 'Anyone', 'Made by', 'Ben', 'Stops working', '2 Jan 2027'])
+    expect(findAllRows(app).map((r) => readText([...r.querySelectorAll('button')].at(-1)))).toEqual(['Revoke', 'Revoke'])
+    expect(readText(section(app))).not.toContain('No open invites.')
   })
 
   it('says so when the invites cannot be loaded', async () => {
-    const app = await open({ 'GET /api/admin/sign-up-invites': () => problem(500, 'server-error', 'Something went wrong.') })
+    const app = await open({ 'GET /api/admin/sign-up-invites': () => makeProblemResponse(500, 'server-error', 'Something went wrong.') })
 
-    expect(text(section(app))).toContain('Could not load the sign-up invites.')
+    expect(readText(section(app))).toContain('Could not load the sign-up invites.')
     expect(app.root.textContent).toContain('Who can create an account')
   })
 
@@ -102,9 +102,9 @@ describe('the Sign-up invites section', () => {
     expect(field.value).toBe(`${window.location.origin}/register#${made.token}`)
     expect(field.readOnly).toBe(true)
     expect(app.button('Copy')).toBeDefined()
-    expect(text(section(app))).toContain("Copy this link now. It won't be shown again.")
-    expect(rows(app)).toHaveLength(1)
-    expect(fields(rows(app)[0])?.slice(0, 2)).toEqual(['For', 'Anyone'])
+    expect(readText(section(app))).toContain("Copy this link now. It won't be shown again.")
+    expect(findAllRows(app)).toHaveLength(1)
+    expect(fields(findAllRows(app)[0])?.slice(0, 2)).toEqual(['For', 'Anyone'])
   })
 
   it('binds an invite to the typed email', async () => {
@@ -116,7 +116,7 @@ describe('the Sign-up invites section', () => {
     await app.settle()
 
     expect(requests.map((r) => r.body)).toEqual([{ email: 'cy@example.com', sendEmail: false }])
-    expect(fields(rows(app)[0]).slice(0, 2)).toEqual(['For', 'cy@example.com'])
+    expect(fields(findAllRows(app)[0]).slice(0, 2)).toEqual(['For', 'cy@example.com'])
   })
 
   it('offers to email the link only when the server sends email and an email is typed', async () => {
@@ -132,7 +132,7 @@ describe('the Sign-up invites section', () => {
     expect(checkbox(withMail)).toBeNull()
     withMail.type(withMail.input('Email (optional)'), 'cy@example.com')
     await withMail.settle()
-    expect(text(section(withMail))).toContain('Email the link')
+    expect(readText(section(withMail))).toContain('Email the link')
     expect(checkbox(withMail)).not.toBeNull()
   })
 
@@ -165,14 +165,14 @@ describe('the Sign-up invites section', () => {
     app.button('Make invite').click()
     await app.settle()
 
-    expect(text(section(app).querySelector('[role="status"]'))).toContain("The email didn't send. Copy the link instead.")
+    expect(readText(section(app).querySelector('[role="status"]'))).toContain("The email didn't send. Copy the link instead.")
     expect(section(app).querySelector('[data-sign-up-invite-link]')).not.toBeNull()
     expect(document.body.textContent).not.toContain('Sent to')
   })
 
   it('shows the API detail and no link when making fails', async () => {
     const app = await open({
-      'POST /api/admin/sign-up-invites': () => problem(400, 'email-invalid', 'Enter an email address such as name@example.com.'),
+      'POST /api/admin/sign-up-invites': () => makeProblemResponse(400, 'email-invalid', 'Enter an email address such as name@example.com.'),
     })
     await openForm(app)
     app.type(app.input('Email (optional)'), 'nope')
@@ -192,25 +192,25 @@ describe('the Sign-up invites section', () => {
       },
     })
 
-    ;[...rows(app)[0]!.querySelectorAll('button')].find((b) => b.textContent?.includes('Revoke'))!.click()
+    ;[...findAllRows(app)[0]!.querySelectorAll('button')].find((b) => b.textContent?.includes('Revoke'))!.click()
     await app.settle()
 
     expect(requests).toEqual([{ method: 'DELETE', path: '/api/admin/sign-up-invites/i-1', body: null }])
-    expect(rows(app)).toHaveLength(1)
-    expect(fields(rows(app)[0]).slice(0, 2)).toEqual(['For', 'Anyone'])
+    expect(findAllRows(app)).toHaveLength(1)
+    expect(fields(findAllRows(app)[0]).slice(0, 2)).toEqual(['For', 'Anyone'])
     expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 
   it('keeps the row and shows the error when revoking fails', async () => {
     invites = [cy]
     const app = await open({
-      'DELETE /api/admin/sign-up-invites/i-1': () => problem(404, 'sign-up-invite-not-found', 'There is no open sign-up invite with that id.'),
+      'DELETE /api/admin/sign-up-invites/i-1': () => makeProblemResponse(404, 'sign-up-invite-not-found', 'There is no open sign-up invite with that id.'),
     })
 
-    ;[...rows(app)[0]!.querySelectorAll('button')].find((b) => b.textContent?.includes('Revoke'))!.click()
+    ;[...findAllRows(app)[0]!.querySelectorAll('button')].find((b) => b.textContent?.includes('Revoke'))!.click()
     await app.settle()
 
-    expect(rows(app)).toHaveLength(1)
+    expect(findAllRows(app)).toHaveLength(1)
     await expectToast('There is no open sign-up invite with that id.')
   })
 })

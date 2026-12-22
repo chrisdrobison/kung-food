@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { pendingInvitation } from '@/features/invitations/pendingInvitation'
 import { expectToast } from '@/test/toasts'
@@ -26,7 +26,7 @@ async function fillIn(app: Awaited<ReturnType<typeof mountRoutedApp>>, email = '
   await app.settle()
 }
 
-const describedBy = (input: HTMLElement) =>
+const readDescribedBy = (input: HTMLElement) =>
   input
     .getAttribute('aria-describedby')!
     .split(' ')
@@ -59,9 +59,9 @@ describe('register page', () => {
     const email = app.input('Email')
     const name = app.input('Your name')
     expect(email.getAttribute('aria-invalid')).toBe('true')
-    expect(describedBy(email)).toContain('Enter your email address.')
+    expect(readDescribedBy(email)).toContain('Enter your email address.')
     expect(name.getAttribute('aria-invalid')).toBe('true')
-    expect(describedBy(name)).toContain('Enter the name your household calls you.')
+    expect(readDescribedBy(name)).toContain('Enter the name your household calls you.')
     expect(document.activeElement).toBe(email)
     expect(app.requests.filter((r) => r.url.includes('/register/'))).toHaveLength(0)
     app.stop()
@@ -79,13 +79,13 @@ describe('register page', () => {
   it('says an email is taken on the email field, with the API detail', async () => {
     const app = await mountRoutedApp('/register', {
       ...ceremony,
-      'POST /api/auth/register/begin': () => problem(409, 'email-taken', 'An account already uses that email.'),
+      'POST /api/auth/register/begin': () => makeProblemResponse(409, 'email-taken', 'An account already uses that email.'),
     })
     await fillIn(app)
 
     const email = app.input('Email')
     expect(email.getAttribute('aria-invalid')).toBe('true')
-    expect(describedBy(email)).toContain('An account already uses that email.')
+    expect(readDescribedBy(email)).toContain('An account already uses that email.')
     expect(document.activeElement).toBe(email)
     expect(browser.create).not.toHaveBeenCalled()
     expect(app.where().name).toBe('register')
@@ -95,7 +95,7 @@ describe('register page', () => {
   it('clears a stale message when the person tries again', async () => {
     const app = await mountRoutedApp('/register', {
       ...ceremony,
-      'POST /api/auth/register/begin': () => problem(409, 'email-taken', 'An account already uses that email.'),
+      'POST /api/auth/register/begin': () => makeProblemResponse(409, 'email-taken', 'An account already uses that email.'),
     })
     await fillIn(app)
     app.type(app.input('Email'), '')
@@ -109,7 +109,7 @@ describe('register page', () => {
     const app = await mountRoutedApp('/register', {
       ...ceremony,
       'POST /api/auth/register/finish': () =>
-        problem(400, 'passkey-rejected', 'That passkey could not be verified. Try again.'),
+        makeProblemResponse(400, 'passkey-rejected', 'That passkey could not be verified. Try again.'),
     })
     await fillIn(app)
 
@@ -137,18 +137,18 @@ describe('register page', () => {
   })
 
   it('offers Continue with Google, carrying where the person was going, only when the server has it', async () => {
-    const google = (available: boolean) => ({
+    const buildGoogleRoutes = (available: boolean) => ({
       ...ceremony,
       'GET /api/auth/providers': () => Response.json({ google: available }),
     })
     const find = (root: HTMLElement) =>
       [...root.querySelectorAll('a')].find((a) => a.textContent?.includes('Continue with Google'))
 
-    const offered = await mountRoutedApp('/register?redirect=/pantry', google(true))
+    const offered = await mountRoutedApp('/register?redirect=/pantry', buildGoogleRoutes(true))
     expect(find(offered.root)?.getAttribute('href')).toBe('/api/auth/google/sign-in?returnUrl=%2Fpantry')
     offered.stop()
 
-    const withheld = await mountRoutedApp('/register', google(false))
+    const withheld = await mountRoutedApp('/register', buildGoogleRoutes(false))
     expect(find(withheld.root)).toBeUndefined()
     withheld.stop()
   })
@@ -205,13 +205,13 @@ describe('register page', () => {
     it('ties the length refusal to the password field and focuses it', async () => {
       const app = await mountRoutedApp(
         '/register',
-        password(() => problem(400, 'password-invalid', 'A password has 12 to 128 characters.')),
+        password(() => makeProblemResponse(400, 'password-invalid', 'A password has 12 to 128 characters.')),
       )
       await create(app, 'short')
 
       const field = app.input('Password')
       expect(field.getAttribute('aria-invalid')).toBe('true')
-      expect(describedBy(field)).toContain('A password has 12 to 128 characters.')
+      expect(readDescribedBy(field)).toContain('A password has 12 to 128 characters.')
       expect(document.activeElement).toBe(field)
       app.stop()
     })
@@ -219,7 +219,7 @@ describe('register page', () => {
     it('ties a taken email to the email field', async () => {
       const app = await mountRoutedApp(
         '/register',
-        password(() => problem(409, 'email-taken', 'An account already uses that email.')),
+        password(() => makeProblemResponse(409, 'email-taken', 'An account already uses that email.')),
       )
       await create(app)
 
@@ -321,7 +321,7 @@ describe('register page on a server that may be invite only', () => {
     const app = await mountRoutedApp('/register', {
       ...ceremony,
       ...status(false),
-      'POST /api/auth/register/begin': () => problem(404, 'invitation-not-usable', 'That invitation cannot be used.'),
+      'POST /api/auth/register/begin': () => makeProblemResponse(404, 'invitation-not-usable', 'That invitation cannot be used.'),
     })
     await fillIn(app)
 
@@ -338,7 +338,7 @@ describe('register page on a server that may be invite only', () => {
     const app = await mountRoutedApp('/register', {
       ...ceremony,
       ...status(true),
-      'POST /api/auth/register/begin': () => problem(404, 'invitation-not-usable', 'That invitation cannot be used.'),
+      'POST /api/auth/register/begin': () => makeProblemResponse(404, 'invitation-not-usable', 'That invitation cannot be used.'),
     })
     await fillIn(app)
 
@@ -352,7 +352,7 @@ describe('register page on a server that may be invite only', () => {
     const app = await mountRoutedApp('/register', {
       ...ceremony,
       ...status(false),
-      'POST /api/auth/register/begin': () => problem(403, 'sign-ups-closed', 'Ask someone on this server for an invitation.'),
+      'POST /api/auth/register/begin': () => makeProblemResponse(403, 'sign-ups-closed', 'Ask someone on this server for an invitation.'),
     })
     await fillIn(app)
 

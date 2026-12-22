@@ -2,19 +2,20 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecipeDetail } from '@/api'
 import { clearOffline, readOffline } from '@/features/offline/offlineStore'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
+import { chooseFromMenu, readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
-import { expectToast, toasts } from '@/test/toasts'
+import { expectToast, readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
+import { findDialog } from '@/test/queries'
 
 const importId = '33333333-0000-4000-8000-000000000001'
 const recipePath = `/api/households/${householdId}/recipes/${soupId}`
 const listPath = `/api/households/${householdId}/recipes`
 
-const imported = (version: number, kind: 'Url' | 'Text' = 'Url'): RecipeDetail => ({
+const makeImported = (version: number, kind: 'Url' | 'Text' = 'Url'): RecipeDetail => ({
   ...soup,
   version,
   provenance: {
@@ -47,13 +48,12 @@ async function openRecipe(extra: Record<string, () => Response> = {}) {
 }
 
 type App = Awaited<ReturnType<typeof openRecipe>>
-const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
-const menuTrigger = (app: App) => menuButton(app.root, 'More for this recipe')!
-const inDialog = (label: string) =>
-  [...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement
+const menuTrigger = (app: App) => findMenuButton(app.root, 'More for this recipe')!
+const findInDialog = (label: string) =>
+  [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement
 const openDialog = async (app: App) => {
   await chooseFromMenu(menuTrigger(app), 'Delete')
-  await vi.waitFor(() => expect(dialog()).not.toBeNull())
+  await vi.waitFor(() => expect(findDialog()).not.toBeNull())
 }
 const deletes = (app: App) => app.requests.filter((r) => r.method === 'DELETE' && new URL(r.url).pathname === recipePath)
 
@@ -87,33 +87,33 @@ describe('deleting a recipe', () => {
 
     await openDialog(app)
 
-    expect(dialog()!.textContent).toContain('Delete this recipe?')
-    expect(dialog()!.textContent).toContain('The recipe and its history are deleted for good.')
-    expect(dialog()!.getAttribute('aria-labelledby')).toBeTruthy()
-    await vi.waitFor(() => expect(document.activeElement).toBe(inDialog('Cancel')))
-    expect(inDialog('Delete recipe').className).toMatch(/error/)
+    expect(findDialog()!.textContent).toContain('Delete this recipe?')
+    expect(findDialog()!.textContent).toContain('The recipe and its history are deleted for good.')
+    expect(findDialog()!.getAttribute('aria-labelledby')).toBeTruthy()
+    await vi.waitFor(() => expect(document.activeElement).toBe(findInDialog('Cancel')))
+    expect(findInDialog('Delete recipe').className).toMatch(/error/)
   })
 
   it('says the saved page goes too for a recipe imported from a web address, and the pasted text for pasted text', async () => {
-    detail = imported(1)
+    detail = makeImported(1)
     const page = await openRecipe()
     await openDialog(page)
-    expect(dialog()!.textContent).toContain('The recipe, its history and the saved copy of the page are deleted for good.')
+    expect(findDialog()!.textContent).toContain('The recipe, its history and the saved copy of the page are deleted for good.')
     page.unmount()
 
-    detail = imported(1, 'Text')
+    detail = makeImported(1, 'Text')
     const text = await openRecipe()
     await openDialog(text)
-    expect(dialog()!.textContent).toContain('The recipe, its history and the pasted text are deleted for good.')
+    expect(findDialog()!.textContent).toContain('The recipe, its history and the pasted text are deleted for good.')
   })
 
   it('says how many times an edited recipe was edited', async () => {
-    detail = imported(3)
+    detail = makeImported(3)
     const app = await openRecipe()
 
     await openDialog(app)
 
-    expect(dialog()!.textContent).toContain('its history (2 edits)')
+    expect(findDialog()!.textContent).toContain('its history (2 edits)')
   })
 
   it('sends the request, then goes to the list with a message, the recipe gone from the list and the offline copies', async () => {
@@ -127,11 +127,11 @@ describe('deleting a recipe', () => {
     listed = false
 
     await openDialog(app)
-    inDialog('Delete recipe').click()
+    findInDialog('Delete recipe').click()
 
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
     expect(deletes(app)).toHaveLength(1)
-    await vi.waitFor(() => expect(toasts()).toEqual(['“Lentil soup” was deleted.']))
+    await vi.waitFor(() => expect(readToasts()).toEqual(['“Lentil soup” was deleted.']))
     await vi.waitFor(() => expect(app.root.textContent).toContain('Add your first recipe'))
     expect(app.root.querySelector(`a[href="/recipes/${soupId}"]`)).toBeNull()
     expect(await readOffline(`recipe:${householdId}:${soupId}`)).toBeUndefined()
@@ -140,10 +140,10 @@ describe('deleting a recipe', () => {
   })
 
   it('shows what the server refused with and keeps the recipe', async () => {
-    const app = await openRecipe({ [`DELETE ${recipePath}`]: () => problem(404, 'no-such-recipe', 'There is no recipe with that id in this household.') })
+    const app = await openRecipe({ [`DELETE ${recipePath}`]: () => makeProblemResponse(404, 'no-such-recipe', 'There is no recipe with that id in this household.') })
     await openDialog(app)
 
-    inDialog('Delete recipe').click()
+    findInDialog('Delete recipe').click()
 
     await expectToast('There is no recipe with that id in this household.')
     expect(app.where().fullPath).toBe(`/recipes/${soupId}`)
@@ -155,7 +155,7 @@ describe('deleting a recipe', () => {
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     await vi.waitFor(() => expect(document.activeElement).toBe(menuTrigger(app)))
     expect(deletes(app)).toHaveLength(0)
   })
@@ -164,9 +164,9 @@ describe('deleting a recipe', () => {
     const app = await openRecipe()
     await openDialog(app)
 
-    inDialog('Cancel').click()
+    findInDialog('Cancel').click()
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     await vi.waitFor(() => expect(document.activeElement).toBe(menuTrigger(app)))
     expect(deletes(app)).toHaveLength(0)
   })
@@ -180,7 +180,7 @@ describe('deleting a recipe', () => {
     await vi.waitFor(() => expect(app.root.textContent).toContain('Showing the copy saved on this device'))
 
     await openMenu(menuTrigger(app))
-    expect(entryNamed('Delete')!.hasAttribute('data-disabled')).toBe(true)
+    expect(readEntryNamed('Delete')!.hasAttribute('data-disabled')).toBe(true)
     expect(app.root.querySelector('[data-offline-needs]')!.textContent).toContain('delete')
   })
 })

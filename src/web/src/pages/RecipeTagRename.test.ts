@@ -8,7 +8,7 @@ import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 const recipes = `/api/households/${householdId}/recipes`
-const item = (id: string, title: string, tags: string[]): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags })
+const makeItem = (id: string, title: string, tags: string[]): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags })
 
 type App = Awaited<ReturnType<typeof mountRoutedApp>>
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
@@ -17,17 +17,17 @@ const mounted: App[] = []
 let stored: RecipeListItem[]
 let sent: unknown[]
 
-const tagsNow = () => {
+const countTags = () => {
   const counts = new Map<string, number>()
   for (const r of stored) for (const t of r.tags ?? []) counts.set(t, (counts.get(t) ?? 0) + 1)
   return [...counts].map(([label, count]) => ({ label, count }))
 }
 
-const answers = (extra: Answers = {}): Answers => ({
+const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
   [`GET ${recipes}`]: () => Response.json(stored),
-  [`GET ${recipes}/tags`]: () => Response.json(tagsNow()),
+  [`GET ${recipes}/tags`]: () => Response.json(countTags()),
   [`POST ${recipes}/tags/rename`]: async (request) => {
     const body = (await request.json()) as { from: string; to: string }
     sent.push(body)
@@ -40,7 +40,7 @@ const answers = (extra: Answers = {}): Answers => ({
 /** Finds the body, where the Filter sheet opens. */
 const sheet = () => document.body
 async function open(path: string, extra: Answers = {}, withSheet = true) {
-  const app = await mountRoutedApp(path, answers(extra), true)
+  const app = await mountRoutedApp(path, buildAnswerRoutes(extra), true)
   mounted.push(app)
   await vi.waitFor(() => expect(app.root.querySelector('[data-filter-open]')).not.toBeNull())
   await app.settle()
@@ -71,7 +71,7 @@ beforeEach(async () => {
   stubViewport(1360)
   await clearOffline()
   sent = []
-  stored = [item('a', 'Lentil soup', ['Weeknight', 'Vegetarian']), item('b', 'Barley stew', ['Weeknight']), item('c', 'Pancakes', [])]
+  stored = [makeItem('a', 'Lentil soup', ['Weeknight', 'Vegetarian']), makeItem('b', 'Barley stew', ['Weeknight']), makeItem('c', 'Pancakes', [])]
 })
 
 afterEach(() => {
@@ -133,7 +133,7 @@ describe('renaming a tag from the recipe list', () => {
   })
 
   it('is not offered when the household has no tags', async () => {
-    stored = [item('c', 'Pancakes', [])]
+    stored = [makeItem('c', 'Pancakes', [])]
     const app = await open('/recipes', {}, false)
     app.root.querySelector<HTMLButtonElement>('[data-filter-open]')!.click()
     await vi.waitFor(() => expect(sheet().querySelector('[role="dialog"]')).not.toBeNull())

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
+import { chooseFromMenu, readEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -26,7 +26,7 @@ async function openSoup(extra: Record<string, () => Response> = {}) {
 }
 
 type App = Awaited<ReturnType<typeof openSoup>>
-const lineMenu = (app: App, line: number) => menuButton(app.root, `More for Ingredient ${line} of ingredient group 1`)!
+const lineMenu = (app: App, line: number) => findMenuButton(app.root, `More for Ingredient ${line} of ingredient group 1`)!
 const partsOf = (app: App) => app.root.querySelectorAll('[data-parts]')
 const menuNames = () => [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim())
 
@@ -61,7 +61,7 @@ describe('an ingredient line in the editor', () => {
 
     await openMenu(lineMenu(app, 1))
     expect(menuNames()).toEqual(['Hide the parts', 'Link a recipe', 'Remove'])
-    entryNamed('Hide the parts')!.click()
+    readEntryNamed('Hide the parts')!.click()
     await vi.waitFor(() => expect(partsOf(app)).toHaveLength(0))
   })
 

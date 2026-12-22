@@ -3,10 +3,10 @@ import type { RecipeDetail } from '@/api'
 import { linkedSoup, soup } from '@/test/recipeFakes'
 import { createRecipeEditor } from './recipeEditor'
 
-const lineKeyOf = (editor: ReturnType<typeof createRecipeEditor>, id: string) =>
+const findLineKey = (editor: ReturnType<typeof createRecipeEditor>, id: string) =>
   editor.draft.ingredientGroups.flatMap((g) => g.lines).find((l) => l.id === id)!.key
 
-function newEditor() {
+function createEditor() {
   const editor = createRecipeEditor()
   const group = editor.draft.ingredientGroups[0]!
   editor.setLineText(group.lines[0]!, '2 eggs')
@@ -20,8 +20,8 @@ describe('reading links from a recipe', () => {
   it('points each link at the draft of its line', () => {
     const editor = createRecipeEditor(linkedSoup)
     const steps = editor.draft.stepGroups[0]!.steps
-    expect(steps[0]!.links).toEqual([{ lineKey: lineKeyOf(editor, 'oil'), start: 9, length: 3 }])
-    expect(steps[1]!.links.map((l) => l.lineKey)).toEqual([lineKeyOf(editor, 'chilli'), lineKeyOf(editor, 'flour')])
+    expect(steps[0]!.links).toEqual([{ lineKey: findLineKey(editor, 'oil'), start: 9, length: 3 }])
+    expect(steps[1]!.links.map((l) => l.lineKey)).toEqual([findLineKey(editor, 'chilli'), findLineKey(editor, 'flour')])
   })
 
   it('opens a recipe cached before links existed, with no links', () => {
@@ -42,7 +42,7 @@ describe('reading links from a recipe', () => {
 
 describe('picking a line after an @', () => {
   it('lists the non-blank lines by food, filtered by what was typed after the @', () => {
-    const { editor } = newEditor()
+    const { editor } = createEditor()
     editor.addLine(editor.draft.ingredientGroups[0]!)
     expect(editor.getMentionOptions({ start: 6, end: 8, query: '' }).map((o) => o.label)).toEqual(['eggs', 'flour'])
     expect(editor.getMentionOptions({ start: 6, end: 8, query: 'fl' }).map((o) => o.label)).toEqual(['flour'])
@@ -54,7 +54,7 @@ describe('picking a line after an @', () => {
   })
 
   it('puts the line name where the @ was, links it and keeps the other text', () => {
-    const { editor, step } = newEditor()
+    const { editor, step } = createEditor()
     const eggs = editor.draft.ingredientGroups[0]!.lines[0]!
 
     const caret = editor.linkLine(step, { start: 6, end: 8, query: 'e' }, eggs.key)
@@ -65,7 +65,7 @@ describe('picking a line after an @', () => {
   })
 
   it('moves the links after the @ and keeps the ones before it', () => {
-    const { editor, step } = newEditor()
+    const { editor, step } = createEditor()
     const [eggs, flour] = editor.draft.ingredientGroups[0]!.lines
     editor.setStepText(step, 'Sift @f, then add eggs')
     step.links = [{ lineKey: eggs!.key, start: 18, length: 4 }]
@@ -85,7 +85,7 @@ describe('picking a line after an @', () => {
     editor.setStepText(step, 'Then add chilli and flour.')
     expect(step.links.map((l) => l.start)).toEqual([9, 20])
     editor.setStepText(step, 'Then add chili and flour.')
-    expect(step.links.map((l) => l.lineKey)).toEqual([lineKeyOf(editor, 'flour')])
+    expect(step.links.map((l) => l.lineKey)).toEqual([findLineKey(editor, 'flour')])
     expect(step.text).toBe('Then add chili and flour.')
   })
 
@@ -108,7 +108,7 @@ describe('deleting a line a step links', () => {
 
     const [first, second] = editor.draft.stepGroups[0]!.steps
     expect(second!.text).toBe('Add chilli and flour.')
-    expect(second!.links.map((l) => l.lineKey)).toEqual([lineKeyOf(editor, 'chilli')])
+    expect(second!.links.map((l) => l.lineKey)).toEqual([findLineKey(editor, 'chilli')])
     expect(first!.links).toHaveLength(1)
     expect(editor.dirty.value).toBe(true)
   })
@@ -151,7 +151,7 @@ describe('saving links', () => {
   })
 
   it('names a link to a new line by lineRef and sends the same ref on that line', () => {
-    const { editor, step } = newEditor()
+    const { editor, step } = createEditor()
     const eggs = editor.draft.ingredientGroups[0]!.lines[0]!
     editor.linkLine(step, { start: 6, end: 8, query: 'e' }, eggs.key)
 

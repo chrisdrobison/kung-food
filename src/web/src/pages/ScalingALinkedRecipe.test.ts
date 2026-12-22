@@ -4,21 +4,22 @@ import type { RecipeDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { doughId, frac, household, householdId, line, pizzaId } from '@/test/recipeFakes'
+import { doughId, makeFrac, household, householdId, makeLine, pizzaId } from '@/test/recipeFakes'
+import { readText } from '@/test/queries'
 
 const recipes = `/api/households/${householdId}/recipes`
 
-const pizzaWith = (dough: Parameters<typeof line>[1]): RecipeDetail => ({
+const makePizzaWith = (dough: Parameters<typeof makeLine>[1]): RecipeDetail => ({
   id: pizzaId,
   title: 'Pizza Margherita',
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
   version: 2,
-  ingredientGroups: [{ id: 'pg1', name: null, lines: [line('dough', dough)] }],
+  ingredientGroups: [{ id: 'pg1', name: null, lines: [makeLine('dough', dough)] }],
   stepGroups: [{ id: 'ps1', name: null, steps: [{ id: 'pa', text: 'Bake it.', links: [] }] }],
 })
 
-const twoCups = { text: '2 cups pizza dough', quantity: frac(2), unit: 'cup', food: 'pizza dough' }
+const twoCups = { text: '2 cups pizza dough', quantity: makeFrac(2), unit: 'cup', food: 'pizza dough' }
 
 const dough: RecipeDetail = {
   id: doughId,
@@ -26,7 +27,7 @@ const dough: RecipeDetail = {
   createdAt: '2026-12-01T10:00:00Z',
   updatedAt: '2026-12-01T10:00:00Z',
   version: 1,
-  ingredientGroups: [{ id: 'dg1', name: null, lines: [line('flour', { text: '3 cups flour', quantity: frac(3), unit: 'cup', food: 'flour' })] }],
+  ingredientGroups: [{ id: 'dg1', name: null, lines: [makeLine('flour', { text: '3 cups flour', quantity: makeFrac(3), unit: 'cup', food: 'flour' })] }],
   stepGroups: [{ id: 'ds1', name: null, steps: [{ id: 'da', text: 'Knead.', links: [] }] }],
 }
 
@@ -44,8 +45,7 @@ async function open(path: string, pizza: RecipeDetail) {
   return app
 }
 
-const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
-const linkLine = (app: Awaited<ReturnType<typeof open>>) => text(app.root.querySelector('[data-sub-recipe]'))
+const linkLine = (app: Awaited<ReturnType<typeof open>>) => readText(app.root.querySelector('[data-sub-recipe]'))
 
 beforeEach(async () => {
   await clearOffline()
@@ -60,7 +60,7 @@ afterEach(() => {
 
 describe('a linked line on the recipe page', () => {
   it('says how much of the linked recipe the line asks for, and the link opens it at that scale', async () => {
-    const app = await open(`/recipes/${pizzaId}`, pizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: frac(1, 2) } }))
+    const app = await open(`/recipes/${pizzaId}`, makePizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: makeFrac(1, 2) } }))
 
     expect(linkLine(app)).toBe('Recipe: Pizza dough, at ½×')
     expect(app.root.querySelector('[data-not-scaled]')).toBeNull()
@@ -70,25 +70,25 @@ describe('a linked line on the recipe page', () => {
 
   it('multiplies in the scale the page itself is at', async () => {
     localStorage.setItem(`kf-recipe-view:${pizzaId}`, JSON.stringify({ scale: '2' }))
-    const app = await open(`/recipes/${pizzaId}`, pizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: frac(1, 2) } }))
+    const app = await open(`/recipes/${pizzaId}`, makePizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: makeFrac(1, 2) } }))
 
     expect(linkLine(app)).toBe('Recipe: Pizza dough, at 1×')
   })
 
   it('says Not scaled with its reason behind an info button when the line has an amount and no factor', async () => {
-    const app = await open(`/recipes/${pizzaId}`, pizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough' } }))
+    const app = await open(`/recipes/${pizzaId}`, makePizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough' } }))
 
     expect(linkLine(app)).toBe('Recipe: Pizza dough · Not scaled')
     expect(decodeURIComponent(app.root.querySelector<HTMLAnchorElement>('[data-sub-recipe] a')!.getAttribute('href')!)).toBe(`/recipes/${doughId}`)
     app.root.querySelector<HTMLElement>('button[aria-label="Why not scaled"]')!.click()
     await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
-    expect(text(document.body.querySelector('[data-info-content]'))).toBe(
+    expect(readText(document.body.querySelector('[data-info-content]'))).toBe(
       'A linked recipe scales when the line and its yield are both weights or both volumes, when the line counts batches (1 batch), or when it counts what the yield counts (2 pie crusts).',
     )
   })
 
   it('is as it was for a line with no amount', async () => {
-    const app = await open(`/recipes/${pizzaId}`, pizzaWith({ text: 'pizza dough', food: 'pizza dough', subRecipe: { id: doughId, title: 'Pizza dough' } }))
+    const app = await open(`/recipes/${pizzaId}`, makePizzaWith({ text: 'pizza dough', food: 'pizza dough', subRecipe: { id: doughId, title: 'Pizza dough' } }))
 
     expect(linkLine(app)).toBe('Recipe: Pizza dough')
     expect(app.root.querySelector('button[aria-label="Why not scaled"]')).toBeNull()
@@ -97,19 +97,19 @@ describe('a linked line on the recipe page', () => {
 
 describe('a recipe opened from a link with a scale', () => {
   it('takes the scale as its own, keeps it and drops it from the address', async () => {
-    const app = await open(`/recipes/${pizzaId}`, pizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: frac(3, 2) } }))
+    const app = await open(`/recipes/${pizzaId}`, makePizzaWith({ ...twoCups, subRecipe: { id: doughId, title: 'Pizza dough', scale: makeFrac(3, 2) } }))
 
     app.root.querySelector<HTMLAnchorElement>('[data-sub-recipe] a')!.click()
-    await vi.waitFor(() => expect(text(app.root.querySelector('h1'))).toBe('Pizza dough'))
+    await vi.waitFor(() => expect(readText(app.root.querySelector('h1'))).toBe('Pizza dough'))
 
-    expect(text(app.root.querySelector('[data-scale-words]'))).toContain('Scaled by 1½×')
+    expect(readText(app.root.querySelector('[data-scale-words]'))).toContain('Scaled by 1½×')
     expect(app.where().fullPath).toBe(`/recipes/${doughId}`)
     expect(JSON.parse(localStorage.getItem(`kf-recipe-view:${doughId}`)!)).toMatchObject({ scale: '3/2' })
   })
 
   it('ignores a scale that is not one and drops it from the address', async () => {
-    const app = await open(`/recipes/${doughId}?scale=lots`, pizzaWith(twoCups))
-    await vi.waitFor(() => expect(text(app.root.querySelector('h1'))).toBe('Pizza dough'))
+    const app = await open(`/recipes/${doughId}?scale=lots`, makePizzaWith(twoCups))
+    await vi.waitFor(() => expect(readText(app.root.querySelector('h1'))).toBe('Pizza dough'))
 
     expect(app.root.querySelector('[data-scale-words]')).toBeNull()
     expect(app.where().fullPath).toBe(`/recipes/${doughId}`)

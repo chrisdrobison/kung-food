@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiProblem, type ImportDetail, type ImportState } from '@/api'
 import { useImport } from './useImport'
 
-const detail = (state: ImportState): ImportDetail => ({
+const makeDetail = (state: ImportState): ImportDetail => ({
   id: 'import-1',
   url: 'https://recipes.example/pie',
   state,
@@ -17,7 +17,7 @@ const detail = (state: ImportState): ImportDetail => ({
 
 let scope: EffectScope | undefined
 
-function watching(answers: Array<ImportDetail | Error>, options: { intervalMs?: number; giveUpMs?: number } = {}) {
+function watchImport(answers: Array<ImportDetail | Error>, options: { intervalMs?: number; giveUpMs?: number } = {}) {
   const load = vi.fn(async () => {
     const next = answers.length > 1 ? answers.shift()! : answers[0]!
     if (next instanceof Error) throw next
@@ -40,7 +40,7 @@ afterEach(() => {
 
 describe('reading an import until it settles', () => {
   it('reads again after the interval while the import is queued or fetched, and stops once it is drafted', async () => {
-    const { load, phase } = watching([detail('Queued'), detail('Fetched'), detail('Drafted')])
+    const { load, phase } = watchImport([makeDetail('Queued'), makeDetail('Fetched'), makeDetail('Drafted')])
 
     await vi.advanceTimersByTimeAsync(0)
     expect(phase.value).toBe('progress')
@@ -62,7 +62,7 @@ describe('reading an import until it settles', () => {
     ['Saved', 'saved'],
     ['Drafted', 'drafted'],
   ] as const)('does not read again once the state is %s', async (state, phase) => {
-    const watched = watching([detail(state)])
+    const watched = watchImport([makeDetail(state)])
 
     await vi.advanceTimersByTimeAsync(10_000)
 
@@ -71,7 +71,7 @@ describe('reading an import until it settles', () => {
   })
 
   it('stops reading when the page is left', async () => {
-    const { load } = watching([detail('Queued')])
+    const { load } = watchImport([makeDetail('Queued')])
     await vi.advanceTimersByTimeAsync(1000)
     expect(load).toHaveBeenCalledTimes(2)
 
@@ -82,7 +82,7 @@ describe('reading an import until it settles', () => {
   })
 
   it('gives up after a bounded time with the import still running, and reads again when asked', async () => {
-    const { load, phase, retry } = watching([detail('Queued')])
+    const { load, phase, retry } = watchImport([makeDetail('Queued')])
 
     await vi.advanceTimersByTimeAsync(5000)
     expect(phase.value).toBe('timedOut')
@@ -97,7 +97,7 @@ describe('reading an import until it settles', () => {
   })
 
   it('says the import is not there when the server does not know it, and does not keep reading', async () => {
-    const { load, phase } = watching([new ApiProblem(404, { title: 'No such import', detail: 'There is no import with that id in this household.' })])
+    const { load, phase } = watchImport([new ApiProblem(404, { title: 'No such import', detail: 'There is no import with that id in this household.' })])
 
     await vi.advanceTimersByTimeAsync(10_000)
 
@@ -106,7 +106,7 @@ describe('reading an import until it settles', () => {
   })
 
   it('says the server is out of reach when the request cannot be made', async () => {
-    const { phase } = watching([new TypeError('Failed to fetch')])
+    const { phase } = watchImport([new TypeError('Failed to fetch')])
 
     await vi.advanceTimersByTimeAsync(0)
 
@@ -114,7 +114,7 @@ describe('reading an import until it settles', () => {
   })
 
   it('shows the problem the server gave for any other refusal', async () => {
-    const { phase, failure } = watching([new ApiProblem(500, { title: 'Broken', detail: 'Something went wrong. Try again.' })])
+    const { phase, failure } = watchImport([new ApiProblem(500, { title: 'Broken', detail: 'Something went wrong. Try again.' })])
 
     await vi.advanceTimersByTimeAsync(0)
 
@@ -123,7 +123,7 @@ describe('reading an import until it settles', () => {
   })
 
   it('carries on from a failed read when asked to try again', async () => {
-    const { phase, retry } = watching([new TypeError('Failed to fetch'), detail('Drafted')])
+    const { phase, retry } = watchImport([new TypeError('Failed to fetch'), makeDetail('Drafted')])
     await vi.advanceTimersByTimeAsync(0)
     expect(phase.value).toBe('unreachable')
 
@@ -134,7 +134,7 @@ describe('reading an import until it settles', () => {
   })
 
   it('shows the choice for a document that waits and reads again only while a chosen recipe is being read', async () => {
-    const child = (state: ImportState) => ({
+    const makeChild = (state: ImportState) => ({
       id: 'child-1',
       kind: 'File' as const,
       state,
@@ -145,8 +145,8 @@ describe('reading an import until it settles', () => {
       partIndex: 1,
       recipeId: null,
     })
-    const waiting = (state: ImportState) => ({ ...detail('NeedsChoice'), children: [child(state)] })
-    const { load, phase } = watching([waiting('Queued'), waiting('Drafted')])
+    const makeWaiting = (state: ImportState) => ({ ...makeDetail('NeedsChoice'), children: [makeChild(state)] })
+    const { load, phase } = watchImport([makeWaiting('Queued'), makeWaiting('Drafted')])
 
     await vi.advanceTimersByTimeAsync(0)
     expect(phase.value).toBe('choose')
@@ -159,7 +159,7 @@ describe('reading an import until it settles', () => {
   })
 
   it('does not read again a document that waits with nothing chosen', async () => {
-    const { load, phase } = watching([{ ...detail('NeedsChoice'), children: [] }])
+    const { load, phase } = watchImport([{ ...makeDetail('NeedsChoice'), children: [] }])
 
     await vi.advanceTimersByTimeAsync(10_000)
 
@@ -168,7 +168,7 @@ describe('reading an import until it settles', () => {
   })
 
   it('says an import was discarded and does not read again', async () => {
-    const { load, phase } = watching([detail('Discarded')])
+    const { load, phase } = watchImport([makeDetail('Discarded')])
 
     await vi.advanceTimersByTimeAsync(10_000)
 
@@ -178,12 +178,12 @@ describe('reading an import until it settles', () => {
 })
 
 describe('reading a drafted import while its page photo is being copied', () => {
-  const drafted = (image: ImportDetail['image']): ImportDetail => ({ ...detail('Drafted'), image })
+  const makeDrafted = (image: ImportDetail['image']): ImportDetail => ({ ...makeDetail('Drafted'), image })
   const fetching = { state: 'Fetching', width: 0, height: 0, version: '', failureReason: null } as const
   const kept = { state: 'Kept', width: 1200, height: 800, version: 'v', failureReason: null } as const
 
   it('keeps the draft on screen, reads again until the photo settles and then stops', async () => {
-    const { load, phase, detail: read, searching } = watching([drafted(fetching), drafted(fetching), drafted(kept)])
+    const { load, phase, detail: read, searching } = watchImport([makeDrafted(fetching), makeDrafted(fetching), makeDrafted(kept)])
 
     await vi.advanceTimersByTimeAsync(0)
     expect(phase.value).toBe('drafted')
@@ -202,18 +202,18 @@ describe('reading a drafted import while its page photo is being copied', () => 
   })
 
   it('does not read again for a draft with no photo or a failed one', async () => {
-    const none = watching([drafted(undefined)])
+    const none = watchImport([makeDrafted(undefined)])
     await vi.advanceTimersByTimeAsync(10_000)
     expect(none.load).toHaveBeenCalledTimes(1)
     scope?.stop()
 
-    const failed = watching([drafted({ state: 'Failed', width: 0, height: 0, version: '', failureReason: 'x' })])
+    const failed = watchImport([makeDrafted({ state: 'Failed', width: 0, height: 0, version: '', failureReason: 'x' })])
     await vi.advanceTimersByTimeAsync(10_000)
     expect(failed.load).toHaveBeenCalledTimes(1)
   })
 
   it('gives the wait up after the limit without turning the draft into a timeout', async () => {
-    const { load, phase, searching } = watching([drafted(fetching)], { giveUpMs: 3000 })
+    const { load, phase, searching } = watchImport([makeDrafted(fetching)], { giveUpMs: 3000 })
 
     await vi.advanceTimersByTimeAsync(10_000)
 
@@ -223,7 +223,7 @@ describe('reading a drafted import while its page photo is being copied', () => 
   })
 
   it('stops reading when the page is left', async () => {
-    const { load } = watching([drafted(fetching)])
+    const { load } = watchImport([makeDrafted(fetching)])
     await vi.advanceTimersByTimeAsync(0)
     scope?.stop()
 

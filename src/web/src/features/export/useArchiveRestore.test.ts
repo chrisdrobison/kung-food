@@ -4,7 +4,7 @@ import { ApiProblem, type ArchiveRestoreDetail, type ArchiveRestoreState } from 
 import { archiveMaxBytes, getArchiveRefusal } from './archiveRestore'
 import { useArchiveRestore } from './useArchiveRestore'
 
-const restore = (state: ArchiveRestoreState, id = 'restore-1'): ArchiveRestoreDetail => ({
+const makeRestore = (state: ArchiveRestoreState, id = 'restore-1'): ArchiveRestoreDetail => ({
   id,
   state,
   startedAt: '2026-12-10T10:00:00Z',
@@ -19,7 +19,7 @@ const zip = (name = 'kung-food.zip', size = 10) => new File([new Uint8Array(size
 
 let scope: EffectScope | undefined
 
-function using(options: Parameters<typeof useArchiveRestore>[0]) {
+function runComposable(options: Parameters<typeof useArchiveRestore>[0]) {
   scope = effectScope()
   return scope.run(() => useArchiveRestore({ intervalMs: 1000, ...options }))!
 }
@@ -52,8 +52,8 @@ describe('choosing an archive', () => {
 
 describe('bringing an archive in', () => {
   it('finds the latest restore on return and reads it again while it runs, then stops when it is done', async () => {
-    const load = vi.fn().mockResolvedValueOnce(restore('Running')).mockResolvedValue(restore('Done'))
-    const { restore: seen, running } = using({ latest: async () => restore('Queued'), load })
+    const load = vi.fn().mockResolvedValueOnce(makeRestore('Running')).mockResolvedValue(makeRestore('Done'))
+    const { restore: seen, running } = runComposable({ latest: async () => makeRestore('Queued'), load })
 
     await vi.advanceTimersByTimeAsync(0)
     expect(seen.value?.state).toBe('Running')
@@ -69,7 +69,7 @@ describe('bringing an archive in', () => {
 
   it('shows the summary of a restore that ended while the member was away without reading it again', async () => {
     const load = vi.fn()
-    const { restore: seen } = using({ latest: async () => restore('Done'), load })
+    const { restore: seen } = runComposable({ latest: async () => makeRestore('Done'), load })
 
     await vi.advanceTimersByTimeAsync(5000)
 
@@ -78,11 +78,11 @@ describe('bringing an archive in', () => {
   })
 
   it('has nothing to show when no restore was ever started or the list cannot be read', async () => {
-    const none = using({ latest: async () => null })
+    const none = runComposable({ latest: async () => null })
     await vi.advanceTimersByTimeAsync(0)
     expect(none.restore.value).toBeNull()
 
-    const down = using({
+    const down = runComposable({
       latest: async () => {
         throw new TypeError('Failed to fetch')
       },
@@ -93,10 +93,10 @@ describe('bringing an archive in', () => {
   })
 
   it('uploads the chosen file, then reads the restore until it settles', async () => {
-    const start = vi.fn().mockResolvedValue(restore('Queued'))
-    const load = vi.fn().mockResolvedValue(restore('Done'))
+    const start = vi.fn().mockResolvedValue(makeRestore('Queued'))
+    const load = vi.fn().mockResolvedValue(makeRestore('Done'))
     const chosen = zip()
-    const { begin, restore: seen, starting } = using({ latest: async () => null, start, load })
+    const { begin, restore: seen, starting } = runComposable({ latest: async () => null, start, load })
     await vi.advanceTimersByTimeAsync(0)
 
     await begin(chosen)
@@ -109,7 +109,7 @@ describe('bringing an archive in', () => {
 
   it('does not upload a file the check refuses and says why', async () => {
     const start = vi.fn()
-    const { begin, failure } = using({ latest: async () => null, start })
+    const { begin, failure } = runComposable({ latest: async () => null, start })
     await vi.advanceTimersByTimeAsync(0)
 
     await begin(zip('notes.txt'))
@@ -124,7 +124,7 @@ describe('bringing an archive in', () => {
       title: 'Archive',
       detail: 'That zip is not a Kung Food archive.',
     })
-    const { begin, failure, restore: seen } = using({
+    const { begin, failure, restore: seen } = runComposable({
       latest: async () => null,
       start: async () => {
         throw refused
@@ -138,8 +138,8 @@ describe('bringing an archive in', () => {
   })
 
   it('stops reading when the page is left', async () => {
-    const load = vi.fn().mockResolvedValue(restore('Running'))
-    using({ latest: async () => restore('Running'), load })
+    const load = vi.fn().mockResolvedValue(makeRestore('Running'))
+    runComposable({ latest: async () => makeRestore('Running'), load })
     await vi.advanceTimersByTimeAsync(0)
 
     scope?.stop()

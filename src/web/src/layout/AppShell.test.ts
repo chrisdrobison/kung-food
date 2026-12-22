@@ -18,9 +18,9 @@ async function mountShell(width: number, path = '/recipes') {
   const wrapper = mountApp(() => h(AppShell), { plugins: [createPinia(), router] })
   await flushPromises()
   const nav = () => wrapper.root.querySelector<HTMLElement>('nav[aria-label="Main"]')
-  const links = () => [...(nav()?.querySelectorAll('a') ?? [])]
+  const findAllLinks = () => [...(nav()?.querySelectorAll('a') ?? [])]
   const main = () => wrapper.root.querySelector('main')!
-  return { viewport, router, wrapper, nav, links, main }
+  return { viewport, router, wrapper, nav, findAllLinks, main }
 }
 
 afterEach(() => {
@@ -32,38 +32,38 @@ describe.each([
   ['phone', 390],
 ])('AppShell on %s', (_name, width) => {
   it('has one navigation landmark listing its destinations in order', async () => {
-    const { wrapper, links } = await mountShell(width)
+    const { wrapper, findAllLinks } = await mountShell(width)
     expect(wrapper.root.querySelectorAll('nav')).toHaveLength(1)
-    expect(links().map((a) => a.textContent?.trim())).toEqual(width >= 1024 ? side : tabs)
+    expect(findAllLinks().map((a) => a.textContent?.trim())).toEqual(width >= 1024 ? side : tabs)
   })
 
   it('marks only the current destination', async () => {
-    const { links } = await mountShell(width, '/pantry')
-    const current = links().filter((a) => a.getAttribute('aria-current') === 'page')
+    const { findAllLinks } = await mountShell(width, '/pantry')
+    const current = findAllLinks().filter((a) => a.getAttribute('aria-current') === 'page')
     expect(current.map((a) => a.textContent?.trim())).toEqual(['Pantry'])
   })
 
   it('keeps Recipes marked on a recipe page', async () => {
-    const { links } = await mountShell(width, '/recipes/any-recipe')
-    expect(links()[0]!.getAttribute('aria-current')).toBe('page')
+    const { findAllLinks } = await mountShell(width, '/recipes/any-recipe')
+    expect(findAllLinks()[0]!.getAttribute('aria-current')).toBe('page')
   })
 
   it('marks Cookbooks in the side bar, and Recipes in the bottom bar, on a cookbook page', async () => {
-    const { links } = await mountShell(width, '/cookbooks/any-cookbook')
-    const current = links().filter((a) => a.getAttribute('aria-current') === 'page')
+    const { findAllLinks } = await mountShell(width, '/cookbooks/any-cookbook')
+    const current = findAllLinks().filter((a) => a.getAttribute('aria-current') === 'page')
     expect(current.map((a) => a.textContent?.trim())).toEqual([width >= 1024 ? 'Cookbooks' : 'Recipes'])
   })
 
   it('changes the main content when a destination is activated', async () => {
-    const { links, main, router } = await mountShell(width)
+    const { findAllLinks, main, router } = await mountShell(width)
     expect(main().querySelector('h1')?.textContent).toBe('Recipes')
-    const plan = links().find((a) => a.textContent?.trim() === 'Plan')!
+    const plan = findAllLinks().find((a) => a.textContent?.trim() === 'Plan')!
     plan.click()
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/plan'))
     await flushPromises()
     expect(main().querySelector('h1')?.textContent).toMatch(/^Plan, /)
     expect(plan.getAttribute('aria-current')).toBe('page')
-    expect(links()[0]!.hasAttribute('aria-current')).toBe(false)
+    expect(findAllLinks()[0]!.hasAttribute('aria-current')).toBe(false)
   })
 
   it('offers a skip link that moves focus to the main content', async () => {

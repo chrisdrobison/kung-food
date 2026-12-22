@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { expectToast, toasts } from '@/test/toasts'
+import { expectToast, readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
-const signedIn = (methods: object, google = true) => ({
+const buildSignedInRoutes = (methods: object, google = true) => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/auth/providers': () => Response.json({ google }),
   'GET /api/auth/sign-in-methods': () => Response.json(methods),
@@ -15,7 +15,7 @@ const signedIn = (methods: object, google = true) => ({
 const passkeyOnly = { passkeys: 1, externalLogins: [] }
 const withGoogle = { passkeys: 1, externalLogins: [{ provider: 'google', subject: 'sub-1', linkedAt: '2026-12-07T10:00:00Z' }] }
 
-const link = (root: HTMLElement, text: string) =>
+const findLink = (root: HTMLElement, text: string) =>
   [...root.querySelectorAll('a')].find((a) => a.textContent?.includes(text))
 
 beforeEach(() => {
@@ -27,56 +27,56 @@ afterEach(() => browser.restore())
 
 describe('account page', () => {
   it('lists the passkeys and offers to link Google, which goes to the server and comes back here', async () => {
-    const app = await mountRoutedApp('/account', signedIn(passkeyOnly), true)
+    const app = await mountRoutedApp('/account', buildSignedInRoutes(passkeyOnly), true)
     const methods = app.root.querySelector('[aria-labelledby="sign-in-methods"]')!
 
     expect(app.root.querySelector('h1')?.textContent).toBe('Your account')
     expect(methods.textContent).toContain('1 passkey')
-    expect(link(methods as HTMLElement, 'Link Google')?.getAttribute('href')).toBe(
+    expect(findLink(methods as HTMLElement, 'Link Google')?.getAttribute('href')).toBe(
       '/api/auth/google/link?returnUrl=%2Faccount%3Flinked%3Dgoogle',
     )
     app.stop()
   })
 
   it('shows Google as linked, with nothing left to link', async () => {
-    const app = await mountRoutedApp('/account', signedIn(withGoogle), true)
+    const app = await mountRoutedApp('/account', buildSignedInRoutes(withGoogle), true)
     const methods = app.root.querySelector('[aria-labelledby="sign-in-methods"]')!
 
     expect(methods.textContent).toContain('Linked')
-    expect(link(methods as HTMLElement, 'Link Google')).toBeUndefined()
+    expect(findLink(methods as HTMLElement, 'Link Google')).toBeUndefined()
     app.stop()
   })
 
   it('says Google is linked after coming back from linking, and not again on a reload', async () => {
-    const app = await mountRoutedApp('/account?linked=google', signedIn(withGoogle), true)
+    const app = await mountRoutedApp('/account?linked=google', buildSignedInRoutes(withGoogle), true)
 
-    await vi.waitFor(() => expect(toasts()).toEqual(['Google is linked.']))
+    await vi.waitFor(() => expect(readToasts()).toEqual(['Google is linked.']))
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/account'))
     app.stop()
   })
 
   it('does not claim a link that did not happen', async () => {
-    const app = await mountRoutedApp('/account?linked=google', signedIn(passkeyOnly), true)
-    expect(toasts()).toEqual([])
+    const app = await mountRoutedApp('/account?linked=google', buildSignedInRoutes(passkeyOnly), true)
+    expect(readToasts()).toEqual([])
     app.stop()
   })
 
   it('says why linking was refused', async () => {
-    const app = await mountRoutedApp('/account?problem=external-login-taken', signedIn(passkeyOnly), true)
+    const app = await mountRoutedApp('/account?problem=external-login-taken', buildSignedInRoutes(passkeyOnly), true)
 
     await expectToast('already linked to another Kung Food account')
     app.stop()
   })
 
   it('ignores a problem it does not know', async () => {
-    const app = await mountRoutedApp('/account?problem=whatever', signedIn(passkeyOnly), true)
-    expect(toasts()).toEqual([])
+    const app = await mountRoutedApp('/account?problem=whatever', buildSignedInRoutes(passkeyOnly), true)
+    expect(readToasts()).toEqual([])
     app.stop()
   })
 
   it('offers no link when the server has no Google', async () => {
-    const app = await mountRoutedApp('/account', signedIn(passkeyOnly, false), true)
-    expect(link(app.root, 'Link Google')).toBeUndefined()
+    const app = await mountRoutedApp('/account', buildSignedInRoutes(passkeyOnly, false), true)
+    expect(findLink(app.root, 'Link Google')).toBeUndefined()
     expect(app.root.textContent).toContain('Not set up on this server')
     app.stop()
   })
@@ -85,7 +85,7 @@ describe('account page', () => {
     const app = await mountRoutedApp(
       '/account',
       {
-        ...signedIn(passkeyOnly),
+        ...buildSignedInRoutes(passkeyOnly),
         'GET /api/auth/sign-in-methods': () => {
           throw new TypeError('Failed to fetch')
         },
@@ -99,20 +99,20 @@ describe('account page', () => {
   })
 
   it('is reachable from the account row in the sidebar', async () => {
-    const app = await mountRoutedApp('/recipes', signedIn(passkeyOnly), true)
+    const app = await mountRoutedApp('/recipes', buildSignedInRoutes(passkeyOnly), true)
     expect(app.root.querySelector('nav a[href="/account"]')?.textContent).toContain('Cook')
     app.stop()
   })
 
   it('has the sections in order under the page heading, each with its heading', async () => {
-    const app = await mountRoutedApp('/account', signedIn(passkeyOnly), true)
+    const app = await mountRoutedApp('/account', buildSignedInRoutes(passkeyOnly), true)
     const headings = [...app.root.querySelectorAll('main h1, main h2')].map((h) => `${h.tagName} ${h.textContent}`)
     expect(headings).toEqual(['H1 Your account', 'H2 Household', 'H2 People who eat here', 'H2 Ways to sign in', 'H2 Connections', 'H2 Connect Claude', 'H2 Appearance', 'H2 Model usage', 'H2 Storage', 'H2 Your data', 'H2 Delete your account'])
     app.stop()
   })
 
   it('puts the name, the email and Sign out in the header, with no filled button on the page', async () => {
-    const app = await mountRoutedApp('/account', signedIn(passkeyOnly), true)
+    const app = await mountRoutedApp('/account', buildSignedInRoutes(passkeyOnly), true)
     const header = app.root.querySelector('main header')!
 
     expect(header.querySelector('h1')?.textContent).toBe('Your account')
@@ -123,7 +123,7 @@ describe('account page', () => {
   })
 
   it('names the passkeys, password and Google in rows, with the Google menu holding Remove', async () => {
-    const app = await mountRoutedApp('/account', signedIn(withGoogle), true)
+    const app = await mountRoutedApp('/account', buildSignedInRoutes(withGoogle), true)
     const rows = [...app.root.querySelectorAll('[aria-labelledby="sign-in-methods"] li')].map((li) =>
       [...li.children].map((cell) => cell.textContent?.trim()).filter(Boolean).join(' '),
     )

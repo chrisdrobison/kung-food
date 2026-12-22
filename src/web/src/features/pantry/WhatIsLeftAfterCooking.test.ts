@@ -9,18 +9,18 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { mountApp } from '@/test/mountApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
+import { findDialog, makeFraction } from '@/test/queries'
 
 const recipeId = '22222222-0000-4000-8000-000000000001'
 const base = `/api/households/${householdId}`
-const frac = (numerator: number, denominator = 1) => ({ numerator, denominator })
 
 const eggs: PantryUseRowDetail = {
   stockId: 'eggs',
   name: 'Egg',
   locationName: 'Fridge',
-  before: { state: 'Have', amount: { quantity: frac(12) } },
-  after: { state: 'Have', amount: { quantity: frac(8) } },
-  used: { quantity: frac(4) },
+  before: { state: 'Have', amount: { quantity: makeFraction(12) } },
+  after: { state: 'Have', amount: { quantity: makeFraction(8) } },
+  used: { quantity: makeFraction(4) },
   estimate: false,
 }
 const chicken: PantryUseRowDetail = {
@@ -48,7 +48,7 @@ let reads: URL[]
 let wrapper: { unmount(): void } | undefined
 
 const pantry = { locations: [], version: 7 }
-const entryDetail = { id: 'entry-1', cookedOn: '2026-12-17', scale: frac(2), verdicts: [] } as unknown as CookLogEntryDetail
+const entryDetail = { id: 'entry-1', cookedOn: '2026-12-17', scale: makeFraction(2), verdicts: [] } as unknown as CookLogEntryDetail
 
 function answer(request: Request) {
   const url = new URL(request.url)
@@ -86,15 +86,14 @@ async function mountDialog(props: { entry?: CookLogEntryDetail; portal?: string 
     () => h(CookLogDialog, { recipeId, scale: '2', open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), onSaved: saved, ...props }),
     { plugins: [pinia] },
   )
-  await vi.waitFor(() => expect(dialog()).not.toBeNull())
+  await vi.waitFor(() => expect(findDialog()).not.toBeNull())
   await flushPromises()
   return { open, saved }
 }
 
-const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
-const button = (label: string) => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement
-const title = () => dialog()?.querySelector('[id^="reka-dialog-title"], h2')?.textContent?.trim()
-const rowsShown = () => [...document.body.querySelectorAll<HTMLElement>('[data-pantry-use-row]')]
+const button = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement
+const title = () => findDialog()?.querySelector('[id^="reka-dialog-title"], h2')?.textContent?.trim()
+const findRowsShown = () => [...document.body.querySelectorAll<HTMLElement>('[data-pantry-use-row]')]
 const rowOf = (id: string) => document.body.querySelector<HTMLElement>(`[data-pantry-use-row][data-stock-id="${id}"]`)!
 const amountField = (id: string) => rowOf(id).querySelector<HTMLInputElement>('input[name="pantry-use-left"]')
 const type = (input: HTMLInputElement, value: string) => {
@@ -103,13 +102,13 @@ const type = (input: HTMLInputElement, value: string) => {
 }
 
 async function save() {
-  dialog()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
+  findDialog()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
   await flushPromises()
 }
 
 async function saveAndAsk() {
   await save()
-  await vi.waitFor(() => expect(rowsShown().length).toBeGreaterThan(0))
+  await vi.waitFor(() => expect(findRowsShown().length).toBeGreaterThan(0))
 }
 
 async function choose(id: string, state: string) {
@@ -150,7 +149,7 @@ describe('what is left after a new cook', () => {
     expect(open.value).toBe(true)
     expect(reads[0]!.searchParams.get('scaleNumerator')).toBe('2')
     expect(reads[0]!.searchParams.get('scaleDenominator')).toBe('1')
-    expect(rowsShown().map((row) => row.getAttribute('data-stock-id'))).toEqual(['eggs', 'chicken', 'rice'])
+    expect(findRowsShown().map((row) => row.getAttribute('data-stock-id'))).toEqual(['eggs', 'chicken', 'rice'])
     expect(rowOf('eggs').querySelector('[data-pantry-use-detail]')!.textContent).toBe('Fridge · Had 12, used 4')
     expect(rowOf('chicken').querySelector('[data-pantry-use-detail]')!.textContent).toBe('Freezer')
     expect(amountField('eggs')!.value).toBe('8')
@@ -215,15 +214,15 @@ describe('what is left after a new cook', () => {
     expect(puts).toEqual([
       {
         entries: [
-          { stockId: 'eggs', state: 'Have', amount: { quantity: frac(15, 2) } },
+          { stockId: 'eggs', state: 'Have', amount: { quantity: makeFraction(15, 2) } },
           { stockId: 'chicken', state: 'Low', useBy: '2026-12-20' },
         ],
       },
     ])
-    expect(dialog()!.querySelector('[role="status"]')!.textContent).toBe('Pantry updated.')
+    expect(findDialog()!.querySelector('[role="status"]')!.textContent).toBe('Pantry updated.')
     expect(button('Undo')).toBeDefined()
     expect(button('Done')).toBeDefined()
-    expect(rowsShown()).toHaveLength(0)
+    expect(findRowsShown()).toHaveLength(0)
   })
 
   it('leaves Update off while no row differs from before', async () => {
@@ -249,11 +248,11 @@ describe('what is left after a new cook', () => {
 
     expect(puts[1]).toEqual({
       entries: [
-        { stockId: 'eggs', state: 'Have', amount: { quantity: frac(12) } },
+        { stockId: 'eggs', state: 'Have', amount: { quantity: makeFraction(12) } },
         { stockId: 'chicken', state: 'Have', useBy: '2026-12-20' },
       ],
     })
-    expect(rowsShown().map((row) => row.getAttribute('data-state'))).toEqual(['Out', 'Low', 'Have'])
+    expect(findRowsShown().map((row) => row.getAttribute('data-state'))).toEqual(['Out', 'Low', 'Have'])
   })
 
   it('brings the field back with the proposed amount when out is changed to have', async () => {
@@ -288,6 +287,6 @@ describe('what is left after a new cook', () => {
     await flushPromises()
 
     await expectToast('That food is no longer there.')
-    expect(rowsShown()).toHaveLength(3)
+    expect(findRowsShown()).toHaveLength(3)
   })
 })
