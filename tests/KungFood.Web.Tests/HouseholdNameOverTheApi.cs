@@ -19,17 +19,17 @@ public class HouseholdNameOverTheApi
     private static readonly Guid Sam = Guid.NewGuid();
     private static readonly string Url = $"/api/households/{HouseholdId}";
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Sam, HouseholdId);
+        site.AddMember(Sam, HouseholdId);
         return site;
     }
 
     [Test]
     public async Task Renaming_sends_the_command_and_answers_the_household_as_renamed()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<RenameHousehold>(c =>
                 c.Caller.AccountId == Sam
                 && c.Caller.HouseholdId == HouseholdId
@@ -45,7 +45,7 @@ public class HouseholdNameOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync(Url, new HouseholdChanges("The Coles"));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -67,7 +67,7 @@ public class HouseholdNameOverTheApi
         string slug
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<RenameHousehold>(_ => true)
             .RespondWith(
                 Result.Fail<Household>(
@@ -80,7 +80,7 @@ public class HouseholdNameOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam).PutAsJsonAsync(Url, new HouseholdChanges(" "));
+        var response = await site.CreateClient(Sam).PutAsJsonAsync(Url, new HouseholdChanges(" "));
 
         await Assert.That((int)response.StatusCode).IsEqualTo(status);
         await Assert
@@ -95,9 +95,10 @@ public class HouseholdNameOverTheApi
     [Test]
     public async Task A_signed_out_request_is_refused_before_the_bus()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().PutAsJsonAsync(Url, new HouseholdChanges("The Coles"));
+        var response = await site.CreateClient()
+            .PutAsJsonAsync(Url, new HouseholdChanges("The Coles"));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
@@ -106,9 +107,9 @@ public class HouseholdNameOverTheApi
     [Test]
     public async Task An_account_that_is_not_a_member_gets_a_404_before_the_bus_renames_anything()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Guid.NewGuid())
+        var response = await site.CreateClient(Guid.NewGuid())
             .PutAsJsonAsync(Url, new HouseholdChanges("The Coles"));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);

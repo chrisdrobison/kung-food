@@ -6,9 +6,9 @@ import { clearOffline, readOffline } from '@/features/offline/offlineStore'
 import { onHouseholdChanged } from './householdChange'
 import { useHouseholdStore } from './useHouseholdStore'
 
-const summary = (id: string, name: string, role: 'Owner' | 'Member', suspended = false): HouseholdDetail => ({ id, name, role, members: [], suspended })
-const own = summary('00000000-0000-4000-8000-00000000000a', 'Casey household', 'Owner')
-const joined = summary('00000000-0000-4000-8000-00000000000b', 'Alex household', 'Member')
+const makeSummary = (id: string, name: string, role: 'Owner' | 'Member', suspended = false): HouseholdDetail => ({ id, name, role, members: [], suspended })
+const own = makeSummary('00000000-0000-4000-8000-00000000000a', 'Casey household', 'Owner')
+const joined = makeSummary('00000000-0000-4000-8000-00000000000b', 'Alex household', 'Member')
 
 let listed: HouseholdDetail[]
 let started: HouseholdDetail[]
@@ -158,13 +158,13 @@ describe('the household the app works in', () => {
   })
 
   it('is suspended when the only household is, and is not when the account has another', async () => {
-    listed = [summary(own.id, own.name, 'Owner', true)]
+    listed = [makeSummary(own.id, own.name, 'Owner', true)]
     const only = open()
     await only.resolve()
 
     expect(only.suspended).toBe(true)
 
-    listed = [summary(own.id, own.name, 'Owner', true), joined]
+    listed = [makeSummary(own.id, own.name, 'Owner', true), joined]
     const other = open()
 
     expect(await other.resolve()).toBe(joined.id)
@@ -176,7 +176,7 @@ describe('the household the app works in', () => {
     const store = open()
     await store.resolve()
     await store.choose(own.id)
-    listed = [summary(own.id, own.name, 'Owner', true), joined]
+    listed = [makeSummary(own.id, own.name, 'Owner', true), joined]
     suspendedAnswer = true
     const changed = vi.fn()
     onHouseholdChanged(changed)

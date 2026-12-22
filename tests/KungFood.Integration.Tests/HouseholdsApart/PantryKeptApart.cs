@@ -40,10 +40,10 @@ public class PantryKeptApart
         {
             var sql = $"SELECT count(*) FROM \"{table}\" WHERE \"HouseholdId\" = @id";
             await Assert
-                .That(await Databases.Scalar<long>(admin, sql, ("id", seeded.HouseholdA)))
+                .That(await Databases.QueryScalarAsync<long>(admin, sql, ("id", seeded.HouseholdA)))
                 .IsEqualTo(0L);
             await Assert
-                .That(await Databases.Scalar<long>(admin, sql, ("id", seeded.HouseholdB)))
+                .That(await Databases.QueryScalarAsync<long>(admin, sql, ("id", seeded.HouseholdB)))
                 .IsEqualTo(1L);
         }
         await Assert

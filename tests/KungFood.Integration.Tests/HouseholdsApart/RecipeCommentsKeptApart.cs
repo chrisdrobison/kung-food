@@ -22,7 +22,11 @@ public class RecipeCommentsKeptApart
         var comments = scope.ServiceProvider.GetRequiredService<IRecipeCommentRepository>();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var recipe = Guid.NewGuid();
-        await recipes.AddAsync(seeded.HouseholdA, ContractRecipes.Soup(recipe), seeded.AccountA);
+        await recipes.AddAsync(
+            seeded.HouseholdA,
+            ContractRecipes.CreateSoup(recipe),
+            seeded.AccountA
+        );
         var cookbook = new Cookbook(Guid.NewGuid(), "Weeknights", null, now, now, [recipe]);
         await cookbooks.AddAsync(seeded.HouseholdA, cookbook);
         var comment = new RecipeComment(

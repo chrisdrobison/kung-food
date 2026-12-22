@@ -8,7 +8,7 @@ public class HandlerRules
     [Test]
     public async Task Handlers_are_found_where_they_exist()
     {
-        var handlers = HandlerSource.HandlerFiles();
+        var handlers = HandlerSource.FindHandlerFiles();
 
         await Assert
             .That(handlers)
@@ -30,7 +30,7 @@ public class HandlerRules
     public async Task Only_KungFood_Interactors_declares_handlers_in_src()
     {
         var misplaced = HandlerSource
-            .HandlerFiles()
+            .FindHandlerFiles()
             .Select(file => file.Path)
             .Where(path => path.StartsWith("src/", StringComparison.Ordinal))
             .Where(path =>
@@ -49,7 +49,7 @@ public class HandlerRules
     public async Task Every_handler_class_carries_WolverineHandler()
     {
         var unmarked = HandlerSource
-            .HandlerFiles()
+            .FindHandlerFiles()
             .Where(file => !HandlerSource.CarriesWolverineHandler(file.Text))
             .Select(file => file.Path);
 
@@ -66,10 +66,10 @@ public class HandlerRules
     public async Task A_slice_has_one_handler_class_named_for_the_slice_in_the_plural()
     {
         var misnamed = HandlerSource
-            .HandlerFiles()
+            .FindHandlerFiles()
             .SelectMany(file =>
                 TypeDeclarations
-                    .TopLevelIn(file.Text)
+                    .ReadTopLevelDeclarations(file.Text)
                     .Where(type =>
                         type.Kind == "class"
                         && !type.Name.EndsWith("Handlers", StringComparison.Ordinal)
@@ -86,7 +86,7 @@ public class HandlerRules
         await Assert
             .That(
                 TypeDeclarations
-                    .TopLevelIn(SingleHandler)
+                    .ReadTopLevelDeclarations(SingleHandler)
                     .Single()
                     .Name.EndsWith("Handlers", StringComparison.Ordinal)
             )

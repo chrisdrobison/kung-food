@@ -3,6 +3,7 @@ import type { AdminAccount, AdminAccountList } from '@/api'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { stubViewport } from '@/test/viewport'
+import { readText } from '@/test/queries'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 const apps: { unmount(): void }[] = []
@@ -44,7 +45,7 @@ const cy: AdminAccount = {
   isDisabled: false,
 }
 
-const page = (accounts: AdminAccount[], total = accounts.length, number = 1): AdminAccountList => ({ accounts, total, page: number, pageSize: 50 })
+const makePage = (accounts: AdminAccount[], total = accounts.length, number = 1): AdminAccountList => ({ accounts, total, page: number, pageSize: 50 })
 
 const admin = { ...cook, displayName: 'Ana', isInstanceAdmin: true }
 
@@ -62,12 +63,11 @@ async function open(path: string, accounts: (request: Request) => Response) {
   return app
 }
 
-const asked = (app: Awaited<ReturnType<typeof open>>) =>
+const findAskedRequests = (app: Awaited<ReturnType<typeof open>>) =>
   app.requests.filter((r) => new URL(r.url).pathname === '/api/admin/accounts').map((r) => new URL(r.url).searchParams.toString())
 
-const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim()
 const blocks = (root: HTMLElement) => [...root.querySelectorAll('main li, li')].filter((li) => li.querySelector('dl'))
-const value = (block: Element, label: string) => text([...block.querySelectorAll('dt')].find((dt) => dt.textContent === label)?.nextElementSibling)
+const value = (block: Element, label: string) => readText([...block.querySelectorAll('dt')].find((dt) => dt.textContent === label)?.nextElementSibling)
 
 beforeEach(() => {
   localStorage.clear()
@@ -81,25 +81,25 @@ afterEach(() => {
 
 describe('the Accounts page', () => {
   it('lists each account as a block with its name, Admin chip, email and four labelled values', async () => {
-    const app = await open('/admin/accounts', () => Response.json(page([ana, ben, cy])))
+    const app = await open('/admin/accounts', () => Response.json(makePage([ana, ben, cy])))
 
     expect(app.root.querySelector('h1')?.textContent).toBe('Accounts')
-    expect(text([...app.root.querySelectorAll('p')].find((p) => /accounts?$/.test(p.textContent ?? '')))).toBe('3 accounts')
+    expect(readText([...app.root.querySelectorAll('p')].find((p) => /accounts?$/.test(p.textContent ?? '')))).toBe('3 accounts')
     const [first, second] = blocks(app.root)
-    expect(text(first!.querySelector('strong'))).toBe('Ana Hill')
-    expect(text(first)).toContain('Admin')
-    expect(text(first)).toContain('ana@example.test')
+    expect(readText(first!.querySelector('strong'))).toBe('Ana Hill')
+    expect(readText(first)).toContain('Admin')
+    expect(readText(first)).toContain('ana@example.test')
     expect(value(first!, 'Joined')).toBe('1 December 2026')
     expect(value(first!, 'Last sign-in')).toMatch(/^18 December 2026 (at )?\d{2}:\d{2}$/)
     expect(value(first!, 'Signs in with')).toBe('Passkey')
     expect(value(first!, 'Households')).toBe('Hill house (Owner)')
-    expect(text(second)).not.toContain('Admin')
+    expect(readText(second)).not.toContain('Admin')
     expect(value(second!, 'Signs in with')).toBe('Passkey, Password, Google')
     expect(value(second!, 'Households')).toBe('Robison kitchen (Owner), Hill house (Member)')
   })
 
   it('reads "Not recorded" for an unknown date and "None" for no households', async () => {
-    const app = await open('/admin/accounts', () => Response.json(page([cy])))
+    const app = await open('/admin/accounts', () => Response.json(makePage([cy])))
 
     const [block] = blocks(app.root)
     expect(value(block!, 'Joined')).toBe('Not recorded')
@@ -108,7 +108,7 @@ describe('the Accounts page', () => {
   })
 
   it('counts one account in the singular and has no pager for a single page', async () => {
-    const app = await open('/admin/accounts', () => Response.json(page([ana])))
+    const app = await open('/admin/accounts', () => Response.json(makePage([ana])))
 
     expect(app.root.textContent).toContain('1 account')
     expect(app.root.textContent).not.toContain('1 accounts')
@@ -116,35 +116,35 @@ describe('the Accounts page', () => {
   })
 
   it('has Accounts current in the admin navigation', async () => {
-    const app = await open('/admin/accounts', () => Response.json(page([ana])))
+    const app = await open('/admin/accounts', () => Response.json(makePage([ana])))
 
     const links = [...app.root.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Admin"] a')]
-    expect(links.map((a) => text(a))).toEqual(['Overview', 'Accounts', 'Households', 'Sign-ups', 'Settings', 'Activity'])
+    expect(links.map((a) => readText(a))).toEqual(['Overview', 'Accounts', 'Households', 'Sign-ups', 'Settings', 'Activity'])
     expect(links.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page', null, null, null, null])
   })
 
   it('searches by what is typed, puts it in the address and asks for the first page', async () => {
-    const app = await open('/admin/accounts?page=2', () => Response.json(page([ana], 1)))
+    const app = await open('/admin/accounts?page=2', () => Response.json(makePage([ana], 1)))
 
     app.type(app.input('Search by email or name'), ' ana ')
     app.input('Search by email or name').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await app.settle()
 
     expect(app.where().query).toEqual({ search: 'ana' })
-    expect(asked(app).at(-1)).toBe('search=ana&page=1')
+    expect(findAskedRequests(app).at(-1)).toBe('search=ana&page=1')
   })
 
   it('shows what no account matches', async () => {
-    const app = await open('/admin/accounts?search=zed', () => Response.json(page([], 0)))
+    const app = await open('/admin/accounts?search=zed', () => Response.json(makePage([], 0)))
 
     expect(app.root.textContent).toContain('No accounts match “zed”.')
     expect(app.root.textContent).not.toContain('0 accounts')
   })
 
   it('reads the search and the page from the address and fills the search box', async () => {
-    const app = await open('/admin/accounts?search=ana&page=2', () => Response.json(page([ben], 51, 2)))
+    const app = await open('/admin/accounts?search=ana&page=2', () => Response.json(makePage([ben], 51, 2)))
 
-    expect(asked(app)).toEqual(['search=ana&page=2'])
+    expect(findAskedRequests(app)).toEqual(['search=ana&page=2'])
     expect(app.input('Search by email or name').value).toBe('ana')
     expect(app.root.textContent).toContain('51 accounts')
     expect(app.root.textContent).toContain('Page 2 of 2')
@@ -152,26 +152,26 @@ describe('the Accounts page', () => {
 
   it('pages with Previous and Next, which are disabled at the ends, and Back returns to the page before', async () => {
     const app = await open('/admin/accounts', (request) =>
-      Response.json(new URL(request.url).searchParams.get('page') === '2' ? page([ben], 51, 2) : page([ana], 51, 1)),
+      Response.json(new URL(request.url).searchParams.get('page') === '2' ? makePage([ben], 51, 2) : makePage([ana], 51, 1)),
     )
     const pager = () => app.root.querySelector<HTMLElement>('nav[aria-label="Pages"]')!
-    const control = (label: string) => [...pager().querySelectorAll<HTMLElement>('a, button')].find((el) => text(el) === label)!
-    expect(text(pager())).toContain('Page 1 of 2')
+    const control = (label: string) => [...pager().querySelectorAll<HTMLElement>('a, button')].find((el) => readText(el) === label)!
+    expect(readText(pager())).toContain('Page 1 of 2')
     expect(control('Previous').hasAttribute('href')).toBe(false)
 
     control('Next').click()
     await app.settle()
 
     expect(app.where().query).toEqual({ page: '2' })
-    expect(text(pager())).toContain('Page 2 of 2')
-    expect(text(blocks(app.root)[0]!.querySelector('strong'))).toBe('Ben Ortiz')
+    expect(readText(pager())).toContain('Page 2 of 2')
+    expect(readText(blocks(app.root)[0]!.querySelector('strong'))).toBe('Ben Ortiz')
     expect(control('Next').hasAttribute('href')).toBe(false)
 
     app.router.back()
     await app.settle()
 
     expect(app.where().query).toEqual({})
-    expect(text(pager())).toContain('Page 1 of 2')
+    expect(readText(pager())).toContain('Page 1 of 2')
   })
 
   it('says it could not load the accounts, without a list', async () => {

@@ -28,7 +28,7 @@ public class SigningInAgainOverTheApi
 
         var cookie = await RegisterAsync(site);
 
-        await Assert.That(SignedInAt(site, cookie)).IsEqualTo(Start.ToString("O"));
+        await Assert.That(ReadSignInTime(site, cookie)).IsEqualTo(Start.ToString("O"));
     }
 
     [Test]
@@ -36,7 +36,7 @@ public class SigningInAgainOverTheApi
     {
         var clock = new SteppedClock(Start);
         using var site = new EdgeOnlySite(cookieSessions: true, clock: clock);
-        site.InstanceAdmin(Sam);
+        site.MakeInstanceAdmin(Sam);
         site.Bus.WhenInvokedMessageOf<GetAdminOverview>()
             .RespondWith(
                 Result.Ok(
@@ -63,12 +63,12 @@ public class SigningInAgainOverTheApi
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/admin/overview");
         request.Headers.Add("Cookie", $"kf.session={first}");
-        var response = await site.Client().SendAsync(request);
+        var response = await site.CreateClient().SendAsync(request);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var renewed = CookieValue(response);
+        var renewed = ReadSessionCookie(response);
         await Assert.That(renewed).IsNotEqualTo(first);
-        await Assert.That(SignedInAt(site, renewed)).IsEqualTo(Start.ToString("O"));
+        await Assert.That(ReadSignInTime(site, renewed)).IsEqualTo(Start.ToString("O"));
     }
 
     [Test]
@@ -79,7 +79,7 @@ public class SigningInAgainOverTheApi
         site.Bus.WhenInvokedMessageOf<GetAccount>()
             .RespondWith(Result.Ok(new Account(Sam, "sam@example.com", "Sam")));
 
-        var response = await site.Client(Sam, followRedirects: false)
+        var response = await site.CreateClient(Sam, followRedirects: false)
             .GetAsync("/api/auth/google/sign-in?reauthenticate=true&returnUrl=/admin/accounts");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
@@ -94,7 +94,7 @@ public class SigningInAgainOverTheApi
         await using var google = await StandInGoogle.StartAsync();
         using var site = new EdgeOnlySite(googleAuthority: google.Authority);
 
-        var response = await site.Client(followRedirects: false)
+        var response = await site.CreateClient(followRedirects: false)
             .GetAsync("/api/auth/google/sign-in");
 
         var query = System.Web.HttpUtility.ParseQueryString(response.Headers.Location!.Query);
@@ -107,21 +107,21 @@ public class SigningInAgainOverTheApi
             .RespondWith(Result.Ok(new Account(Sam, "sam@example.com", "Sam")));
         site.Bus.WhenInvokedMessageOf<RegisterAccountWithPassword>(_ => true)
             .RespondWith(Result.Ok());
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/register/password",
                 new PasswordRegistration("sam@example.com", "Sam", "correct horse battery")
             );
-        return CookieValue(response);
+        return ReadSessionCookie(response);
     }
 
-    private static string CookieValue(HttpResponseMessage response) =>
+    private static string ReadSessionCookie(HttpResponseMessage response) =>
         response
             .Headers.GetValues("Set-Cookie")
             .Single(c => c.StartsWith("kf.session="))
             .Split(';')[0]["kf.session=".Length..];
 
-    private static string? SignedInAt(EdgeOnlySite site, string cookie) =>
+    private static string? ReadSignInTime(EdgeOnlySite site, string cookie) =>
         site
             .Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
             .Get(EdgeOnlySite.ApplicationCookieScheme)

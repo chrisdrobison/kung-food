@@ -8,7 +8,7 @@ public sealed class ScenarioRecipeSite
     private StandInRecipeSite? _site;
 
     public Uri Recipe =>
-        (_site ?? throw new InvalidOperationException("No recipe site was published.")).UrlOf(
+        (_site ?? throw new InvalidOperationException("No recipe site was published.")).BuildUrl(
             "/recipe"
         );
 

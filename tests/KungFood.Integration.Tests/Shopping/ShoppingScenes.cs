@@ -11,7 +11,7 @@ namespace KungFood.Integration.Tests.Shopping;
 /// <summary>Shopping list steps the tests share, through the bus.</summary>
 internal static class ShoppingScenes
 {
-    public static IngredientLineInput Line(
+    public static IngredientLineInput CreateLine(
         string text,
         long? amount,
         string? unit,
@@ -37,7 +37,12 @@ internal static class ShoppingScenes
                 new CreateRecipe(
                     who,
                     "Pizza dough",
-                    [new IngredientGroupInput(null, [Line("500 g flour", 500, "g", "flour")])],
+                    [
+                        new IngredientGroupInput(
+                            null,
+                            [CreateLine("500 g flour", 500, "g", "flour")]
+                        ),
+                    ],
                     [],
                     Facts: new RecipeFactsInput(new YieldInput(4, 1, null, null, "cups"))
                 )
@@ -101,18 +106,20 @@ internal static class ShoppingScenes
         bool isChecked = true
     ) => app.Send<Result<ShoppingListView>>(new SetShoppingItemChecked(who, item.Id, isChecked));
 
-    public static async Task<ShoppingListView> Listed(this UseCaseSystem app, Caller who) =>
-        (await app.Send<Result<ShoppingListView>>(new GetShoppingList(who))).Value;
+    public static async Task<ShoppingListView> GetShoppingListAsync(
+        this UseCaseSystem app,
+        Caller who
+    ) => (await app.Send<Result<ShoppingListView>>(new GetShoppingList(who))).Value;
 
-    public static IReadOnlyList<ShoppingItemView> Items(this ShoppingListView view) =>
+    public static IReadOnlyList<ShoppingItemView> GetItems(this ShoppingListView view) =>
         [.. view.Aisles.SelectMany(a => a.Items)];
 
-    public static ShoppingItemView ItemFor(this ShoppingListView view, string foodId) =>
-        view.Items().Single(i => i.Item.FoodId == foodId);
+    public static ShoppingItemView FindItem(this ShoppingListView view, string foodId) =>
+        view.GetItems().Single(i => i.Item.FoodId == foodId);
 
-    public static string[] FoodIds(this ShoppingListView view) =>
-        [.. view.Items().Select(i => i.Item.FoodId ?? "none").Order()];
+    public static string[] GetFoodIds(this ShoppingListView view) =>
+        [.. view.GetItems().Select(i => i.Item.FoodId ?? "none").Order()];
 
-    public static string[] RecipeTitles(this ShoppingItemView item) =>
+    public static string[] GetRecipeTitles(this ShoppingItemView item) =>
         [.. item.Item.Contributions.Select(c => c.RecipeTitle ?? "").Order()];
 }

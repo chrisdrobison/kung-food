@@ -14,23 +14,27 @@ public class ImportingAPageFromTheBrowser
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static byte[] Page(string title) =>
+    private static byte[] CreatePage(string title) =>
         Encoding.UTF8.GetBytes(
-            RecipePageHtml.Of(title, ["1 1/2 cups flour, sifted", "2 eggs"], ["Whisk.", "Fry."])
+            RecipePageHtml.BuildRecipePage(
+                title,
+                ["1 1/2 cups flour, sifted", "2 eggs"],
+                ["Whisk.", "Fry."]
+            )
         );
 
     [Test]
     public async Task A_page_the_browser_sent_is_kept_as_the_snapshot_and_drafted_without_the_server_fetching_it()
     {
-        var sam = await App.NewHouseholdAsync();
-        var address = App.Pages.NewUrl("pancakes");
-        var title = $"Pancakes {ImportFlows.Tag()}";
-        var html = Page(title);
+        var sam = await App.CreateHouseholdAsync();
+        var address = App.Pages.CreateUrl("pancakes");
+        var title = $"Pancakes {ImportScenes.CreateUniqueWord()}";
+        var html = CreatePage(title);
 
         var started = await App.Send<Result<Import>>(
             new StartPageImport(sam, address.AbsoluteUri, html)
         );
-        var import = await ImportFlows.SettledAsync(App, sam, started.Value.Id);
+        var import = await ImportScenes.WaitUntilSettledAsync(App, sam, started.Value.Id);
 
         await Assert.That(started.Value.Kind).IsEqualTo(ImportSourceKind.Url);
         await Assert.That(started.Value.SourceUrl).IsEqualTo(address);
@@ -49,22 +53,22 @@ public class ImportingAPageFromTheBrowser
         await Assert
             .That(snapshot.Sha256)
             .IsEqualTo(Convert.ToHexStringLower(SHA256.HashData(html)));
-        var stored = await App.Through<IBlobStore, Blob?>(blobs =>
+        var stored = await App.UsePortAsync<IBlobStore, Blob?>(blobs =>
             blobs.ReadAsync(sam.HouseholdId, snapshot.Blob)
         );
         await Assert.That(stored!.Content).IsEquivalentTo(html);
         await Assert.That(stored.ContentType).IsEqualTo("text/html; charset=utf-8");
-        await Assert.That(App.Pages.PageRequests(address)).IsEqualTo(0);
+        await Assert.That(App.Pages.CountPageRequests(address)).IsEqualTo(0);
     }
 
     [Test]
     public async Task The_part_of_the_address_after_the_hash_is_dropped()
     {
-        var sam = await App.NewHouseholdAsync();
-        var address = App.Pages.NewUrl("pancakes");
+        var sam = await App.CreateHouseholdAsync();
+        var address = App.Pages.CreateUrl("pancakes");
 
         var started = await App.Send<Result<Import>>(
-            new StartPageImport(sam, $"{address.AbsoluteUri}#comments", Page("Pancakes"))
+            new StartPageImport(sam, $"{address.AbsoluteUri}#comments", CreatePage("Pancakes"))
         );
 
         await Assert.That(started.Value.SourceUrl).IsEqualTo(address);
@@ -76,29 +80,33 @@ public class ImportingAPageFromTheBrowser
     [Arguments(" \r\n\t ")]
     public async Task A_blank_page_is_refused_and_nothing_is_recorded_or_stored(string html)
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var started = await App.Send<Result<Import>>(
-            new StartPageImport(sam, App.Pages.NewUrl().AbsoluteUri, Encoding.UTF8.GetBytes(html))
+            new StartPageImport(
+                sam,
+                App.Pages.CreateUrl().AbsoluteUri,
+                Encoding.UTF8.GetBytes(html)
+            )
         );
 
         await Assert.That(started.HasError<ImportPageInvalid>()).IsTrue();
-        await NothingKeptAsync(sam);
+        await AssertNothingKeptAsync(sam);
     }
 
     [Test]
     public async Task A_page_over_the_limit_is_refused_and_nothing_is_recorded_or_stored()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var over = new byte[ImportRules.PageMaxBytes + 1];
         Array.Fill(over, (byte)'a');
 
         var started = await App.Send<Result<Import>>(
-            new StartPageImport(sam, App.Pages.NewUrl().AbsoluteUri, over)
+            new StartPageImport(sam, App.Pages.CreateUrl().AbsoluteUri, over)
         );
 
         await Assert.That(started.HasError<ImportPageTooLarge>()).IsTrue();
-        await NothingKeptAsync(sam);
+        await AssertNothingKeptAsync(sam);
     }
 
     [Test]
@@ -110,19 +118,19 @@ public class ImportingAPageFromTheBrowser
         string? address
     )
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var started = await App.Send<Result<Import>>(
-            new StartPageImport(sam, address, Page("Pancakes"))
+            new StartPageImport(sam, address, CreatePage("Pancakes"))
         );
 
         await Assert.That(started.HasError<ImportUrlInvalid>()).IsTrue();
-        await NothingKeptAsync(sam);
+        await AssertNothingKeptAsync(sam);
     }
 
-    private async Task NothingKeptAsync(KungFood.Domain.Households.Caller who)
+    private async Task AssertNothingKeptAsync(KungFood.Domain.Households.Caller who)
     {
         await Assert.That(await App.Send<IReadOnlyList<Import>>(new ListImports(who))).IsEmpty();
-        await Assert.That(App.Blobs.CountOf(who.HouseholdId)).IsEqualTo(0);
+        await Assert.That(App.Blobs.CountHeldBlobs(who.HouseholdId)).IsEqualTo(0);
     }
 }

@@ -36,17 +36,17 @@ public class McpOverTheApi
     ];
 
     private const string Challenge =
-        $"Bearer resource_metadata=\"{BuiltSite.Origin}/.well-known/oauth-protected-resource/mcp\"";
+        $"Bearer resource_metadata=\"{StubbedWebRootSite.Origin}/.well-known/oauth-protected-resource/mcp\"";
 
     private static readonly DateOnly Wednesday = new(2026, 12, 9);
 
-    private static IReadOnlyList<RecipeListing> Listings(params RecipeListing[] listings) =>
+    private static IReadOnlyList<RecipeListing> CreateListings(params RecipeListing[] listings) =>
         listings;
 
-    private static RecipeListing Listing(string title, params string[] tags) =>
-        new(Guid.NewGuid(), title, McpRecipes.Day, Tags: tags);
+    private static RecipeListing CreateRecipeListing(string title, params string[] tags) =>
+        new(Guid.NewGuid(), title, McpRecipeFixtures.Day, Tags: tags);
 
-    private static PlannedMealView Meal(
+    private static PlannedMealView CreateMealView(
         DateOnly day,
         PlannedMealKind kind,
         string? title,
@@ -80,7 +80,7 @@ public class McpOverTheApi
     public async Task The_tool_list_has_exactly_the_seven_read_only_tools_each_with_a_title_a_description_and_the_hints()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
 
         var answer = await site.ListToolsAsync(token);
 
@@ -118,7 +118,7 @@ public class McpOverTheApi
     public async Task The_server_can_be_initialised()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
 
         var answer = await McpWire.PostAsync(
             site.Client,
@@ -144,13 +144,13 @@ public class McpOverTheApi
     public async Task Search_asks_the_token_s_household_for_the_words_and_answers_id_title_and_tags_as_text_and_structure()
     {
         using var site = new McpSite();
-        var token = site.Token();
-        var pancakes = Listing("Buttermilk pancakes", "breakfast");
-        site.Answer<ListRecipes>(Result.Ok(Listings(pancakes)));
+        var token = site.IssueToken();
+        var pancakes = CreateRecipeListing("Buttermilk pancakes", "breakfast");
+        site.Answer<ListRecipes>(Result.Ok(CreateListings(pancakes)));
 
         var answer = await site.CallAsync(token, "search_recipes", new { query = "pancake" });
 
-        var asked = site.Sent<ListRecipes>().Single();
+        var asked = site.FindSent<ListRecipes>().Single();
         await Assert.That(asked.Caller.HouseholdId).IsEqualTo(site.Household);
         await Assert.That(asked.Caller.AccountId).IsEqualTo(site.Account);
         await Assert.That(asked.Search).IsEqualTo("pancake");
@@ -169,14 +169,14 @@ public class McpOverTheApi
     public async Task Search_says_where_a_match_was_when_it_was_not_in_the_title()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
         site.Answer<ListRecipes>(
             Result.Ok(
-                Listings(
+                CreateListings(
                     new RecipeListing(
                         Guid.NewGuid(),
                         "Pancakes",
-                        McpRecipes.Day,
+                        McpRecipeFixtures.Day,
                         Match: new RecipeMatch(RecipeMatchKind.Ingredient, "2 cups buttermilk")
                     )
                 )
@@ -197,15 +197,20 @@ public class McpOverTheApi
     public async Task Search_passes_a_tag_on_asks_for_no_words_when_given_none_and_cuts_the_answer_to_the_limit()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
         site.Answer<ListRecipes>(
-            Result.Ok(Listings(Listing("Apple pie", "dessert"), Listing("Banana bread", "dessert")))
+            Result.Ok(
+                CreateListings(
+                    CreateRecipeListing("Apple pie", "dessert"),
+                    CreateRecipeListing("Banana bread", "dessert")
+                )
+            )
         );
 
         var desserts = await site.CallAsync(token, "search_recipes", new { tag = "dessert" });
         var one = await site.CallAsync(token, "search_recipes", new { limit = 1 });
 
-        var asked = site.Sent<ListRecipes>();
+        var asked = site.FindSent<ListRecipes>();
         await Assert.That(asked[0].Search).IsNull();
         await Assert.That(asked[0].Tags!).IsEquivalentTo(["dessert"]);
         await Assert.That(asked[1].Tags).IsNull();
@@ -219,20 +224,20 @@ public class McpOverTheApi
     public async Task A_limit_outside_1_to_50_is_a_tool_error_and_asks_for_nothing(int limit)
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
 
         var answer = await site.CallAsync(token, "search_recipes", new { limit });
 
         await Assert.That(answer.IsToolError).IsTrue();
         await Assert.That(answer.Text).Contains("limit");
-        await Assert.That(site.Sent<ListRecipes>()).IsEmpty();
+        await Assert.That(site.FindSent<ListRecipes>()).IsEmpty();
     }
 
     [Test]
     public async Task A_query_the_app_refuses_is_a_tool_error_that_says_how_long_it_may_be()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
         site.Answer<ListRecipes>(Result.Fail<IReadOnlyList<RecipeListing>>(new SearchTooLong()));
 
         var answer = await site.CallAsync(token, "search_recipes", new { query = "a" });
@@ -245,10 +250,17 @@ public class McpOverTheApi
     public async Task Get_recipe_asks_for_the_scale_servings_and_units_given_and_answers_the_recipe_as_the_engine_worked_it_out()
     {
         using var site = new McpSite();
-        var token = site.Token();
-        var recipe = McpRecipes.Pancakes();
+        var token = site.IssueToken();
+        var recipe = McpRecipeFixtures.CreatePancakes();
         site.Answer<GetScaledRecipe>(
-            Result.Ok(McpRecipes.Scaled(recipe, "3 cups", "Makes 6 servings", new Rational(3, 2)))
+            Result.Ok(
+                McpRecipeFixtures.CreateScaledRecipe(
+                    recipe,
+                    "3 cups",
+                    "Makes 6 servings",
+                    new Rational(3, 2)
+                )
+            )
         );
 
         var scaled = await site.CallAsync(
@@ -273,7 +285,7 @@ public class McpOverTheApi
         );
         var plain = await site.CallAsync(token, "get_recipe", new { id = recipe.Id });
 
-        var asked = site.Sent<GetScaledRecipe>();
+        var asked = site.FindSent<GetScaledRecipe>();
         await Assert.That(asked.All(a => a.RecipeId == recipe.Id)).IsTrue();
         await Assert.That(asked.All(a => a.Caller.HouseholdId == site.Household)).IsTrue();
         await Assert.That(asked[0].Scale).IsEqualTo("3/2");
@@ -302,18 +314,23 @@ public class McpOverTheApi
     public async Task A_recipe_with_estimated_weights_says_so_in_the_text_and_the_structure_and_one_without_does_not()
     {
         using var site = new McpSite();
-        var token = site.Token();
-        var estimated = McpRecipes.Pancakes();
-        var written = McpRecipes.Pancakes();
+        var token = site.IssueToken();
+        var estimated = McpRecipeFixtures.CreatePancakes();
+        var written = McpRecipeFixtures.CreatePancakes();
         site.Answer<GetScaledRecipe>(
             asked => asked.RecipeId == estimated.Id,
             Result.Ok(
-                McpRecipes.Scaled(estimated, "~250 g", units: RecipeUnits.Weight, estimate: true)
+                McpRecipeFixtures.CreateScaledRecipe(
+                    estimated,
+                    "~250 g",
+                    units: RecipeUnits.Weight,
+                    estimate: true
+                )
             )
         );
         site.Answer<GetScaledRecipe>(
             asked => asked.RecipeId == written.Id,
-            Result.Ok(McpRecipes.Scaled(written))
+            Result.Ok(McpRecipeFixtures.CreateScaledRecipe(written))
         );
 
         var weight = await site.CallAsync(
@@ -344,7 +361,7 @@ public class McpOverTheApi
     )
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
         var sent = id == "known" ? Guid.NewGuid().ToString() : id;
 
         var answer = await site.CallAsync(token, "get_recipe", new { id = sent, units });
@@ -352,14 +369,14 @@ public class McpOverTheApi
         await Assert.That(answer.Response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(answer.IsToolError).IsTrue();
         await Assert.That(answer.Text.ToLowerInvariant()).Contains(expected);
-        await Assert.That(site.Sent<GetScaledRecipe>()).IsEmpty();
+        await Assert.That(site.FindSent<GetScaledRecipe>()).IsEmpty();
     }
 
     [Test]
     public async Task A_refusal_of_the_recipe_is_a_tool_error_that_says_what_to_do()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
         (IError Refusal, string Expected)[] refusals =
         [
             (new NoSuchRecipe(), "no recipe with that id"),
@@ -387,22 +404,27 @@ public class McpOverTheApi
     public async Task The_week_plan_asks_for_the_monday_of_the_date_given_and_answers_each_day_with_its_meals()
     {
         using var site = new McpSite();
-        var token = site.Token();
-        var pancakes = Meal(
+        var token = site.IssueToken();
+        var pancakes = CreateMealView(
             Wednesday,
             PlannedMealKind.Recipe,
             "Pancakes",
             "Double batch",
             new Rational(2)
         );
-        var pizza = Meal(Wednesday.AddDays(1), PlannedMealKind.EatingOut, null, "Pizza night");
+        var pizza = CreateMealView(
+            Wednesday.AddDays(1),
+            PlannedMealKind.EatingOut,
+            null,
+            "Pizza night"
+        );
         site.Answer<GetWeekPlan>(
             Result.Ok(new WeekPlanView(new DateOnly(2026, 12, 7), [], [pancakes, pizza], null))
         );
 
         var answer = await site.CallAsync(token, "get_week_plan", new { date = "2026-12-10" });
 
-        var asked = site.Sent<GetWeekPlan>().Single();
+        var asked = site.FindSent<GetWeekPlan>().Single();
         await Assert.That(asked.Monday).IsEqualTo(new DateOnly(2026, 12, 7));
         await Assert.That(asked.Caller.HouseholdId).IsEqualTo(site.Household);
         await Assert.That(answer.IsToolError).IsFalse();
@@ -428,14 +450,14 @@ public class McpOverTheApi
     public async Task The_week_plan_without_a_date_asks_for_the_current_week()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
         site.Answer<GetWeekPlan>(
             Result.Ok(new WeekPlanView(new DateOnly(2026, 12, 7), [], [], null))
         );
 
         var answer = await site.CallAsync(token, "get_week_plan");
 
-        var asked = site.Sent<GetWeekPlan>().Single();
+        var asked = site.FindSent<GetWeekPlan>().Single();
         await Assert.That(answer.IsToolError).IsFalse();
         await Assert.That(asked.Monday.DayOfWeek).IsEqualTo(DayOfWeek.Monday);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -448,20 +470,20 @@ public class McpOverTheApi
     public async Task A_date_that_is_not_a_date_is_a_tool_error_and_asks_for_nothing()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
 
         var answer = await site.CallAsync(token, "get_week_plan", new { date = "next tuesday" });
 
         await Assert.That(answer.IsToolError).IsTrue();
         await Assert.That(answer.Text).Contains("yyyy-MM-dd");
-        await Assert.That(site.Sent<GetWeekPlan>()).IsEmpty();
+        await Assert.That(site.FindSent<GetWeekPlan>()).IsEmpty();
     }
 
     [Test]
     public async Task A_week_the_plan_cannot_hold_is_a_tool_error_that_names_the_years()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
         site.Answer<GetWeekPlan>(
             Result.Fail<WeekPlanView>(new WeekInvalid(WeekProblem.OutOfRange))
         );
@@ -476,16 +498,23 @@ public class McpOverTheApi
     public async Task The_shopping_list_gives_the_items_by_aisle_with_amounts_and_checked_state_and_each_id()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
         var milk = new ShoppingItem(
             Guid.NewGuid(),
             "oat-milk",
             "Oat milk",
             false,
-            McpRecipes.Day,
+            McpRecipeFixtures.Day,
             []
         );
-        var lemons = new ShoppingItem(Guid.NewGuid(), null, "lemons", true, McpRecipes.Day, []);
+        var lemons = new ShoppingItem(
+            Guid.NewGuid(),
+            null,
+            "lemons",
+            true,
+            McpRecipeFixtures.Day,
+            []
+        );
         site.Answer<GetShoppingList>(
             Result.Ok(
                 new ShoppingListView(
@@ -514,7 +543,7 @@ public class McpOverTheApi
 
         var answer = await site.CallAsync(token, "get_shopping_list");
 
-        var asked = site.Sent<GetShoppingList>().Single();
+        var asked = site.FindSent<GetShoppingList>().Single();
         await Assert.That(asked.Caller.HouseholdId).IsEqualTo(site.Household);
         await Assert.That(answer.IsToolError).IsFalse();
         await Assert.That(answer.Structured.GetProperty("itemCount").GetInt32()).IsEqualTo(2);
@@ -533,8 +562,8 @@ public class McpOverTheApi
     public async Task Every_tool_asks_as_the_account_and_household_the_token_was_made_for()
     {
         using var site = new McpSite();
-        var token = site.Token();
-        site.Answer<ListRecipes>(Result.Ok(Listings()));
+        var token = site.IssueToken();
+        site.Answer<ListRecipes>(Result.Ok(CreateListings()));
         site.Answer<GetScaledRecipe>(Result.Fail<ScaledRecipe>(new NoSuchRecipe()));
         site.Answer<GetWeekPlan>(
             Result.Ok(new WeekPlanView(new DateOnly(2026, 12, 7), [], [], null))
@@ -550,11 +579,11 @@ public class McpOverTheApi
 
         List<Caller> callers =
         [
-            site.Sent<ListRecipes>().Single().Caller,
-            site.Sent<GetScaledRecipe>().Single().Caller,
-            site.Sent<GetWeekPlan>().Single().Caller,
-            site.Sent<ProposeWeek>().Single().Caller,
-            site.Sent<GetShoppingList>().Single().Caller,
+            site.FindSent<ListRecipes>().Single().Caller,
+            site.FindSent<GetScaledRecipe>().Single().Caller,
+            site.FindSent<GetWeekPlan>().Single().Caller,
+            site.FindSent<ProposeWeek>().Single().Caller,
+            site.FindSent<GetShoppingList>().Single().Caller,
         ];
         await Assert.That(callers.All(c => c.HouseholdId == site.Household)).IsTrue();
         await Assert.That(callers.All(c => c.AccountId == site.Account)).IsTrue();
@@ -575,8 +604,8 @@ public class McpOverTheApi
     public async Task A_malformed_unknown_wrongly_prefixed_and_refused_token_all_get_the_same_401()
     {
         using var site = new McpSite();
-        var good = site.Token();
-        var left = site.TokenOfAnAccountThatLeft();
+        var good = site.IssueToken();
+        var left = site.IssueTokenForDepartedAccount();
         string?[] bad =
         [
             "Bearer ",
@@ -599,7 +628,7 @@ public class McpOverTheApi
             await Assert
                 .That(answer.Response.Headers.WwwAuthenticate.ToString())
                 .IsEqualTo(Challenge);
-            await Assert.That(WithoutTrace(answer.Body)).IsEqualTo(WithoutTrace(answers[0].Body));
+            await Assert.That(RemoveTraceId(answer.Body)).IsEqualTo(RemoveTraceId(answers[0].Body));
         }
         await Assert.That(works.Response.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
@@ -608,11 +637,13 @@ public class McpOverTheApi
     public async Task A_token_is_resolved_by_its_secret_alone_trimmed_of_the_bearer_prefix()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
 
         await site.ListToolsAsync(token);
 
-        await Assert.That(site.Sent<ResolveAccessToken>().Select(r => r.Secret)).Contains(token);
+        await Assert
+            .That(site.FindSent<ResolveAccessToken>().Select(r => r.Secret))
+            .Contains(token);
     }
 
     [Test]
@@ -635,14 +666,14 @@ public class McpOverTheApi
         await Assert.That(answer.Response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(answer.Response.Headers.WwwAuthenticate.ToString()).IsEqualTo(Challenge);
         await Assert.That(call.Response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(site.Sent<GetShoppingList>()).IsEmpty();
+        await Assert.That(site.FindSent<GetShoppingList>()).IsEmpty();
     }
 
     [Test]
     public async Task A_token_does_not_open_the_api_and_a_get_of_mcp_is_not_the_web_apps_page()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
         using var api = new HttpRequestMessage(
             HttpMethod.Get,
             $"/api/households/{site.Household}/recipes"
@@ -656,6 +687,6 @@ public class McpOverTheApi
         await Assert.That(await get.Content.ReadAsStringAsync()).DoesNotContain("<div id=\"app\">");
     }
 
-    private static string WithoutTrace(string body) =>
+    private static string RemoveTraceId(string body) =>
         System.Text.RegularExpressions.Regex.Replace(body, "\"traceId\":\"[^\"]*\"", "");
 }

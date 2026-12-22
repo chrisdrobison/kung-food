@@ -33,12 +33,12 @@ public class DeletingAHousehold
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private sealed record World(
-        SignedUp Sam,
-        SignedUp Alex,
+    private sealed record HouseholdWithEverything(
+        RegisteredAccount Sam,
+        RegisteredAccount Alex,
         string Name,
-        SignedUp Elsewhere,
-        SignedUp Neighbour,
+        RegisteredAccount Elsewhere,
+        RegisteredAccount Neighbour,
         Guid CopyId,
         Guid CopiedCookbookId,
         Guid CopiedRecipeId,
@@ -48,38 +48,38 @@ public class DeletingAHousehold
     [Test]
     public async Task One_A_household_that_is_not_suspended_is_refused_and_nothing_changes()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, Unique("Sam"));
-        var name = await NameOf(sam.Caller);
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, CreateUniqueName("Sam"));
+        var name = await GetHouseholdNameAsync(sam.Caller);
 
         var result = await Delete(admin, sam.Caller, name);
 
         await Assert.That(result.HasError<HouseholdNotSuspended>()).IsTrue();
-        await Assert.That(await ListedAsync(name)).HasSingleItem();
-        await Assert.That((await ListedAsync(name)).Single().Deleting).IsFalse();
-        await Assert.That(await ActionsAsync(admin, sam.Caller.HouseholdId)).IsEmpty();
+        await Assert.That(await ListAdminHouseholdsAsync(name)).HasSingleItem();
+        await Assert.That((await ListAdminHouseholdsAsync(name)).Single().Deleting).IsFalse();
+        await Assert.That(await ListAdminActionsAsync(admin, sam.Caller.HouseholdId)).IsEmpty();
     }
 
     [Test]
     public async Task Two_A_name_that_differs_even_only_in_case_is_refused()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, Unique("Sam"));
-        var name = await NameOf(sam.Caller);
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, CreateUniqueName("Sam"));
+        var name = await GetHouseholdNameAsync(sam.Caller);
         await Suspend(admin, sam.Caller);
 
         var result = await Delete(admin, sam.Caller, name.ToUpperInvariant());
 
         await Assert.That(result.HasError<HouseholdNameMismatch>()).IsTrue();
-        await Assert.That((await ListedAsync(name)).Single().Deleting).IsFalse();
+        await Assert.That((await ListAdminHouseholdsAsync(name)).Single().Deleting).IsFalse();
     }
 
     [Test]
     public async Task Three_A_sign_in_older_than_five_minutes_is_refused_before_anything_else()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, Unique("Sam"));
-        var name = await NameOf(sam.Caller);
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, CreateUniqueName("Sam"));
+        var name = await GetHouseholdNameAsync(sam.Caller);
         await Suspend(admin, sam.Caller);
         App.Clock.Set(Noon);
 
@@ -92,13 +92,13 @@ public class DeletingAHousehold
 
         await Assert.That(old.HasError<RecentSignInRequired>()).IsTrue();
         await Assert.That(unknown.HasError<RecentSignInRequired>()).IsTrue();
-        await Assert.That((await ListedAsync(name)).Single().Deleting).IsFalse();
+        await Assert.That((await ListAdminHouseholdsAsync(name)).Single().Deleting).IsFalse();
     }
 
     [Test]
     public async Task An_unknown_household_is_refused_as_no_such_household()
     {
-        var admin = await AdminAsync();
+        var admin = await RegisterAdminAsync();
         App.Clock.Set(Noon);
 
         var result = await App.Send<Result>(
@@ -111,18 +111,20 @@ public class DeletingAHousehold
     [Test]
     public async Task Four_The_household_and_what_only_it_held_are_gone_and_what_others_kept_remains()
     {
-        var admin = await AdminAsync();
-        var world = await WorldAsync(admin);
+        var admin = await RegisterAdminAsync();
+        var world = await CreateWorldAsync(admin);
         var id = world.Sam.Caller.HouseholdId;
 
         var asked = await Delete(admin, world.Sam.Caller, world.Name);
-        await GoneAsync(id);
+        await WaitUntilHouseholdDeletedAsync(id);
 
         await Assert.That(asked.IsSuccess).IsTrue();
-        await Assert.That(await RowsOfAsync(id)).IsEqualTo(0);
-        await Assert.That(App.Blobs.CountOf(id)).IsEqualTo(0);
-        await Assert.That(await SharesTouchingAsync(id)).IsEqualTo(0);
-        await Assert.That((await Accounts(world.Sam, world.Alex)).All(a => a is not null)).IsTrue();
+        await Assert.That(await CountHouseholdRowsAsync(id)).IsEqualTo(0);
+        await Assert.That(App.Blobs.CountHeldBlobs(id)).IsEqualTo(0);
+        await Assert.That(await CountSharesAsync(id)).IsEqualTo(0);
+        await Assert
+            .That((await GetAccountsAsync(world.Sam, world.Alex)).All(a => a is not null))
+            .IsTrue();
 
         var copy = await App.Send<Result<Recipe>>(
             new GetRecipe(world.Elsewhere.Caller, world.CopyId)
@@ -138,7 +140,7 @@ public class DeletingAHousehold
         );
         await Assert.That(original.IsFailed).IsTrue();
 
-        var entry = (await ActionsAsync(admin, id)).Single();
+        var entry = (await ListAdminActionsAsync(admin, id)).Single();
         await Assert.That(entry.Action).IsEqualTo(AdminActionKind.HouseholdDeleted);
         await Assert.That(entry.TargetKind).IsEqualTo(AdminTargetKind.Household);
         await Assert.That(entry.TargetName).IsEqualTo(world.Name);
@@ -154,45 +156,45 @@ public class DeletingAHousehold
     [Test]
     public async Task Four_A_household_with_one_member_records_the_member_in_the_singular()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, Unique("Sam"));
-        var name = await NameOf(sam.Caller);
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, CreateUniqueName("Sam"));
+        var name = await GetHouseholdNameAsync(sam.Caller);
         await Suspend(admin, sam.Caller);
 
         await Delete(admin, sam.Caller, name);
-        await GoneAsync(sam.Caller.HouseholdId);
+        await WaitUntilHouseholdDeletedAsync(sam.Caller.HouseholdId);
 
         await Assert
-            .That((await ActionsAsync(admin, sam.Caller.HouseholdId)).Single().Details)
+            .That((await ListAdminActionsAsync(admin, sam.Caller.HouseholdId)).Single().Details)
             .IsEqualTo("1 member, 0 bytes freed");
     }
 
     [Test]
     public async Task Four_The_connections_members_made_in_the_household_end_and_their_others_stay()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, Unique("Sam"));
-        var name = await NameOf(sam.Caller);
-        var elsewhere = await SignedUp.RegisterAsync(App, "Elsewhere");
-        var inHousehold = await GrantAsync(sam.AccountId, sam.Caller.HouseholdId);
-        var inAnother = await GrantAsync(sam.AccountId, elsewhere.Caller.HouseholdId);
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, CreateUniqueName("Sam"));
+        var name = await GetHouseholdNameAsync(sam.Caller);
+        var elsewhere = await RegisteredAccount.RegisterAsync(App, "Elsewhere");
+        var inHousehold = await InsertOAuthGrantAsync(sam.AccountId, sam.Caller.HouseholdId);
+        var inAnother = await InsertOAuthGrantAsync(sam.AccountId, elsewhere.Caller.HouseholdId);
         await Suspend(admin, sam.Caller);
 
         await Delete(admin, sam.Caller, name);
-        await GoneAsync(sam.Caller.HouseholdId);
+        await WaitUntilHouseholdDeletedAsync(sam.Caller.HouseholdId);
 
-        await Assert.That(await GrantStatusAsync(inHousehold)).IsEqualTo("revoked");
-        await Assert.That(await GrantStatusAsync(inAnother)).IsEqualTo("valid");
+        await Assert.That(await GetGrantStatusAsync(inHousehold)).IsEqualTo("revoked");
+        await Assert.That(await GetGrantStatusAsync(inAnother)).IsEqualTo("valid");
     }
 
     [Test]
     public async Task Five_The_job_finishes_after_the_blobs_were_removed_but_the_rows_were_not()
     {
-        var admin = await AdminAsync();
-        var world = await WorldAsync(admin);
+        var admin = await RegisterAdminAsync();
+        var world = await CreateWorldAsync(admin);
         var id = world.Sam.Caller.HouseholdId;
         await MarkDeletingAsync(id);
-        await App.Through<IBlobStore, int>(async blobs =>
+        await App.UsePortAsync<IBlobStore, int>(async blobs =>
         {
             await blobs.RemoveAllAsync(id);
             return 0;
@@ -200,9 +202,9 @@ public class DeletingAHousehold
 
         await App.Send(new PurgeHousehold(id, admin));
 
-        await Assert.That(await RowsOfAsync(id)).IsEqualTo(0);
+        await Assert.That(await CountHouseholdRowsAsync(id)).IsEqualTo(0);
         await Assert
-            .That((await ActionsAsync(admin, id)).Single().Details)
+            .That((await ListAdminActionsAsync(admin, id)).Single().Details)
             .IsEqualTo(
                 $"2 members, {world.Bytes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} bytes freed"
             );
@@ -211,56 +213,60 @@ public class DeletingAHousehold
     [Test]
     public async Task The_job_leaves_a_household_that_is_not_marked_as_being_deleted()
     {
-        var admin = await AdminAsync();
-        var world = await WorldAsync(admin);
+        var admin = await RegisterAdminAsync();
+        var world = await CreateWorldAsync(admin);
         var id = world.Sam.Caller.HouseholdId;
-        var blobs = App.Blobs.CountOf(id);
+        var blobs = App.Blobs.CountHeldBlobs(id);
 
         await App.Send(new PurgeHousehold(id, admin));
 
         await Assert.That(await CountAsync("Households", "Id", id)).IsEqualTo(1);
-        await Assert.That(App.Blobs.CountOf(id)).IsEqualTo(blobs);
+        await Assert.That(App.Blobs.CountHeldBlobs(id)).IsEqualTo(blobs);
         await Assert.That(blobs).IsGreaterThan(0);
-        await Assert.That(await ActionsAsync(admin, id)).IsEmpty();
+        await Assert.That(await ListAdminActionsAsync(admin, id)).IsEmpty();
     }
 
     [Test]
     public async Task Five_A_job_run_again_for_a_household_that_is_gone_succeeds_and_records_nothing_more()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, Unique("Sam"));
-        var name = await NameOf(sam.Caller);
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, CreateUniqueName("Sam"));
+        var name = await GetHouseholdNameAsync(sam.Caller);
         await Suspend(admin, sam.Caller);
         await Delete(admin, sam.Caller, name);
-        await GoneAsync(sam.Caller.HouseholdId);
+        await WaitUntilHouseholdDeletedAsync(sam.Caller.HouseholdId);
 
         await App.Send(new PurgeHousehold(sam.Caller.HouseholdId, admin));
 
-        await Assert.That(await ActionsAsync(admin, sam.Caller.HouseholdId)).HasSingleItem();
+        await Assert
+            .That(await ListAdminActionsAsync(admin, sam.Caller.HouseholdId))
+            .HasSingleItem();
     }
 
     [Test]
     public async Task Five_Asking_again_for_a_household_being_deleted_sends_the_job_again_and_records_it_once()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, Unique("Sam"));
-        var name = await NameOf(sam.Caller);
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, CreateUniqueName("Sam"));
+        var name = await GetHouseholdNameAsync(sam.Caller);
         await Suspend(admin, sam.Caller);
 
         await Task.WhenAll(Delete(admin, sam.Caller, name), Delete(admin, sam.Caller, name));
-        await GoneAsync(sam.Caller.HouseholdId);
+        await WaitUntilHouseholdDeletedAsync(sam.Caller.HouseholdId);
         var late = await Delete(admin, sam.Caller, name);
 
         await Assert.That(late.HasError<NoSuchHousehold>()).IsTrue();
-        await Assert.That(await ActionsAsync(admin, sam.Caller.HouseholdId)).HasSingleItem();
+        await Assert
+            .That(await ListAdminActionsAsync(admin, sam.Caller.HouseholdId))
+            .HasSingleItem();
     }
 
     [Test]
     public async Task Six_A_household_being_deleted_cannot_be_resumed_or_suspended_again()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, Unique("Sam"));
-        var name = await NameOf(sam.Caller);
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, CreateUniqueName("Sam"));
+        var name = await GetHouseholdNameAsync(sam.Caller);
         await Suspend(admin, sam.Caller);
         await MarkDeletingAsync(sam.Caller.HouseholdId);
 
@@ -269,18 +275,18 @@ public class DeletingAHousehold
 
         await Assert.That(resumed.HasError<NoSuchHousehold>()).IsTrue();
         await Assert.That(suspended.HasError<NoSuchHousehold>()).IsTrue();
-        var row = (await ListedAsync(name)).Single();
+        var row = (await ListAdminHouseholdsAsync(name)).Single();
         await Assert.That(row.Deleting).IsTrue();
         await Assert.That(row.Suspended).IsTrue();
     }
 
-    private async Task<World> WorldAsync(Guid admin)
+    private async Task<HouseholdWithEverything> CreateWorldAsync(Guid admin)
     {
-        var sam = await SignedUp.RegisterAsync(App, Unique("Sam"));
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, CreateUniqueName("Sam"));
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         await alex.JoinAsync(App, sam);
-        var elsewhere = await SignedUp.RegisterAsync(App, "Elsewhere");
-        var neighbour = await SignedUp.RegisterAsync(App, "Neighbour");
+        var elsewhere = await RegisteredAccount.RegisterAsync(App, "Elsewhere");
+        var neighbour = await RegisteredAccount.RegisterAsync(App, "Neighbour");
 
         var recipe = await App.MakeRecipe(sam.Caller, "Omelette");
         var menu = await App.Send<Result<MenuView>>(
@@ -295,24 +301,29 @@ public class DeletingAHousehold
             new AddMenuDish(sam.Caller, menu.Value.Menu.Id, recipe.Id, null, null)
         );
         var photos = new PhotoWorld(App, sam.Caller, recipe);
-        await photos.AddAsync(Pictures.Png(64, 64));
-        await photos.SettledAsync();
+        await photos.AddAsync(GeneratedPictures.CreatePng(64, 64));
+        await photos.WaitUntilSettledAsync();
 
-        var toElsewhere = await App.SharedAsync(sam.Caller, elsewhere.Caller, "Weeknights", "Pie");
-        var shared = (await App.Opened(sam.Caller, toElsewhere)).Recipes.Single();
+        var toElsewhere = await App.ShareCookbookAsync(
+            sam.Caller,
+            elsewhere.Caller,
+            "Weeknights",
+            "Pie"
+        );
+        var shared = (await App.OpenCookbookAsync(sam.Caller, toElsewhere)).Recipes.Single();
         var copy = (
             await App.Send<Result<Recipe>>(
                 new SaveCopyOfSharedRecipe(elsewhere.Caller, toElsewhere.Id, shared.Id)
             )
         ).Value;
-        await App.SharedAsync(neighbour.Caller, sam.Caller, "Soups", "Broth");
+        await App.ShareCookbookAsync(neighbour.Caller, sam.Caller, "Soups", "Broth");
 
         await Suspend(admin, sam.Caller);
         var bytes = (await App.Send<StorageUsedSummary>(new GetStorageUsed(sam.Caller))).Bytes;
-        return new World(
+        return new HouseholdWithEverything(
             sam,
             alex,
-            await NameOf(sam.Caller),
+            await GetHouseholdNameAsync(sam.Caller),
             elsewhere,
             neighbour,
             copy.Id,
@@ -322,12 +333,12 @@ public class DeletingAHousehold
         );
     }
 
-    private static string Unique(string name) => $"{name} {Guid.NewGuid():N}";
+    private static string CreateUniqueName(string name) => $"{name} {Guid.NewGuid():N}";
 
-    private async Task<Guid> AdminAsync() =>
-        await App.Registered(AccountScenes.NewEmail("ana"), "Ana");
+    private async Task<Guid> RegisterAdminAsync() =>
+        await App.RegisterAccountAsync(AccountScenes.CreateEmail("ana"), "Ana");
 
-    private async Task<string> NameOf(Caller household) =>
+    private async Task<string> GetHouseholdNameAsync(Caller household) =>
         (await App.Send<Result<Household>>(new GetHousehold(household))).Value.Name;
 
     private Task<Result> Suspend(Guid admin, Caller household) =>
@@ -341,14 +352,14 @@ public class DeletingAHousehold
         );
     }
 
-    private Task GoneAsync(Guid householdId) =>
-        Eventually.Must(
+    private Task WaitUntilHouseholdDeletedAsync(Guid householdId) =>
+        Eventually.MustHoldAsync(
             async () => await CountAsync("Households", "Id", householdId) == 0,
             "the household to be deleted",
             60
         );
 
-    private async Task<long> RowsOfAsync(Guid householdId)
+    private async Task<long> CountHouseholdRowsAsync(Guid householdId)
     {
         long rows = await CountAsync("Households", "Id", householdId);
         foreach (
@@ -371,24 +382,24 @@ public class DeletingAHousehold
     private async Task<long> CountAsync(string table, string column, Guid id)
     {
         await using var db = await Databases.Open(App.System, Databases.AdminResource);
-        return await Databases.Scalar<long>(
+        return await Databases.QueryScalarAsync<long>(
             db,
             $"""SELECT count(*) FROM "{table}" WHERE "{column}" = @id""",
             ("id", id)
         );
     }
 
-    private async Task<long> SharesTouchingAsync(Guid householdId)
+    private async Task<long> CountSharesAsync(Guid householdId)
     {
         await using var db = await Databases.Open(App.System, Databases.AdminResource);
-        return await Databases.Scalar<long>(
+        return await Databases.QueryScalarAsync<long>(
             db,
             """SELECT count(*) FROM "CookbookShares" WHERE "HouseholdId" = @id OR "SharedWithHouseholdId" = @id""",
             ("id", householdId)
         );
     }
 
-    private async Task<Account?[]> Accounts(params SignedUp[] who) =>
+    private async Task<Account?[]> GetAccountsAsync(params RegisteredAccount[] who) =>
         [
             .. await Task.WhenAll(
                 who.Select(async w =>
@@ -397,7 +408,7 @@ public class DeletingAHousehold
             ),
         ];
 
-    private async Task<Guid> GrantAsync(Guid accountId, Guid householdId)
+    private async Task<Guid> InsertOAuthGrantAsync(Guid accountId, Guid householdId)
     {
         var id = Guid.NewGuid();
         await using var db = await Databases.Open(App.System, Databases.AdminResource);
@@ -417,10 +428,10 @@ public class DeletingAHousehold
         return id;
     }
 
-    private async Task<string> GrantStatusAsync(Guid id)
+    private async Task<string> GetGrantStatusAsync(Guid id)
     {
         await using var db = await Databases.Open(App.System, Databases.AdminResource);
-        return await Databases.Scalar<string>(
+        return await Databases.QueryScalarAsync<string>(
             db,
             """SELECT "Status" FROM "OAuthGrants" WHERE "Id" = @id""",
             ("id", id)
@@ -437,7 +448,7 @@ public class DeletingAHousehold
         );
     }
 
-    private async Task<IReadOnlyList<AdminHousehold>> ListedAsync(string name) =>
+    private async Task<IReadOnlyList<AdminHousehold>> ListAdminHouseholdsAsync(string name) =>
         (
             await App.Send<Result<AdminHouseholdPage>>(
                 new ListAdminHouseholds(name, AdminHouseholdSort.Newest, 1)
@@ -447,7 +458,10 @@ public class DeletingAHousehold
             .Households;
 
     /// <summary>Lists the recorded actions for a household, including its suspension.</summary>
-    private async Task<IReadOnlyList<AdminActionEntry>> ActionsAsync(Guid admin, Guid household) =>
+    private async Task<IReadOnlyList<AdminActionEntry>> ListAdminActionsAsync(
+        Guid admin,
+        Guid household
+    ) =>
         [
             .. (
                 await App.Send<Result<AdminActionPage>>(new ListAdminActions(admin, household, 1))

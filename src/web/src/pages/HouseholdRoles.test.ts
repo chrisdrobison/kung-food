@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
+import { clickElement, findDialog, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const benId = '7d6b0b1e-0000-4000-8000-000000000002'
@@ -14,7 +15,7 @@ type Role = 'Owner' | 'Member'
 let current: typeof household
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
-const withRoles = (mine: Role, bens: Role) => ({
+const makeWithRoles = (mine: Role, bens: Role) => ({
   ...household,
   name: 'Coles',
   role: mine,
@@ -25,7 +26,7 @@ const withRoles = (mine: Role, bens: Role) => ({
 })
 
 async function open(mine: Role, bens: Role, extra: Record<string, Answer> = {}) {
-  current = withRoles(mine, bens)
+  current = makeWithRoles(mine, bens)
   const answers: Record<string, Answer> = {
     'GET /api/auth/me': () => Response.json({ ...cook, displayName: 'Ana' }),
     'GET /api/auth/providers': () => Response.json({ google: false }),
@@ -33,11 +34,11 @@ async function open(mine: Role, bens: Role, extra: Record<string, Answer> = {}) 
     'GET /api/households': () => Response.json([current]),
     [`GET ${base}/eaters`]: () => Response.json([]),
     [`PUT ${base}/owners/${benId}`]: () => {
-      current = withRoles(current.role as Role, 'Owner')
+      current = makeWithRoles(current.role as Role, 'Owner')
       return Response.json(current)
     },
     [`DELETE ${base}/owners/me`]: () => {
-      current = withRoles('Member', 'Owner')
+      current = makeWithRoles('Member', 'Owner')
       return Response.json(current)
     },
     ...extra,
@@ -50,11 +51,8 @@ async function open(mine: Role, bens: Role, extra: Record<string, Answer> = {}) 
 type Mounted = Awaited<ReturnType<typeof open>>
 
 const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-household]')!
-const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
-const click = (element: Element | null | undefined) => (element as HTMLElement).click()
 const row = (app: Mounted, id: string) => section(app).querySelector(`[data-household-member="${id}"]`)
-const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
-const inDialog = (selector: string) => dialog()?.querySelector(selector)
+const inDialog = (selector: string) => findDialog()?.querySelector(selector)
 
 beforeEach(() => {
   localStorage.clear()
@@ -70,11 +68,11 @@ describe('the household members and their roles, on the account page', () => {
   it('lists every member with their role and marks the signed-in one', async () => {
     const app = await open('Owner', 'Member')
 
-    expect(text(row(app, cook.id))).toContain('Ana (you)')
-    expect(text(row(app, cook.id))).toContain('Owner')
-    expect(text(row(app, benId))).toContain('Ben')
-    expect(text(row(app, benId))).not.toContain('(you)')
-    expect(text(row(app, benId))).toContain('Member')
+    expect(readText(row(app, cook.id))).toContain('Ana (you)')
+    expect(readText(row(app, cook.id))).toContain('Owner')
+    expect(readText(row(app, benId))).toContain('Ben')
+    expect(readText(row(app, benId))).not.toContain('(you)')
+    expect(readText(row(app, benId))).toContain('Member')
     app.stop()
   })
 
@@ -97,7 +95,7 @@ describe('the household members and their roles, on the account page', () => {
   it('shows a member the roles and no role buttons', async () => {
     const app = await open('Member', 'Owner')
 
-    expect(text(row(app, benId))).toContain('Owner')
+    expect(readText(row(app, benId))).toContain('Owner')
     expect(section(app).querySelector('[data-household-make-owner], [data-household-step-down]')).toBeNull()
     app.stop()
   })
@@ -105,14 +103,14 @@ describe('the household members and their roles, on the account page', () => {
   it('asks first, then makes the member an owner and shows it', async () => {
     const app = await open('Owner', 'Member')
 
-    click(row(app, benId)!.querySelector('[data-household-make-owner]'))
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    expect(text(dialog())).toContain('Make Ben an owner?')
-    expect(text(dialog())).toContain('Owners can rename the household and invite people.')
+    clickElement(row(app, benId)!.querySelector('[data-household-make-owner]'))
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    expect(readText(findDialog())).toContain('Make Ben an owner?')
+    expect(readText(findDialog())).toContain('Owners can rename the household and invite people.')
     expect(current.members[1]!.role).toBe('Member')
-    click(inDialog('[data-household-make-owner-yes]'))
+    clickElement(inDialog('[data-household-make-owner-yes]'))
 
-    await vi.waitFor(() => expect(text(row(app, benId))).toContain('Owner'))
+    await vi.waitFor(() => expect(readText(row(app, benId))).toContain('Owner'))
     expect(section(app).querySelector('[data-household-members-announcement]')?.textContent).toBe('Ben is now an owner.')
     app.stop()
   })
@@ -120,13 +118,13 @@ describe('the household members and their roles, on the account page', () => {
   it('asks first, then steps down and shows the caller as a member with no buttons', async () => {
     const app = await open('Owner', 'Owner')
 
-    click(row(app, cook.id)!.querySelector('[data-household-step-down]'))
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    expect(text(dialog())).toContain('Step down as owner?')
-    expect(text(dialog())).toContain('You stay a member. Only an owner can make you an owner again.')
-    click(inDialog('[data-household-step-down-yes]'))
+    clickElement(row(app, cook.id)!.querySelector('[data-household-step-down]'))
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    expect(readText(findDialog())).toContain('Step down as owner?')
+    expect(readText(findDialog())).toContain('You stay a member. Only an owner can make you an owner again.')
+    clickElement(inDialog('[data-household-step-down-yes]'))
 
-    await vi.waitFor(() => expect(text(row(app, cook.id))).toContain('Member'))
+    await vi.waitFor(() => expect(readText(row(app, cook.id))).toContain('Member'))
     expect(section(app).querySelector('[data-household-make-owner], [data-household-step-down]')).toBeNull()
     app.stop()
   })
@@ -134,14 +132,14 @@ describe('the household members and their roles, on the account page', () => {
   it('shows what the server refused and reloads the household', async () => {
     const app = await open('Owner', 'Owner', {
       [`DELETE ${base}/owners/me`]: () => {
-        current = withRoles('Owner', 'Member')
-        return problem(409, 'last-owner', 'A household needs an owner. Make another member an owner first.')
+        current = makeWithRoles('Owner', 'Member')
+        return makeProblemResponse(409, 'last-owner', 'A household needs an owner. Make another member an owner first.')
       },
     })
 
-    click(row(app, cook.id)!.querySelector('[data-household-step-down]'))
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    click(inDialog('[data-household-step-down-yes]'))
+    clickElement(row(app, cook.id)!.querySelector('[data-household-step-down]'))
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    clickElement(inDialog('[data-household-step-down-yes]'))
 
     await expectToast('Could not change who is an owner')
     await expectToast('A household needs an owner.')

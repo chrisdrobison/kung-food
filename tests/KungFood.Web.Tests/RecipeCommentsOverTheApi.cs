@@ -29,14 +29,7 @@ public class RecipeCommentsOverTheApi
         $"{Root}/cookbooks/{CookbookId}/recipes/{RecipeId}/comments";
     private static readonly string OfRecipe = $"{Root}/recipes/{RecipeId}/comments";
 
-    private static EdgeOnlySite Site()
-    {
-        var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
-        return site;
-    }
-
-    private static RecipeCommentView View(
+    private static RecipeCommentView CreateView(
         string text,
         bool canDelete,
         string? writer = "Sam",
@@ -52,7 +45,7 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Reading_the_comments_of_a_shared_recipe_is_a_200_where_a_name_that_is_gone_is_left_out()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListSharedRecipeComments>(q =>
                 q.Caller.HouseholdId == Household
                 && q.CookbookId == CookbookId
@@ -60,12 +53,12 @@ public class RecipeCommentsOverTheApi
             )
             .RespondWith(
                 Result.Ok<IReadOnlyList<RecipeCommentView>>([
-                    View("Lovely.", true),
-                    View("Gone.", false, null, null),
+                    CreateView("Lovely.", true),
+                    CreateView("Gone.", false, null, null),
                 ])
             );
 
-        var response = await site.Client(Sam).GetAsync(Shared);
+        var response = await site.CreateClient(Sam).GetAsync(Shared);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var items = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -93,7 +86,7 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Commenting_on_a_shared_recipe_sends_the_text_on_and_is_a_201_of_the_comment()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CommentOnSharedRecipe>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Caller.AccountId == Sam
@@ -101,9 +94,10 @@ public class RecipeCommentsOverTheApi
                 && c.RecipeId == RecipeId
                 && c.Text == "More salt."
             )
-            .RespondWith(Result.Ok(View("More salt.", true)));
+            .RespondWith(Result.Ok(CreateView("More salt.", true)));
 
-        var response = await site.Client(Sam).PostAsJsonAsync(Shared, new { text = "More salt." });
+        var response = await site.CreateClient(Sam)
+            .PostAsJsonAsync(Shared, new { text = "More salt." });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
         var created = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -115,7 +109,7 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Deleting_a_comment_of_a_shared_recipe_is_a_204()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<DeleteSharedRecipeComment>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -124,7 +118,7 @@ public class RecipeCommentsOverTheApi
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync($"{Shared}/{CommentId}");
+        var response = await site.CreateClient(Sam).DeleteAsync($"{Shared}/{CommentId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -132,18 +126,18 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Reading_the_comments_on_a_recipe_is_a_200_with_one_part_for_each_cookbook()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListRecipeComments>(q =>
                 q.Caller.HouseholdId == Household && q.RecipeId == RecipeId
             )
             .RespondWith(
                 Result.Ok<IReadOnlyList<RecipeConversation>>([
-                    new RecipeConversation(CookbookId, "Weeknights", [View("Lovely.", true)]),
+                    new RecipeConversation(CookbookId, "Weeknights", [CreateView("Lovely.", true)]),
                     new RecipeConversation(Guid.NewGuid(), "Holidays", []),
                 ])
             );
 
-        var response = await site.Client(Sam).GetAsync(OfRecipe);
+        var response = await site.CreateClient(Sam).GetAsync(OfRecipe);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var parts = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -160,16 +154,16 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Commenting_on_the_households_own_recipe_is_a_201_of_the_comment()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CommentOnRecipe>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
                 && c.RecipeId == RecipeId
                 && c.Text == "Thanks."
             )
-            .RespondWith(Result.Ok(View("Thanks.", true)));
+            .RespondWith(Result.Ok(CreateView("Thanks.", true)));
 
-        var response = await site.Client(Sam).PostAsJsonAsync(Own, new { text = "Thanks." });
+        var response = await site.CreateClient(Sam).PostAsJsonAsync(Own, new { text = "Thanks." });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
         var created = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -179,7 +173,7 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Deleting_a_comment_on_the_households_own_recipe_is_a_204()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<DeleteRecipeComment>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -188,7 +182,7 @@ public class RecipeCommentsOverTheApi
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync($"{Own}/{CommentId}");
+        var response = await site.CreateClient(Sam).DeleteAsync($"{Own}/{CommentId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -244,7 +238,7 @@ public class RecipeCommentsOverTheApi
         string? reason
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         IError refusal = slug switch
         {
             "comments-not-allowed" => new CommentsNotAllowed(),
@@ -284,7 +278,7 @@ public class RecipeCommentsOverTheApi
                 break;
         }
 
-        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
 
         await Assert.That((int)response.StatusCode).IsEqualTo(status);
         await Assert
@@ -301,26 +295,26 @@ public class RecipeCommentsOverTheApi
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_comment_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client().SendAsync(Request(endpoint));
+        var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_comment_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -330,7 +324,7 @@ public class RecipeCommentsOverTheApi
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
     }
 
-    public static IEnumerable<string> Endpoints() =>
+    public static IEnumerable<string> ListEndpoints() =>
         [
             "ListSharedRecipeComments",
             "CommentOnSharedRecipe",
@@ -340,7 +334,7 @@ public class RecipeCommentsOverTheApi
             "DeleteRecipeComment",
         ];
 
-    private static HttpRequestMessage Request(string endpoint)
+    private static HttpRequestMessage BuildRequest(string endpoint)
     {
         var (method, path, body) = endpoint switch
         {

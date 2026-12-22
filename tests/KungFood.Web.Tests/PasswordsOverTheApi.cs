@@ -29,19 +29,19 @@ public class PasswordsOverTheApi
         site.Bus.WhenInvokedMessageOf<RegisterAccountWithPassword>(_ => true)
             .RespondWith(Result.Ok());
 
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/register/password",
                 new PasswordRegistration("sam@example.com", "Sam", Right)
             );
 
-        var sent = Sent<RegisterAccountWithPassword>(site).Single();
+        var sent = FindSent<RegisterAccountWithPassword>(site).Single();
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
             .That(response.Headers.GetValues("Set-Cookie").Any(c => c.StartsWith("kf.session=")))
             .IsTrue();
         await Assert.That(sent.PasswordHash).IsNotEqualTo(Right);
-        await Assert.That(Secrets(site).Matches(sent.PasswordHash, Right)).IsTrue();
+        await Assert.That(GetPasswordSecrets(site).Matches(sent.PasswordHash, Right)).IsTrue();
     }
 
     [Test]
@@ -55,15 +55,17 @@ public class PasswordsOverTheApi
         site.Bus.WhenInvokedMessageOf<StartRegistration>(_ => true)
             .RespondWith(Result.Ok(new Account(Sam, "sam@example.com", "Sam")));
 
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/register/password",
                 new PasswordRegistration("sam@example.com", "Sam", new string('a', length))
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-        await Assert.That(await ProblemType(response)).IsEqualTo(Problem("password-invalid"));
-        await Assert.That(Sent<RegisterAccountWithPassword>(site)).IsEmpty();
+        await Assert
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(BuildProblemUrn("password-invalid"));
+        await Assert.That(FindSent<RegisterAccountWithPassword>(site)).IsEmpty();
     }
 
     [Test]
@@ -73,22 +75,24 @@ public class PasswordsOverTheApi
         site.Bus.WhenInvokedMessageOf<StartRegistration>(_ => true)
             .RespondWith(Result.Fail<Account>(new EmailTaken()));
 
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/register/password",
                 new PasswordRegistration("sam@example.com", "Sam", Right)
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
-        await Assert.That(await ProblemType(response)).IsEqualTo(Problem("email-taken"));
-        await Assert.That(Sent<RegisterAccountWithPassword>(site)).IsEmpty();
+        await Assert
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(BuildProblemUrn("email-taken"));
+        await Assert.That(FindSent<RegisterAccountWithPassword>(site)).IsEmpty();
     }
 
     [Test]
     public async Task Signing_in_with_the_right_password_is_a_200_with_a_session()
     {
         using var site = new EdgeOnlySite();
-        Stored(site, Right);
+        StubStoredPassword(site, Right);
         site.Bus.WhenInvokedMessageOf<RecordPasswordAttempt>(c => c.Correct)
             .RespondWith(Result.Ok());
         site.Bus.WhenInvokedMessageOf<GetAccount>(_ => true)
@@ -106,16 +110,18 @@ public class PasswordsOverTheApi
     public async Task A_wrong_password_is_a_401_that_counts_and_gives_no_session()
     {
         using var site = new EdgeOnlySite();
-        Stored(site, Right);
+        StubStoredPassword(site, Right);
         site.Bus.WhenInvokedMessageOf<RecordPasswordAttempt>(c => !c.Correct)
             .RespondWith(Result.Ok());
 
         var response = await SignIn(site, "some other password");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(await ProblemType(response)).IsEqualTo(Problem("sign-in-failed"));
+        await Assert
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(BuildProblemUrn("sign-in-failed"));
         await Assert.That(response.Headers.Contains("Set-Cookie")).IsFalse();
-        await Assert.That(Sent<RecordPasswordAttempt>(site).Single().Correct).IsFalse();
+        await Assert.That(FindSent<RecordPasswordAttempt>(site).Single().Correct).IsFalse();
     }
 
     [Test]
@@ -128,8 +134,10 @@ public class PasswordsOverTheApi
         var response = await SignIn(site, Right);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(await ProblemType(response)).IsEqualTo(Problem("sign-in-failed"));
-        await Assert.That(Sent<RecordPasswordAttempt>(site)).IsEmpty();
+        await Assert
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(BuildProblemUrn("sign-in-failed"));
+        await Assert.That(FindSent<RecordPasswordAttempt>(site)).IsEmpty();
     }
 
     [Test]
@@ -140,7 +148,7 @@ public class PasswordsOverTheApi
             .Bus.WhenInvokedMessageOf<FindPasswordHashByEmail>(_ => true)
             .RespondWith(Result.Fail<PasswordToCheck>(new PasswordLocked()));
         using var justNow = new EdgeOnlySite();
-        Stored(justNow, Right);
+        StubStoredPassword(justNow, Right);
         justNow
             .Bus.WhenInvokedMessageOf<RecordPasswordAttempt>(_ => true)
             .RespondWith(Result.Fail(new PasswordLocked()));
@@ -150,7 +158,9 @@ public class PasswordsOverTheApi
 
         await Assert.That(first.StatusCode).IsEqualTo(HttpStatusCode.TooManyRequests);
         await Assert.That(second.StatusCode).IsEqualTo(HttpStatusCode.TooManyRequests);
-        await Assert.That(await ProblemType(second)).IsEqualTo(Problem("password-locked"));
+        await Assert
+            .That(await ReadProblemTypeAsync(second))
+            .IsEqualTo(BuildProblemUrn("password-locked"));
         await Assert.That(second.Headers.Contains("Set-Cookie")).IsFalse();
     }
 
@@ -162,24 +172,27 @@ public class PasswordsOverTheApi
             .RespondWith(Result.Fail<PasswordToCheck>(new NoPassword()));
         site.Bus.WhenInvokedMessageOf<SetPasswordHash>(_ => true).RespondWith(Result.Ok());
 
-        var response = await Put(site, new PasswordChange(null, Right));
+        var response = await PutPasswordAsync(site, new PasswordChange(null, Right));
 
-        var sent = Sent<SetPasswordHash>(site).Single();
+        var sent = FindSent<SetPasswordHash>(site).Single();
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(sent.AccountId).IsEqualTo(Sam);
-        await Assert.That(Secrets(site).Matches(sent.PasswordHash, Right)).IsTrue();
+        await Assert.That(GetPasswordSecrets(site).Matches(sent.PasswordHash, Right)).IsTrue();
     }
 
     [Test]
     public async Task Changing_a_password_with_the_right_current_one_is_a_204()
     {
         using var site = new EdgeOnlySite();
-        Stored(site, Right, own: true);
+        StubStoredPassword(site, Right, own: true);
         site.Bus.WhenInvokedMessageOf<RecordPasswordAttempt>(c => c.Correct)
             .RespondWith(Result.Ok());
         site.Bus.WhenInvokedMessageOf<SetPasswordHash>(_ => true).RespondWith(Result.Ok());
 
-        var response = await Put(site, new PasswordChange(Right, "another long password"));
+        var response = await PutPasswordAsync(
+            site,
+            new PasswordChange(Right, "another long password")
+        );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -188,15 +201,20 @@ public class PasswordsOverTheApi
     public async Task Changing_a_password_with_a_wrong_current_one_is_a_403_that_counts_and_sets_nothing()
     {
         using var site = new EdgeOnlySite();
-        Stored(site, Right, own: true);
+        StubStoredPassword(site, Right, own: true);
         site.Bus.WhenInvokedMessageOf<RecordPasswordAttempt>(c => !c.Correct)
             .RespondWith(Result.Ok());
 
-        var response = await Put(site, new PasswordChange("not the one", "another long password"));
+        var response = await PutPasswordAsync(
+            site,
+            new PasswordChange("not the one", "another long password")
+        );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
-        await Assert.That(await ProblemType(response)).IsEqualTo(Problem("current-password-wrong"));
-        await Assert.That(Sent<SetPasswordHash>(site)).IsEmpty();
+        await Assert
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(BuildProblemUrn("current-password-wrong"));
+        await Assert.That(FindSent<SetPasswordHash>(site)).IsEmpty();
     }
 
     [Test]
@@ -206,10 +224,13 @@ public class PasswordsOverTheApi
         site.Bus.WhenInvokedMessageOf<FindPasswordHashByAccount>(_ => true)
             .RespondWith(Result.Fail<PasswordToCheck>(new PasswordLocked()));
 
-        var response = await Put(site, new PasswordChange(Right, "another long password"));
+        var response = await PutPasswordAsync(
+            site,
+            new PasswordChange(Right, "another long password")
+        );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.TooManyRequests);
-        await Assert.That(Sent<SetPasswordHash>(site)).IsEmpty();
+        await Assert.That(FindSent<SetPasswordHash>(site)).IsEmpty();
     }
 
     [Test]
@@ -219,10 +240,15 @@ public class PasswordsOverTheApi
     {
         using var site = new EdgeOnlySite();
 
-        var response = await Put(site, new PasswordChange(null, new string('a', length)));
+        var response = await PutPasswordAsync(
+            site,
+            new PasswordChange(null, new string('a', length))
+        );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-        await Assert.That(await ProblemType(response)).IsEqualTo(Problem("password-invalid"));
+        await Assert
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(BuildProblemUrn("password-invalid"));
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
@@ -231,7 +257,7 @@ public class PasswordsOverTheApi
     {
         using var site = new EdgeOnlySite();
 
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .PutAsJsonAsync("/api/auth/password", new PasswordChange(null, Right));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
@@ -245,7 +271,7 @@ public class PasswordsOverTheApi
         site.Bus.WhenInvokedMessageOf<RemovePassword>(c => c.AccountId == Sam)
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync("/api/auth/password");
+        var response = await site.CreateClient(Sam).DeleteAsync("/api/auth/password");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -257,10 +283,12 @@ public class PasswordsOverTheApi
         site.Bus.WhenInvokedMessageOf<RemovePassword>(_ => true)
             .RespondWith(Result.Fail(new NoPassword()));
 
-        var response = await site.Client(Sam).DeleteAsync("/api/auth/password");
+        var response = await site.CreateClient(Sam).DeleteAsync("/api/auth/password");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(await ProblemType(response)).IsEqualTo(Problem("no-password"));
+        await Assert
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(BuildProblemUrn("no-password"));
     }
 
     [Test]
@@ -270,10 +298,12 @@ public class PasswordsOverTheApi
         site.Bus.WhenInvokedMessageOf<RemovePassword>(_ => true)
             .RespondWith(Result.Fail(new LastSignInMethod()));
 
-        var response = await site.Client(Sam).DeleteAsync("/api/auth/password");
+        var response = await site.CreateClient(Sam).DeleteAsync("/api/auth/password");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
-        await Assert.That(await ProblemType(response)).IsEqualTo(Problem("last-sign-in-method"));
+        await Assert
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(BuildProblemUrn("last-sign-in-method"));
     }
 
     [Test]
@@ -281,7 +311,7 @@ public class PasswordsOverTheApi
     {
         using var site = new EdgeOnlySite();
 
-        var response = await site.Client().DeleteAsync("/api/auth/password");
+        var response = await site.CreateClient().DeleteAsync("/api/auth/password");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
@@ -299,26 +329,26 @@ public class PasswordsOverTheApi
             .RespondWith(Result.Ok<IReadOnlyList<ExternalLogin>>([]));
         site.Bus.WhenInvokedMessageOf<HasPassword>(_ => true).RespondWith(Result.Ok(true));
 
-        var response = await site.Client(Sam).GetAsync("/api/auth/sign-in-methods");
+        var response = await site.CreateClient(Sam).GetAsync("/api/auth/sign-in-methods");
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert.That(body.GetProperty("password").GetBoolean()).IsTrue();
     }
 
-    private static IEnumerable<T> Sent<T>(EdgeOnlySite site) =>
+    private static IEnumerable<T> FindSent<T>(EdgeOnlySite site) =>
         site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>();
 
-    private static PasswordHashing Secrets(EdgeOnlySite site) =>
+    private static PasswordHashing GetPasswordSecrets(EdgeOnlySite site) =>
         site.Services.GetRequiredService<PasswordHashing>();
 
-    private static string Problem(string slug) => $"urn:kungfood:problem:{slug}";
+    private static string BuildProblemUrn(string slug) => $"urn:kungfood:problem:{slug}";
 
-    private static async Task<string?> ProblemType(HttpResponseMessage response) =>
+    private static async Task<string?> ReadProblemTypeAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("type").GetString();
 
-    private static void Stored(EdgeOnlySite site, string password, bool own = false)
+    private static void StubStoredPassword(EdgeOnlySite site, string password, bool own = false)
     {
-        var found = Result.Ok(new PasswordToCheck(Sam, Secrets(site).Hash(password)));
+        var found = Result.Ok(new PasswordToCheck(Sam, GetPasswordSecrets(site).Hash(password)));
         if (own)
             site.Bus.WhenInvokedMessageOf<FindPasswordHashByAccount>(_ => true).RespondWith(found);
         else
@@ -326,12 +356,14 @@ public class PasswordsOverTheApi
     }
 
     private static Task<HttpResponseMessage> SignIn(EdgeOnlySite site, string password) =>
-        site.Client()
+        site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/sign-in/password",
                 new PasswordCredentials("sam@example.com", password)
             );
 
-    private static Task<HttpResponseMessage> Put(EdgeOnlySite site, PasswordChange change) =>
-        site.Client(Sam).PutAsJsonAsync("/api/auth/password", change);
+    private static Task<HttpResponseMessage> PutPasswordAsync(
+        EdgeOnlySite site,
+        PasswordChange change
+    ) => site.CreateClient(Sam).PutAsJsonAsync("/api/auth/password", change);
 }

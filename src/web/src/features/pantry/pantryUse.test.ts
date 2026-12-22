@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { PantryUseRowDetail } from '@/api'
 import { formatAmountFieldText, buildUndoStockUpdate, chooseState, formatDetailLine, doesRowDiffer, buildStockUpdate, showsField, startDraft, getUnitLabel, isUnreadable } from './pantryUse'
-
-const frac = (numerator: number, denominator = 1) => ({ numerator, denominator })
+import { makeFraction } from '@/test/recipeFakes'
 
 const eggs: PantryUseRowDetail = {
   stockId: 'eggs',
   name: 'Egg',
   locationName: 'Fridge',
-  before: { state: 'Have', amount: { quantity: frac(12) }, useBy: '2026-12-20' },
-  after: { state: 'Have', amount: { quantity: frac(8) }, useBy: '2026-12-20' },
-  used: { quantity: frac(4) },
+  before: { state: 'Have', amount: { quantity: makeFraction(12) }, useBy: '2026-12-20' },
+  after: { state: 'Have', amount: { quantity: makeFraction(8) }, useBy: '2026-12-20' },
+  used: { quantity: makeFraction(4) },
   estimate: false,
 }
 
@@ -18,9 +17,9 @@ const flour: PantryUseRowDetail = {
   stockId: 'flour',
   name: 'Flour',
   locationName: 'Cupboard',
-  before: { state: 'Have', amount: { quantity: frac(1), unit: 'kg' } },
-  after: { state: 'Have', amount: { quantity: frac(763, 1000), unit: 'kg' } },
-  used: { quantity: frac(3, 25), unit: 'kg' },
+  before: { state: 'Have', amount: { quantity: makeFraction(1), unit: 'kg' } },
+  after: { state: 'Have', amount: { quantity: makeFraction(763, 1000), unit: 'kg' } },
+  used: { quantity: makeFraction(3, 25), unit: 'kg' },
   estimate: true,
 }
 
@@ -36,19 +35,19 @@ const chicken: PantryUseRowDetail = {
 const lastEgg: PantryUseRowDetail = {
   ...eggs,
   stockId: 'last',
-  before: { state: 'Low', amount: { quantity: frac(2) } },
+  before: { state: 'Low', amount: { quantity: makeFraction(2) } },
   after: { state: 'Out' },
 }
 
 describe('formatAmountFieldText', () => {
   it.each([
-    [frac(763, 1000), '0.763'],
-    [frac(8), '8'],
-    [frac(3, 2), '1.5'],
-    [frac(1, 8), '0.125'],
-    [frac(1, 20), '0.05'],
-    [frac(1, 3), '1/3'],
-    [frac(7, 6), '7/6'],
+    [makeFraction(763, 1000), '0.763'],
+    [makeFraction(8), '8'],
+    [makeFraction(3, 2), '1.5'],
+    [makeFraction(1, 8), '0.125'],
+    [makeFraction(1, 20), '0.05'],
+    [makeFraction(1, 3), '1/3'],
+    [makeFraction(7, 6), '7/6'],
   ])('writes %j as %s', (amount, text) => {
     expect(formatAmountFieldText({ quantity: amount })).toBe(text)
   })
@@ -97,7 +96,7 @@ describe('a row as the member has it', () => {
     expect(buildStockUpdate({ ...startDraft(eggs), text: '7.5' })).toEqual({
       stockId: 'eggs',
       state: 'Have',
-      amount: { quantity: frac(15, 2) },
+      amount: { quantity: makeFraction(15, 2) },
       useBy: '2026-12-20',
     })
   })
@@ -130,7 +129,7 @@ describe('a row as the member has it', () => {
   })
 
   it('is put back by the state, amount and day it had', () => {
-    expect(buildUndoStockUpdate(eggs)).toEqual({ stockId: 'eggs', state: 'Have', amount: { quantity: frac(12) }, useBy: '2026-12-20' })
+    expect(buildUndoStockUpdate(eggs)).toEqual({ stockId: 'eggs', state: 'Have', amount: { quantity: makeFraction(12) }, useBy: '2026-12-20' })
     expect(buildUndoStockUpdate(chicken)).toEqual({ stockId: 'chicken', state: 'Have' })
   })
 })

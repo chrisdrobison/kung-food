@@ -9,11 +9,11 @@ internal static class PlanningExamples
     public static readonly DateOnly Week = new(2026, 12, 14);
     public static readonly DateTimeOffset Noon = new(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
 
-    public static DateOnly Day(int fromMonday) => Week.AddDays(fromMonday);
+    public static DateOnly GetDayOfWeek(int fromMonday) => Week.AddDays(fromMonday);
 
     public static WeekPlan Empty => WeekPlanRules.CreateEmptyPlan(Week);
 
-    public static PlannedMeal RecipeMeal(
+    public static PlannedMeal CreateRecipeMeal(
         DateOnly day,
         string title,
         Guid? recipe = null,
@@ -33,10 +33,10 @@ internal static class PlanningExamples
             note
         );
 
-    public static PlannedMeal EatingOut(DateOnly day) =>
+    public static PlannedMeal CreateEatingOutMeal(DateOnly day) =>
         new(Guid.NewGuid(), day, 0, PlannedMealKind.EatingOut, null, null, Rational.One, [], null);
 
-    public static PlannedMeal LeftoversOf(PlannedMeal source, DateOnly day) =>
+    public static PlannedMeal CreateLeftoversMeal(PlannedMeal source, DateOnly day) =>
         new(
             Guid.NewGuid(),
             day,
@@ -51,13 +51,13 @@ internal static class PlanningExamples
         );
 
     /// <summary>Builds a plan, adding each meal to the end of its day.</summary>
-    public static WeekPlan Planned(params PlannedMeal[] meals) =>
+    public static WeekPlan CreatePlan(params PlannedMeal[] meals) =>
         meals.Aggregate(Empty, WeekPlanRules.Add);
 
-    public static PlannedMeal Meal(WeekPlan plan, DateOnly day, int position) =>
+    public static PlannedMeal GetMealAt(WeekPlan plan, DateOnly day, int position) =>
         plan.Meals.Single(m => m.Day == day && m.Position == position);
 
-    public static string[] Titles(WeekPlan plan, DateOnly day) =>
+    public static string[] GetTitles(WeekPlan plan, DateOnly day) =>
         [
             .. plan
                 .Meals.Where(m => m.Day == day)
@@ -65,6 +65,6 @@ internal static class PlanningExamples
                 .Select(m => m.RecipeTitle ?? m.Kind.ToString()),
         ];
 
-    public static int[] Positions(WeekPlan plan, DateOnly day) =>
+    public static int[] GetPositions(WeekPlan plan, DateOnly day) =>
         [.. plan.Meals.Where(m => m.Day == day).Select(m => m.Position).Order()];
 }

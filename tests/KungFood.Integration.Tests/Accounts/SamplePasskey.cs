@@ -4,7 +4,7 @@ namespace KungFood.Integration.Tests.Accounts;
 
 internal static class SamplePasskey
 {
-    public static byte[] NewCredentialId() => Guid.NewGuid().ToByteArray();
+    public static byte[] CreateCredentialId() => Guid.NewGuid().ToByteArray();
 
     public static Passkey With(byte[] credentialId, uint signCount = 0) =>
         new(

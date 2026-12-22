@@ -21,7 +21,7 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var import = Queued(seeded.AccountA);
+        var import = CreateQueuedImport(seeded.AccountA);
         var snapshot = new ImportSnapshot(
             new BlobId(Guid.NewGuid()),
             new Uri("https://www.recipes.example/pancakes"),
@@ -59,7 +59,7 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var import = Queued(seeded.AccountA);
+        var import = CreateQueuedImport(seeded.AccountA);
         await imports.AddAsync(seeded.HouseholdA, import);
 
         var failed = await imports.MarkFailedAsync(
@@ -101,7 +101,7 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var import = Queued(seeded.AccountB);
+        var import = CreateQueuedImport(seeded.AccountB);
         await imports.AddAsync(seeded.HouseholdB, import);
 
         var readByA = await imports.FindAsync(seeded.HouseholdA, import.Id);
@@ -124,14 +124,14 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var import = Queued(seeded.AccountA);
+        var import = CreateQueuedImport(seeded.AccountA);
         await imports.AddAsync(seeded.HouseholdA, import);
-        await imports.MarkFetchedAsync(seeded.HouseholdA, import.Id, Snapshot("utf-8"));
+        await imports.MarkFetchedAsync(seeded.HouseholdA, import.Id, CreatePageSnapshot("utf-8"));
 
         await imports.MarkDraftedAsync(
             seeded.HouseholdA,
             import.Id,
-            Draft("Apple Pie", "Bake."),
+            CreateImportDraft("Apple Pie", "Bake."),
             true
         );
         var read = await imports.FindAsync(seeded.HouseholdA, import.Id);
@@ -143,7 +143,7 @@ public class ImportsKeptApart
         await imports.MarkDraftedAsync(
             seeded.HouseholdA,
             import.Id,
-            Draft("Apple Tart", "Chill."),
+            CreateImportDraft("Apple Tart", "Chill."),
             true
         );
         var readAgain = await imports.FindAsync(seeded.HouseholdA, import.Id);
@@ -160,17 +160,21 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var import = Queued(seeded.AccountA);
+        var import = CreateQueuedImport(seeded.AccountA);
         await imports.AddAsync(seeded.HouseholdA, import);
-        await imports.MarkFetchedAsync(seeded.HouseholdA, import.Id, Snapshot("windows-1252"));
-        var draft = Draft("Apple Pie", "Bake.");
+        await imports.MarkFetchedAsync(
+            seeded.HouseholdA,
+            import.Id,
+            CreatePageSnapshot("windows-1252")
+        );
+        var draft = CreateImportDraft("Apple Pie", "Bake.");
 
         var drafted = await imports.MarkDraftedAsync(seeded.HouseholdA, import.Id, draft);
         var read = await imports.FindAsync(seeded.HouseholdA, import.Id);
         var replaced = await imports.MarkDraftedAsync(
             seeded.HouseholdA,
             import.Id,
-            Draft("Apple Tart", "Chill.")
+            CreateImportDraft("Apple Tart", "Chill.")
         );
         var readAgain = await imports.FindAsync(seeded.HouseholdA, import.Id);
 
@@ -207,10 +211,14 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var import = Queued(seeded.AccountA);
+        var import = CreateQueuedImport(seeded.AccountA);
         await imports.AddAsync(seeded.HouseholdA, import);
-        await imports.MarkFetchedAsync(seeded.HouseholdA, import.Id, Snapshot(null));
-        await imports.MarkDraftedAsync(seeded.HouseholdA, import.Id, Draft("Apple Pie", "Bake."));
+        await imports.MarkFetchedAsync(seeded.HouseholdA, import.Id, CreatePageSnapshot(null));
+        await imports.MarkDraftedAsync(
+            seeded.HouseholdA,
+            import.Id,
+            CreateImportDraft("Apple Pie", "Bake.")
+        );
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         await Databases.Run(
             admin,
@@ -235,11 +243,15 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var import = Queued(seeded.AccountA);
+        var import = CreateQueuedImport(seeded.AccountA);
         await imports.AddAsync(seeded.HouseholdA, import);
-        var snapshot = Snapshot(null);
+        var snapshot = CreatePageSnapshot(null);
         await imports.MarkFetchedAsync(seeded.HouseholdA, import.Id, snapshot);
-        await imports.MarkDraftedAsync(seeded.HouseholdA, import.Id, Draft("Apple Pie", "Bake."));
+        await imports.MarkDraftedAsync(
+            seeded.HouseholdA,
+            import.Id,
+            CreateImportDraft("Apple Pie", "Bake.")
+        );
 
         var failed = await imports.MarkFailedAsync(
             seeded.HouseholdA,
@@ -249,7 +261,7 @@ public class ImportsKeptApart
         var draftedAfter = await imports.MarkDraftedAsync(
             seeded.HouseholdA,
             import.Id,
-            Draft("Late", "Late.")
+            CreateImportDraft("Late", "Late.")
         );
 
         var read = await imports.FindAsync(seeded.HouseholdA, import.Id);
@@ -268,21 +280,21 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var queued = Queued(seeded.AccountA);
-        var fetched = Queued(seeded.AccountB);
+        var queued = CreateQueuedImport(seeded.AccountA);
+        var fetched = CreateQueuedImport(seeded.AccountB);
         await imports.AddAsync(seeded.HouseholdA, queued);
         await imports.AddAsync(seeded.HouseholdB, fetched);
-        await imports.MarkFetchedAsync(seeded.HouseholdB, fetched.Id, Snapshot(null));
+        await imports.MarkFetchedAsync(seeded.HouseholdB, fetched.Id, CreatePageSnapshot(null));
 
         var draftedQueued = await imports.MarkDraftedAsync(
             seeded.HouseholdA,
             queued.Id,
-            Draft("Apple Pie", "Bake.")
+            CreateImportDraft("Apple Pie", "Bake.")
         );
         var draftedByOther = await imports.MarkDraftedAsync(
             seeded.HouseholdA,
             fetched.Id,
-            Draft("Apple Pie", "Bake.")
+            CreateImportDraft("Apple Pie", "Bake.")
         );
 
         await Assert.That(draftedQueued).IsFalse();
@@ -299,10 +311,14 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var import = Queued(seeded.AccountA);
+        var import = CreateQueuedImport(seeded.AccountA);
         await imports.AddAsync(seeded.HouseholdA, import);
-        await imports.MarkFetchedAsync(seeded.HouseholdA, import.Id, Snapshot(null));
-        await imports.MarkDraftedAsync(seeded.HouseholdA, import.Id, Draft("Apple Pie", "Bake."));
+        await imports.MarkFetchedAsync(seeded.HouseholdA, import.Id, CreatePageSnapshot(null));
+        await imports.MarkDraftedAsync(
+            seeded.HouseholdA,
+            import.Id,
+            CreateImportDraft("Apple Pie", "Bake.")
+        );
         var recipeId = Guid.NewGuid();
 
         var savedByOther = await imports.MarkSavedAsync(seeded.HouseholdB, import.Id, recipeId);
@@ -316,7 +332,7 @@ public class ImportsKeptApart
         var draftedAfter = await imports.MarkDraftedAsync(
             seeded.HouseholdA,
             import.Id,
-            Draft("Late", "Late.")
+            CreateImportDraft("Late", "Late.")
         );
 
         var read = await imports.FindAsync(seeded.HouseholdA, import.Id);
@@ -337,7 +353,7 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var queued = Queued(seeded.AccountA);
+        var queued = CreateQueuedImport(seeded.AccountA);
         await imports.AddAsync(seeded.HouseholdA, queued);
 
         var saved = await imports.MarkSavedAsync(seeded.HouseholdA, queued.Id, Guid.NewGuid());
@@ -355,16 +371,16 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var parent = Queued(seeded.AccountA);
+        var parent = CreateQueuedImport(seeded.AccountA);
         await imports.AddAsync(seeded.HouseholdA, parent);
-        await imports.MarkNeedsChoiceAsync(seeded.HouseholdA, parent.Id, Snapshot(null));
-        var child = Child(seeded.AccountA, parent.Id, 2, "Pear Tart");
+        await imports.MarkNeedsChoiceAsync(seeded.HouseholdA, parent.Id, CreatePageSnapshot(null));
+        var child = CreateChildImport(seeded.AccountA, parent.Id, 2, "Pear Tart");
 
         await imports.AddAsync(seeded.HouseholdA, child);
         var twin = async () =>
             await imports.AddAsync(
                 seeded.HouseholdA,
-                Child(seeded.AccountA, parent.Id, 2, "Pear Tart")
+                CreateChildImport(seeded.AccountA, parent.Id, 2, "Pear Tart")
             );
         var read = await imports.FindAsync(seeded.HouseholdA, child.Id);
         var children = await imports.ListChildrenAsync(seeded.HouseholdA, parent.Id);
@@ -372,7 +388,7 @@ public class ImportsKeptApart
         await imports.MarkDiscardedAsync(seeded.HouseholdA, child.Id);
         await imports.AddAsync(
             seeded.HouseholdA,
-            Child(seeded.AccountA, parent.Id, 2, "Pear Tart")
+            CreateChildImport(seeded.AccountA, parent.Id, 2, "Pear Tart")
         );
 
         await Assert.That(read!.ParentId).IsEqualTo(parent.Id);
@@ -392,10 +408,13 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var older = Queued(seeded.AccountA);
-        var newer = Queued(seeded.AccountA) with { StartedAt = Started.AddMinutes(5) };
-        var discarded = Queued(seeded.AccountA) with { StartedAt = Started.AddMinutes(6) };
-        var other = Queued(seeded.AccountB);
+        var older = CreateQueuedImport(seeded.AccountA);
+        var newer = CreateQueuedImport(seeded.AccountA) with { StartedAt = Started.AddMinutes(5) };
+        var discarded = CreateQueuedImport(seeded.AccountA) with
+        {
+            StartedAt = Started.AddMinutes(6),
+        };
+        var other = CreateQueuedImport(seeded.AccountB);
         foreach (var import in new[] { older, newer, discarded })
             await imports.AddAsync(seeded.HouseholdA, import);
         await imports.AddAsync(seeded.HouseholdB, other);
@@ -416,11 +435,11 @@ public class ImportsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var waiting = Queued(seeded.AccountA);
-        var queued = Queued(seeded.AccountA);
+        var waiting = CreateQueuedImport(seeded.AccountA);
+        var queued = CreateQueuedImport(seeded.AccountA);
         await imports.AddAsync(seeded.HouseholdA, waiting);
         await imports.AddAsync(seeded.HouseholdA, queued);
-        await imports.MarkNeedsChoiceAsync(seeded.HouseholdA, waiting.Id, Snapshot(null));
+        await imports.MarkNeedsChoiceAsync(seeded.HouseholdA, waiting.Id, CreatePageSnapshot(null));
 
         var byOther = await imports.MarkDiscardedAsync(seeded.HouseholdB, waiting.Id);
         var whileQueued = await imports.MarkDiscardedAsync(seeded.HouseholdA, queued.Id);
@@ -442,8 +461,8 @@ public class ImportsKeptApart
         await Assert.That(read.Snapshot).IsNull();
     }
 
-    private static Import Child(Guid startedBy, Guid parent, int index, string title) =>
-        Queued(startedBy) with
+    private static Import CreateChildImport(Guid startedBy, Guid parent, int index, string title) =>
+        CreateQueuedImport(startedBy) with
         {
             SourceUrl = null,
             Status = ImportStatus.Fetched,
@@ -451,10 +470,14 @@ public class ImportsKeptApart
             ParentId = parent,
             PartIndex = index,
             PartTitle = title,
-            Snapshot = Snapshot(null) with { FinalUrl = null, ContentType = "text/plain" },
+            Snapshot = CreatePageSnapshot(null) with
+            {
+                FinalUrl = null,
+                ContentType = "text/plain",
+            },
         };
 
-    private static ImportSnapshot Snapshot(string? charset) =>
+    private static ImportSnapshot CreatePageSnapshot(string? charset) =>
         new(
             new BlobId(Guid.NewGuid()),
             new Uri("https://recipes.example/pie"),
@@ -465,7 +488,7 @@ public class ImportsKeptApart
             charset
         );
 
-    private static ImportDraft Draft(string title, string step) =>
+    private static ImportDraft CreateImportDraft(string title, string step) =>
         ImportDraft.From(
             new ExtractedRecipe
             {
@@ -478,7 +501,7 @@ public class ImportsKeptApart
             }
         )!;
 
-    private static Import Queued(Guid startedBy) =>
+    private static Import CreateQueuedImport(Guid startedBy) =>
         new(
             Guid.NewGuid(),
             new Uri("https://recipes.example/pancakes"),

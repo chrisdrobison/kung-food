@@ -13,9 +13,16 @@ public class ReadingWishesForTheWeek
     ]);
 
     private static readonly string[] Tags = ["Soup", "Slow Cooker"];
-    private static readonly DateOnly[] Days = [Day(0), Day(1), Day(2), Day(3), Day(4)];
+    private static readonly DateOnly[] Days =
+    [
+        GetDayOfWeek(0),
+        GetDayOfWeek(1),
+        GetDayOfWeek(2),
+        GetDayOfWeek(3),
+        GetDayOfWeek(4),
+    ];
 
-    private static WishItem Item(
+    private static WishItem CreateWishItem(
         string kind,
         string source = "the wish",
         string? tag = null,
@@ -47,11 +54,11 @@ public class ReadingWishesForTheWeek
         var wishes = Read(
             "two soup nights, meatless on Tuesday, use spinach, no mushroom, Friday in 30 minutes",
             [
-                Item("nights", tag: "Soup", min: 2),
-                Item("day", meatless: true, day: "Tuesday"),
-                Item("use-food", food: "spinach"),
-                Item("avoid-food", food: "Mushrooms"),
-                Item("night-minutes", day: "Friday", minutes: 30),
+                CreateWishItem("nights", tag: "Soup", min: 2),
+                CreateWishItem("day", meatless: true, day: "Tuesday"),
+                CreateWishItem("use-food", food: "spinach"),
+                CreateWishItem("avoid-food", food: "Mushrooms"),
+                CreateWishItem("night-minutes", day: "Friday", minutes: 30),
             ]
         );
 
@@ -59,7 +66,7 @@ public class ReadingWishesForTheWeek
             .That(wishes.Preferences)
             .IsEquivalentTo([
                 new WeekPreference(PreferenceKind.Nights, MealKind.FromTag("Soup"), 2),
-                new WeekPreference(PreferenceKind.Day, MealKind.Meatless, Day: Day(1)),
+                new WeekPreference(PreferenceKind.Day, MealKind.Meatless, Day: GetDayOfWeek(1)),
                 new WeekPreference(PreferenceKind.UseFood, FoodId: "spinach", FoodName: "Spinach"),
                 new WeekPreference(
                     PreferenceKind.AvoidFood,
@@ -67,7 +74,9 @@ public class ReadingWishesForTheWeek
                     FoodName: "Mushroom"
                 ),
             ]);
-        await Assert.That(wishes.NightLimits).IsEquivalentTo([new WishNightLimit(Day(4), 30)]);
+        await Assert
+            .That(wishes.NightLimits)
+            .IsEquivalentTo([new WishNightLimit(GetDayOfWeek(4), 30)]);
         await Assert.That(wishes.NotUnderstood).IsEmpty();
         await Assert.That(wishes.Contradictions).IsEmpty();
     }
@@ -75,7 +84,10 @@ public class ReadingWishesForTheWeek
     [Test]
     public async Task A_tag_is_found_by_its_key_and_takes_the_households_spelling()
     {
-        var wishes = Read("a slow cooker night", [Item("nights", tag: "slow  cooker", min: 1)]);
+        var wishes = Read(
+            "a slow cooker night",
+            [CreateWishItem("nights", tag: "slow  cooker", min: 1)]
+        );
 
         await Assert
             .That(wishes.Preferences.Single().Meal)
@@ -87,7 +99,10 @@ public class ReadingWishesForTheWeek
     {
         var wishes = Read(
             "seafood and eggs",
-            [Item("nights", group: "seafood", min: 1), Item("nights", group: "Eggs", max: 2)]
+            [
+                CreateWishItem("nights", group: "seafood", min: 1),
+                CreateWishItem("nights", group: "Eggs", max: 2),
+            ]
         );
 
         await Assert
@@ -106,11 +121,11 @@ public class ReadingWishesForTheWeek
         var wishes = Read(
             text,
             [
-                Item("nights", "a pizza night", tag: "Pizza", min: 1),
-                Item("nights", "three to one soups", tag: "Soup", min: 3, max: 1),
-                Item("day", "spaghetti on Sunday", tag: "Soup", day: "Sunday"),
-                Item("night-minutes", "a stew in 3 minutes", day: "Monday", minutes: 3),
-                Item("nights", "soup but no tag", min: 1),
+                CreateWishItem("nights", "a pizza night", tag: "Pizza", min: 1),
+                CreateWishItem("nights", "three to one soups", tag: "Soup", min: 3, max: 1),
+                CreateWishItem("day", "spaghetti on Sunday", tag: "Soup", day: "Sunday"),
+                CreateWishItem("night-minutes", "a stew in 3 minutes", day: "Monday", minutes: 3),
+                CreateWishItem("nights", "soup but no tag", min: 1),
             ]
         );
 
@@ -134,12 +149,12 @@ public class ReadingWishesForTheWeek
         var wishes = Read(
             text,
             [
-                Item("nights", "a night"),
-                Item("nights", "soup and fish", tag: "Soup", group: "Seafood", min: 1),
-                Item("day", "on a day", tag: "Soup"),
-                Item("use-food", "use it"),
-                Item("night-minutes", "no minutes", day: "Monday"),
-                Item("something-else", "something else"),
+                CreateWishItem("nights", "a night"),
+                CreateWishItem("nights", "soup and fish", tag: "Soup", group: "Seafood", min: 1),
+                CreateWishItem("day", "on a day", tag: "Soup"),
+                CreateWishItem("use-food", "use it"),
+                CreateWishItem("night-minutes", "no minutes", day: "Monday"),
+                CreateWishItem("something-else", "something else"),
             ]
         );
 
@@ -154,8 +169,8 @@ public class ReadingWishesForTheWeek
         var wishes = Read(
             "use dragonfruit, no coconut",
             [
-                Item("use-food", "use dragonfruit", food: "dragonfruit"),
-                Item("avoid-food", "no coconut", food: "coconut"),
+                CreateWishItem("use-food", "use dragonfruit", food: "dragonfruit"),
+                CreateWishItem("avoid-food", "no coconut", food: "coconut"),
             ]
         );
 
@@ -168,7 +183,7 @@ public class ReadingWishesForTheWeek
     {
         var wishes = Read(
             "soup on Saturday",
-            [Item("day", "soup on Saturday", tag: "Soup", day: "Saturday")]
+            [CreateWishItem("day", "soup on Saturday", tag: "Soup", day: "Saturday")]
         );
 
         await Assert.That(wishes.Preferences).IsEmpty();
@@ -197,7 +212,7 @@ public class ReadingWishesForTheWeek
         var items = Enumerable
             .Range(0, 13)
             .Select(i =>
-                Item(
+                CreateWishItem(
                     "nights",
                     $"w{i}",
                     tag: i < 7 ? "Soup" : "Slow Cooker",
@@ -217,15 +232,17 @@ public class ReadingWishesForTheWeek
         var wishes = Read(
             "soup, soup, Monday 30, Monday 45",
             [
-                Item("nights", "soup", tag: "Soup", min: 1),
-                Item("nights", "soup", tag: "soup", min: 1),
-                Item("night-minutes", "Monday 30", day: "Monday", minutes: 30),
-                Item("night-minutes", "Monday 45", day: "Monday", minutes: 45),
+                CreateWishItem("nights", "soup", tag: "Soup", min: 1),
+                CreateWishItem("nights", "soup", tag: "soup", min: 1),
+                CreateWishItem("night-minutes", "Monday 30", day: "Monday", minutes: 30),
+                CreateWishItem("night-minutes", "Monday 45", day: "Monday", minutes: 45),
             ]
         );
 
         await Assert.That(wishes.Preferences.Count).IsEqualTo(1);
-        await Assert.That(wishes.NightLimits).IsEquivalentTo([new WishNightLimit(Day(0), 30)]);
+        await Assert
+            .That(wishes.NightLimits)
+            .IsEquivalentTo([new WishNightLimit(GetDayOfWeek(0), 30)]);
         await Assert.That(wishes.NotUnderstood).IsEquivalentTo(["Monday 45"]);
     }
 
@@ -235,9 +252,9 @@ public class ReadingWishesForTheWeek
         var wishes = Read(
             "soup and meatless on Monday",
             [
-                Item("day", tag: "Soup", day: "Monday"),
-                Item("day", meatless: true, day: "Monday"),
-                Item("day", tag: "Soup", day: "Tuesday"),
+                CreateWishItem("day", tag: "Soup", day: "Monday"),
+                CreateWishItem("day", meatless: true, day: "Monday"),
+                CreateWishItem("day", tag: "Soup", day: "Tuesday"),
             ]
         );
 
@@ -251,7 +268,10 @@ public class ReadingWishesForTheWeek
     {
         var wishes = Read(
             "spinach yes, spinach no",
-            [Item("use-food", food: "spinach"), Item("avoid-food", food: "Spinach")]
+            [
+                CreateWishItem("use-food", food: "spinach"),
+                CreateWishItem("avoid-food", food: "Spinach"),
+            ]
         );
 
         await Assert
@@ -265,9 +285,9 @@ public class ReadingWishesForTheWeek
         var wishes = Read(
             "so many",
             [
-                Item("nights", tag: "Soup", min: 4),
-                Item("nights", group: "Seafood", min: 3),
-                Item("nights", group: "Egg", min: 1),
+                CreateWishItem("nights", tag: "Soup", min: 4),
+                CreateWishItem("nights", group: "Seafood", min: 3),
+                CreateWishItem("nights", group: "Egg", min: 1),
             ]
         );
 
@@ -283,7 +303,10 @@ public class ReadingWishesForTheWeek
     {
         var wishes = Read(
             "three soups, at most one soup",
-            [Item("nights", tag: "Soup", min: 3), Item("nights", tag: "Soup", max: 1)]
+            [
+                CreateWishItem("nights", tag: "Soup", min: 3),
+                CreateWishItem("nights", tag: "Soup", max: 1),
+            ]
         );
 
         await Assert
@@ -297,10 +320,10 @@ public class ReadingWishesForTheWeek
         var wishes = Read(
             "soup",
             [
-                Item("nights", tag: "Soup", min: 1, max: 2),
-                Item("day", tag: "Soup", day: "Monday"),
-                Item("use-food", food: "spinach"),
-                Item("avoid-food", food: "mushroom"),
+                CreateWishItem("nights", tag: "Soup", min: 1, max: 2),
+                CreateWishItem("day", tag: "Soup", day: "Monday"),
+                CreateWishItem("use-food", food: "spinach"),
+                CreateWishItem("avoid-food", food: "mushroom"),
             ]
         );
 

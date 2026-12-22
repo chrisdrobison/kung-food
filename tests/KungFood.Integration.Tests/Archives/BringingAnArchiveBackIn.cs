@@ -21,7 +21,7 @@ public class BringingAnArchiveBackIn
     {
         var sam = await SamsArchive.StartAsync(App);
 
-        var restore = await App.Run(sam.Lee, sam.Zip);
+        var restore = await App.BringInArchiveAsync(sam.Lee, sam.Zip);
 
         await Assert.That(restore.Status).IsEqualTo(ArchiveRestoreStatus.Done);
         var summary = restore.Summary!;
@@ -32,22 +32,23 @@ public class BringingAnArchiveBackIn
         await Assert.That(restore.RecipesTotal).IsEqualTo(2);
         await Assert.That(restore.RecipesDone).IsEqualTo(2);
 
-        await App.PhotosSettled(sam.Lee);
+        await App.WaitUntilPhotosSettledAsync(sam.Lee);
         var again = await App.Download(sam.Lee);
         await Assert.That(again.Paths.Count(p => p.StartsWith("recipes/"))).IsEqualTo(2);
         await Assert.That(again.Paths.Count(p => p.StartsWith("photos/"))).IsEqualTo(1);
         foreach (var path in sam.Original.Paths.Where(p => p.StartsWith("recipes/")))
         {
-            var before = sam.Original.Json(path).GetProperty("name").GetString();
+            var before = sam.Original.ReadJson(path).GetProperty("name").GetString();
             var after = again.Paths.Single(p =>
-                p.StartsWith("recipes/") && again.Json(p).GetProperty("name").GetString() == before
+                p.StartsWith("recipes/")
+                && again.ReadJson(p).GetProperty("name").GetString() == before
             );
             await Assert
-                .That(ComparableRecipeFile.Of(again.Text(after)))
-                .IsEqualTo(ComparableRecipeFile.Of(sam.Original.Text(path)));
+                .That(ComparableRecipeFile.StripRestoreChanges(again.ReadText(after)))
+                .IsEqualTo(ComparableRecipeFile.StripRestoreChanges(sam.Original.ReadText(path)));
         }
         await Assert
-            .That(again.Bytes(again.Paths.Single(p => p.StartsWith("photos/"))))
+            .That(again.ReadBytes(again.Paths.Single(p => p.StartsWith("photos/"))))
             .IsEquivalentTo(sam.Picture);
     }
 
@@ -56,9 +57,9 @@ public class BringingAnArchiveBackIn
     {
         var sam = await SamsArchive.StartAsync(App);
 
-        await App.Run(sam.Lee, sam.Zip);
+        await App.BringInArchiveAsync(sam.Lee, sam.Zip);
 
-        var recipes = await App.RecipesOf(sam.Lee);
+        var recipes = await App.ListRecipesAsync(sam.Lee);
         await Assert.That(recipes.Count).IsEqualTo(2);
         foreach (var listing in recipes)
         {
@@ -82,9 +83,11 @@ public class BringingAnArchiveBackIn
     public async Task An_imported_recipe_keeps_where_it_came_from_and_its_exact_quantities_ranges_and_step_links()
     {
         var sam = await SamsArchive.StartAsync(App);
-        await App.Run(sam.Lee, sam.Zip);
+        await App.BringInArchiveAsync(sam.Lee, sam.Zip);
 
-        var listing = (await App.RecipesOf(sam.Lee)).Single(r => r.Title.StartsWith("Grand"));
+        var listing = (await App.ListRecipesAsync(sam.Lee)).Single(r =>
+            r.Title.StartsWith("Grand")
+        );
         var recipe = await App.Read(sam.Lee, listing.Id);
 
         var original = sam.Pie;
@@ -120,32 +123,34 @@ public class BringingAnArchiveBackIn
     {
         var sam = await SamsArchive.StartAsync(App);
 
-        await App.Run(sam.Lee, sam.Zip);
+        await App.BringInArchiveAsync(sam.Lee, sam.Zip);
 
-        var listing = (await App.RecipesOf(sam.Lee)).Single(r => r.Title.StartsWith("Grand"));
-        await App.PhotosSettled(sam.Lee);
+        var listing = (await App.ListRecipesAsync(sam.Lee)).Single(r =>
+            r.Title.StartsWith("Grand")
+        );
+        await App.WaitUntilPhotosSettledAsync(sam.Lee);
         var photo = (await App.Read(sam.Lee, listing.Id)).Photo;
         await Assert.That(photo!.State).IsEqualTo(RecipePhotoState.Ready);
         await Assert.That(photo.AddedBy).IsEqualTo(sam.Lee.AccountId);
         await Assert.That(photo.Variants).IsNotEmpty();
-        await Assert.That(App.Images.Of(sam.Picture).Requests.Count).IsGreaterThan(0);
+        await Assert.That(App.Images.GetScript(sam.Picture).Requests.Count).IsGreaterThan(0);
     }
 
     [Test]
     public async Task Bringing_the_same_archive_in_twice_adds_nothing_the_second_time()
     {
         var sam = await SamsArchive.StartAsync(App);
-        await App.Run(sam.Lee, sam.Zip);
-        await App.PhotosSettled(sam.Lee);
+        await App.BringInArchiveAsync(sam.Lee, sam.Zip);
+        await App.WaitUntilPhotosSettledAsync(sam.Lee);
         var before = await App.Download(sam.Lee);
 
-        var second = await App.Run(sam.Lee, sam.Zip);
+        var second = await App.BringInArchiveAsync(sam.Lee, sam.Zip);
 
         await Assert.That(second.Status).IsEqualTo(ArchiveRestoreStatus.Done);
         await Assert.That(second.Summary!.Added).IsEqualTo(0);
         await Assert.That(second.Summary.AlreadyHere).IsEqualTo(2);
         await Assert.That(second.Summary.PhotosAdded).IsEqualTo(0);
-        await Assert.That((await App.RecipesOf(sam.Lee)).Count).IsEqualTo(2);
+        await Assert.That((await App.ListRecipesAsync(sam.Lee)).Count).IsEqualTo(2);
         var after = await App.Download(sam.Lee);
         await Assert.That(after.Paths).IsEquivalentTo(before.Paths, CollectionOrdering.Matching);
     }
@@ -168,29 +173,29 @@ public class BringingAnArchiveBackIn
             )
         );
 
-        var restore = await App.Run(sam.Lee, sam.Zip);
+        var restore = await App.BringInArchiveAsync(sam.Lee, sam.Zip);
 
         await Assert.That(restore.Summary!.Added).IsEqualTo(2);
         await Assert.That(restore.Summary.AlreadyHere).IsEqualTo(0);
-        await Assert.That((await App.RecipesOf(sam.Lee)).Count).IsEqualTo(3);
+        await Assert.That((await App.ListRecipesAsync(sam.Lee)).Count).IsEqualTo(3);
     }
 
     [Test]
     public async Task One_unreadable_recipe_file_is_named_in_the_summary_and_the_rest_come_in()
     {
         var sam = await SamsArchive.StartAsync(App);
-        var broken = sam.Zipped(
+        var broken = sam.ZipWithChanges(
             added:
             [
-                ("recipes/broken-0001.jsonld", ArchiveFiles.Text("{ not json")),
+                ("recipes/broken-0001.jsonld", ArchiveFiles.EncodeUtf8("{ not json")),
                 (
                     "recipes/another-app-0002.jsonld",
-                    ArchiveFiles.Text("""{"@type":"Recipe","name":"Other"}""")
+                    ArchiveFiles.EncodeUtf8("""{"@type":"Recipe","name":"Other"}""")
                 ),
             ]
         );
 
-        var restore = await App.Run(sam.Lee, broken);
+        var restore = await App.BringInArchiveAsync(sam.Lee, broken);
 
         await Assert.That(restore.Status).IsEqualTo(ArchiveRestoreStatus.Done);
         await Assert.That(restore.Summary!.Added).IsEqualTo(2);
@@ -208,16 +213,16 @@ public class BringingAnArchiveBackIn
     [Test]
     public async Task A_recipe_file_made_by_a_newer_format_is_unreadable_with_that_reason()
     {
-        var lee = await App.NewHouseholdAsync();
+        var lee = await App.CreateHouseholdAsync();
         var newer = ExportFixtures
-            .Expected("handwritten-toast.jsonld")
+            .ReadExpectedFile("handwritten-toast.jsonld")
             .Replace("\"formatVersion\": 1", "\"formatVersion\": 2");
 
-        var restore = await App.Run(
+        var restore = await App.BringInArchiveAsync(
             lee,
             ArchiveFiles.Zip(
                 ("manifest.json", ArchiveFiles.Manifest),
-                ("recipes/toast-1.jsonld", ArchiveFiles.Text(newer))
+                ("recipes/toast-1.jsonld", ArchiveFiles.EncodeUtf8(newer))
             )
         );
 
@@ -229,18 +234,18 @@ public class BringingAnArchiveBackIn
     public async Task Only_the_layout_of_ADR_0042_is_read_and_everything_else_is_ignored()
     {
         var sam = await SamsArchive.StartAsync(App);
-        var extra = sam.Zipped(
+        var extra = sam.ZipWithChanges(
             added:
             [
-                ("notes/readme.md", ArchiveFiles.Text("hello")),
-                ("recipes/sub/deeper.jsonld", ArchiveFiles.Text("{ not json")),
-                ("recipes/notes.txt", ArchiveFiles.Text("not a recipe")),
+                ("notes/readme.md", ArchiveFiles.EncodeUtf8("hello")),
+                ("recipes/sub/deeper.jsonld", ArchiveFiles.EncodeUtf8("{ not json")),
+                ("recipes/notes.txt", ArchiveFiles.EncodeUtf8("not a recipe")),
                 ("photos/sub/x.jpg", sam.Picture),
                 ("recipes/", []),
             ]
         );
 
-        var restore = await App.Run(sam.Lee, extra);
+        var restore = await App.BringInArchiveAsync(sam.Lee, extra);
 
         await Assert.That(restore.Status).IsEqualTo(ArchiveRestoreStatus.Done);
         await Assert.That(restore.Summary!.Added).IsEqualTo(2);
@@ -251,9 +256,9 @@ public class BringingAnArchiveBackIn
     public async Task A_recipe_whose_photo_is_missing_from_the_archive_is_added_without_it_and_says_so()
     {
         var sam = await SamsArchive.StartAsync(App);
-        var noPhoto = sam.Zipped(without: p => p.StartsWith("photos/"));
+        var noPhoto = sam.ZipWithChanges(without: p => p.StartsWith("photos/"));
 
-        var restore = await App.Run(sam.Lee, noPhoto);
+        var restore = await App.BringInArchiveAsync(sam.Lee, noPhoto);
 
         await Assert.That(restore.Summary!.Added).IsEqualTo(2);
         await Assert.That(restore.Summary.PhotosAdded).IsEqualTo(0);
@@ -264,12 +269,12 @@ public class BringingAnArchiveBackIn
     public async Task A_file_that_is_not_a_photo_is_not_added_as_one_and_the_recipe_still_comes_in()
     {
         var sam = await SamsArchive.StartAsync(App);
-        var notAPhoto = sam.Zipped(
+        var notAPhoto = sam.ZipWithChanges(
             changing: (path, bytes) =>
-                path.StartsWith("photos/") ? ArchiveFiles.Text("not a picture") : bytes
+                path.StartsWith("photos/") ? ArchiveFiles.EncodeUtf8("not a picture") : bytes
         );
 
-        var restore = await App.Run(sam.Lee, notAPhoto);
+        var restore = await App.BringInArchiveAsync(sam.Lee, notAPhoto);
 
         await Assert.That(restore.Summary!.Added).IsEqualTo(2);
         await Assert.That(restore.Summary.PhotosAdded).IsEqualTo(0);
@@ -279,27 +284,27 @@ public class BringingAnArchiveBackIn
     [Test]
     public async Task The_upload_is_kept_while_it_waits_and_deleted_when_the_work_ends()
     {
-        var lee = await App.NewHouseholdAsync();
+        var lee = await App.CreateHouseholdAsync();
         var zip = ArchiveFiles.Zip(
             ("manifest.json", ArchiveFiles.Manifest),
             (
                 "recipes/toast-1.jsonld",
-                ArchiveFiles.Text(ExportFixtures.Expected("handwritten-toast.jsonld"))
+                ArchiveFiles.EncodeUtf8(ExportFixtures.ReadExpectedFile("handwritten-toast.jsonld"))
             )
         );
 
-        var started = await App.Start(lee, zip);
-        var done = await App.Settled(lee, started.Value.Id);
+        var started = await App.StartRestoreAsync(lee, zip);
+        var done = await App.WaitUntilSettledAsync(lee, started.Value.Id);
 
         await Assert.That(started.Value.Status).IsEqualTo(ArchiveRestoreStatus.Queued);
         await Assert.That(started.Value.Blob).IsNotNull();
         await Assert.That(started.Value.FileName).IsEqualTo("kung-food-2026-12-07.zip");
         await Assert.That(done.Blob).IsNull();
         await Assert.That(done.FinishedAt).IsNotNull();
-        await Eventually.Must(
+        await Eventually.MustHoldAsync(
             async () =>
                 await App.Blobs.ReadAsync(lee.HouseholdId, started.Value.Blob!.Value) is null
-                && App.Blobs.CountOf(lee.HouseholdId) == 0,
+                && App.Blobs.CountHeldBlobs(lee.HouseholdId) == 0,
             "the upload to be removed"
         );
     }
@@ -307,20 +312,20 @@ public class BringingAnArchiveBackIn
     [Test]
     public async Task Another_household_sees_none_of_it_and_cannot_read_the_restore()
     {
-        var (sam, lee) = await App.TwoHouseholdsAsync();
+        var (sam, lee) = await App.CreateTwoHouseholdsAsync();
         var zip = ArchiveFiles.Zip(
             ("manifest.json", ArchiveFiles.Manifest),
             (
                 "recipes/toast-1.jsonld",
-                ArchiveFiles.Text(ExportFixtures.Expected("handwritten-toast.jsonld"))
+                ArchiveFiles.EncodeUtf8(ExportFixtures.ReadExpectedFile("handwritten-toast.jsonld"))
             )
         );
 
-        var restore = await App.Run(lee, zip);
+        var restore = await App.BringInArchiveAsync(lee, zip);
 
         await Assert.That(restore.Summary!.Added).IsEqualTo(1);
-        await Assert.That(await App.RecipesOf(sam)).IsEmpty();
-        await Assert.That((await App.RecipesOf(lee)).Count).IsEqualTo(1);
+        await Assert.That(await App.ListRecipesAsync(sam)).IsEmpty();
+        await Assert.That((await App.ListRecipesAsync(lee)).Count).IsEqualTo(1);
         var theirs = await App.Send<Result<ArchiveRestore>>(new GetArchiveRestore(sam, restore.Id));
         await Assert.That(theirs.IsFailed).IsTrue();
         await Assert.That(theirs.Errors[0]).IsTypeOf<NoSuchArchiveRestore>();
@@ -333,7 +338,7 @@ public class BringingAnArchiveBackIn
     [Test]
     public async Task Twelve_A_copy_still_names_the_household_it_was_copied_from()
     {
-        var (sam, lee) = await App.TwoHouseholdsAsync();
+        var (sam, lee) = await App.CreateTwoHouseholdsAsync();
         App.Clock.Set(Today);
         var copiedFrom = new CopiedFrom(
             "Casey Cook's household",
@@ -344,15 +349,15 @@ public class BringingAnArchiveBackIn
         );
         await App.Keep(
             sam,
-            ExportFixtures.HandwrittenToast(ExportFixtures.OwnIds()) with
+            ExportFixtures.CreateHandwrittenToast(ExportFixtures.CreateOwnIdGenerator()) with
             {
                 CopiedFrom = copiedFrom,
             }
         );
 
-        await App.Run(lee, ArchiveFiles.Zip(await App.Download(sam)));
+        await App.BringInArchiveAsync(lee, ArchiveFiles.Zip(await App.Download(sam)));
 
-        var brought = await App.Read(lee, (await App.RecipesOf(lee)).Single().Id);
+        var brought = await App.Read(lee, (await App.ListRecipesAsync(lee)).Single().Id);
         await Assert.That(brought.CopiedFrom).IsEqualTo(copiedFrom);
     }
 
@@ -382,16 +387,16 @@ public class BringingAnArchiveBackIn
         string copiedFrom
     )
     {
-        var lee = await App.NewHouseholdAsync();
+        var lee = await App.CreateHouseholdAsync();
         var file = ExportFixtures
-            .Expected("handwritten-toast.jsonld")
+            .ReadExpectedFile("handwritten-toast.jsonld")
             .Replace("\"formatVersion\": 1", $"\"formatVersion\": 1, \"copiedFrom\": {copiedFrom}");
 
-        var restore = await App.Run(
+        var restore = await App.BringInArchiveAsync(
             lee,
             ArchiveFiles.Zip(
                 ("manifest.json", ArchiveFiles.Manifest),
-                ("recipes/toast-1.jsonld", ArchiveFiles.Text(file))
+                ("recipes/toast-1.jsonld", ArchiveFiles.EncodeUtf8(file))
             )
         );
 

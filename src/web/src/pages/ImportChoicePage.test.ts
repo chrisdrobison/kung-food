@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FoundRecipeDetail, ImportDetail, ImportListItem, ImportState } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
-import { chooseFromMenu, menuButton } from '@/test/menus'
+import { chooseFromMenu, findMenuButton } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
+import { findDialog } from '@/test/queries'
 
 const imports = `/api/households/${householdId}/imports`
 const parentId = '44444444-0000-4000-8000-000000000001'
@@ -16,16 +17,16 @@ const base = {
   'GET /api/households': () => Response.json([household]),
 }
 
-const found = (index: number, title: string): FoundRecipeDetail => ({
+const makeFound = (index: number, title: string): FoundRecipeDetail => ({
   index,
   title,
   ingredientLines: 4,
   steps: 2,
   preview: ['2 cups flour', '1 tbsp salt', '3 eggs'],
 })
-const recipes = [found(0, 'Lentil Soup'), found(1, 'Pear Tart'), found(2, 'Beet Salad')]
+const recipes = [makeFound(0, 'Lentil Soup'), makeFound(1, 'Pear Tart'), makeFound(2, 'Beet Salad')]
 
-const listItem = (id: string, state: ImportState, over: Partial<ImportListItem> = {}): ImportListItem => ({
+const makeListItem = (id: string, state: ImportState, over: Partial<ImportListItem> = {}): ImportListItem => ({
   id,
   kind: 'File',
   state,
@@ -38,7 +39,7 @@ const listItem = (id: string, state: ImportState, over: Partial<ImportListItem> 
   ...over,
 })
 
-const waiting = (over: Partial<ImportDetail> = {}): ImportDetail => ({
+const makeWaiting = (over: Partial<ImportDetail> = {}): ImportDetail => ({
   id: parentId,
   url: null,
   state: 'NeedsChoice',
@@ -74,11 +75,10 @@ const openQueue = async (answers: Answers = {}) => {
 }
 
 const text = (app: App) => app.root.textContent ?? ''
-const boxes = (app: App) => [...app.root.querySelectorAll<HTMLElement>('[data-found-recipe] [role="checkbox"]')]
-const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
-const inDialog = (label: string) =>
-  [...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement
-const sent = (app: App, method: string, path: string) =>
+const findBoxes = (app: App) => [...app.root.querySelectorAll<HTMLElement>('[data-found-recipe] [role="checkbox"]')]
+const findInDialog = (label: string) =>
+  [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement
+const findSentRequests = (app: App, method: string, path: string) =>
   app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
 
 beforeEach(async () => {
@@ -91,13 +91,13 @@ afterEach(() => {
 })
 
 describe('choosing among the recipes found in a document', () => {
-  const choosing = (extra: Answers = {}) => ({
-    [`GET ${imports}/${parentId}`]: () => Response.json(waiting()),
+  const buildChoosingRoutes = (extra: Answers = {}) => ({
+    [`GET ${imports}/${parentId}`]: () => Response.json(makeWaiting()),
     ...extra,
   })
 
   it('says how many recipes the file holds and lists each with its counts and first lines', async () => {
-    const app = await open(`/recipes/import/${parentId}`, choosing())
+    const app = await open(`/recipes/import/${parentId}`, buildChoosingRoutes())
 
     expect(app.root.querySelector('h1')!.textContent).toBe('This file holds 3 recipes')
     expect(app.root.querySelectorAll('[data-found-recipe]')).toHaveLength(3)
@@ -110,23 +110,23 @@ describe('choosing among the recipes found in a document', () => {
 
   it('names pasted text as text', async () => {
     const app = await open(`/recipes/import/${parentId}`, {
-      [`GET ${imports}/${parentId}`]: () => Response.json(waiting({ kind: 'Text', fileName: null })),
+      [`GET ${imports}/${parentId}`]: () => Response.json(makeWaiting({ kind: 'Text', fileName: null })),
     })
 
     expect(app.root.querySelector('h1')!.textContent).toBe('This text holds 3 recipes')
   })
 
   it('labels every checkbox with its recipe and ties its counts to it for a screen reader', async () => {
-    const app = await open(`/recipes/import/${parentId}`, choosing())
+    const app = await open(`/recipes/import/${parentId}`, buildChoosingRoutes())
 
-    const first = boxes(app)[0]!
+    const first = findBoxes(app)[0]!
     expect(first.getAttribute('aria-describedby')).toBe('found-0-facts')
     expect(document.getElementById('found-0-facts')!.textContent).toContain('4 ingredient lines')
     expect(app.root.querySelector('label[for="' + first.id + '"]')?.textContent).toContain('Lentil Soup')
   })
 
   it('disables the import button and says why until a recipe is ticked, and Select all and Clear tick and untick everything', async () => {
-    const app = await open(`/recipes/import/${parentId}`, choosing())
+    const app = await open(`/recipes/import/${parentId}`, buildChoosingRoutes())
     const choose = app.button('Import the selected recipes')
 
     expect(choose.disabled).toBe(true)
@@ -136,14 +136,14 @@ describe('choosing among the recipes found in a document', () => {
 
     app.button('Select all').click()
     await app.settle()
-    expect(boxes(app).map((box) => box.getAttribute('aria-checked'))).toEqual(['true', 'true', 'true'])
+    expect(findBoxes(app).map((box) => box.getAttribute('aria-checked'))).toEqual(['true', 'true', 'true'])
     expect(app.button('Import the selected recipes').disabled).toBe(false)
     expect(text(app)).not.toContain('Tick at least one recipe')
     expect(app.button('Select all').disabled).toBe(true)
 
     app.button('Clear').click()
     await app.settle()
-    expect(boxes(app).map((box) => box.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false'])
+    expect(findBoxes(app).map((box) => box.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false'])
     expect(app.button('Import the selected recipes').disabled).toBe(true)
   })
 
@@ -153,28 +153,28 @@ describe('choosing among the recipes found in a document', () => {
       [`GET ${imports}/${parentId}`]: () =>
         Response.json(
           chosen
-            ? waiting({
+            ? makeWaiting({
                 children: [
                   {
-                    ...listItem(childId, 'Fetched', { parentId, partIndex: 1, name: 'Pear Tart' }),
+                    ...makeListItem(childId, 'Fetched', { parentId, partIndex: 1, name: 'Pear Tart' }),
                   },
                 ],
               })
-            : waiting(),
+            : makeWaiting(),
         ),
       [`POST ${imports}/${parentId}/choices`]: () => {
         chosen = true
-        return Response.json([waiting({ id: childId, state: 'Fetched', parentId, partIndex: 1 })], { status: 202 })
+        return Response.json([makeWaiting({ id: childId, state: 'Fetched', parentId, partIndex: 1 })], { status: 202 })
       },
-      [`GET ${imports}/${childId}`]: () => Response.json(waiting({ id: childId, state: 'Fetched' })),
+      [`GET ${imports}/${childId}`]: () => Response.json(makeWaiting({ id: childId, state: 'Fetched' })),
     })
 
-    boxes(app)[1]!.click()
+    findBoxes(app)[1]!.click()
     await app.settle()
     app.button('Import the selected recipes').click()
     await vi.waitFor(() => expect(text(app)).toContain('Already chosen'))
 
-    expect(await sent(app, 'POST', `${imports}/${parentId}/choices`)[0]!.json()).toEqual({ indexes: [1] })
+    expect(await findSentRequests(app, 'POST', `${imports}/${parentId}/choices`)[0]!.json()).toEqual({ indexes: [1] })
     expect(app.where().fullPath).toBe(`/recipes/import/${parentId}`)
     const chosenRows = [...app.root.querySelectorAll('[data-chosen-recipe]')]
     expect(chosenRows).toHaveLength(1)
@@ -191,16 +191,16 @@ describe('choosing among the recipes found in a document', () => {
       [`GET ${imports}/${parentId}`]: () =>
         Response.json(
           chosen
-            ? waiting({
-                children: [listItem(childId, 'Fetched', { parentId, partIndex: -1, name: 'cookbook.pdf' })],
+            ? makeWaiting({
+                children: [makeListItem(childId, 'Fetched', { parentId, partIndex: -1, name: 'cookbook.pdf' })],
               })
-            : waiting(),
+            : makeWaiting(),
         ),
       [`POST ${imports}/${parentId}/choices`]: () => {
         chosen = true
-        return Response.json([waiting({ id: childId, state: 'Fetched', parentId, partIndex: -1 })], { status: 202 })
+        return Response.json([makeWaiting({ id: childId, state: 'Fetched', parentId, partIndex: -1 })], { status: 202 })
       },
-      [`GET ${imports}/${childId}`]: () => Response.json(waiting({ id: childId, state: 'Fetched' })),
+      [`GET ${imports}/${childId}`]: () => Response.json(makeWaiting({ id: childId, state: 'Fetched' })),
     })
     const button = app.root.querySelector<HTMLButtonElement>('[data-import-whole]')!
     expect(button.textContent).toContain('Import it all as one recipe')
@@ -212,7 +212,7 @@ describe('choosing among the recipes found in a document', () => {
     button.click()
     await vi.waitFor(() => expect(text(app)).toContain('Already chosen'))
 
-    expect(await sent(app, 'POST', `${imports}/${parentId}/choices`)[0]!.json()).toEqual({ whole: true })
+    expect(await findSentRequests(app, 'POST', `${imports}/${parentId}/choices`)[0]!.json()).toEqual({ whole: true })
     expect(app.root.querySelector('[data-import-whole]')).toBeNull()
     const rows = [...app.root.querySelectorAll('[data-chosen-recipe]')]
     expect(rows).toHaveLength(1)
@@ -226,7 +226,7 @@ describe('choosing among the recipes found in a document', () => {
     const app = await open(`/recipes/import/${parentId}`, {
       [`GET ${imports}/${parentId}`]: () =>
         Response.json(
-          waiting({ fileName: 'library.paprikarecipes', skipped: [{ name: 'junk', reason: 'It is not JSON text.' }] }),
+          makeWaiting({ fileName: 'library.paprikarecipes', skipped: [{ name: 'junk', reason: 'It is not JSON text.' }] }),
         ),
     })
 
@@ -240,7 +240,7 @@ describe('choosing among the recipes found in a document', () => {
 
   it('says 1 recipe, not 1 recipes, for a file with one', async () => {
     const app = await open(`/recipes/import/${parentId}`, {
-      [`GET ${imports}/${parentId}`]: () => Response.json(waiting({ found: [found(0, 'Lentil Soup')], skipped: [] })),
+      [`GET ${imports}/${parentId}`]: () => Response.json(makeWaiting({ found: [makeFound(0, 'Lentil Soup')], skipped: [] })),
     })
 
     expect(app.root.querySelector('h1')!.textContent).toBe('This file holds 1 recipe')
@@ -251,10 +251,10 @@ describe('choosing among the recipes found in a document', () => {
     const app = await open(`/recipes/import/${parentId}`, {
       [`GET ${imports}/${parentId}`]: () =>
         Response.json(
-          waiting({
+          makeWaiting({
             children: [
-              listItem('c-saved', 'Saved', { parentId, partIndex: 0, name: 'Lentil Soup', recipeId: 'recipe-1' }),
-              listItem('c-failed', 'Failed', {
+              makeListItem('c-saved', 'Saved', { parentId, partIndex: 0, name: 'Lentil Soup', recipeId: 'recipe-1' }),
+              makeListItem('c-failed', 'Failed', {
                 parentId,
                 partIndex: 2,
                 name: 'Beet Salad',
@@ -276,9 +276,9 @@ describe('choosing among the recipes found in a document', () => {
     const app = await open(`/recipes/import/${parentId}`, {
       [`GET ${imports}/${parentId}`]: () =>
         Response.json(
-          waiting({
+          makeWaiting({
             children: recipes.map((recipe) =>
-              listItem(`c-${recipe.index}`, 'Drafted', { parentId, partIndex: recipe.index, name: recipe.title }),
+              makeListItem(`c-${recipe.index}`, 'Drafted', { parentId, partIndex: recipe.index, name: recipe.title }),
             ),
           }),
         ),
@@ -290,7 +290,7 @@ describe('choosing among the recipes found in a document', () => {
 
   it('shows the reason when the server refuses the choice and sends nothing else', async () => {
     const app = await open(`/recipes/import/${parentId}`, {
-      ...choosing(),
+      ...buildChoosingRoutes(),
       [`POST ${imports}/${parentId}/choices`]: () =>
         Response.json(
           { type: 'urn:kungfood:problem:import-has-no-choice', title: 'x', status: 409, detail: 'This import is not waiting for a choice of recipes.' },
@@ -298,7 +298,7 @@ describe('choosing among the recipes found in a document', () => {
         ),
     })
 
-    boxes(app)[0]!.click()
+    findBoxes(app)[0]!.click()
     await app.settle()
     app.button('Import the selected recipes').click()
     await vi.waitFor(() => expect(text(app)).toContain('This import is not waiting for a choice of recipes.'))
@@ -310,7 +310,7 @@ describe('choosing among the recipes found in a document', () => {
       [`GET ${imports}/${parentId}`]: () => {
         reads++
         return Response.json(
-          waiting({ children: [listItem(childId, reads > 1 ? 'Drafted' : 'Queued', { parentId, partIndex: 0, name: 'Lentil Soup' })] }),
+          makeWaiting({ children: [makeListItem(childId, reads > 1 ? 'Drafted' : 'Queued', { parentId, partIndex: 0, name: 'Lentil Soup' })] }),
         )
       },
     })
@@ -321,7 +321,7 @@ describe('choosing among the recipes found in a document', () => {
   })
 
   it('has no sideways scroll classes that could push the list past a 360 px screen', async () => {
-    const app = await open(`/recipes/import/${parentId}`, choosing())
+    const app = await open(`/recipes/import/${parentId}`, buildChoosingRoutes())
 
     expect(app.root.innerHTML).not.toMatch(/overflow-x-(scroll|auto)|whitespace-nowrap/)
   })
@@ -330,38 +330,38 @@ describe('choosing among the recipes found in a document', () => {
 describe('discarding an import that waits', () => {
   it('asks first, says what goes, and does nothing when cancelled', async () => {
     const app = await open(`/recipes/import/${parentId}`, {
-      [`GET ${imports}/${parentId}`]: () => Response.json(waiting()),
+      [`GET ${imports}/${parentId}`]: () => Response.json(makeWaiting()),
       [`DELETE ${imports}/${parentId}`]: () => new Response(null, { status: 204 }),
     })
 
     app.button('Discard').click()
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
 
-    expect(dialog()!.textContent).toContain('Discard this import?')
-    expect(dialog()!.textContent).toContain('The saved copy of the file is removed for good; recipes already chosen from it are kept.')
-    inDialog('Cancel').click()
+    expect(findDialog()!.textContent).toContain('Discard this import?')
+    expect(findDialog()!.textContent).toContain('The saved copy of the file is removed for good; recipes already chosen from it are kept.')
+    findInDialog('Cancel').click()
     await app.settle()
-    expect(sent(app, 'DELETE', `${imports}/${parentId}`)).toHaveLength(0)
+    expect(findSentRequests(app, 'DELETE', `${imports}/${parentId}`)).toHaveLength(0)
   })
 
   it('discards on confirmation and returns to the import screen', async () => {
     const app = await open(`/recipes/import/${parentId}`, {
-      [`GET ${imports}/${parentId}`]: () => Response.json(waiting()),
+      [`GET ${imports}/${parentId}`]: () => Response.json(makeWaiting()),
       [`GET ${imports}`]: () => Response.json([]),
       [`DELETE ${imports}/${parentId}`]: () => new Response(null, { status: 204 }),
     })
 
     app.button('Discard').click()
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    inDialog('Discard import').click()
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    findInDialog('Discard import').click()
 
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes/import'))
-    expect(sent(app, 'DELETE', `${imports}/${parentId}`)).toHaveLength(1)
+    expect(findSentRequests(app, 'DELETE', `${imports}/${parentId}`)).toHaveLength(1)
   })
 
   it('keeps the dialog open with the reason when the server refuses', async () => {
     const app = await open(`/recipes/import/${parentId}`, {
-      [`GET ${imports}/${parentId}`]: () => Response.json(waiting()),
+      [`GET ${imports}/${parentId}`]: () => Response.json(makeWaiting()),
       [`DELETE ${imports}/${parentId}`]: () =>
         Response.json(
           { type: 'urn:kungfood:problem:import-not-discardable', title: 'x', status: 409, detail: 'Only an import that is waiting for a choice, waiting for review or failed can be discarded.' },
@@ -370,8 +370,8 @@ describe('discarding an import that waits', () => {
     })
 
     app.button('Discard').click()
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    inDialog('Discard import').click()
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    findInDialog('Discard import').click()
 
     await expectToast('can be discarded')
     expect(app.where().fullPath).toBe(`/recipes/import/${parentId}`)
@@ -379,7 +379,7 @@ describe('discarding an import that waits', () => {
 
   it('says so on the screen of an import that was discarded', async () => {
     const app = await open(`/recipes/import/${parentId}`, {
-      [`GET ${imports}/${parentId}`]: () => Response.json(waiting({ state: 'Discarded', found: null, children: null })),
+      [`GET ${imports}/${parentId}`]: () => Response.json(makeWaiting({ state: 'Discarded', found: null, children: null })),
     })
 
     expect(app.root.querySelector('[data-discarded]')!.textContent).toContain('discarded')
@@ -391,9 +391,9 @@ describe('the queue of imports in progress', () => {
 
   it('lists what is not finished with a status for each and a link to open it', async () => {
     const app = await openQueue(queue([
-      listItem('a', 'Drafted', { name: 'Pear Tart' }),
-      listItem('b', 'Failed', { name: 'broken.pdf', failure: { code: 'Unreadable', message: 'The file could not be read.' } }),
-      listItem('c', 'NeedsChoice', { name: 'cookbook.pdf' }),
+      makeListItem('a', 'Drafted', { name: 'Pear Tart' }),
+      makeListItem('b', 'Failed', { name: 'broken.pdf', failure: { code: 'Unreadable', message: 'The file could not be read.' } }),
+      makeListItem('c', 'NeedsChoice', { name: 'cookbook.pdf' }),
     ]))
 
     const section = app.root.querySelector('[data-import-queue]')!
@@ -409,9 +409,9 @@ describe('the queue of imports in progress', () => {
 
   it('groups the recipes chosen from a document under it', async () => {
     const app = await openQueue(queue([
-      listItem('doc', 'NeedsChoice'),
-      listItem('x', 'Drafted', { name: 'Pear Tart', parentId: 'doc', partIndex: 1 }),
-      listItem('y', 'Failed', { name: 'Beet Salad', parentId: 'doc', partIndex: 2 }),
+      makeListItem('doc', 'NeedsChoice'),
+      makeListItem('x', 'Drafted', { name: 'Pear Tart', parentId: 'doc', partIndex: 1 }),
+      makeListItem('y', 'Failed', { name: 'Beet Salad', parentId: 'doc', partIndex: 2 }),
     ]))
 
     const group = app.root.querySelector('[data-import-children]')!
@@ -422,7 +422,7 @@ describe('the queue of imports in progress', () => {
 
   it('shows nothing when there is nothing in progress', async () => {
     const app = await open('/recipes/import', queue([]))
-    await vi.waitFor(() => expect(sent(app, 'GET', imports)).toHaveLength(1))
+    await vi.waitFor(() => expect(findSentRequests(app, 'GET', imports)).toHaveLength(1))
     await app.settle()
 
     expect(app.root.querySelector('[data-import-queue]')).toBeNull()
@@ -433,7 +433,7 @@ describe('the queue of imports in progress', () => {
     const app = await openQueue({
       [`GET ${imports}`]: () => {
         reads++
-        return Response.json([listItem('a', reads > 1 ? 'Drafted' : 'Queued', { name: 'Pear Tart' })])
+        return Response.json([makeListItem('a', reads > 1 ? 'Drafted' : 'Queued', { name: 'Pear Tart' })])
       },
     })
     expect(app.root.querySelector('[data-import-item]')!.textContent).toContain('Being read')
@@ -445,20 +445,20 @@ describe('the queue of imports in progress', () => {
   it('discards an item after confirmation and reads the list again', async () => {
     let discarded = false
     const app = await openQueue({
-      [`GET ${imports}`]: () => Response.json(discarded ? [] : [listItem('a', 'Failed', { name: 'broken.pdf' })]),
+      [`GET ${imports}`]: () => Response.json(discarded ? [] : [makeListItem('a', 'Failed', { name: 'broken.pdf' })]),
       [`DELETE ${imports}/a`]: () => {
         discarded = true
         return new Response(null, { status: 204 })
       },
     })
 
-    await chooseFromMenu(menuButton(app.root, 'More for broken.pdf')!, 'Discard')
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    expect(dialog()!.textContent).toContain('broken.pdf')
-    inDialog('Discard import').click()
+    await chooseFromMenu(findMenuButton(app.root, 'More for broken.pdf')!, 'Discard')
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    expect(findDialog()!.textContent).toContain('broken.pdf')
+    findInDialog('Discard import').click()
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-import-queue]')).toBeNull())
-    expect(sent(app, 'DELETE', `${imports}/a`)).toHaveLength(1)
+    expect(findSentRequests(app, 'DELETE', `${imports}/a`)).toHaveLength(1)
   })
 
   it('says the list could not be loaded when the server cannot be reached', async () => {
@@ -471,7 +471,7 @@ describe('the queue of imports in progress', () => {
     const app = await open(`/recipes/import/${childId}`, {
       [`GET ${imports}/${childId}`]: () =>
         Response.json({
-          ...waiting({ id: childId, state: 'Failed', found: null, children: null, parentId }),
+          ...makeWaiting({ id: childId, state: 'Failed', found: null, children: null, parentId }),
           failure: { code: 'NothingReadable', message: 'No recipe could be found.' },
         }),
     })

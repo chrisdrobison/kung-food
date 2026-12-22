@@ -21,10 +21,10 @@ public class CookLogKeptApart
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var log = scope.ServiceProvider.GetRequiredService<ICookLogRepository>();
-        var recipe = Soup("Soup");
+        var recipe = CreateSoup("Soup");
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
         var robin = Guid.NewGuid();
-        var entry = Entry(
+        var entry = CreateCookLogEntry(
             recipe.Id,
             new DateOnly(2026, 12, 8),
             new Rational(3, 2),
@@ -61,7 +61,7 @@ public class CookLogKeptApart
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         await Assert
             .That(
-                await Databases.Scalar<long>(
+                await Databases.QueryScalarAsync<long>(
                     admin,
                     "SELECT count(*) FROM \"CookLogVerdicts\" WHERE \"EntryId\" = @id",
                     ("id", entry.Id)
@@ -78,9 +78,9 @@ public class CookLogKeptApart
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var log = scope.ServiceProvider.GetRequiredService<ICookLogRepository>();
-        var recipe = Soup("Soup");
+        var recipe = CreateSoup("Soup");
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
-        var entry = Entry(
+        var entry = CreateCookLogEntry(
             recipe.Id,
             new DateOnly(2026, 12, 8),
             1,
@@ -111,12 +111,24 @@ public class CookLogKeptApart
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var log = scope.ServiceProvider.GetRequiredService<ICookLogRepository>();
-        var (gone, kept) = (Soup("Gone"), Soup("Kept"));
+        var (gone, kept) = (CreateSoup("Gone"), CreateSoup("Kept"));
         await recipes.AddAsync(seeded.HouseholdA, gone, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdA, kept, seeded.AccountA);
         var verdict = new EaterVerdict(Guid.NewGuid(), "Robin", Verdict.Tolerated, null);
-        var goneEntry = Entry(gone.Id, new DateOnly(2026, 12, 1), 1, seeded.AccountA, verdict);
-        var keptEntry = Entry(kept.Id, new DateOnly(2026, 12, 2), 1, seeded.AccountA, verdict);
+        var goneEntry = CreateCookLogEntry(
+            gone.Id,
+            new DateOnly(2026, 12, 1),
+            1,
+            seeded.AccountA,
+            verdict
+        );
+        var keptEntry = CreateCookLogEntry(
+            kept.Id,
+            new DateOnly(2026, 12, 2),
+            1,
+            seeded.AccountA,
+            verdict
+        );
         await log.AddAsync(seeded.HouseholdA, goneEntry);
         await log.AddAsync(seeded.HouseholdA, keptEntry);
 
@@ -127,7 +139,7 @@ public class CookLogKeptApart
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         await Assert
             .That(
-                await Databases.Scalar<long>(
+                await Databases.QueryScalarAsync<long>(
                     admin,
                     "SELECT count(*) FROM \"CookLogEntries\" WHERE \"RecipeId\" = @id",
                     ("id", gone.Id)
@@ -136,7 +148,7 @@ public class CookLogKeptApart
             .IsEqualTo(0L);
         await Assert
             .That(
-                await Databases.Scalar<long>(
+                await Databases.QueryScalarAsync<long>(
                     admin,
                     "SELECT count(*) FROM \"CookLogVerdicts\" WHERE \"EntryId\" = @id",
                     ("id", goneEntry.Id)
@@ -153,19 +165,19 @@ public class CookLogKeptApart
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var log = scope.ServiceProvider.GetRequiredService<ICookLogRepository>();
-        var recipe = Soup("Soup");
+        var recipe = CreateSoup("Soup");
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
 
         await log.AddAsync(
             seeded.HouseholdB,
-            Entry(recipe.Id, new DateOnly(2026, 12, 8), 1, seeded.AccountB)
+            CreateCookLogEntry(recipe.Id, new DateOnly(2026, 12, 8), 1, seeded.AccountB)
         );
 
         await Assert.That(await log.ListAsync(seeded.HouseholdA, recipe.Id)).IsEmpty();
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         await Assert
             .That(
-                await Databases.Scalar<long>(
+                await Databases.QueryScalarAsync<long>(
                     admin,
                     "SELECT count(*) FROM \"CookLogEntries\" WHERE \"RecipeId\" = @recipe",
                     ("recipe", recipe.Id)
@@ -174,7 +186,7 @@ public class CookLogKeptApart
             .IsEqualTo(0L);
     }
 
-    private static CookLogEntry Entry(
+    private static CookLogEntry CreateCookLogEntry(
         Guid recipeId,
         DateOnly cookedOn,
         Rational scale,
@@ -182,7 +194,7 @@ public class CookLogKeptApart
         params EaterVerdict[] verdicts
     ) => new(Guid.NewGuid(), recipeId, cookedOn, scale, null, recordedBy, Saved, verdicts);
 
-    private static Recipe Soup(string title)
+    private static Recipe CreateSoup(string title)
     {
         var line = new IngredientLine(Guid.NewGuid(), "water", null, "water", null);
         return new Recipe(

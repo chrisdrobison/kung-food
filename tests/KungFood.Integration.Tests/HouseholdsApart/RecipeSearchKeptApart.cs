@@ -17,9 +17,9 @@ public class RecipeSearchKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var soup = Sample("Barley Soup", ["1 cup pearl barley", "2 cups red lentils"]);
+        var soup = CreateSampleRecipe("Barley Soup", ["1 cup pearl barley", "2 cups red lentils"]);
         await recipes.AddAsync(home, soup, account);
-        await recipes.AddAsync(home, Sample("Pancakes", ["2 eggs"]), account);
+        await recipes.AddAsync(home, CreateSampleRecipe("Pancakes", ["2 eggs"]), account);
 
         var found = await recipes.SearchAsync(home, "lentl", 50);
 
@@ -34,7 +34,7 @@ public class RecipeSearchKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var salsa = Sample("Salsa", ["2 jalapeño peppers"]);
+        var salsa = CreateSampleRecipe("Salsa", ["2 jalapeño peppers"]);
         await recipes.AddAsync(home, salsa, account);
 
         await Assert
@@ -50,7 +50,7 @@ public class RecipeSearchKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var sauce = Sample("Sauce", ["1 ripe tomato"]);
+        var sauce = CreateSampleRecipe("Sauce", ["1 ripe tomato"]);
         await recipes.AddAsync(home, sauce, account);
 
         var found = await recipes.SearchAsync(home, "tomatoes", 50);
@@ -64,8 +64,8 @@ public class RecipeSearchKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var stew = Sample("Smoky Lentil Stew", ["1 onion"]) with { CreatedAt = Day };
-        var soup = Sample("Barley Soup", ["2 cups red lentils"]) with
+        var stew = CreateSampleRecipe("Smoky Lentil Stew", ["1 onion"]) with { CreatedAt = Day };
+        var soup = CreateSampleRecipe("Barley Soup", ["2 cups red lentils"]) with
         {
             CreatedAt = Day.AddDays(1),
         };
@@ -86,7 +86,10 @@ public class RecipeSearchKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var chili = Sample("Chili", [], ["Simmer for an hour."]) with { Notes = ["Freezes well."] };
+        var chili = CreateSampleRecipe("Chili", [], ["Simmer for an hour."]) with
+        {
+            Notes = ["Freezes well."],
+        };
         await recipes.AddAsync(home, chili, account);
 
         var byNote = await recipes.SearchAsync(home, "freezes", 50);
@@ -112,7 +115,7 @@ public class RecipeSearchKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        await recipes.AddAsync(home, Sample("Soup", ["1 onion"]), account);
+        await recipes.AddAsync(home, CreateSampleRecipe("Soup", ["1 onion"]), account);
 
         var found = await recipes.SearchAsync(home, text, 50);
 
@@ -124,8 +127,8 @@ public class RecipeSearchKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var red = Sample("Red Lentil Soup", ["1 cup red lentils"]);
-        var green = Sample("Green Lentil Soup", ["1 cup green lentils"]);
+        var red = CreateSampleRecipe("Red Lentil Soup", ["1 cup red lentils"]);
+        var green = CreateSampleRecipe("Green Lentil Soup", ["1 cup green lentils"]);
         await recipes.AddAsync(home, red, account);
         await recipes.AddAsync(home, green, account);
 
@@ -142,7 +145,7 @@ public class RecipeSearchKeptApart
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
         for (var i = 0; i < 5; i++)
-            await recipes.AddAsync(home, Sample($"Lentil soup {i}", []), account);
+            await recipes.AddAsync(home, CreateSampleRecipe($"Lentil soup {i}", []), account);
 
         await Assert.That(await recipes.SearchAsync(home, "lentil", 3)).Count().IsEqualTo(3);
     }
@@ -154,8 +157,8 @@ public class RecipeSearchKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var mine = Sample("Lentil Soup", ["1 cup lentils"]);
-        var theirs = Sample("Lentil Stew", ["2 cups lentils"]);
+        var mine = CreateSampleRecipe("Lentil Soup", ["1 cup lentils"]);
+        var theirs = CreateSampleRecipe("Lentil Stew", ["2 cups lentils"]);
         await recipes.AddAsync(seeded.HouseholdA, mine, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
 
@@ -171,7 +174,7 @@ public class RecipeSearchKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var soup = Sample("Soup", ["1 cup lentils"], ["Boil."]);
+        var soup = CreateSampleRecipe("Soup", ["1 cup lentils"], ["Boil."]);
         await recipes.AddAsync(home, soup, account);
 
         var replaced = await recipes.ReplaceAsync(
@@ -205,7 +208,7 @@ public class RecipeSearchKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var soup = Sample("Lentil Soup", ["1 cup lentils"]);
+        var soup = CreateSampleRecipe("Lentil Soup", ["1 cup lentils"]);
         await recipes.AddAsync(home, soup, account);
 
         await recipes.RemoveAsync(home, soup.Id);
@@ -248,7 +251,11 @@ public class RecipeSearchKeptApart
         }
     }
 
-    private static Recipe Sample(string title, string[] lines, string[]? steps = null) =>
+    private static Recipe CreateSampleRecipe(
+        string title,
+        string[] lines,
+        string[]? steps = null
+    ) =>
         new(
             Guid.NewGuid(),
             title,

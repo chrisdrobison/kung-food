@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toAmountDraft, formatAmountText, parseAmount, unitChoices } from './pantryAmount'
-
-const frac = (numerator: number, denominator = 1) => ({ numerator, denominator })
+import { makeFraction } from '@/test/recipeFakes'
 
 describe('parseAmount', () => {
   it.each([
@@ -11,11 +10,11 @@ describe('parseAmount', () => {
     ['3/4', 3, 4],
     [' 0.25 ', 1, 4],
   ])('reads %j as an exact fraction', (text, numerator, denominator) => {
-    expect(parseAmount(text, 'kg')).toEqual({ quantity: frac(numerator, denominator), unit: 'kg' })
+    expect(parseAmount(text, 'kg')).toEqual({ quantity: makeFraction(numerator, denominator), unit: 'kg' })
   })
 
   it('leaves the unit out for a count', () => {
-    expect(parseAmount('3', '')).toEqual({ quantity: frac(3) })
+    expect(parseAmount('3', '')).toEqual({ quantity: makeFraction(3) })
   })
 
   it.each(['', '  ', 'lots', '0', '-1', '2 cups', '1-2', '1 apple', '1/0'])('refuses %j', (text) => {
@@ -29,8 +28,8 @@ describe('parseAmount', () => {
 
 describe('toAmountDraft', () => {
   it('turns a held amount back into editable text and unit', () => {
-    expect(toAmountDraft({ quantity: frac(3, 2), unit: 'kg' })).toEqual({ text: '3/2', unit: 'kg' })
-    expect(parseAmount(toAmountDraft({ quantity: frac(3, 2), unit: 'kg' }).text, 'kg')).toEqual({ quantity: frac(3, 2), unit: 'kg' })
+    expect(toAmountDraft({ quantity: makeFraction(3, 2), unit: 'kg' })).toEqual({ text: '3/2', unit: 'kg' })
+    expect(parseAmount(toAmountDraft({ quantity: makeFraction(3, 2), unit: 'kg' }).text, 'kg')).toEqual({ quantity: makeFraction(3, 2), unit: 'kg' })
   })
 
   it('is empty for no amount', () => {
@@ -40,11 +39,11 @@ describe('toAmountDraft', () => {
 
 describe('amountText', () => {
   it('shows a metric amount in its own unit', () => {
-    expect(formatAmountText({ quantity: frac(3, 2), unit: 'kg' })).toBe('1.5 kg')
+    expect(formatAmountText({ quantity: makeFraction(3, 2), unit: 'kg' })).toBe('1.5 kg')
   })
 
   it('shows a count without a unit', () => {
-    expect(formatAmountText({ quantity: frac(3) })).toBe('3')
+    expect(formatAmountText({ quantity: makeFraction(3) })).toBe('3')
   })
 
   it('is empty for no amount', () => {

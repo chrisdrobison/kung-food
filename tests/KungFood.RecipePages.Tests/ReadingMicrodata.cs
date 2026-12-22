@@ -9,19 +9,19 @@ public class ReadingMicrodata
     [Arguments("lentil-stew-microdata-sections")]
     public async Task A_page_with_microdata_and_no_JSON_LD_gives_the_recipe(string page)
     {
-        var recipe = SavedPages.Read(page);
+        var recipe = RecipePageReading.Read(page);
 
         await Assert.That(recipe).IsNotNull();
         await Assert.That(recipe!.Method).IsEqualTo(ExtractionSource.Microdata);
         await Assert
-            .That(LentilStew.Core(recipe with { Method = ExtractionSource.JsonLd }))
+            .That(LentilStew.JoinSharedParts(recipe with { Method = ExtractionSource.JsonLd }))
             .IsEqualTo(LentilStew.Expected);
     }
 
     [Test]
     public async Task The_values_of_each_kind_of_element_are_read_by_the_microdata_rules()
     {
-        var recipe = SavedPages.Read("lentil-stew-microdata");
+        var recipe = RecipePageReading.Read("lentil-stew-microdata");
 
         await Assert.That(recipe!.ImageUrl).IsEqualTo(LentilStew.ImageUrl);
         await Assert.That(recipe.PrepTime).IsEqualTo(TimeSpan.FromMinutes(15));
@@ -39,7 +39,7 @@ public class ReadingMicrodata
     [Test]
     public async Task Sections_of_steps_in_microdata_keep_their_names()
     {
-        var recipe = SavedPages.Read("lentil-stew-microdata-sections");
+        var recipe = RecipePageReading.Read("lentil-stew-microdata-sections");
 
         await Assert
             .That(recipe!.StepSections.Select(s => s.Name ?? "-"))
@@ -49,7 +49,7 @@ public class ReadingMicrodata
     [Test]
     public async Task Properties_of_a_nested_item_are_not_the_recipes_own()
     {
-        var recipe = SavedPages.ReadHtml(
+        var recipe = RecipePageReading.ReadHtml(
             """
             <div itemscope itemtype="https://schema.org/Recipe">
               <span itemprop="name">Toast</span>
@@ -71,7 +71,7 @@ public class ReadingMicrodata
     [Test]
     public async Task Instructions_in_one_element_with_line_breaks_are_separate_steps()
     {
-        var recipe = SavedPages.ReadHtml(
+        var recipe = RecipePageReading.ReadHtml(
             """
             <div itemscope itemtype="http://schema.org/Recipe">
               <h1 itemprop="name">Toast</h1>
@@ -91,7 +91,7 @@ public class ReadingMicrodata
     [Test]
     public async Task JSON_LD_is_used_when_the_page_has_both()
     {
-        var recipe = SavedPages.ReadHtml(
+        var recipe = RecipePageReading.ReadHtml(
             """
             <script type="application/ld+json">{"@type":"Recipe","name":"From JSON-LD","recipeIngredient":["a"]}</script>
             <div itemscope itemtype="http://schema.org/Recipe"><h1 itemprop="name">From microdata</h1></div>
@@ -105,7 +105,7 @@ public class ReadingMicrodata
     [Test]
     public async Task Microdata_is_used_when_the_JSON_LD_holds_no_recipe()
     {
-        var recipe = SavedPages.ReadHtml(
+        var recipe = RecipePageReading.ReadHtml(
             """
             <script type="application/ld+json">{"@type":"WebPage"}</script>
             <div itemscope itemtype="http://schema.org/Recipe"><h1 itemprop="name">From microdata</h1></div>

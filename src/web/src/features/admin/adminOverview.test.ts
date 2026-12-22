@@ -15,7 +15,7 @@ import {
 } from './adminOverviewText'
 
 const ranAt = '2026-12-20T14:05:00Z'
-const check = (unrecordedCount: number, missingCount: number): Pick<AdminOverview, 'storageCheck'> => ({
+const makeStorageCheck = (unrecordedCount: number, missingCount: number): Pick<AdminOverview, 'storageCheck'> => ({
   storageCheck: { ranAt, unrecordedCount, unrecordedBytes: 12 * 1024 * 1024, missingCount, missingBytes: 2 * 1024 * 1024 },
 })
 
@@ -60,14 +60,14 @@ describe('the admin overview words', () => {
   })
 
   it('says there is no drift, with the time, when nothing was found', () => {
-    expect(formatStorageCheckValue(check(0, 0))).toBe('No drift')
-    expect(buildStorageCheckLines(check(0, 0))).toEqual([`Checked ${formatActionTime(ranAt)}`])
+    expect(formatStorageCheckValue(makeStorageCheck(0, 0))).toBe('No drift')
+    expect(buildStorageCheckLines(makeStorageCheck(0, 0))).toEqual([`Checked ${formatActionTime(ranAt)}`])
   })
 
   it('lists only the findings above zero, with the singular for one', () => {
-    expect(formatStorageCheckValue(check(4, 0))).toBe('Drift found')
-    expect(buildStorageCheckLines(check(4, 0))).toEqual(['4 unrecorded files (12 MB)', `Checked ${formatActionTime(ranAt)}`])
-    expect(buildStorageCheckLines(check(1, 1))).toEqual(['1 unrecorded file (12 MB)', '1 missing file (2 MB)', `Checked ${formatActionTime(ranAt)}`])
-    expect(buildStorageCheckLines(check(0, 1))).toEqual(['1 missing file (2 MB)', `Checked ${formatActionTime(ranAt)}`])
+    expect(formatStorageCheckValue(makeStorageCheck(4, 0))).toBe('Drift found')
+    expect(buildStorageCheckLines(makeStorageCheck(4, 0))).toEqual(['4 unrecorded files (12 MB)', `Checked ${formatActionTime(ranAt)}`])
+    expect(buildStorageCheckLines(makeStorageCheck(1, 1))).toEqual(['1 unrecorded file (12 MB)', '1 missing file (2 MB)', `Checked ${formatActionTime(ranAt)}`])
+    expect(buildStorageCheckLines(makeStorageCheck(0, 1))).toEqual(['1 missing file (2 MB)', `Checked ${formatActionTime(ranAt)}`])
   })
 })

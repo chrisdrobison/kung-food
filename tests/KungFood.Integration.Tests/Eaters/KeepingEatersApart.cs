@@ -14,8 +14,8 @@ public class KeepingEatersApart
     [Test]
     public async Task Another_household_neither_lists_reads_changes_nor_removes_an_eater()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         var robin = (
             await App.Send<Result<Eater>>(new AddEater(sam.Caller, "Robin", [DietaryFlag.NutFree]))
         ).Value;
@@ -39,8 +39,8 @@ public class KeepingEatersApart
     [Test]
     public async Task An_eater_that_does_not_exist_is_refused_the_same_way_as_another_household_s()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         var robin = (await App.Send<Result<Eater>>(new AddEater(sam.Caller, "Robin", []))).Value;
 
         var someoneElses = await App.Send<Result<Eater>>(new GetEater(alex.Caller, robin.Id));
@@ -57,8 +57,8 @@ public class KeepingEatersApart
     [Test]
     public async Task A_member_s_flags_in_one_household_do_not_follow_them_to_another()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         await App.Send<Result<Eater>>(
             new UpdateEater(alex.Caller, alex.AccountId, "Alex", [DietaryFlag.Vegan])
         );

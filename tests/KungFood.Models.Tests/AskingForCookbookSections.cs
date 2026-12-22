@@ -14,8 +14,8 @@ public class AskingForCookbookSections
     [Test]
     public async Task The_answer_is_asked_for_by_a_flat_schema_with_every_property_required_and_read_strictly()
     {
-        var client = ScriptedChatClient.Replying(Answer);
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var client = ScriptedChatClient.CreateReplying(Answer);
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<SectionSuggestionAnswer>(
             ModelCapability.SuggestCookbookSections,
@@ -48,8 +48,8 @@ public class AskingForCookbookSections
     [Test]
     public async Task An_answer_with_text_where_a_recipe_number_belongs_is_not_in_the_schema()
     {
-        var client = ScriptedChatClient.Replying(Answer.Replace("[1,3]", "[\"first\"]"));
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var client = ScriptedChatClient.CreateReplying(Answer.Replace("[1,3]", "[\"first\"]"));
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<SectionSuggestionAnswer>(
             ModelCapability.SuggestCookbookSections,
@@ -68,12 +68,12 @@ public class AskingForCookbookSections
         string model
     )
     {
-        var client = ScriptedChatClient.Replying(
+        var client = ScriptedChatClient.CreateReplying(
             """{"sections":[]}""",
             inputTokens: 1_000_000,
             outputTokens: 1_000_000
         );
-        var gateway = GatewayHost.Gateway(
+        var gateway = GatewayHost.CreateGateway(
             client,
             ("Models:Provider", provider),
             ("Models:Anthropic:ApiKey", "sk-stand-in")

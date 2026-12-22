@@ -95,9 +95,9 @@ public class DependencyRules
         "Aspire",
     ];
 
-    public static IEnumerable<string> ProjectNames() => Allowed.Keys;
+    public static IEnumerable<string> GetProjectNames() => Allowed.Keys;
 
-    public static IEnumerable<string> DataSources() => Allowed.Keys.Where(IsDataSource);
+    public static IEnumerable<string> GetDataSources() => Allowed.Keys.Where(IsDataSource);
 
     private static bool IsDataSource(string project) =>
         project.StartsWith("DataSources.", StringComparison.Ordinal);
@@ -110,14 +110,14 @@ public class DependencyRules
     [Test]
     public async Task Every_source_project_has_a_dependency_rule()
     {
-        await Assert.That(SourceTree.Projects()).IsEquivalentTo(Allowed.Keys.Order());
+        await Assert.That(SourceTree.ListProjects()).IsEquivalentTo(Allowed.Keys.Order());
     }
 
     [Test]
-    [MethodDataSource(nameof(ProjectNames))]
+    [MethodDataSource(nameof(GetProjectNames))]
     public async Task A_project_references_only_the_projects_inside_it(string project)
     {
-        var forbidden = SourceTree.ProjectReferences(project).Except(Allowed[project]);
+        var forbidden = SourceTree.ReadProjectReferences(project).Except(Allowed[project]);
 
         await Assert.That(forbidden).IsEmpty();
     }
@@ -125,17 +125,17 @@ public class DependencyRules
     [Test]
     public async Task Data_sources_are_found_under_src_DataSources()
     {
-        await Assert.That(DataSources()).IsNotEmpty();
+        await Assert.That(GetDataSources()).IsNotEmpty();
         await Assert
-            .That(SourceTree.Projects().Where(IsDataSource))
-            .IsEquivalentTo(DataSources().Order());
+            .That(SourceTree.ListProjects().Where(IsDataSource))
+            .IsEquivalentTo(GetDataSources().Order());
     }
 
     [Test]
-    [MethodDataSource(nameof(DataSources))]
+    [MethodDataSource(nameof(GetDataSources))]
     public async Task A_data_source_cannot_reference_Application(string dataSource)
     {
-        var references = SourceTree.ProjectReferences(dataSource);
+        var references = SourceTree.ReadProjectReferences(dataSource);
 
         await Assert
             .That(references)
@@ -148,7 +148,7 @@ public class DependencyRules
     [Test]
     public async Task Interactors_cannot_reference_a_data_source()
     {
-        var dataSources = SourceTree.ProjectReferences("Interactors").Where(IsDataSource);
+        var dataSources = SourceTree.ReadProjectReferences("Interactors").Where(IsDataSource);
 
         await Assert
             .That(dataSources)
@@ -166,7 +166,7 @@ public class DependencyRules
     public async Task The_core_resolves_no_messaging_database_or_web_packages(string project)
     {
         var forbidden = SourceTree
-            .ResolvedPackages(project)
+            .ReadResolvedPackages(project)
             .Where(p => Matches(p, OutwardPackages));
 
         await Assert.That(forbidden).IsEmpty();
@@ -181,7 +181,7 @@ public class DependencyRules
     public async Task The_image_library_is_reached_only_through_the_port(string project)
     {
         var forbidden = SourceTree
-            .ResolvedPackages(project)
+            .ReadResolvedPackages(project)
             .Where(p => Matches(p, ["Meziantou.Framework"]));
 
         await Assert
@@ -200,7 +200,9 @@ public class DependencyRules
     [Arguments("Interactors")]
     public async Task The_HTML_parser_is_reached_only_through_the_port(string project)
     {
-        var forbidden = SourceTree.ResolvedPackages(project).Where(p => Matches(p, ["AngleSharp"]));
+        var forbidden = SourceTree
+            .ReadResolvedPackages(project)
+            .Where(p => Matches(p, ["AngleSharp"]));
 
         await Assert
             .That(forbidden)
@@ -219,7 +221,7 @@ public class DependencyRules
     public async Task The_PDF_and_Word_libraries_are_reached_only_through_the_port(string project)
     {
         var forbidden = SourceTree
-            .ResolvedPackages(project)
+            .ReadResolvedPackages(project)
             .Where(p => Matches(p, ["PdfPig", "DocumentFormat.OpenXml"]));
 
         await Assert
@@ -239,7 +241,7 @@ public class DependencyRules
     public async Task The_model_SDKs_are_reached_only_through_the_port(string project)
     {
         var forbidden = SourceTree
-            .ResolvedPackages(project)
+            .ReadResolvedPackages(project)
             .Where(p => Matches(p, ModelPackages.SelectMany(v => v.Value)));
 
         await Assert
@@ -262,7 +264,7 @@ public class DependencyRules
             .SelectMany(v => v.Value)
             .Except(ModelPackages[project]);
 
-        var forbidden = SourceTree.ResolvedPackages(project).Where(p => Matches(p, others));
+        var forbidden = SourceTree.ReadResolvedPackages(project).Where(p => Matches(p, others));
 
         await Assert
             .That(forbidden)
@@ -276,7 +278,7 @@ public class DependencyRules
     public async Task Application_resolves_FluentResults_and_no_other_package()
     {
         await Assert
-            .That(SourceTree.ResolvedPackages("Application"))
+            .That(SourceTree.ReadResolvedPackages("Application"))
             .IsEquivalentTo(["FluentResults"])
             .Because(
                 "Application holds messages and refusals, and a refusal is a FluentResults Error. It needs no other package."
@@ -287,7 +289,7 @@ public class DependencyRules
     public async Task Repositories_resolves_no_packages_at_all()
     {
         await Assert
-            .That(SourceTree.ResolvedPackages("Repositories"))
+            .That(SourceTree.ReadResolvedPackages("Repositories"))
             .IsEmpty()
             .Because("Repositories holds interfaces over Domain types, so it needs no package.");
     }
@@ -295,7 +297,7 @@ public class DependencyRules
     [Test]
     public async Task Interactors_hold_Wolverine_and_resolve_no_database_web_or_orchestration_packages()
     {
-        var resolved = SourceTree.ResolvedPackages("Interactors");
+        var resolved = SourceTree.ReadResolvedPackages("Interactors");
 
         await Assert.That(resolved).Contains("WolverineFx");
         await Assert
@@ -309,7 +311,7 @@ public class DependencyRules
     [Test]
     public async Task The_specs_reference_the_core_and_never_a_data_source()
     {
-        var references = SourceTree.ProjectReferences("Specs", "tests");
+        var references = SourceTree.ReadProjectReferences("Specs", "tests");
 
         await Assert.That(references).IsNotEmpty();
         await Assert
@@ -330,7 +332,7 @@ public class DependencyRules
     [Test]
     public async Task The_shared_test_library_references_only_ports_and_the_domain()
     {
-        var references = SourceTree.ProjectReferences("Testing", "tests");
+        var references = SourceTree.ReadProjectReferences("Testing", "tests");
 
         await Assert
             .That(references.Except(["Repositories", "Domain", "Kitchen"]))
@@ -344,7 +346,7 @@ public class DependencyRules
     public async Task The_specs_resolve_no_database_or_orchestration_packages()
     {
         var forbidden = SourceTree
-            .ResolvedPackages("Specs", "tests")
+            .ReadResolvedPackages("Specs", "tests")
             .Where(p => Matches(p, SpecsForbiddenPackages));
 
         await Assert.That(forbidden).IsEmpty();
@@ -353,7 +355,7 @@ public class DependencyRules
     [Test]
     public async Task Only_HouseholdFiles_depends_on_the_blob_store_in_Interactors()
     {
-        var files = SourceTree.CSharpFiles("src/KungFood.Interactors");
+        var files = SourceTree.ReadCSharpFiles("src/KungFood.Interactors");
         var users = files
             .Where(file => file.Text.Contains("IBlobStore", StringComparison.Ordinal))
             .Select(file => file.Path);

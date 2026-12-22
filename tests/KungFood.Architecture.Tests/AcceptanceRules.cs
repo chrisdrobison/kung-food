@@ -16,7 +16,7 @@ public class AcceptanceRules
     public async Task The_acceptance_tests_reference_only_the_AppHost_and_the_stand_ins()
     {
         await Assert
-            .That(SourceTree.ProjectReferences("Acceptance", "tests"))
+            .That(SourceTree.ReadProjectReferences("Acceptance", "tests"))
             .IsEquivalentTo(["AppHost", "StandIns"])
             .Because(
                 "The browser drives the system the AppHost starts, and the stand-in provider plays the outside world beside it. It needs no other project of ours."
@@ -27,7 +27,7 @@ public class AcceptanceRules
     public async Task The_stand_ins_reference_no_project_of_ours()
     {
         await Assert
-            .That(SourceTree.ProjectReferences("StandIns", "tests"))
+            .That(SourceTree.ReadProjectReferences("StandIns", "tests"))
             .IsEmpty()
             .Because(
                 "A stand-in plays something outside the system, such as Google. If it could name our code, a tier that uses it would reach into the system."
@@ -37,7 +37,7 @@ public class AcceptanceRules
     [Test]
     public async Task The_acceptance_tests_see_the_system_only_through_the_browser()
     {
-        var files = SourceTree.CSharpFiles("tests/KungFood.Acceptance");
+        var files = SourceTree.ReadCSharpFiles("tests/KungFood.Acceptance");
 
         await Assert.That(files).IsNotEmpty();
         await Assert

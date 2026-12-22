@@ -20,36 +20,36 @@ public class DownloadingARecipe
     [Test]
     public async Task An_imported_recipe_is_written_in_full_as_schema_org_JSON_LD_with_its_source()
     {
-        var sam = await App.NewHouseholdAsync();
-        await App.Keep(sam, ExportFixtures.ImportedApplePie());
+        var sam = await App.CreateHouseholdAsync();
+        await App.Keep(sam, ExportFixtures.CreateImportedApplePie());
 
-        var file = await App.Download(sam, ExportFixtures.Id(1));
+        var file = await App.Download(sam, ExportFixtures.CreateFixedId(1));
 
         await Assert.That(file.ContentType).IsEqualTo("application/ld+json");
         await Assert.That(file.FileName).IsEqualTo("grand-mere-s-apple-pie.jsonld");
         await Assert
             .That(Encoding.UTF8.GetString(file.Content))
-            .IsEqualTo(ExportFixtures.Expected("imported-apple-pie.jsonld"));
+            .IsEqualTo(ExportFixtures.ReadExpectedFile("imported-apple-pie.jsonld"));
     }
 
     [Test]
     public async Task A_hand_written_recipe_has_no_source_no_times_and_one_flat_list_of_steps()
     {
-        var sam = await App.NewHouseholdAsync();
-        await App.Keep(sam, ExportFixtures.HandwrittenToast());
+        var sam = await App.CreateHouseholdAsync();
+        await App.Keep(sam, ExportFixtures.CreateHandwrittenToast());
 
-        var file = await App.Download(sam, ExportFixtures.Id(2));
+        var file = await App.Download(sam, ExportFixtures.CreateFixedId(2));
 
         await Assert
             .That(Encoding.UTF8.GetString(file.Content))
-            .IsEqualTo(ExportFixtures.Expected("handwritten-toast.jsonld"));
+            .IsEqualTo(ExportFixtures.ReadExpectedFile("handwritten-toast.jsonld"));
     }
 
     [Test]
     public async Task The_same_recipe_gives_the_same_bytes_every_time()
     {
-        var sam = await App.NewHouseholdAsync();
-        var pie = ExportFixtures.ImportedApplePie(ExportFixtures.OwnIds());
+        var sam = await App.CreateHouseholdAsync();
+        var pie = ExportFixtures.CreateImportedApplePie(ExportFixtures.CreateOwnIdGenerator());
         await App.Keep(sam, pie);
 
         var first = await App.Download(sam, pie.Id);
@@ -61,8 +61,8 @@ public class DownloadingARecipe
     [Test]
     public async Task Quantities_are_written_as_the_exact_fractions_they_are_stored_as()
     {
-        var sam = await App.NewHouseholdAsync();
-        var pie = ExportFixtures.ImportedApplePie(ExportFixtures.OwnIds());
+        var sam = await App.CreateHouseholdAsync();
+        var pie = ExportFixtures.CreateImportedApplePie(ExportFixtures.CreateOwnIdGenerator());
         await App.Keep(sam, pie);
 
         var file = await App.Download(sam, pie.Id);
@@ -94,8 +94,8 @@ public class DownloadingARecipe
     [Test]
     public async Task The_ingredients_are_the_original_text_in_order_and_the_groups_are_kept_under_the_extension()
     {
-        var sam = await App.NewHouseholdAsync();
-        var pie = ExportFixtures.ImportedApplePie(ExportFixtures.OwnIds());
+        var sam = await App.CreateHouseholdAsync();
+        var pie = ExportFixtures.CreateImportedApplePie(ExportFixtures.CreateOwnIdGenerator());
         await App.Keep(sam, pie);
 
         var file = await App.Download(sam, pie.Id);
@@ -137,8 +137,10 @@ public class DownloadingARecipe
         string expected
     )
     {
-        var sam = await App.NewHouseholdAsync();
-        var recipe = ExportFixtures.HandwrittenToast(ExportFixtures.OwnIds()) with
+        var sam = await App.CreateHouseholdAsync();
+        var recipe = ExportFixtures.CreateHandwrittenToast(
+            ExportFixtures.CreateOwnIdGenerator()
+        ) with
         {
             Title = title,
         };
@@ -152,8 +154,10 @@ public class DownloadingARecipe
     [Test]
     public async Task A_long_title_gives_a_name_of_at_most_60_characters_that_does_not_end_in_a_hyphen()
     {
-        var sam = await App.NewHouseholdAsync();
-        var recipe = ExportFixtures.HandwrittenToast(ExportFixtures.OwnIds()) with
+        var sam = await App.CreateHouseholdAsync();
+        var recipe = ExportFixtures.CreateHandwrittenToast(
+            ExportFixtures.CreateOwnIdGenerator()
+        ) with
         {
             Title = string.Join(' ', Enumerable.Repeat("slow roasted tomato", 8)),
         };
@@ -170,8 +174,8 @@ public class DownloadingARecipe
     [Test]
     public async Task A_recipe_of_another_household_and_one_that_does_not_exist_both_read_as_not_found()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        var toast = ExportFixtures.HandwrittenToast(ExportFixtures.OwnIds());
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        var toast = ExportFixtures.CreateHandwrittenToast(ExportFixtures.CreateOwnIdGenerator());
         await App.Keep(sam, toast);
 
         var theirs = await App.Send<Result<ExportedRecipeFile>>(new ExportRecipe(alex, toast.Id));
@@ -186,7 +190,7 @@ public class DownloadingARecipe
     [Test]
     public async Task The_file_is_what_the_recipe_page_reader_reads_back_from_a_page()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var pie = (
             await App.Send<Result<Recipe>>(
                 new CreateRecipe(
@@ -220,7 +224,7 @@ public class DownloadingARecipe
         var page =
             $"<html><head><script type=\"application/ld+json\">{Encoding.UTF8.GetString(file.Content)}</script></head><body></body></html>";
 
-        var recipe = await App.Through<IRecipePageReader, ExtractedRecipe?>(reader =>
+        var recipe = await App.UsePortAsync<IRecipePageReader, ExtractedRecipe?>(reader =>
             Task.FromResult(reader.Read(page, new Uri("https://example.test/pie")))
         );
 

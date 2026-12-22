@@ -6,48 +6,50 @@ namespace KungFood.Kitchen.Tests;
 /// <summary>Larger amounts never show smaller, ranges stay ordered, and showing a shown value again changes nothing.</summary>
 public class DisplayOrderPropertyTests
 {
-    private static string? NotSmaller(OrderedPair pair)
+    private static string? CheckNotSmaller(OrderedAmountPair pair)
     {
         var low = QuantityDisplay.Display(pair.Lower, pair.View, pair.Tolerance).Low!;
         var high = QuantityDisplay.Display(pair.Upper, pair.View, pair.Tolerance).Low!;
         var (lowValue, highValue) = (
-            Value(low, pair.Lower, pair.View),
-            Value(high, pair.Upper, pair.View)
+            SumDisplayValue(low, pair.Lower, pair.View),
+            SumDisplayValue(high, pair.Upper, pair.View)
         );
         return lowValue <= highValue
             ? null
-            : $"the smaller amount shows {Terms(low)} which is more than {Terms(high)}";
+            : $"the smaller amount shows {DescribeTerms(low)} which is more than {DescribeTerms(high)}";
     }
 
     [Test]
     public void A_larger_amount_never_shows_smaller_in_us_volumes()
     {
         KitchenGenerators
-            .OrderedPairs(u => u?.Dimension == Dimension.Volume)
+            .GenerateOrderedPairs(u => u?.Dimension == Dimension.Volume)
             .Where(p => p.View == UnitSystem.Us)
-            .Holds(NotSmaller);
+            .AssertHolds(CheckNotSmaller);
     }
 
     [Test]
     public void A_larger_amount_never_shows_smaller_in_metric_volumes_and_masses_and_counts()
     {
         KitchenGenerators
-            .OrderedPairs(u => u is null || u.Dimension is Dimension.Volume or Dimension.Mass)
+            .GenerateOrderedPairs(u =>
+                u is null || u.Dimension is Dimension.Volume or Dimension.Mass
+            )
             .Where(p => p.View == UnitSystem.Metric || p.Lower.Unit is null)
-            .Holds(NotSmaller);
+            .AssertHolds(CheckNotSmaller);
     }
 
     [Test]
     public void A_larger_amount_never_shows_smaller_in_us_weights_except_around_a_third_of_a_pound()
     {
         KitchenGenerators
-            .OrderedPairs(u => u?.Dimension == Dimension.Mass)
+            .GenerateOrderedPairs(u => u?.Dimension == Dimension.Mass)
             .Where(p =>
                 p.View == UnitSystem.Us
                 && !IsExactThirdOfAPound(p.Lower)
                 && !IsExactThirdOfAPound(p.Upper)
             )
-            .Holds(NotSmaller);
+            .AssertHolds(CheckNotSmaller);
     }
 
     [Test]
@@ -67,7 +69,7 @@ public class DisplayOrderPropertyTests
     public void A_range_never_shows_its_low_end_above_its_high_end_except_around_a_third_of_a_pound()
     {
         KitchenGenerators
-            .OrderedPairs()
+            .GenerateOrderedPairs()
             .Where(p =>
                 !(
                     p.Lower.Unit?.Dimension == Dimension.Mass
@@ -75,13 +77,15 @@ public class DisplayOrderPropertyTests
                     && (IsExactThirdOfAPound(p.Lower) || IsExactThirdOfAPound(p.Upper))
                 )
             )
-            .Holds(p =>
+            .AssertHolds(p =>
             {
                 var range = Quantity.Range(p.Lower.Lo, p.Upper.Lo, p.Lower.Unit);
                 var shown = QuantityDisplay.Display(range, p.View, p.Tolerance);
-                return Value(shown.Low!, range, p.View) <= Value(shown.High!, range, p.View)
+                return
+                    SumDisplayValue(shown.Low!, range, p.View)
+                    <= SumDisplayValue(shown.High!, range, p.View)
                     ? null
-                    : $"low shows {Terms(shown.Low!)} above high {Terms(shown.High!)}";
+                    : $"low shows {DescribeTerms(shown.Low!)} above high {DescribeTerms(shown.High!)}";
             });
     }
 
@@ -89,9 +93,9 @@ public class DisplayOrderPropertyTests
     public void Each_end_of_a_range_shows_as_it_would_alone()
     {
         KitchenGenerators
-            .Scenarios()
+            .GenerateScenarios()
             .Where(s => s.Quantity.Kind == QuantityKind.Range)
-            .Holds(s =>
+            .AssertHolds(s =>
             {
                 var scaled = s.Scaled;
                 var shown = s.Shown;
@@ -101,7 +105,7 @@ public class DisplayOrderPropertyTests
                 var high = QuantityDisplay
                     .Display(Quantity.Exact(scaled.Hi!.Value, scaled.Unit), s.View, s.Tolerance)
                     .Low!;
-                return Same(shown.Low!, low) && Same(shown.High!, high)
+                return AreSame(shown.Low!, low) && AreSame(shown.High!, high)
                     ? null
                     : "a range end shows differently from the same amount alone";
             });
@@ -111,17 +115,17 @@ public class DisplayOrderPropertyTests
     public void Showing_a_shown_weight_or_count_again_gives_the_same_display()
     {
         KitchenGenerators
-            .Scenarios(u => u?.Dimension != Dimension.Volume)
-            .Holds(s => Reshown(s, _ => true));
+            .GenerateScenarios(u => u?.Dimension != Dimension.Volume)
+            .AssertHolds(s => CheckReshown(s, _ => true));
     }
 
     [Test]
     public void Showing_a_shown_metric_volume_again_gives_the_same_display_unless_it_is_a_teaspoon_fallback()
     {
         KitchenGenerators
-            .Scenarios(u => u?.Dimension == Dimension.Volume, UnitSystem.Metric)
-            .Holds(s =>
-                Reshown(s, shown =>
+            .GenerateScenarios(u => u?.Dimension == Dimension.Volume, UnitSystem.Metric)
+            .AssertHolds(s =>
+                CheckReshown(s, shown =>
                     shown.Terms is not [{ Unit: var unit }]
                     || unit != Unit.Teaspoon
                     || IsOwnedUsVolumeMeasure(shown.Terms)
@@ -133,9 +137,11 @@ public class DisplayOrderPropertyTests
     public void Showing_a_shown_single_owned_us_volume_measure_again_gives_the_same_display()
     {
         KitchenGenerators
-            .Scenarios(u => u?.Dimension == Dimension.Volume, UnitSystem.Us)
-            .Holds(s =>
-                Reshown(s, shown => shown.Terms.Count == 1 && IsOwnedUsVolumeMeasure(shown.Terms))
+            .GenerateScenarios(u => u?.Dimension == Dimension.Volume, UnitSystem.Us)
+            .AssertHolds(s =>
+                CheckReshown(s, shown =>
+                    shown.Terms.Count == 1 && IsOwnedUsVolumeMeasure(shown.Terms)
+                )
             );
     }
 
@@ -154,18 +160,18 @@ public class DisplayOrderPropertyTests
         await Assert.That(again.Text).IsEqualTo("⅓ cup");
     }
 
-    private static string? Reshown(Scenario s, Func<DisplayAmount, bool> applies)
+    private static string? CheckReshown(DisplayCase s, Func<DisplayAmount, bool> applies)
     {
-        foreach (var (_, shown) in Ends(s.Scaled, s.Shown, s.View))
+        foreach (var (_, shown) in ListEnds(s.Scaled, s.Shown, s.View))
         {
             if (shown.Form == DisplayForm.Pinch || !applies(shown))
             {
                 continue;
             }
             var again = QuantityDisplay.Display(Rebuild(shown), s.View, s.Tolerance).Low!;
-            if (!Same(shown, again))
+            if (!AreSame(shown, again))
             {
-                return $"{Terms(shown)} shows again as {Terms(again)}";
+                return $"{DescribeTerms(shown)} shows again as {DescribeTerms(again)}";
             }
         }
         return null;
@@ -186,7 +192,7 @@ public class DisplayOrderPropertyTests
         return Quantity.Exact(amount, smallest);
     }
 
-    private static bool Same(DisplayAmount a, DisplayAmount b) =>
+    private static bool AreSame(DisplayAmount a, DisplayAmount b) =>
         a.Form == b.Form
         && a.Terms.Count == b.Terms.Count
         && a.Terms.Zip(b.Terms)

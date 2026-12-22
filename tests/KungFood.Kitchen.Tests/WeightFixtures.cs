@@ -61,8 +61,8 @@ public static class WeightFixtures
             portion.TryGetProperty("preparation", out var preparation)
                 ? preparation.GetString()
                 : null,
-            Fraction(portion.GetProperty("amount")),
-            Fraction(portion.GetProperty("grams"))
+            ParseFraction(portion.GetProperty("amount")),
+            ParseFraction(portion.GetProperty("grams"))
         );
 
     private static WeightPortion ParseHousehold(JsonElement weight) =>
@@ -72,7 +72,7 @@ public static class WeightFixtures
                 ? preparation.GetString()
                 : null,
             Rational.One,
-            Fraction(weight.GetProperty("grams")),
+            ParseFraction(weight.GetProperty("grams")),
             WeightSource.Household
         );
 
@@ -84,12 +84,12 @@ public static class WeightFixtures
         var unit = input.TryGetProperty("unit", out var code)
             ? Unit.Find(code.GetString()!)!
             : null;
-        var amount = Fraction(input.GetProperty("amount"));
+        var amount = ParseFraction(input.GetProperty("amount"));
         return kind switch
         {
             "exact" => Quantity.Exact(amount, unit),
             "approximate" => Quantity.Approximate(amount, unit),
-            "range" => Quantity.Range(amount, Fraction(input.GetProperty("to")), unit),
+            "range" => Quantity.Range(amount, ParseFraction(input.GetProperty("to")), unit),
             _ => throw new InvalidDataException($"Unknown quantity kind '{kind}'."),
         };
     }
@@ -98,8 +98,8 @@ public static class WeightFixtures
         expect.TryGetProperty("none", out var none) && none.GetBoolean()
             ? null
             : new FoodWeight(
-                Fraction(expect.GetProperty("grams")),
-                expect.TryGetProperty("to", out var to) ? Fraction(to) : null,
+                ParseFraction(expect.GetProperty("grams")),
+                expect.TryGetProperty("to", out var to) ? ParseFraction(to) : null,
                 expect.GetProperty("estimated").GetBoolean(),
                 expect.TryGetProperty("basis", out var basis)
                     ? new WeightBasis(
@@ -107,19 +107,11 @@ public static class WeightFixtures
                         basis.TryGetProperty("preparation", out var preparation)
                             ? preparation.GetString()
                             : null,
-                        Fraction(basis.GetProperty("grams"))
+                        ParseFraction(basis.GetProperty("grams"))
                     )
                     : null,
                 expect.TryGetProperty("source", out var source) && source.GetString() == "household"
                     ? WeightSource.Household
                     : WeightSource.Usda
             );
-
-    internal static Rational Fraction(JsonElement fraction) =>
-        new(Integer(fraction.GetProperty("n")), Integer(fraction.GetProperty("d")));
-
-    private static BigInteger Integer(JsonElement value) =>
-        BigInteger.Parse(
-            value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText()
-        );
 }

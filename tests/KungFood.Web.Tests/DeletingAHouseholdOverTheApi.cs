@@ -19,15 +19,15 @@ public class DeletingAHouseholdOverTheApi
     public async Task Asking_sends_who_asked_the_household_the_name_and_when_the_session_signed_in_and_answers_202()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<DeleteSuspendedHousehold>().RespondWith(Result.Ok());
 
-        var response = await site.Client(Ana, SignedIn)
+        var response = await site.CreateClient(Ana, SignedIn)
             .PostAsJsonAsync($"/api/admin/households/{Household}/deletion", new { name = "Alder" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
         await Assert
-            .That(Sent<DeleteSuspendedHousehold>(site))
+            .That(site.FindSent<DeleteSuspendedHousehold>())
             .IsEquivalentTo([new DeleteSuspendedHousehold(Ana, Household, "Alder", SignedIn)]);
     }
 
@@ -59,11 +59,11 @@ public class DeletingAHouseholdOverTheApi
     )
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<DeleteSuspendedHousehold>()
             .RespondWith(Result.Fail((IError)Activator.CreateInstance(error)!));
 
-        var response = await site.Client(Ana, SignedIn)
+        var response = await site.CreateClient(Ana, SignedIn)
             .PostAsJsonAsync($"/api/admin/households/{Household}/deletion", new { name = "Alder" });
 
         await Assert.That((int)response.StatusCode).IsEqualTo(status);
@@ -76,7 +76,4 @@ public class DeletingAHouseholdOverTheApi
             .IsEqualTo($"urn:kungfood:problem:{slug}");
         await Assert.That(problem.GetProperty("detail").GetString()).IsEqualTo(detail);
     }
-
-    private static List<T> Sent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

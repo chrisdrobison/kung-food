@@ -28,7 +28,7 @@ public class SignUpInvitesOverTheApi
     )
     {
         using var site = new EdgeOnlySite(sendsEmail: sendsEmail);
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         var id = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ListSignUpInvites>()
             .RespondWith(
@@ -37,7 +37,7 @@ public class SignUpInvitesOverTheApi
                 ])
             );
 
-        var response = await site.Client(Ana).GetAsync("/api/admin/sign-up-invites");
+        var response = await site.CreateClient(Ana).GetAsync("/api/admin/sign-up-invites");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -58,14 +58,14 @@ public class SignUpInvitesOverTheApi
     public async Task Making_an_invite_is_a_201_with_its_token_and_the_message_names_the_admin_the_email_and_the_register_page()
     {
         using var site = new EdgeOnlySite(sendsEmail: true);
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         var id = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<CreateSignUpInvite>()
             .RespondWith(
                 Result.Ok(new CreateSignUpInviteResult(id, "a-token", Made.AddDays(14), true))
             );
 
-        var response = await site.Client(Ana)
+        var response = await site.CreateClient(Ana)
             .PostAsJsonAsync(
                 "/api/admin/sign-up-invites",
                 new { email = "cy@example.test", sendEmail = true }
@@ -80,13 +80,13 @@ public class SignUpInvitesOverTheApi
         await Assert.That(body.GetProperty("token").GetString()).IsEqualTo("a-token");
         await Assert.That(body.GetProperty("emailed").GetBoolean()).IsTrue();
         await Assert
-            .That(Sent<CreateSignUpInvite>(site))
+            .That(site.FindSent<CreateSignUpInvite>())
             .IsEquivalentTo([
                 new CreateSignUpInvite(
                     Ana,
                     "cy@example.test",
                     true,
-                    $"{BuiltSite.Origin}/register"
+                    $"{StubbedWebRootSite.Origin}/register"
                 ),
             ]);
     }
@@ -95,17 +95,19 @@ public class SignUpInvitesOverTheApi
     public async Task Asking_to_email_the_link_on_a_server_that_sends_no_email_is_a_400_and_nothing_is_made()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
 
-        var response = await site.Client(Ana)
+        var response = await site.CreateClient(Ana)
             .PostAsJsonAsync(
                 "/api/admin/sign-up-invites",
                 new { email = "cy@example.test", sendEmail = true }
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-        await Assert.That(await SlugOf(response)).IsEqualTo("sign-up-invite-not-emailable");
-        await Assert.That(Sent<CreateSignUpInvite>(site)).IsEmpty();
+        await Assert
+            .That(await ReadProblemSlugAsync(response))
+            .IsEqualTo("sign-up-invite-not-emailable");
+        await Assert.That(site.FindSent<CreateSignUpInvite>()).IsEmpty();
     }
 
     [Test]
@@ -118,13 +120,13 @@ public class SignUpInvitesOverTheApi
     )
     {
         using var site = new EdgeOnlySite(sendsEmail: true);
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<CreateSignUpInvite>()
             .RespondWith(
                 Result.Fail<CreateSignUpInviteResult>((IError)Activator.CreateInstance(error)!)
             );
 
-        var response = await site.Client(Ana)
+        var response = await site.CreateClient(Ana)
             .PostAsJsonAsync(
                 "/api/admin/sign-up-invites",
                 new { email = "not an email", sendEmail = false }
@@ -134,14 +136,14 @@ public class SignUpInvitesOverTheApi
         await Assert
             .That(response.Content.Headers.ContentType?.MediaType)
             .IsEqualTo("application/problem+json");
-        await Assert.That(await SlugOf(response)).IsEqualTo(slug);
+        await Assert.That(await ReadProblemSlugAsync(response)).IsEqualTo(slug);
     }
 
     [Test]
     public async Task Revoking_an_invite_is_a_204_and_an_unknown_one_is_a_404_with_its_problem()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         var open = Guid.NewGuid();
         var unknown = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<RevokeSignUpInvite>(asked => asked.InviteId == unknown)
@@ -149,14 +151,18 @@ public class SignUpInvitesOverTheApi
         site.Bus.WhenInvokedMessageOf<RevokeSignUpInvite>(asked => asked.InviteId == open)
             .RespondWith(Result.Ok());
 
-        var revoked = await site.Client(Ana).DeleteAsync($"/api/admin/sign-up-invites/{open}");
-        var missing = await site.Client(Ana).DeleteAsync($"/api/admin/sign-up-invites/{unknown}");
+        var revoked = await site.CreateClient(Ana)
+            .DeleteAsync($"/api/admin/sign-up-invites/{open}");
+        var missing = await site.CreateClient(Ana)
+            .DeleteAsync($"/api/admin/sign-up-invites/{unknown}");
 
         await Assert.That(revoked.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(await SlugOf(missing)).IsEqualTo("sign-up-invite-not-found");
         await Assert
-            .That(Sent<RevokeSignUpInvite>(site))
+            .That(await ReadProblemSlugAsync(missing))
+            .IsEqualTo("sign-up-invite-not-found");
+        await Assert
+            .That(site.FindSent<RevokeSignUpInvite>())
             .IsEquivalentTo([
                 new RevokeSignUpInvite(Ana, open),
                 new RevokeSignUpInvite(Ana, unknown),
@@ -167,7 +173,7 @@ public class SignUpInvitesOverTheApi
     public async Task An_account_that_is_not_an_admin_gets_404_from_every_route_and_nothing_is_asked()
     {
         using var site = new EdgeOnlySite();
-        var client = site.Client(Ben);
+        var client = site.CreateClient(Ben);
         var id = Guid.NewGuid();
 
         var list = await client.GetAsync("/api/admin/sign-up-invites");
@@ -180,9 +186,9 @@ public class SignUpInvitesOverTheApi
         await Assert.That(list.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(make.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(revoke.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(Sent<ListSignUpInvites>(site)).IsEmpty();
-        await Assert.That(Sent<CreateSignUpInvite>(site)).IsEmpty();
-        await Assert.That(Sent<RevokeSignUpInvite>(site)).IsEmpty();
+        await Assert.That(site.FindSent<ListSignUpInvites>()).IsEmpty();
+        await Assert.That(site.FindSent<CreateSignUpInvite>()).IsEmpty();
+        await Assert.That(site.FindSent<RevokeSignUpInvite>()).IsEmpty();
     }
 
     [Test]
@@ -194,25 +200,22 @@ public class SignUpInvitesOverTheApi
         site.Bus.WhenInvokedMessageOf<CheckSignUpInvite>(asked => asked.Token != "good")
             .RespondWith(Result.Fail(new InvitationNotUsable()));
 
-        var good = await site.Client()
+        var good = await site.CreateClient()
             .PostAsJsonAsync("/api/auth/sign-up-invites/check", new { token = "good" });
-        var bad = await site.Client()
+        var bad = await site.CreateClient()
             .PostAsJsonAsync("/api/auth/sign-up-invites/check", new { token = "bad" });
 
         await Assert.That(good.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(bad.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(await SlugOf(bad)).IsEqualTo("invitation-not-usable");
+        await Assert.That(await ReadProblemSlugAsync(bad)).IsEqualTo("invitation-not-usable");
         await Assert
-            .That(Sent<CheckSignUpInvite>(site).Select(c => c.Token!))
+            .That(site.FindSent<CheckSignUpInvite>().Select(c => c.Token!))
             .IsEquivalentTo(["good", "bad"]);
     }
 
-    private static async Task<string?> SlugOf(HttpResponseMessage response) =>
+    private static async Task<string?> ReadProblemSlugAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("type")
             .GetString()!
             .Replace("urn:kungfood:problem:", "");
-
-    private static List<T> Sent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

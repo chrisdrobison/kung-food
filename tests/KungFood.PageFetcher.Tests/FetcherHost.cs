@@ -33,6 +33,6 @@ internal static class FetcherHost
         return builder.Services.BuildServiceProvider();
     }
 
-    public static IPageFetcher Fetcher(this ServiceProvider services) =>
+    public static IPageFetcher GetFetcher(this ServiceProvider services) =>
         services.GetRequiredService<IPageFetcher>();
 }

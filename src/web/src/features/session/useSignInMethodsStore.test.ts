@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { api } from '@/api'
-import { problem } from '@/test/authFakes'
+import { makeProblemResponse } from '@/test/authFakes'
 import { useSignInMethodsStore } from './useSignInMethodsStore'
 
 const fetchStub = vi.fn<typeof fetch>()
@@ -34,7 +34,7 @@ describe('sign-in methods store', () => {
     fetchStub.mockResolvedValue(Response.json({ passkeys: 1, externalLogins: [] }))
     const store = useSignInMethodsStore()
     await store.load()
-    fetchStub.mockResolvedValue(problem(500, 'oops', 'Broken.'))
+    fetchStub.mockResolvedValue(makeProblemResponse(500, 'oops', 'Broken.'))
     await store.load()
     expect(store.failed).toBe(true)
     expect(store.methods).toBeNull()
@@ -61,7 +61,7 @@ describe('sign-in methods store', () => {
   })
 
   it('reads the methods again even when removing the password is refused', async () => {
-    fetchStub.mockResolvedValueOnce(problem(409, 'last-sign-in-method', 'This is the only way to sign in, so it cannot be removed.'))
+    fetchStub.mockResolvedValueOnce(makeProblemResponse(409, 'last-sign-in-method', 'This is the only way to sign in, so it cannot be removed.'))
     fetchStub.mockResolvedValueOnce(Response.json({ passkeys: 0, externalLogins: [], password: true }))
     const store = useSignInMethodsStore()
 

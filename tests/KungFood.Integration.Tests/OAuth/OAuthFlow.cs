@@ -5,7 +5,7 @@ namespace KungFood.Integration.Tests.OAuth;
 /// <summary>The steps a client and member take to get tokens.</summary>
 internal static class OAuthFlow
 {
-    public static async Task<string> CodeAsync(
+    public static async Task<string> GetAuthorizationCodeAsync(
         OAuthPerson person,
         OAuthRequest request,
         params string[] permissions
@@ -18,7 +18,7 @@ internal static class OAuthFlow
             "/api/oauth/consent",
             new
             {
-                query = request.Query(),
+                query = request.BuildAuthorizeQuery(),
                 allow = true,
                 householdId = person.Household,
                 permissions = permissions.Length == 0 ? ["ChangeShoppingList"] : permissions,
@@ -28,16 +28,16 @@ internal static class OAuthFlow
         var second = await person.Browser.Get(request.AuthorizePath);
         await Assert.That(second.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
         var back = OAuthRequest.Parse(second);
-        await Assert.That(OAuthRequest.Param(back, "state")).IsEqualTo(request.State);
-        return OAuthRequest.Param(back, "code")!;
+        await Assert.That(OAuthRequest.GetParameter(back, "state")).IsEqualTo(request.State);
+        return OAuthRequest.GetParameter(back, "code")!;
     }
 
-    public static async Task<(string Access, string Refresh)> TokensAsync(
+    public static async Task<(string Access, string Refresh)> ReadTokensAsync(
         HttpResponseMessage response
     )
     {
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var json = await OAuthRequest.JsonOf(response);
+        var json = await OAuthRequest.ReadJsonAsync(response);
         return (
             json.GetProperty("access_token").GetString()!,
             json.GetProperty("refresh_token").GetString()!
@@ -50,11 +50,11 @@ internal static class OAuthFlow
         params string[] permissions
     )
     {
-        var code = await CodeAsync(person, request, permissions);
-        return await TokensAsync(
+        var code = await GetAuthorizationCodeAsync(person, request, permissions);
+        return await ReadTokensAsync(
             await person.Browser.Post(
                 "/oauth/token",
-                request.CodeForm(code),
+                request.CreateCodeExchangeForm(code),
                 withRequestHeader: false
             )
         );

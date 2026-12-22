@@ -17,17 +17,17 @@ vi.mock('./shoppingSource', async (importOriginal) => ({
   addByHand: vi.fn(),
 }))
 
-const item = (id: string, text: string, checked = false): ShoppingItemDetail => ({
+const makeItem = (id: string, text: string, checked = false): ShoppingItemDetail => ({
   id,
   text,
   checked,
   amount: { parts: [], estimate: false },
   contributions: [{ id: `${id}-c`, lineText: text, scale: { numerator: 1, denominator: 1 } }],
 })
-const lemon = item('lemon', 'Lemon')
-const flour = item('flour', 'Flour')
-const listAt = (version: number, ...items: ShoppingItemDetail[]): ShoppingListDetail => ({ aisles: [{ items }], version })
-const texts = (shown: ShoppingListDetail | null) =>
+const lemon = makeItem('lemon', 'Lemon')
+const flour = makeItem('flour', 'Flour')
+const makeListAt = (version: number, ...items: ShoppingItemDetail[]): ShoppingListDetail => ({ aisles: [{ items }], version })
+const readTexts = (shown: ShoppingListDetail | null) =>
   (shown?.aisles ?? []).flatMap((aisle) => aisle.items.map((held) => `${held.text}${held.checked ? '*' : ''}`))
 
 const unreachable = () => new TypeError('Failed to fetch')
@@ -50,10 +50,10 @@ async function open() {
   return { shopping: useShoppingList(), source: vi.mocked(source), signOut }
 }
 
-async function opened(items: ShoppingItemDetail[] = [lemon, flour]) {
+async function openPage(items: ShoppingItemDetail[] = [lemon, flour]) {
   setOnline(true)
   const app = await open()
-  app.source.loadShoppingList.mockResolvedValue(listAt(1, ...items))
+  app.source.loadShoppingList.mockResolvedValue(makeListAt(1, ...items))
   await app.shopping.load()
   return app
 }
@@ -79,7 +79,7 @@ afterEach(async () => {
 
 describe('the copy of the list kept on the device', () => {
   it('is saved after a read, with its version and the time, and shown when the app opens offline', async () => {
-    await opened()
+    await openPage()
     await vi.waitFor(async () => expect((await readCopy('h1'))?.list.version).toBe(1))
     expect((await readCopy('h1'))?.syncedAt).toMatch(/^\d{4}-\d\d-\d\dT/)
 
@@ -87,7 +87,7 @@ describe('the copy of the list kept on the device', () => {
     const { shopping, source } = await open()
     await shopping.load()
 
-    expect(texts(shopping.list.value)).toEqual(['Lemon', 'Flour'])
+    expect(readTexts(shopping.list.value)).toEqual(['Lemon', 'Flour'])
     expect(shopping.status.value).toBe('ready')
     expect(shopping.fromDevice.value).toBe(true)
     expect(shopping.syncedAt.value).not.toBeNull()
@@ -95,14 +95,14 @@ describe('the copy of the list kept on the device', () => {
   })
 
   it('is shown when the server cannot be reached, though the browser says it is online', async () => {
-    await opened()
+    await openPage()
     await vi.waitFor(async () => expect(await readCopy('h1')).toBeDefined())
 
     const { shopping, source } = await open()
     source.loadShoppingList.mockRejectedValue(unreachable())
     await shopping.load()
 
-    expect(texts(shopping.list.value)).toEqual(['Lemon', 'Flour'])
+    expect(readTexts(shopping.list.value)).toEqual(['Lemon', 'Flour'])
     expect(shopping.status.value).toBe('ready')
     expect(shopping.fromDevice.value).toBe(true)
   })
@@ -118,13 +118,13 @@ describe('the copy of the list kept on the device', () => {
   })
 
   it('is replaced by what the server says once the queue is sent', async () => {
-    const { shopping, source } = await opened()
+    const { shopping, source } = await openPage()
     stops.push(shopping.follow())
     setOnline(false)
     await shopping.setChecked('lemon', true)
     setOnline(true)
-    source.setChecked.mockResolvedValue(listAt(2))
-    source.loadShoppingList.mockResolvedValue(listAt(5, item('lemon', 'Lemon', true), flour))
+    source.setChecked.mockResolvedValue(makeListAt(2))
+    source.loadShoppingList.mockResolvedValue(makeListAt(5, makeItem('lemon', 'Lemon', true), flour))
 
     window.dispatchEvent(new Event('online'))
     await vi.waitFor(async () => expect((await readCopy('h1'))?.list.version).toBe(5))
@@ -133,20 +133,20 @@ describe('the copy of the list kept on the device', () => {
 
 describe('changes made offline', () => {
   it('show at once and wait in a queue kept on the device', async () => {
-    const { shopping } = await opened()
+    const { shopping } = await openPage()
     setOnline(false)
 
     expect(await shopping.setChecked('lemon', true)).toBe(true)
     expect(await shopping.addByHand('limes')).toBe(true)
     expect(await shopping.removeItem('flour')).toBe(true)
 
-    expect(texts(shopping.list.value)).toEqual(['Lemon*', 'limes'])
+    expect(readTexts(shopping.list.value)).toEqual(['Lemon*', 'limes'])
     expect(shopping.waiting.value).toBe(3)
     await vi.waitFor(async () => expect((await readQueue('h1'))?.map((entry) => entry.kind)).toEqual(['check', 'add', 'delete']))
   })
 
   it('still show and still wait when the app is closed and opened again offline', async () => {
-    const { shopping } = await opened()
+    const { shopping } = await openPage()
     setOnline(false)
     await shopping.setChecked('lemon', true)
     await shopping.addByHand('limes')
@@ -155,13 +155,13 @@ describe('changes made offline', () => {
     const again = await open()
     await again.shopping.load()
 
-    expect(texts(again.shopping.list.value)).toEqual(['Lemon*', 'Flour', 'limes'])
+    expect(readTexts(again.shopping.list.value)).toEqual(['Lemon*', 'Flour', 'limes'])
     expect(again.shopping.waiting.value).toBe(2)
     expect(again.source.loadShoppingList).not.toHaveBeenCalled()
   })
 
   it('cancel each other when an item is added and then deleted before it was sent', async () => {
-    const { shopping, source } = await opened()
+    const { shopping, source } = await openPage()
     setOnline(false)
     await shopping.addByHand('limes')
     const added = shopping.list.value!.aisles[0]!.items.find((held) => held.text === 'limes')!
@@ -169,7 +169,7 @@ describe('changes made offline', () => {
     await shopping.removeItem(added.id)
 
     expect(shopping.waiting.value).toBe(0)
-    expect(texts(shopping.list.value)).toEqual(['Lemon', 'Flour'])
+    expect(readTexts(shopping.list.value)).toEqual(['Lemon', 'Flour'])
     setOnline(true)
     window.dispatchEvent(new Event('online'))
     await flush()
@@ -177,18 +177,18 @@ describe('changes made offline', () => {
   })
 
   it('are queued when a request cannot reach the server although the browser says it is online', async () => {
-    const { shopping, source } = await opened()
+    const { shopping, source } = await openPage()
     source.setChecked.mockRejectedValue(unreachable())
 
     expect(await shopping.setChecked('lemon', true)).toBe(true)
 
-    expect(texts(shopping.list.value)).toEqual(['Lemon*', 'Flour'])
+    expect(readTexts(shopping.list.value)).toEqual(['Lemon*', 'Flour'])
     expect(shopping.waiting.value).toBe(1)
     expect(shopping.problem.value).toBeNull()
   })
 
   it('are queued when the server itself fails', async () => {
-    const { shopping, source } = await opened()
+    const { shopping, source } = await openPage()
     source.removeItem.mockRejectedValue(await refusal(503))
 
     await shopping.removeItem('lemon')
@@ -197,29 +197,29 @@ describe('changes made offline', () => {
   })
 
   it('are not queued when the server refuses them, and the list goes back', async () => {
-    const { shopping, source } = await opened()
+    const { shopping, source } = await openPage()
     source.addByHand.mockRejectedValue(await refusal(400, undefined, 'Too long.'))
 
     expect(await shopping.addByHand('limes')).toBe(false)
 
-    expect(texts(shopping.list.value)).toEqual(['Lemon', 'Flour'])
+    expect(readTexts(shopping.list.value)).toEqual(['Lemon', 'Flour'])
     expect(shopping.waiting.value).toBe(0)
     expect(shopping.problem.value).toBe('Too long.')
   })
 
   it('are treated as done online when the item is already gone', async () => {
-    const { shopping, source } = await opened()
+    const { shopping, source } = await openPage()
     source.setChecked.mockRejectedValue(await gone())
-    source.loadShoppingList.mockResolvedValue(listAt(2, flour))
+    source.loadShoppingList.mockResolvedValue(makeListAt(2, flour))
 
     expect(await shopping.setChecked('lemon', true)).toBe(true)
 
-    await vi.waitFor(() => expect(texts(shopping.list.value)).toEqual(['Flour']))
+    await vi.waitFor(() => expect(readTexts(shopping.list.value)).toEqual(['Flour']))
     expect(shopping.problem.value).toBeNull()
   })
 
   it('wait behind the queue when something is already waiting, so the order holds', async () => {
-    const { shopping, source } = await opened()
+    const { shopping, source } = await openPage()
     source.setChecked.mockRejectedValue(unreachable())
     await shopping.setChecked('lemon', true)
 
@@ -231,24 +231,24 @@ describe('changes made offline', () => {
 })
 
 describe('sending the queue when the connection returns', () => {
-  async function waitingChanges() {
-    const app = await opened()
+  async function queueWaitingChanges() {
+    const app = await openPage()
     stops.push(app.shopping.follow())
     setOnline(false)
     await app.shopping.setChecked('lemon', true)
     await app.shopping.addByHand('limes')
     await app.shopping.removeItem('flour')
     const added = vi.mocked(app.source.addByHand)
-    app.source.setChecked.mockResolvedValue(listAt(2))
-    app.source.removeItem.mockResolvedValue(listAt(2))
-    added.mockResolvedValue(listAt(2))
+    app.source.setChecked.mockResolvedValue(makeListAt(2))
+    app.source.removeItem.mockResolvedValue(makeListAt(2))
+    added.mockResolvedValue(makeListAt(2))
     app.source.loadShoppingList.mockClear()
-    app.source.loadShoppingList.mockResolvedValue(listAt(9, item('lemon', 'Lemon', true), item('lime', 'Limes')))
+    app.source.loadShoppingList.mockResolvedValue(makeListAt(9, makeItem('lemon', 'Lemon', true), makeItem('lime', 'Limes')))
     return app
   }
 
   it('sends the changes in the order they were made, one at a time, then reads the list once and replaces what it holds', async () => {
-    const { shopping, source } = await waitingChanges()
+    const { shopping, source } = await queueWaitingChanges()
     const order: string[] = []
     let running = 0
     let most = 0
@@ -257,7 +257,7 @@ describe('sending the queue when the connection returns', () => {
       most = Math.max(most, ++running)
       await Promise.resolve()
       running -= 1
-      return listAt(2)
+      return makeListAt(2)
     }
     source.setChecked.mockImplementation(track('check'))
     source.addByHand.mockImplementation(track('add'))
@@ -271,12 +271,12 @@ describe('sending the queue when the connection returns', () => {
     expect(order).toEqual(['check', 'add', 'delete'])
     expect(most).toBe(1)
     expect(source.loadShoppingList).toHaveBeenCalledTimes(1)
-    expect(texts(shopping.list.value)).toEqual(['Lemon*', 'Limes'])
+    expect(readTexts(shopping.list.value)).toEqual(['Lemon*', 'Limes'])
     await vi.waitFor(async () => expect(await readQueue('h1')).toEqual([]))
   })
 
   it('sends the id made on the device with an added item', async () => {
-    const { shopping, source } = await waitingChanges()
+    const { shopping, source } = await queueWaitingChanges()
     const added = shopping.list.value!.aisles[0]!.items.find((held) => held.text === 'limes')!
 
     setOnline(true)
@@ -285,7 +285,7 @@ describe('sending the queue when the connection returns', () => {
   })
 
   it('sends it again when the live connection is made again', async () => {
-    const { shopping, source } = await waitingChanges()
+    const { shopping, source } = await queueWaitingChanges()
     const { useLiveStore } = await import('@/features/live/useLiveStore')
     const stop = shopping.follow()
     const live = useLiveStore()
@@ -298,13 +298,13 @@ describe('sending the queue when the connection returns', () => {
   })
 
   it('sends what waited when the page opens online', async () => {
-    const { shopping } = await waitingChanges()
+    const { shopping } = await queueWaitingChanges()
     await vi.waitFor(async () => expect(await readQueue('h1')).toHaveLength(3))
     const again = await open()
-    again.source.setChecked.mockResolvedValue(listAt(2))
-    again.source.removeItem.mockResolvedValue(listAt(2))
-    again.source.addByHand.mockResolvedValue(listAt(2))
-    again.source.loadShoppingList.mockResolvedValue(listAt(9, flour))
+    again.source.setChecked.mockResolvedValue(makeListAt(2))
+    again.source.removeItem.mockResolvedValue(makeListAt(2))
+    again.source.addByHand.mockResolvedValue(makeListAt(2))
+    again.source.loadShoppingList.mockResolvedValue(makeListAt(9, flour))
     setOnline(true)
 
     await again.shopping.load()
@@ -312,12 +312,12 @@ describe('sending the queue when the connection returns', () => {
     expect(again.source.setChecked).toHaveBeenCalledTimes(1)
     expect(again.source.addByHand).toHaveBeenCalledTimes(1)
     expect(again.shopping.waiting.value).toBe(0)
-    expect(texts(again.shopping.list.value)).toEqual(['Flour'])
+    expect(readTexts(again.shopping.list.value)).toEqual(['Flour'])
     expect(shopping).toBeDefined()
   })
 
   it('counts an item that is already gone as sent and says nothing', async () => {
-    const { shopping, source } = await waitingChanges()
+    const { shopping, source } = await queueWaitingChanges()
     source.setChecked.mockRejectedValue(await gone())
     source.removeItem.mockRejectedValue(await gone())
 
@@ -330,8 +330,8 @@ describe('sending the queue when the connection returns', () => {
   })
 
   it('stops when the server cannot be reached and keeps the rest', async () => {
-    const { shopping, source } = await waitingChanges()
-    source.setChecked.mockResolvedValue(listAt(2))
+    const { shopping, source } = await queueWaitingChanges()
+    source.setChecked.mockResolvedValue(makeListAt(2))
     source.addByHand.mockRejectedValue(unreachable())
 
     setOnline(true)
@@ -345,7 +345,7 @@ describe('sending the queue when the connection returns', () => {
   })
 
   it('sends again when the connection returns while a send that is about to fail is still running', async () => {
-    const { shopping, source } = await waitingChanges()
+    const { shopping, source } = await queueWaitingChanges()
     const pending = Promise.withResolvers<ShoppingListDetail>()
     source.setChecked.mockImplementationOnce(() => pending.promise)
 
@@ -360,7 +360,7 @@ describe('sending the queue when the connection returns', () => {
   })
 
   it('drops a change the server refuses, names it, and still sends the rest', async () => {
-    const { shopping, source } = await waitingChanges()
+    const { shopping, source } = await queueWaitingChanges()
     source.addByHand.mockRejectedValue(await refusal(400, undefined, 'An item is at most 1000 characters.'))
 
     setOnline(true)
@@ -375,19 +375,19 @@ describe('sending the queue when the connection returns', () => {
   })
 
   it('puts the waiting changes back over a list read while they are waiting', async () => {
-    const { shopping, source } = await opened()
+    const { shopping, source } = await openPage()
     source.setChecked.mockRejectedValue(unreachable())
     await shopping.setChecked('lemon', true)
-    source.loadShoppingList.mockResolvedValue(listAt(3, lemon, flour))
+    source.loadShoppingList.mockResolvedValue(makeListAt(3, lemon, flour))
 
     await shopping.refresh()
 
     expect(shopping.list.value?.version).toBe(3)
-    expect(texts(shopping.list.value)).toEqual(['Lemon*', 'Flour'])
+    expect(readTexts(shopping.list.value)).toEqual(['Lemon*', 'Flour'])
   })
 
   it('does not read again for the notices its own changes make, nor take an older list back', async () => {
-    const { shopping, source } = await waitingChanges()
+    const { shopping, source } = await queueWaitingChanges()
     const { useLiveStore } = await import('@/features/live/useLiveStore')
     const stop = shopping.follow()
     const live = useLiveStore()
@@ -402,7 +402,7 @@ describe('sending the queue when the connection returns', () => {
       source[name].mockImplementation(async () => {
         version += 1
         hub.emit({ entity: 'shopping-list', version })
-        return listAt(version)
+        return makeListAt(version)
       })
     answer('setChecked')
     answer('addByHand')
@@ -421,7 +421,7 @@ describe('sending the queue when the connection returns', () => {
 
 describe('signing out', () => {
   it('leaves the device with no list and no waiting changes, here or in the store', async () => {
-    const { shopping, signOut } = await opened()
+    const { shopping, signOut } = await openPage()
     setOnline(false)
     await shopping.setChecked('lemon', true)
     await vi.waitFor(async () => expect(await readQueue('h1')).toHaveLength(1))
@@ -435,14 +435,14 @@ describe('signing out', () => {
   })
 
   it('does not write what an answer that comes after signing out brings', async () => {
-    const { shopping, source, signOut } = await opened()
+    const { shopping, source, signOut } = await openPage()
     let answer: (list: ShoppingListDetail) => void = () => undefined
     source.setChecked.mockReturnValue(new Promise((resolve) => (answer = resolve)))
     const changed = shopping.setChecked('lemon', true)
     await flush()
 
     await signOut()
-    answer(listAt(2, item('lemon', 'Lemon', true), flour))
+    answer(makeListAt(2, makeItem('lemon', 'Lemon', true), flour))
     await changed
     await flush()
 

@@ -10,7 +10,7 @@ public class SharedRecipes
     private static readonly DateTimeOffset Now = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
     private static readonly Uri Page = new("https://example.com/pancakes");
 
-    private static Recipe Pancakes(RecipeProvenance? provenance) =>
+    private static Recipe CreatePancakes(RecipeProvenance? provenance) =>
         new(Guid.NewGuid(), "Pancakes", [], [], Now, Now, 3, provenance)
         {
             Tags = ["breakfast"],
@@ -22,7 +22,7 @@ public class SharedRecipes
     [Test]
     public async Task A_shared_recipe_keeps_its_content_and_loses_its_cook_log_and_tags()
     {
-        var shared = SharedRecipe.HidePrivateParts(Pancakes(null));
+        var shared = SharedRecipe.HidePrivateParts(CreatePancakes(null));
 
         await Assert.That(shared.Title).IsEqualTo("Pancakes");
         await Assert.That(shared.Notes).IsEquivalentTo(["Rest the batter."]);
@@ -45,7 +45,7 @@ public class SharedRecipes
             FileName: "scan.pdf"
         );
 
-        var provenance = SharedRecipe.HidePrivateParts(Pancakes(imported)).Provenance!;
+        var provenance = SharedRecipe.HidePrivateParts(CreatePancakes(imported)).Provenance!;
 
         await Assert.That(provenance.SourceUrl).IsEqualTo(Page);
         await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.Url);
@@ -69,7 +69,7 @@ public class SharedRecipes
             AssistantTokenId: Guid.NewGuid()
         );
 
-        var provenance = SharedRecipe.HidePrivateParts(Pancakes(saved)).Provenance!;
+        var provenance = SharedRecipe.HidePrivateParts(CreatePancakes(saved)).Provenance!;
 
         await Assert.That(provenance.SourceUrl).IsEqualTo(Page);
         await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.Url);
@@ -88,7 +88,9 @@ public class SharedRecipes
             1
         );
 
-        await Assert.That(SharedRecipe.HidePrivateParts(Pancakes(pasted)).Provenance).IsNull();
+        await Assert
+            .That(SharedRecipe.HidePrivateParts(CreatePancakes(pasted)).Provenance)
+            .IsNull();
     }
 
     [Test]

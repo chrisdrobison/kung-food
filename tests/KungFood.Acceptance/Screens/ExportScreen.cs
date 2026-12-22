@@ -60,7 +60,7 @@ public sealed class ExportScreen(Device device)
                 )
             )
             .IsTrue();
-        using var manifest = JsonDocument.Parse(Read(zip.GetEntry("manifest.json")!));
+        using var manifest = JsonDocument.Parse(ReadEntryBytes(zip.GetEntry("manifest.json")!));
         await Assert
             .That(manifest.RootElement.GetProperty("counts").GetProperty("recipes").GetInt32())
             .IsEqualTo(recipes);
@@ -68,7 +68,7 @@ public sealed class ExportScreen(Device device)
 
     public async Task BringInTheDownloadAsync(string? renamedTo)
     {
-        var archive = renamedTo is null ? _bytes : Renamed(_bytes, renamedTo);
+        var archive = renamedTo is null ? _bytes : RenameRecipeInArchive(_bytes, renamedTo);
         await device
             .Page.Locator("[data-bring-in-archive] input[type=file]")
             .SetInputFilesAsync(
@@ -90,14 +90,14 @@ public sealed class ExportScreen(Device device)
         await Expect(summary).ToContainTextAsync(alreadyHere);
     }
 
-    private static byte[] Renamed(byte[] archive, string title)
+    private static byte[] RenameRecipeInArchive(byte[] archive, string title)
     {
         using var input = new ZipArchive(new MemoryStream(archive));
         using var output = new MemoryStream();
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
             foreach (var entry in input.Entries.Where(e => !e.FullName.StartsWith("versions/")))
             {
-                var bytes = Read(entry);
+                var bytes = ReadEntryBytes(entry);
                 if (entry.FullName.StartsWith("recipes/"))
                     bytes = System.Text.Encoding.UTF8.GetBytes(
                         System
@@ -121,7 +121,7 @@ public sealed class ExportScreen(Device device)
         _bytes = buffer.ToArray();
     }
 
-    private static byte[] Read(ZipArchiveEntry entry)
+    private static byte[] ReadEntryBytes(ZipArchiveEntry entry)
     {
         using var stream = entry.Open();
         using var buffer = new MemoryStream();

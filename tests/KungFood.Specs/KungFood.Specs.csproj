@@ -16,4 +16,8 @@
     <ProjectReference Include="../../src/KungFood.Domain/KungFood.Domain.csproj" />
     <ProjectReference Include="../KungFood.Testing/KungFood.Testing.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="KungFood.Specs.Rules.Planning.EaterAndPantryExamples" Static="true" />
+    <Using Include="KungFood.Testing.EaterFoods" Static="true" />
+  </ItemGroup>
 </Project>

@@ -40,7 +40,7 @@ public class RepositoriesKeptApart
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         await Assert
             .That(
-                await Databases.Scalar<Guid>(
+                await Databases.QueryScalarAsync<Guid>(
                     admin,
                     "SELECT \"HouseholdId\" FROM \"Eaters\" WHERE \"Id\" = @id",
                     ("id", robin.Id)

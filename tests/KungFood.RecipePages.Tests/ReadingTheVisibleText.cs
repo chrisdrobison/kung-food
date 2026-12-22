@@ -17,12 +17,13 @@ public class ReadingTheVisibleText
         return builder.Build().Services.GetRequiredService<IReadableTextExtractor>();
     }
 
-    private static string TextOf(string page) => Readable.ExtractText(SavedPages.Html(page));
+    private static string ReadVisibleText(string page) =>
+        Readable.ExtractText(RecipePageReading.ReadPageHtml(page));
 
     [Test]
     public async Task A_page_with_no_structured_data_gives_the_text_a_person_would_read_one_line_to_a_block()
     {
-        var text = TextOf("hand-written-no-structured-data");
+        var text = ReadVisibleText("hand-written-no-structured-data");
 
         await Assert.That(text).StartsWith("Sunday Flatbreads\n");
         await Assert
@@ -53,7 +54,7 @@ public class ReadingTheVisibleText
     public async Task What_a_person_does_not_see_is_left_out(string left, string because)
     {
         await Assert
-            .That(TextOf("hand-written-no-structured-data"))
+            .That(ReadVisibleText("hand-written-no-structured-data"))
             .DoesNotContain(left)
             .Because(because);
     }
@@ -61,16 +62,16 @@ public class ReadingTheVisibleText
     [Test]
     public async Task The_main_article_is_preferred_and_the_page_has_no_recipe_data_for_the_reader_to_find()
     {
-        var html = SavedPages.Html("hand-written-no-structured-data");
+        var html = RecipePageReading.ReadPageHtml("hand-written-no-structured-data");
 
-        await Assert.That(SavedPages.ReadHtml(html)).IsNull();
+        await Assert.That(RecipePageReading.ReadHtml(html)).IsNull();
         await Assert.That(Readable.ExtractText(html)).DoesNotContain("Copyright");
     }
 
     [Test]
     public async Task A_sentence_that_tries_to_instruct_a_reader_comes_through_as_plain_text_and_changes_nothing_around_it()
     {
-        var text = TextOf("hand-written-with-injected-instruction");
+        var text = ReadVisibleText("hand-written-with-injected-instruction");
 
         await Assert
             .That(text)
@@ -126,7 +127,7 @@ public class ReadingTheVisibleText
     )
     {
         var text = Readable.ExtractText(
-            PageDescribedBy(Caption, "<a>Log In</a> <a>Sign Up</a>", attribute)
+            BuildDescribedPage(Caption, "<a>Log In</a> <a>Sign Up</a>", attribute)
         );
 
         await Assert.That(text).IsEqualTo(Caption.Replace("\n\n", "\n"));
@@ -138,10 +139,10 @@ public class ReadingTheVisibleText
         var shown = string.Concat(Enumerable.Repeat("Simmer the soup slowly. ", 20)).Trim();
 
         await Assert
-            .That(Readable.ExtractText(PageDescribedBy(Caption, $"<p>{shown}</p>")))
+            .That(Readable.ExtractText(BuildDescribedPage(Caption, $"<p>{shown}</p>")))
             .IsEqualTo(shown);
         await Assert
-            .That(Readable.ExtractText(PageDescribedBy("Soups for every day.", "<p>Log In</p>")))
+            .That(Readable.ExtractText(BuildDescribedPage("Soups for every day.", "<p>Log In</p>")))
             .IsEqualTo("Log In");
     }
 
@@ -201,7 +202,7 @@ public class ReadingTheVisibleText
         + "2. Whisk the peanut butter, lime juice and soy sauce with a splash of hot water.\n"
         + "3. Toss the noodles in the sauce and serve at once.\"";
 
-    private static string PageDescribedBy(
+    private static string BuildDescribedPage(
         string description,
         string body,
         string attribute = "name=\"description\""

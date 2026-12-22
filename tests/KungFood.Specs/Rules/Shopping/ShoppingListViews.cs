@@ -8,18 +8,18 @@ namespace KungFood.Specs.Rules.Shopping;
 
 public class ShoppingListViews
 {
-    private static string[] Names(ShoppingListView view) =>
+    private static string[] GetItemNames(ShoppingListView view) =>
         [.. view.Aisles.Select(a => a.Aisle?.ToString() ?? "none")];
 
     [Test]
     public async Task Items_are_grouped_by_the_catalogues_aisles_in_its_order_with_unknown_items_last()
     {
-        var list = OfTyped("unicorn glitter", "oat milk", "flour", "2 lemons", "milk");
+        var list = CreateListFromTyped("unicorn glitter", "oat milk", "flour", "2 lemons", "milk");
 
         var view = BuildView(list, Catalogue);
 
         await Assert
-            .That(Names(view))
+            .That(GetItemNames(view))
             .IsEquivalentTo(
                 ["Produce", "DairyAndEggs", "BakingAndSweeteners", "Beverages", "none"],
                 CollectionOrdering.Matching
@@ -32,7 +32,7 @@ public class ShoppingListViews
     [Test]
     public async Task Within_an_aisle_unchecked_items_come_first_then_checked_ones_each_by_name()
     {
-        var list = OfTyped("lime", "banana", "apple", "lemon");
+        var list = CreateListFromTyped("lime", "banana", "apple", "lemon");
         var apple = list.Items.Single(i => i.FoodId == "apple").Id;
         var lemon = list.Items.Single(i => i.FoodId == "lemon").Id;
         list = SetChecked(SetChecked(list, apple, true)!, lemon, true)!;

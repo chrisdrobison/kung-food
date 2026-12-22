@@ -26,7 +26,7 @@ public class McpSavingARecipeOverTheApi
         "validate_week_plan",
     ];
 
-    private static object Stew(
+    private static object BuildStewArguments(
         string title = "Smoky lentil stew",
         string[]? lines = null,
         string? id = null,
@@ -56,14 +56,20 @@ public class McpSavingARecipeOverTheApi
             sourceUrl,
         };
 
-    private static AssistantRecipeSaved Saved(
+    private static AssistantRecipeSaved CreateSaveResult(
         Recipe recipe,
         bool made = true,
         IReadOnlyList<UnsureLine>? unsure = null,
         ImportDuplicate? resembles = null
-    ) => new(McpRecipes.Scaled(recipe, yield: "4 servings"), made, unsure ?? [], resembles);
+    ) =>
+        new(
+            McpRecipeFixtures.CreateScaledRecipe(recipe, yield: "4 servings"),
+            made,
+            unsure ?? [],
+            resembles
+        );
 
-    private static string[] Names(McpAnswer a) =>
+    private static string[] ReadToolNames(McpAnswer a) =>
         [
             .. a
                 .Result.GetProperty("tools")
@@ -108,7 +114,7 @@ public class McpSavingARecipeOverTheApi
 
         foreach (var (name, held, extra) in combinations)
         {
-            var seen = Names(await site.ListToolsAsync(site.Token(held)));
+            var seen = ReadToolNames(await site.ListToolsAsync(site.IssueToken(held)));
             await Assert.That(seen).IsEquivalentTo([.. Reading, .. extra]).Because(name);
         }
     }
@@ -117,7 +123,7 @@ public class McpSavingARecipeOverTheApi
     public async Task The_tool_is_not_read_only_not_destructive_not_idempotent_and_closed_world_and_says_a_change_is_whole()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeRecipes);
+        var token = site.IssueToken(AccessTokenPermissions.ChangeRecipes);
 
         var listed = await site.ListToolsAsync(token);
 
@@ -163,21 +169,21 @@ public class McpSavingARecipeOverTheApi
     {
         using var site = new McpSite();
         var tokenId = Guid.NewGuid();
-        var token = site.Token(
+        var token = site.IssueToken(
             AccessTokenPermissions.ChangeRecipes,
             "Claude Code on my laptop",
             tokenId
         );
-        var recipe = McpRecipes.Pancakes();
-        site.Answer<SaveRecipeFromAssistant>(Result.Ok(Saved(recipe)));
+        var recipe = McpRecipeFixtures.CreatePancakes();
+        site.Answer<SaveRecipeFromAssistant>(Result.Ok(CreateSaveResult(recipe)));
 
         var saved = await site.CallAsync(
             token,
             "save_recipe",
-            Stew(sourceUrl: "https://cooks.example/stew")
+            BuildStewArguments(sourceUrl: "https://cooks.example/stew")
         );
 
-        var sent = site.Sent<SaveRecipeFromAssistant>().Single();
+        var sent = site.FindSent<SaveRecipeFromAssistant>().Single();
         await Assert.That(sent.Caller.HouseholdId).IsEqualTo(site.Household);
         await Assert.That(sent.Caller.AccountId).IsEqualTo(site.Account);
         await Assert
@@ -231,19 +237,19 @@ public class McpSavingARecipeOverTheApi
     public async Task A_recipe_saved_by_an_assistant_is_read_back_with_the_token_and_address_it_came_through()
     {
         using var site = new McpSite();
-        var token = site.Token();
-        var recipe = McpRecipes.Pancakes(
+        var token = site.IssueToken();
+        var recipe = McpRecipeFixtures.CreatePancakes(
             provenance: new RecipeProvenance(
                 new Uri("https://cooks.example/stew"),
                 ExtractionSource.AssistantSaved,
                 null,
-                McpRecipes.Day,
+                McpRecipeFixtures.Day,
                 1,
                 AssistantTokenName: "Claude Code on my laptop",
                 AssistantTokenId: Guid.NewGuid()
             )
         );
-        site.Answer<GetScaledRecipe>(Result.Ok(McpRecipes.Scaled(recipe)));
+        site.Answer<GetScaledRecipe>(Result.Ok(McpRecipeFixtures.CreateScaledRecipe(recipe)));
 
         var read = await site.CallAsync(token, "get_recipe", new { id = recipe.Id });
 
@@ -258,9 +264,9 @@ public class McpSavingARecipeOverTheApi
     public async Task A_recipe_written_in_the_app_is_read_with_its_version()
     {
         using var site = new McpSite();
-        var token = site.Token();
-        var recipe = McpRecipes.Pancakes(version: 3);
-        site.Answer<GetScaledRecipe>(Result.Ok(McpRecipes.Scaled(recipe)));
+        var token = site.IssueToken();
+        var recipe = McpRecipeFixtures.CreatePancakes(version: 3);
+        site.Answer<GetScaledRecipe>(Result.Ok(McpRecipeFixtures.CreateScaledRecipe(recipe)));
 
         var read = await site.CallAsync(token, "get_recipe", new { id = recipe.Id });
 
@@ -272,12 +278,21 @@ public class McpSavingARecipeOverTheApi
     public async Task A_line_the_parser_could_not_read_is_named_with_its_group_and_the_answer_says_to_have_the_member_check_it()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeRecipes);
+        var token = site.IssueToken(AccessTokenPermissions.ChangeRecipes);
         site.Answer<SaveRecipeFromAssistant>(
-            Result.Ok(Saved(McpRecipes.Pancakes(), unsure: [new UnsureLine(1, null, "???")]))
+            Result.Ok(
+                CreateSaveResult(
+                    McpRecipeFixtures.CreatePancakes(),
+                    unsure: [new UnsureLine(1, null, "???")]
+                )
+            )
         );
 
-        var saved = await site.CallAsync(token, "save_recipe", Stew(lines: ["2 eggs", "???"]));
+        var saved = await site.CallAsync(
+            token,
+            "save_recipe",
+            BuildStewArguments(lines: ["2 eggs", "???"])
+        );
 
         var unsure = saved.Structured.GetProperty("unsureLines").EnumerateArray().Single();
         await Assert.That(unsure.GetProperty("text").GetString()).IsEqualTo("???");
@@ -292,13 +307,18 @@ public class McpSavingARecipeOverTheApi
     public async Task A_recipe_like_one_the_household_has_is_answered_with_the_other_named()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeRecipes);
+        var token = site.IssueToken(AccessTokenPermissions.ChangeRecipes);
         var other = Guid.NewGuid();
         site.Answer<SaveRecipeFromAssistant>(
-            Result.Ok(Saved(McpRecipes.Pancakes(), resembles: McpRecipes.Alike(other)))
+            Result.Ok(
+                CreateSaveResult(
+                    McpRecipeFixtures.CreatePancakes(),
+                    resembles: McpRecipeFixtures.CreateSimilarDuplicate(other)
+                )
+            )
         );
 
-        var second = await site.CallAsync(token, "save_recipe", Stew());
+        var second = await site.CallAsync(token, "save_recipe", BuildStewArguments());
 
         var resembles = second.Structured.GetProperty("resembles");
         await Assert.That(resembles.GetProperty("id").GetGuid()).IsEqualTo(other);
@@ -312,17 +332,17 @@ public class McpSavingARecipeOverTheApi
     public async Task A_change_sends_the_id_and_the_version_and_the_answer_says_it_was_changed()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeRecipes);
-        var recipe = McpRecipes.Pancakes(version: 2);
-        site.Answer<SaveRecipeFromAssistant>(Result.Ok(Saved(recipe, made: false)));
+        var token = site.IssueToken(AccessTokenPermissions.ChangeRecipes);
+        var recipe = McpRecipeFixtures.CreatePancakes(version: 2);
+        site.Answer<SaveRecipeFromAssistant>(Result.Ok(CreateSaveResult(recipe, made: false)));
 
         var changed = await site.CallAsync(
             token,
             "save_recipe",
-            Stew(title: "Lentil stew", id: recipe.Id.ToString(), version: 1)
+            BuildStewArguments(title: "Lentil stew", id: recipe.Id.ToString(), version: 1)
         );
 
-        var sent = site.Sent<SaveRecipeFromAssistant>().Single();
+        var sent = site.FindSent<SaveRecipeFromAssistant>().Single();
         await Assert.That(sent.RecipeId).IsEqualTo(recipe.Id);
         await Assert.That(sent.Version).IsEqualTo(1);
         await Assert.That(sent.Title).IsEqualTo("Lentil stew");
@@ -356,10 +376,10 @@ public class McpSavingARecipeOverTheApi
         foreach (var (refusal, expected) in refusals)
         {
             using var site = new McpSite();
-            var token = site.Token(AccessTokenPermissions.ChangeRecipes);
+            var token = site.IssueToken(AccessTokenPermissions.ChangeRecipes);
             site.Answer<SaveRecipeFromAssistant>(Result.Fail<AssistantRecipeSaved>(refusal));
 
-            var answer = await site.CallAsync(token, "save_recipe", Stew());
+            var answer = await site.CallAsync(token, "save_recipe", BuildStewArguments());
 
             await Assert.That(answer.IsToolError).IsTrue();
             foreach (var part in expected)
@@ -371,13 +391,17 @@ public class McpSavingARecipeOverTheApi
     public async Task A_recipe_id_that_is_not_an_id_is_a_tool_error_and_sends_nothing()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeRecipes);
+        var token = site.IssueToken(AccessTokenPermissions.ChangeRecipes);
 
-        var answer = await site.CallAsync(token, "save_recipe", Stew(id: "chili", version: 1));
+        var answer = await site.CallAsync(
+            token,
+            "save_recipe",
+            BuildStewArguments(id: "chili", version: 1)
+        );
 
         await Assert.That(answer.IsToolError).IsTrue();
         await Assert.That(answer.Text).Contains("id must be a recipe id");
-        await Assert.That(site.Sent<SaveRecipeFromAssistant>()).IsEmpty();
+        await Assert.That(site.FindSent<SaveRecipeFromAssistant>()).IsEmpty();
     }
 
     [Test]
@@ -388,13 +412,13 @@ public class McpSavingARecipeOverTheApi
     )
     {
         using var site = new McpSite();
-        var token = site.Token(permissions);
+        var token = site.IssueToken(permissions);
 
-        var answer = await site.CallAsync(token, "save_recipe", Stew());
+        var answer = await site.CallAsync(token, "save_recipe", BuildStewArguments());
 
         var error = answer.Message!.Value.GetProperty("error");
         await Assert.That(error.GetProperty("code").GetInt32()).IsEqualTo(-32600);
         await Assert.That(error.GetProperty("message").GetString()).Contains("forbidden");
-        await Assert.That(site.Sent<SaveRecipeFromAssistant>()).IsEmpty();
+        await Assert.That(site.FindSent<SaveRecipeFromAssistant>()).IsEmpty();
     }
 }

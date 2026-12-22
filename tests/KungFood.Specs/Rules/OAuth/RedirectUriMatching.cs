@@ -35,7 +35,7 @@ public class RedirectUriMatching
     [Arguments("https://claude.ai/api/mcp/auth_callback#x")]
     [Arguments("")]
     [Arguments(null)]
-    public async Task Anything_else_does_not(string? requested)
+    public async Task Any_other_address_does_not_match(string? requested)
     {
         await Assert.That(RedirectUriRules.Matches(Listed, requested)).IsFalse();
     }

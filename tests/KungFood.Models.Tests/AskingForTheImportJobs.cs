@@ -13,10 +13,10 @@ public class AskingForTheImportJobs
     [Test]
     public async Task The_page_text_answer_is_asked_for_by_its_schema_and_read_strictly()
     {
-        var client = ScriptedChatClient.Replying(
+        var client = ScriptedChatClient.CreateReplying(
             """{"title":"Flatbread","ingredients":[{"heading":"Dough","lines":["2 cups flour"]}],"steps":null}"""
         );
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<ModelRecipeAnswer>(
             ModelCapability.ExtractRecipe,
@@ -44,10 +44,10 @@ public class AskingForTheImportJobs
     [Test]
     public async Task The_line_answer_is_asked_for_by_its_schema_with_every_property_required_and_read_strictly()
     {
-        var client = ScriptedChatClient.Replying(
+        var client = ScriptedChatClient.CreateReplying(
             """{"lines":[{"index":1,"amount":"2","amountTo":null,"unit":"cups","food":"flour","note":null}]}"""
         );
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<IngredientLinesAnswer>(
             ModelCapability.ReadIngredientLines,
@@ -73,10 +73,10 @@ public class AskingForTheImportJobs
     [Test]
     public async Task A_line_answer_with_a_number_where_text_belongs_is_not_in_the_schema()
     {
-        var client = ScriptedChatClient.Replying(
+        var client = ScriptedChatClient.CreateReplying(
             """{"lines":[{"index":1,"amount":2,"amountTo":null,"unit":null,"food":"flour","note":null}]}"""
         );
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<IngredientLinesAnswer>(
             ModelCapability.ReadIngredientLines,
@@ -95,12 +95,12 @@ public class AskingForTheImportJobs
         string model
     )
     {
-        var client = ScriptedChatClient.Replying(
+        var client = ScriptedChatClient.CreateReplying(
             """{"lines":[]}""",
             inputTokens: 1_000_000,
             outputTokens: 1_000_000
         );
-        var gateway = GatewayHost.Gateway(client, ("Models:Provider", provider), Key);
+        var gateway = GatewayHost.CreateGateway(client, ("Models:Provider", provider), Key);
 
         var outcome = await gateway.AskAsync<IngredientLinesAnswer>(
             ModelCapability.ReadIngredientLines,
@@ -117,8 +117,8 @@ public class AskingForTheImportJobs
     [Test]
     public async Task With_no_route_on_a_provider_the_line_job_is_unavailable_and_sends_nothing()
     {
-        var client = ScriptedChatClient.Replying("""{"lines":[]}""");
-        var gateway = GatewayHost.Gateway(
+        var client = ScriptedChatClient.CreateReplying("""{"lines":[]}""");
+        var gateway = GatewayHost.CreateGateway(
             client,
             ("Models:Provider", "OpenAI"),
             ("Models:OpenAI:ApiKey", "sk-stand-in")

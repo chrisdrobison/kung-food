@@ -35,7 +35,7 @@ internal static class MenuScenes
     public static async Task<MenuView> Read(this UseCaseSystem app, Caller who, MenuView menu) =>
         (await app.Send<Result<MenuView>>(new GetMenu(who, menu.Menu.Id))).Value;
 
-    public static string[] Lines(MenuView menu) =>
+    public static string[] DescribeTimeline(MenuView menu) =>
         [
             .. menu.Timeline.Entries.Select(e =>
                 $"{e.At:HH:mm} {e.Kind}{(e.Title is null ? "" : " " + e.Title)}"

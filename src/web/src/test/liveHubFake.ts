@@ -1,7 +1,7 @@
 import type { LiveHub, LiveNotice } from '@/features/live/liveHub'
 
 export const noticeMethod = 'changed'
-export const livePath = (householdId: string) => `/api/households/${householdId}/live`
+export const buildLivePath = (householdId: string) => `/api/households/${householdId}/live`
 
 /** A stand-in for the household's connection that a test drives by hand. */
 export class FakeHub implements LiveHub {

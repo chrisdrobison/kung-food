@@ -17,14 +17,14 @@ public sealed class ScriptedBlobs(IBlobStore inner) : IBlobStore
     private readonly ConcurrentDictionary<Guid, int> _reads = new();
 
     /// <summary>How many blobs the household holds, as the calls through this store left them.</summary>
-    public int CountOf(Guid householdId) =>
+    public int CountHeldBlobs(Guid householdId) =>
         _held.TryGetValue(householdId, out var ids) ? ids.Count : 0;
 
     /// <summary>How many blobs the household has had stored, whether or not they are still held.</summary>
-    public int StoresOf(Guid householdId) => _stored.GetValueOrDefault(householdId);
+    public int CountStores(Guid householdId) => _stored.GetValueOrDefault(householdId);
 
     /// <summary>How many reads of a blob the household has made.</summary>
-    public int ReadsOf(Guid householdId) => _reads.GetValueOrDefault(householdId);
+    public int CountReads(Guid householdId) => _reads.GetValueOrDefault(householdId);
 
     /// <summary>The household's store fails every store after this many more.</summary>
     public void FailStoresAfter(Guid householdId, int stores) => _storesLeft[householdId] = stores;

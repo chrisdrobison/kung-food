@@ -6,10 +6,11 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { getTodayDate } from '@/features/planning/weekDates'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, entryNamed, menuButton, menuEntries, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { frac, household, householdId, line, soup, soupId } from '@/test/recipeFakes'
+import { makeFraction, household, householdId, makeLine, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
+import { readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const online = (detail: RecipeDetail = soup, extra: Record<string, () => Response> = {}) => ({
@@ -38,10 +39,9 @@ async function open(detail: RecipeDetail = soup, extra: Record<string, () => Res
   return app
 }
 
-const moreForThisRecipe = (app: { root: HTMLElement }) => menuButton(app.root, 'More for this recipe')!
-const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
-const buttonNames = (app: { root: HTMLElement }) =>
-  [...app.root.querySelectorAll('main button, main a')].map((e) => e.getAttribute('aria-label') ?? text(e))
+const moreForThisRecipe = (app: { root: HTMLElement }) => findMenuButton(app.root, 'More for this recipe')!
+const readButtonNames = (app: { root: HTMLElement }) =>
+  [...app.root.querySelectorAll('main button, main a')].map((e) => e.getAttribute('aria-label') ?? readText(e))
 
 beforeEach(async () => {
   localStorage.clear()
@@ -62,7 +62,7 @@ describe('the buttons on a recipe', () => {
   it('are Cook, Plan, Add to shopping and Cooked this, and a menu named More for this recipe', async () => {
     const app = await open()
 
-    const names = buttonNames(app)
+    const names = readButtonNames(app)
     for (const name of ['Cook', 'Plan', 'Add to shopping', 'Cooked this', 'More for this recipe']) expect(names).toContain(name)
     for (const gone of ['Edit', 'History', 'Delete', 'Download recipe', 'Cookbooks', 'Plan this', 'Add to shopping list'])
       expect(names).not.toContain(gone)
@@ -73,10 +73,10 @@ describe('the buttons on a recipe', () => {
 
     await openMenu(moreForThisRecipe(app))
 
-    expect(menuEntries().map((entry) => text(entry))).toEqual(['Edit', 'Cookbooks', 'History', 'Download', 'Delete'])
-    expect(entryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
-    expect(entryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
-    const download = entryNamed('Download')!
+    expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['Edit', 'Cookbooks', 'History', 'Download', 'Delete'])
+    expect(findEntryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
+    expect(findEntryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
+    const download = findEntryNamed('Download')!
     expect(download.getAttribute('href')).toBe(`${base}/recipes/${soupId}/export`)
     expect(download.hasAttribute('download')).toBe(true)
   })
@@ -84,7 +84,7 @@ describe('the buttons on a recipe', () => {
   it('leave Cook out of a recipe with no steps', async () => {
     const app = await open({ ...soup, stepGroups: [] })
 
-    expect(buttonNames(app)).not.toContain('Cook')
+    expect(readButtonNames(app)).not.toContain('Cook')
   })
 
   it('ask before deleting from the menu, and give focus back to the menu button on Cancel', async () => {
@@ -117,8 +117,8 @@ describe('the buttons on a recipe', () => {
       expect(found).not.toBeNull()
       return found!
     })
-    expect(text(dialog)).toContain('Weeknights')
-    expect(text(dialog)).not.toContain('Choose the cookbooks that hold')
+    expect(readText(dialog)).toContain('Weeknights')
+    expect(readText(dialog)).not.toContain('Choose the cookbooks that hold')
     await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
     ;[...dialog.querySelectorAll('button')].find((b) => b.textContent?.includes('Done'))!.click()
     await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull())
@@ -133,7 +133,7 @@ describe('the header of a recipe', () => {
     const app = await open({ ...soup, foodConflicts: [conflict] } as RecipeDetail)
 
     const warning = app.root.querySelector('[data-recipe-conflict]')!
-    const cookLink = [...app.root.querySelectorAll('a')].find((a) => text(a) === 'Cook')!
+    const cookLink = [...app.root.querySelectorAll('a')].find((a) => readText(a) === 'Cook')!
     expect(warning.compareDocumentPosition(cookLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -145,17 +145,17 @@ describe('the header of a recipe', () => {
       ...soup,
       prepMinutes: 15,
       cookMinutes: 25,
-      yield: { amount: frac(4), amountTo: null, unit: 'servings' },
+      yield: { amount: makeFraction(4), amountTo: null, unit: 'servings' },
       cookLog: { lastCookedOn: cooked, timesCooked: 3, verdicts: [] },
     } as RecipeDetail)
 
     const facts = app.root.querySelector('[data-recipe-facts]')!
-    expect(text(facts)).not.toContain('servings')
-    expect(text(facts)).toContain('Prep 15 min')
-    expect(text(facts)).toContain('Cooked 5 days ago')
+    expect(readText(facts)).not.toContain('servings')
+    expect(readText(facts)).toContain('Prep 15 min')
+    expect(readText(facts)).toContain('Cooked 5 days ago')
     const log = app.root.querySelector('[data-cook-log-section]')!
-    expect(text(log)).toContain('Cooked 3 times')
-    expect(text(log)).not.toContain('Last cooked')
+    expect(readText(log)).toContain('Cooked 3 times')
+    expect(readText(log)).not.toContain('Last cooked')
   })
 
   it('says nothing about where a pasted or file import came from', async () => {
@@ -188,7 +188,7 @@ describe('the header of a recipe', () => {
         ]),
     })
     await vi.waitFor(() => expect(held.root.querySelector('[data-recipe-cookbook-links]')).not.toBeNull())
-    expect(text(held.root.querySelector('[data-recipe-cookbook-links]'))).toBe('In Weeknights, Baking')
+    expect(readText(held.root.querySelector('[data-recipe-cookbook-links]'))).toBe('In Weeknights, Baking')
   })
 })
 
@@ -202,17 +202,17 @@ describe('a recipe shown from the copy on the device', () => {
     })
 
     const line = offlineApp.root.querySelector('[data-offline-needs]')!
-    expect(text(line)).toBe('These need a connection: plan, shopping, cooked, download and delete.')
+    expect(readText(line)).toBe('These need a connection: plan, shopping, cooked, download and delete.')
     expect(offlineApp.root.querySelectorAll('[data-offline-needs]')).toHaveLength(1)
-    const disabled = (label: string) => [...offlineApp.root.querySelectorAll('button')].find((b) => text(b) === label)!.disabled
+    const disabled = (label: string) => [...offlineApp.root.querySelectorAll('button')].find((b) => readText(b) === label)!.disabled
     expect(disabled('Plan')).toBe(true)
     expect(disabled('Add to shopping')).toBe(true)
     expect(disabled('Cooked this')).toBe(true)
     await openMenu(moreForThisRecipe(offlineApp))
-    expect(entryNamed('Delete')!.hasAttribute('data-disabled')).toBe(true)
-    expect(entryNamed('Download')!.hasAttribute('data-disabled')).toBe(true)
-    expect(entryNamed('Edit')!.hasAttribute('data-disabled')).toBe(false)
-    expect(entryNamed('Cookbooks')).toBeUndefined()
+    expect(findEntryNamed('Delete')!.hasAttribute('data-disabled')).toBe(true)
+    expect(findEntryNamed('Download')!.hasAttribute('data-disabled')).toBe(true)
+    expect(findEntryNamed('Edit')!.hasAttribute('data-disabled')).toBe(false)
+    expect(findEntryNamed('Cookbooks')).toBeUndefined()
     expect(offlineApp.root.textContent).not.toContain('Deleting a recipe needs a connection')
     expect(offlineApp.root.textContent).not.toContain('Downloading needs a connection')
   })
@@ -223,12 +223,12 @@ describe('the ingredients and method of a recipe', () => {
 
   it('have no Notes heading or tab for a recipe with no notes, and no empty-notes sentence', async () => {
     const wide = await open()
-    expect(text(wide.root)).not.toContain('Notes')
-    expect(text(wide.root)).not.toContain('No notes yet')
+    expect(readText(wide.root)).not.toContain('Notes')
+    expect(readText(wide.root)).not.toContain('No notes yet')
     close(wide)
 
     const narrow = await open(soup, {}, 360)
-    expect([...narrow.root.querySelectorAll('[role="tab"]')].map((tab) => text(tab))).toEqual(['Ingredients', 'Instructions'])
+    expect([...narrow.root.querySelectorAll('[role="tab"]')].map((tab) => readText(tab))).toEqual(['Ingredients', 'Instructions'])
   })
 
   it('put the notes under the method on a wide page and in a third tab on a narrow one', async () => {
@@ -239,7 +239,7 @@ describe('the ingredients and method of a recipe', () => {
     close(wide)
 
     const narrow = await open(withNotes, {}, 360)
-    expect([...narrow.root.querySelectorAll('[role="tab"]')].map((tab) => text(tab))).toEqual(['Ingredients', 'Instructions', 'Notes'])
+    expect([...narrow.root.querySelectorAll('[role="tab"]')].map((tab) => readText(tab))).toEqual(['Ingredients', 'Instructions', 'Notes'])
   })
 
   it('keep the ingredients in view on a wide page and let them scroll by themselves when tall', async () => {
@@ -260,7 +260,7 @@ describe('what the mark on an estimated weight means', () => {
       {
         id: 'g1',
         name: null,
-        lines: [line('flour', { text: '2 cups flour', quantity: frac(2), unit: 'cup', food: 'flour', weight: { grams: frac(250), gramsTo: null, source: 'usda', estimate: true, basis: { measure: 'cup', preparation: null, grams: frac(125) } } })],
+        lines: [makeLine('flour', { text: '2 cups flour', quantity: makeFraction(2), unit: 'cup', food: 'flour', weight: { grams: makeFraction(250), gramsTo: null, source: 'usda', estimate: true, basis: { measure: 'cup', preparation: null, grams: makeFraction(125) } } })],
       },
     ],
   } as RecipeDetail
@@ -271,7 +271,7 @@ describe('what the mark on an estimated weight means', () => {
 
     const note = app.root.querySelector('[data-weight-note]')!
     expect(app.root.querySelector('[data-ingredient]')!.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(text(note)).toBe('~ marks an estimate from USDA average weights.')
+    expect(readText(note)).toBe('~ marks an estimate from USDA average weights.')
   })
 
   it('is not there when units are not weights', async () => {

@@ -13,7 +13,7 @@ vi.mock('@/features/live/liveHub', async () => await import('@/test/liveHubFake'
 vi.mock('@/features/pantry/pantrySource', () => ({ loadPantry: vi.fn(), getFailureMessage: () => 'Could not read the pantry.', isGone: () => false }))
 
 const week = { week: '2026-12-14', eaters: [{ id: 'e1', name: 'Sam' }], meals: [], addedToShoppingAt: null } as unknown as WeekPlanDetail
-const stocked = (state: 'Have' | 'Low' | 'Out'): PantryDetail =>
+const makeStocked = (state: 'Have' | 'Low' | 'Out'): PantryDetail =>
   ({ version: 1, locations: [{ id: 'l1', name: 'Shelf', stock: [{ id: 's1', foodId: 'rice', name: 'Rice', state, amount: null }] }] }) as unknown as PantryDetail
 const proposal = {
   days: [{ day: '2026-12-15', pick: { recipeId: 'r1', title: 'Chili', reasons: [] }, alternates: [], eaters: [{ id: 'e1', name: 'Sam' }], budgetMinutes: null, locked: false, scale: 1, leftovers: null }],
@@ -48,7 +48,7 @@ beforeEach(() => {
 
 describe('the pantry choice in the Suggest sheet', () => {
   it('is offered, labelled Pantry, when the pantry has a food on hand', async () => {
-    vi.mocked(loadPantry).mockResolvedValue(stocked('Low'))
+    vi.mocked(loadPantry).mockResolvedValue(makeStocked('Low'))
     open()
     await flushPromises()
 
@@ -59,7 +59,7 @@ describe('the pantry choice in the Suggest sheet', () => {
   })
 
   it('is not offered when everything in the pantry is out', async () => {
-    vi.mocked(loadPantry).mockResolvedValue(stocked('Out'))
+    vi.mocked(loadPantry).mockResolvedValue(makeStocked('Out'))
     open()
     await flushPromises()
 
@@ -78,7 +78,7 @@ describe('the pantry choice in the Suggest sheet', () => {
   })
 
   it('sends the choice, and sends it again when other meals are asked for', async () => {
-    vi.mocked(loadPantry).mockResolvedValue(stocked('Have'))
+    vi.mocked(loadPantry).mockResolvedValue(makeStocked('Have'))
     const propose = open()
     await flushPromises()
     await choose('some')
@@ -90,7 +90,7 @@ describe('the pantry choice in the Suggest sheet', () => {
   })
 
   it('sends off when it was left alone', async () => {
-    vi.mocked(loadPantry).mockResolvedValue(stocked('Have'))
+    vi.mocked(loadPantry).mockResolvedValue(makeStocked('Have'))
     const propose = open()
     await flushPromises()
     await press('[data-plan-suggest-go]')

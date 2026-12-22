@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecipeListItem } from '@/api'
 import { clearOffline, writeOffline } from '@/features/offline/offlineStore'
-import { problem, cook } from '@/test/authFakes'
+import { makeProblemResponse, cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -12,15 +12,15 @@ const online = {
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
 }
-const item = (id: string, title: string, over: Partial<RecipeListItem> = {}): RecipeListItem => ({
+const makeItem = (id: string, title: string, over: Partial<RecipeListItem> = {}): RecipeListItem => ({
   id,
   title,
   createdAt: '2026-12-01T00:00:00Z',
   tags: [],
   ...over,
 })
-const everything = [item(soupId, 'Lentil soup'), item('b', 'Barley stew'), item('c', 'Pancakes')]
-const asked = (requests: Request[]) =>
+const everything = [makeItem(soupId, 'Lentil soup'), makeItem('b', 'Barley stew'), makeItem('c', 'Pancakes')]
+const findAskedRequests = (requests: Request[]) =>
   requests.map((r) => new URL(r.url)).filter((u) => u.pathname.endsWith('/recipes') && u.searchParams.has('q')).map((u) => u.searchParams.get('q'))
 const text = (root: HTMLElement) => root.querySelector('main')!.textContent!
 const status = (root: HTMLElement) => root.querySelector('[role="status"][data-search-status]')!.textContent!.trim()
@@ -56,7 +56,7 @@ describe('searching the recipes list', () => {
     const list = app.root.querySelector('main ul[data-recipe-list]')!
     expect(input.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(titles(app.root)).toEqual(['Lentil soup', 'Barley stew', 'Pancakes'])
-    expect(asked(app.requests)).toEqual([])
+    expect(findAskedRequests(app.requests)).toEqual([])
   })
 
   it('waits 250 ms after the last key before asking, and asks once with the last words', async () => {
@@ -65,16 +65,16 @@ describe('searching the recipes list', () => {
     await wait(120)
     search(app, 'lentl')
     await wait(150)
-    expect(asked(app.requests)).toEqual([])
-    await vi.waitFor(() => expect(asked(app.requests)).toEqual(['lentl']))
+    expect(findAskedRequests(app.requests)).toEqual([])
+    await vi.waitFor(() => expect(findAskedRequests(app.requests)).toEqual(['lentl']))
   })
 
   it('shows the matches with the part that matched, and announces the count', async () => {
     const answers = {
       lentl: Response.json([
-        item('b', 'Barley stew', { match: { kind: 'Ingredient', text: '2 cups red lentils' } }),
-        item('d', 'Dal', { match: { kind: 'Note', text: 'Lentils keep.' } }),
-        item('e', 'Chili', { match: { kind: 'Step', text: 'Add the lentils.' } }),
+        makeItem('b', 'Barley stew', { match: { kind: 'Ingredient', text: '2 cups red lentils' } }),
+        makeItem('d', 'Dal', { match: { kind: 'Note', text: 'Lentils keep.' } }),
+        makeItem('e', 'Chili', { match: { kind: 'Step', text: 'Add the lentils.' } }),
       ]),
     }
     const app = await open('/recipes', { [listPath]: answerSearch(answers) })
@@ -87,7 +87,7 @@ describe('searching the recipes list', () => {
   })
 
   it('says a single match in the singular', async () => {
-    const app = await open('/recipes', { [listPath]: answerSearch({ pie: Response.json([item('p', 'Pie')]) }) })
+    const app = await open('/recipes', { [listPath]: answerSearch({ pie: Response.json([makeItem('p', 'Pie')]) }) })
     search(app, 'pie')
     await vi.waitFor(() => expect(status(app.root)).toBe('1 recipe matches "pie".'))
     expect(matchLines(app.root)).toEqual([])
@@ -100,7 +100,7 @@ describe('searching the recipes list', () => {
       [listPath]: (request) => {
         const q = new URL(request.url).searchParams.get('q')
         if (q === null) return Response.json(everything)
-        return q === 'one' ? Response.json([item('b', 'Barley stew')]) : slow
+        return q === 'one' ? Response.json([makeItem('b', 'Barley stew')]) : slow
       },
     })
     search(app, 'one')
@@ -110,7 +110,7 @@ describe('searching the recipes list', () => {
     await vi.waitFor(() => expect(status(app.root)).toBe('Searching…'))
     expect(titles(app.root)).toEqual(['Barley stew'])
 
-    release(Response.json([item('c', 'Pancakes')]))
+    release(Response.json([makeItem('c', 'Pancakes')]))
     await vi.waitFor(() => expect(titles(app.root)).toEqual(['Pancakes']))
     expect(status(app.root)).toBe('1 recipe matches "two".')
   })
@@ -122,15 +122,15 @@ describe('searching the recipes list', () => {
       [listPath]: (request) => {
         const q = new URL(request.url).searchParams.get('q')
         if (q === null) return Response.json(everything)
-        return q === 'old' ? slow : Response.json([item('c', 'Pancakes')])
+        return q === 'old' ? slow : Response.json([makeItem('c', 'Pancakes')])
       },
     })
     search(app, 'old')
-    await vi.waitFor(() => expect(asked(app.requests)).toEqual(['old']))
+    await vi.waitFor(() => expect(findAskedRequests(app.requests)).toEqual(['old']))
     search(app, 'new')
     await vi.waitFor(() => expect(titles(app.root)).toEqual(['Pancakes']))
 
-    release(Response.json([item('b', 'Barley stew')]))
+    release(Response.json([makeItem('b', 'Barley stew')]))
     await app.settle()
 
     expect(titles(app.root)).toEqual(['Pancakes'])
@@ -139,15 +139,15 @@ describe('searching the recipes list', () => {
 
   it('fills the field from ?q= and searches for it', async () => {
     const app = await open('/recipes?q=lentl', {
-      [listPath]: answerSearch({ lentl: Response.json([item('b', 'Barley stew')]) }),
+      [listPath]: answerSearch({ lentl: Response.json([makeItem('b', 'Barley stew')]) }),
     })
     expect(app.input('Search recipes').value).toBe('lentl')
     await vi.waitFor(() => expect(titles(app.root)).toEqual(['Barley stew']))
-    expect(asked(app.requests)).toEqual(['lentl'])
+    expect(findAskedRequests(app.requests)).toEqual(['lentl'])
   })
 
   it('writes the search into the address and takes it out when cleared', async () => {
-    const app = await open('/recipes', { [listPath]: answerSearch({ pie: Response.json([item('p', 'Pie')]) }) })
+    const app = await open('/recipes', { [listPath]: answerSearch({ pie: Response.json([makeItem('p', 'Pie')]) }) })
     search(app, ' pie ')
     await vi.waitFor(() => expect(app.where().query.q).toBe('pie'))
     await vi.waitFor(() => expect(titles(app.root)).toEqual(['Pie']))
@@ -162,7 +162,7 @@ describe('searching the recipes list', () => {
 
   it('follows the address when it changes, as back and forward do', async () => {
     const app = await open('/recipes', {
-      [listPath]: answerSearch({ pie: Response.json([item('p', 'Pie')]) }),
+      [listPath]: answerSearch({ pie: Response.json([makeItem('p', 'Pie')]) }),
     })
     await app.router.push('/recipes?q=pie')
     await vi.waitFor(() => expect(app.input('Search recipes').value).toBe('pie'))
@@ -191,7 +191,7 @@ describe('searching the recipes list', () => {
     const app = await open('/recipes', {
       [listPath]: (request) =>
         new URL(request.url).searchParams.has('q')
-          ? problem(400, 'recipe-search-too-long', 'A search can be at most 200 characters.')
+          ? makeProblemResponse(400, 'recipe-search-too-long', 'A search can be at most 200 characters.')
           : Response.json(everything),
     })
     search(app, 'x')
@@ -205,15 +205,15 @@ describe('searching the recipes list', () => {
     expect(text(app.root)).toContain('Add your first recipe')
     expect(text(app.root)).not.toContain('No recipes match')
     expect(app.root.querySelector('input[type="search"]')).toBeNull()
-    expect(asked(app.requests)).toEqual([])
+    expect(findAskedRequests(app.requests)).toEqual([])
   })
 })
 
 describe('searching offline', () => {
-  const offline = () => {
+  const throwOfflineError = () => {
     throw new TypeError('Failed to fetch')
   }
-  const answers = { 'GET /api/auth/me': offline, 'GET /api/households': offline, [listPath]: offline }
+  const answers = { 'GET /api/auth/me': throwOfflineError, 'GET /api/households': throwOfflineError, [listPath]: throwOfflineError }
 
   async function keepOnDevice() {
     const first = await open('/recipes', { [listPath]: () => Response.json(everything) })
@@ -255,7 +255,7 @@ describe('searching offline', () => {
   it('also searches the device when the server fails', async () => {
     const app = await open('/recipes', {
       [listPath]: (request) =>
-        new URL(request.url).searchParams.has('q') ? problem(503, 'down', 'Try later.') : Response.json(everything),
+        new URL(request.url).searchParams.has('q') ? makeProblemResponse(503, 'down', 'Try later.') : Response.json(everything),
     })
     search(app, 'pancakes')
     await vi.waitFor(() => expect(text(app.root)).toContain('Searching the recipes kept on this device.'))

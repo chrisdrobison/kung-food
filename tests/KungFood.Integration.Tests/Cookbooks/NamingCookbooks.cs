@@ -22,18 +22,18 @@ public class NamingCookbooks
         CookbookNameProblem problem
     )
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var made = await App.Send<Result<Cookbook>>(new CreateCookbook(sam, name, null));
 
         await Assert.That(((CookbookNameInvalid)made.Errors.Single()).Problem).IsEqualTo(problem);
-        await Assert.That(await App.Listed(sam)).IsEmpty();
+        await Assert.That(await App.ListCookbooksAsync(sam)).IsEmpty();
     }
 
     [Test]
     public async Task The_longest_name_and_description_are_kept_as_typed_and_a_description_one_longer_is_refused()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var name = new string('é', CookbookRules.NameMaxLength);
         var description = new string('日', CookbookRules.DescriptionMaxLength);
 
@@ -43,16 +43,16 @@ public class NamingCookbooks
         );
 
         await Assert.That(over.HasError<CookbookDescriptionTooLong>()).IsTrue();
-        var read = (await App.Opened(sam, edge.Value)).Cookbook;
+        var read = (await App.OpenCookbookAsync(sam, edge.Value)).Cookbook;
         await Assert.That(read.Name).IsEqualTo(name);
         await Assert.That(read.Description).IsEqualTo(description);
-        await Assert.That((await App.Listed(sam)).Count).IsEqualTo(1);
+        await Assert.That((await App.ListCookbooksAsync(sam)).Count).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_second_cookbook_whose_name_differs_only_in_case_accents_and_spacing_is_refused()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         await App.MakeCookbook(sam, "Crème brûlée");
 
         var same = await App.Send<Result<Cookbook>>(
@@ -65,14 +65,14 @@ public class NamingCookbooks
         await Assert.That(same.HasError<CookbookNameTaken>()).IsTrue();
         await Assert.That(different.IsSuccess).IsTrue();
         await Assert
-            .That((await App.Listed(sam)).Select(c => c.Name))
+            .That((await App.ListCookbooksAsync(sam)).Select(c => c.Name))
             .IsEquivalentTo(["Crème brûlée", "creme brulees"], CollectionOrdering.Matching);
     }
 
     [Test]
     public async Task Renaming_to_a_name_another_cookbook_has_or_to_a_bad_name_is_refused_but_recasing_one_s_own_is_fine()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var weeknights = await App.MakeCookbook(sam, "Weeknights");
         await App.MakeCookbook(sam, "Holidays");
 
@@ -82,7 +82,7 @@ public class NamingCookbooks
         var blank = await App.Send<Result<Cookbook>>(
             new UpdateCookbook(sam, weeknights.Id, " ", null)
         );
-        var afterRefusals = (await App.Opened(sam, weeknights)).Cookbook.Name;
+        var afterRefusals = (await App.OpenCookbookAsync(sam, weeknights)).Cookbook.Name;
         var recased = await App.Send<Result<Cookbook>>(
             new UpdateCookbook(sam, weeknights.Id, "WEEKNIGHTS", "Fast")
         );
@@ -92,14 +92,14 @@ public class NamingCookbooks
         await Assert.That(afterRefusals).IsEqualTo("Weeknights");
         await Assert.That(recased.Value.Name).IsEqualTo("WEEKNIGHTS");
         await Assert
-            .That((await App.Listed(sam)).Select(c => $"{c.Name}:{c.Description}"))
+            .That((await App.ListCookbooksAsync(sam)).Select(c => $"{c.Name}:{c.Description}"))
             .IsEquivalentTo(["Holidays:", "WEEKNIGHTS:Fast"], CollectionOrdering.Matching);
     }
 
     [Test]
     public async Task A_renamed_cookbook_and_a_deleted_one_free_their_names()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var weeknights = await App.MakeCookbook(sam, "Weeknights");
         var sundays = await App.MakeCookbook(sam, "Sundays");
         await App.Send<Result<Cookbook>>(
@@ -117,7 +117,7 @@ public class NamingCookbooks
         await Assert.That(afterRename.IsSuccess).IsTrue();
         await Assert.That(afterDelete.IsSuccess).IsTrue();
         await Assert
-            .That((await App.Listed(sam)).Select(c => c.Name))
+            .That((await App.ListCookbooksAsync(sam)).Select(c => c.Name))
             .IsEquivalentTo(["Late suppers", "SUNDAYS", "weeknights"], CollectionOrdering.Matching);
     }
 }

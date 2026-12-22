@@ -65,7 +65,7 @@ public sealed class StandInGoogleDrive : IAsyncDisposable
     public string AddUnexportableDoc(string name) =>
         Add(new DriveEntry(name, DocType, [], null, null) { ExportTooLarge = true });
 
-    public IReadOnlyList<RecordedDriveRequest> RequestsFor(string id) =>
+    public IReadOnlyList<RecordedDriveRequest> GetRequestsFor(string id) =>
         [.. _requests.Where(request => request.Path.Contains($"/files/{id}"))];
 
     private string Add(DriveEntry entry)

@@ -16,12 +16,12 @@ public class TellingTheHouseholdThePantryChanged
     [Test]
     public async Task Each_kept_change_gives_one_notice_with_the_new_version_and_reading_gives_none()
     {
-        var sam = await App.NewHouseholdAsync();
-        await App.Pantry(sam);
+        var sam = await App.CreateHouseholdAsync();
+        await App.GetPantryAsync(sam);
         var added = await App.AddLocation(sam, "Freezer");
-        var freezer = added.Value.Location("Freezer");
+        var freezer = added.Value.FindLocation("Freezer");
         var stocked = await App.Stock(sam, freezer.Id, "green-pea");
-        var id = stocked.Value.Stocked("Freezer", "green-pea").Stock.Id;
+        var id = stocked.Value.FindStock("Freezer", "green-pea").Stock.Id;
         var state = await App.Send<Result<PantryView>>(
             new SetPantryStockState(sam, id, StockState.Low)
         );
@@ -37,7 +37,7 @@ public class TellingTheHouseholdThePantryChanged
 
         await Assert.That(versions).IsEquivalentTo([1L, 2L, 3L, 4L]);
         await Assert
-            .That(App.Notices.SentTo(sam.HouseholdId))
+            .That(App.Notices.GetNoticesSentTo(sam.HouseholdId))
             .IsEquivalentTo(
                 versions.Select(v => new HouseholdNotice(sam.HouseholdId, LiveEntity.Pantry, v))
             );
@@ -46,10 +46,10 @@ public class TellingTheHouseholdThePantryChanged
     [Test]
     public async Task A_refusal_and_a_change_that_changes_nothing_give_no_notice()
     {
-        var sam = await App.NewHouseholdAsync();
-        var freezer = (await App.AddLocation(sam, "Freezer")).Value.Location("Freezer");
+        var sam = await App.CreateHouseholdAsync();
+        var freezer = (await App.AddLocation(sam, "Freezer")).Value.FindLocation("Freezer");
         var id = (await App.Stock(sam, freezer.Id, "green-pea"))
-            .Value.Stocked("Freezer", "green-pea")
+            .Value.FindStock("Freezer", "green-pea")
             .Stock.Id;
 
         var refused = await App.AddLocation(sam, "freezer");
@@ -59,23 +59,23 @@ public class TellingTheHouseholdThePantryChanged
 
         await Assert.That(refused.IsFailed).IsTrue();
         await Assert.That(same.Value.Version).IsEqualTo(2);
-        await Assert.That(App.Notices.SentTo(sam.HouseholdId).Count).IsEqualTo(2);
+        await Assert.That(App.Notices.GetNoticesSentTo(sam.HouseholdId).Count).IsEqualTo(2);
     }
 
     [Test]
     public async Task A_notice_goes_to_the_household_that_changed_and_to_no_other()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
 
         await App.AddLocation(sam, "Freezer");
         await App.AddLocation(alex, "Fridge");
         await App.AddLocation(alex, "Cupboard");
 
         await Assert
-            .That(App.Notices.SentTo(sam.HouseholdId).Select(n => n.Version))
+            .That(App.Notices.GetNoticesSentTo(sam.HouseholdId).Select(n => n.Version))
             .IsEquivalentTo([1L]);
         await Assert
-            .That(App.Notices.SentTo(alex.HouseholdId).Select(n => n.Version))
+            .That(App.Notices.GetNoticesSentTo(alex.HouseholdId).Select(n => n.Version))
             .IsEquivalentTo([1L, 2L]);
     }
 }

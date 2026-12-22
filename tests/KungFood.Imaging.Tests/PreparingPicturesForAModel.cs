@@ -14,9 +14,9 @@ public class PreparingPicturesForAModel
         ImportRules.ScanJpegQuality
     );
 
-    private static async Task<byte[]> PreparedAsync(byte[] source)
+    private static async Task<byte[]> PrepareForModelAsync(byte[] source)
     {
-        var outcome = await ImagingHost.Processor().WriteVariantsAsync(source, [Request]);
+        var outcome = await ImagingHost.CreateProcessor().WriteVariantsAsync(source, [Request]);
         await Assert.That(outcome.IsRefused).IsFalse();
         return outcome.Value![0].Content;
     }
@@ -43,7 +43,7 @@ public class PreparingPicturesForAModel
         var source = WithLocation(ImageFixtures.Read("photo-12mp.jpg"));
         await Assert.That(Encoding.Latin1.GetString(source).Contains("GPSLatitude")).IsTrue();
 
-        var prepared = await PreparedAsync(source);
+        var prepared = await PrepareForModelAsync(source);
 
         var text = Encoding.Latin1.GetString(prepared);
         await Assert.That(prepared.AsSpan().StartsWith(new byte[] { 0xFF, 0xD8, 0xFF })).IsTrue();
@@ -57,10 +57,10 @@ public class PreparingPicturesForAModel
     [Arguments("rotated-6-12mp.jpg")]
     public async Task A_large_photo_is_capped_at_the_scan_edge_and_made_upright(string fixture)
     {
-        var processor = ImagingHost.Processor();
+        var processor = ImagingHost.CreateProcessor();
         var source = processor.ReadFacts(ImageFixtures.Read(fixture)).Value!;
 
-        var prepared = await PreparedAsync(ImageFixtures.Read(fixture));
+        var prepared = await PrepareForModelAsync(ImageFixtures.Read(fixture));
 
         var facts = processor.ReadFacts(prepared).Value!;
         await Assert.That(facts.Format).IsEqualTo(ImageFormat.Jpeg);
@@ -74,13 +74,13 @@ public class PreparingPicturesForAModel
     [Test]
     public async Task A_small_picture_is_not_enlarged()
     {
-        var processor = ImagingHost.Processor();
+        var processor = ImagingHost.CreateProcessor();
         var small = await processor.WriteVariantsAsync(
             ImageFixtures.Read("photo-12mp.jpg"),
             [new ImageVariantRequest(ImageVariantFormat.Jpeg, 800, 80)]
         );
 
-        var prepared = await PreparedAsync(small.Value![0].Content);
+        var prepared = await PrepareForModelAsync(small.Value![0].Content);
 
         var facts = processor.ReadFacts(prepared).Value!;
         await Assert.That(Math.Max(facts.Width, facts.Height)).IsEqualTo(800);

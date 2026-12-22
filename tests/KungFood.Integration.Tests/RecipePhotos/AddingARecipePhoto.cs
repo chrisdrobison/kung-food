@@ -16,9 +16,9 @@ public class AddingARecipePhoto
     public required UseCaseSystem App { get; init; }
 
     /// <summary>A picture longer than 1920, so it gets every width.</summary>
-    private static byte[] Large() => Pictures.Png(1921, 1081);
+    private static byte[] CreateLargePicture() => GeneratedPictures.CreatePng(1921, 1081);
 
-    private static RecipePhotoReason? ReasonOf(Result<RecipePhoto> result) =>
+    private static RecipePhotoReason? GetReason(Result<RecipePhoto> result) =>
         result.Errors.OfType<RecipePhotoInvalid>().SingleOrDefault()?.Reason;
 
     [Test]
@@ -34,7 +34,7 @@ public class AddingARecipePhoto
         await Assert.That(added.Value.Height).IsEqualTo(2040);
         await Assert.That(added.Value.Format).IsEqualTo(ImageFormat.Heic);
         await Assert.That(added.Value.AddedBy).IsEqualTo(photos.Sam.AccountId);
-        var ready = await photos.SettledAsync();
+        var ready = await photos.WaitUntilSettledAsync();
         await Assert.That(ready.State).IsEqualTo(RecipePhotoState.Ready);
         await Assert.That(ready.Id).IsEqualTo(added.Value.Id);
         await Assert.That(ready.Placeholder).IsNotNull();
@@ -45,10 +45,10 @@ public class AddingARecipePhoto
     public async Task A_large_picture_gets_every_width_in_avif_and_webp_at_the_chosen_qualities()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        var picture = Large();
+        var picture = CreateLargePicture();
 
         await photos.AddAsync(picture);
-        var ready = await photos.SettledAsync();
+        var ready = await photos.WaitUntilSettledAsync();
 
         await Assert
             .That(ready.Variants.Select(v => v.Name))
@@ -63,7 +63,9 @@ public class AddingARecipePhoto
                 "1920.webp",
             ]);
         await Assert
-            .That(App.Images.Of(picture).Requests.Select(r => (r.Format, r.MaxEdge, r.Quality)))
+            .That(
+                App.Images.GetScript(picture).Requests.Select(r => (r.Format, r.MaxEdge, r.Quality))
+            )
             .IsEquivalentTo(
                 RecipePhotoRules.Edges.SelectMany(e =>
                     new[]
@@ -83,8 +85,8 @@ public class AddingARecipePhoto
     {
         var photos = await PhotoWorld.StartAsync(App);
 
-        await photos.AddAsync(Pictures.Png(900, 600));
-        var ready = await photos.SettledAsync();
+        await photos.AddAsync(GeneratedPictures.CreatePng(900, 600));
+        var ready = await photos.WaitUntilSettledAsync();
 
         await Assert
             .That(ready.Variants.Select(v => v.Edge).Distinct())
@@ -98,8 +100,8 @@ public class AddingARecipePhoto
     {
         var photos = await PhotoWorld.StartAsync(App);
 
-        await photos.AddAsync(Pictures.Png(200, 100));
-        var ready = await photos.SettledAsync();
+        await photos.AddAsync(GeneratedPictures.CreatePng(200, 100));
+        var ready = await photos.WaitUntilSettledAsync();
 
         await Assert
             .That(ready.Variants.Select(v => v.Name))
@@ -113,16 +115,16 @@ public class AddingARecipePhoto
     public async Task Replacing_the_photo_removes_the_old_original_and_variants_and_makes_no_recipe_version()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        var first = await photos.AddAsync(Large());
-        await photos.SettledAsync();
+        var first = await photos.AddAsync(CreateLargePicture());
+        await photos.WaitUntilSettledAsync();
 
-        var second = await photos.AddAsync(Pictures.Png(200, 100));
-        var ready = await photos.SettledAsync();
+        var second = await photos.AddAsync(GeneratedPictures.CreatePng(200, 100));
+        var ready = await photos.WaitUntilSettledAsync();
 
         await Assert.That(second.Value.Id).IsNotEqualTo(first.Value.Id);
         await Assert.That(ready.Id).IsEqualTo(second.Value.Id);
         await Assert.That(ready.Format).IsEqualTo(ImageFormat.Png);
-        await Assert.That(await photos.UntilBlobsAsync(1 + 2)).IsTrue();
+        await Assert.That(await photos.WaitForBlobCountAsync(1 + 2)).IsTrue();
         var versions = await App.Send<Result<IReadOnlyList<RecipeVersionListing>>>(
             new ListRecipeVersions(photos.Sam, photos.Recipe.Id)
         );
@@ -134,14 +136,14 @@ public class AddingARecipePhoto
     public async Task Removing_the_photo_removes_the_original_and_every_variant_and_removing_again_is_not_found()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        await photos.AddAsync(Large());
-        await photos.SettledAsync();
+        await photos.AddAsync(CreateLargePicture());
+        await photos.WaitUntilSettledAsync();
         await Assert.That(photos.Blobs).IsEqualTo(9);
 
         var removed = await photos.RemoveAsync();
 
         await Assert.That(removed.IsSuccess).IsTrue();
-        await Assert.That(await photos.UntilBlobsAsync(0)).IsTrue();
+        await Assert.That(await photos.WaitForBlobCountAsync(0)).IsTrue();
         await Assert.That((await photos.ReadAsync()).Photo).IsNull();
         var again = await photos.RemoveAsync();
         await Assert.That(again.HasError<NoSuchRecipePhoto>()).IsTrue();
@@ -164,7 +166,7 @@ public class AddingARecipePhoto
 
         var added = await photos.AddAsync("Not a photograph, a recipe."u8.ToArray());
 
-        await Assert.That(ReasonOf(added)).IsEqualTo(RecipePhotoReason.NotAnImage);
+        await Assert.That(GetReason(added)).IsEqualTo(RecipePhotoReason.NotAnImage);
         await Assert.That(photos.Blobs).IsEqualTo(0);
         await Assert.That((await photos.ReadAsync()).Photo).IsNull();
     }
@@ -219,15 +221,15 @@ public class AddingARecipePhoto
             0x00,
             0x3B,
         ];
-        var avif = await AvifOf(Pictures.Png(100, 100));
+        var avif = await EncodeAvifAsync(GeneratedPictures.CreatePng(100, 100));
 
         var emptied = await photos.AddAsync([]);
         var gifted = await photos.AddAsync(gif);
         var avifed = await photos.AddAsync(avif);
 
-        await Assert.That(ReasonOf(emptied)).IsEqualTo(RecipePhotoReason.Empty);
-        await Assert.That(ReasonOf(gifted)).IsEqualTo(RecipePhotoReason.Unsupported);
-        await Assert.That(ReasonOf(avifed)).IsEqualTo(RecipePhotoReason.Unsupported);
+        await Assert.That(GetReason(emptied)).IsEqualTo(RecipePhotoReason.Empty);
+        await Assert.That(GetReason(gifted)).IsEqualTo(RecipePhotoReason.Unsupported);
+        await Assert.That(GetReason(avifed)).IsEqualTo(RecipePhotoReason.Unsupported);
         await Assert.That(photos.Blobs).IsEqualTo(0);
     }
 
@@ -235,19 +237,19 @@ public class AddingARecipePhoto
     public async Task A_decoder_refusal_is_a_refusal_and_stores_nothing()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        var one = Pictures.Png(100, 100);
-        var two = Pictures.Png(100, 100);
-        var three = Pictures.Png(100, 100);
-        App.Images.Of(one).FactsRefusal = ImageRefusal.Unsupported;
-        App.Images.Of(two).FactsRefusal = ImageRefusal.Damaged;
-        App.Images.Of(three).FactsRefusal = ImageRefusal.TooLarge;
+        var one = GeneratedPictures.CreatePng(100, 100);
+        var two = GeneratedPictures.CreatePng(100, 100);
+        var three = GeneratedPictures.CreatePng(100, 100);
+        App.Images.GetScript(one).FactsRefusal = ImageRefusal.Unsupported;
+        App.Images.GetScript(two).FactsRefusal = ImageRefusal.Damaged;
+        App.Images.GetScript(three).FactsRefusal = ImageRefusal.TooLarge;
 
         var unsupported = await photos.AddAsync(one);
         var damaged = await photos.AddAsync(two);
         var tooLarge = await photos.AddAsync(three);
 
-        await Assert.That(ReasonOf(unsupported)).IsEqualTo(RecipePhotoReason.Unsupported);
-        await Assert.That(ReasonOf(damaged)).IsEqualTo(RecipePhotoReason.NotAnImage);
+        await Assert.That(GetReason(unsupported)).IsEqualTo(RecipePhotoReason.Unsupported);
+        await Assert.That(GetReason(damaged)).IsEqualTo(RecipePhotoReason.NotAnImage);
         await Assert.That(tooLarge.HasError<RecipePhotoTooLarge>()).IsTrue();
         await Assert.That(photos.Blobs).IsEqualTo(0);
     }
@@ -256,8 +258,8 @@ public class AddingARecipePhoto
     public async Task A_file_over_the_limit_is_refused_without_being_read_and_the_old_photo_stays()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        await photos.AddAsync(Large());
-        var before = await photos.SettledAsync();
+        await photos.AddAsync(CreateLargePicture());
+        var before = await photos.WaitUntilSettledAsync();
         var blobs = photos.Blobs;
 
         var added = await photos.AddAsync(new byte[RecipePhotoRules.MaxBytes + 1]);
@@ -271,11 +273,11 @@ public class AddingARecipePhoto
     public async Task A_picture_the_decoder_refuses_later_makes_the_photo_failed_with_no_variants_kept()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        var picture = Pictures.Png(400, 300);
-        App.Images.Of(picture).VariantRefusal = ImageRefusal.Damaged;
+        var picture = GeneratedPictures.CreatePng(400, 300);
+        App.Images.GetScript(picture).VariantRefusal = ImageRefusal.Damaged;
 
         await photos.AddAsync(picture);
-        var failed = await photos.SettledAsync();
+        var failed = await photos.WaitUntilSettledAsync();
 
         await Assert.That(failed.State).IsEqualTo(RecipePhotoState.Failed);
         await Assert.That(failed.Failure).IsEqualTo(RecipePhotoFailure.Damaged);
@@ -287,11 +289,11 @@ public class AddingARecipePhoto
     public async Task A_picture_whose_preview_is_refused_makes_the_photo_failed_with_the_reason()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        var picture = Pictures.Png(400, 300);
-        App.Images.Of(picture).PreviewRefusal = ImageRefusal.TooLarge;
+        var picture = GeneratedPictures.CreatePng(400, 300);
+        App.Images.GetScript(picture).PreviewRefusal = ImageRefusal.TooLarge;
 
         await photos.AddAsync(picture);
-        var failed = await photos.SettledAsync();
+        var failed = await photos.WaitUntilSettledAsync();
 
         await Assert.That(failed.State).IsEqualTo(RecipePhotoState.Failed);
         await Assert.That(failed.Failure).IsEqualTo(RecipePhotoFailure.TooLarge);
@@ -301,16 +303,16 @@ public class AddingARecipePhoto
     public async Task Running_the_background_step_again_after_it_finished_changes_nothing()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        var picture = Large();
+        var picture = CreateLargePicture();
         await photos.AddAsync(picture);
-        var ready = await photos.SettledAsync();
+        var ready = await photos.WaitUntilSettledAsync();
         var blobs = photos.Blobs;
-        var requests = App.Images.Of(picture).Requests.Count;
+        var requests = App.Images.GetScript(picture).Requests.Count;
 
         await App.Send(new MakePhotoVariants(photos.Sam, photos.Recipe.Id, ready.Id));
 
         await Assert.That(photos.Blobs).IsEqualTo(blobs);
-        await Assert.That(App.Images.Of(picture).Requests.Count).IsEqualTo(requests);
+        await Assert.That(App.Images.GetScript(picture).Requests.Count).IsEqualTo(requests);
         await Assert
             .That((await photos.ReadAsync()).Photo!.Variants.Select(v => v.Blob))
             .IsEquivalentTo(ready.Variants.Select(v => v.Blob));
@@ -320,16 +322,16 @@ public class AddingARecipePhoto
     public async Task The_background_step_of_a_replaced_photo_does_nothing()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        await photos.AddAsync(Large());
-        await photos.SettledAsync();
-        var picture = Large();
+        await photos.AddAsync(CreateLargePicture());
+        await photos.WaitUntilSettledAsync();
+        var picture = CreateLargePicture();
         var current = (await photos.AddAsync(picture)).Value;
-        await photos.SettledAsync();
-        var requests = App.Images.Of(picture).Requests.Count;
+        await photos.WaitUntilSettledAsync();
+        var requests = App.Images.GetScript(picture).Requests.Count;
 
         await App.Send(new MakePhotoVariants(photos.Sam, photos.Recipe.Id, Guid.NewGuid()));
 
-        await Assert.That(App.Images.Of(picture).Requests.Count).IsEqualTo(requests);
+        await Assert.That(App.Images.GetScript(picture).Requests.Count).IsEqualTo(requests);
         await Assert.That((await photos.ReadAsync()).Photo!.Id).IsEqualTo(current.Id);
     }
 
@@ -339,8 +341,8 @@ public class AddingARecipePhoto
         var photos = await PhotoWorld.StartAsync(App);
         App.Blobs.FailStoresAfter(photos.Sam.HouseholdId, 4);
 
-        await photos.AddAsync(Large());
-        var failed = await photos.SettledAsync();
+        await photos.AddAsync(CreateLargePicture());
+        var failed = await photos.WaitUntilSettledAsync();
 
         await Assert.That(failed.State).IsEqualTo(RecipePhotoState.Failed);
         await Assert.That(failed.Failure).IsEqualTo(RecipePhotoFailure.Unavailable);
@@ -351,14 +353,14 @@ public class AddingARecipePhoto
     public async Task A_blob_store_that_will_not_remove_leaves_the_removal_queued_and_does_not_fail_the_replace()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        await photos.AddAsync(Large());
-        await photos.SettledAsync();
+        await photos.AddAsync(CreateLargePicture());
+        await photos.WaitUntilSettledAsync();
         App.Blobs.RefuseRemovals(photos.Sam.HouseholdId);
 
         try
         {
-            var replaced = await photos.AddAsync(Large());
-            var ready = await photos.SettledAsync();
+            var replaced = await photos.AddAsync(CreateLargePicture());
+            var ready = await photos.WaitUntilSettledAsync();
 
             await Assert.That(replaced.IsSuccess).IsTrue();
             await Assert.That(ready.State).IsEqualTo(RecipePhotoState.Ready);
@@ -375,17 +377,17 @@ public class AddingARecipePhoto
     public async Task Making_the_sizes_is_allowed_longer_than_other_background_work()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        var picture = Pictures.Png(200, 100);
-        App.Images.Of(picture).VariantTakes = TimeSpan.FromSeconds(6);
+        var picture = GeneratedPictures.CreatePng(200, 100);
+        App.Images.GetScript(picture).VariantTakes = TimeSpan.FromSeconds(6);
 
         await photos.AddAsync(picture);
-        var ready = await photos.SettledAsync();
+        var ready = await photos.WaitUntilSettledAsync();
 
         await Assert.That(ready.State).IsEqualTo(RecipePhotoState.Ready);
         await Assert.That(ready.Variants.Count).IsEqualTo(2);
     }
 
-    private async Task<byte[]> AvifOf(byte[] picture)
+    private async Task<byte[]> EncodeAvifAsync(byte[] picture)
     {
         var outcome = await App.Images.WriteVariantsAsync(
             picture,

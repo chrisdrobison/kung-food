@@ -12,7 +12,7 @@ internal static class GoogleFlow
         Browser browser,
         StandInGoogle google,
         string startPath,
-        GooglePerson person,
+        StandInGoogleAccount person,
         Func<Uri, Uri>? changeCallback = null
     )
     {
@@ -22,7 +22,7 @@ internal static class GoogleFlow
             var next = response.Headers.Location!;
             var target = next.IsAbsoluteUri ? next : new Uri(new Uri(browser.Origin), next);
             if (target.AbsoluteUri.StartsWith(google.Authority, StringComparison.Ordinal))
-                target = StandInGoogle.Approve(target, person);
+                target = StandInGoogle.BuildSignedInUrl(target, person);
             else if (
                 target.AbsolutePath == "/api/auth/google/callback"
                 && changeCallback is not null

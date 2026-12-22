@@ -9,21 +9,21 @@ public partial class IdentityBoundaryRules
     private const string Composition = "src/KungFood.Web/Program.cs";
 
     [GeneratedRegex(@"\bKungFood\.DataSources\b")]
-    private static partial Regex DataSourceName();
+    private static partial Regex MatchDataSourceName();
 
     [GeneratedRegex(
         @"^\s*(global\s+)?using\s+(static\s+)?Microsoft\.AspNetCore\.Identity\b",
         RegexOptions.Multiline
     )]
-    private static partial Regex IdentityUsing();
+    private static partial Regex MatchIdentityUsing();
 
     [Test]
     public async Task The_scans_have_files_and_projects_to_look_at()
     {
-        var program = SourceTree.CSharpFiles("src").SingleOrDefault(f => f.Path == Composition);
+        var program = SourceTree.ReadCSharpFiles("src").SingleOrDefault(f => f.Path == Composition);
 
         await Assert
-            .That(WebSources())
+            .That(ReadWebSources())
             .IsNotEmpty()
             .Because($"no source found under {Web}; the rules below would pass vacuously.");
         await Assert
@@ -31,7 +31,7 @@ public partial class IdentityBoundaryRules
             .IsNotNull()
             .Because($"{Composition} is the composition root and should exist.");
         await Assert
-            .That(DataSourceName().IsMatch(program!.Text))
+            .That(MatchDataSourceName().IsMatch(program!.Text))
             .IsTrue()
             .Because(
                 $"{Composition} wires the data source in, so the detector must see it; otherwise it detects nothing."
@@ -39,24 +39,24 @@ public partial class IdentityBoundaryRules
         await Assert
             .That(
                 SourceTree
-                    .CSharpFiles("src")
+                    .ReadCSharpFiles("src")
                     .Any(f =>
                         f.Path.StartsWith(Web, StringComparison.Ordinal)
-                        && IdentityUsing().IsMatch(f.Text)
+                        && MatchIdentityUsing().IsMatch(f.Text)
                     )
             )
             .IsTrue()
             .Because(
                 "KungFood.Web uses Identity, so the using detector must see it; otherwise it detects nothing."
             );
-        await Assert.That(OtherProjects()).IsNotEmpty();
+        await Assert.That(ListOtherProjects()).IsNotEmpty();
     }
 
     [Test]
     public async Task Only_the_composition_root_names_a_data_source_in_the_web_project()
     {
-        var offenders = WebSources()
-            .Where(f => f.Path != Composition && DataSourceName().IsMatch(f.Text))
+        var offenders = ReadWebSources()
+            .Where(f => f.Path != Composition && MatchDataSourceName().IsMatch(f.Text))
             .Select(f => f.Path);
 
         await Assert
@@ -71,7 +71,7 @@ public partial class IdentityBoundaryRules
     public async Task The_web_project_has_no_project_reference_to_Repositories()
     {
         await Assert
-            .That(SourceTree.ProjectReferences("Web"))
+            .That(SourceTree.ReadProjectReferences("Web"))
             .DoesNotContain("Repositories")
             .Because(
                 "Transports send commands and queries through the bus; ports belong to Interactors and data sources."
@@ -81,10 +81,10 @@ public partial class IdentityBoundaryRules
     [Test]
     public async Task No_project_below_the_web_project_resolves_an_Identity_package()
     {
-        var offenders = OtherProjects()
+        var offenders = ListOtherProjects()
             .SelectMany(project =>
                 SourceTree
-                    .ResolvedPackages(project)
+                    .ReadResolvedPackages(project)
                     .Where(p =>
                         p.Contains("Identity", StringComparison.OrdinalIgnoreCase)
                         // The token library OpenIddict's stores bring is not ASP.NET Core Identity.
@@ -105,9 +105,10 @@ public partial class IdentityBoundaryRules
     public async Task No_source_outside_the_web_project_uses_ASP_NET_Core_Identity()
     {
         var offenders = SourceTree
-            .CSharpFiles("src", "tests")
+            .ReadCSharpFiles("src", "tests")
             .Where(f =>
-                !f.Path.StartsWith(Web, StringComparison.Ordinal) && IdentityUsing().IsMatch(f.Text)
+                !f.Path.StartsWith(Web, StringComparison.Ordinal)
+                && MatchIdentityUsing().IsMatch(f.Text)
             )
             .Select(f => f.Path);
 
@@ -123,23 +124,29 @@ public partial class IdentityBoundaryRules
     public async Task The_detectors_recognise_what_they_look_for()
     {
         await Assert
-            .That(DataSourceName().IsMatch("using KungFood.DataSources.Postgres.Accounts;"))
+            .That(MatchDataSourceName().IsMatch("using KungFood.DataSources.Postgres.Accounts;"))
             .IsTrue();
-        await Assert.That(DataSourceName().IsMatch("using KungFood.Domain.Accounts;")).IsFalse();
-        await Assert.That(IdentityUsing().IsMatch("using Microsoft.AspNetCore.Identity;")).IsTrue();
         await Assert
-            .That(IdentityUsing().IsMatch("using Microsoft.AspNetCore.Identity.UI;"))
+            .That(MatchDataSourceName().IsMatch("using KungFood.Domain.Accounts;"))
+            .IsFalse();
+        await Assert
+            .That(MatchIdentityUsing().IsMatch("using Microsoft.AspNetCore.Identity;"))
             .IsTrue();
-        await Assert.That(IdentityUsing().IsMatch("using Microsoft.AspNetCore.Mvc;")).IsFalse();
+        await Assert
+            .That(MatchIdentityUsing().IsMatch("using Microsoft.AspNetCore.Identity.UI;"))
+            .IsTrue();
+        await Assert
+            .That(MatchIdentityUsing().IsMatch("using Microsoft.AspNetCore.Mvc;"))
+            .IsFalse();
     }
 
-    private static IReadOnlyList<SourceFile> WebSources() =>
+    private static IReadOnlyList<SourceFile> ReadWebSources() =>
         [
             .. SourceTree
-                .CSharpFiles("src")
+                .ReadCSharpFiles("src")
                 .Where(f => f.Path.StartsWith(Web, StringComparison.Ordinal)),
         ];
 
-    private static IReadOnlyList<string> OtherProjects() =>
-        [.. SourceTree.Projects().Where(p => p != "Web")];
+    private static IReadOnlyList<string> ListOtherProjects() =>
+        [.. SourceTree.ListProjects().Where(p => p != "Web")];
 }

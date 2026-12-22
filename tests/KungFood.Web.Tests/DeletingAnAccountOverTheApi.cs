@@ -26,11 +26,11 @@ public class DeletingAnAccountOverTheApi
         site.Bus.WhenInvokedMessageOf<GetAccountDeletionPreview>()
             .RespondWith(Result.Ok(new AccountDeletionPreview(["The Smiths", "Weekend cabin"])));
 
-        var response = await site.Client(Ben).GetAsync("/api/auth/account/deletion");
+        var response = await site.CreateClient(Ben).GetAsync("/api/auth/account/deletion");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
-            .That(Sent<GetAccountDeletionPreview>(site))
+            .That(site.FindSent<GetAccountDeletionPreview>())
             .IsEquivalentTo([new GetAccountDeletionPreview(Ben)]);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert
@@ -47,14 +47,14 @@ public class DeletingAnAccountOverTheApi
         using var site = new EdgeOnlySite();
         site.Bus.WhenInvokedMessageOf<DeleteAccount>().RespondWith(Result.Ok());
 
-        var response = await site.Client(Ben, SignedIn)
+        var response = await site.CreateClient(Ben, SignedIn)
             .PostAsJsonAsync("/api/auth/account/deletion", new { email = "ben@example.com" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(Sent<DeleteAccount>(site))
+            .That(site.FindSent<DeleteAccount>())
             .IsEquivalentTo([new DeleteAccount(Ben, Ben, "ben@example.com", SignedIn)]);
-        await Assert.That(SessionCleared(response)).IsTrue();
+        await Assert.That(HasClearedSession(response)).IsTrue();
     }
 
     [Test]
@@ -77,11 +77,11 @@ public class DeletingAnAccountOverTheApi
         site.Bus.WhenInvokedMessageOf<DeleteAccount>()
             .RespondWith(Result.Fail((IError)Activator.CreateInstance(error)!));
 
-        var response = await site.Client(Ben, SignedIn)
+        var response = await site.CreateClient(Ben, SignedIn)
             .PostAsJsonAsync("/api/auth/account/deletion", new { email = "ben@example.com" });
 
         await AssertProblem(response, status, slug, detail);
-        await Assert.That(SessionCleared(response)).IsFalse();
+        await Assert.That(HasClearedSession(response)).IsFalse();
     }
 
     [Test]
@@ -89,29 +89,29 @@ public class DeletingAnAccountOverTheApi
     {
         using var site = new EdgeOnlySite();
 
-        var preview = await site.Client().GetAsync("/api/auth/account/deletion");
-        var deletion = await site.Client()
+        var preview = await site.CreateClient().GetAsync("/api/auth/account/deletion");
+        var deletion = await site.CreateClient()
             .PostAsJsonAsync("/api/auth/account/deletion", new { email = "ben@example.com" });
 
         await Assert.That(preview.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(deletion.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(Sent<GetAccountDeletionPreview>(site)).IsEmpty();
-        await Assert.That(Sent<DeleteAccount>(site)).IsEmpty();
+        await Assert.That(site.FindSent<GetAccountDeletionPreview>()).IsEmpty();
+        await Assert.That(site.FindSent<DeleteAccount>()).IsEmpty();
     }
 
     [Test]
     public async Task The_admin_preview_asks_for_the_account_in_the_path_and_answers_the_household_names()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<GetAccountDeletionPreview>()
             .RespondWith(Result.Ok(new AccountDeletionPreview(["The Smiths"])));
 
-        var response = await site.Client(Ana).GetAsync($"/api/admin/accounts/{Ben}/deletion");
+        var response = await site.CreateClient(Ana).GetAsync($"/api/admin/accounts/{Ben}/deletion");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
-            .That(Sent<GetAccountDeletionPreview>(site))
+            .That(site.FindSent<GetAccountDeletionPreview>())
             .IsEquivalentTo([new GetAccountDeletionPreview(Ben)]);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert
@@ -123,10 +123,10 @@ public class DeletingAnAccountOverTheApi
     public async Task The_admin_deletion_sends_who_asked_the_account_the_email_and_the_sign_in_time_and_answers_204_without_signing_out()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<DeleteAccount>().RespondWith(Result.Ok());
 
-        var response = await site.Client(Ana, SignedIn)
+        var response = await site.CreateClient(Ana, SignedIn)
             .PostAsJsonAsync(
                 $"/api/admin/accounts/{Ben}/deletion",
                 new { email = "ben@example.com" }
@@ -134,26 +134,26 @@ public class DeletingAnAccountOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(Sent<DeleteAccount>(site))
+            .That(site.FindSent<DeleteAccount>())
             .IsEquivalentTo([new DeleteAccount(Ana, Ben, "ben@example.com", SignedIn)]);
-        await Assert.That(SessionCleared(response)).IsFalse();
+        await Assert.That(HasClearedSession(response)).IsFalse();
     }
 
     [Test]
     public async Task An_admin_deleting_their_own_account_from_the_admin_endpoint_is_signed_out()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<DeleteAccount>().RespondWith(Result.Ok());
 
-        var response = await site.Client(Ana, SignedIn)
+        var response = await site.CreateClient(Ana, SignedIn)
             .PostAsJsonAsync(
                 $"/api/admin/accounts/{Ana}/deletion",
                 new { email = "ana@example.com" }
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
-        await Assert.That(SessionCleared(response)).IsTrue();
+        await Assert.That(HasClearedSession(response)).IsTrue();
     }
 
     [Test]
@@ -174,29 +174,29 @@ public class DeletingAnAccountOverTheApi
     )
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<DeleteAccount>()
             .RespondWith(Result.Fail((IError)Activator.CreateInstance(error)!));
 
-        var response = await site.Client(Ana, SignedIn)
+        var response = await site.CreateClient(Ana, SignedIn)
             .PostAsJsonAsync(
                 $"/api/admin/accounts/{Ana}/deletion",
                 new { email = "ana@example.com" }
             );
 
         await AssertProblem(response, status, slug, detail);
-        await Assert.That(SessionCleared(response)).IsFalse();
+        await Assert.That(HasClearedSession(response)).IsFalse();
     }
 
     [Test]
     public async Task An_unknown_account_has_no_preview()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<GetAccountDeletionPreview>()
             .RespondWith(Result.Fail<AccountDeletionPreview>(new NoSuchAccount()));
 
-        var response = await site.Client(Ana).GetAsync($"/api/admin/accounts/{Ben}/deletion");
+        var response = await site.CreateClient(Ana).GetAsync($"/api/admin/accounts/{Ben}/deletion");
 
         await AssertProblem(response, 404, "no-such-account", "There is no account with that id.");
     }
@@ -205,7 +205,7 @@ public class DeletingAnAccountOverTheApi
     public async Task An_account_that_is_not_an_admin_gets_404_from_both_admin_endpoints_and_nothing_is_asked()
     {
         using var site = new EdgeOnlySite();
-        var client = site.Client(Ben, SignedIn);
+        var client = site.CreateClient(Ben, SignedIn);
 
         var preview = await client.GetAsync($"/api/admin/accounts/{Ana}/deletion");
         var deletion = await client.PostAsJsonAsync(
@@ -215,8 +215,8 @@ public class DeletingAnAccountOverTheApi
 
         await Assert.That(preview.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(deletion.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(Sent<GetAccountDeletionPreview>(site)).IsEmpty();
-        await Assert.That(Sent<DeleteAccount>(site)).IsEmpty();
+        await Assert.That(site.FindSent<GetAccountDeletionPreview>()).IsEmpty();
+        await Assert.That(site.FindSent<DeleteAccount>()).IsEmpty();
     }
 
     private static async Task AssertProblem(
@@ -237,10 +237,7 @@ public class DeletingAnAccountOverTheApi
         await Assert.That(problem.GetProperty("detail").GetString()).IsEqualTo(detail);
     }
 
-    private static bool SessionCleared(HttpResponseMessage response) =>
+    private static bool HasClearedSession(HttpResponseMessage response) =>
         response.Headers.TryGetValues("Set-Cookie", out var cookies)
         && cookies.Any(c => c.StartsWith("kf.session=;"));
-
-    private static List<T> Sent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

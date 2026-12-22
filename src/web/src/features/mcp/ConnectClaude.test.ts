@@ -3,9 +3,10 @@ import type { AccessTokenDetail } from '@/api'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
-import { chooseFromMenu, menuButton } from '@/test/menus'
+import { chooseFromMenu, findMenuButton } from '@/test/menus'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
+import { clickElement, findDialog, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const tokensPath = `${base}/access-tokens`
@@ -58,38 +59,35 @@ async function open(extra: Record<string, Answer> = {}) {
 type Mounted = Awaited<ReturnType<typeof open>>
 
 const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-mcp]')!
-const hook = (app: Mounted, name: string) =>
+const findHook = (app: Mounted, name: string) =>
   section(app).querySelector<HTMLElement>(`[data-mcp-${name}]`) ?? document.body.querySelector<HTMLElement>(`[data-mcp-${name}]`)
-const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
-const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
-const inDialog = (name: string) => dialog()!.querySelector<HTMLButtonElement>(`[data-mcp-${name}]`)!
-const box = (app: Mounted, which: 'shopping' | 'plan' | 'recipes' | 'cook-log') =>
-  hook(app, `permission-${which}`)!.closest('[data-slot="item"]')!.querySelector<HTMLElement>('[role="checkbox"]')!
-const describing = (app: Mounted, which: 'shopping' | 'plan' | 'recipes' | 'cook-log') =>
-  text(hook(app, `permission-${which}`)!.closest('[data-slot="item"]')!.querySelector('[data-slot="description"]'))
+const inDialog = (name: string) => findDialog()!.querySelector<HTMLButtonElement>(`[data-mcp-${name}]`)!
+const findBox = (app: Mounted, which: 'shopping' | 'plan' | 'recipes' | 'cook-log') =>
+  findHook(app, `permission-${which}`)!.closest('[data-slot="item"]')!.querySelector<HTMLElement>('[role="checkbox"]')!
+const readPermissionDescription = (app: Mounted, which: 'shopping' | 'plan' | 'recipes' | 'cook-log') =>
+  readText(findHook(app, `permission-${which}`)!.closest('[data-slot="item"]')!.querySelector('[data-slot="description"]'))
 const about = () => document.body.querySelector<HTMLElement>('[data-info-content]')
-const lifetime = (app: Mounted) => hook(app, 'lifetime')!.querySelector<HTMLSelectElement>('select')!
-const readOnlyBox = (app: Mounted) => hook(app, 'permission')!.querySelector<HTMLElement>('[role="checkbox"]')!
-const tick = (app: Mounted, which: 'shopping' | 'plan' | 'recipes' | 'cook-log') => click(hook(app, `permission-${which}`))
-const click = (element: Element | null | undefined) => (element as HTMLElement).click()
+const lifetime = (app: Mounted) => findHook(app, 'lifetime')!.querySelector<HTMLSelectElement>('select')!
+const readOnlyBox = (app: Mounted) => findHook(app, 'permission')!.querySelector<HTMLElement>('[role="checkbox"]')!
+const tick = (app: Mounted, which: 'shopping' | 'plan' | 'recipes' | 'cook-log') => clickElement(findHook(app, `permission-${which}`))
 
 async function openMaker(app: Mounted) {
-  if (dialog()) return
-  hook(app, 'make-open')!.focus()
-  click(hook(app, 'make-open'))
-  await vi.waitFor(() => expect(dialog()).not.toBeNull())
+  if (findDialog()) return
+  findHook(app, 'make-open')!.focus()
+  clickElement(findHook(app, 'make-open'))
+  await vi.waitFor(() => expect(findDialog()).not.toBeNull())
 }
 
-const revoke = (app: Mounted, name: string) => chooseFromMenu(menuButton(section(app), `More for ${name}`)!, 'Revoke')
+const revoke = (app: Mounted, name: string) => chooseFromMenu(findMenuButton(section(app), `More for ${name}`)!, 'Revoke')
 
 async function makeOne(app: Mounted, name = 'Claude Code on my laptop') {
   await openMaker(app)
-  const field = hook(app, 'name') as HTMLInputElement
+  const field = findHook(app, 'name') as HTMLInputElement
   field.value = name
   field.dispatchEvent(new Event('input', { bubbles: true }))
-  click(hook(app, 'make-button'))
+  clickElement(findHook(app, 'make-button'))
   await vi.waitFor(() => expect(section(app).querySelector('[data-mcp-token]')).not.toBeNull())
-  await vi.waitFor(() => expect(dialog()).toBeNull())
+  await vi.waitFor(() => expect(findDialog()).toBeNull())
 }
 
 beforeEach(() => {
@@ -120,41 +118,41 @@ describe('the Connect Claude section on the account page', () => {
 
     const rows = [...section(app).querySelectorAll('[data-mcp-token-row]')]
     expect(section(app).querySelector('h2')!.textContent).toBe('Connect Claude')
-    expect(rows.map((r) => text(r.querySelector('[data-mcp-token-name]')))).toEqual(['Old laptop', 'Phone'])
+    expect(rows.map((r) => readText(r.querySelector('[data-mcp-token-name]')))).toEqual(['Old laptop', 'Phone'])
     expect(rows[0]!.querySelector('[data-mcp-token-made]')).toBeNull()
-    expect(text(rows[0]!.querySelector('[data-mcp-token-used]'))).toBe('Last used 10 December 2026')
-    expect(text(rows[1]!.querySelector('[data-mcp-token-used]'))).toBe('Never used')
-    expect(hook(app, 'token')).toBeNull()
+    expect(readText(rows[0]!.querySelector('[data-mcp-token-used]'))).toBe('Last used 10 December 2026')
+    expect(readText(rows[1]!.querySelector('[data-mcp-token-used]'))).toBe('Never used')
+    expect(findHook(app, 'token')).toBeNull()
   })
 
   it('says in one sentence that whoever holds a token can do what it allows and to revoke one that leaks', async () => {
     const app = await open()
 
-    expect(text(hook(app, 'warning'))).toBe('Whoever holds a token can do what it allows, so revoke one that leaks.')
+    expect(readText(findHook(app, 'warning'))).toBe('Whoever holds a token can do what it allows, so revoke one that leaks.')
   })
 
   it('keeps the longer account behind an info button: what each permission allows, that Claude asks first but the token can act, and that it cannot be changed', async () => {
     const app = await open()
-    expect(text(section(app))).not.toContain('the token itself')
+    expect(readText(section(app))).not.toContain('the token itself')
 
-    click(hook(app, 'about'))
+    clickElement(findHook(app, 'about'))
     await vi.waitFor(() => expect(about()).not.toBeNull())
 
-    expect(hook(app, 'about')!.getAttribute('aria-label')).toBe('About access tokens')
-    expect([...about()!.querySelectorAll('[data-mcp-about-permissions] li')].map((li) => text(li)!.split(':')[0])).toEqual([
+    expect(findHook(app, 'about')!.getAttribute('aria-label')).toBe('About access tokens')
+    expect([...about()!.querySelectorAll('[data-mcp-about-permissions] li')].map((li) => readText(li)!.split(':')[0])).toEqual([
       'Read only',
       'Change the shopping list',
       'Change the meal plan',
       'Add and change recipes',
       'Log what you cook',
     ])
-    expect(text(about())).toContain('it cannot change or delete an entry')
-    expect(text(about())).toContain('it cannot delete a recipe')
-    expect(text(about())).toContain('every token can read this household’s recipes, meal plan and shopping list')
-    expect(text(about())).toContain('add items, check them off and remove them')
-    expect(text(about())).toContain('before it removes anything, but the token itself can remove')
-    expect(text(about())).toContain('it cannot move or remove them')
-    expect(text(about())).toContain('cannot be changed afterwards')
+    expect(readText(about())).toContain('it cannot change or delete an entry')
+    expect(readText(about())).toContain('it cannot delete a recipe')
+    expect(readText(about())).toContain('every token can read this household’s recipes, meal plan and shopping list')
+    expect(readText(about())).toContain('add items, check them off and remove them')
+    expect(readText(about())).toContain('before it removes anything, but the token itself can remove')
+    expect(readText(about())).toContain('it cannot move or remove them')
+    expect(readText(about())).toContain('cannot be changed afterwards')
     app.unmount()
   })
 
@@ -162,31 +160,31 @@ describe('the Connect Claude section on the account page', () => {
     const app = await open()
     await openMaker(app)
 
-    const group = hook(app, 'permission')!
+    const group = findHook(app, 'permission')!
     expect(group.getAttribute('aria-label')).toBe('What the token may do')
-    expect(text(hook(app, 'permission-shopping'))).toBe('Change the shopping list')
-    expect(text(hook(app, 'permission-plan'))).toBe('Change the meal plan')
-    expect(text(hook(app, 'permission-recipes'))).toBe('Add and change recipes')
-    expect(text(hook(app, 'permission-cook-log'))).toBe('Log what you cook')
-    expect(box(app, 'recipes').getAttribute('aria-checked')).toBe('false')
-    expect(box(app, 'cook-log').getAttribute('aria-checked')).toBe('false')
+    expect(readText(findHook(app, 'permission-shopping'))).toBe('Change the shopping list')
+    expect(readText(findHook(app, 'permission-plan'))).toBe('Change the meal plan')
+    expect(readText(findHook(app, 'permission-recipes'))).toBe('Add and change recipes')
+    expect(readText(findHook(app, 'permission-cook-log'))).toBe('Log what you cook')
+    expect(findBox(app, 'recipes').getAttribute('aria-checked')).toBe('false')
+    expect(findBox(app, 'cook-log').getAttribute('aria-checked')).toBe('false')
     expect(readOnlyBox(app).getAttribute('aria-checked')).toBe('true')
     expect(readOnlyBox(app).hasAttribute('disabled')).toBe(true)
-    expect(box(app, 'shopping').getAttribute('aria-checked')).toBe('false')
-    expect(box(app, 'plan').getAttribute('aria-checked')).toBe('false')
-    expect(describing(app, 'shopping')).toBe('Add, check off and remove items')
-    expect(describing(app, 'plan')).toBe('Add meals, not move or remove them')
-    expect(text(readOnlyBox(app).closest('[data-slot="item"]'))).toContain('Recipes, meal plan and shopping list')
+    expect(findBox(app, 'shopping').getAttribute('aria-checked')).toBe('false')
+    expect(findBox(app, 'plan').getAttribute('aria-checked')).toBe('false')
+    expect(readPermissionDescription(app, 'shopping')).toBe('Add, check off and remove items')
+    expect(readPermissionDescription(app, 'plan')).toBe('Add meals, not move or remove them')
+    expect(readText(readOnlyBox(app).closest('[data-slot="item"]'))).toContain('Recipes, meal plan and shopping list')
   })
 
   it('sends the choice to change the shopping list, and no text grows when it is ticked', async () => {
     const app = await open()
     await openMaker(app)
-    const before = text(dialog())
+    const before = readText(findDialog())
 
     tick(app, 'shopping')
-    await vi.waitFor(() => expect(box(app, 'shopping').getAttribute('aria-checked')).toBe('true'))
-    expect(text(dialog())).toBe(before)
+    await vi.waitFor(() => expect(findBox(app, 'shopping').getAttribute('aria-checked')).toBe('true'))
+    expect(readText(findDialog())).toBe(before)
     await makeOne(app)
 
     expect(sent).toEqual(['POST Claude Code on my laptop [ChangeShoppingList]'])
@@ -197,7 +195,7 @@ describe('the Connect Claude section on the account page', () => {
     await openMaker(app)
 
     tick(app, 'plan')
-    await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
+    await vi.waitFor(() => expect(findBox(app, 'plan').getAttribute('aria-checked')).toBe('true'))
     await makeOne(app)
 
     expect(sent).toEqual(['POST Claude Code on my laptop [ChangeWeekPlan]'])
@@ -208,13 +206,13 @@ describe('the Connect Claude section on the account page', () => {
     await openMaker(app)
 
     tick(app, 'plan')
-    await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
+    await vi.waitFor(() => expect(findBox(app, 'plan').getAttribute('aria-checked')).toBe('true'))
     tick(app, 'shopping')
-    await vi.waitFor(() => expect(box(app, 'shopping').getAttribute('aria-checked')).toBe('true'))
+    await vi.waitFor(() => expect(findBox(app, 'shopping').getAttribute('aria-checked')).toBe('true'))
     tick(app, 'plan')
-    await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('false'))
+    await vi.waitFor(() => expect(findBox(app, 'plan').getAttribute('aria-checked')).toBe('false'))
     tick(app, 'plan')
-    await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
+    await vi.waitFor(() => expect(findBox(app, 'plan').getAttribute('aria-checked')).toBe('true'))
     await makeOne(app)
 
     expect(sent).toEqual(['POST Claude Code on my laptop [ChangeShoppingList,ChangeWeekPlan]'])
@@ -225,8 +223,8 @@ describe('the Connect Claude section on the account page', () => {
     await openMaker(app)
 
     tick(app, 'recipes')
-    await vi.waitFor(() => expect(box(app, 'recipes').getAttribute('aria-checked')).toBe('true'))
-    expect(describing(app, 'recipes')).toBe('Save recipes, not delete them')
+    await vi.waitFor(() => expect(findBox(app, 'recipes').getAttribute('aria-checked')).toBe('true'))
+    expect(readPermissionDescription(app, 'recipes')).toBe('Save recipes, not delete them')
     await makeOne(app)
 
     expect(sent).toEqual(['POST Claude Code on my laptop [ChangeRecipes]'])
@@ -237,8 +235,8 @@ describe('the Connect Claude section on the account page', () => {
     await openMaker(app)
 
     tick(app, 'cook-log')
-    await vi.waitFor(() => expect(box(app, 'cook-log').getAttribute('aria-checked')).toBe('true'))
-    expect(describing(app, 'cook-log')).toBe('Add cook log entries, not change them')
+    await vi.waitFor(() => expect(findBox(app, 'cook-log').getAttribute('aria-checked')).toBe('true'))
+    expect(readPermissionDescription(app, 'cook-log')).toBe('Add cook log entries, not change them')
     await makeOne(app)
 
     expect(sent).toEqual(['POST Claude Code on my laptop [ChangeCookLog]'])
@@ -250,7 +248,7 @@ describe('the Connect Claude section on the account page', () => {
 
     for (const which of ['shopping', 'plan', 'recipes', 'cook-log'] as const) {
       tick(app, which)
-      await vi.waitFor(() => expect(box(app, which).getAttribute('aria-checked')).toBe('true'))
+      await vi.waitFor(() => expect(findBox(app, which).getAttribute('aria-checked')).toBe('true'))
     }
     await makeOne(app)
 
@@ -270,7 +268,7 @@ describe('the Connect Claude section on the account page', () => {
     const app = await open()
 
     const rows = [...section(app).querySelectorAll('[data-mcp-token-row]')]
-    expect(rows.map((r) => text(r.querySelector('[data-mcp-token-permission]')))).toEqual([
+    expect(rows.map((r) => readText(r.querySelector('[data-mcp-token-permission]')))).toEqual([
       'Read only',
       'Can change the shopping list',
       'Can add to the meal plan',
@@ -285,7 +283,7 @@ describe('the Connect Claude section on the account page', () => {
     const app = await open()
     await openMaker(app)
 
-    expect(text(hook(app, 'lifetime')!.querySelector('label'))).toBe('Stops working')
+    expect(readText(findHook(app, 'lifetime')!.querySelector('label'))).toBe('Stops working')
     expect([...lifetime(app).options].map((o) => o.textContent)).toEqual(['After 30 days', 'After 90 days', 'After a year', 'Never'])
     expect(lifetime(app).value).toBe('Days90')
   })
@@ -313,11 +311,11 @@ describe('the Connect Claude section on the account page', () => {
 
     const rows = [...section(app).querySelectorAll('[data-mcp-token-row]')]
     const expiry = rows.map((r) => r.querySelector<HTMLElement>('[data-mcp-token-expiry]')!)
-    expect(expiry.map(text)).toEqual(['Expired on 10 December 2026', 'Expires on 16 March 2027', 'Never expires'])
+    expect(expiry.map(readText)).toEqual(['Expired on 10 December 2026', 'Expires on 16 March 2027', 'Never expires'])
     expect(expiry.map((e) => e.hasAttribute('data-expired'))).toEqual([true, false, false])
     await revoke(app, 'Old laptop')
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    click(inDialog('revoke-yes'))
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    clickElement(inDialog('revoke-yes'))
     await vi.waitFor(() => expect(sent).toEqual(['DELETE first']))
   })
 
@@ -327,18 +325,18 @@ describe('the Connect Claude section on the account page', () => {
     await makeOne(app)
 
     expect(sent).toEqual(['POST Claude Code on my laptop []'])
-    expect(dialog()).toBeNull()
-    await vi.waitFor(() => expect(document.activeElement).toBe(hook(app, 'token')))
-    expect((hook(app, 'token') as HTMLInputElement).value).toBe(secret)
-    expect((hook(app, 'token') as HTMLInputElement).readOnly).toBe(true)
-    expect((hook(app, 'address') as HTMLInputElement).value).toBe(`${window.location.origin}/mcp`)
-    expect(text(hook(app, 'command'))).toBe(
+    expect(findDialog()).toBeNull()
+    await vi.waitFor(() => expect(document.activeElement).toBe(findHook(app, 'token')))
+    expect((findHook(app, 'token') as HTMLInputElement).value).toBe(secret)
+    expect((findHook(app, 'token') as HTMLInputElement).readOnly).toBe(true)
+    expect((findHook(app, 'address') as HTMLInputElement).value).toBe(`${window.location.origin}/mcp`)
+    expect(readText(findHook(app, 'command'))).toBe(
       `claude mcp add --transport http kung-food ${window.location.origin}/mcp --header "Authorization: Bearer ${secret}"`,
     )
-    expect(text(hook(app, 'shown-once'))).toBe('Your token is readyIt is shown only now, so copy it.')
-    expect(hook(app, 'copy-token')!.getAttribute('aria-label')).toBe('Copy the token')
-    expect(hook(app, 'copy-address')!.getAttribute('aria-label')).toBe('Copy the server address')
-    expect(hook(app, 'copy-command')!.getAttribute('aria-label')).toBe('Copy the Claude Code command')
+    expect(readText(findHook(app, 'shown-once'))).toBe('Your token is readyIt is shown only now, so copy it.')
+    expect(findHook(app, 'copy-token')!.getAttribute('aria-label')).toBe('Copy the token')
+    expect(findHook(app, 'copy-address')!.getAttribute('aria-label')).toBe('Copy the server address')
+    expect(findHook(app, 'copy-command')!.getAttribute('aria-label')).toBe('Copy the Claude Code command')
     await vi.waitFor(() => expect(section(app).querySelectorAll('[data-mcp-token-row]')).toHaveLength(2))
     expect(section(app).querySelector('[data-mcp-list]')!.textContent).not.toContain(secret)
   })
@@ -349,9 +347,9 @@ describe('the Connect Claude section on the account page', () => {
     const app = await open()
     await makeOne(app)
 
-    click(hook(app, 'copy-command'))
+    clickElement(findHook(app, 'copy-command'))
 
-    await vi.waitFor(() => expect(text(hook(app, 'announcement'))).toBe('The command was copied.'))
+    await vi.waitFor(() => expect(readText(findHook(app, 'announcement'))).toBe('The command was copied.'))
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`Bearer ${secret}`))
   })
 
@@ -360,49 +358,49 @@ describe('the Connect Claude section on the account page', () => {
     const app = await open()
     await makeOne(app)
 
-    click(hook(app, 'copy-token'))
+    clickElement(findHook(app, 'copy-token'))
 
-    await vi.waitFor(() => expect(text(hook(app, 'announcement'))).toContain('could not be copied'))
-    expect(hook(app, 'token')).not.toBeNull()
+    await vi.waitFor(() => expect(readText(findHook(app, 'announcement'))).toContain('could not be copied'))
+    expect(findHook(app, 'token')).not.toBeNull()
   })
 
   it('asks for a name before it makes a token, and the dialog stays open', async () => {
     const app = await open()
     await openMaker(app)
 
-    click(hook(app, 'make-button'))
+    clickElement(findHook(app, 'make-button'))
 
-    await vi.waitFor(() => expect(text(dialog())).toContain('Enter a name for the token.'))
+    await vi.waitFor(() => expect(readText(findDialog())).toContain('Enter a name for the token.'))
     expect(sent).toEqual([])
-    expect(dialog()).not.toBeNull()
+    expect(findDialog()).not.toBeNull()
   })
 
   it('asks before revoking, then drops the token from the list', async () => {
     const app = await open()
 
     await revoke(app, 'Old laptop')
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    expect(text(dialog())).toContain('Old laptop')
-    expect(text(dialog())).toContain('stops working at once')
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    expect(readText(findDialog())).toContain('Old laptop')
+    expect(readText(findDialog())).toContain('stops working at once')
     expect(sent).toEqual([])
-    click(inDialog('revoke-cancel'))
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    clickElement(inDialog('revoke-cancel'))
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(sent).toEqual([])
-    await vi.waitFor(() => expect(document.activeElement).toBe(menuButton(section(app), 'More for Old laptop')))
+    await vi.waitFor(() => expect(document.activeElement).toBe(findMenuButton(section(app), 'More for Old laptop')))
 
     await revoke(app, 'Old laptop')
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    click(inDialog('revoke-yes'))
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    clickElement(inDialog('revoke-yes'))
 
     await vi.waitFor(() => expect(section(app).querySelectorAll('[data-mcp-token-row]')).toHaveLength(0))
     expect(sent).toEqual(['DELETE first'])
-    await vi.waitFor(() => expect(document.activeElement).toBe(hook(app, 'make-open')))
+    await vi.waitFor(() => expect(document.activeElement).toBe(findHook(app, 'make-open')))
   })
 
   it('gives each token a menu named for it, with Revoke the only item', async () => {
     const app = await open()
 
-    expect(menuButton(section(app), 'More for Old laptop')).not.toBeNull()
+    expect(findMenuButton(section(app), 'More for Old laptop')).not.toBeNull()
     expect(section(app).querySelector('[data-mcp-revoke]')).toBeNull()
   })
 
@@ -412,10 +410,10 @@ describe('the Connect Claude section on the account page', () => {
     await vi.waitFor(() => expect(section(app).querySelectorAll('[data-mcp-token-row]')).toHaveLength(2))
 
     await revoke(app, 'Claude Code on my laptop')
-    await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    click(inDialog('revoke-yes'))
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    clickElement(inDialog('revoke-yes'))
 
-    await vi.waitFor(() => expect(hook(app, 'token')).toBeNull())
+    await vi.waitFor(() => expect(findHook(app, 'token')).toBeNull())
     expect(sent).toContain('DELETE made')
   })
 
@@ -428,19 +426,19 @@ describe('the Connect Claude section on the account page', () => {
         ),
     })
     await openMaker(app)
-    const field = hook(app, 'name') as HTMLInputElement
+    const field = findHook(app, 'name') as HTMLInputElement
     field.value = 'One more'
     field.dispatchEvent(new Event('input', { bubbles: true }))
     tick(app, 'plan')
-    await vi.waitFor(() => expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true'))
+    await vi.waitFor(() => expect(findBox(app, 'plan').getAttribute('aria-checked')).toBe('true'))
 
-    click(hook(app, 'make-button'))
+    clickElement(findHook(app, 'make-button'))
 
     await expectToast('Revoke one first')
-    expect(dialog()).not.toBeNull()
-    expect((hook(app, 'name') as HTMLInputElement).value).toBe('One more')
-    expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true')
-    expect(hook(app, 'token')).toBeNull()
+    expect(findDialog()).not.toBeNull()
+    expect((findHook(app, 'name') as HTMLInputElement).value).toBe('One more')
+    expect(findBox(app, 'plan').getAttribute('aria-checked')).toBe('true')
+    expect(findHook(app, 'token')).toBeNull()
   })
 
   it('keeps a made token on the page, never in the dialog, so Escape and a click outside cannot lose it', async () => {
@@ -452,8 +450,8 @@ describe('the Connect Claude section on the account page', () => {
     document.body.click()
     await app.settle()
 
-    expect((hook(app, 'token') as HTMLInputElement).value).toBe(secret)
-    expect(text(hook(app, 'shown-once'))).toContain('It is shown only now, so copy it.')
+    expect((findHook(app, 'token') as HTMLInputElement).value).toBe(secret)
+    expect(readText(findHook(app, 'shown-once'))).toContain('It is shown only now, so copy it.')
   })
 
   it('says on the page that the token was refused when the dialog was closed before the answer', async () => {
@@ -472,13 +470,13 @@ describe('the Connect Claude section on the account page', () => {
         ),
     })
     await openMaker(app)
-    const field = hook(app, 'name') as HTMLInputElement
+    const field = findHook(app, 'name') as HTMLInputElement
     field.value = 'One more'
     field.dispatchEvent(new Event('input', { bubbles: true }))
-    click(hook(app, 'make-button'))
+    clickElement(findHook(app, 'make-button'))
     await app.settle()
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
-    await vi.waitFor(() => expect(dialog()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
     refuse()
 
     await expectToast('Revoke one first')
@@ -488,10 +486,10 @@ describe('the Connect Claude section on the account page', () => {
     const app = await open()
     await openMaker(app)
 
-    click(hook(app, 'make-cancel'))
+    clickElement(findHook(app, 'make-cancel'))
 
-    await vi.waitFor(() => expect(dialog()).toBeNull())
-    await vi.waitFor(() => expect(document.activeElement).toBe(hook(app, 'make-open')))
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(findHook(app, 'make-open')))
     expect(sent).toEqual([])
   })
 
@@ -504,8 +502,8 @@ describe('the Connect Claude section on the account page', () => {
     }))
     const app = await open()
 
-    expect(text(hook(app, 'full'))).toBe('You have 10 tokens, the most allowed. Revoke one to make another.')
-    expect((hook(app, 'make-open') as HTMLButtonElement).disabled).toBe(true)
+    expect(readText(findHook(app, 'full'))).toBe('You have 10 tokens, the most allowed. Revoke one to make another.')
+    expect((findHook(app, 'make-open') as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('says the tokens could not be read, and tries again', async () => {
@@ -514,7 +512,7 @@ describe('the Connect Claude section on the account page', () => {
     expect(section(app).getAttribute('data-state')).toBe('failed')
 
     fail = false
-    click(hook(app, 'retry'))
+    clickElement(findHook(app, 'retry'))
 
     await vi.waitFor(() => expect(section(app).getAttribute('data-state')).toBe('ready'))
   })
@@ -524,8 +522,8 @@ describe('the Connect Claude section on the account page', () => {
     const app = await open()
 
     expect(section(app).getAttribute('data-state')).toBe('offline')
-    expect(text(hook(app, 'offline'))).toBe('Access tokens need a connection.')
-    expect(hook(app, 'make-open')).toBeNull()
+    expect(readText(findHook(app, 'offline'))).toBe('Access tokens need a connection.')
+    expect(findHook(app, 'make-open')).toBeNull()
     expect(app.requests.some((r) => new URL(r.url).pathname === tokensPath)).toBe(false)
   })
 })

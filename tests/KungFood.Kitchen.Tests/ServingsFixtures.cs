@@ -32,26 +32,15 @@ public static class ServingsFixtures
         var expect = row.GetProperty("expect");
         return new ServingsFixtureRow(
             row.GetProperty("id").GetString()!,
-            Fraction(baseYield.GetProperty("amount")),
-            Optional(baseYield, "to"),
-            Optional(row, "wanted"),
-            Optional(row, "factor"),
+            ParseFraction(baseYield.GetProperty("amount")),
+            ParseOptionalFraction(baseYield, "to"),
+            ParseOptionalFraction(row, "wanted"),
+            ParseOptionalFraction(row, "factor"),
             expect.TryGetProperty("refused", out var refused) && refused.GetBoolean(),
-            Optional(expect, "factor"),
-            Optional(expect, "amount"),
-            Optional(expect, "to"),
+            ParseOptionalFraction(expect, "factor"),
+            ParseOptionalFraction(expect, "amount"),
+            ParseOptionalFraction(expect, "to"),
             expect.TryGetProperty("text", out var text) ? text.GetString() : null
         );
     }
-
-    private static Rational? Optional(JsonElement parent, string name) =>
-        parent.TryGetProperty(name, out var value) ? Fraction(value) : null;
-
-    private static Rational Fraction(JsonElement fraction) =>
-        new(Integer(fraction.GetProperty("n")), Integer(fraction.GetProperty("d")));
-
-    private static BigInteger Integer(JsonElement value) =>
-        BigInteger.Parse(
-            value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText()
-        );
 }

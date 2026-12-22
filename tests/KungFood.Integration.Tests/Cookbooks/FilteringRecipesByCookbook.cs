@@ -24,7 +24,7 @@ public class FilteringRecipesByCookbook
     [Test]
     public async Task The_list_holds_only_the_recipes_of_the_cookbook_and_search_and_tags_narrow_it_further()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var stew = await App.MakeRecipe(sam, "Lentil stew", "weeknight");
         var soup = await App.MakeRecipe(sam, "Lentil soup");
         await App.MakeRecipe(sam, "Lentil salad", "weeknight");
@@ -50,8 +50,8 @@ public class FilteringRecipesByCookbook
     [Test]
     public async Task A_cookbook_of_another_household_or_one_that_is_gone_is_refused_and_lists_nothing()
     {
-        var sam = await App.NewHouseholdAsync();
-        var other = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
+        var other = await App.CreateHouseholdAsync();
         var theirs = await App.MakeCookbook(other, "Theirs");
 
         var refused = await List(sam, theirs.Id);

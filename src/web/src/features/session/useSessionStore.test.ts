@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { api, listHouseholds } from '@/api'
-import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { useSessionStore } from './useSessionStore'
 
 const fetchStub = vi.fn<typeof fetch>()
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
-function route(...answers: Record<string, () => Response>[]) {
+function stubRoutes(...answers: Record<string, () => Response>[]) {
   const table = Object.assign({}, ...answers) as Record<string, () => Response>
   fetchStub.mockImplementation(async (input) => {
     const key = describeRequest(input as Request)
@@ -44,7 +44,7 @@ describe('session store', () => {
   })
 
   it('learns who is signed in from the API', async () => {
-    route(me(() => Response.json(cook)))
+    stubRoutes(me(() => Response.json(cook)))
     const session = useSessionStore()
     await session.load()
     expect(session.status).toBe('signedIn')
@@ -52,7 +52,7 @@ describe('session store', () => {
   })
 
   it('learns that nobody is signed in from a 401', async () => {
-    route(me(() => problem(401, 'unauthorised', 'Sign in.')))
+    stubRoutes(me(() => makeProblemResponse(401, 'unauthorised', 'Sign in.')))
     const session = useSessionStore()
     await session.load()
     expect(session.status).toBe('signedOut')
@@ -60,7 +60,7 @@ describe('session store', () => {
   })
 
   it('asks the API once when asked twice at the same time', async () => {
-    route(me(() => Response.json(cook)))
+    stubRoutes(me(() => Response.json(cook)))
     const session = useSessionStore()
     await Promise.all([session.load(), session.load()])
     expect(calls()).toEqual(['GET /api/auth/me'])
@@ -76,7 +76,7 @@ describe('session store', () => {
   })
 
   it('lets someone who was signed in on this device keep working while offline', async () => {
-    route(me(() => Response.json(cook)))
+    stubRoutes(me(() => Response.json(cook)))
     await useSessionStore().load()
 
     setActivePinia(createPinia())
@@ -107,7 +107,7 @@ describe('session store', () => {
   })
 
   it('treats a server error as unreachable, not as signed out', async () => {
-    route(me(() => problem(503, 'down', 'Unavailable.')))
+    stubRoutes(me(() => makeProblemResponse(503, 'down', 'Unavailable.')))
     const session = useSessionStore()
     await session.load()
     expect(session.status).toBe('unreachable')
@@ -115,7 +115,7 @@ describe('session store', () => {
 
   describe('register', () => {
     it('creates the passkey and signs the new account in', async () => {
-      route(ceremonies)
+      stubRoutes(ceremonies)
       const session = useSessionStore()
       const failure = await session.register('cook@example.com', 'Cook')
       expect(failure).toBeNull()
@@ -126,7 +126,7 @@ describe('session store', () => {
     })
 
     it('sends what the person typed, and the passkey the browser made', async () => {
-      route(ceremonies)
+      stubRoutes(ceremonies)
       await useSessionStore().register('cook@example.com', 'Cook')
       const [begin, finish] = fetchStub.mock.calls.map(([input]) => input as Request)
       expect(await begin!.clone().json()).toEqual({ email: 'cook@example.com', displayName: 'Cook' })
@@ -134,8 +134,8 @@ describe('session store', () => {
     })
 
     it('points at the email field when the email is taken', async () => {
-      route(ceremonies, {
-        'POST /api/auth/register/begin': () => problem(409, 'email-taken', 'An account already uses that email.'),
+      stubRoutes(ceremonies, {
+        'POST /api/auth/register/begin': () => makeProblemResponse(409, 'email-taken', 'An account already uses that email.'),
       })
       const session = useSessionStore()
       const failure = await session.register('cook@example.com', 'Cook')
@@ -145,18 +145,18 @@ describe('session store', () => {
     })
 
     it('points at the name field when the name is not usable', async () => {
-      route(ceremonies, {
+      stubRoutes(ceremonies, {
         'POST /api/auth/register/begin': () =>
-          problem(400, 'display-name-too-long', 'A display name can be at most 100 characters.'),
+          makeProblemResponse(400, 'display-name-too-long', 'A display name can be at most 100 characters.'),
       })
       const failure = await useSessionStore().register('cook@example.com', 'x'.repeat(101))
       expect(failure).toMatchObject({ field: 'displayName' })
     })
 
     it('says the passkey was rejected, with the API detail, and stays signed out', async () => {
-      route(ceremonies, {
+      stubRoutes(ceremonies, {
         'POST /api/auth/register/finish': () =>
-          problem(400, 'passkey-rejected', 'That passkey could not be verified. Try again.'),
+          makeProblemResponse(400, 'passkey-rejected', 'That passkey could not be verified. Try again.'),
       })
       const session = useSessionStore()
       const failure = await session.register('cook@example.com', 'Cook')
@@ -165,7 +165,7 @@ describe('session store', () => {
     })
 
     it('says so when the person closes the passkey prompt, and sends nothing more', async () => {
-      route(ceremonies)
+      stubRoutes(ceremonies)
       browser.create.mockRejectedValue(new DOMException('dismissed', 'NotAllowedError'))
       const failure = await useSessionStore().register('cook@example.com', 'Cook')
       expect(failure?.message).toMatch(/closed or timed out/)
@@ -174,7 +174,7 @@ describe('session store', () => {
 
     it('says so when the browser has no passkey support', async () => {
       browser.restore()
-      route(ceremonies)
+      stubRoutes(ceremonies)
       const failure = await useSessionStore().register('cook@example.com', 'Cook')
       expect(failure?.message).toMatch(/cannot use passkeys/)
     })
@@ -189,7 +189,7 @@ describe('session store', () => {
 
   describe('signIn', () => {
     it('uses a passkey and signs the account in', async () => {
-      route(ceremonies)
+      stubRoutes(ceremonies)
       const session = useSessionStore()
       expect(await session.signIn()).toBeNull()
       expect(session.status).toBe('signedIn')
@@ -198,8 +198,8 @@ describe('session store', () => {
     })
 
     it('shows the API detail when the passkey is refused', async () => {
-      route(ceremonies, {
-        'POST /api/auth/sign-in/finish': () => problem(401, 'sign-in-failed', 'That passkey did not sign you in.'),
+      stubRoutes(ceremonies, {
+        'POST /api/auth/sign-in/finish': () => makeProblemResponse(401, 'sign-in-failed', 'That passkey did not sign you in.'),
       })
       const session = useSessionStore()
       expect(await session.signIn()).toEqual({ message: 'That passkey did not sign you in.' })
@@ -207,22 +207,22 @@ describe('session store', () => {
     })
 
     it('says so when the person closes the passkey prompt', async () => {
-      route(ceremonies)
+      stubRoutes(ceremonies)
       browser.get.mockRejectedValue(new DOMException('dismissed', 'NotAllowedError'))
       expect((await useSessionStore().signIn())?.message).toMatch(/closed or timed out/)
     })
   })
 
   describe('signOut', () => {
-    async function signedIn() {
-      route(ceremonies, { 'POST /api/auth/sign-out': () => new Response(null, { status: 204 }) })
+    async function buildSignedInRoutes() {
+      stubRoutes(ceremonies, { 'POST /api/auth/sign-out': () => new Response(null, { status: 204 }) })
       const session = useSessionStore()
       await session.signIn()
       return session
     }
 
     it('ends the session and forgets the account', async () => {
-      const session = await signedIn()
+      const session = await buildSignedInRoutes()
       expect(await session.signOut()).toBeNull()
       expect(session.status).toBe('signedOut')
       expect(session.account).toBeNull()
@@ -230,7 +230,7 @@ describe('session store', () => {
     })
 
     it('stays signed in, and says so, when the API cannot be reached', async () => {
-      const session = await signedIn()
+      const session = await buildSignedInRoutes()
       fetchStub.mockRejectedValue(new TypeError('Failed to fetch'))
       expect((await session.signOut())?.message).toMatch(/reach Kung Food/)
       expect(session.status).toBe('signedIn')
@@ -239,7 +239,7 @@ describe('session store', () => {
 
   describe('with a password', () => {
     it('registers with a password, without a passkey prompt, and signs the account in', async () => {
-      route({ 'POST /api/auth/register/password': () => Response.json(cook) })
+      stubRoutes({ 'POST /api/auth/register/password': () => Response.json(cook) })
       const session = useSessionStore()
       expect(await session.registerWithPassword('cook@example.com', 'Cook', 'correct horse battery')).toBeNull()
       expect(session.status).toBe('signedIn')
@@ -249,24 +249,24 @@ describe('session store', () => {
 
     it('ties a refused length to the password and a taken email to the email', async () => {
       const session = useSessionStore()
-      route({ 'POST /api/auth/register/password': () => problem(400, 'password-invalid', 'A password has 12 to 128 characters.') })
+      stubRoutes({ 'POST /api/auth/register/password': () => makeProblemResponse(400, 'password-invalid', 'A password has 12 to 128 characters.') })
       expect(await session.registerWithPassword('cook@example.com', 'Cook', 'short')).toEqual({
         field: 'password',
         message: 'A password has 12 to 128 characters.',
       })
-      route({ 'POST /api/auth/register/password': () => problem(409, 'email-taken', 'An account already uses that email.') })
+      stubRoutes({ 'POST /api/auth/register/password': () => makeProblemResponse(409, 'email-taken', 'An account already uses that email.') })
       expect(await session.registerWithPassword('cook@example.com', 'Cook', 'correct horse battery')).toMatchObject({ field: 'email' })
       expect(session.status).toBe('unknown')
     })
 
     it('signs in with an email and password and stays signed out on a refusal', async () => {
       const session = useSessionStore()
-      route({ 'POST /api/auth/sign-in/password': () => problem(401, 'sign-in-failed', 'That email and password did not sign you in.') })
+      stubRoutes({ 'POST /api/auth/sign-in/password': () => makeProblemResponse(401, 'sign-in-failed', 'That email and password did not sign you in.') })
       expect(await session.signInWithPassword('cook@example.com', 'wrong password!')).toEqual({
         message: 'That email and password did not sign you in.',
       })
       expect(session.status).toBe('unknown')
-      route({ 'POST /api/auth/sign-in/password': () => Response.json(cook) })
+      stubRoutes({ 'POST /api/auth/sign-in/password': () => Response.json(cook) })
       expect(await session.signInWithPassword('cook@example.com', 'correct horse battery')).toBeNull()
       expect(session.status).toBe('signedIn')
     })
@@ -278,7 +278,7 @@ describe('session store', () => {
   })
 
   it('becomes signed out when the API later answers 401 to a signed-in person', async () => {
-    route(ceremonies, { 'GET /api/households': () => problem(401, 'unauthorised', 'Sign in.') })
+    stubRoutes(ceremonies, { 'GET /api/households': () => makeProblemResponse(401, 'unauthorised', 'Sign in.') })
     const session = useSessionStore()
     await session.signIn()
     await listHouseholds().catch(() => {})

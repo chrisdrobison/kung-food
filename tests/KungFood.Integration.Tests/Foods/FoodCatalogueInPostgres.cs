@@ -24,22 +24,28 @@ public class FoodCatalogueInPostgres
     public async Task The_seed_is_loaded_once_and_running_the_migrator_again_changes_nothing()
     {
         await using var admin = await Databases.Open(System, Databases.AdminResource);
-        var foods = await Databases.Scalar<long>(admin, """SELECT count(*) FROM "Foods" """);
-        var names = await Databases.Scalar<long>(admin, """SELECT count(*) FROM "FoodNames" """);
-        var portions = await Databases.Scalar<long>(
+        var foods = await Databases.QueryScalarAsync<long>(
+            admin,
+            """SELECT count(*) FROM "Foods" """
+        );
+        var names = await Databases.QueryScalarAsync<long>(
+            admin,
+            """SELECT count(*) FROM "FoodNames" """
+        );
+        var portions = await Databases.QueryScalarAsync<long>(
             admin,
             """SELECT count(*) FROM "FoodPortions" """
         );
-        var mapped = await Databases.Scalar<long>(
+        var mapped = await Databases.QueryScalarAsync<long>(
             admin,
             """SELECT count(*) FROM "Foods" WHERE "FdcId" IS NOT NULL"""
         );
-        var nutrients = await Databases.Scalar<string>(admin, NutrientsText);
-        var loaded = await Databases.Scalar<DateTime>(
+        var nutrients = await Databases.QueryScalarAsync<string>(admin, NutrientsText);
+        var loaded = await Databases.QueryScalarAsync<DateTime>(
             admin,
             """SELECT "LoadedAt" FROM "FoodSeedStates" """
         );
-        var hash = await Databases.Scalar<string>(
+        var hash = await Databases.QueryScalarAsync<string>(
             admin,
             """SELECT "Hash" FROM "FoodSeedStates" """
         );
@@ -52,20 +58,32 @@ public class FoodCatalogueInPostgres
         await Assert.That(mapped).IsEqualTo(FoodSeed.Foods.Count(f => f.FdcId is not null));
         await Assert.That(hash).IsEqualTo(FoodSeed.Hash(FoodSeed.Foods));
         await Assert
-            .That(await Databases.Scalar<string>(admin, NutrientsText))
+            .That(await Databases.QueryScalarAsync<string>(admin, NutrientsText))
             .IsEqualTo(nutrients);
         await Assert
-            .That(await Databases.Scalar<long>(admin, """SELECT count(*) FROM "Foods" """))
+            .That(
+                await Databases.QueryScalarAsync<long>(admin, """SELECT count(*) FROM "Foods" """)
+            )
             .IsEqualTo(foods);
         await Assert
-            .That(await Databases.Scalar<long>(admin, """SELECT count(*) FROM "FoodNames" """))
+            .That(
+                await Databases.QueryScalarAsync<long>(
+                    admin,
+                    """SELECT count(*) FROM "FoodNames" """
+                )
+            )
             .IsEqualTo(names);
         await Assert
-            .That(await Databases.Scalar<long>(admin, """SELECT count(*) FROM "FoodPortions" """))
+            .That(
+                await Databases.QueryScalarAsync<long>(
+                    admin,
+                    """SELECT count(*) FROM "FoodPortions" """
+                )
+            )
             .IsEqualTo(portions);
         await Assert
             .That(
-                await Databases.Scalar<DateTime>(
+                await Databases.QueryScalarAsync<DateTime>(
                     admin,
                     """SELECT "LoadedAt" FROM "FoodSeedStates" """
                 )
@@ -102,7 +120,7 @@ public class FoodCatalogueInPostgres
         await using var app = await Databases.Open(System, Databases.AppResource);
 
         await Assert
-            .That(await Databases.Scalar<long>(app, """SELECT count(*) FROM "Foods" """))
+            .That(await Databases.QueryScalarAsync<long>(app, """SELECT count(*) FROM "Foods" """))
             .IsEqualTo(FoodSeed.Foods.Count);
         await Assert
             .That(async () =>
@@ -117,7 +135,12 @@ public class FoodCatalogueInPostgres
         await using var app = await Databases.Open(System, Databases.AppResource);
 
         await Assert
-            .That(await Databases.Scalar<long>(app, """SELECT count(*) FROM "FoodPortions" """))
+            .That(
+                await Databases.QueryScalarAsync<long>(
+                    app,
+                    """SELECT count(*) FROM "FoodPortions" """
+                )
+            )
             .IsEqualTo(FoodSeed.Foods.Sum(f => f.Portions.Count));
         await Assert
             .That(async () =>
@@ -168,9 +191,13 @@ public class FoodCatalogueInPostgres
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var salad = Sample("Potato Salad", ["1 kg potatoes", "2 green onions, sliced"]);
+        var salad = CreateSampleRecipe("Potato Salad", ["1 kg potatoes", "2 green onions, sliced"]);
         await recipes.AddAsync(seeded.HouseholdA, salad, seeded.AccountA);
-        await recipes.AddAsync(seeded.HouseholdA, Sample("Rice", ["1 cup rice"]), seeded.AccountA);
+        await recipes.AddAsync(
+            seeded.HouseholdA,
+            CreateSampleRecipe("Rice", ["1 cup rice"]),
+            seeded.AccountA
+        );
 
         var found = await recipes.SearchAsync(seeded.HouseholdA, "scallions", 50);
 
@@ -188,7 +215,7 @@ public class FoodCatalogueInPostgres
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var salad = Sample("Herb Dip", ["3 green onions"]);
+        var salad = CreateSampleRecipe("Herb Dip", ["3 green onions"]);
         await recipes.AddAsync(seeded.HouseholdA, salad, seeded.AccountA);
         await ForgetFoodsAsStaleSeed(seeded.HouseholdA);
 
@@ -208,7 +235,7 @@ public class FoodCatalogueInPostgres
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var doomed = Sample("Doomed Dip", ["3 green onions"]);
+        var doomed = CreateSampleRecipe("Doomed Dip", ["3 green onions"]);
         await recipes.AddAsync(seeded.HouseholdA, doomed, seeded.AccountA);
         await ForgetSeedHash();
 
@@ -222,7 +249,7 @@ public class FoodCatalogueInPostgres
         var rebuild = RunMigratorAgain();
         await using var watcher = await Databases.Open(System, Databases.AdminResource);
         while (
-            await Databases.Scalar<long>(
+            await Databases.QueryScalarAsync<long>(
                 watcher,
                 """
                 SELECT count(*) FROM pg_stat_activity
@@ -240,7 +267,7 @@ public class FoodCatalogueInPostgres
         await rebuild.WaitAsync(TimeSpan.FromMinutes(2));
 
         await Assert.That(await recipes.ExistsAsync(seeded.HouseholdA, doomed.Id)).IsFalse();
-        var stale = await Databases.Scalar<long>(
+        var stale = await Databases.QueryScalarAsync<long>(
             watcher,
             """SELECT count(*) FROM "FoodSeedStates" WHERE "Hash" = 'an older seed'"""
         );
@@ -287,7 +314,7 @@ public class FoodCatalogueInPostgres
         await Assert.That(result.Success).IsTrue();
     }
 
-    private static Recipe Sample(string title, string[] lines) =>
+    private static Recipe CreateSampleRecipe(string title, string[] lines) =>
         new(
             Guid.NewGuid(),
             title,

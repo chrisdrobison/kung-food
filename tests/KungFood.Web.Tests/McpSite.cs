@@ -16,7 +16,7 @@ internal sealed class McpSite : IDisposable
 
     public McpSite()
     {
-        _site.Member(Account, Household);
+        _site.AddMember(Account, Household);
         Bus.WhenInvokedMessageOf<ResolveAccessToken>(asked =>
                 !_secrets.Contains(asked.Secret ?? "")
             )
@@ -29,7 +29,7 @@ internal sealed class McpSite : IDisposable
                 !AccessTokenRules.HasPermissions(check.Held, check.Needed)
             )
             .RespondWith(Result.Fail(new AccessTokenPermissionMissing()));
-        Client = _site.Client();
+        Client = _site.CreateClient();
     }
 
     public Guid Household { get; } = Guid.NewGuid();
@@ -40,14 +40,17 @@ internal sealed class McpSite : IDisposable
 
     public HttpClient Client { get; }
 
-    public string Token(
+    public string IssueToken(
         AccessTokenPermissions permissions = AccessTokenPermissions.ReadOnly,
         string name = "Laptop",
         Guid? id = null
-    ) => Issue(new AccessTokenOwner(id ?? Guid.NewGuid(), Account, Household, permissions, name));
+    ) =>
+        IssueSecret(
+            new AccessTokenOwner(id ?? Guid.NewGuid(), Account, Household, permissions, name)
+        );
 
-    public string TokenOfAnAccountThatLeft() =>
-        Issue(new AccessTokenOwner(Guid.NewGuid(), Guid.NewGuid(), Household));
+    public string IssueTokenForDepartedAccount() =>
+        IssueSecret(new AccessTokenOwner(Guid.NewGuid(), Guid.NewGuid(), Household));
 
     public Task<McpAnswer> CallAsync(string token, string tool, object? arguments = null) =>
         McpWire.CallAsync(Client, token, tool, arguments);
@@ -61,7 +64,7 @@ internal sealed class McpSite : IDisposable
     public void Answer<TMessage>(Func<TMessage, bool> asked, object response) =>
         Bus.WhenInvokedMessageOf(asked).RespondWith(response);
 
-    public IReadOnlyList<TMessage> Sent<TMessage>() =>
+    public IReadOnlyList<TMessage> FindSent<TMessage>() =>
         [.. Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<TMessage>()];
 
     public void Dispose()
@@ -70,7 +73,7 @@ internal sealed class McpSite : IDisposable
         _site.Dispose();
     }
 
-    private string Issue(AccessTokenOwner owner)
+    private string IssueSecret(AccessTokenOwner owner)
     {
         var secret = AccessTokenRules.GenerateSecret();
         _secrets.Add(secret);

@@ -17,13 +17,13 @@ public abstract class WeekPlanRepositoryContract
     protected abstract Task<IWeekPlanRepository> CreateRepositoryAsync();
 
     /// <summary>A household the repository can keep plans for.</summary>
-    protected abstract Task<Guid> NewHouseholdAsync();
+    protected abstract Task<Guid> CreateHouseholdAsync();
 
     [Test]
     public async Task A_week_nobody_planned_reads_as_an_empty_plan_of_that_week()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
 
         var plan = await repository.GetAsync(household, ThisMonday);
 
@@ -37,10 +37,10 @@ public abstract class WeekPlanRepositoryContract
     public async Task A_change_is_given_the_empty_plan_of_its_week_and_afterwards_the_plan_as_kept()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         WeekPlan? first = null;
         WeekPlan? second = null;
-        var meal = Out(NextMonday.AddDays(2), 0);
+        var meal = CreateEatingOutMeal(NextMonday.AddDays(2), 0);
 
         await repository.UpdateAsync(household, NextMonday, plan =>
         {
@@ -63,8 +63,8 @@ public abstract class WeekPlanRepositoryContract
     public async Task A_change_that_returns_nothing_keeps_nothing_and_the_plan_returned_is_the_plan_kept()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var meal = Out(ThisMonday.AddDays(1), 0);
+        var household = await CreateHouseholdAsync();
+        var meal = CreateEatingOutMeal(ThisMonday.AddDays(1), 0);
 
         var nothingOnNothing = await repository.UpdateAsync(household, ThisMonday, _ => null);
         var kept = await repository.UpdateAsync(household, ThisMonday, plan =>
@@ -88,11 +88,11 @@ public abstract class WeekPlanRepositoryContract
     public async Task A_change_that_throws_keeps_nothing_and_lets_the_failure_through()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var kept = await repository.UpdateAsync(household, ThisMonday, plan =>
             plan with
             {
-                Meals = [Out(ThisMonday, 0)],
+                Meals = [CreateEatingOutMeal(ThisMonday, 0)],
             }
         );
 
@@ -111,10 +111,10 @@ public abstract class WeekPlanRepositoryContract
     public async Task Each_kind_of_meal_comes_back_with_its_recipe_title_scale_eaters_note_and_state()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var (robin, ada, sam) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var tuesday = ThisMonday.AddDays(1);
-        var bread = Meal(
+        var bread = CreateMeal(
             tuesday,
             0,
             PlannedMealKind.Recipe,
@@ -124,7 +124,7 @@ public abstract class WeekPlanRepositoryContract
             [sam, robin, ada],
             "for guests"
         );
-        var leftovers = Meal(
+        var leftovers = CreateMeal(
             tuesday,
             1,
             PlannedMealKind.Leftovers,
@@ -137,8 +137,8 @@ public abstract class WeekPlanRepositoryContract
         {
             LeftoversOf = bread.Id,
         };
-        var eatingOut = Out(tuesday, 2);
-        var skipped = Meal(
+        var eatingOut = CreateEatingOutMeal(tuesday, 2);
+        var skipped = CreateMeal(
             ThisMonday.AddDays(3),
             0,
             PlannedMealKind.Recipe,
@@ -151,7 +151,7 @@ public abstract class WeekPlanRepositoryContract
         {
             SkippedAt = Moment,
         };
-        var huge = Meal(
+        var huge = CreateMeal(
             ThisMonday.AddDays(6),
             0,
             PlannedMealKind.Recipe,
@@ -177,9 +177,9 @@ public abstract class WeekPlanRepositoryContract
     public async Task Notes_and_titles_come_back_as_given_including_non_ascii_empty_and_the_longest()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var monday = ThisMonday;
-        var longest = Meal(
+        var longest = CreateMeal(
             monday,
             0,
             PlannedMealKind.Recipe,
@@ -189,7 +189,7 @@ public abstract class WeekPlanRepositoryContract
             [],
             new string('日', WeekPlanRules.NoteMaxLength)
         );
-        var awkward = Meal(
+        var awkward = CreateMeal(
             monday,
             1,
             PlannedMealKind.Recipe,
@@ -199,8 +199,26 @@ public abstract class WeekPlanRepositoryContract
             [],
             "  spaced  "
         );
-        var blank = Meal(monday, 2, PlannedMealKind.EatingOut, null, null, Rational.One, [], "");
-        var none = Meal(monday, 3, PlannedMealKind.EatingOut, null, null, Rational.One, [], null);
+        var blank = CreateMeal(
+            monday,
+            2,
+            PlannedMealKind.EatingOut,
+            null,
+            null,
+            Rational.One,
+            [],
+            ""
+        );
+        var none = CreateMeal(
+            monday,
+            3,
+            PlannedMealKind.EatingOut,
+            null,
+            null,
+            Rational.One,
+            [],
+            null
+        );
         var plan = new WeekPlan(monday, [longest, awkward, blank, none]);
 
         await repository.UpdateAsync(household, monday, _ => plan);
@@ -212,17 +230,17 @@ public abstract class WeekPlanRepositoryContract
     public async Task Meals_are_read_by_day_then_position_whatever_order_they_were_given_in()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var (thursday, monday, wednesday) = (
             ThisMonday.AddDays(3),
             ThisMonday,
             ThisMonday.AddDays(2)
         );
-        var late = Out(thursday, 0);
-        var second = Out(monday, 1);
-        var first = Out(monday, 0);
-        var middle = Out(wednesday, 0);
-        var third = Out(monday, 2);
+        var late = CreateEatingOutMeal(thursday, 0);
+        var second = CreateEatingOutMeal(monday, 1);
+        var first = CreateEatingOutMeal(monday, 0);
+        var middle = CreateEatingOutMeal(wednesday, 0);
+        var third = CreateEatingOutMeal(monday, 2);
 
         await repository.UpdateAsync(household, ThisMonday, plan =>
             plan with
@@ -253,11 +271,11 @@ public abstract class WeekPlanRepositoryContract
     public async Task A_change_replaces_the_whole_week_and_can_set_and_clear_when_it_was_added_to_shopping()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var (kept, dropped, edited) = (
-            Out(ThisMonday, 0),
-            Out(ThisMonday, 1),
-            Out(ThisMonday.AddDays(1), 0)
+            CreateEatingOutMeal(ThisMonday, 0),
+            CreateEatingOutMeal(ThisMonday, 1),
+            CreateEatingOutMeal(ThisMonday.AddDays(1), 0)
         );
         await repository.UpdateAsync(household, ThisMonday, plan =>
             plan with
@@ -307,11 +325,11 @@ public abstract class WeekPlanRepositoryContract
     public async Task A_week_emptied_of_meals_keeps_when_it_was_added_to_shopping_and_is_not_listed()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         await repository.UpdateAsync(household, ThisMonday, plan =>
             plan with
             {
-                Meals = [Out(ThisMonday, 0)],
+                Meals = [CreateEatingOutMeal(ThisMonday, 0)],
             }
         );
 
@@ -333,10 +351,10 @@ public abstract class WeekPlanRepositoryContract
     public async Task The_earliest_and_latest_weeks_the_calendar_allows_are_kept()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var (first, last) = (WeekPlanRules.EarliestMonday, WeekPlanRules.LatestMonday);
-        var early = Out(first, 0);
-        var late = Out(last.AddDays(6), 0);
+        var early = CreateEatingOutMeal(first, 0);
+        var late = CreateEatingOutMeal(last.AddDays(6), 0);
 
         await repository.UpdateAsync(household, first, plan => plan with { Meals = [early] });
         await repository.UpdateAsync(household, last, plan => plan with { Meals = [late] });
@@ -353,9 +371,15 @@ public abstract class WeekPlanRepositoryContract
     public async Task Weeks_are_kept_apart_and_so_are_households()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var other = await NewHouseholdAsync();
-        var (mine, theirs) = (Out(ThisMonday, 0), Out(ThisMonday, 0) with { Note = "theirs" });
+        var household = await CreateHouseholdAsync();
+        var other = await CreateHouseholdAsync();
+        var (mine, theirs) = (
+            CreateEatingOutMeal(ThisMonday, 0),
+            CreateEatingOutMeal(ThisMonday, 0) with
+            {
+                Note = "theirs",
+            }
+        );
         await repository.UpdateAsync(household, ThisMonday, plan =>
             plan with
             {
@@ -387,7 +411,7 @@ public abstract class WeekPlanRepositoryContract
     public async Task The_next_planned_day_of_a_recipe_is_the_first_on_or_after_the_day_asked_across_weeks()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var recipe = Guid.NewGuid();
         var (tuesday, nextThursday) = (ThisMonday.AddDays(1), NextMonday.AddDays(3));
         await repository.UpdateAsync(household, NextMonday, plan =>
@@ -395,8 +419,8 @@ public abstract class WeekPlanRepositoryContract
             {
                 Meals =
                 [
-                    RecipeMeal(nextThursday, 0, recipe),
-                    RecipeMeal(NextMonday.AddDays(5), 0, Guid.NewGuid()),
+                    CreateRecipeMeal(nextThursday, 0, recipe),
+                    CreateRecipeMeal(NextMonday.AddDays(5), 0, Guid.NewGuid()),
                 ],
             }
         );
@@ -405,9 +429,9 @@ public abstract class WeekPlanRepositoryContract
             {
                 Meals =
                 [
-                    Out(tuesday, 0),
-                    RecipeMeal(tuesday, 1, recipe),
-                    RecipeMeal(ThisMonday.AddDays(4), 0, recipe),
+                    CreateEatingOutMeal(tuesday, 0),
+                    CreateRecipeMeal(tuesday, 1, recipe),
+                    CreateRecipeMeal(ThisMonday.AddDays(4), 0, recipe),
                 ],
             }
         );
@@ -450,13 +474,13 @@ public abstract class WeekPlanRepositoryContract
     public async Task Another_household_never_finds_the_next_planned_day_or_the_listed_weeks_of_this_one()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var other = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
+        var other = await CreateHouseholdAsync();
         var recipe = Guid.NewGuid();
         await repository.UpdateAsync(household, ThisMonday, plan =>
             plan with
             {
-                Meals = [RecipeMeal(ThisMonday, 0, recipe)],
+                Meals = [CreateRecipeMeal(ThisMonday, 0, recipe)],
             }
         );
 
@@ -473,9 +497,9 @@ public abstract class WeekPlanRepositoryContract
     public async Task Weeks_with_a_meal_are_listed_earliest_first_between_the_two_mondays_both_included()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var weeks = Enumerable.Range(0, 5).Select(i => ThisMonday.AddDays(7 * i)).ToArray();
-        var meals = weeks.Select(w => Out(w.AddDays(1), 0)).ToArray();
+        var meals = weeks.Select(w => CreateEatingOutMeal(w.AddDays(1), 0)).ToArray();
         foreach (var i in new[] { 3, 0, 4, 2 })
             await repository.UpdateAsync(household, weeks[i], plan =>
                 plan with
@@ -505,13 +529,13 @@ public abstract class WeekPlanRepositoryContract
             .IsEmpty();
     }
 
-    private static PlannedMeal Out(DateOnly day, int position) =>
-        Meal(day, position, PlannedMealKind.EatingOut, null, null, Rational.One, [], null);
+    private static PlannedMeal CreateEatingOutMeal(DateOnly day, int position) =>
+        CreateMeal(day, position, PlannedMealKind.EatingOut, null, null, Rational.One, [], null);
 
-    private static PlannedMeal RecipeMeal(DateOnly day, int position, Guid recipe) =>
-        Meal(day, position, PlannedMealKind.Recipe, recipe, "Bread", Rational.One, [], null);
+    private static PlannedMeal CreateRecipeMeal(DateOnly day, int position, Guid recipe) =>
+        CreateMeal(day, position, PlannedMealKind.Recipe, recipe, "Bread", Rational.One, [], null);
 
-    private static PlannedMeal Meal(
+    private static PlannedMeal CreateMeal(
         DateOnly day,
         int position,
         PlannedMealKind kind,

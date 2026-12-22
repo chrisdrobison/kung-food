@@ -20,7 +20,7 @@ public class PasswordsOfAnAccount
     public async Task Registering_with_a_password_creates_the_account_its_household_and_the_password_together()
     {
         var id = Guid.NewGuid();
-        var email = NewEmail();
+        var email = CreateEmail();
 
         var registered = await RegisterWithPassword(id, $" {email.ToUpperInvariant()} ", Hash);
 
@@ -29,16 +29,16 @@ public class PasswordsOfAnAccount
         await Assert.That(registered.IsSuccess).IsTrue();
         await Assert.That(households.Value.Single().IsOwnedBy(id)).IsTrue();
         await Assert.That(found.Value).IsEqualTo(new PasswordToCheck(id, Hash));
-        await Assert.That(await Has(id)).IsTrue();
-        await Assert.That((await Passkeys(id)).Count).IsEqualTo(0);
-        await Assert.That((await Logins(id)).Count).IsEqualTo(0);
+        await Assert.That(await HasPasswordAsync(id)).IsTrue();
+        await Assert.That((await ListPasskeysAsync(id)).Count).IsEqualTo(0);
+        await Assert.That((await ListExternalLoginsAsync(id)).Count).IsEqualTo(0);
     }
 
     [Test]
     public async Task Registering_with_an_email_already_in_use_is_refused_and_stores_nothing()
     {
-        var email = NewEmail();
-        await App.Registered(email);
+        var email = CreateEmail();
+        await App.RegisterAccountAsync(email);
         var second = Guid.NewGuid();
 
         var registered = await RegisterWithPassword(second, email.ToUpperInvariant(), Hash);
@@ -50,7 +50,7 @@ public class PasswordsOfAnAccount
         await Assert.That(registered.HasError<EmailTaken>()).IsTrue();
         await Assert.That(account.HasError<NoSuchAccount>()).IsTrue();
         await Assert.That(households.Value).IsEmpty();
-        await Assert.That(await Has(second)).IsFalse();
+        await Assert.That(await HasPasswordAsync(second)).IsFalse();
     }
 
     [Test]
@@ -59,24 +59,24 @@ public class PasswordsOfAnAccount
         var id = Guid.NewGuid();
 
         var registered = await App.Send<Result>(
-            new RegisterAccountWithPassword(id, NewEmail(), "  ", Hash)
+            new RegisterAccountWithPassword(id, CreateEmail(), "  ", Hash)
         );
 
         await Assert.That(registered.HasError<DisplayNameMissing>()).IsTrue();
-        await Assert.That(await Has(id)).IsFalse();
+        await Assert.That(await HasPasswordAsync(id)).IsFalse();
     }
 
     [Test]
     public async Task An_unknown_email_and_an_account_with_no_password_both_have_no_password_to_check()
     {
-        var email = NewEmail();
-        await App.Registered(email);
+        var email = CreateEmail();
+        await App.RegisterAccountAsync(email);
 
         var noPassword = await App.Send<Result<PasswordToCheck>>(
             new FindPasswordHashByEmail(email)
         );
         var unknown = await App.Send<Result<PasswordToCheck>>(
-            new FindPasswordHashByEmail(NewEmail())
+            new FindPasswordHashByEmail(CreateEmail())
         );
 
         await Assert.That(noPassword.HasError<NoPassword>()).IsTrue();
@@ -86,8 +86,8 @@ public class PasswordsOfAnAccount
     [Test]
     public async Task The_email_is_found_in_any_case()
     {
-        var email = NewEmail();
-        var id = await Registered(email);
+        var email = CreateEmail();
+        var id = await RegisterAsync(email);
 
         var found = await App.Send<Result<PasswordToCheck>>(
             new FindPasswordHashByEmail($" {email.ToUpperInvariant()} ")
@@ -100,19 +100,19 @@ public class PasswordsOfAnAccount
     public async Task The_fifth_wrong_password_locks_and_a_right_one_is_refused_until_fifteen_minutes_later()
     {
         App.Clock.Set(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
-        var email = NewEmail();
-        var id = await Registered(email);
+        var email = CreateEmail();
+        var id = await RegisterAsync(email);
 
         var wrong = new List<Result>();
         for (var i = 0; i < 5; i++)
-            wrong.Add(await Attempt(id, false));
-        var rightWhileLocked = await Attempt(id, true);
+            wrong.Add(await RecordPasswordAttemptAsync(id, false));
+        var rightWhileLocked = await RecordPasswordAttemptAsync(id, true);
         var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         App.Clock.Advance(TimeSpan.FromMinutes(14));
-        var stillLocked = await Attempt(id, true);
+        var stillLocked = await RecordPasswordAttemptAsync(id, true);
         App.Clock.Advance(TimeSpan.FromMinutes(1));
         var unlocked = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
-        var right = await Attempt(id, true);
+        var right = await RecordPasswordAttemptAsync(id, true);
 
         await Assert.That(wrong.Take(4).All(r => r.IsSuccess)).IsTrue();
         await Assert.That(wrong[4].HasError<PasswordLocked>()).IsTrue();
@@ -126,14 +126,14 @@ public class PasswordsOfAnAccount
     [Test]
     public async Task Four_wrong_passwords_then_the_right_one_start_the_count_again()
     {
-        var id = await Registered(NewEmail());
+        var id = await RegisterAsync(CreateEmail());
 
         for (var i = 0; i < 4; i++)
-            await Attempt(id, false);
-        var right = await Attempt(id, true);
+            await RecordPasswordAttemptAsync(id, false);
+        var right = await RecordPasswordAttemptAsync(id, true);
         var wrongAgain = new List<Result>();
         for (var i = 0; i < 4; i++)
-            wrongAgain.Add(await Attempt(id, false));
+            wrongAgain.Add(await RecordPasswordAttemptAsync(id, false));
 
         await Assert.That(right.IsSuccess).IsTrue();
         await Assert.That(wrongAgain.All(r => r.IsSuccess)).IsTrue();
@@ -143,14 +143,14 @@ public class PasswordsOfAnAccount
     public async Task After_a_lock_has_ended_the_count_starts_again()
     {
         App.Clock.Set(new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero));
-        var id = await Registered(NewEmail());
+        var id = await RegisterAsync(CreateEmail());
         for (var i = 0; i < 5; i++)
-            await Attempt(id, false);
+            await RecordPasswordAttemptAsync(id, false);
         App.Clock.Advance(TimeSpan.FromMinutes(15));
 
         var wrong = new List<Result>();
         for (var i = 0; i < 5; i++)
-            wrong.Add(await Attempt(id, false));
+            wrong.Add(await RecordPasswordAttemptAsync(id, false));
 
         await Assert.That(wrong.Take(4).All(r => r.IsSuccess)).IsTrue();
         await Assert.That(wrong[4].HasError<PasswordLocked>()).IsTrue();
@@ -160,9 +160,11 @@ public class PasswordsOfAnAccount
     [Repeat(5)]
     public async Task Wrong_passwords_at_the_same_moment_are_all_counted()
     {
-        var id = await Registered(NewEmail());
+        var id = await RegisterAsync(CreateEmail());
 
-        var results = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Attempt(id, false)));
+        var results = await Task.WhenAll(
+            Enumerable.Range(0, 10).Select(_ => RecordPasswordAttemptAsync(id, false))
+        );
 
         await Assert.That(results.Count(r => r.IsSuccess)).IsEqualTo(4);
         await Assert.That(results.Count(r => r.HasError<PasswordLocked>())).IsEqualTo(6);
@@ -171,8 +173,8 @@ public class PasswordsOfAnAccount
     [Test]
     public async Task A_passkey_account_with_no_password_sets_one_with_its_session_alone_and_it_signs_in()
     {
-        var email = NewEmail();
-        var id = await App.Registered(email);
+        var email = CreateEmail();
+        var id = await App.RegisterAccountAsync(email);
 
         var before = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByAccount(id));
         var set = await App.Send<Result>(new SetPasswordHash(id, Hash));
@@ -181,14 +183,14 @@ public class PasswordsOfAnAccount
         await Assert.That(before.HasError<NoPassword>()).IsTrue();
         await Assert.That(set.IsSuccess).IsTrue();
         await Assert.That(found.Value).IsEqualTo(new PasswordToCheck(id, Hash));
-        await Assert.That((await Passkeys(id)).Count).IsEqualTo(1);
+        await Assert.That((await ListPasskeysAsync(id)).Count).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_google_account_sets_a_password_and_both_ways_in_stay()
     {
-        var subject = NewSubject();
-        var email = NewEmail();
+        var subject = CreateSubject();
+        var email = CreateEmail();
         var signedIn = await App.Send<Result<Account>>(
             new SignInWithExternalLogin("google", subject, email, true, "Sam")
         );
@@ -198,7 +200,7 @@ public class PasswordsOfAnAccount
 
         var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         await Assert.That(found.Value.AccountId).IsEqualTo(id);
-        await Assert.That((await Logins(id)).Single().Subject).IsEqualTo(subject);
+        await Assert.That((await ListExternalLoginsAsync(id)).Single().Subject).IsEqualTo(subject);
     }
 
     [Test]
@@ -212,17 +214,17 @@ public class PasswordsOfAnAccount
     [Test]
     public async Task Changing_a_password_replaces_the_hash_and_clears_the_count()
     {
-        var email = NewEmail();
-        var id = await Registered(email);
+        var email = CreateEmail();
+        var id = await RegisterAsync(email);
         for (var i = 0; i < 3; i++)
-            await Attempt(id, false);
+            await RecordPasswordAttemptAsync(id, false);
 
         await App.Send<Result>(new SetPasswordHash(id, "hash-two"));
 
         var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         var wrong = new List<Result>();
         for (var i = 0; i < 4; i++)
-            wrong.Add(await Attempt(id, false));
+            wrong.Add(await RecordPasswordAttemptAsync(id, false));
         await Assert.That(found.Value.Hash).IsEqualTo("hash-two");
         await Assert.That(wrong.All(r => r.IsSuccess)).IsTrue();
     }
@@ -230,34 +232,34 @@ public class PasswordsOfAnAccount
     [Test]
     public async Task Removing_a_password_beside_a_google_login_leaves_no_password_to_sign_in_with()
     {
-        var email = NewEmail();
-        var id = await Registered(email);
-        await App.Send<Result>(new LinkExternalLogin(id, "google", NewSubject()));
+        var email = CreateEmail();
+        var id = await RegisterAsync(email);
+        await App.Send<Result>(new LinkExternalLogin(id, "google", CreateSubject()));
 
         var removed = await App.Send<Result>(new RemovePassword(id));
 
         var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         await Assert.That(removed.IsSuccess).IsTrue();
         await Assert.That(found.HasError<NoPassword>()).IsTrue();
-        await Assert.That(await Has(id)).IsFalse();
+        await Assert.That(await HasPasswordAsync(id)).IsFalse();
     }
 
     [Test]
     public async Task A_password_that_is_the_only_way_in_is_refused_and_stays()
     {
         var id = Guid.NewGuid();
-        await RegisterWithPassword(id, NewEmail(), Hash);
+        await RegisterWithPassword(id, CreateEmail(), Hash);
 
         var removed = await App.Send<Result>(new RemovePassword(id));
 
         await Assert.That(removed.HasError<LastSignInMethod>()).IsTrue();
-        await Assert.That(await Has(id)).IsTrue();
+        await Assert.That(await HasPasswordAsync(id)).IsTrue();
     }
 
     [Test]
     public async Task Removing_a_password_the_account_does_not_have_is_refused()
     {
-        var id = await App.Registered(NewEmail());
+        var id = await App.RegisterAccountAsync(CreateEmail());
 
         var removed = await App.Send<Result>(new RemovePassword(id));
 
@@ -267,9 +269,9 @@ public class PasswordsOfAnAccount
     [Test]
     public async Task A_google_login_is_removable_when_a_password_is_the_way_left()
     {
-        var subject = NewSubject();
+        var subject = CreateSubject();
         var signedIn = await App.Send<Result<Account>>(
-            new SignInWithExternalLogin("google", subject, NewEmail(), true, "Sam")
+            new SignInWithExternalLogin("google", subject, CreateEmail(), true, "Sam")
         );
         var id = signedIn.Value.Id;
         await App.Send<Result>(new SetPasswordHash(id, Hash));
@@ -277,15 +279,15 @@ public class PasswordsOfAnAccount
         var unlinked = await App.Send<Result>(new UnlinkExternalLogin(id, "google", subject));
 
         await Assert.That(unlinked.IsSuccess).IsTrue();
-        await Assert.That(await Has(id)).IsTrue();
+        await Assert.That(await HasPasswordAsync(id)).IsTrue();
     }
 
     [Test]
     public async Task A_passkey_is_removable_when_a_password_is_the_way_left()
     {
         var id = Guid.NewGuid();
-        var credential = SamplePasskey.NewCredentialId();
-        await App.Send<Result>(Register(id, NewEmail(), "Sam", credential));
+        var credential = SamplePasskey.CreateCredentialId();
+        await App.Send<Result>(Register(id, CreateEmail(), "Sam", credential));
         await App.Send<Result>(new SetPasswordHash(id, Hash));
 
         var removed = await App.Send<Result>(new RemovePasskey(id, credential));
@@ -297,9 +299,9 @@ public class PasswordsOfAnAccount
     [Repeat(10)]
     public async Task A_password_removal_beside_a_google_removal_leaves_the_account_one_way_in()
     {
-        var subject = NewSubject();
+        var subject = CreateSubject();
         var signedIn = await App.Send<Result<Account>>(
-            new SignInWithExternalLogin("google", subject, NewEmail(), true, "Sam")
+            new SignInWithExternalLogin("google", subject, CreateEmail(), true, "Sam")
         );
         var id = signedIn.Value.Id;
         await App.Send<Result>(new SetPasswordHash(id, Hash));
@@ -313,7 +315,7 @@ public class PasswordsOfAnAccount
         await Assert.That(results.Count(r => r.HasError<LastSignInMethod>())).IsEqualTo(1);
     }
 
-    private async Task<Guid> Registered(string email)
+    private async Task<Guid> RegisterAsync(string email)
     {
         var id = Guid.NewGuid();
         await RegisterWithPassword(id, email, Hash);
@@ -323,15 +325,15 @@ public class PasswordsOfAnAccount
     private Task<Result> RegisterWithPassword(Guid id, string email, string hash) =>
         App.Send<Result>(new RegisterAccountWithPassword(id, email, "Sam", hash));
 
-    private Task<Result> Attempt(Guid id, bool correct) =>
+    private Task<Result> RecordPasswordAttemptAsync(Guid id, bool correct) =>
         App.Send<Result>(new RecordPasswordAttempt(id, correct));
 
-    private async Task<bool> Has(Guid id) =>
+    private async Task<bool> HasPasswordAsync(Guid id) =>
         (await App.Send<Result<bool>>(new HasPassword(id))).Value;
 
-    private async Task<IReadOnlyList<ExternalLogin>> Logins(Guid id) =>
+    private async Task<IReadOnlyList<ExternalLogin>> ListExternalLoginsAsync(Guid id) =>
         (await App.Send<Result<IReadOnlyList<ExternalLogin>>>(new ListExternalLogins(id))).Value;
 
-    private async Task<IReadOnlyList<Passkey>> Passkeys(Guid id) =>
+    private async Task<IReadOnlyList<Passkey>> ListPasskeysAsync(Guid id) =>
         (await App.Send<Result<IReadOnlyList<Passkey>>>(new ListPasskeys(id))).Value;
 }

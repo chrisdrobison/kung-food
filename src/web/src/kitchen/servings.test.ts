@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createRational, ratioToString, scaleYield, calculateServingsFactor, formatYield } from './index'
+import { ratioToString, scaleYield, calculateServingsFactor, formatYield } from './index'
+import { formatFraction, parseFraction } from '@/test/kitchenFixtures'
 
 interface Fraction {
   n: string | number
@@ -23,13 +24,10 @@ const rows: Row[] = readdirSync(fixtureDirectory)
   .sort()
   .flatMap((name) => (JSON.parse(readFileSync(join(fixtureDirectory, name), 'utf8')) as { rows: Row[] }).rows)
 
-const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
-const text = (value: Fraction | undefined) => (value ? ratioToString(fraction(value)) : null)
-
 function run(row: Row) {
-  const base = fraction(row.base.amount)
-  const factor = row.wanted ? calculateServingsFactor(base, fraction(row.wanted)) : fraction(row.factor!)
-  return { factor, scaled: scaleYield(base, row.base.to && fraction(row.base.to), factor) }
+  const base = parseFraction(row.base.amount)
+  const factor = row.wanted ? calculateServingsFactor(base, parseFraction(row.wanted)) : parseFraction(row.factor!)
+  return { factor, scaled: scaleYield(base, row.base.to && parseFraction(row.base.to), factor) }
 }
 
 describe('Servings golden fixtures', () => {
@@ -45,10 +43,10 @@ describe('Servings golden fixtures', () => {
     const { factor, scaled } = run(row)
 
     if (row.expect.factor) {
-      expect(ratioToString(factor)).toBe(text(row.expect.factor))
+      expect(ratioToString(factor)).toBe(formatFraction(row.expect.factor))
     }
-    expect(ratioToString(scaled.amount)).toBe(text(row.expect.amount))
-    expect(scaled.amountTo ? ratioToString(scaled.amountTo) : null).toBe(text(row.expect.to))
+    expect(ratioToString(scaled.amount)).toBe(formatFraction(row.expect.amount))
+    expect(scaled.amountTo ? ratioToString(scaled.amountTo) : null).toBe(formatFraction(row.expect.to))
     expect(formatYield(scaled)).toBe(row.expect.text)
   })
 })

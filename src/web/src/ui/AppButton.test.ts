@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { mountApp } from '@/test/mountApp'
 import AppButton from './AppButton.vue'
 
-const button = (props: Record<string, unknown> = {}) => {
+const mountButton = (props: Record<string, unknown> = {}) => {
   const onClick = vi.fn()
   const wrapper = mountApp(() => h(AppButton, { label: 'Save', onClick, ...props }))
   return { onClick, el: wrapper.root.querySelector('button')! }
@@ -11,37 +11,37 @@ const button = (props: Record<string, unknown> = {}) => {
 
 describe('AppButton', () => {
   it('is a button named by its label', () => {
-    const { el } = button()
+    const { el } = mountButton()
     expect(el.textContent?.trim()).toBe('Save')
     expect(el.type).toBe('button')
   })
 
   it('activates on click', () => {
-    const { el, onClick } = button()
+    const { el, onClick } = mountButton()
     el.click()
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
   it('is styled as destructive when its variant is danger', () => {
-    expect(button({ variant: 'danger' }).el.className).toMatch(/error/)
-    expect(button().el.className).not.toMatch(/error/)
+    expect(mountButton({ variant: 'danger' }).el.className).toMatch(/error/)
+    expect(mountButton().el.className).not.toMatch(/error/)
   })
 
   it('is reachable by keyboard focus', () => {
-    const { el } = button()
+    const { el } = mountButton()
     el.focus()
     expect(document.activeElement).toBe(el)
   })
 
   it('does not activate when disabled', () => {
-    const { el, onClick } = button({ disabled: true })
+    const { el, onClick } = mountButton({ disabled: true })
     el.click()
     expect(el.disabled).toBe(true)
     expect(onClick).not.toHaveBeenCalled()
   })
 
   it('does not activate while loading', () => {
-    const { el, onClick } = button({ loading: true })
+    const { el, onClick } = mountButton({ loading: true })
     el.click()
     expect(el.disabled).toBe(true)
     expect(onClick).not.toHaveBeenCalled()

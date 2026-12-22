@@ -8,7 +8,7 @@ public class RepositoryRules
     [Test]
     public async Task The_type_scan_tells_an_interface_from_a_class()
     {
-        var kinds = TypeDeclarations.AllIn(MixedSource).Select(type => type.Kind);
+        var kinds = TypeDeclarations.ReadAllDeclarations(MixedSource).Select(type => type.Kind);
 
         await Assert.That(kinds).IsEquivalentTo(["interface", "class"]);
     }
@@ -17,10 +17,10 @@ public class RepositoryRules
     public async Task KungFood_Repositories_declares_only_interfaces()
     {
         var notInterfaces = SourceTree
-            .CSharpFiles("src/KungFood.Repositories")
+            .ReadCSharpFiles("src/KungFood.Repositories")
             .SelectMany(file =>
                 TypeDeclarations
-                    .AllIn(file.Text)
+                    .ReadAllDeclarations(file.Text)
                     .Where(type => type.Kind != "interface")
                     .Select(type => $"{file.Path}: {type.Kind} {type.Name}")
             );
@@ -37,10 +37,10 @@ public class RepositoryRules
     public async Task KungFood_Application_declares_no_interface()
     {
         var ports = SourceTree
-            .CSharpFiles("src/KungFood.Application")
+            .ReadCSharpFiles("src/KungFood.Application")
             .SelectMany(file =>
                 TypeDeclarations
-                    .AllIn(file.Text)
+                    .ReadAllDeclarations(file.Text)
                     .Where(type => type.Kind == "interface")
                     .Select(type => $"{file.Path}: {type.Name}")
             );

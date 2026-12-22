@@ -18,7 +18,7 @@ internal sealed class SoftwareAuthenticator
     private byte[]? _userHandle;
     private uint _signCount;
 
-    public string CredentialId => Base64Url(_credentialId);
+    public string CredentialId => ToBase64Url(_credentialId);
 
     public string Register(string creationOptionsJson, string origin) =>
         Register(creationOptionsJson, origin, _ => { });
@@ -29,16 +29,16 @@ internal sealed class SoftwareAuthenticator
         var rpId = options["rp"]!["id"]!.GetValue<string>();
         _userHandle = FromBase64Url(options["user"]!["id"]!.GetValue<string>());
 
-        var clientData = ClientData(
+        var clientData = BuildClientData(
             "webauthn.create",
             options["challenge"]!.GetValue<string>(),
             origin
         );
-        var authData = AuthenticatorData(
+        var authData = BuildAuthenticatorData(
             rpId,
             UserPresent | UserVerified | AttestedCredentialData,
             0,
-            CredentialData()
+            BuildCredentialData()
         );
 
         var credential = new JsonObject
@@ -49,8 +49,8 @@ internal sealed class SoftwareAuthenticator
             ["clientExtensionResults"] = new JsonObject(),
             ["response"] = new JsonObject
             {
-                ["clientDataJSON"] = Base64Url(clientData),
-                ["attestationObject"] = Base64Url(AttestationObject(authData)),
+                ["clientDataJSON"] = ToBase64Url(clientData),
+                ["attestationObject"] = ToBase64Url(BuildAttestationObject(authData)),
                 ["transports"] = new JsonArray("internal"),
             },
         };
@@ -66,12 +66,12 @@ internal sealed class SoftwareAuthenticator
         var options = JsonNode.Parse(requestOptionsJson)!;
         var rpId = options["rpId"]!.GetValue<string>();
 
-        var clientData = ClientData(
+        var clientData = BuildClientData(
             "webauthn.get",
             options["challenge"]!.GetValue<string>(),
             origin
         );
-        var authData = AuthenticatorData(rpId, UserPresent | UserVerified, ++_signCount, []);
+        var authData = BuildAuthenticatorData(rpId, UserPresent | UserVerified, ++_signCount, []);
         var signature = _key.SignData(
             [.. authData, .. SHA256.HashData(clientData)],
             HashAlgorithmName.SHA256,
@@ -86,17 +86,17 @@ internal sealed class SoftwareAuthenticator
             ["clientExtensionResults"] = new JsonObject(),
             ["response"] = new JsonObject
             {
-                ["clientDataJSON"] = Base64Url(clientData),
-                ["authenticatorData"] = Base64Url(authData),
-                ["signature"] = Base64Url(signature),
-                ["userHandle"] = _userHandle is null ? null : Base64Url(_userHandle),
+                ["clientDataJSON"] = ToBase64Url(clientData),
+                ["authenticatorData"] = ToBase64Url(authData),
+                ["signature"] = ToBase64Url(signature),
+                ["userHandle"] = _userHandle is null ? null : ToBase64Url(_userHandle),
             },
         };
         tamper(assertion);
         return assertion.ToJsonString();
     }
 
-    public static string Base64Url(byte[] bytes) =>
+    public static string ToBase64Url(byte[] bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public static byte[] FromBase64Url(string text)
@@ -107,7 +107,7 @@ internal sealed class SoftwareAuthenticator
         );
     }
 
-    private static byte[] ClientData(string type, string challenge, string origin) =>
+    private static byte[] BuildClientData(string type, string challenge, string origin) =>
         JsonSerializer.SerializeToUtf8Bytes(
             new
             {
@@ -118,7 +118,7 @@ internal sealed class SoftwareAuthenticator
             }
         );
 
-    private static byte[] AuthenticatorData(
+    private static byte[] BuildAuthenticatorData(
         string rpId,
         int flags,
         uint signCount,
@@ -136,17 +136,17 @@ internal sealed class SoftwareAuthenticator
         ];
     }
 
-    private byte[] CredentialData()
+    private byte[] BuildCredentialData()
     {
         var length = new byte[2];
         System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(
             length,
             (ushort)_credentialId.Length
         );
-        return [.. new byte[16], .. length, .. _credentialId, .. CoseKey()];
+        return [.. new byte[16], .. length, .. _credentialId, .. BuildCoseKey()];
     }
 
-    private byte[] CoseKey()
+    private byte[] BuildCoseKey()
     {
         var point = _key.ExportParameters(false).Q;
         var writer = new CborWriter(CborConformanceMode.Ctap2Canonical);
@@ -165,7 +165,7 @@ internal sealed class SoftwareAuthenticator
         return writer.Encode();
     }
 
-    private static byte[] AttestationObject(byte[] authData)
+    private static byte[] BuildAttestationObject(byte[] authData)
     {
         var writer = new CborWriter(CborConformanceMode.Ctap2Canonical);
         writer.WriteStartMap(3);

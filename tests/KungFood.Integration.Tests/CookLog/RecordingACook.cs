@@ -16,7 +16,7 @@ public class RecordingACook
     [Test]
     public async Task A_cook_with_two_eaters_is_recorded_and_the_recipe_shows_it()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         App.Clock.Set(Noon);
         var (samEater, robin) = (await App.AddEater(sam, "Sam"), await App.AddEater(sam, "Robin"));
         var chili = await App.MakeRecipe(sam, "Chili");
@@ -24,12 +24,12 @@ public class RecordingACook
         var recorded = await App.Record(
             sam,
             chili,
-            Draft(
+            CreateCookLogDraft(
                 note: "  Needed more salt ",
                 verdicts:
                 [
-                    Says(samEater.Id, Verdict.Loved),
-                    Says(robin.Id, Verdict.Refused, "Too spicy"),
+                    CreateVerdictDraft(samEater.Id, Verdict.Loved),
+                    CreateVerdictDraft(robin.Id, Verdict.Refused, "Too spicy"),
                 ]
             )
         );
@@ -39,13 +39,13 @@ public class RecordingACook
         await Assert.That(recorded.Value.Scale).IsEqualTo(Rational.One);
         await Assert.That(recorded.Value.RecordedBy).IsEqualTo(sam.AccountId);
         await Assert.That(recorded.Value.RecordedAt).IsEqualTo(Noon);
-        var summary = await App.SummaryOf(sam, chili);
+        var summary = await App.GetCookLogSummaryAsync(sam, chili);
         await Assert.That(summary!.LastCookedOn).IsEqualTo(Today);
         await Assert.That(summary.TimesCooked).IsEqualTo(1);
         await Assert
             .That(summary.Verdicts.Select(v => (v.EaterName, v.Verdict)))
             .IsEquivalentTo([("Robin", Verdict.Refused), ("Sam", Verdict.Loved)]);
-        var entry = (await App.Entries(sam, chili)).Single();
+        var entry = (await App.ListCookLogAsync(sam, chili)).Single();
         await Assert.That(entry.Note).IsEqualTo("Needed more salt");
         await Assert
             .That(entry.Verdicts.Single(v => v.EaterName == "Robin").Note)
@@ -55,23 +55,27 @@ public class RecordingACook
     [Test]
     public async Task A_recipe_nobody_cooked_has_no_summary_and_no_entries()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var chili = await App.MakeRecipe(sam, "Chili");
 
-        await Assert.That(await App.SummaryOf(sam, chili)).IsNull();
-        await Assert.That(await App.Entries(sam, chili)).IsEmpty();
+        await Assert.That(await App.GetCookLogSummaryAsync(sam, chili)).IsNull();
+        await Assert.That(await App.ListCookLogAsync(sam, chili)).IsEmpty();
     }
 
     [Test]
     public async Task The_scale_is_kept_exactly_and_is_one_when_not_given()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var chili = await App.MakeRecipe(sam, "Chili");
 
-        var third = await App.Recorded(sam, chili, Draft(numerator: 2, denominator: 6));
-        var plain = await App.Recorded(sam, chili, Draft());
+        var third = await App.RecordSuccessfullyAsync(
+            sam,
+            chili,
+            CreateCookLogDraft(numerator: 2, denominator: 6)
+        );
+        var plain = await App.RecordSuccessfullyAsync(sam, chili, CreateCookLogDraft());
 
-        var kept = await App.Entries(sam, chili);
+        var kept = await App.ListCookLogAsync(sam, chili);
         await Assert.That(third.Scale).IsEqualTo(new Rational(1, 3));
         await Assert.That(plain.Scale).IsEqualTo(Rational.One);
         await Assert
@@ -87,44 +91,44 @@ public class RecordingACook
         long? denominator
     )
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var chili = await App.MakeRecipe(sam, "Chili");
 
         var refused = await App.Record(
             sam,
             chili,
-            Draft(numerator: numerator, denominator: denominator)
+            CreateCookLogDraft(numerator: numerator, denominator: denominator)
         );
 
         await Assert.That(refused.HasError<CookLogScaleInvalid>()).IsTrue();
-        await Assert.That(await App.Entries(sam, chili)).IsEmpty();
+        await Assert.That(await App.ListCookLogAsync(sam, chili)).IsEmpty();
     }
 
     [Test]
     public async Task A_date_in_the_future_is_refused_with_its_problem_but_a_day_ahead_is_allowed_for_a_time_zone()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         App.Clock.Set(Noon);
         var chili = await App.MakeRecipe(sam, "Chili");
 
-        var tomorrow = await App.Record(sam, chili, Draft(Today.AddDays(1)));
-        var later = await App.Record(sam, chili, Draft(Today.AddDays(2)));
+        var tomorrow = await App.Record(sam, chili, CreateCookLogDraft(Today.AddDays(1)));
+        var later = await App.Record(sam, chili, CreateCookLogDraft(Today.AddDays(2)));
 
         await Assert.That(tomorrow.IsSuccess).IsTrue();
         await Assert
             .That(later.Errors.OfType<CookLogDateInvalid>().Single().Problem)
             .IsEqualTo(CookLogDateProblem.Future);
-        await Assert.That((await App.Entries(sam, chili)).Count).IsEqualTo(1);
+        await Assert.That((await App.ListCookLogAsync(sam, chili)).Count).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_date_before_1900_or_none_at_all_is_refused_with_its_problem()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var chili = await App.MakeRecipe(sam, "Chili");
 
-        var old = await App.Record(sam, chili, Draft(new DateOnly(1899, 12, 31)));
-        var first = await App.Record(sam, chili, Draft(new DateOnly(1900, 1, 1)));
+        var old = await App.Record(sam, chili, CreateCookLogDraft(new DateOnly(1899, 12, 31)));
+        var first = await App.Record(sam, chili, CreateCookLogDraft(new DateOnly(1900, 1, 1)));
         var missing = await App.Record(
             sam,
             chili,
@@ -138,33 +142,33 @@ public class RecordingACook
         await Assert
             .That(missing.Errors.OfType<CookLogDateInvalid>().Single().Problem)
             .IsEqualTo(CookLogDateProblem.Missing);
-        await Assert.That((await App.Entries(sam, chili)).Count).IsEqualTo(1);
+        await Assert.That((await App.ListCookLogAsync(sam, chili)).Count).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_note_over_its_limit_is_refused_and_one_at_the_limit_is_kept()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var samEater = await App.AddEater(sam, "Sam");
         var chili = await App.MakeRecipe(sam, "Chili");
 
         var atLimit = await App.Record(
             sam,
             chili,
-            Draft(note: new string('a', CookLogRules.NoteMaxLength))
+            CreateCookLogDraft(note: new string('a', CookLogRules.NoteMaxLength))
         );
         var over = await App.Record(
             sam,
             chili,
-            Draft(note: new string('a', CookLogRules.NoteMaxLength + 1))
+            CreateCookLogDraft(note: new string('a', CookLogRules.NoteMaxLength + 1))
         );
         var verdictOver = await App.Record(
             sam,
             chili,
-            Draft(
+            CreateCookLogDraft(
                 verdicts:
                 [
-                    Says(
+                    CreateVerdictDraft(
                         samEater.Id,
                         Verdict.Liked,
                         new string('a', CookLogRules.VerdictNoteMaxLength + 1)
@@ -184,13 +188,13 @@ public class RecordingACook
             .That(verdictOver.Errors.OfType<CookLogNoteTooLong>().Single().EaterId)
             .IsEqualTo(samEater.Id);
         await Assert.That(over.Errors.OfType<CookLogNoteTooLong>().Single().EaterId).IsNull();
-        await Assert.That((await App.Entries(sam, chili)).Count).IsEqualTo(1);
+        await Assert.That((await App.ListCookLogAsync(sam, chili)).Count).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_verdict_for_someone_outside_the_household_or_twice_for_one_eater_is_refused()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var robin = await App.AddEater(sam, "Robin");
         var chili = await App.MakeRecipe(sam, "Chili");
 
@@ -198,12 +202,18 @@ public class RecordingACook
         var stranger = await App.Record(
             sam,
             chili,
-            Draft(verdicts: [Says(outsider, Verdict.Liked)])
+            CreateCookLogDraft(verdicts: [CreateVerdictDraft(outsider, Verdict.Liked)])
         );
         var twice = await App.Record(
             sam,
             chili,
-            Draft(verdicts: [Says(robin.Id, Verdict.Liked), Says(robin.Id, Verdict.Refused)])
+            CreateCookLogDraft(
+                verdicts:
+                [
+                    CreateVerdictDraft(robin.Id, Verdict.Liked),
+                    CreateVerdictDraft(robin.Id, Verdict.Refused),
+                ]
+            )
         );
 
         await Assert
@@ -218,17 +228,17 @@ public class RecordingACook
         await Assert
             .That(twice.Errors.OfType<CookLogVerdictInvalid>().Single().EaterId)
             .IsEqualTo(robin.Id);
-        await Assert.That(await App.Entries(sam, chili)).IsEmpty();
+        await Assert.That(await App.ListCookLogAsync(sam, chili)).IsEmpty();
     }
 
     [Test]
     public async Task A_recipe_that_is_not_there_cannot_be_cooked()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var chili = await App.MakeRecipe(sam, "Chili");
         await App.Send<Result>(new DeleteRecipe(sam, chili.Id));
 
-        var recorded = await App.Record(sam, chili, Draft());
+        var recorded = await App.Record(sam, chili, CreateCookLogDraft());
 
         await Assert.That(recorded.HasError<NoSuchRecipe>()).IsTrue();
     }

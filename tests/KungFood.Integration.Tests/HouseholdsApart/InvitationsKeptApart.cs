@@ -85,7 +85,7 @@ public class InvitationsKeptApart
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         await Assert
             .That(
-                await Databases.Scalar<string>(
+                await Databases.QueryScalarAsync<string>(
                     admin,
                     "SELECT \"Role\" FROM \"HouseholdMembers\" WHERE \"HouseholdId\" = @household AND \"AccountId\" = @account",
                     ("household", seeded.HouseholdA),

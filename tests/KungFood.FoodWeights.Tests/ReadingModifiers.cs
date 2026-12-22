@@ -4,7 +4,7 @@ namespace KungFood.FoodWeights.Tests;
 
 public class ReadingModifiers
 {
-    public static IEnumerable<(string Modifier, string Expected)> Readable() =>
+    public static IEnumerable<(string Modifier, string Expected)> GetReadableModifiers() =>
         [
             ("cup", "cup"),
             ("cups", "cup"),
@@ -44,7 +44,7 @@ public class ReadingModifiers
             ("can", "can"),
         ];
 
-    public static IEnumerable<(string Modifier, DropReason Expected)> Dropped() =>
+    public static IEnumerable<(string Modifier, DropReason Expected)> GetDroppedModifiers() =>
         [
             ("oz", DropReason.WeightUnit),
             ("lb", DropReason.WeightUnit),
@@ -73,7 +73,7 @@ public class ReadingModifiers
         ];
 
     [Test]
-    [MethodDataSource(nameof(Readable))]
+    [MethodDataSource(nameof(GetReadableModifiers))]
     public async Task A_modifier_it_can_read_gives_its_measure_and_preparation(
         (string Modifier, string Expected) row
     )
@@ -95,7 +95,7 @@ public class ReadingModifiers
     }
 
     [Test]
-    [MethodDataSource(nameof(Dropped))]
+    [MethodDataSource(nameof(GetDroppedModifiers))]
     public async Task A_modifier_it_cannot_read_with_certainty_is_dropped_and_says_why(
         (string Modifier, DropReason Expected) row
     )
@@ -109,7 +109,7 @@ public class ReadingModifiers
     [Test]
     public async Task Every_measure_and_preparation_it_gives_is_on_the_fixed_lists()
     {
-        foreach (var (modifier, _) in Readable())
+        foreach (var (modifier, _) in GetReadableModifiers())
         foreach (var portion in ModifierReader.Read(modifier).Portions)
         {
             await Assert.That(PortionMeasures.All).Contains(portion.Measure);

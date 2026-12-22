@@ -61,16 +61,16 @@ public class UsVolumeSweepTests
             {
                 var quantity = Quantity.Exact(x, Unit.Teaspoon);
                 var shown = QuantityDisplay.Display(quantity, UnitSystem.Us, tolerance).Low!;
-                var message = DisplayBoundsPropertyTests.UsVolume(
+                var message = DisplayBoundsPropertyTests.CheckUsVolume(
                     x,
-                    Value(shown, quantity, UnitSystem.Us),
+                    SumDisplayValue(shown, quantity, UnitSystem.Us),
                     shown,
                     tolerance
                 );
                 if (message is not null)
                 {
                     throw new PropertyViolationException(
-                        $"{message}: {x} tsp at tolerance {tolerance} shows {Terms(shown)}"
+                        $"{message}: {x} tsp at tolerance {tolerance} shows {DescribeTerms(shown)}"
                     );
                 }
             }
@@ -87,7 +87,7 @@ public class UsVolumeSweepTests
             foreach (var x in Points.Value)
             {
                 var quantity = Quantity.Exact(x, Unit.Teaspoon);
-                var value = Value(
+                var value = SumDisplayValue(
                     QuantityDisplay.Display(quantity, UnitSystem.Us, tolerance).Low!,
                     quantity,
                     UnitSystem.Us

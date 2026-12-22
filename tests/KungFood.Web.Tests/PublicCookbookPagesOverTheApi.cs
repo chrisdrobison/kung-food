@@ -22,14 +22,14 @@ public partial class PublicCookbookPagesOverTheApi
     private static readonly Guid PieId = Guid.NewGuid();
     private static readonly Guid SoupId = Guid.NewGuid();
     private static readonly DateTimeOffset Day = new(2026, 12, 16, 9, 30, 0, TimeSpan.Zero);
-    private const string Origin = BuiltSite.Origin;
+    private const string Origin = StubbedWebRootSite.Origin;
 
     [GeneratedRegex("<style>(.*?)</style>", RegexOptions.Singleline)]
-    private static partial Regex StyleBlock();
+    private static partial Regex MatchStyleBlock();
 
-    private static EdgeOnlySite Site() => new();
+    private static EdgeOnlySite CreateSite() => new();
 
-    private static RecipePhoto Photo(Guid recipeId) =>
+    private static RecipePhoto CreatePhoto(Guid recipeId) =>
         new(
             Guid.Parse("11111111-1111-1111-1111-111111111111"),
             recipeId,
@@ -42,27 +42,33 @@ public partial class PublicCookbookPagesOverTheApi
             Day,
             Variants:
             [
-                Variant(320, 240, PhotoVariantFormat.Avif),
-                Variant(320, 240, PhotoVariantFormat.WebP),
-                Variant(640, 480, PhotoVariantFormat.Avif),
-                Variant(640, 480, PhotoVariantFormat.WebP),
-                Variant(1280, 960, PhotoVariantFormat.WebP),
-                Variant(1920, 1440, PhotoVariantFormat.WebP),
+                CreatePhotoVariant(320, 240, PhotoVariantFormat.Avif),
+                CreatePhotoVariant(320, 240, PhotoVariantFormat.WebP),
+                CreatePhotoVariant(640, 480, PhotoVariantFormat.Avif),
+                CreatePhotoVariant(640, 480, PhotoVariantFormat.WebP),
+                CreatePhotoVariant(1280, 960, PhotoVariantFormat.WebP),
+                CreatePhotoVariant(1920, 1440, PhotoVariantFormat.WebP),
             ]
         );
 
-    private static PhotoVariant Variant(int edge, int height, PhotoVariantFormat format) =>
-        new(edge, edge, height, format, new BlobId(Guid.NewGuid()), 10);
+    private static PhotoVariant CreatePhotoVariant(
+        int edge,
+        int height,
+        PhotoVariantFormat format
+    ) => new(edge, edge, height, format, new BlobId(Guid.NewGuid()), 10);
 
-    private static RecipeListing Listed(Guid id, string title, RecipePhoto? photo = null) =>
-        new(id, title, Day, photo);
+    private static RecipeListing CreateRecipeListing(
+        Guid id,
+        string title,
+        RecipePhoto? photo = null
+    ) => new(id, title, Day, photo);
 
-    private static void CookbookIs(EdgeOnlySite site, PublicCookbookPage page) =>
+    private static void StubPublicCookbook(EdgeOnlySite site, PublicCookbookPage page) =>
         site
             .Bus.WhenInvokedMessageOf<ReadPublicCookbook>(q => q.Token == Token)
             .RespondWith(Result.Ok(page));
 
-    private static Recipe PieRecipe() =>
+    private static Recipe CreatePieRecipe() =>
         new(
             PieId,
             "Apple pie",
@@ -96,7 +102,7 @@ public partial class PublicCookbookPagesOverTheApi
             Notes = ["Serve warm."],
         };
 
-    private static void RecipeIs(EdgeOnlySite site, Recipe recipe, string jsonLd = "{}") =>
+    private static void StubPublicRecipe(EdgeOnlySite site, Recipe recipe, string jsonLd = "{}") =>
         site
             .Bus.WhenInvokedMessageOf<ReadPublicRecipe>(q =>
                 q.Token == Token && q.RecipeId == recipe.Id
@@ -104,32 +110,35 @@ public partial class PublicCookbookPagesOverTheApi
             .RespondWith(Result.Ok(new PublicRecipePage("Weeknights", recipe, jsonLd)));
 
     /// <summary>Reads the HTML with void elements and inter-tag whitespace normalised.</summary>
-    private static async Task<string> Html(HttpResponseMessage response) =>
-        WhitespaceBetweenTags()
+    private static async Task<string> ReadHtmlAsync(HttpResponseMessage response) =>
+        MatchWhitespaceBetweenTags()
             .Replace((await response.Content.ReadAsStringAsync()).Replace(" />", ">"), "><");
 
     [GeneratedRegex(@">\s+<")]
-    private static partial Regex WhitespaceBetweenTags();
+    private static partial Regex MatchWhitespaceBetweenTags();
 
-    private static IEnumerable<string> CacheControl(HttpResponseMessage response) =>
+    private static IEnumerable<string> GetCacheDirectives(HttpResponseMessage response) =>
         response.Headers.CacheControl!.ToString().Split(", ").Order();
 
     [Test]
     public async Task The_cookbook_page_names_the_cookbook_counts_its_recipes_and_links_each_in_order_with_the_photo_as_a_picture()
     {
-        using var site = Site();
-        CookbookIs(
+        using var site = CreateSite();
+        StubPublicCookbook(
             site,
             new PublicCookbookPage(
                 "Weeknights",
                 "Quick and kind.",
-                [Listed(PieId, "Apple pie", Photo(PieId)), Listed(SoupId, "Soup")],
+                [
+                    CreateRecipeListing(PieId, "Apple pie", CreatePhoto(PieId)),
+                    CreateRecipeListing(SoupId, "Soup"),
+                ],
                 []
             )
         );
 
-        var response = await site.Client().GetAsync($"/c/{Token}");
-        var html = await Html(response);
+        var response = await site.CreateClient().GetAsync($"/c/{Token}");
+        var html = await ReadHtmlAsync(response);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -159,19 +168,23 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task A_cookbook_with_sections_shows_the_recipes_in_no_section_first_then_each_section_under_its_heading_and_never_an_empty_one()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var bread = Guid.NewGuid();
-        CookbookIs(
+        StubPublicCookbook(
             site,
             new PublicCookbookPage(
                 "Weeknights",
                 null,
-                [Listed(PieId, "Apple pie"), Listed(SoupId, "Soup"), Listed(bread, "Rye")],
+                [
+                    CreateRecipeListing(PieId, "Apple pie"),
+                    CreateRecipeListing(SoupId, "Soup"),
+                    CreateRecipeListing(bread, "Rye"),
+                ],
                 [new PublicCookbookSection("Soups & stews", [SoupId]), new("Bakes", [bread])]
             )
         );
 
-        var html = await Html(await site.Client().GetAsync($"/c/{Token}"));
+        var html = await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}"));
 
         var first = html.IndexOf("<h3>Apple pie</h3>", StringComparison.Ordinal);
         var soups = html.IndexOf(
@@ -194,13 +207,18 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task A_cookbook_with_no_sections_keeps_its_recipe_titles_at_the_second_heading_level_and_has_no_section_headings()
     {
-        using var site = Site();
-        CookbookIs(
+        using var site = CreateSite();
+        StubPublicCookbook(
             site,
-            new PublicCookbookPage("Weeknights", null, [Listed(PieId, "Apple pie")], [])
+            new PublicCookbookPage(
+                "Weeknights",
+                null,
+                [CreateRecipeListing(PieId, "Apple pie")],
+                []
+            )
         );
 
-        var html = await Html(await site.Client().GetAsync($"/c/{Token}"));
+        var html = await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}"));
 
         await Assert.That(html).Contains("<h2>Apple pie</h2>").And.DoesNotContain("class=\"part\"");
     }
@@ -208,13 +226,16 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task An_empty_cookbook_says_no_recipes_yet_and_a_single_recipe_is_counted_in_the_singular()
     {
-        using var site = Site();
-        CookbookIs(site, new PublicCookbookPage("Weeknights", null, [], []));
-        using var other = Site();
-        CookbookIs(other, new PublicCookbookPage("Weeknights", null, [Listed(PieId, "Pie")], []));
+        using var site = CreateSite();
+        StubPublicCookbook(site, new PublicCookbookPage("Weeknights", null, [], []));
+        using var other = CreateSite();
+        StubPublicCookbook(
+            other,
+            new PublicCookbookPage("Weeknights", null, [CreateRecipeListing(PieId, "Pie")], [])
+        );
 
-        var empty = await Html(await site.Client().GetAsync($"/c/{Token}"));
-        var one = await Html(await other.Client().GetAsync($"/c/{Token}"));
+        var empty = await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}"));
+        var one = await ReadHtmlAsync(await other.CreateClient().GetAsync($"/c/{Token}"));
 
         await Assert.That(empty).Contains("No recipes yet.").And.Contains("0 recipes");
         await Assert.That(one).Contains("1 recipe<").And.DoesNotContain("No recipes yet.");
@@ -223,20 +244,23 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task The_preview_tags_of_the_cookbook_use_the_configured_origin_the_first_photo_and_its_own_description()
     {
-        using var site = Site();
-        CookbookIs(
+        using var site = CreateSite();
+        StubPublicCookbook(
             site,
             new PublicCookbookPage(
                 "Weeknights",
                 "Quick and kind.",
-                [Listed(SoupId, "Soup"), Listed(PieId, "Apple pie", Photo(PieId))],
+                [
+                    CreateRecipeListing(SoupId, "Soup"),
+                    CreateRecipeListing(PieId, "Apple pie", CreatePhoto(PieId)),
+                ],
                 []
             )
         );
         var request = new HttpRequestMessage(HttpMethod.Get, $"/c/{Token}");
         request.Headers.Host = "evil.example";
 
-        var html = await Html(await site.Client().SendAsync(request));
+        var html = await ReadHtmlAsync(await site.CreateClient().SendAsync(request));
 
         await Assert.That(html).Contains("<meta property=\"og:title\" content=\"Weeknights\">");
         await Assert
@@ -263,18 +287,18 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task A_cookbook_without_a_description_or_photo_is_described_by_its_count_and_gets_a_small_card()
     {
-        using var site = Site();
-        CookbookIs(
+        using var site = CreateSite();
+        StubPublicCookbook(
             site,
             new PublicCookbookPage(
                 "Weeknights",
                 null,
-                [Listed(PieId, "Pie"), Listed(SoupId, "Soup")],
+                [CreateRecipeListing(PieId, "Pie"), CreateRecipeListing(SoupId, "Soup")],
                 []
             )
         );
 
-        var html = await Html(await site.Client().GetAsync($"/c/{Token}"));
+        var html = await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}"));
 
         await Assert
             .That(html)
@@ -286,10 +310,16 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task A_yield_with_no_unit_is_called_servings()
     {
-        using var site = Site();
-        RecipeIs(site, PieRecipe() with { Yield = new RecipeYield(new Rational(6), null, null) });
+        using var site = CreateSite();
+        StubPublicRecipe(
+            site,
+            CreatePieRecipe() with
+            {
+                Yield = new RecipeYield(new Rational(6), null, null),
+            }
+        );
 
-        var html = await Html(await site.Client().GetAsync($"/c/{Token}/{PieId}"));
+        var html = await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}/{PieId}"));
 
         await Assert.That(html).Contains("<dt>Servings</dt><dd>6</dd>");
     }
@@ -297,11 +327,11 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task The_recipe_page_has_the_facts_the_ingredients_in_sections_the_numbered_steps_the_notes_and_a_link_back()
     {
-        using var site = Site();
-        RecipeIs(site, PieRecipe());
+        using var site = CreateSite();
+        StubPublicRecipe(site, CreatePieRecipe());
 
-        var response = await site.Client().GetAsync($"/c/{Token}/{PieId}");
-        var html = await Html(response);
+        var response = await site.CreateClient().GetAsync($"/c/{Token}/{PieId}");
+        var html = await ReadHtmlAsync(response);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(html).Contains("<h1 class=\"head\">Apple pie</h1>");
@@ -332,11 +362,11 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task The_recipe_page_carries_the_json_ld_unchanged_in_the_only_script()
     {
-        using var site = Site();
+        using var site = CreateSite();
         const string jsonLd = "{\"@type\":\"Recipe\",\"name\":\"Pie \\u003C/script\\u003E\"}";
-        RecipeIs(site, PieRecipe(), jsonLd);
+        StubPublicRecipe(site, CreatePieRecipe(), jsonLd);
 
-        var html = await Html(await site.Client().GetAsync($"/c/{Token}/{PieId}"));
+        var html = await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}/{PieId}"));
 
         await Assert.That(html).Contains($"<script type=\"application/ld+json\">{jsonLd}</script>");
         await Assert.That(Regex.Matches(html, "<script").Count).IsEqualTo(1);
@@ -346,8 +376,8 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task Html_in_a_title_step_note_section_or_cookbook_name_is_shown_as_text()
     {
-        using var site = Site();
-        var recipe = PieRecipe() with
+        using var site = CreateSite();
+        var recipe = CreatePieRecipe() with
         {
             Title = "<img src=x onerror=alert(1)>",
             StepGroups =
@@ -365,7 +395,7 @@ public partial class PublicCookbookPagesOverTheApi
         site.Bus.WhenInvokedMessageOf<ReadPublicRecipe>()
             .RespondWith(Result.Ok(new PublicRecipePage("<i>Book</i>", recipe, "{}")));
 
-        var html = await Html(await site.Client().GetAsync($"/c/{Token}/{PieId}"));
+        var html = await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}/{PieId}"));
 
         await Assert.That(html).Contains("&lt;img src=x onerror=alert(1)&gt;");
         await Assert.That(html).Contains("&lt;b&gt;Part&lt;/b&gt;");
@@ -379,12 +409,12 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task A_source_address_is_linked_only_for_http_and_https_and_the_link_gives_no_referrer()
     {
-        async Task<string> PageWithSource(string address)
+        async Task<string> ReadPageWithSourceAsync(string address)
         {
-            using var site = Site();
-            RecipeIs(
+            using var site = CreateSite();
+            StubPublicRecipe(
                 site,
-                PieRecipe() with
+                CreatePieRecipe() with
                 {
                     Provenance = new RecipeProvenance(
                         new Uri(address),
@@ -395,12 +425,12 @@ public partial class PublicCookbookPagesOverTheApi
                     ),
                 }
             );
-            return await Html(await site.Client().GetAsync($"/c/{Token}/{PieId}"));
+            return await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}/{PieId}"));
         }
 
-        var https = await PageWithSource("https://www.example.com/pie?x=1");
-        var script = await PageWithSource("javascript:alert(1)");
-        var ftp = await PageWithSource("ftp://example.com/pie");
+        var https = await ReadPageWithSourceAsync("https://www.example.com/pie?x=1");
+        var script = await ReadPageWithSourceAsync("javascript:alert(1)");
+        var ftp = await ReadPageWithSourceAsync("ftp://example.com/pie");
 
         await Assert
             .That(https)
@@ -414,10 +444,10 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task A_recipe_with_a_photo_gets_a_picture_and_a_large_preview_and_one_without_gets_a_small_card()
     {
-        using var site = Site();
-        RecipeIs(site, PieRecipe() with { Photo = Photo(PieId) });
+        using var site = CreateSite();
+        StubPublicRecipe(site, CreatePieRecipe() with { Photo = CreatePhoto(PieId) });
 
-        var html = await Html(await site.Client().GetAsync($"/c/{Token}/{PieId}"));
+        var html = await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}/{PieId}"));
 
         await Assert.That(html).Contains("alt=\"Apple pie\" width=\"1600\" height=\"1200\"");
         await Assert
@@ -434,14 +464,14 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task Every_page_sends_the_privacy_headers_and_a_content_security_policy_that_allows_its_one_style_by_hash()
     {
-        using var site = Site();
-        CookbookIs(site, new PublicCookbookPage("Weeknights", null, [], []));
-        RecipeIs(site, PieRecipe());
+        using var site = CreateSite();
+        StubPublicCookbook(site, new PublicCookbookPage("Weeknights", null, [], []));
+        StubPublicRecipe(site, CreatePieRecipe());
 
         foreach (var path in new[] { $"/c/{Token}", $"/c/{Token}/{PieId}" })
         {
-            var response = await site.Client().GetAsync(path);
-            var style = StyleBlock().Match(await Html(response)).Groups[1].Value;
+            var response = await site.CreateClient().GetAsync(path);
+            var style = MatchStyleBlock().Match(await ReadHtmlAsync(response)).Groups[1].Value;
             var hash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(style)));
 
             await Assert
@@ -453,14 +483,14 @@ public partial class PublicCookbookPagesOverTheApi
             await Assert
                 .That(response.Headers.GetValues("X-Content-Type-Options"))
                 .IsEquivalentTo(["nosniff"]);
-            await Assert.That(CacheControl(response)).IsEquivalentTo(["no-cache", "private"]);
+            await Assert.That(GetCacheDirectives(response)).IsEquivalentTo(["no-cache", "private"]);
             await Assert
                 .That(response.Headers.GetValues("Content-Security-Policy"))
                 .IsEquivalentTo([
                     $"default-src 'none'; img-src 'self'; style-src 'sha256-{hash}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
                 ]);
             await Assert
-                .That(await Html(response))
+                .That(await ReadHtmlAsync(response))
                 .Contains("<meta name=\"robots\" content=\"noindex, nofollow\">");
         }
     }
@@ -468,12 +498,12 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task The_pages_are_read_with_no_account_and_the_token_is_what_the_message_carries()
     {
-        using var site = Site();
-        CookbookIs(site, new PublicCookbookPage("Weeknights", null, [], []));
-        RecipeIs(site, PieRecipe());
+        using var site = CreateSite();
+        StubPublicCookbook(site, new PublicCookbookPage("Weeknights", null, [], []));
+        StubPublicRecipe(site, CreatePieRecipe());
 
-        await site.Client().GetAsync($"/c/{Token}");
-        await site.Client().GetAsync($"/c/{Token}/{PieId}");
+        await site.CreateClient().GetAsync($"/c/{Token}");
+        await site.CreateClient().GetAsync($"/c/{Token}/{PieId}");
 
         var sent = site.Bus.Invoked.Select(e => ((Wolverine.Envelope)e).Message).ToList();
         await Assert.That(sent.OfType<ReadPublicCookbook>().Single().Token).IsEqualTo(Token);
@@ -485,10 +515,10 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task A_head_request_answers_like_a_get()
     {
-        using var site = Site();
-        CookbookIs(site, new PublicCookbookPage("Weeknights", null, [], []));
+        using var site = CreateSite();
+        StubPublicCookbook(site, new PublicCookbookPage("Weeknights", null, [], []));
 
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .SendAsync(new HttpRequestMessage(HttpMethod.Head, $"/c/{Token}"));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -499,13 +529,14 @@ public partial class PublicCookbookPagesOverTheApi
     [Test]
     public async Task A_photo_is_the_image_with_the_long_cache_of_a_shared_photo_and_no_page_headers_beyond_the_privacy_ones()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ReadPublicRecipePhotoImage>(q =>
                 q.Token == Token && q.RecipeId == PieId && q.Variant == "640.avif"
             )
             .RespondWith(Result.Ok(new Blob([1, 2, 3], "image/avif")));
 
-        var response = await site.Client().GetAsync($"/c/{Token}/{PieId}/photo/640.avif?v=abc");
+        var response = await site.CreateClient()
+            .GetAsync($"/c/{Token}/{PieId}/photo/640.avif?v=abc");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("image/avif");
@@ -513,7 +544,7 @@ public partial class PublicCookbookPagesOverTheApi
             .That(await response.Content.ReadAsByteArrayAsync())
             .IsEquivalentTo(new byte[] { 1, 2, 3 });
         await Assert
-            .That(CacheControl(response))
+            .That(GetCacheDirectives(response))
             .IsEquivalentTo(["immutable", "max-age=31536000", "private"]);
         await Assert
             .That(response.Headers.GetValues("X-Content-Type-Options"))
@@ -529,7 +560,7 @@ public partial class PublicCookbookPagesOverTheApi
     [Arguments("/{r}/photo/320.avif")]
     public async Task Every_way_of_not_being_there_is_one_404_page_that_is_not_stored(string rest)
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ReadPublicCookbook>()
             .RespondWith(Result.Fail<PublicCookbookPage>(new NoSuchPublicPage()));
         site.Bus.WhenInvokedMessageOf<ReadPublicRecipe>()
@@ -537,11 +568,11 @@ public partial class PublicCookbookPagesOverTheApi
         site.Bus.WhenInvokedMessageOf<ReadPublicRecipePhotoImage>()
             .RespondWith(Result.Fail<Blob>(new NoSuchPublicPage()));
 
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .GetAsync(
                 $"/c/{Token}{rest.Replace("{p}", PieId.ToString()).Replace("{r}", PieId.ToString())}"
             );
-        var html = await Html(response);
+        var html = await ReadHtmlAsync(response);
 
         await ExpectNotHere(response, html);
     }
@@ -554,11 +585,11 @@ public partial class PublicCookbookPagesOverTheApi
         string path
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().GetAsync(path);
+        var response = await site.CreateClient().GetAsync(path);
 
-        await ExpectNotHere(response, await Html(response));
+        await ExpectNotHere(response, await ReadHtmlAsync(response));
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
@@ -570,7 +601,7 @@ public partial class PublicCookbookPagesOverTheApi
             .That(html)
             .Contains("<h1>This page is not here</h1>")
             .And.Contains("The link may have been turned off.");
-        await Assert.That(CacheControl(response)).IsEquivalentTo(["no-store"]);
+        await Assert.That(GetCacheDirectives(response)).IsEquivalentTo(["no-store"]);
         await Assert
             .That(response.Headers.GetValues("X-Robots-Tag"))
             .IsEquivalentTo(["noindex, nofollow"]);

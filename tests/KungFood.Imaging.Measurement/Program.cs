@@ -91,9 +91,9 @@ Console.WriteLine(report);
 if (output is not null)
     await File.WriteAllTextAsync(output, report.ToString());
 
-static Sample RunChild(string file, string format, int edge, int runs, string mode)
+static MeasurementSample RunChild(string file, string format, int edge, int runs, string mode)
 {
-    var dll = typeof(Sample).Assembly.Location;
+    var dll = typeof(MeasurementSample).Assembly.Location;
     var host = Environment.ProcessPath!;
     var start = new ProcessStartInfo(host) { RedirectStandardOutput = true };
     if (Path.GetFileNameWithoutExtension(host) == "dotnet")
@@ -115,7 +115,7 @@ static Sample RunChild(string file, string format, int edge, int runs, string mo
     var line = child.StandardOutput.ReadToEnd().Trim();
     child.WaitForExit();
     return child.ExitCode == 0
-        ? Sample.Parse(line)
+        ? MeasurementSample.Parse(line)
         : throw new InvalidOperationException(
             $"{file} {format} {edge} failed with {child.ExitCode}"
         );

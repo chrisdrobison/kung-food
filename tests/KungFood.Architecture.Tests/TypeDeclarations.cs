@@ -24,10 +24,11 @@ internal static class TypeDeclarations
         RegexOptions.Multiline
     );
 
-    public static IReadOnlyList<TypeDeclaration> TopLevelIn(string source) =>
+    public static IReadOnlyList<TypeDeclaration> ReadTopLevelDeclarations(string source) =>
         Read(TopLevelPattern, source);
 
-    public static IReadOnlyList<TypeDeclaration> AllIn(string source) => Read(AnyPattern, source);
+    public static IReadOnlyList<TypeDeclaration> ReadAllDeclarations(string source) =>
+        Read(AnyPattern, source);
 
     public static bool UsesBlockScopedNamespace(string source) =>
         BlockNamespacePattern.IsMatch(source);

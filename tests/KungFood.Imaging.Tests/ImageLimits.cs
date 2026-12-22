@@ -10,7 +10,7 @@ public class ImageLimits
     [Test]
     public async Task A_file_over_the_byte_limit_is_refused_before_it_is_parsed()
     {
-        var processor = ImagingHost.Processor(("MaxInputBytes", "1000000"));
+        var processor = ImagingHost.CreateProcessor(("MaxInputBytes", "1000000"));
 
         var photo = ImageFixtures.Read("photo-12mp.jpg");
 
@@ -24,7 +24,7 @@ public class ImageLimits
     [Test]
     public async Task A_picture_over_the_pixel_limit_is_refused_and_one_under_it_is_not()
     {
-        var processor = ImagingHost.Processor(("MaxPixels", "1000000"));
+        var processor = ImagingHost.CreateProcessor(("MaxPixels", "1000000"));
 
         var tooMany = processor.ReadFacts(ImageFixtures.Read("photo-12mp.jpg"));
         var fits = processor.ReadFacts(ImageFixtures.Read("orientation-1.jpg"));
@@ -36,7 +36,7 @@ public class ImageLimits
     [Test]
     public async Task A_picture_with_a_side_over_the_edge_limit_is_refused_even_when_its_pixels_fit()
     {
-        var processor = ImagingHost.Processor(("MaxEdge", "1000"));
+        var processor = ImagingHost.CreateProcessor(("MaxEdge", "1000"));
 
         var tooLong = processor.ReadFacts(ImageFixtures.Read("heic-landscape.heic"));
         var fits = processor.ReadFacts(ImageFixtures.Read("orientation-1.jpg"));
@@ -48,7 +48,7 @@ public class ImageLimits
     [Test]
     public async Task A_cancelled_call_stops_instead_of_returning_a_refusal()
     {
-        var processor = ImagingHost.Processor();
+        var processor = ImagingHost.CreateProcessor();
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 

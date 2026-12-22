@@ -7,15 +7,20 @@ namespace KungFood.Documents.Tests;
 
 public class ReadingPaprikaFiles
 {
-    private static readonly byte[] Photo = Pictures.Png(32, 32);
+    private static readonly byte[] Photo = GeneratedPictures.CreatePng(32, 32);
 
     [Test]
     public async Task Gzipped_entries_are_read_in_the_files_order_with_their_fields_as_written()
     {
-        var soup = PaprikaFixtures.Recipe("Lentil Soup", PaprikaFixtures.PhotoData(Photo));
-        var tart = PaprikaFixtures.Recipe("Pear Tart");
+        var soup = PaprikaFixtures.CreateRecipeFields(
+            "Lentil Soup",
+            PaprikaFixtures.EncodePhotoData(Photo)
+        );
+        var tart = PaprikaFixtures.CreateRecipeFields("Pear Tart");
 
-        var outcome = Documents.PaprikaRecipes(PaprikaFixtures.Library(soup, tart));
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(
+            PaprikaFixtures.CreateLibrary(soup, tart)
+        );
 
         await Assert.That(outcome.IsFailed).IsFalse();
         await Assert.That(outcome.Skipped).IsEmpty();
@@ -46,11 +51,16 @@ public class ReadingPaprikaFiles
     [Test]
     public async Task A_lone_gzipped_recipe_is_read_like_an_entry_of_an_export()
     {
-        var fields = PaprikaFixtures.Recipe("Lentil Soup", PaprikaFixtures.PhotoData(Photo));
-        var lone = PaprikaFixtures.Entry(fields).Content;
+        var fields = PaprikaFixtures.CreateRecipeFields(
+            "Lentil Soup",
+            PaprikaFixtures.EncodePhotoData(Photo)
+        );
+        var lone = PaprikaFixtures.CreateZipEntry(fields).Content;
 
-        var alone = Documents.PaprikaRecipes(lone);
-        var inLibrary = Documents.PaprikaRecipes(PaprikaFixtures.Library(fields));
+        var alone = DocumentReaderHost.ReadPaprikaRecipes(lone);
+        var inLibrary = DocumentReaderHost.ReadPaprikaRecipes(
+            PaprikaFixtures.CreateLibrary(fields)
+        );
 
         await Assert.That(alone.IsFailed).IsFalse();
         await Assert.That(alone.Skipped).IsEmpty();
@@ -58,7 +68,12 @@ public class ReadingPaprikaFiles
             .That(alone.Recipes.Single().ToBytes())
             .IsEquivalentTo(inLibrary.Recipes.Single().ToBytes());
         await Assert
-            .That(Documents.PaprikaRecipes(lone, withPhotos: false).Recipes.Single().Photo)
+            .That(
+                DocumentReaderHost
+                    .ReadPaprikaRecipes(lone, withPhotos: false)
+                    .Recipes.Single()
+                    .Photo
+            )
             .IsNull();
     }
 
@@ -69,15 +84,21 @@ public class ReadingPaprikaFiles
         damaged = [.. damaged.Take(12), .. new byte[] { 1, 2, 3, 4, 5 }];
 
         await Assert
-            .That(Documents.PaprikaRecipes(PaprikaFixtures.Gzip("{\"servings\":\"4\"}")).Failure)
+            .That(
+                DocumentReaderHost
+                    .ReadPaprikaRecipes(PaprikaFixtures.Gzip("{\"servings\":\"4\"}"))
+                    .Failure
+            )
             .IsEqualTo(ImportFailure.Unreadable);
         await Assert
-            .That(Documents.PaprikaRecipes(damaged).Failure)
+            .That(DocumentReaderHost.ReadPaprikaRecipes(damaged).Failure)
             .IsEqualTo(ImportFailure.Unreadable);
         await Assert
             .That(
-                Documents
-                    .PaprikaRecipes(PaprikaFixtures.BombEntry("Bomb", 40L * 1024 * 1024).Content)
+                DocumentReaderHost
+                    .ReadPaprikaRecipes(
+                        PaprikaFixtures.CreateBombEntry("Bomb", 40L * 1024 * 1024).Content
+                    )
                     .Failure
             )
             .IsEqualTo(ImportFailure.Unreadable);
@@ -86,14 +107,18 @@ public class ReadingPaprikaFiles
     [Test]
     public async Task Plain_json_entries_are_read_too()
     {
-        var file = PaprikaFixtures.LibraryOf(
+        var file = PaprikaFixtures.CreateLibraryFromEntries(
             (
                 "Beet Salad.paprikarecipe",
-                Encoding.UTF8.GetBytes(PaprikaFixtures.Json(PaprikaFixtures.Recipe("Beet Salad")))
+                Encoding.UTF8.GetBytes(
+                    PaprikaFixtures.SerializeToJson(
+                        PaprikaFixtures.CreateRecipeFields("Beet Salad")
+                    )
+                )
             )
         );
 
-        var outcome = Documents.PaprikaRecipes(file);
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(file);
 
         await Assert.That(outcome.Recipes.Select(r => r.Name)).IsEquivalentTo(["Beet Salad"]);
     }
@@ -101,11 +126,14 @@ public class ReadingPaprikaFiles
     [Test]
     public async Task Photos_are_left_out_when_not_asked_for()
     {
-        var file = PaprikaFixtures.Library(
-            PaprikaFixtures.Recipe("Lentil Soup", PaprikaFixtures.PhotoData(Photo))
+        var file = PaprikaFixtures.CreateLibrary(
+            PaprikaFixtures.CreateRecipeFields(
+                "Lentil Soup",
+                PaprikaFixtures.EncodePhotoData(Photo)
+            )
         );
 
-        var outcome = Documents.PaprikaRecipes(file, withPhotos: false);
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(file, withPhotos: false);
 
         await Assert.That(outcome.Recipes.Single().Photo).IsNull();
     }
@@ -113,16 +141,16 @@ public class ReadingPaprikaFiles
     [Test]
     public async Task An_entry_that_is_not_json_is_named_and_skipped_and_the_rest_are_read()
     {
-        var file = PaprikaFixtures.LibraryOf(
-            PaprikaFixtures.Entry(PaprikaFixtures.Recipe("Lentil Soup")),
+        var file = PaprikaFixtures.CreateLibraryFromEntries(
+            PaprikaFixtures.CreateZipEntry(PaprikaFixtures.CreateRecipeFields("Lentil Soup")),
             ("notes.paprikarecipe", PaprikaFixtures.Gzip("this is not json")),
             ("[1,2].paprikarecipe", PaprikaFixtures.Gzip("[1,2]")),
             ("nameless.paprikarecipe", PaprikaFixtures.Gzip("{\"ingredients\":\"1 egg\"}")),
             ("blank.paprikarecipe", PaprikaFixtures.Gzip("{\"name\":\"  \"}")),
-            PaprikaFixtures.Entry(PaprikaFixtures.Recipe("Pear Tart"))
+            PaprikaFixtures.CreateZipEntry(PaprikaFixtures.CreateRecipeFields("Pear Tart"))
         );
 
-        var outcome = Documents.PaprikaRecipes(file);
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(file);
 
         await Assert
             .That(outcome.Recipes.Select(r => r.Name))
@@ -140,12 +168,12 @@ public class ReadingPaprikaFiles
     {
         var damaged = PaprikaFixtures.Gzip("{\"name\":\"Broken\"}");
         damaged = [.. damaged.Take(12), .. new byte[] { 1, 2, 3, 4, 5 }];
-        var file = PaprikaFixtures.LibraryOf(
+        var file = PaprikaFixtures.CreateLibraryFromEntries(
             ("Broken.paprikarecipe", damaged),
-            PaprikaFixtures.Entry(PaprikaFixtures.Recipe("Beet Salad"))
+            PaprikaFixtures.CreateZipEntry(PaprikaFixtures.CreateRecipeFields("Beet Salad"))
         );
 
-        var outcome = Documents.PaprikaRecipes(file);
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(file);
 
         await Assert.That(outcome.Recipes.Select(r => r.Name)).IsEquivalentTo(["Beet Salad"]);
         await Assert.That(outcome.Skipped.Single().Name).IsEqualTo("Broken");
@@ -155,7 +183,7 @@ public class ReadingPaprikaFiles
     [Test]
     public async Task Missing_and_wrongly_typed_fields_are_absent_and_never_fail_the_recipe()
     {
-        var file = PaprikaFixtures.LibraryOf(
+        var file = PaprikaFixtures.CreateLibraryFromEntries(
             ("Bare.paprikarecipe", PaprikaFixtures.Gzip("{\"name\":\"Bare\"}")),
             (
                 "Odd.paprikarecipe",
@@ -165,7 +193,7 @@ public class ReadingPaprikaFiles
             )
         );
 
-        var outcome = Documents.PaprikaRecipes(file);
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(file);
 
         var bare = outcome.Recipes[0];
         await Assert.That(bare.Ingredients).IsNull();
@@ -181,9 +209,9 @@ public class ReadingPaprikaFiles
     [Test]
     public async Task A_photo_that_is_not_base64_is_left_out_and_the_recipe_is_kept()
     {
-        var fields = PaprikaFixtures.Recipe("Lentil Soup", "this is *not* base64!");
+        var fields = PaprikaFixtures.CreateRecipeFields("Lentil Soup", "this is *not* base64!");
 
-        var outcome = Documents.PaprikaRecipes(PaprikaFixtures.Library(fields));
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(PaprikaFixtures.CreateLibrary(fields));
 
         await Assert.That(outcome.Recipes.Single().Name).IsEqualTo("Lentil Soup");
         await Assert.That(outcome.Recipes.Single().Photo).IsNull();
@@ -193,9 +221,12 @@ public class ReadingPaprikaFiles
     public async Task Bytes_that_are_not_a_picture_are_passed_on_for_the_image_pipeline_to_judge()
     {
         var text = Encoding.UTF8.GetBytes("not a jpeg at all");
-        var fields = PaprikaFixtures.Recipe("Lentil Soup", PaprikaFixtures.PhotoData(text));
+        var fields = PaprikaFixtures.CreateRecipeFields(
+            "Lentil Soup",
+            PaprikaFixtures.EncodePhotoData(text)
+        );
 
-        var outcome = Documents.PaprikaRecipes(PaprikaFixtures.Library(fields));
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(PaprikaFixtures.CreateLibrary(fields));
 
         await Assert.That(outcome.Recipes.Single().Photo).IsEquivalentTo(text);
     }
@@ -203,16 +234,16 @@ public class ReadingPaprikaFiles
     [Test]
     public async Task Unicode_names_a_byte_order_mark_and_windows_line_endings_are_read()
     {
-        var fields = PaprikaFixtures.Recipe("Crème brûlée 🍮 / 味噌汁");
+        var fields = PaprikaFixtures.CreateRecipeFields("Crème brûlée 🍮 / 味噌汁");
         fields["ingredients"] = "1 egg\r\n2 cups cream\r\n";
         var json = new byte[] { 0xEF, 0xBB, 0xBF }
-            .Concat(Encoding.UTF8.GetBytes(PaprikaFixtures.Json(fields)))
+            .Concat(Encoding.UTF8.GetBytes(PaprikaFixtures.SerializeToJson(fields)))
             .ToArray();
-        var file = PaprikaFixtures.LibraryOf(
+        var file = PaprikaFixtures.CreateLibraryFromEntries(
             ("Crème brûlée 🍮.paprikarecipe", PaprikaFixtures.Gzip(json))
         );
 
-        var outcome = Documents.PaprikaRecipes(file);
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(file);
 
         await Assert.That(outcome.Recipes.Single().Name).IsEqualTo("Crème brûlée 🍮 / 味噌汁");
         await Assert
@@ -223,13 +254,13 @@ public class ReadingPaprikaFiles
     [Test]
     public async Task Entries_that_are_not_recipes_by_name_and_folders_are_ignored()
     {
-        var file = PaprikaFixtures.LibraryOf(
-            PaprikaFixtures.Entry(PaprikaFixtures.Recipe("Lentil Soup")),
+        var file = PaprikaFixtures.CreateLibraryFromEntries(
+            PaprikaFixtures.CreateZipEntry(PaprikaFixtures.CreateRecipeFields("Lentil Soup")),
             ("__MACOSX/._Lentil Soup.txt", [0, 1]),
             ("readme.txt", "hello"u8.ToArray())
         );
 
-        var outcome = Documents.PaprikaRecipes(file);
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(file);
 
         await Assert.That(outcome.Recipes.Single().Name).IsEqualTo("Lentil Soup");
         await Assert.That(outcome.Skipped).IsEmpty();
@@ -239,13 +270,17 @@ public class ReadingPaprikaFiles
     public async Task Bytes_that_are_not_a_zip_or_a_zip_with_no_recipes_are_unreadable()
     {
         await Assert
-            .That(Documents.PaprikaRecipes("not a zip"u8.ToArray()).Failure)
+            .That(DocumentReaderHost.ReadPaprikaRecipes("not a zip"u8.ToArray()).Failure)
             .IsEqualTo(ImportFailure.Unreadable);
         await Assert
-            .That(Documents.PaprikaRecipes(DocumentFixtures.PlainZip()).Failure)
+            .That(DocumentReaderHost.ReadPaprikaRecipes(DocumentFixtures.CreatePlainZip()).Failure)
             .IsEqualTo(ImportFailure.Unreadable);
         await Assert
-            .That(Documents.PaprikaRecipes(PaprikaFixtures.Library().Take(10).ToArray()).Failure)
+            .That(
+                DocumentReaderHost
+                    .ReadPaprikaRecipes(PaprikaFixtures.CreateLibrary().Take(10).ToArray())
+                    .Failure
+            )
             .IsEqualTo(ImportFailure.Unreadable);
     }
 
@@ -259,8 +294,12 @@ public class ReadingPaprikaFiles
             .ToArray();
         var over = at.Append(("one-more.paprikarecipe", gz)).ToArray();
 
-        var allowed = Documents.PaprikaRecipes(PaprikaFixtures.LibraryOf(at));
-        var refused = Documents.PaprikaRecipes(PaprikaFixtures.LibraryOf(over));
+        var allowed = DocumentReaderHost.ReadPaprikaRecipes(
+            PaprikaFixtures.CreateLibraryFromEntries(at)
+        );
+        var refused = DocumentReaderHost.ReadPaprikaRecipes(
+            PaprikaFixtures.CreateLibraryFromEntries(over)
+        );
 
         await Assert.That(allowed.Recipes.Count).IsEqualTo(PaprikaRules.MaxRecipes);
         await Assert.That(refused.Failure).IsEqualTo(ImportFailure.TooManyRecipes);
@@ -269,12 +308,12 @@ public class ReadingPaprikaFiles
     [Test]
     public async Task An_entry_that_unpacks_to_far_more_than_its_size_refuses_the_whole_file()
     {
-        var file = PaprikaFixtures.LibraryOf(
-            PaprikaFixtures.Entry(PaprikaFixtures.Recipe("Lentil Soup")),
-            PaprikaFixtures.BombEntry("Bomb", 40L * 1024 * 1024)
+        var file = PaprikaFixtures.CreateLibraryFromEntries(
+            PaprikaFixtures.CreateZipEntry(PaprikaFixtures.CreateRecipeFields("Lentil Soup")),
+            PaprikaFixtures.CreateBombEntry("Bomb", 40L * 1024 * 1024)
         );
 
-        var outcome = Documents.PaprikaRecipes(file);
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(file);
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TooLong);
         await Assert.That(outcome.Recipes).IsEmpty();
@@ -284,9 +323,9 @@ public class ReadingPaprikaFiles
     public async Task An_entry_over_the_entry_limit_refuses_the_whole_file_even_when_it_does_not_compress()
     {
         var noise = RandomNumberGenerator.GetBytes((int)PaprikaRules.EntryMaxBytes + 1);
-        var file = PaprikaFixtures.LibraryOf(("Noise.paprikarecipe", noise));
+        var file = PaprikaFixtures.CreateLibraryFromEntries(("Noise.paprikarecipe", noise));
 
-        var outcome = Documents.PaprikaRecipes(file);
+        var outcome = DocumentReaderHost.ReadPaprikaRecipes(file);
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TooLong);
     }

@@ -47,7 +47,7 @@ internal static class ExportScenes
 
     /// <summary>Stores a recipe with the ids and times it carries.</summary>
     public static Task<bool> Keep(this UseCaseSystem app, Caller who, Recipe recipe) =>
-        app.Through<IRecipeRepository, bool>(async recipes =>
+        app.UsePortAsync<IRecipeRepository, bool>(async recipes =>
         {
             await recipes.AddAsync(who.HouseholdId, recipe, who.AccountId);
             return true;
@@ -62,18 +62,20 @@ internal static class ExportScenes
     )
     {
         var photos = new PhotoWorld(app, who, recipe);
-        await photos.AddAsync(picture ?? Pictures.Png(400, 300));
-        return await photos.SettledAsync(who);
+        await photos.AddAsync(picture ?? GeneratedPictures.CreatePng(400, 300));
+        return await photos.WaitUntilSettledAsync(who);
     }
 
-    public static string Stem(Recipe recipe) =>
+    public static string GetFileStem(Recipe recipe) =>
         $"{string.Join('-', recipe.Title.ToLowerInvariant().Split([' ', '(', ')'], StringSplitOptions.RemoveEmptyEntries))}-{recipe.Id.ToString("N")[..8]}";
 
-    public static async Task<Archived> Download(this UseCaseSystem app, Caller who)
+    public static async Task<ReadArchive> Download(this UseCaseSystem app, Caller who)
     {
-        Archived? read = null;
+        ReadArchive? read = null;
         await app.Send<Result>(
-            new ExportHousehold(who, async (archive, _) => read = await Archived.ReadAsync(archive))
+            new ExportHousehold(who, async (archive, _) =>
+                read = await ReadArchive.ReadAsync(archive)
+            )
         );
         return read!;
     }

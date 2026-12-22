@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { problem } from '@/test/authFakes'
+import { makeProblemResponse } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 
 const accepted = { 'POST /api/auth/password/reset/request': () => new Response(null, { status: 202 }) }
-const linkTo = (root: HTMLElement, text: string) =>
+const findLinkTo = (root: HTMLElement, text: string) =>
   [...root.querySelectorAll('a')].find((a) => a.textContent?.includes(text))
 
 describe('forgot password page', () => {
@@ -14,7 +14,7 @@ describe('forgot password page', () => {
     expect(app.root.querySelector('h1')?.textContent).toBe('Forgot password')
     expect(app.input('Email').type).toBe('email')
     expect(app.input('Email').getAttribute('autocomplete')).toBe('email')
-    expect(linkTo(app.root, 'Back to sign in')?.getAttribute('href')).toBe('/sign-in')
+    expect(findLinkTo(app.root, 'Back to sign in')?.getAttribute('href')).toBe('/sign-in')
     app.stop()
   })
 
@@ -30,7 +30,7 @@ describe('forgot password page', () => {
     expect(status.textContent).toContain('Check your email')
     expect(status.textContent).toContain('If an account uses that email, a link to set a new password is on its way.')
     expect(app.root.querySelector('form')).toBeNull()
-    expect(linkTo(app.root, 'Back to sign in')).toBeDefined()
+    expect(findLinkTo(app.root, 'Back to sign in')).toBeDefined()
     app.stop()
   })
 
@@ -53,7 +53,7 @@ describe('forgot password page', () => {
   it('shows the problem detail in a toast when the server sends no email', async () => {
     const app = await mountRoutedApp('/forgot-password', {
       'POST /api/auth/password/reset/request': () =>
-        problem(404, 'email-not-configured', 'This server cannot send email.'),
+        makeProblemResponse(404, 'email-not-configured', 'This server cannot send email.'),
     })
     app.type(app.input('Email'), 'ana@example.com')
     app.button('Send reset link').click()

@@ -15,8 +15,8 @@ public class CookbookSectionsKeptApart
     {
         await using var host = new ContractHost(System);
         var cookbooks = await host.GetAsync<ICookbookRepository>();
-        var mine = await host.NewHouseholdAsync();
-        var other = await host.NewHouseholdAsync();
+        var mine = await host.CreateHouseholdAsync();
+        var other = await host.CreateHouseholdAsync();
         var soups = new CookbookSection(Guid.NewGuid(), "Soups", []);
         var book = new Cookbook(Guid.NewGuid(), "Weeknights", null, At, At, []);
         await cookbooks.AddAsync(mine, book);

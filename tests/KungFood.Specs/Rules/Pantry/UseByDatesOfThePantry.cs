@@ -21,30 +21,30 @@ public class UseByDatesOfThePantry
             )
             .Changed!;
 
-    private static PantryStock MilkOf(HouseholdPantry pantry) =>
+    private static PantryStock FindMilk(HouseholdPantry pantry) =>
         pantry.Locations.SelectMany(l => l.Stock).Single(s => s.Id == Milk);
 
-    private static HouseholdPantry Dated(HouseholdPantry pantry, DateOnly? on = null) =>
+    private static HouseholdPantry DatePantryStock(HouseholdPantry pantry, DateOnly? on = null) =>
         PantryRules.SetUseBy(pantry, Milk, on ?? Friday).Changed!;
 
     [Test]
     public async Task A_stock_has_no_date_until_one_is_set_and_it_can_be_changed_and_cleared()
     {
-        var set = Dated(WithMilk);
-        var changed = Dated(set, Friday.AddDays(1));
+        var set = DatePantryStock(WithMilk);
+        var changed = DatePantryStock(set, Friday.AddDays(1));
         var cleared = PantryRules.SetUseBy(changed, Milk, null).Changed!;
 
-        await Assert.That(MilkOf(WithMilk).UseBy).IsNull();
-        await Assert.That(MilkOf(set).UseBy).IsEqualTo(Friday);
-        await Assert.That(MilkOf(changed).UseBy).IsEqualTo(Friday.AddDays(1));
-        await Assert.That(MilkOf(cleared).UseBy).IsNull();
+        await Assert.That(FindMilk(WithMilk).UseBy).IsNull();
+        await Assert.That(FindMilk(set).UseBy).IsEqualTo(Friday);
+        await Assert.That(FindMilk(changed).UseBy).IsEqualTo(Friday.AddDays(1));
+        await Assert.That(FindMilk(cleared).UseBy).IsNull();
     }
 
     [Test]
     public async Task Setting_the_date_a_stock_has_or_clearing_none_changes_nothing()
     {
         await Assert
-            .That(PantryRules.SetUseBy(Dated(WithMilk), Milk, Friday))
+            .That(PantryRules.SetUseBy(DatePantryStock(WithMilk), Milk, Friday))
             .IsEqualTo(PantryChange.Unchanged);
         await Assert
             .That(PantryRules.SetUseBy(WithMilk, Milk, null))
@@ -81,27 +81,27 @@ public class UseByDatesOfThePantry
     [Test]
     public async Task Marking_a_stock_out_clears_its_date_and_marking_it_have_again_does_not_bring_it_back()
     {
-        var low = PantryRules.SetState(Dated(WithMilk), Milk, StockState.Low).Changed!;
+        var low = PantryRules.SetState(DatePantryStock(WithMilk), Milk, StockState.Low).Changed!;
         var out_ = PantryRules.SetState(low, Milk, StockState.Out).Changed!;
         var have = PantryRules.SetState(out_, Milk, StockState.Have).Changed!;
 
-        await Assert.That(MilkOf(low).UseBy).IsEqualTo(Friday);
-        await Assert.That(MilkOf(out_).UseBy).IsNull();
-        await Assert.That(MilkOf(have).UseBy).IsNull();
+        await Assert.That(FindMilk(low).UseBy).IsEqualTo(Friday);
+        await Assert.That(FindMilk(out_).UseBy).IsNull();
+        await Assert.That(FindMilk(have).UseBy).IsNull();
     }
 
     [Test]
     public async Task Moving_a_stock_keeps_its_date()
     {
-        var moved = PantryRules.MoveStock(Dated(WithMilk), Milk, Freezer).Changed!;
+        var moved = PantryRules.MoveStock(DatePantryStock(WithMilk), Milk, Freezer).Changed!;
 
-        await Assert.That(MilkOf(moved).UseBy).IsEqualTo(Friday);
+        await Assert.That(FindMilk(moved).UseBy).IsEqualTo(Friday);
     }
 
     [Test]
     public async Task Stocking_a_food_adds_it_with_no_date_and_leaves_the_date_of_one_that_is_there()
     {
-        var low = PantryRules.SetState(Dated(WithMilk), Milk, StockState.Low).Changed!;
+        var low = PantryRules.SetState(DatePantryStock(WithMilk), Milk, StockState.Low).Changed!;
 
         var stocked = PantryRules
             .StockFoods(
@@ -111,8 +111,8 @@ public class UseByDatesOfThePantry
             )
             .Changed!;
 
-        await Assert.That(MilkOf(stocked).UseBy).IsEqualTo(Friday);
-        await Assert.That(MilkOf(stocked).State).IsEqualTo(StockState.Have);
+        await Assert.That(FindMilk(stocked).UseBy).IsEqualTo(Friday);
+        await Assert.That(FindMilk(stocked).State).IsEqualTo(StockState.Have);
         await Assert
             .That(stocked.Locations[1].Stock.Single(s => s.FoodId == "rice").UseBy)
             .IsNull();

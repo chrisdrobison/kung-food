@@ -4,7 +4,7 @@ import { buildBookmarkAddress, cleanPage, readSentPage, pageKind, readyWord } fr
 const origin = 'https://recipes.example'
 const opener = { name: 'opener' }
 const page = { kind: pageKind, url: 'https://cook.example/pancakes?x=1#top', title: 'Pancakes', html: '<p>Hi</p>' }
-const event = (over: { source?: unknown; origin?: string; data?: unknown } = {}) => ({
+const makeEvent = (over: { source?: unknown; origin?: string; data?: unknown } = {}) => ({
   source: opener,
   origin: 'https://cook.example',
   data: page,
@@ -13,22 +13,22 @@ const event = (over: { source?: unknown; origin?: string; data?: unknown } = {})
 
 describe('readSentPage', () => {
   it('takes a page from the opener, from the site it names, with its host', () => {
-    expect(readSentPage(event(), opener)).toEqual({ url: page.url, title: 'Pancakes', html: '<p>Hi</p>', host: 'cook.example' })
+    expect(readSentPage(makeEvent(), opener)).toEqual({ url: page.url, title: 'Pancakes', html: '<p>Hi</p>', host: 'cook.example' })
   })
 
   it.each([
-    ['from another window', event({ source: {} })],
-    ['with no opener to check against', event({ source: null })],
-    ['from another origin than its address', event({ origin: 'https://evil.example' })],
-    ['with the word that asks for a page', event({ data: readyWord })],
-    ['with no data', event({ data: null })],
-    ['of another kind', event({ data: { ...page, kind: 'other' } })],
-    ['with a title that is not text', event({ data: { ...page, title: 1 } })],
-    ['with html that is not text', event({ data: { ...page, html: undefined } })],
-    ['with an address that is not text', event({ data: { ...page, url: 5 } })],
-    ['with an address that is not an address', event({ data: { ...page, url: 'nope' } })],
-    ['with an address that is not http', event({ origin: 'null', data: { ...page, url: 'javascript:alert(1)' } })],
-    ['with an address of a file', event({ origin: 'null', data: { ...page, url: 'file:///tmp/a.html' } })],
+    ['from another window', makeEvent({ source: {} })],
+    ['with no opener to check against', makeEvent({ source: null })],
+    ['from another origin than its address', makeEvent({ origin: 'https://evil.example' })],
+    ['with the word that asks for a page', makeEvent({ data: readyWord })],
+    ['with no data', makeEvent({ data: null })],
+    ['of another kind', makeEvent({ data: { ...page, kind: 'other' } })],
+    ['with a title that is not text', makeEvent({ data: { ...page, title: 1 } })],
+    ['with html that is not text', makeEvent({ data: { ...page, html: undefined } })],
+    ['with an address that is not text', makeEvent({ data: { ...page, url: 5 } })],
+    ['with an address that is not an address', makeEvent({ data: { ...page, url: 'nope' } })],
+    ['with an address that is not http', makeEvent({ origin: 'null', data: { ...page, url: 'javascript:alert(1)' } })],
+    ['with an address of a file', makeEvent({ origin: 'null', data: { ...page, url: 'file:///tmp/a.html' } })],
   ])('rejects a message %s', (_, message) => {
     expect(readSentPage(message, message.source === null ? null : opener)).toBeNull()
   })

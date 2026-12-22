@@ -7,7 +7,7 @@ public class ReadingPagesWithoutARecipe
     [Arguments("malformed-json-ld")]
     public async Task A_page_with_no_recipe_or_only_malformed_JSON_LD_gives_nothing(string page)
     {
-        await Assert.That(SavedPages.Read(page)).IsNull();
+        await Assert.That(RecipePageReading.Read(page)).IsNull();
     }
 
     [Test]
@@ -30,7 +30,7 @@ public class ReadingPagesWithoutARecipe
     [Arguments("<<<>>> &&&;;; <div itemscope itemtype=")]
     public async Task Text_that_is_not_a_recipe_gives_nothing(string html)
     {
-        await Assert.That(SavedPages.ReadHtml(html)).IsNull();
+        await Assert.That(RecipePageReading.ReadHtml(html)).IsNull();
     }
 
     [Test]
@@ -61,14 +61,14 @@ public class ReadingPagesWithoutARecipe
             }
         )
         {
-            await Assert.That(SavedPages.ReadHtml(html)).IsNull();
+            await Assert.That(RecipePageReading.ReadHtml(html)).IsNull();
         }
     }
 
     [Test]
     public async Task A_byte_order_mark_before_the_JSON_is_ignored()
     {
-        var recipe = SavedPages.ReadHtml(
+        var recipe = RecipePageReading.ReadHtml(
             "<script type=\"application/ld+json\">﻿{\"@type\":\"Recipe\",\"name\":\"Toast\"}</script>"
         );
 

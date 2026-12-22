@@ -2,10 +2,10 @@ namespace KungFood.Kitchen.Tests;
 
 public class FoodWeigherTests
 {
-    public static IEnumerable<WeightFixtureRow> Rows() => WeightFixtures.Rows;
+    public static IEnumerable<WeightFixtureRow> GetRows() => WeightFixtures.Rows;
 
     [Test]
-    [MethodDataSource(nameof(Rows))]
+    [MethodDataSource(nameof(GetRows))]
     public async Task Every_row_weighs_as_the_golden_table_says(WeightFixtureRow row)
     {
         var weight = FoodWeigher.Weigh(row.Quantity, row.Text, row.Merged, row.Unsized);
@@ -24,21 +24,25 @@ public class FoodWeigherTests
     [Test]
     public async Task The_golden_table_has_its_rows()
     {
-        await Assert.That(Rows().Count()).IsGreaterThanOrEqualTo(60);
+        await Assert.That(GetRows().Count()).IsGreaterThanOrEqualTo(60);
     }
 
     [Test]
     public async Task The_golden_table_gives_a_weight_and_no_weight_both()
     {
-        await Assert.That(Rows().Count(r => r.Expected is null)).IsGreaterThan(10);
-        await Assert.That(Rows().Count(r => r.Expected is { Estimated: true })).IsGreaterThan(30);
-        await Assert.That(Rows().Count(r => r.Expected is { GramsTo: not null })).IsGreaterThan(2);
+        await Assert.That(GetRows().Count(r => r.Expected is null)).IsGreaterThan(10);
+        await Assert
+            .That(GetRows().Count(r => r.Expected is { Estimated: true }))
+            .IsGreaterThan(30);
+        await Assert
+            .That(GetRows().Count(r => r.Expected is { GramsTo: not null }))
+            .IsGreaterThan(2);
     }
 
     [Test]
     public async Task Doubling_the_amount_doubles_the_weight_in_every_row_that_has_one()
     {
-        foreach (var row in Rows().Where(r => r.Expected is not null))
+        foreach (var row in GetRows().Where(r => r.Expected is not null))
         {
             var doubled = FoodWeigher.Weigh(
                 row.Quantity!.Scale(2),
@@ -62,7 +66,7 @@ public class FoodWeigherTests
     [Test]
     public async Task A_row_that_has_no_weight_still_has_none_when_doubled()
     {
-        foreach (var row in Rows().Where(r => r.Expected is null && r.Quantity is not null))
+        foreach (var row in GetRows().Where(r => r.Expected is null && r.Quantity is not null))
         {
             var doubled = FoodWeigher.Weigh(
                 row.Quantity!.Scale(2),

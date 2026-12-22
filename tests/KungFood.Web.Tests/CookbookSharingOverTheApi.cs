@@ -29,17 +29,10 @@ public class CookbookSharingOverTheApi
     private static readonly string Shares = $"{Root}/cookbooks/{CookbookId}/shares";
     private static readonly string Shared = $"{Root}/shared-cookbooks";
 
-    private static EdgeOnlySite Site()
-    {
-        var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task Listing_the_shares_is_a_200_where_each_item_has_only_the_members_it_has()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListCookbookShares>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
             )
@@ -64,7 +57,7 @@ public class CookbookSharingOverTheApi
                 ])
             );
 
-        var response = await site.Client(Sam).GetAsync(Shares);
+        var response = await site.CreateClient(Sam).GetAsync(Shares);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var items = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -83,7 +76,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Making_a_link_is_a_201_with_the_token_and_when_it_ends()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateCookbookShare>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -105,7 +98,8 @@ public class CookbookSharingOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam).PostAsJsonAsync(Shares, new { role = "Editor" });
+        var response = await site.CreateClient(Sam)
+            .PostAsJsonAsync(Shares, new { role = "Editor" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
         var created = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -119,7 +113,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Ending_a_share_is_a_204()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<EndCookbookShare>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -127,7 +121,7 @@ public class CookbookSharingOverTheApi
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync($"{Shares}/{ShareId}");
+        var response = await site.CreateClient(Sam).DeleteAsync($"{Shares}/{ShareId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -135,7 +129,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Accepting_a_link_sends_the_token_on_and_is_a_200_of_the_cookbook_as_a_list_shows_it()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AcceptCookbookShare>(c =>
                 c.Caller.HouseholdId == Household && c.Token == "abc"
             )
@@ -143,7 +137,7 @@ public class CookbookSharingOverTheApi
                 Result.Ok(new SharedCookbookListing(CookbookId, "Weeknights", null, 2, "Alex's"))
             );
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync($"{Shared}/accept", new { token = "abc" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -157,13 +151,13 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Listing_the_shared_cookbooks_is_a_200()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListSharedCookbooks>(q => q.Caller.HouseholdId == Household)
             .RespondWith<IReadOnlyList<SharedCookbookListing>>([
                 new SharedCookbookListing(CookbookId, "Weeknights", "Fast", 2, "Alex's"),
             ]);
 
-        var response = await site.Client(Sam).GetAsync(Shared);
+        var response = await site.CreateClient(Sam).GetAsync(Shared);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -176,7 +170,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Reading_a_shared_cookbook_is_a_200_of_its_recipes_in_order_and_its_sections_empty_ones_too()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var beans = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<GetSharedCookbook>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
@@ -209,7 +203,7 @@ public class CookbookSharingOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam).GetAsync($"{Shared}/{CookbookId}");
+        var response = await site.CreateClient(Sam).GetAsync($"{Shared}/{CookbookId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var read = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -235,13 +229,13 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Removing_a_shared_cookbook_is_a_204()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<LeaveSharedCookbook>(c =>
                 c.Caller.HouseholdId == Household && c.CookbookId == CookbookId
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync($"{Shared}/{CookbookId}");
+        var response = await site.CreateClient(Sam).DeleteAsync($"{Shared}/{CookbookId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -249,7 +243,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Reading_a_shared_recipe_is_a_200_of_the_recipe()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetSharedRecipe>(q =>
                 q.Caller.HouseholdId == Household
                 && q.CookbookId == CookbookId
@@ -257,7 +251,8 @@ public class CookbookSharingOverTheApi
             )
             .RespondWith(Result.Ok(new Recipe(RecipeId, "Chili", [], [], Day, Day, 2)));
 
-        var response = await site.Client(Sam).GetAsync($"{Shared}/{CookbookId}/recipes/{RecipeId}");
+        var response = await site.CreateClient(Sam)
+            .GetAsync($"{Shared}/{CookbookId}/recipes/{RecipeId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var read = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -273,7 +268,7 @@ public class CookbookSharingOverTheApi
         CookbookShareRole expected
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetCookbookShareRole>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -282,7 +277,8 @@ public class CookbookSharingOverTheApi
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).PutAsJsonAsync($"{Shares}/{ShareId}", new { role });
+        var response = await site.CreateClient(Sam)
+            .PutAsJsonAsync($"{Shares}/{ShareId}", new { role });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -297,9 +293,9 @@ public class CookbookSharingOverTheApi
         string body
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .SendAsync(
                 new HttpRequestMessage(
                     new HttpMethod(method),
@@ -321,7 +317,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Saving_a_shared_recipe_is_a_200_of_the_recipe()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<UpdateSharedRecipe>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -331,7 +327,7 @@ public class CookbookSharingOverTheApi
             )
             .RespondWith(Result.Ok(new Recipe(RecipeId, "Chili", [], [], Day, Day, 2)));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync(
                 $"{Shared}/{CookbookId}/recipes/{RecipeId}",
                 new { version = 1, title = "Chili" }
@@ -346,7 +342,7 @@ public class CookbookSharingOverTheApi
     public async Task Saving_a_copy_is_a_201_of_the_new_recipe_with_its_address_and_where_it_came_from()
     {
         var copyId = Guid.NewGuid();
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SaveCopyOfSharedRecipe>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -367,7 +363,7 @@ public class CookbookSharingOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsync($"{Shared}/{CookbookId}/recipes/{RecipeId}/copy", null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
@@ -388,7 +384,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Taking_a_recipe_out_of_a_shared_cookbook_is_a_204()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<TakeRecipeOutOfSharedCookbook>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -396,7 +392,7 @@ public class CookbookSharingOverTheApi
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .DeleteAsync($"{Shared}/{CookbookId}/recipes/{RecipeId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
@@ -405,7 +401,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Ordering_a_shared_cookbook_is_a_204()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var (other, soups) = (Guid.NewGuid(), Guid.NewGuid());
         site.Bus.WhenInvokedMessageOf<SetSharedCookbookOrder>(c =>
                 c.Caller.HouseholdId == Household
@@ -417,7 +413,7 @@ public class CookbookSharingOverTheApi
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync(
                 $"{Shared}/{CookbookId}/order",
                 new
@@ -433,7 +429,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task A_shared_photo_is_a_200_of_the_image_cached_privately()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var bytes = new byte[] { 9, 8, 7 };
         site.Bus.WhenInvokedMessageOf<GetSharedRecipePhotoImage>(q =>
                 q.Caller.HouseholdId == Household
@@ -443,7 +439,7 @@ public class CookbookSharingOverTheApi
             )
             .RespondWith(Result.Ok(new Blob(bytes, "image/avif")));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .GetAsync($"{Shared}/{CookbookId}/recipes/{RecipeId}/photo/640.avif?v=abc");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -512,7 +508,7 @@ public class CookbookSharingOverTheApi
         string? detail
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         IError refusal = slug switch
         {
             "cookbook-read-only" => new CookbookReadOnly(),
@@ -581,7 +577,7 @@ public class CookbookSharingOverTheApi
                 break;
         }
 
-        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
 
         await Assert.That((int)response.StatusCode).IsEqualTo(status);
         await Assert
@@ -598,26 +594,26 @@ public class CookbookSharingOverTheApi
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_sharing_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client().SendAsync(Request(endpoint));
+        var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_sharing_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -627,7 +623,7 @@ public class CookbookSharingOverTheApi
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
     }
 
-    public static IEnumerable<string> Endpoints() =>
+    public static IEnumerable<string> ListEndpoints() =>
         [
             "ListCookbookShares",
             "CreateCookbookShare",
@@ -645,7 +641,7 @@ public class CookbookSharingOverTheApi
             "GetSharedRecipePhotoImage",
         ];
 
-    private static HttpRequestMessage Request(string endpoint)
+    private static HttpRequestMessage BuildRequest(string endpoint)
     {
         var read = $"{Shared}/{CookbookId}";
         var (method, path, body) = endpoint switch

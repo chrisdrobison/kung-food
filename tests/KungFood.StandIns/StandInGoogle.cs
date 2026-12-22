@@ -22,7 +22,7 @@ public sealed class StandInGoogle : IAsyncDisposable
     private const string KeyId = "stand-in-key";
 
     private readonly RSA _key = RSA.Create(2048);
-    private readonly ConcurrentDictionary<string, GooglePerson> _people = new();
+    private readonly ConcurrentDictionary<string, StandInGoogleAccount> _people = new();
     private readonly ConcurrentDictionary<string, IssuedCode> _codes = new();
     private WebApplication? _app;
 
@@ -35,10 +35,10 @@ public sealed class StandInGoogle : IAsyncDisposable
         return google;
     }
 
-    public GooglePerson NewPerson(bool emailVerified = true, string? email = null)
+    public StandInGoogleAccount CreatePerson(bool emailVerified = true, string? email = null)
     {
         var id = Guid.NewGuid().ToString("N");
-        var person = new GooglePerson(
+        var person = new StandInGoogleAccount(
             id,
             $"sub-{id}",
             email ?? $"alex.{id}@example.com",
@@ -50,7 +50,7 @@ public sealed class StandInGoogle : IAsyncDisposable
     }
 
     /// <summary>Builds the authorize URL that signs this person in.</summary>
-    public static Uri Approve(Uri authorizeUrl, GooglePerson person) =>
+    public static Uri BuildSignedInUrl(Uri authorizeUrl, StandInGoogleAccount person) =>
         new($"{authorizeUrl}&as={Uri.EscapeDataString(person.Id)}");
 
     private async Task StartListeningAsync()
@@ -60,10 +60,12 @@ public sealed class StandInGoogle : IAsyncDisposable
         builder.Logging.ClearProviders();
         var app = builder.Build();
 
-        app.MapGet("/.well-known/openid-configuration", () => Results.Json(Discovery()));
-        app.MapGet("/jwks", () => Results.Json(Keys()));
+        app.MapGet("/.well-known/openid-configuration", () =>
+            Results.Json(BuildDiscoveryDocument())
+        );
+        app.MapGet("/jwks", () => Results.Json(BuildKeySet()));
         app.MapGet("/authorize", Authorize);
-        app.MapPost("/token", Token);
+        app.MapPost("/token", IssueTokens);
 
         await app.StartAsync();
         Authority = app
@@ -74,7 +76,7 @@ public sealed class StandInGoogle : IAsyncDisposable
         _app = app;
     }
 
-    private object Discovery() =>
+    private object BuildDiscoveryDocument() =>
         new
         {
             issuer = Authority,
@@ -87,7 +89,7 @@ public sealed class StandInGoogle : IAsyncDisposable
             code_challenge_methods_supported = new[] { "S256" },
         };
 
-    private object Keys()
+    private object BuildKeySet()
     {
         var parameters = _key.ExportParameters(false);
         return new
@@ -100,8 +102,8 @@ public sealed class StandInGoogle : IAsyncDisposable
                     use = "sig",
                     alg = "RS256",
                     kid = KeyId,
-                    n = Base64Url(parameters.Modulus!),
-                    e = Base64Url(parameters.Exponent!),
+                    n = EncodeBase64Url(parameters.Modulus!),
+                    e = EncodeBase64Url(parameters.Exponent!),
                 },
             },
         };
@@ -123,10 +125,10 @@ public sealed class StandInGoogle : IAsyncDisposable
 
         if (!TryChoosePerson(request, out var person))
             return request.Headers.Accept.ToString().Contains("text/html")
-                ? Results.Content(SignInPage(query), "text/html")
+                ? Results.Content(BuildSignInPage(query), "text/html")
                 : Results.BadRequest("The request is not one this provider will sign in.");
 
-        var code = Base64Url(RandomNumberGenerator.GetBytes(24));
+        var code = EncodeBase64Url(RandomNumberGenerator.GetBytes(24));
         _codes[code] = new IssuedCode(
             person,
             ClientId,
@@ -140,7 +142,7 @@ public sealed class StandInGoogle : IAsyncDisposable
     }
 
     /// <summary>Picks the person named by `as` or typed into the form; one email is one account.</summary>
-    private bool TryChoosePerson(HttpRequest request, out GooglePerson person)
+    private bool TryChoosePerson(HttpRequest request, out StandInGoogleAccount person)
     {
         var query = request.Query;
         if (_people.TryGetValue(query["as"].ToString(), out var known))
@@ -160,7 +162,7 @@ public sealed class StandInGoogle : IAsyncDisposable
             SHA256.HashData(Encoding.UTF8.GetBytes(email.ToLowerInvariant()))
         );
         var name = query["name"].ToString().Trim();
-        person = new GooglePerson(
+        person = new StandInGoogleAccount(
             hash,
             $"sub-{hash[..24]}",
             email,
@@ -171,7 +173,7 @@ public sealed class StandInGoogle : IAsyncDisposable
         return true;
     }
 
-    private static string SignInPage(IQueryCollection query)
+    private static string BuildSignInPage(IQueryCollection query)
     {
         var carried = string.Concat(
             query
@@ -203,32 +205,32 @@ public sealed class StandInGoogle : IAsyncDisposable
             """;
     }
 
-    private IResult Token(HttpRequest request)
+    private IResult IssueTokens(HttpRequest request)
     {
         var form = request.Form;
         if (form["client_secret"] != ClientSecret && !HasBasicSecret(request))
-            return Error("invalid_client");
+            return CreateErrorResult("invalid_client");
 
         if (
             form["grant_type"] != "authorization_code"
             || !_codes.TryRemove(form["code"].ToString(), out var issued)
             || issued.RedirectUri != form["redirect_uri"]
         )
-            return Error("invalid_grant");
+            return CreateErrorResult("invalid_grant");
 
-        var verifier = Base64Url(
+        var verifier = EncodeBase64Url(
             SHA256.HashData(Encoding.ASCII.GetBytes(form["code_verifier"].ToString()))
         );
         if (verifier != issued.CodeChallenge)
-            return Error("invalid_grant");
+            return CreateErrorResult("invalid_grant");
 
         return Results.Json(
             new
             {
-                access_token = Base64Url(RandomNumberGenerator.GetBytes(16)),
+                access_token = EncodeBase64Url(RandomNumberGenerator.GetBytes(16)),
                 token_type = "Bearer",
                 expires_in = 3600,
-                id_token = IdToken(issued),
+                id_token = CreateIdToken(issued),
             }
         );
     }
@@ -237,13 +239,13 @@ public sealed class StandInGoogle : IAsyncDisposable
         request.Headers.Authorization.ToString()
         == $"Basic {Convert.ToBase64String(Encoding.UTF8.GetBytes($"{ClientId}:{ClientSecret}"))}";
 
-    private static IResult Error(string error) =>
+    private static IResult CreateErrorResult(string error) =>
         Results.Json(new { error }, statusCode: StatusCodes.Status400BadRequest);
 
-    private string IdToken(IssuedCode issued)
+    private string CreateIdToken(IssuedCode issued)
     {
         var now = DateTimeOffset.UtcNow;
-        var header = Json(
+        var header = SerializeToJson(
             new
             {
                 alg = "RS256",
@@ -251,7 +253,7 @@ public sealed class StandInGoogle : IAsyncDisposable
                 kid = KeyId,
             }
         );
-        var payload = Json(
+        var payload = SerializeToJson(
             new
             {
                 iss = Authority,
@@ -271,13 +273,13 @@ public sealed class StandInGoogle : IAsyncDisposable
             HashAlgorithmName.SHA256,
             RSASignaturePadding.Pkcs1
         );
-        return $"{signed}.{Base64Url(signature)}";
+        return $"{signed}.{EncodeBase64Url(signature)}";
     }
 
-    private static string Json(object value) =>
-        Base64Url(JsonSerializer.SerializeToUtf8Bytes(value));
+    private static string SerializeToJson(object value) =>
+        EncodeBase64Url(JsonSerializer.SerializeToUtf8Bytes(value));
 
-    private static string Base64Url(byte[] bytes) =>
+    private static string EncodeBase64Url(byte[] bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public async ValueTask DisposeAsync()

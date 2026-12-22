@@ -2,6 +2,7 @@ import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useWakeLock, type WakeLockSource } from './useWakeLock'
+import { setVisibility } from '@/test/pageVisibility'
 
 function fakeWakeLock() {
   const sentinels: { released: boolean; release: () => Promise<void> }[] = []
@@ -18,11 +19,6 @@ function fakeWakeLock() {
     }),
   }
   return { source, sentinels, held: () => sentinels.filter((s) => !s.released).length }
-}
-
-const setVisibility = (state: 'visible' | 'hidden') => {
-  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
-  document.dispatchEvent(new Event('visibilitychange'))
 }
 
 const mountWith = (source: WakeLockSource | undefined) =>

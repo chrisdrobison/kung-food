@@ -25,23 +25,28 @@ public class DeletingOwnHousehold
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private sealed record Kitchen(SignedUp Ana, Caller Cy, SignedUp CySignedUp, string Name);
+    private sealed record SharedHousehold(
+        RegisteredAccount Ana,
+        Caller Cy,
+        RegisteredAccount CySignedUp,
+        string Name
+    );
 
     [Test]
     public async Task One_The_owner_deletes_the_household_and_Activity_names_them()
     {
-        var kitchen = await KitchenAsync();
+        var kitchen = await CreateSharedHouseholdAsync();
         var id = kitchen.Ana.Caller.HouseholdId;
         var recipe = await App.MakeRecipe(kitchen.Ana.Caller, "Omelette");
         var photos = new PhotoWorld(App, kitchen.Ana.Caller, recipe);
-        await photos.AddAsync(Pictures.Png(64, 64));
-        await photos.SettledAsync();
+        await photos.AddAsync(GeneratedPictures.CreatePng(64, 64));
+        await photos.WaitUntilSettledAsync();
 
-        var asked = await Ask(kitchen.Ana, kitchen.Name);
-        await GoneAsync(id);
+        var asked = await DeleteOwnHouseholdAsync(kitchen.Ana, kitchen.Name);
+        await WaitUntilHouseholdDeletedAsync(id);
 
         await Assert.That(asked.IsSuccess).IsTrue();
-        await Assert.That(App.Blobs.CountOf(id)).IsEqualTo(0);
+        await Assert.That(App.Blobs.CountHeldBlobs(id)).IsEqualTo(0);
         var entry = (
             await App.Send<Result<AdminActionPage>>(new ListAdminActions(null, id, 1))
         ).Value.Entries.Single(e => e.Action == AdminActionKind.HouseholdDeleted);
@@ -52,35 +57,37 @@ public class DeletingOwnHousehold
     [Test]
     public async Task Two_Every_other_member_gets_a_notice_the_owner_gets_none_and_each_dismisses_only_their_own()
     {
-        var kitchen = await KitchenAsync();
-        var ben = await SignedUp.RegisterAsync(App, "Ben");
+        var kitchen = await CreateSharedHouseholdAsync();
+        var ben = await RegisteredAccount.RegisterAsync(App, "Ben");
         await ben.JoinAsync(App, kitchen.Ana);
 
-        await Ask(kitchen.Ana, kitchen.Name);
+        await DeleteOwnHouseholdAsync(kitchen.Ana, kitchen.Name);
 
-        var cy = (await NoticesAsync(kitchen.CySignedUp.AccountId)).Single();
+        var cy = (await ListDeletionNoticesAsync(kitchen.CySignedUp.AccountId)).Single();
         await Assert.That(cy.HouseholdName).IsEqualTo(kitchen.Name);
         await Assert.That(cy.DeletedBy).IsEqualTo("Ana");
         await Assert.That(cy.DeletedAt).IsEqualTo(Noon);
-        await Assert.That(await NoticesAsync(kitchen.Ana.AccountId)).IsEmpty();
-        await Assert.That(await NoticesAsync(ben.AccountId)).HasSingleItem();
+        await Assert.That(await ListDeletionNoticesAsync(kitchen.Ana.AccountId)).IsEmpty();
+        await Assert.That(await ListDeletionNoticesAsync(ben.AccountId)).HasSingleItem();
 
         await Dismiss(ben.AccountId, cy.Id);
-        await Assert.That(await NoticesAsync(kitchen.CySignedUp.AccountId)).HasSingleItem();
+        await Assert
+            .That(await ListDeletionNoticesAsync(kitchen.CySignedUp.AccountId))
+            .HasSingleItem();
 
         await Dismiss(kitchen.CySignedUp.AccountId, cy.Id);
         await Dismiss(kitchen.CySignedUp.AccountId, cy.Id);
-        await Assert.That(await NoticesAsync(kitchen.CySignedUp.AccountId)).IsEmpty();
-        await Assert.That(await NoticesAsync(ben.AccountId)).HasSingleItem();
+        await Assert.That(await ListDeletionNoticesAsync(kitchen.CySignedUp.AccountId)).IsEmpty();
+        await Assert.That(await ListDeletionNoticesAsync(ben.AccountId)).HasSingleItem();
     }
 
     [Test]
     public async Task Two_A_notice_names_the_owners_email_when_they_have_no_display_name()
     {
-        var ana = await SignedUp.RegisterAsync(App, "Ana");
-        var cy = await SignedUp.RegisterAsync(App, "Cy");
+        var ana = await RegisteredAccount.RegisterAsync(App, "Ana");
+        var cy = await RegisteredAccount.RegisterAsync(App, "Cy");
         await cy.JoinAsync(App, ana);
-        var name = await NameOf(ana.Caller);
+        var name = await GetHouseholdNameAsync(ana.Caller);
         await using (var db = await Databases.Open(App.System, Databases.AdminResource))
             await Databases.Run(
                 db,
@@ -89,20 +96,22 @@ public class DeletingOwnHousehold
             );
         var email = (await App.Send<Result<Account>>(new GetAccount(ana.AccountId))).Value.Email;
 
-        await Ask(ana, name);
+        await DeleteOwnHouseholdAsync(ana, name);
 
-        await Assert.That((await NoticesAsync(cy.AccountId)).Single().DeletedBy).IsEqualTo(email);
+        await Assert
+            .That((await ListDeletionNoticesAsync(cy.AccountId)).Single().DeletedBy)
+            .IsEqualTo(email);
     }
 
     [Test]
     public async Task Three_A_member_with_no_other_household_starts_a_new_empty_one_at_once()
     {
-        var kitchen = await KitchenAsync();
+        var kitchen = await CreateSharedHouseholdAsync();
 
-        await Ask(kitchen.Ana, kitchen.Name);
+        await DeleteOwnHouseholdAsync(kitchen.Ana, kitchen.Name);
         var cy = kitchen.CySignedUp.AccountId;
 
-        await Assert.That(await ListedAsync(cy)).IsEmpty();
+        await Assert.That(await ListHouseholdsAsync(cy)).IsEmpty();
         var started = (
             await App.Send<Result<IReadOnlyList<Household>>>(new StartHouseholdIfNone(cy))
         ).Value.Single();
@@ -115,12 +124,12 @@ public class DeletingOwnHousehold
     [Test]
     public async Task A_member_with_another_household_keeps_it_and_starts_none()
     {
-        var kitchen = await KitchenAsync(cyHasAnother: true);
+        var kitchen = await CreateSharedHouseholdAsync(cyHasAnother: true);
 
-        await Ask(kitchen.Ana, kitchen.Name);
+        await DeleteOwnHouseholdAsync(kitchen.Ana, kitchen.Name);
         var cy = kitchen.CySignedUp.AccountId;
 
-        var listed = await ListedAsync(cy);
+        var listed = await ListHouseholdsAsync(cy);
         await Assert
             .That(listed.Select(h => h.Id))
             .IsEquivalentTo([kitchen.CySignedUp.Caller.HouseholdId]);
@@ -135,35 +144,35 @@ public class DeletingOwnHousehold
     [Test]
     public async Task Four_A_member_who_is_not_an_owner_is_refused_and_sees_no_preview()
     {
-        var kitchen = await KitchenAsync();
+        var kitchen = await CreateSharedHouseholdAsync();
 
-        var asked = await Ask(kitchen.Cy, kitchen.Name);
+        var asked = await DeleteOwnHouseholdAsync(kitchen.Cy, kitchen.Name);
         var preview = await App.Send<Result<HouseholdDeletionPreview>>(
             new GetHouseholdDeletionPreview(kitchen.Cy)
         );
 
         await Assert.That(asked.HasError<NotAnOwner>()).IsTrue();
         await Assert.That(preview.HasError<NotAnOwner>()).IsTrue();
-        await Assert.That(await ListedAsync(kitchen.Ana.AccountId)).HasSingleItem();
-        await Assert.That(await NoticesAsync(kitchen.CySignedUp.AccountId)).IsEmpty();
+        await Assert.That(await ListHouseholdsAsync(kitchen.Ana.AccountId)).HasSingleItem();
+        await Assert.That(await ListDeletionNoticesAsync(kitchen.CySignedUp.AccountId)).IsEmpty();
     }
 
     [Test]
     public async Task Five_A_name_that_differs_even_only_in_case_is_refused_and_nothing_changes()
     {
-        var kitchen = await KitchenAsync();
+        var kitchen = await CreateSharedHouseholdAsync();
 
-        var asked = await Ask(kitchen.Ana, kitchen.Name.ToLowerInvariant());
+        var asked = await DeleteOwnHouseholdAsync(kitchen.Ana, kitchen.Name.ToLowerInvariant());
 
         await Assert.That(asked.HasError<HouseholdNameMismatch>()).IsTrue();
-        await Assert.That(await ListedAsync(kitchen.Ana.AccountId)).HasSingleItem();
-        await Assert.That(await NoticesAsync(kitchen.CySignedUp.AccountId)).IsEmpty();
+        await Assert.That(await ListHouseholdsAsync(kitchen.Ana.AccountId)).HasSingleItem();
+        await Assert.That(await ListDeletionNoticesAsync(kitchen.CySignedUp.AccountId)).IsEmpty();
     }
 
     [Test]
     public async Task Six_A_sign_in_that_is_not_recent_is_refused_before_anything_else()
     {
-        var kitchen = await KitchenAsync();
+        var kitchen = await CreateSharedHouseholdAsync();
         App.Clock.Set(Noon);
 
         var old = await App.Send<Result>(
@@ -173,16 +182,16 @@ public class DeletingOwnHousehold
 
         await Assert.That(old.HasError<RecentSignInRequired>()).IsTrue();
         await Assert.That(unknown.HasError<RecentSignInRequired>()).IsTrue();
-        await Assert.That(await ListedAsync(kitchen.Ana.AccountId)).HasSingleItem();
-        await Assert.That(await NoticesAsync(kitchen.CySignedUp.AccountId)).IsEmpty();
+        await Assert.That(await ListHouseholdsAsync(kitchen.Ana.AccountId)).HasSingleItem();
+        await Assert.That(await ListDeletionNoticesAsync(kitchen.CySignedUp.AccountId)).IsEmpty();
     }
 
     [Test]
     public async Task The_owner_check_comes_before_the_name_check()
     {
-        var kitchen = await KitchenAsync();
+        var kitchen = await CreateSharedHouseholdAsync();
 
-        var asked = await Ask(kitchen.Cy, "Nobody");
+        var asked = await DeleteOwnHouseholdAsync(kitchen.Cy, "Nobody");
 
         await Assert.That(asked.HasError<NotAnOwner>()).IsTrue();
     }
@@ -190,35 +199,35 @@ public class DeletingOwnHousehold
     [Test]
     public async Task Asking_again_for_a_household_already_being_deleted_sends_the_job_and_writes_no_notice()
     {
-        var kitchen = await KitchenAsync();
+        var kitchen = await CreateSharedHouseholdAsync();
         await MarkDeletingAsync(kitchen.Ana.Caller.HouseholdId);
-        await Assert.That(await ListedAsync(kitchen.Ana.AccountId)).IsEmpty();
+        await Assert.That(await ListHouseholdsAsync(kitchen.Ana.AccountId)).IsEmpty();
 
-        var asked = await Ask(kitchen.Ana, kitchen.Name);
-        await GoneAsync(kitchen.Ana.Caller.HouseholdId);
+        var asked = await DeleteOwnHouseholdAsync(kitchen.Ana, kitchen.Name);
+        await WaitUntilHouseholdDeletedAsync(kitchen.Ana.Caller.HouseholdId);
 
         await Assert.That(asked.IsSuccess).IsTrue();
-        await Assert.That(await NoticesAsync(kitchen.CySignedUp.AccountId)).IsEmpty();
+        await Assert.That(await ListDeletionNoticesAsync(kitchen.CySignedUp.AccountId)).IsEmpty();
     }
 
     [Test]
     public async Task A_household_marked_as_being_deleted_is_left_out_of_the_account_s_households()
     {
-        var kitchen = await KitchenAsync(cyHasAnother: true);
+        var kitchen = await CreateSharedHouseholdAsync(cyHasAnother: true);
         await MarkDeletingAsync(kitchen.Ana.Caller.HouseholdId);
 
-        await Assert.That(await ListedAsync(kitchen.Ana.AccountId)).IsEmpty();
-        await Assert.That(await ListedAsync(kitchen.CySignedUp.AccountId)).HasSingleItem();
+        await Assert.That(await ListHouseholdsAsync(kitchen.Ana.AccountId)).IsEmpty();
+        await Assert.That(await ListHouseholdsAsync(kitchen.CySignedUp.AccountId)).HasSingleItem();
     }
 
     [Test]
     public async Task The_preview_counts_members_recipes_photos_and_the_bytes_of_the_ledger()
     {
-        var kitchen = await KitchenAsync();
+        var kitchen = await CreateSharedHouseholdAsync();
         var recipe = await App.MakeRecipe(kitchen.Ana.Caller, "Omelette");
         var photos = new PhotoWorld(App, kitchen.Ana.Caller, recipe);
-        await photos.AddAsync(Pictures.Png(64, 64));
-        await photos.SettledAsync();
+        await photos.AddAsync(GeneratedPictures.CreatePng(64, 64));
+        await photos.WaitUntilSettledAsync();
         var bytes = (
             await App.Send<StorageUsedSummary>(new GetStorageUsed(kitchen.Ana.Caller))
         ).Bytes;
@@ -236,10 +245,10 @@ public class DeletingOwnHousehold
     }
 
     /// <summary>Seeds Ana's household with Cy joined; Cy's own is removed unless kept.</summary>
-    private async Task<Kitchen> KitchenAsync(bool cyHasAnother = false)
+    private async Task<SharedHousehold> CreateSharedHouseholdAsync(bool cyHasAnother = false)
     {
-        var ana = await SignedUp.RegisterAsync(App, "Ana");
-        var cy = await SignedUp.RegisterAsync(App, "Cy");
+        var ana = await RegisteredAccount.RegisterAsync(App, "Ana");
+        var cy = await RegisteredAccount.RegisterAsync(App, "Cy");
         var caller = await cy.JoinAsync(App, ana);
         if (!cyHasAnother)
         {
@@ -251,21 +260,24 @@ public class DeletingOwnHousehold
             );
         }
 
-        return new Kitchen(ana, caller, cy, await NameOf(ana.Caller));
+        return new SharedHousehold(ana, caller, cy, await GetHouseholdNameAsync(ana.Caller));
     }
 
-    private Task<Result> Ask(SignedUp owner, string name) => Ask(owner.Caller, name);
+    private Task<Result> DeleteOwnHouseholdAsync(RegisteredAccount owner, string name) =>
+        DeleteOwnHouseholdAsync(owner.Caller, name);
 
-    private Task<Result> Ask(Caller caller, string name)
+    private Task<Result> DeleteOwnHouseholdAsync(Caller caller, string name)
     {
         App.Clock.Set(Noon);
         return App.Send<Result>(new DeleteOwnHousehold(caller, name, Noon.AddMinutes(-1)));
     }
 
-    private async Task<string> NameOf(Caller household) =>
+    private async Task<string> GetHouseholdNameAsync(Caller household) =>
         (await App.Send<Result<Household>>(new GetHousehold(household))).Value.Name;
 
-    private async Task<IReadOnlyList<HouseholdDeletionNotice>> NoticesAsync(Guid account) =>
+    private async Task<IReadOnlyList<HouseholdDeletionNotice>> ListDeletionNoticesAsync(
+        Guid account
+    ) =>
         (
             await App.Send<Result<IReadOnlyList<HouseholdDeletionNotice>>>(
                 new ListHouseholdDeletionNotices(account)
@@ -275,7 +287,7 @@ public class DeletingOwnHousehold
     private Task Dismiss(Guid account, Guid notice) =>
         App.Send<Result>(new DismissHouseholdDeletionNotice(account, notice));
 
-    private async Task<IReadOnlyList<Household>> ListedAsync(Guid account) =>
+    private async Task<IReadOnlyList<Household>> ListHouseholdsAsync(Guid account) =>
         (await App.Send<Result<IReadOnlyList<Household>>>(new ListHouseholds(account))).Value;
 
     private async Task MarkDeletingAsync(Guid householdId)
@@ -288,12 +300,12 @@ public class DeletingOwnHousehold
         );
     }
 
-    private Task GoneAsync(Guid householdId) =>
-        Eventually.Must(
+    private Task WaitUntilHouseholdDeletedAsync(Guid householdId) =>
+        Eventually.MustHoldAsync(
             async () =>
             {
                 await using var db = await Databases.Open(App.System, Databases.AdminResource);
-                return await Databases.Scalar<long>(
+                return await Databases.QueryScalarAsync<long>(
                         db,
                         """SELECT count(*) FROM "Households" WHERE "Id" = @id""",
                         ("id", householdId)

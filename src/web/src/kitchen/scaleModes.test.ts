@@ -11,12 +11,12 @@ import {
   resolveScaleMode,
   isNotScaled,
   createRangeQuantity,
-  createRational,
   renderDisplayed,
   shouldTasteAndAdjust,
   toTaste,
   displayWeightView,
 } from './index'
+import { parseFraction } from '@/test/kitchenFixtures'
 
 interface Fraction {
   n: string | number
@@ -49,15 +49,13 @@ interface LineRow {
 
 const lineRows = readRows<LineRow>('line-modes.json')
 
-const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
-
-function inputQuantity(input: Row['input']): Quantity {
+function toInputQuantity(input: Row['input']): Quantity {
   if (input.kind === 'toTaste') return toTaste()
   const unit = input.unit === undefined ? undefined : findUnit(input.unit)
-  const amount = fraction(input.amount!)
+  const amount = parseFraction(input.amount!)
   if (input.kind === 'exact') return createExactQuantity(amount, unit)
   if (input.kind === 'approximate') return approximate(amount, unit)
-  return createRangeQuantity(amount, fraction(input.to!), unit)
+  return createRangeQuantity(amount, parseFraction(input.to!), unit)
 }
 
 describe('Scale mode golden fixtures', () => {
@@ -66,11 +64,11 @@ describe('Scale mode golden fixtures', () => {
   })
 
   it.each(rows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
-    const quantity = inputQuantity(row.input)
-    const factor = fraction(row.scale)
+    const quantity = toInputQuantity(row.input)
+    const factor = parseFraction(row.scale)
     let text: string
     if (row.view === 'weight') {
-      const estimate = row.weight ? { grams: fraction(row.weight.grams) } : undefined
+      const estimate = row.weight ? { grams: parseFraction(row.weight.grams) } : undefined
       const shown = displayWeightView(quantity, estimate, factor, 'metric', undefined, row.mode)
       text = (shown.isEstimate ? '~' : '') + renderDisplayed(shown.shown, row.names)
     } else {

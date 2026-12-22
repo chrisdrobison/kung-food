@@ -7,7 +7,7 @@ public class DecodingPages
 {
     private const string Words = "Crème brûlée — 1½ cups";
 
-    private static byte[] Bytes(string text, string encoding) =>
+    private static byte[] EncodeText(string text, string encoding) =>
         CodePagesEncodingProvider.Instance.GetEncoding(encoding)!.GetBytes(text);
 
     [Test]
@@ -29,7 +29,7 @@ public class DecodingPages
     [Test]
     public async Task The_charset_the_site_named_wins_over_one_the_page_declares()
     {
-        var content = Bytes($"<meta charset=\"utf-8\">{Words}", "windows-1252");
+        var content = EncodeText($"<meta charset=\"utf-8\">{Words}", "windows-1252");
 
         await Assert
             .That(PageText.Decode(content, "windows-1252"))
@@ -46,7 +46,7 @@ public class DecodingPages
         string declaration
     )
     {
-        var content = Bytes(
+        var content = EncodeText(
             $"<html><head>{declaration}</head><body>{Words}</body></html>",
             "windows-1252"
         );
@@ -58,7 +58,7 @@ public class DecodingPages
     public async Task A_declaration_after_the_first_kilobyte_is_not_read()
     {
         var padding = new string(' ', 1100);
-        var content = Bytes($"{padding}<meta charset=\"windows-1252\">é", "windows-1252");
+        var content = EncodeText($"{padding}<meta charset=\"windows-1252\">é", "windows-1252");
 
         await Assert.That(PageText.Decode(content)).Contains("�");
     }
@@ -94,7 +94,7 @@ public class DecodingPages
     public async Task A_quoted_charset_from_the_content_type_is_read()
     {
         await Assert
-            .That(PageText.Decode(Bytes(Words, "windows-1252"), "\"windows-1252\""))
+            .That(PageText.Decode(EncodeText(Words, "windows-1252"), "\"windows-1252\""))
             .IsEqualTo(Words);
     }
 

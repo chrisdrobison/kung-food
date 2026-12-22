@@ -6,7 +6,7 @@ using KungFood.Application.Imports;
 using KungFood.Domain.Imports;
 using KungFood.Web.Imports;
 using TUnit.Assertions.Enums;
-using static KungFood.Web.Tests.ImportsEdge;
+using static KungFood.Web.Tests.ImportApiFixtures;
 
 namespace KungFood.Web.Tests;
 
@@ -19,7 +19,10 @@ public class ImportFilesOverTheApi
     private static readonly string FilesPath = $"{Root}/files";
 
     /// <summary>Answers every StartFileImport as given and keeps the commands it got.</summary>
-    private static List<StartFileImport> Answering(EdgeOnlySite site, Result<Import> answer)
+    private static List<StartFileImport> CaptureStartFileImportCommands(
+        EdgeOnlySite site,
+        Result<Import> answer
+    )
     {
         var got = new List<StartFileImport>();
         site.Bus.WhenInvokedMessageOf<StartFileImport>(c =>
@@ -34,14 +37,14 @@ public class ImportFilesOverTheApi
     [Test]
     public async Task A_file_is_a_202_at_the_import_with_it_queued_and_named_and_its_name_and_bytes_reach_the_command()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var bytes = new byte[] { 1, 2, 3, 4 };
-        var queued = Queued() with
+        var queued = CreateQueuedImport() with
         {
             SourceUrl = null,
             Kind = ImportSourceKind.File,
             FileName = "stew.pdf",
-            Snapshot = Snapshot(contentType: "application/pdf"),
+            Snapshot = CreatePageSnapshot(contentType: "application/pdf"),
         };
         site.Bus.WhenInvokedMessageOf<StartFileImport>(c =>
                 c.Caller.HouseholdId == Household
@@ -51,8 +54,8 @@ public class ImportFilesOverTheApi
             )
             .RespondWith(Result.Ok(queued));
 
-        var response = await site.Client(Sam)
-            .PostAsync(FilesPath, ImportsOverTheApi.Upload(bytes, "stew.pdf"));
+        var response = await site.CreateClient(Sam)
+            .PostAsync(FilesPath, ImportsOverTheApi.BuildUploadContent(bytes, "stew.pdf"));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
         await Assert.That(response.Headers.Location!.AbsolutePath).IsEqualTo($"{Root}/{ImportId}");
@@ -82,11 +85,11 @@ public class ImportFilesOverTheApi
         string detail
     )
     {
-        using var site = Site();
-        Answering(site, Result.Fail<Import>(new ImportFileInvalid(reason)));
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        CaptureStartFileImportCommands(site, Result.Fail<Import>(new ImportFileInvalid(reason)));
 
-        var response = await site.Client(Sam)
-            .PostAsync(FilesPath, ImportsOverTheApi.Upload([1, 2, 3], "stew.pdf"));
+        var response = await site.CreateClient(Sam)
+            .PostAsync(FilesPath, ImportsOverTheApi.BuildUploadContent([1, 2, 3], "stew.pdf"));
 
         var problem = await AssertProblem(response, 400, "import-file-invalid");
         await Assert.That(problem.GetProperty("detail").GetString()).IsEqualTo(detail);
@@ -95,11 +98,11 @@ public class ImportFilesOverTheApi
     [Test]
     public async Task A_file_too_large_for_the_handler_is_a_413_import_file_too_large()
     {
-        using var site = Site();
-        Answering(site, Result.Fail<Import>(new ImportFileTooLarge()));
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        CaptureStartFileImportCommands(site, Result.Fail<Import>(new ImportFileTooLarge()));
 
-        var response = await site.Client(Sam)
-            .PostAsync(FilesPath, ImportsOverTheApi.Upload([1, 2, 3], "stew.pdf"));
+        var response = await site.CreateClient(Sam)
+            .PostAsync(FilesPath, ImportsOverTheApi.BuildUploadContent([1, 2, 3], "stew.pdf"));
 
         var problem = await AssertProblem(response, 413, "import-file-too-large");
         await Assert
@@ -110,18 +113,19 @@ public class ImportFilesOverTheApi
     [Test]
     public async Task A_missing_part_and_an_empty_part_reach_the_command_as_no_content()
     {
-        using var site = Site();
-        var got = Answering(
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var got = CaptureStartFileImportCommands(
             site,
             Result.Fail<Import>(new ImportFileInvalid(ImportFileReason.Empty))
         );
 
-        await site.Client(Sam)
+        await site.CreateClient(Sam)
             .PostAsync(
                 FilesPath,
                 new MultipartFormDataContent { { new StringContent("x"), "other" } }
             );
-        await site.Client(Sam).PostAsync(FilesPath, ImportsOverTheApi.Upload([], "stew.pdf"));
+        await site.CreateClient(Sam)
+            .PostAsync(FilesPath, ImportsOverTheApi.BuildUploadContent([], "stew.pdf"));
 
         await Assert
             .That(got.Select(c => c.Content.Length))
@@ -133,13 +137,19 @@ public class ImportFilesOverTheApi
     [Test]
     public async Task A_file_over_ten_megabytes_reaches_the_command_because_a_paprika_file_may_be_larger()
     {
-        using var site = Site();
-        var got = Answering(site, Result.Fail<Import>(new ImportFileTooLarge()));
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var got = CaptureStartFileImportCommands(
+            site,
+            Result.Fail<Import>(new ImportFileTooLarge())
+        );
 
-        await site.Client(Sam)
+        await site.CreateClient(Sam)
             .PostAsync(
                 FilesPath,
-                ImportsOverTheApi.Upload(new byte[ImportRules.FileMaxBytes + 1], "stew.pdf")
+                ImportsOverTheApi.BuildUploadContent(
+                    new byte[ImportRules.FileMaxBytes + 1],
+                    "stew.pdf"
+                )
             );
 
         await Assert.That(got.Single().Content.LongLength).IsEqualTo(ImportRules.FileMaxBytes + 1);
@@ -148,13 +158,13 @@ public class ImportFilesOverTheApi
     [Test]
     public async Task A_request_declaring_a_body_over_the_limit_is_a_413_before_it_is_read()
     {
-        using var site = Site();
-        var got = Answering(site, Result.Ok(Queued()));
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var got = CaptureStartFileImportCommands(site, Result.Ok(CreateQueuedImport()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsync(
                 FilesPath,
-                ImportsOverTheApi.Upload(
+                ImportsOverTheApi.BuildUploadContent(
                     new byte[PaprikaRules.FileMaxBytes + 2 * ImportFileSizeLimitAttribute.Framing],
                     "stew.pdf"
                 )

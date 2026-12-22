@@ -12,10 +12,10 @@ namespace KungFood.Web.Tests;
 /// </summary>
 public class McpChangingTheShoppingListOverTheApi
 {
-    private static ShoppingItem Item(string text, bool isChecked = false) =>
-        new(Guid.NewGuid(), null, text, isChecked, McpRecipes.Day, []);
+    private static ShoppingItem CreateItem(string text, bool isChecked = false) =>
+        new(Guid.NewGuid(), null, text, isChecked, McpRecipeFixtures.Day, []);
 
-    private static ShoppingListView Listing(params ShoppingItem[] items) =>
+    private static ShoppingListView CreateShoppingListView(params ShoppingItem[] items) =>
         new(
             [
                 new ShoppingAisle(
@@ -31,7 +31,7 @@ public class McpChangingTheShoppingListOverTheApi
             1
         );
 
-    private static ShoppingChangeOutcome Outcome(
+    private static ShoppingChangeOutcome CreateOutcome(
         ShoppingChangeKind kind,
         ShoppingChangeStatus status,
         ShoppingItem? item = null,
@@ -39,12 +39,12 @@ public class McpChangingTheShoppingListOverTheApi
         string? id = null
     ) => new(new ShoppingChange(kind, text, id), status, item);
 
-    private static ShoppingListUpdate Applied(
+    private static ShoppingListUpdate CreateListUpdate(
         ShoppingListView list,
         params ShoppingChangeOutcome[] outcomes
     ) => new(true, outcomes, [], list);
 
-    private static Task<McpAnswer> Update(
+    private static Task<McpAnswer> CallUpdateToolAsync(
         McpSite site,
         string token,
         object[] changes,
@@ -56,15 +56,16 @@ public class McpChangingTheShoppingListOverTheApi
             confirm is null ? new { changes } : new { changes, confirm }
         );
 
-    private static object Add(string text) => new { action = "add", text };
+    private static object BuildAddEntry(string text) => new { action = "add", text };
 
-    private static object Act(string action, Guid id) => new { action, id = id.ToString() };
+    private static object BuildItemEntry(string action, Guid id) =>
+        new { action, id = id.ToString() };
 
     [Test]
     public async Task The_shopping_tool_has_the_destructive_hint_and_its_inputs()
     {
         using var site = new McpSite();
-        var changing = site.Token(AccessTokenPermissions.ChangeShoppingList);
+        var changing = site.IssueToken(AccessTokenPermissions.ChangeShoppingList);
 
         var seenByChanging = await site.ListToolsAsync(changing);
 
@@ -94,41 +95,41 @@ public class McpChangingTheShoppingListOverTheApi
     )
     {
         using var site = new McpSite();
-        var token = site.Token(permissions);
+        var token = site.IssueToken(permissions);
 
-        var answer = await Update(site, token, [Add("oat milk")]);
+        var answer = await CallUpdateToolAsync(site, token, [BuildAddEntry("oat milk")]);
 
         var error = answer.Message!.Value.GetProperty("error");
         await Assert.That(error.GetProperty("code").GetInt32()).IsEqualTo(-32600);
         await Assert.That(error.GetProperty("message").GetString()).Contains("forbidden");
-        await Assert.That(site.Sent<UpdateShoppingList>()).IsEmpty();
+        await Assert.That(site.FindSent<UpdateShoppingList>()).IsEmpty();
     }
 
     [Test]
     public async Task The_entries_are_sent_in_order_as_the_apps_changes_with_the_confirmation_as_given()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeShoppingList);
-        var milk = Item("Oat milk");
-        site.Answer<UpdateShoppingList>(Result.Ok(Applied(Listing(milk))));
+        var token = site.IssueToken(AccessTokenPermissions.ChangeShoppingList);
+        var milk = CreateItem("Oat milk");
+        site.Answer<UpdateShoppingList>(Result.Ok(CreateListUpdate(CreateShoppingListView(milk))));
         var one = Guid.NewGuid();
         var two = Guid.NewGuid();
         var three = Guid.NewGuid();
 
-        await Update(
+        await CallUpdateToolAsync(
             site,
             token,
             [
-                Add("2 litres oat milk"),
-                Act("check", one),
-                Act("uncheck", two),
-                Act("remove", three),
+                BuildAddEntry("2 litres oat milk"),
+                BuildItemEntry("check", one),
+                BuildItemEntry("uncheck", two),
+                BuildItemEntry("remove", three),
             ],
             confirm: true
         );
-        await Update(site, token, [Add("lemons")]);
+        await CallUpdateToolAsync(site, token, [BuildAddEntry("lemons")]);
 
-        var sent = site.Sent<UpdateShoppingList>();
+        var sent = site.FindSent<UpdateShoppingList>();
         await Assert.That(sent.All(s => s.Caller.HouseholdId == site.Household)).IsTrue();
         await Assert.That(sent[0].Confirm).IsTrue();
         await Assert
@@ -149,38 +150,38 @@ public class McpChangingTheShoppingListOverTheApi
     public async Task What_each_entry_became_is_answered_with_the_list_as_it_now_stands()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeShoppingList);
-        var milk = Item("Oat milk");
-        var lemons = Item("lemons", isChecked: true);
+        var token = site.IssueToken(AccessTokenPermissions.ChangeShoppingList);
+        var milk = CreateItem("Oat milk");
+        var lemons = CreateItem("lemons", isChecked: true);
         site.Answer<UpdateShoppingList>(
             Result.Ok(
-                Applied(
-                    Listing(milk, lemons),
-                    Outcome(
+                CreateListUpdate(
+                    CreateShoppingListView(milk, lemons),
+                    CreateOutcome(
                         ShoppingChangeKind.Add,
                         ShoppingChangeStatus.Added,
                         milk,
                         "2 litres oat milk"
                     ),
-                    Outcome(
+                    CreateOutcome(
                         ShoppingChangeKind.Add,
                         ShoppingChangeStatus.AddedToExisting,
                         milk,
                         "oat milk"
                     ),
-                    Outcome(
+                    CreateOutcome(
                         ShoppingChangeKind.Check,
                         ShoppingChangeStatus.Checked,
                         lemons,
                         id: "x"
                     ),
-                    Outcome(
+                    CreateOutcome(
                         ShoppingChangeKind.Uncheck,
                         ShoppingChangeStatus.Unchecked,
                         lemons,
                         id: "x"
                     ),
-                    Outcome(
+                    CreateOutcome(
                         ShoppingChangeKind.Remove,
                         ShoppingChangeStatus.Removed,
                         lemons,
@@ -190,7 +191,11 @@ public class McpChangingTheShoppingListOverTheApi
             )
         );
 
-        var answer = await Update(site, token, [Add("2 litres oat milk"), Add("oat milk")]);
+        var answer = await CallUpdateToolAsync(
+            site,
+            token,
+            [BuildAddEntry("2 litres oat milk"), BuildAddEntry("oat milk")]
+        );
 
         await Assert.That(answer.IsToolError).IsFalse().Because(answer.Body);
         var results = answer.Structured.GetProperty("results").EnumerateArray().ToList();
@@ -223,31 +228,44 @@ public class McpChangingTheShoppingListOverTheApi
     public async Task A_refused_entry_says_why_and_does_not_hide_the_others()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeShoppingList);
-        var lemons = Item("lemons");
+        var token = site.IssueToken(AccessTokenPermissions.ChangeShoppingList);
+        var lemons = CreateItem("lemons");
         var missing = Guid.NewGuid();
         site.Answer<UpdateShoppingList>(
             Result.Ok(
-                Applied(
-                    Listing(lemons),
-                    Outcome(ShoppingChangeKind.Add, ShoppingChangeStatus.TextMissing, text: "  "),
-                    Outcome(
+                CreateListUpdate(
+                    CreateShoppingListView(lemons),
+                    CreateOutcome(
+                        ShoppingChangeKind.Add,
+                        ShoppingChangeStatus.TextMissing,
+                        text: "  "
+                    ),
+                    CreateOutcome(
                         ShoppingChangeKind.Check,
                         ShoppingChangeStatus.NoSuchItem,
                         id: missing.ToString()
                     ),
-                    Outcome(
+                    CreateOutcome(
                         ShoppingChangeKind.Check,
                         ShoppingChangeStatus.ItemIdInvalid,
                         id: "nope"
                     ),
-                    Outcome(ShoppingChangeKind.Add, ShoppingChangeStatus.TextTooLong, text: "x"),
-                    Outcome(ShoppingChangeKind.Add, ShoppingChangeStatus.Added, lemons, "lemons")
+                    CreateOutcome(
+                        ShoppingChangeKind.Add,
+                        ShoppingChangeStatus.TextTooLong,
+                        text: "x"
+                    ),
+                    CreateOutcome(
+                        ShoppingChangeKind.Add,
+                        ShoppingChangeStatus.Added,
+                        lemons,
+                        "lemons"
+                    )
                 )
             )
         );
 
-        var answer = await Update(site, token, [Add("  ")]);
+        var answer = await CallUpdateToolAsync(site, token, [BuildAddEntry("  ")]);
 
         var results = answer.Structured.GetProperty("results").EnumerateArray().ToList();
         await Assert
@@ -270,23 +288,35 @@ public class McpChangingTheShoppingListOverTheApi
     public async Task A_batch_held_for_confirmation_changes_nothing_and_names_the_item_it_would_remove()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeShoppingList);
-        var milk = Item("Oat milk");
+        var token = site.IssueToken(AccessTokenPermissions.ChangeShoppingList);
+        var milk = CreateItem("Oat milk");
         site.Answer<UpdateShoppingList>(
             Result.Ok(
                 new ShoppingListUpdate(
                     false,
                     [
-                        Outcome(ShoppingChangeKind.Add, ShoppingChangeStatus.Added, text: "lemons"),
-                        Outcome(ShoppingChangeKind.Remove, ShoppingChangeStatus.Removed, milk),
+                        CreateOutcome(
+                            ShoppingChangeKind.Add,
+                            ShoppingChangeStatus.Added,
+                            text: "lemons"
+                        ),
+                        CreateOutcome(
+                            ShoppingChangeKind.Remove,
+                            ShoppingChangeStatus.Removed,
+                            milk
+                        ),
                     ],
                     [milk],
-                    Listing(milk)
+                    CreateShoppingListView(milk)
                 )
             )
         );
 
-        var held = await Update(site, token, [Add("lemons"), Act("remove", milk.Id)]);
+        var held = await CallUpdateToolAsync(
+            site,
+            token,
+            [BuildAddEntry("lemons"), BuildItemEntry("remove", milk.Id)]
+        );
 
         await Assert.That(held.IsToolError).IsFalse();
         await Assert.That(held.Structured.GetProperty("needsConfirmation").GetBoolean()).IsTrue();
@@ -295,43 +325,43 @@ public class McpChangingTheShoppingListOverTheApi
             .That(held.Structured.GetProperty("wouldRemove")[0].GetProperty("id").GetGuid())
             .IsEqualTo(milk.Id);
         await Assert.That(held.Text).Contains("Oat milk").And.Contains("confirm");
-        await Assert.That(site.Sent<UpdateShoppingList>().Single().Confirm).IsFalse();
+        await Assert.That(site.FindSent<UpdateShoppingList>().Single().Confirm).IsFalse();
     }
 
     [Test]
     public async Task A_batch_of_none_or_too_many_entries_is_a_tool_error_that_names_the_limit()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeShoppingList);
+        var token = site.IssueToken(AccessTokenPermissions.ChangeShoppingList);
         site.Answer<UpdateShoppingList>(
             Result.Fail<ShoppingListUpdate>(new ShoppingBatchSizeInvalid())
         );
 
-        var tooMany = await Update(
+        var tooMany = await CallUpdateToolAsync(
             site,
             token,
-            [.. Enumerable.Range(0, 51).Select(i => Add($"thing {i}"))]
+            [.. Enumerable.Range(0, 51).Select(i => BuildAddEntry($"thing {i}"))]
         );
-        var none = await Update(site, token, []);
+        var none = await CallUpdateToolAsync(site, token, []);
 
         await Assert.That(tooMany.IsToolError).IsTrue().Because(tooMany.Body);
         await Assert.That(none.IsToolError).IsTrue().Because(none.Body);
         await Assert.That(tooMany.Text).Contains("50");
-        await Assert.That(site.Sent<UpdateShoppingList>().Count).IsEqualTo(2);
-        await Assert.That(site.Sent<UpdateShoppingList>()[0].Changes.Count).IsEqualTo(51);
-        await Assert.That(site.Sent<UpdateShoppingList>()[1].Changes).IsEmpty();
+        await Assert.That(site.FindSent<UpdateShoppingList>().Count).IsEqualTo(2);
+        await Assert.That(site.FindSent<UpdateShoppingList>()[0].Changes.Count).IsEqualTo(51);
+        await Assert.That(site.FindSent<UpdateShoppingList>()[1].Changes).IsEmpty();
     }
 
     [Test]
     public async Task Any_other_refusal_is_a_tool_error_with_its_own_words()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeShoppingList);
+        var token = site.IssueToken(AccessTokenPermissions.ChangeShoppingList);
         site.Answer<UpdateShoppingList>(
             Result.Fail<ShoppingListUpdate>("the list could not be changed")
         );
 
-        var answer = await Update(site, token, [Add("lemons")]);
+        var answer = await CallUpdateToolAsync(site, token, [BuildAddEntry("lemons")]);
 
         await Assert.That(answer.IsToolError).IsTrue();
         await Assert.That(answer.Text).Contains("the list could not be changed");

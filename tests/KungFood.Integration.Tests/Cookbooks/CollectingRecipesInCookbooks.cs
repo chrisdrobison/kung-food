@@ -18,25 +18,25 @@ public class CollectingRecipesInCookbooks
     [Test]
     public async Task A_new_cookbook_is_listed_with_no_recipes_under_its_cleaned_name_and_description()
     {
-        var sam = await App.NewHouseholdAsync();
-        var before = await App.Listed(sam);
+        var sam = await App.CreateHouseholdAsync();
+        var before = await App.ListCookbooksAsync(sam);
 
         var made = await App.MakeCookbook(sam, "  Week   nights ", " Done in thirty minutes ");
 
         await Assert.That(before).IsEmpty();
-        var listed = await App.Listed(sam);
+        var listed = await App.ListCookbooksAsync(sam);
         await Assert.That(listed.Count).IsEqualTo(1);
         await Assert.That(listed[0].Id).IsEqualTo(made.Id);
         await Assert.That(listed[0].Name).IsEqualTo("Week nights");
         await Assert.That(listed[0].Description).IsEqualTo("Done in thirty minutes");
         await Assert.That(listed[0].RecipeCount).IsEqualTo(0);
-        await Assert.That((await App.Opened(sam, made)).Recipes).IsEmpty();
+        await Assert.That((await App.OpenCookbookAsync(sam, made)).Recipes).IsEmpty();
     }
 
     [Test]
     public async Task Cookbooks_are_listed_by_name_without_regard_to_case_each_with_its_recipe_count()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var (stew, soup) = (await App.MakeRecipe(sam, "Stew"), await App.MakeRecipe(sam, "Soup"));
         await App.MakeCookbook(sam, "banana", "Fruit");
         var apple = await App.MakeCookbook(sam, "Apple");
@@ -46,7 +46,7 @@ public class CollectingRecipesInCookbooks
         await App.Add(sam, apple, soup);
         await App.Add(sam, apricot, soup);
 
-        var listed = await App.Listed(sam);
+        var listed = await App.ListCookbooksAsync(sam);
 
         await Assert
             .That(listed.Select(c => $"{c.Name}:{c.RecipeCount}"))
@@ -61,7 +61,7 @@ public class CollectingRecipesInCookbooks
     [Test]
     public async Task A_recipe_added_to_a_cookbook_is_listed_by_it_and_the_recipe_knows_the_cookbook()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var chili = (
             await App.Send<Result<Recipe>>(
@@ -78,7 +78,7 @@ public class CollectingRecipesInCookbooks
         var added = await App.Add(sam, cookbook, chili);
 
         await Assert.That(added.IsSuccess).IsTrue();
-        var opened = await App.Opened(sam, cookbook);
+        var opened = await App.OpenCookbookAsync(sam, cookbook);
         await Assert.That(opened.Recipes.Select(r => r.Id)).IsEquivalentTo([chili.Id]);
         await Assert.That(opened.Recipes[0].Tags).IsEquivalentTo(["spicy"]);
         await Assert.That(opened.Recipes[0].ShownMinutes).IsEqualTo(40);
@@ -86,13 +86,13 @@ public class CollectingRecipesInCookbooks
             new ListCookbooksOfRecipe(sam, chili.Id)
         );
         await Assert.That(of.Value).IsEquivalentTo([new CookbookRef(cookbook.Id, "Weeknights")]);
-        await Assert.That((await App.Listed(sam))[0].RecipeCount).IsEqualTo(1);
+        await Assert.That((await App.ListCookbooksAsync(sam))[0].RecipeCount).IsEqualTo(1);
     }
 
     [Test]
     public async Task Recipes_are_added_at_the_end_and_adding_one_already_there_changes_nothing_not_even_the_updated_time()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         App.Clock.Set(Noon);
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var a = await App.MakeRecipe(sam, "Ants on a log");
@@ -108,8 +108,8 @@ public class CollectingRecipesInCookbooks
         var again = await App.Add(sam, cookbook, b);
 
         await Assert.That(again.IsSuccess).IsTrue();
-        var opened = await App.Opened(sam, cookbook);
-        await Assert.That(opened.Titles()).IsEqualTo("Beans, Chili, Ants on a log");
+        var opened = await App.OpenCookbookAsync(sam, cookbook);
+        await Assert.That(opened.JoinTitles()).IsEqualTo("Beans, Chili, Ants on a log");
         await Assert.That(opened.Cookbook.CreatedAt).IsEqualTo(Noon);
         await Assert.That(opened.Cookbook.UpdatedAt).IsEqualTo(Noon.AddMinutes(2));
     }
@@ -117,7 +117,7 @@ public class CollectingRecipesInCookbooks
     [Test]
     public async Task The_cookbooks_holding_a_recipe_are_listed_by_name_without_regard_to_case()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var (pie, rice) = (await App.MakeRecipe(sam, "Pie"), await App.MakeRecipe(sam, "Rice"));
         var zeta = await App.MakeCookbook(sam, "zeta");
         var alpha = await App.MakeCookbook(sam, "Alpha");
@@ -148,7 +148,7 @@ public class CollectingRecipesInCookbooks
     [Test]
     public async Task Removing_a_recipe_closes_the_gap_keeps_the_recipe_and_the_next_one_added_goes_after_the_rest()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         App.Clock.Set(Noon);
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var a = await App.MakeRecipe(sam, "A");
@@ -160,14 +160,16 @@ public class CollectingRecipesInCookbooks
 
         App.Clock.Set(Noon.AddMinutes(1));
         var removed = await App.Send<Result>(new RemoveRecipeFromCookbook(sam, cookbook.Id, b.Id));
-        var afterRemoval = await App.Opened(sam, cookbook);
+        var afterRemoval = await App.OpenCookbookAsync(sam, cookbook);
         App.Clock.Set(Noon.AddMinutes(2));
         await App.Add(sam, cookbook, d);
 
         await Assert.That(removed.IsSuccess).IsTrue();
-        await Assert.That(afterRemoval.Titles()).IsEqualTo("A, C");
+        await Assert.That(afterRemoval.JoinTitles()).IsEqualTo("A, C");
         await Assert.That(afterRemoval.Cookbook.UpdatedAt).IsEqualTo(Noon.AddMinutes(1));
-        await Assert.That((await App.Opened(sam, cookbook)).Titles()).IsEqualTo("A, C, D");
+        await Assert
+            .That((await App.OpenCookbookAsync(sam, cookbook)).JoinTitles())
+            .IsEqualTo("A, C, D");
         var of = await App.Send<Result<IReadOnlyList<CookbookRef>>>(
             new ListCookbooksOfRecipe(sam, b.Id)
         );
@@ -179,7 +181,7 @@ public class CollectingRecipesInCookbooks
     [Test]
     public async Task Removing_a_recipe_that_is_not_in_the_cookbook_changes_nothing_not_even_the_updated_time()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         App.Clock.Set(Noon);
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var a = await App.MakeRecipe(sam, "A");
@@ -192,15 +194,15 @@ public class CollectingRecipesInCookbooks
         );
 
         await Assert.That(notThere.IsSuccess).IsTrue();
-        var opened = await App.Opened(sam, cookbook);
-        await Assert.That(opened.Titles()).IsEqualTo("A");
+        var opened = await App.OpenCookbookAsync(sam, cookbook);
+        await Assert.That(opened.JoinTitles()).IsEqualTo("A");
         await Assert.That(opened.Cookbook.UpdatedAt).IsEqualTo(Noon);
     }
 
     [Test]
     public async Task The_order_can_be_set_is_kept_and_stamps_the_updated_time()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         App.Clock.Set(Noon);
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var a = await App.MakeRecipe(sam, "A");
@@ -215,15 +217,15 @@ public class CollectingRecipesInCookbooks
         );
 
         await Assert.That(ordered.IsSuccess).IsTrue();
-        var opened = await App.Opened(sam, cookbook);
-        await Assert.That(opened.Titles()).IsEqualTo("C, A, B");
+        var opened = await App.OpenCookbookAsync(sam, cookbook);
+        await Assert.That(opened.JoinTitles()).IsEqualTo("C, A, B");
         await Assert.That(opened.Cookbook.UpdatedAt).IsEqualTo(Noon.AddMinutes(1));
     }
 
     [Test]
     public async Task An_order_that_is_not_exactly_the_cookbook_s_recipes_is_refused_and_changes_nothing()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         App.Clock.Set(Noon);
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var a = await App.MakeRecipe(sam, "A");
@@ -238,15 +240,15 @@ public class CollectingRecipesInCookbooks
         );
 
         await Assert.That(refused.HasError<CookbookOrderMismatch>()).IsTrue();
-        var opened = await App.Opened(sam, cookbook);
-        await Assert.That(opened.Titles()).IsEqualTo("A, B");
+        var opened = await App.OpenCookbookAsync(sam, cookbook);
+        await Assert.That(opened.JoinTitles()).IsEqualTo("A, B");
         await Assert.That(opened.Cookbook.UpdatedAt).IsEqualTo(Noon);
     }
 
     [Test]
     public async Task A_cookbook_holds_at_most_five_hundred_recipes()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Everything");
         var last = await App.MakeRecipe(sam, "One too many");
         Recipe? first = null;
@@ -262,7 +264,7 @@ public class CollectingRecipesInCookbooks
 
         await Assert.That(full.HasError<CookbookFull>()).IsTrue();
         await Assert.That(again.IsSuccess).IsTrue();
-        var opened = await App.Opened(sam, cookbook);
+        var opened = await App.OpenCookbookAsync(sam, cookbook);
         await Assert.That(opened.Recipes.Count).IsEqualTo(500);
         await Assert.That(opened.Recipes[^1].Title).IsEqualTo("Recipe 499");
     }
@@ -270,7 +272,7 @@ public class CollectingRecipesInCookbooks
     [Test]
     public async Task Deleting_a_recipe_takes_it_out_of_every_cookbook_and_leaves_the_order_of_the_rest()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var weeknights = await App.MakeCookbook(sam, "Weeknights");
         var holidays = await App.MakeCookbook(sam, "Holidays");
         var rice = await App.MakeRecipe(sam, "Rice");
@@ -283,10 +285,12 @@ public class CollectingRecipesInCookbooks
         var deleted = await App.Send<Result>(new DeleteRecipe(sam, pie.Id));
 
         await Assert.That(deleted.IsSuccess).IsTrue();
-        await Assert.That((await App.Opened(sam, weeknights)).Titles()).IsEqualTo("Rice, Beans");
-        await Assert.That((await App.Opened(sam, holidays)).Recipes).IsEmpty();
         await Assert
-            .That((await App.Listed(sam)).Select(c => $"{c.Name}:{c.RecipeCount}"))
+            .That((await App.OpenCookbookAsync(sam, weeknights)).JoinTitles())
+            .IsEqualTo("Rice, Beans");
+        await Assert.That((await App.OpenCookbookAsync(sam, holidays)).Recipes).IsEmpty();
+        await Assert
+            .That((await App.ListCookbooksAsync(sam)).Select(c => $"{c.Name}:{c.RecipeCount}"))
             .IsEquivalentTo(["Holidays:0", "Weeknights:2"], CollectionOrdering.Matching);
         var of = await App.Send<Result<IReadOnlyList<CookbookRef>>>(
             new ListCookbooksOfRecipe(sam, pie.Id)
@@ -297,7 +301,7 @@ public class CollectingRecipesInCookbooks
     [Test]
     public async Task A_recipe_added_after_another_was_deleted_still_goes_last()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var first = await App.MakeRecipe(sam, "First");
         var gone = await App.MakeRecipe(sam, "Gone");
@@ -311,14 +315,14 @@ public class CollectingRecipesInCookbooks
         await App.Add(sam, cookbook, next);
 
         await Assert
-            .That((await App.Opened(sam, cookbook)).Recipes.Select(r => r.Id))
+            .That((await App.OpenCookbookAsync(sam, cookbook)).Recipes.Select(r => r.Id))
             .IsEquivalentTo([first.Id, last.Id, next.Id], CollectionOrdering.Matching);
     }
 
     [Test]
     public async Task Deleting_a_cookbook_keeps_its_recipes_and_the_other_cookbooks()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var weeknights = await App.MakeCookbook(sam, "Weeknights");
         var sundays = await App.MakeCookbook(sam, "Sundays");
         var pie = await App.MakeRecipe(sam, "Pie");
@@ -333,7 +337,7 @@ public class CollectingRecipesInCookbooks
         var read = await App.Send<Result<CookbookContents>>(new GetCookbook(sam, weeknights.Id));
         await Assert.That(read.HasError<NoSuchCookbook>()).IsTrue();
         await Assert
-            .That((await App.Listed(sam)).Select(c => $"{c.Name}:{c.RecipeCount}"))
+            .That((await App.ListCookbooksAsync(sam)).Select(c => $"{c.Name}:{c.RecipeCount}"))
             .IsEquivalentTo(["Sundays:1"]);
         var recipe = await App.Send<Result<Recipe>>(new GetRecipe(sam, pie.Id));
         await Assert.That(recipe.IsSuccess).IsTrue();
@@ -346,7 +350,7 @@ public class CollectingRecipesInCookbooks
     [Test]
     public async Task Renaming_and_describing_a_cookbook_stamps_the_updated_time_and_leaves_its_recipes_order_and_created_time_alone()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         App.Clock.Set(Noon);
         var cookbook = await App.MakeCookbook(sam, "Weeknights", "Fast");
         var a = await App.MakeRecipe(sam, "A");
@@ -361,18 +365,18 @@ public class CollectingRecipesInCookbooks
 
         await Assert.That(updated.Value.Name).IsEqualTo("Quick dinners");
         await Assert.That(updated.Value.Description).IsNull();
-        var opened = await App.Opened(sam, cookbook);
+        var opened = await App.OpenCookbookAsync(sam, cookbook);
         await Assert.That(opened.Cookbook.Name).IsEqualTo("Quick dinners");
         await Assert.That(opened.Cookbook.Description).IsNull();
         await Assert.That(opened.Cookbook.CreatedAt).IsEqualTo(Noon);
         await Assert.That(opened.Cookbook.UpdatedAt).IsEqualTo(Noon.AddHours(2));
-        await Assert.That(opened.Titles()).IsEqualTo("B, A");
+        await Assert.That(opened.JoinTitles()).IsEqualTo("B, A");
     }
 
     [Test]
     public async Task A_cookbook_that_does_not_exist_is_not_found_for_every_use()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var pie = await App.MakeRecipe(sam, "Pie");
         var missing = Guid.NewGuid();
 
@@ -390,13 +394,13 @@ public class CollectingRecipesInCookbooks
 
         foreach (var result in results)
             await Assert.That(result.HasError<NoSuchCookbook>()).IsTrue();
-        await Assert.That(await App.Listed(sam)).IsEmpty();
+        await Assert.That(await App.ListCookbooksAsync(sam)).IsEmpty();
     }
 
     [Test]
     public async Task A_recipe_that_does_not_exist_cannot_be_added_and_has_no_cookbooks_to_list()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         App.Clock.Set(Noon);
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var missing = Guid.NewGuid();
@@ -409,7 +413,7 @@ public class CollectingRecipesInCookbooks
 
         await Assert.That(added.HasError<NoSuchRecipe>()).IsTrue();
         await Assert.That(of.HasError<NoSuchRecipe>()).IsTrue();
-        var opened = await App.Opened(sam, cookbook);
+        var opened = await App.OpenCookbookAsync(sam, cookbook);
         await Assert.That(opened.Recipes).IsEmpty();
         await Assert.That(opened.Cookbook.UpdatedAt).IsEqualTo(Noon);
     }

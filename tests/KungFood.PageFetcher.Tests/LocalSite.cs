@@ -26,7 +26,7 @@ internal sealed class LocalSite : IAsyncDisposable
 
     public ConcurrentQueue<RecordedRequest> Requests { get; }
 
-    public Uri Url(string path) => new(Address, path);
+    public Uri BuildUrl(string path) => new(Address, path);
 
     public static async Task<LocalSite> StartAsync(Func<HttpContext, Task> handler)
     {

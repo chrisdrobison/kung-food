@@ -8,7 +8,7 @@ namespace KungFood.Testing;
 public static class PaprikaFixtures
 {
     /// <summary>The fields of an invented recipe; a test replaces or removes the ones it is about.</summary>
-    public static Dictionary<string, object?> Recipe(string name, string? photo = null)
+    public static Dictionary<string, object?> CreateRecipeFields(string name, string? photo = null)
     {
         var fields = new Dictionary<string, object?>
         {
@@ -35,9 +35,9 @@ public static class PaprikaFixtures
         return fields;
     }
 
-    public static string PhotoData(byte[] picture) => Convert.ToBase64String(picture);
+    public static string EncodePhotoData(byte[] picture) => Convert.ToBase64String(picture);
 
-    public static string Json(Dictionary<string, object?> fields) =>
+    public static string SerializeToJson(Dictionary<string, object?> fields) =>
         JsonSerializer.Serialize(fields);
 
     public static byte[] Gzip(byte[] content)
@@ -65,18 +65,20 @@ public static class PaprikaFixtures
     }
 
     /// <summary>The entry of a recipe: its gzipped JSON, named for the recipe.</summary>
-    public static (string Name, byte[] Content) Entry(Dictionary<string, object?> fields) =>
-        ($"{fields["name"]}.paprikarecipe", Gzip(Json(fields)));
+    public static (string Name, byte[] Content) CreateZipEntry(
+        Dictionary<string, object?> fields
+    ) => ($"{fields["name"]}.paprikarecipe", Gzip(SerializeToJson(fields)));
 
     /// <summary>A whole export: one gzipped entry per recipe.</summary>
-    public static byte[] Library(params Dictionary<string, object?>[] recipes) =>
-        Zip([.. recipes.Select(Entry)]);
+    public static byte[] CreateLibrary(params Dictionary<string, object?>[] recipes) =>
+        Zip([.. recipes.Select(CreateZipEntry)]);
 
     /// <summary>An export whose entries are the given bytes under the given names, as an export with damaged entries would be.</summary>
-    public static byte[] LibraryOf(params (string Name, byte[] Content)[] entries) => Zip(entries);
+    public static byte[] CreateLibraryFromEntries(params (string Name, byte[] Content)[] entries) =>
+        Zip(entries);
 
     /// <summary>An entry that unpacks to far more than any recipe, from a few kilobytes: gzipped spaces.</summary>
-    public static (string Name, byte[] Content) BombEntry(string name, long unpackedBytes)
+    public static (string Name, byte[] Content) CreateBombEntry(string name, long unpackedBytes)
     {
         using var packed = new MemoryStream();
         using (var gzip = new GZipStream(packed, CompressionLevel.SmallestSize, leaveOpen: true))

@@ -17,7 +17,7 @@ public class RecipeTagsKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var chili = Sample("Chili", "Weeknight", "Crème Brûlée", "spicy");
+        var chili = CreateSampleRecipe("Chili", "Weeknight", "Crème Brûlée", "spicy");
         await recipes.AddAsync(home, chili, account);
         await recipes.ReplaceAsync(
             home,
@@ -45,11 +45,11 @@ public class RecipeTagsKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var plain = Sample("Toast");
+        var plain = CreateSampleRecipe("Toast");
         await recipes.AddAsync(home, plain, account);
 
         await using var admin = await Databases.Open(System, Databases.AdminResource);
-        var defaults = await Databases.Scalar<string>(
+        var defaults = await Databases.QueryScalarAsync<string>(
             admin,
             """
             SELECT string_agg(column_default, ',' ORDER BY column_name) FROM information_schema.columns
@@ -67,11 +67,11 @@ public class RecipeTagsKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var chili = Sample("Chili", "Weeknight", "Vegetarian");
-        var creme = Sample("Creme caramel", "Crème");
+        var chili = CreateSampleRecipe("Chili", "Weeknight", "Vegetarian");
+        var creme = CreateSampleRecipe("Creme caramel", "Crème");
         await recipes.AddAsync(home, chili, account);
         await recipes.AddAsync(home, creme, account);
-        await recipes.AddAsync(home, Sample("Toast"), account);
+        await recipes.AddAsync(home, CreateSampleRecipe("Toast"), account);
 
         var one = await recipes.ListAsync(home, [TagKey.BuildTagKey("WEEKNIGHT")]);
         var accent = await recipes.ListAsync(home, [TagKey.BuildTagKey("creme")]);
@@ -100,7 +100,7 @@ public class RecipeTagsKeptApart
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
         await recipes.AddAsync(
             home,
-            Sample("Old", "vegetarian", "Weeknight") with
+            CreateSampleRecipe("Old", "vegetarian", "Weeknight") with
             {
                 CreatedAt = Day,
             },
@@ -108,7 +108,7 @@ public class RecipeTagsKeptApart
         );
         await recipes.AddAsync(
             home,
-            Sample("Newer", "Vegetarian", "freezes well") with
+            CreateSampleRecipe("Newer", "Vegetarian", "freezes well") with
             {
                 CreatedAt = Day.AddDays(1),
             },
@@ -116,7 +116,7 @@ public class RecipeTagsKeptApart
         );
         await recipes.AddAsync(
             home,
-            Sample("Newest", "VEGETARIAN") with
+            CreateSampleRecipe("Newest", "VEGETARIAN") with
             {
                 CreatedAt = Day.AddDays(2),
             },
@@ -135,9 +135,9 @@ public class RecipeTagsKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var soup = Sample("Barley Soup", "freezes well");
+        var soup = CreateSampleRecipe("Barley Soup", "freezes well");
         await recipes.AddAsync(home, soup, account);
-        await recipes.AddAsync(home, Sample("Pancakes", "breakfast"), account);
+        await recipes.AddAsync(home, CreateSampleRecipe("Pancakes", "breakfast"), account);
 
         var exact = await recipes.SearchAsync(home, "freezes", 50);
         var typo = await recipes.SearchAsync(home, "freezs", 50);
@@ -155,7 +155,7 @@ public class RecipeTagsKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var both = Sample("Soup", "lentils") with
+        var both = CreateSampleRecipe("Soup", "lentils") with
         {
             IngredientGroups =
             [
@@ -166,7 +166,7 @@ public class RecipeTagsKeptApart
                 ),
             ],
         };
-        var titled = Sample("Lentil Stew", "lentils");
+        var titled = CreateSampleRecipe("Lentil Stew", "lentils");
         await recipes.AddAsync(home, both, account);
         await recipes.AddAsync(home, titled, account);
 
@@ -188,10 +188,10 @@ public class RecipeTagsKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var chili = Sample("Lentil Chili", "weeknight");
+        var chili = CreateSampleRecipe("Lentil Chili", "weeknight");
         await recipes.AddAsync(home, chili, account);
-        await recipes.AddAsync(home, Sample("Lentil Stew", "weekend"), account);
-        await recipes.AddAsync(home, Sample("Weeknight Pasta", "weeknight"), account);
+        await recipes.AddAsync(home, CreateSampleRecipe("Lentil Stew", "weekend"), account);
+        await recipes.AddAsync(home, CreateSampleRecipe("Weeknight Pasta", "weeknight"), account);
 
         var found = await recipes.SearchAsync(
             home,
@@ -210,8 +210,8 @@ public class RecipeTagsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var mine = Sample("Lentil Soup", "weeknight");
-        var theirs = Sample("Lentil Stew", "weeknight", "secret");
+        var mine = CreateSampleRecipe("Lentil Soup", "weeknight");
+        var theirs = CreateSampleRecipe("Lentil Stew", "weeknight", "secret");
         await recipes.AddAsync(seeded.HouseholdA, mine, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
 
@@ -240,7 +240,7 @@ public class RecipeTagsKeptApart
     {
         await using var opened = await Open();
         var (recipes, home, account) = (opened.Recipes, opened.Household, opened.Account);
-        var chili = Sample("Chili", "weeknight");
+        var chili = CreateSampleRecipe("Chili", "weeknight");
         await recipes.AddAsync(home, chili, account);
 
         await recipes.RemoveAsync(home, chili.Id);
@@ -283,7 +283,7 @@ public class RecipeTagsKeptApart
         }
     }
 
-    private static Recipe Sample(string title, params string[] tags) =>
+    private static Recipe CreateSampleRecipe(string title, params string[] tags) =>
         new(
             Guid.NewGuid(),
             title,

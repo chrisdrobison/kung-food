@@ -16,9 +16,9 @@ internal static class PlanningScenes
     public static readonly DateOnly Week = new(2026, 12, 14);
     public static readonly DateOnly NextWeek = new(2026, 12, 21);
 
-    public static DateOnly Day(int fromMonday) => Week.AddDays(fromMonday);
+    public static DateOnly GetDay(int fromMonday) => Week.AddDays(fromMonday);
 
-    public static async Task<Recipe> Recipe(
+    public static async Task<Recipe> CreateRecipeAsync(
         this UseCaseSystem app,
         Caller who,
         string title,
@@ -49,7 +49,7 @@ internal static class PlanningScenes
             )
         ).Value;
 
-    public static async Task<Recipe> RecipeTaking(
+    public static async Task<Recipe> CreateTimedRecipeAsync(
         this UseCaseSystem app,
         Caller who,
         string title,
@@ -89,8 +89,11 @@ internal static class PlanningScenes
         params IngredientLineInput[] lines
     ) => Shopping.ShoppingScenes.MakeRecipe(app, who, title, lines);
 
-    public static async Task<Eater> Eater(this UseCaseSystem app, Caller who, string name) =>
-        (await app.Send<Result<Eater>>(new AddEater(who, name, []))).Value;
+    public static async Task<Eater> AddEaterAsync(
+        this UseCaseSystem app,
+        Caller who,
+        string name
+    ) => (await app.Send<Result<Eater>>(new AddEater(who, name, []))).Value;
 
     public static Task<Result<WeekPlanView>> Plan(
         this UseCaseSystem app,
@@ -196,10 +199,10 @@ internal static class PlanningScenes
             new UpdatePlannedMeal(who, Week, mealId, numerator, denominator, eaters, note)
         );
 
-    public static PlannedMealView MealOn(this WeekPlanView view, DateOnly day, int position) =>
+    public static PlannedMealView GetMealOn(this WeekPlanView view, DateOnly day, int position) =>
         view.Meals.Single(m => m.Meal.Day == day && m.Meal.Position == position);
 
-    public static string[] TitlesOn(this WeekPlanView view, DateOnly day) =>
+    public static string[] GetTitlesOn(this WeekPlanView view, DateOnly day) =>
         [
             .. view
                 .Meals.Where(m => m.Meal.Day == day)
@@ -207,13 +210,13 @@ internal static class PlanningScenes
                 .Select(m => m.Title ?? "Eating out"),
         ];
 
-    public static int[] PositionsOn(this WeekPlanView view, DateOnly day) =>
+    public static int[] GetPositionsOn(this WeekPlanView view, DateOnly day) =>
         [.. view.Meals.Where(m => m.Meal.Day == day).Select(m => m.Meal.Position).Order()];
 
-    public static async Task<Guid> OnlyMealOn(
+    public static async Task<Guid> GetOnlyMealOnAsync(
         this UseCaseSystem app,
         Caller who,
         DateOnly day,
         int position = 0
-    ) => (await app.Read(who)).MealOn(day, position).Meal.Id;
+    ) => (await app.Read(who)).GetMealOn(day, position).Meal.Id;
 }

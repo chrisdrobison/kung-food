@@ -6,14 +6,14 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { frac, household, householdId, line, soupId } from '@/test/recipeFakes'
+import { makeFraction, household, householdId, makeLine, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
 type KnownFood = NonNullable<IngredientLineDetail['knownFood']>
-const known = (id: string, name: string, scaleMode: KnownFood['scaleMode'] | undefined): KnownFood =>
+const makeKnown = (id: string, name: string, scaleMode: KnownFood['scaleMode'] | undefined): KnownFood =>
   ({ id, name, category: 'Spice', aisle: 'SpicesAndSeasonings', ...(scaleMode ? { scaleMode } : {}) }) as KnownFood
 
-const recipe = (scaleMode: { salt?: KnownFood['scaleMode']; eggs?: KnownFood['scaleMode'] } = { salt: 'sublinear', eggs: 'discrete' }): RecipeDetail => ({
+const makeRecipe = (scaleMode: { salt?: KnownFood['scaleMode']; eggs?: KnownFood['scaleMode'] } = { salt: 'sublinear', eggs: 'discrete' }): RecipeDetail => ({
   id: soupId,
   title: 'Custard',
   createdAt: '2026-12-01T10:00:00Z',
@@ -24,24 +24,24 @@ const recipe = (scaleMode: { salt?: KnownFood['scaleMode']; eggs?: KnownFood['sc
       id: 'g1',
       name: null,
       lines: [
-        line('salt', { text: '1 tsp salt', quantity: frac(1), unit: 'tsp', food: 'salt', knownFood: known('salt', 'Salt', scaleMode.salt) }),
-        line('flour', { text: '1 cup flour', quantity: frac(1), unit: 'cup', food: 'flour', knownFood: known('flour', 'Flour', 'linear') }),
-        line('eggs', { text: '3 eggs', quantity: frac(3), food: 'eggs', knownFood: known('egg', 'Egg', scaleMode.eggs) }),
+        makeLine('salt', { text: '1 tsp salt', quantity: makeFraction(1), unit: 'tsp', food: 'salt', knownFood: makeKnown('salt', 'Salt', scaleMode.salt) }),
+        makeLine('flour', { text: '1 cup flour', quantity: makeFraction(1), unit: 'cup', food: 'flour', knownFood: makeKnown('flour', 'Flour', 'linear') }),
+        makeLine('eggs', { text: '3 eggs', quantity: makeFraction(3), food: 'eggs', knownFood: makeKnown('egg', 'Egg', scaleMode.eggs) }),
       ],
     },
   ],
   stepGroups: [{ id: 's1', name: null, steps: [{ id: 'a', text: 'Whisk the eggs with salt.', links: [{ lineId: 'salt', start: 20, length: 4 }] }] }],
 })
 
-const byPurpose = (): RecipeDetail => ({
-  ...recipe(),
+const makeByPurpose = (): RecipeDetail => ({
+  ...makeRecipe(),
   ingredientGroups: [
     {
       id: 'g1',
       name: null,
       lines: [
-        line('butter', { text: '2 tbsp butter, for greasing', quantity: frac(2), unit: 'tbsp', food: 'butter', note: 'for greasing', knownFood: known('butter', 'Butter', 'linear') }),
-        line('parsley', { text: '1 tbsp parsley, chopped, for garnish', quantity: frac(1), unit: 'tbsp', food: 'parsley', note: 'chopped, for garnish', knownFood: known('parsley', 'Parsley', 'linear') }),
+        makeLine('butter', { text: '2 tbsp butter, for greasing', quantity: makeFraction(2), unit: 'tbsp', food: 'butter', note: 'for greasing', knownFood: makeKnown('butter', 'Butter', 'linear') }),
+        makeLine('parsley', { text: '1 tbsp parsley, chopped, for garnish', quantity: makeFraction(1), unit: 'tbsp', food: 'parsley', note: 'chopped, for garnish', knownFood: makeKnown('parsley', 'Parsley', 'linear') }),
       ],
     },
   ],
@@ -49,7 +49,7 @@ const byPurpose = (): RecipeDetail => ({
 })
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
-const answers = (detail: RecipeDetail) => ({
+const buildAnswerRoutes = (detail: RecipeDetail) => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
   [recipePath]: () => Response.json(detail),
@@ -61,7 +61,7 @@ const mounted: { stop: () => void; root: HTMLElement }[] = []
 async function open(path: string, detail: RecipeDetail, width = 1360) {
   stubViewport(width)
   stubContainerWidth(width)
-  const app = await mountRoutedApp(path, answers(detail), true)
+  const app = await mountRoutedApp(path, buildAnswerRoutes(detail), true)
   mounted.push(app)
   await vi.waitFor(() => expect(app.root.textContent).not.toContain('Loading recipe'))
   return app
@@ -69,7 +69,7 @@ async function open(path: string, detail: RecipeDetail, width = 1360) {
 
 type Mounted = Awaited<ReturnType<typeof open>>
 
-const lines = (app: Mounted) =>
+const readLines = (app: Mounted) =>
   [...app.root.querySelectorAll('[data-ingredient]')].map((li) => ({
     amount: li.querySelector('[data-amount]')!.textContent!.replace(/\s+/g, ' ').trim(),
     flagged: li.querySelector('[data-taste-adjust]') !== null,
@@ -93,9 +93,9 @@ afterEach(() => {
 describe('scale modes on the recipe page', () => {
   it('says taste and adjust after a seasoning scaled up and nothing after flour', async () => {
     setScale('2')
-    const app = await open(`/recipes/${soupId}`, recipe())
+    const app = await open(`/recipes/${soupId}`, makeRecipe())
 
-    expect(lines(app)).toEqual([
+    expect(readLines(app)).toEqual([
       { amount: '2 tsp', flagged: true },
       { amount: '2 cups', flagged: false },
       { amount: '6', flagged: false },
@@ -104,15 +104,15 @@ describe('scale modes on the recipe page', () => {
 
   it('shows the whole numbers around a count that cannot be split', async () => {
     setScale('1/2')
-    const app = await open(`/recipes/${soupId}`, recipe())
+    const app = await open(`/recipes/${soupId}`, makeRecipe())
 
-    expect(lines(app).map((l) => l.amount)).toEqual(['½ tsp', '½ cup', '1 to 2'])
-    expect(lines(app).some((l) => l.flagged)).toBe(false)
+    expect(readLines(app).map((l) => l.amount)).toEqual(['½ tsp', '½ cup', '1 to 2'])
+    expect(readLines(app).some((l) => l.flagged)).toBe(false)
   })
 
   it('shows a fixed line as written with not scaled, and a garnish as to taste', async () => {
     setScale('2')
-    const app = await open(`/recipes/${soupId}`, byPurpose())
+    const app = await open(`/recipes/${soupId}`, makeByPurpose())
 
     const rows = [...app.root.querySelectorAll('[data-ingredient]')].map((li) => ({
       amount: li.querySelector('[data-amount]')!.textContent!.replace(/\s+/g, ' ').trim(),
@@ -127,13 +127,13 @@ describe('scale modes on the recipe page', () => {
 
   it('reads a recipe kept before scale modes as linear', async () => {
     setScale('1/2')
-    const app = await open(`/recipes/${soupId}`, recipe({}))
-    expect(lines(app)[2]!.amount).toBe('1½')
+    const app = await open(`/recipes/${soupId}`, makeRecipe({}))
+    expect(readLines(app)[2]!.amount).toBe('1½')
 
     localStorage.clear()
     setScale('2')
-    const doubled = await open(`/recipes/${soupId}`, recipe({}))
-    expect(lines(doubled)[0]).toEqual({ amount: '2 tsp', flagged: false })
+    const doubled = await open(`/recipes/${soupId}`, makeRecipe({}))
+    expect(readLines(doubled)[0]).toEqual({ amount: '2 tsp', flagged: false })
   })
 })
 
@@ -142,7 +142,7 @@ describe('scale modes in cook mode', () => {
 
   it('shows the same amounts and words in the ingredient sheet and the step', async () => {
     setScale('2')
-    const app = await open(`/recipes/${soupId}/cook`, recipe(), 390)
+    const app = await open(`/recipes/${soupId}/cook`, makeRecipe(), 390)
 
     const step = app.root.querySelector('[data-step-ingredients]')!
     expect(step.querySelector('[data-taste-adjust]')).not.toBeNull()
@@ -159,7 +159,7 @@ describe('scale modes in cook mode', () => {
 
   it('shows a count that cannot be split as the whole numbers around it', async () => {
     setScale('1/2')
-    const app = await open(`/recipes/${soupId}/cook`, recipe(), 390)
+    const app = await open(`/recipes/${soupId}/cook`, makeRecipe(), 390)
 
     app.button('Ingredients').focus()
     app.button('Ingredients').click()
@@ -174,7 +174,7 @@ describe('scale modes in cook mode', () => {
 
   it('says not scaled for a fixed line in the ingredient sheet and inside the step', async () => {
     setScale('2')
-    const app = await open(`/recipes/${soupId}/cook`, byPurpose(), 390)
+    const app = await open(`/recipes/${soupId}/cook`, makeByPurpose(), 390)
 
     expect(app.root.querySelector('[data-inline-amount]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('(2 tbsp, not scaled)')
 

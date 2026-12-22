@@ -22,5 +22,6 @@ public sealed class RenamingTheHouseholdSteps(
     public Task WhenIRename(string name) => screens.Household.RenameAsync(name);
 
     [Then("my account shows the household as {string}")]
-    public Task ThenMyAccountShows(string name) => screens.Household.ShouldNameAsync(name);
+    public Task ThenMyAccountShows(string name) =>
+        screens.Household.ShouldShowHouseholdNameAsync(name);
 }

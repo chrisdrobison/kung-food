@@ -8,7 +8,7 @@ public sealed class ResetPasswordScreen(Device device)
 {
     public async Task OpenAsync(string link) => await device.Page.GotoAsync(link);
 
-    public async Task ChooseAsync(string password)
+    public async Task ChooseNewPasswordAsync(string password)
     {
         await Expect(device.Page.GetByRole(AriaRole.Heading, new() { Name = "Set a new password" }))
             .ToBeVisibleAsync();

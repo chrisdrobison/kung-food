@@ -27,8 +27,8 @@ public static class PanFixtures
                         ReadPan(row.GetProperty("recipe")),
                         ReadPan(row.GetProperty("yours")),
                         expect.TryGetProperty("refused", out var refused) && refused.GetBoolean(),
-                        Optional(expect, "factor"),
-                        Optional(expect, "offer")
+                        ParseOptionalFraction(expect, "factor"),
+                        ParseOptionalFraction(expect, "offer")
                     )
                 );
             }
@@ -46,22 +46,17 @@ public static class PanFixtures
         };
         return pan.GetProperty("shape").GetString() switch
         {
-            "round" => Pan.Round(Fraction(pan.GetProperty("size")), unit),
-            "square" => Pan.Square(Fraction(pan.GetProperty("size")), unit),
+            "round" => Pan.Round(ParseFraction(pan.GetProperty("size")), unit),
+            "square" => Pan.Square(ParseFraction(pan.GetProperty("size")), unit),
             "rectangle" => Pan.Rectangle(
-                Fraction(pan.GetProperty("width")),
-                Fraction(pan.GetProperty("length")),
+                ParseFraction(pan.GetProperty("width")),
+                ParseFraction(pan.GetProperty("length")),
                 unit
             ),
             var other => throw new InvalidOperationException($"Unknown pan shape '{other}'."),
         };
     }
 
-    private static Rational? Optional(JsonElement parent, string name) =>
-        parent.TryGetProperty(name, out var value) ? Fraction(value) : null;
-
-    private static Rational Fraction(JsonElement fraction) =>
-        new(Integer(fraction.GetProperty("n")), Integer(fraction.GetProperty("d")));
-
-    private static BigInteger Integer(JsonElement value) => BigInteger.Parse(value.GetString()!);
+    private static BigInteger ParseInteger(JsonElement value) =>
+        BigInteger.Parse(value.GetString()!);
 }

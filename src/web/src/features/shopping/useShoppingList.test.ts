@@ -16,10 +16,10 @@ vi.mock('./shoppingSource', () => ({
   needsConnection: '',
 }))
 
-const listAt = (version: number): ShoppingListDetail => ({ aisles: [], version })
+const makeListAt = (version: number): ShoppingListDetail => ({ aisles: [], version })
 const load = vi.mocked(source.loadShoppingList)
 
-async function following() {
+async function startFollowingList() {
   const shopping = useShoppingList()
   const stop = shopping.follow()
   await shopping.load()
@@ -35,13 +35,13 @@ beforeEach(() => {
   setActivePinia(createPinia())
   resetHubs()
   load.mockReset()
-  load.mockResolvedValue(listAt(1))
+  load.mockResolvedValue(makeListAt(1))
 })
 
 describe('following the shopping list', () => {
   it('reads the list again when a notice carries a higher version', async () => {
-    const { shopping, hub } = await following()
-    load.mockResolvedValue(listAt(2))
+    const { shopping, hub } = await startFollowingList()
+    load.mockResolvedValue(makeListAt(2))
 
     hub.emit({ entity: 'shopping-list', version: 2 })
 
@@ -50,7 +50,7 @@ describe('following the shopping list', () => {
   })
 
   it('ignores a notice for a version it already holds', async () => {
-    const { shopping, hub } = await following()
+    const { shopping, hub } = await startFollowingList()
 
     hub.emit({ entity: 'shopping-list', version: 1 })
     hub.emit({ entity: 'shopping-list', version: 0 })
@@ -61,7 +61,7 @@ describe('following the shopping list', () => {
   })
 
   it('ignores a notice about something else', async () => {
-    const { hub } = await following()
+    const { hub } = await startFollowingList()
 
     hub.emit({ entity: 'recipe', version: 9 })
     await Promise.resolve()
@@ -70,13 +70,13 @@ describe('following the shopping list', () => {
   })
 
   it('does not read the list again for the notice of its own change, even when the notice comes first', async () => {
-    const { shopping, hub } = await following()
+    const { shopping, hub } = await startFollowingList()
     let answer: (list: ShoppingListDetail) => void = () => {}
     vi.mocked(source.setChecked).mockReturnValue(new Promise((resolve) => (answer = resolve)))
 
     const changed = shopping.setChecked('item', true)
     hub.emit({ entity: 'shopping-list', version: 2 })
-    answer(listAt(2))
+    answer(makeListAt(2))
     await changed
     await Promise.resolve()
 
@@ -85,8 +85,8 @@ describe('following the shopping list', () => {
   })
 
   it('does not read the list again for the notice of its own change that comes after the answer', async () => {
-    const { shopping, hub } = await following()
-    vi.mocked(source.setChecked).mockResolvedValue(listAt(2))
+    const { shopping, hub } = await startFollowingList()
+    vi.mocked(source.setChecked).mockResolvedValue(makeListAt(2))
 
     await shopping.setChecked('item', true)
     hub.emit({ entity: 'shopping-list', version: 2 })
@@ -96,14 +96,14 @@ describe('following the shopping list', () => {
   })
 
   it('reads again after a change of its own when a notice says someone else changed it later still', async () => {
-    const { shopping, hub } = await following()
+    const { shopping, hub } = await startFollowingList()
     let answer: (list: ShoppingListDetail) => void = () => {}
     vi.mocked(source.setChecked).mockReturnValue(new Promise((resolve) => (answer = resolve)))
-    load.mockResolvedValue(listAt(3))
+    load.mockResolvedValue(makeListAt(3))
 
     const changed = shopping.setChecked('item', true)
     hub.emit({ entity: 'shopping-list', version: 3 })
-    answer(listAt(2))
+    answer(makeListAt(2))
     await changed
 
     await vi.waitFor(() => expect(shopping.list.value?.version).toBe(3))
@@ -111,23 +111,23 @@ describe('following the shopping list', () => {
   })
 
   it('reads the list again once for a burst of notices that arrive while it is reading', async () => {
-    const { shopping, hub } = await following()
+    const { shopping, hub } = await startFollowingList()
     let answer: (list: ShoppingListDetail) => void = () => {}
     load.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
-    load.mockResolvedValue(listAt(4))
+    load.mockResolvedValue(makeListAt(4))
 
     hub.emit({ entity: 'shopping-list', version: 2 })
     hub.emit({ entity: 'shopping-list', version: 3 })
     hub.emit({ entity: 'shopping-list', version: 4 })
-    answer(listAt(2))
+    answer(makeListAt(2))
 
     await vi.waitFor(() => expect(shopping.list.value?.version).toBe(4))
     expect(load).toHaveBeenCalledTimes(2)
   })
 
   it('reads the list again after the connection comes back, since a notice may have been missed', async () => {
-    const { shopping, hub } = await following()
-    load.mockResolvedValue(listAt(5))
+    const { shopping, hub } = await startFollowingList()
+    load.mockResolvedValue(makeListAt(5))
 
     hub.dropAndRecover()
 
@@ -136,7 +136,7 @@ describe('following the shopping list', () => {
   })
 
   it('stops reading for notices once it is told to stop following', async () => {
-    const { hub, stop } = await following()
+    const { hub, stop } = await startFollowingList()
 
     stop()
     hub.emit({ entity: 'shopping-list', version: 7 })
@@ -147,7 +147,7 @@ describe('following the shopping list', () => {
   })
 
   it('keeps what it holds when the read after a notice fails', async () => {
-    const { shopping, hub } = await following()
+    const { shopping, hub } = await startFollowingList()
     load.mockRejectedValue(new Error('offline'))
 
     hub.emit({ entity: 'shopping-list', version: 2 })
@@ -159,29 +159,29 @@ describe('following the shopping list', () => {
 })
 
 describe('ticking an item', () => {
-  const withItem = (version: number, checked: boolean): ShoppingListDetail => ({
+  const makeWithItem = (version: number, checked: boolean): ShoppingListDetail => ({
     version,
     aisles: [{ items: [{ id: 'item', text: 'Flour', checked, amount: { parts: [], estimate: false }, contributions: [] }] }],
   })
   const ticked = (shopping: ReturnType<typeof useShoppingList>) => shopping.list.value?.aisles[0]?.items[0]?.checked
 
   it('shows the tick before the server answers', async () => {
-    load.mockResolvedValue(withItem(1, false))
-    const { shopping } = await following()
+    load.mockResolvedValue(makeWithItem(1, false))
+    const { shopping } = await startFollowingList()
     let answer: (list: ShoppingListDetail) => void = () => undefined
     vi.mocked(source.setChecked).mockReturnValue(new Promise((resolve) => (answer = resolve)))
 
     const changed = shopping.setChecked('item', true)
 
     expect(ticked(shopping)).toBe(true)
-    answer(withItem(2, true))
+    answer(makeWithItem(2, true))
     expect(await changed).toBe(true)
     expect(shopping.list.value?.version).toBe(2)
   })
 
   it('takes the tick back when the server refuses', async () => {
-    load.mockResolvedValue(withItem(1, false))
-    const { shopping } = await following()
+    load.mockResolvedValue(makeWithItem(1, false))
+    const { shopping } = await startFollowingList()
     vi.mocked(source.setChecked).mockRejectedValue(new Error('refused'))
 
     expect(await shopping.setChecked('item', true)).toBe(false)

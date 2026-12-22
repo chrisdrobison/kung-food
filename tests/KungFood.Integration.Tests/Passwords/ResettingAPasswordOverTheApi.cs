@@ -21,14 +21,14 @@ public class ResettingAPasswordOverTheApi
     {
         using var inbox = new MailpitInbox(System.App.GetEndpoint("mailpit", "inbox"));
         using var browser = new Browser(System.App.GetEndpoint("web", "http"));
-        var email = MailpitInbox.NewAddress();
+        var email = MailpitInbox.CreateAddress();
         await Register(browser, email);
         var providers = await (
             await browser.Get("/api/auth/providers")
         ).Content.ReadFromJsonAsync<JsonElement>();
 
         var asked = await browser.Post("/api/auth/password/reset/request", new { email });
-        var link = (await inbox.WaitForMailTo(email)).Single().FirstLink();
+        var link = (await inbox.WaitForMailTo(email)).Single().FindFirstLink();
         var token = link[(link.IndexOf('#') + 1)..];
         var tooShort = await Reset(browser, token, "too short");
         var reset = await Reset(browser, token, Fresh);

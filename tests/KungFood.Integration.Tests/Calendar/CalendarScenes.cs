@@ -19,7 +19,7 @@ internal static class CalendarScenes
     public static readonly DateOnly FirstDay = new(2026, 11, 9);
     public static readonly DateOnly LastDay = new(2027, 3, 7);
 
-    public static DateOnly Day(int fromMonday) => Week.AddDays(fromMonday);
+    public static DateOnly GetDay(int fromMonday) => Week.AddDays(fromMonday);
 
     public static async Task<Recipe> MakeRecipe(this UseCaseSystem app, Caller who, string title) =>
         (await app.Send<Result<Recipe>>(new CreateRecipe(who, title, [], []))).Value;
@@ -36,7 +36,7 @@ internal static class CalendarScenes
         app.Send<Result<WeekPlanView>>(
             new AddPlannedMeal(
                 who,
-                MondayOf(day),
+                GetMonday(day),
                 day,
                 PlannedMealKind.Recipe,
                 recipe.Id,
@@ -56,7 +56,7 @@ internal static class CalendarScenes
         app.Send<Result<WeekPlanView>>(
             new AddPlannedMeal(
                 who,
-                MondayOf(day),
+                GetMonday(day),
                 day,
                 PlannedMealKind.EatingOut,
                 null,
@@ -76,7 +76,7 @@ internal static class CalendarScenes
         app.Send<Result<WeekPlanView>>(
             new AddPlannedMeal(
                 who,
-                MondayOf(day),
+                GetMonday(day),
                 day,
                 PlannedMealKind.Leftovers,
                 null,
@@ -88,7 +88,7 @@ internal static class CalendarScenes
             )
         );
 
-    public static PlannedMealView MealOn(WeekPlanView view, DateOnly day, int position) =>
+    public static PlannedMealView GetMealOn(WeekPlanView view, DateOnly day, int position) =>
         view.Meals.Single(m => m.Meal.Day == day && m.Meal.Position == position);
 
     public static async Task<string> TurnOn(this UseCaseSystem app, Caller who) =>
@@ -97,10 +97,10 @@ internal static class CalendarScenes
     public static Task<Result<string>> ReadFeed(this UseCaseSystem app, string? secret) =>
         app.Send<Result<string>>(new ReadCalendarFeed(secret));
 
-    public static async Task<string> FeedText(this UseCaseSystem app, string secret) =>
+    public static async Task<string> ReadFeedTextAsync(this UseCaseSystem app, string secret) =>
         (await app.ReadFeed(secret)).Value;
 
-    public static string[] Summaries(string text) =>
+    public static string[] ParseSummaries(string text) =>
         [
             .. text.Replace("\r\n ", "")
                 .Split("\r\n")
@@ -108,5 +108,5 @@ internal static class CalendarScenes
                 .Select(l => l["SUMMARY:".Length..]),
         ];
 
-    private static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+    private static DateOnly GetMonday(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 }

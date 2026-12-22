@@ -12,7 +12,7 @@ internal sealed class ScriptedChatClient(Func<CancellationToken, Task<ChatRespon
     public IReadOnlyList<(IReadOnlyList<ChatMessage> Messages, ChatOptions? Options)> Requests =>
         _requests;
 
-    public static ScriptedChatClient Replying(
+    public static ScriptedChatClient CreateReplying(
         string text,
         long inputTokens = 100,
         long outputTokens = 20
@@ -30,7 +30,7 @@ internal sealed class ScriptedChatClient(Func<CancellationToken, Task<ChatRespon
             )
         );
 
-    public static ScriptedChatClient Throwing(Exception exception) =>
+    public static ScriptedChatClient CreateThrowing(Exception exception) =>
         new(_ => Task.FromException<ChatResponse>(exception));
 
     public Task<ChatResponse> GetResponseAsync(

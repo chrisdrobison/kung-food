@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { IngredientLineDetail } from '@/api'
-import { frac, line, linkedSoup, soup } from '@/test/recipeFakes'
-import { fixtureRowFor } from '@/test/kitchenFixtures'
+import { makeFraction, makeLine, linkedSoup, soup } from '@/test/recipeFakes'
+import { findFixtureRow } from '@/test/kitchenFixtures'
 import type { UnitSystem } from '@/kitchen'
 import { recipeFromApi } from './recipeFromApi'
 import { type Ingredient, type Step, type UnitView, formatSpokenEstimate, formatFoodNote, formatIngredientAmount, formatIngredientLabel, describeShownIngredient, parseScale, splitStepIntoPieces } from './recipeModel'
 
-const only = (over: Parameters<typeof line>[1]) => recipeFromApi({
+const only = (over: Parameters<typeof makeLine>[1]) => recipeFromApi({
   ...soup,
-  ingredientGroups: [{ id: 'g', name: null, lines: [line('x', over)] }],
+  ingredientGroups: [{ id: 'g', name: null, lines: [makeLine('x', over)] }],
 }).groups[0]!.ingredients[0]!
 
-const amount = (ingredient: Ingredient, scale = '1', view: UnitView = 'us') =>
+const formatAmount = (ingredient: Ingredient, scale = '1', view: UnitView = 'us') =>
   formatIngredientAmount(ingredient, parseScale(scale), view)
 
 describe('mapping a recipe from the API', () => {
@@ -30,7 +30,7 @@ describe('mapping a recipe from the API', () => {
   it('reads 1/3 as the exact fraction, not a float', () => {
     const flour = recipe.groups[0]!.ingredients[0]!
     expect(flour.quantity).toMatchObject({ kind: 'exact', lo: { n: 1n, d: 3n }, unit: { code: 'cup' } })
-    expect(amount(flour, '3')).toBe('1 cup')
+    expect(formatAmount(flour, '3')).toBe('1 cup')
   })
 
   it('reads a unitless quantity as a count and a quantityTo as a range', () => {
@@ -47,47 +47,47 @@ describe('mapping a recipe from the API', () => {
   it('gives a line with no quantity no amount and its food and note as the label', () => {
     const salt = recipe.groups[0]!.ingredients[3]!
     expect(salt.quantity).toBeNull()
-    expect(amount(salt)).toBe('')
+    expect(formatAmount(salt)).toBe('')
     expect(formatIngredientLabel(salt)).toBe('salt, to taste')
   })
 
   it('shows the original text for a line with nothing structured', () => {
     const loose = recipe.groups[0]!.ingredients[4]!
-    expect(amount(loose)).toBe('')
+    expect(formatAmount(loose)).toBe('')
     expect(formatIngredientLabel(loose)).toBe('a handful of parsley, torn')
   })
 
   it('shows the original text, with no amount, for a quantity without a food or with a unit we do not know', () => {
-    const noFood = only({ text: '2 cups of something', quantity: frac(2), unit: 'cup' })
-    expect([amount(noFood), formatIngredientLabel(noFood)]).toEqual(['', '2 cups of something'])
-    const odd = only({ text: 'a dash', quantity: frac(1), unit: 'dash', food: 'bitters' })
+    const noFood = only({ text: '2 cups of something', quantity: makeFraction(2), unit: 'cup' })
+    expect([formatAmount(noFood), formatIngredientLabel(noFood)]).toEqual(['', '2 cups of something'])
+    const odd = only({ text: 'a dash', quantity: makeFraction(1), unit: 'dash', food: 'bitters' })
     expect(odd.quantity).toBeNull()
   })
 
   it('does not throw on a fraction it cannot read', () => {
-    expect(only({ quantity: frac(1, 0), food: 'x' }).quantity).toBeNull()
-    expect(only({ quantity: frac(2), quantityTo: frac(1), unit: 'g', food: 'x' }).quantity).toBeNull()
+    expect(only({ quantity: makeFraction(1, 0), food: 'x' }).quantity).toBeNull()
+    expect(only({ quantity: makeFraction(2), quantityTo: makeFraction(1), unit: 'g', food: 'x' }).quantity).toBeNull()
   })
 })
 
 describe('the estimated weight of a line', () => {
-  const weight = (grams: Parameters<typeof frac>[0], gramsTo: ReturnType<typeof frac> | null = null) => ({
-    grams: frac(grams),
+  const makeWeight = (grams: Parameters<typeof makeFraction>[0], gramsTo: ReturnType<typeof makeFraction> | null = null) => ({
+    grams: makeFraction(grams),
     gramsTo,
     source: 'usda',
     estimate: true,
-    basis: { measure: 'cup', preparation: null, grams: frac(125) },
+    basis: { measure: 'cup', preparation: null, grams: makeFraction(125) },
   })
-  const flour = { text: '2 cups flour', quantity: frac(2), unit: 'cup', food: 'flour' }
+  const flour = { text: '2 cups flour', quantity: makeFraction(2), unit: 'cup', food: 'flour' }
 
   it('is kept as exact fractions, with the high end of a range', () => {
     const basis = { measure: 'cup', preparation: null, grams: { n: 125n, d: 1n } }
-    expect(only({ ...flour, weight: weight(250) }).weight).toEqual({ grams: { n: 250n, d: 1n }, source: 'usda', basis })
-    expect(only({ ...flour, weight: weight(125, frac(375, 2)) }).weight).toEqual({ grams: { n: 125n, d: 1n }, gramsTo: { n: 375n, d: 2n }, source: 'usda', basis })
+    expect(only({ ...flour, weight: makeWeight(250) }).weight).toEqual({ grams: { n: 250n, d: 1n }, source: 'usda', basis })
+    expect(only({ ...flour, weight: makeWeight(125, makeFraction(375, 2)) }).weight).toEqual({ grams: { n: 125n, d: 1n }, gramsTo: { n: 375n, d: 2n }, source: 'usda', basis })
   })
 
   it('says whose weight it is and the portion it came from, for one of the measure', () => {
-    const household = { grams: frac(240), gramsTo: null, source: 'household', estimate: false, basis: { measure: 'cup', preparation: 'sifted', grams: frac(120) } }
+    const household = { grams: makeFraction(240), gramsTo: null, source: 'household', estimate: false, basis: { measure: 'cup', preparation: 'sifted', grams: makeFraction(120) } }
     expect(only({ ...flour, weight: household }).weight).toEqual({
       grams: { n: 240n, d: 1n },
       source: 'household',
@@ -96,7 +96,7 @@ describe('the estimated weight of a line', () => {
   })
 
   it('is USDA\'s, with no basis, for a recipe cached before household weights', () => {
-    const cached = { grams: frac(250), gramsTo: null, source: 'usda', estimate: true }
+    const cached = { grams: makeFraction(250), gramsTo: null, source: 'usda', estimate: true }
     expect(only({ ...flour, weight: cached as never }).weight).toEqual({ grams: { n: 250n, d: 1n }, source: 'usda' })
   })
 
@@ -106,12 +106,12 @@ describe('the estimated weight of a line', () => {
   })
 
   it('is dropped with a quantity that could not be read, and when it cannot be read itself', () => {
-    expect(only({ ...flour, unit: 'dash', weight: weight(250) }).weight).toBeUndefined()
-    expect(only({ ...flour, weight: weight(250, frac(1, 0)) }).weight).toBeUndefined()
+    expect(only({ ...flour, unit: 'dash', weight: makeWeight(250) }).weight).toBeUndefined()
+    expect(only({ ...flour, weight: makeWeight(250, makeFraction(1, 0)) }).weight).toBeUndefined()
   })
 
   it('makes the weight view show it, scaled exactly', () => {
-    const ingredient = only({ ...flour, weight: weight(250) })
+    const ingredient = only({ ...flour, weight: makeWeight(250) })
     expect(describeShownIngredient(ingredient, parseScale('3/2'), 'weight')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
     expect(describeShownIngredient(ingredient, parseScale('3/2'), 'metric')).toEqual({ text: '700 mL', estimate: false, weighed: false, tasteAdjust: false, notScaled: false })
     expect(describeShownIngredient(ingredient, parseScale('3/2'), 'us')).toEqual({ text: '3 cups', estimate: false, weighed: false, tasteAdjust: false, notScaled: false })
@@ -134,7 +134,7 @@ describe('the estimated weight of a line', () => {
   })
 
   it('shows the weight view in ounces for the chosen unit', () => {
-    const ingredient = only({ ...flour, weight: weight(250) })
+    const ingredient = only({ ...flour, weight: makeWeight(250) })
     expect(describeShownIngredient(ingredient, parseScale('3/2'), 'weight', 'oz')).toEqual({ text: '~13 oz', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
     expect(describeShownIngredient(ingredient, parseScale('3/2'), 'weight', 'g')).toEqual({ text: '~380 g', estimate: true, weighed: true, tasteAdjust: false, notScaled: false })
   })
@@ -151,17 +151,17 @@ describe('the amounts shown', () => {
     let pinned = 0
     for (const ingredient of ingredients) {
       if (!ingredient.quantity) continue
-      const row = fixtureRowFor(ingredient.quantity, undefined, parseScale(scale), view)
+      const row = findFixtureRow(ingredient.quantity, undefined, parseScale(scale), view)
       if (!row) continue
       pinned++
-      expect(amount(ingredient, scale, view), ingredient.id).toBe(row.expect.text)
+      expect(formatAmount(ingredient, scale, view), ingredient.id).toBe(row.expect.text)
     }
     expect(pinned).toBeGreaterThanOrEqual(1)
   })
 
   it('shows 1/3 cup as a fraction and a range as a range', () => {
-    expect(amount(ingredients[0]!)).toBe('⅓ cup')
-    expect(amount(ingredients[2]!)).toBe('½ to 1 tsp')
+    expect(formatAmount(ingredients[0]!)).toBe('⅓ cup')
+    expect(formatAmount(ingredients[2]!)).toBe('½ to 1 tsp')
   })
 })
 
@@ -185,10 +185,10 @@ describe('the links of a step', () => {
 })
 
 describe('cutting a step into pieces', () => {
-  const step = (text: string, links: Step['links']): Step => ({ id: 's', text, links })
+  const makeStep = (text: string, links: Step['links']): Step => ({ id: 's', text, links })
 
   it('gives plain and linked pieces in order that add up to the text', () => {
-    const pieces = splitStepIntoPieces(step('Add chilli and flour.', [{ lineId: 'c', start: 4, length: 6 }, { lineId: 'f', start: 15, length: 5 }]))
+    const pieces = splitStepIntoPieces(makeStep('Add chilli and flour.', [{ lineId: 'c', start: 4, length: 6 }, { lineId: 'f', start: 15, length: 5 }]))
     expect(pieces).toEqual([
       { text: 'Add ' },
       { text: 'chilli', lineId: 'c' },
@@ -200,12 +200,12 @@ describe('cutting a step into pieces', () => {
   })
 
   it('is one plain piece with no links and none for no text', () => {
-    expect(splitStepIntoPieces(step('Serve.', []))).toEqual([{ text: 'Serve.' }])
-    expect(splitStepIntoPieces(step('', []))).toEqual([])
+    expect(splitStepIntoPieces(makeStep('Serve.', []))).toEqual([{ text: 'Serve.' }])
+    expect(splitStepIntoPieces(makeStep('', []))).toEqual([])
   })
 
   it('ignores a link that does not fit the text or overlaps one before it', () => {
-    const pieces = splitStepIntoPieces(step('Mix well', [{ lineId: 'a', start: 0, length: 3 }, { lineId: 'b', start: 2, length: 3 }, { lineId: 'c', start: 6, length: 9 }, { lineId: 'd', start: 3, length: 0 }]))
+    const pieces = splitStepIntoPieces(makeStep('Mix well', [{ lineId: 'a', start: 0, length: 3 }, { lineId: 'b', start: 2, length: 3 }, { lineId: 'c', start: 6, length: 9 }, { lineId: 'd', start: 3, length: 0 }]))
     expect(pieces.map((p) => p.text).join('')).toBe('Mix well')
     expect(pieces.filter((p) => p.lineId).map((p) => p.lineId)).toEqual(['a'])
   })

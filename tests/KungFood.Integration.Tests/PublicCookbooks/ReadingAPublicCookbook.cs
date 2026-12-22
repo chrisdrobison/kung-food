@@ -25,26 +25,29 @@ public class ReadingAPublicCookbook
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private Task<Result<PublicCookbookPage>> Cookbook(string token) =>
+    private Task<Result<PublicCookbookPage>> ReadPublicCookbookAsync(string token) =>
         App.Send<Result<PublicCookbookPage>>(new ReadPublicCookbook(token));
 
-    private Task<Result<PublicRecipePage>> RecipePage(string token, Guid id) =>
+    private Task<Result<PublicRecipePage>> ReadPublicRecipeAsync(string token, Guid id) =>
         App.Send<Result<PublicRecipePage>>(new ReadPublicRecipe(token, id, Origin));
 
     [Test]
     public async Task One_The_page_has_the_name_the_description_and_the_recipes_in_the_cookbooks_order()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
         var cookbook = await App.MakeCookbook(a, "Weeknights", "Quick and kind.");
         foreach (var title in new[] { "Pie", "Soup", "Bread" })
             await App.Add(a, cookbook, await App.MakeRecipe(a, title));
-        var order = (await App.Opened(a, cookbook)).Recipes.Select(r => r.Id).Reverse().ToList();
+        var order = (await App.OpenCookbookAsync(a, cookbook))
+            .Recipes.Select(r => r.Id)
+            .Reverse()
+            .ToList();
         await App.Send<Result>(new SetCookbookOrder(a, cookbook.Id, order));
         var link = await App.Send<Result<PublicCookbookLink>>(
             new TurnOnPublicCookbookLink(a, cookbook.Id)
         );
 
-        var page = (await Cookbook(link.Value.Token)).Value;
+        var page = (await ReadPublicCookbookAsync(link.Value.Token)).Value;
 
         await Assert.That(page.Name).IsEqualTo("Weeknights");
         await Assert.That(page.Description).IsEqualTo("Quick and kind.");
@@ -52,28 +55,37 @@ public class ReadingAPublicCookbook
             .That(page.Recipes.Select(r => r.Id))
             .IsEquivalentTo(order, CollectionOrdering.Matching);
         foreach (var id in order)
-            await Assert.That((await RecipePage(link.Value.Token, id)).IsSuccess).IsTrue();
+            await Assert
+                .That((await ReadPublicRecipeAsync(link.Value.Token, id)).IsSuccess)
+                .IsTrue();
     }
 
     [Test]
     public async Task Ten_The_page_has_each_section_that_holds_a_recipe_with_its_recipes_and_no_empty_one()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
-        var (cookbook, link) = await App.PublishedAsync(
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, link) = await App.PublishCookbookAsync(
             a,
             "Weeknights",
             "Rice",
             "Lentil soup",
             "Rye"
         );
-        var opened = await App.Opened(a, cookbook);
+        var opened = await App.OpenCookbookAsync(a, cookbook);
         var (rice, soup, rye) = (opened.Recipes[0], opened.Recipes[1], opened.Recipes[2]);
         var soups = await App.MakeSection(a, cookbook, "Soups");
         var empty = await App.MakeSection(a, cookbook, "Empty");
         var bakes = await App.MakeSection(a, cookbook, "Bakes");
-        await App.Order(a, cookbook, [rice.Id], (soups, [soup.Id]), (empty, []), (bakes, [rye.Id]));
+        await App.SetCookbookOrderAsync(
+            a,
+            cookbook,
+            [rice.Id],
+            (soups, [soup.Id]),
+            (empty, []),
+            (bakes, [rye.Id])
+        );
 
-        var page = (await Cookbook(link.Token)).Value;
+        var page = (await ReadPublicCookbookAsync(link.Token)).Value;
 
         await Assert
             .That(page.Sections.Select(s => s.Name))
@@ -86,9 +98,9 @@ public class ReadingAPublicCookbook
     [Test]
     public async Task Five_The_page_shows_the_cookbook_as_it_is_now_and_a_recipe_taken_out_is_not_found()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
-        var (cookbook, link) = await App.PublishedAsync(a, "Weeknights", "Pie", "Soup");
-        var opened = await App.Opened(a, cookbook);
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, link) = await App.PublishCookbookAsync(a, "Weeknights", "Pie", "Soup");
+        var opened = await App.OpenCookbookAsync(a, cookbook);
         var pie = opened.Recipes.Single(r => r.Title == "Pie");
         var soup = opened.Recipes.Single(r => r.Title == "Soup");
 
@@ -97,24 +109,24 @@ public class ReadingAPublicCookbook
         await App.Send<Result>(new RemoveRecipeFromCookbook(a, cookbook.Id, soup.Id));
 
         await Assert
-            .That((await Cookbook(link.Token)).Value.Recipes.Select(r => r.Title))
+            .That((await ReadPublicCookbookAsync(link.Token)).Value.Recipes.Select(r => r.Title))
             .IsEquivalentTo(["Apple pie", "Salad"], CollectionOrdering.Matching);
         await Assert
-            .That((await RecipePage(link.Token, pie.Id)).Value.Recipe.Title)
+            .That((await ReadPublicRecipeAsync(link.Token, pie.Id)).Value.Recipe.Title)
             .IsEqualTo("Apple pie");
         await Assert
-            .That((await RecipePage(link.Token, soup.Id)).HasError<NoSuchPublicPage>())
+            .That((await ReadPublicRecipeAsync(link.Token, soup.Id)).HasError<NoSuchPublicPage>())
             .IsTrue();
     }
 
     [Test]
     public async Task Six_A_recipe_of_the_household_that_is_not_in_the_cookbook_is_not_found_nor_is_its_photo()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
-        var (_, link) = await App.PublishedAsync(a, "Weeknights", "Pie");
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
+        var (_, link) = await App.PublishCookbookAsync(a, "Weeknights", "Pie");
         var outside = await App.MakeRecipe(a, "Secret stew");
 
-        var page = await RecipePage(link.Token, outside.Id);
+        var page = await ReadPublicRecipeAsync(link.Token, outside.Id);
         var photo = await App.Send<Result<Blob>>(
             new ReadPublicRecipePhotoImage(link.Token, outside.Id, "320.webp")
         );
@@ -126,9 +138,9 @@ public class ReadingAPublicCookbook
     [Test]
     public async Task A_token_no_link_has_or_that_is_not_shaped_like_one_is_not_found_for_every_message()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
-        var (cookbook, link) = await App.PublishedAsync(a, "Weeknights", "Pie");
-        var pie = (await App.Opened(a, cookbook)).Recipes.Single();
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, link) = await App.PublishCookbookAsync(a, "Weeknights", "Pie");
+        var pie = (await App.OpenCookbookAsync(a, cookbook)).Recipes.Single();
         var unknown = PublicCookbookRules.GenerateToken();
 
         foreach (
@@ -143,9 +155,11 @@ public class ReadingAPublicCookbook
             }
         )
         {
-            await Assert.That((await Cookbook(token!)).HasError<NoSuchPublicPage>()).IsTrue();
             await Assert
-                .That((await RecipePage(token!, pie.Id)).HasError<NoSuchPublicPage>())
+                .That((await ReadPublicCookbookAsync(token!)).HasError<NoSuchPublicPage>())
+                .IsTrue();
+            await Assert
+                .That((await ReadPublicRecipeAsync(token!, pie.Id)).HasError<NoSuchPublicPage>())
                 .IsTrue();
             await Assert
                 .That(
@@ -162,7 +176,7 @@ public class ReadingAPublicCookbook
     [Test]
     public async Task Seven_The_recipe_has_no_tags_cook_log_file_name_or_ids_of_ours_in_it_or_in_its_json_ld()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
         var cookbook = await App.MakeCookbook(a, "Weeknights");
         var recipe = (
             await App.Send<Result<Recipe>>(
@@ -204,8 +218,8 @@ public class ReadingAPublicCookbook
             await App.Send<Result<PublicCookbookLink>>(new TurnOnPublicCookbookLink(a, cookbook.Id))
         ).Value;
 
-        var page = (await RecipePage(link.Token, recipe.Id)).Value;
-        var listed = (await Cookbook(link.Token)).Value.Recipes.Single();
+        var page = (await ReadPublicRecipeAsync(link.Token, recipe.Id)).Value;
+        var listed = (await ReadPublicCookbookAsync(link.Token)).Value.Recipes.Single();
 
         await Assert.That(page.Recipe.Tags).IsEmpty();
         await Assert.That(page.Recipe.CookLog).IsNull();
@@ -231,7 +245,7 @@ public class ReadingAPublicCookbook
     [Test]
     public async Task Eight_The_json_ld_cannot_close_a_script_and_holds_the_source_address_of_a_recipe_that_has_one()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
         var cookbook = await App.MakeCookbook(a, "Weeknights");
         var recipe = (
             await App.Send<Result<Recipe>>(
@@ -255,7 +269,7 @@ public class ReadingAPublicCookbook
             await App.Send<Result<PublicCookbookLink>>(new TurnOnPublicCookbookLink(a, cookbook.Id))
         ).Value;
 
-        var page = (await RecipePage(link.Token, recipe.Id)).Value;
+        var page = (await ReadPublicRecipeAsync(link.Token, recipe.Id)).Value;
 
         await Assert.That(page.JsonLd).DoesNotContain("</script>");
         await Assert.That(page.JsonLd).DoesNotContain("<b>");
@@ -266,16 +280,18 @@ public class ReadingAPublicCookbook
     [Test]
     public async Task A_photo_that_is_ready_is_shown_and_read_by_its_variant_and_one_that_is_not_is_left_out()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
-        var (cookbook, link) = await App.PublishedAsync(a, "Weeknights", "Pie", "Soup");
-        var opened = await App.Opened(a, cookbook);
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, link) = await App.PublishCookbookAsync(a, "Weeknights", "Pie", "Soup");
+        var opened = await App.OpenCookbookAsync(a, cookbook);
         var pie = opened.Recipes.Single(r => r.Title == "Pie");
         var soup = opened.Recipes.Single(r => r.Title == "Soup");
-        await App.Send<Result<RecipePhoto>>(new AddRecipePhoto(a, pie.Id, Pictures.Png(700, 500)));
-        var broken = Pictures.Png(300, 300);
-        App.Images.Of(broken).VariantRefusal = KungFood.Domain.Images.ImageRefusal.Damaged;
+        await App.Send<Result<RecipePhoto>>(
+            new AddRecipePhoto(a, pie.Id, GeneratedPictures.CreatePng(700, 500))
+        );
+        var broken = GeneratedPictures.CreatePng(300, 300);
+        App.Images.GetScript(broken).VariantRefusal = KungFood.Domain.Images.ImageRefusal.Damaged;
         await App.Send<Result<RecipePhoto>>(new AddRecipePhoto(a, soup.Id, broken));
-        await Eventually.Must(
+        await Eventually.MustHoldAsync(
             async () =>
                 (await App.Send<Result<Recipe>>(new GetRecipe(a, pie.Id))).Value.Photo
                     is { State: RecipePhotoState.Ready }
@@ -284,8 +300,8 @@ public class ReadingAPublicCookbook
             "the photos to be made"
         );
 
-        var page = (await Cookbook(link.Token)).Value;
-        var recipe = (await RecipePage(link.Token, pie.Id)).Value;
+        var page = (await ReadPublicCookbookAsync(link.Token)).Value;
+        var recipe = (await ReadPublicRecipeAsync(link.Token, pie.Id)).Value;
         var largest = recipe.Recipe.Photo!.Variants.Single(v =>
             v.Format == PhotoVariantFormat.WebP && v.Edge == 640
         );

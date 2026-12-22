@@ -21,12 +21,12 @@ const base = {
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
 }
-const queued = () =>
+const makeQueuedResponse = () =>
   Response.json(
     { id: importId, url: 'https://cook.example/pancakes', state: 'Fetched', startedBy: cook.id, startedAt: '2026-12-08T10:00:00Z', failure: null, snapshot: null, draft: null, duplicates: [] },
     { status: 202 },
   )
-const refusal = (status: number, slug: string, detail: string) =>
+const makeRefusalResponse = (status: number, slug: string, detail: string) =>
   Response.json({ type: `urn:kungfood:problem:${slug}`, title: slug, status, detail }, { status, headers: { 'Content-Type': 'application/problem+json' } })
 
 const sent = { kind: pageKind, url: 'https://cook.example/pancakes?x=1#top', title: 'Pancakes <b>Best</b>', html: '<html><body><p>Hi</p><input value="secret"><script>x()</script></body></html>' }
@@ -99,9 +99,9 @@ describe('the page that opens from the bookmark', () => {
   })
 
   it('sends the cleaned page and its address on the press, then opens the import', async () => {
-    const started = (await queued().json()) as ImportDetail
+    const started = (await makeQueuedResponse().json()) as ImportDetail
     vi.mocked(startPageImportOf).mockResolvedValueOnce(started)
-    const app = await open({ [`GET ${imports}/${importId}`]: queued })
+    const app = await open({ [`GET ${imports}/${importId}`]: makeQueuedResponse })
     send()
     await app.settle()
 
@@ -128,7 +128,7 @@ describe('the page that opens from the bookmark', () => {
   })
 
   it.each([
-    ['a refusal', () => refusal(413, 'import-page-too-large', 'The page is larger than 5 MB, so it cannot be imported. Paste the recipe\'s text instead.'), 'The page is larger than 5 MB, so it cannot be imported. Paste the recipe\'s text instead.'],
+    ['a refusal', () => makeRefusalResponse(413, 'import-page-too-large', 'The page is larger than 5 MB, so it cannot be imported. Paste the recipe\'s text instead.'), 'The page is larger than 5 MB, so it cannot be imported. Paste the recipe\'s text instead.'],
     ['no connection', () => { throw new TypeError('Failed to fetch') }, 'Importing needs a connection. Try again when you are back online.'],
   ])('shows %s and keeps the button', async (_, answer, message) => {
     const app = await open({ [`POST ${pages}`]: answer as () => Response })

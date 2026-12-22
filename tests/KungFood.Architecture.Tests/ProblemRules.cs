@@ -6,21 +6,21 @@ namespace KungFood.Architecture.Tests;
 public partial class ProblemRules
 {
     [GeneratedRegex(@"\bclass\s+(\w+)\s*(\([^)]*\))?\s*:\s*Error\b")]
-    private static partial Regex ErrorSubclass();
+    private static partial Regex MatchErrorSubclass();
 
     [Test]
     public async Task The_detectors_recognise_what_they_look_for()
     {
         await Assert
             .That(
-                ErrorSubclass()
+                MatchErrorSubclass()
                     .Match("public sealed class EmailTaken() : Error(\"x\");")
                     .Groups[1]
                     .Value
             )
             .IsEqualTo("EmailTaken");
         await Assert
-            .That(ErrorSubclass().IsMatch("public sealed class Thing : Exception"))
+            .That(MatchErrorSubclass().IsMatch("public sealed class Thing : Exception"))
             .IsFalse();
     }
 
@@ -28,11 +28,13 @@ public partial class ProblemRules
     public async Task Every_refusal_declared_in_Application_is_named_in_the_web_project()
     {
         var refusals = SourceTree
-            .CSharpFiles("src/KungFood.Application")
-            .SelectMany(file => ErrorSubclass().Matches(file.Text).Select(m => m.Groups[1].Value))
+            .ReadCSharpFiles("src/KungFood.Application")
+            .SelectMany(file =>
+                MatchErrorSubclass().Matches(file.Text).Select(m => m.Groups[1].Value)
+            )
             .Order()
             .ToList();
-        var web = string.Join('\n', WebText());
+        var web = string.Join('\n', ReadWebText());
 
         await Assert
             .That(refusals)
@@ -48,6 +50,6 @@ public partial class ProblemRules
             );
     }
 
-    private static IEnumerable<string> WebText() =>
-        SourceTree.CSharpFiles("src/KungFood.Web").Select(file => file.Text);
+    private static IEnumerable<string> ReadWebText() =>
+        SourceTree.ReadCSharpFiles("src/KungFood.Web").Select(file => file.Text);
 }

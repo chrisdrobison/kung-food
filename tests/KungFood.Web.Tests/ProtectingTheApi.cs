@@ -11,7 +11,7 @@ public class ProtectingTheApi
     [Test]
     public async Task A_signed_out_request_for_the_signed_in_account_is_refused_without_redirecting_to_a_login_page()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient(new() { AllowAutoRedirect = false });
 
         var response = await client.GetAsync("/api/auth/me");
@@ -23,10 +23,10 @@ public class ProtectingTheApi
     [Test]
     public async Task Signing_out_while_signed_out_is_refused_like_any_other_protected_endpoint()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
-        var response = await client.SendAsync(Post("/api/auth/sign-out"));
+        var response = await client.SendAsync(BuildPostRequest("/api/auth/sign-out"));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
     }
@@ -34,9 +34,11 @@ public class ProtectingTheApi
     [Test]
     public async Task An_endpoint_added_under_api_is_protected_until_it_opts_out()
     {
-        using var site = new BuiltSite().WithWebHostBuilder(builder =>
+        using var site = new StubbedWebRootSite().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
-                services.AddControllers().AddApplicationPart(typeof(RecipesController).Assembly)
+                services
+                    .AddControllers()
+                    .AddApplicationPart(typeof(UnannotatedEndpointController).Assembly)
             )
         );
         using var client = site.CreateClient();
@@ -58,7 +60,7 @@ public class ProtectingTheApi
         string path
     )
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
         var request = new HttpRequestMessage(
             new HttpMethod(method),
@@ -74,7 +76,7 @@ public class ProtectingTheApi
     [Test]
     public async Task The_provider_list_and_the_apps_pages_stay_open_to_signed_out_visitors()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
         var providers = await client.GetAsync("/api/auth/providers");
@@ -91,7 +93,7 @@ public class ProtectingTheApi
     [Arguments("DELETE")]
     public async Task A_write_to_the_api_without_the_request_header_is_a_bad_request(string method)
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
         var response = await client.SendAsync(
@@ -104,7 +106,7 @@ public class ProtectingTheApi
     [Test]
     public async Task A_write_without_the_request_header_is_refused_as_problem_details()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
         var response = await client.PostAsync("/api/auth/sign-in/begin", content: null);
@@ -122,9 +124,9 @@ public class ProtectingTheApi
     [Test]
     public async Task A_write_with_the_wrong_request_header_value_is_a_bad_request()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
-        var request = Post("/api/auth/sign-in/begin");
+        var request = BuildPostRequest("/api/auth/sign-in/begin");
         request.Headers.Remove("X-KF-Request");
         request.Headers.Add("X-KF-Request", "0");
 
@@ -136,10 +138,10 @@ public class ProtectingTheApi
     [Test]
     public async Task A_write_with_the_request_header_gets_past_the_check()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
-        var response = await client.SendAsync(Post("/api/anything"));
+        var response = await client.SendAsync(BuildPostRequest("/api/anything"));
 
         await Assert.That(response.StatusCode).IsNotEqualTo(HttpStatusCode.BadRequest);
         await Assert.That(response.StatusCode).IsNotEqualTo(HttpStatusCode.Unauthorized);
@@ -148,7 +150,7 @@ public class ProtectingTheApi
     [Test]
     public async Task A_write_outside_the_api_is_not_held_to_the_request_header()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
         var response = await client.PostAsync("/some/route", content: null);
@@ -159,16 +161,16 @@ public class ProtectingTheApi
     [Test]
     public async Task Beginning_a_sign_in_offers_options_for_any_passkey_on_the_configured_relying_party()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
-        var response = await client.SendAsync(Post("/api/auth/sign-in/begin"));
+        var response = await client.SendAsync(BuildPostRequest("/api/auth/sign-in/begin"));
         var options = await response.Content.ReadFromJsonAsync<JsonElement>();
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
             .That(options.GetProperty("rpId").GetString())
-            .IsEqualTo(BuiltSite.ServerDomain);
+            .IsEqualTo(StubbedWebRootSite.ServerDomain);
         await Assert.That(options.GetProperty("challenge").GetString()).IsNotEmpty();
         await Assert
             .That(options.GetProperty("userVerification").GetString())
@@ -185,10 +187,10 @@ public class ProtectingTheApi
     [Test]
     public async Task The_cookie_carrying_the_sign_in_ceremony_is_http_only_secure_and_same_site_lax()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
-        var response = await client.SendAsync(Post("/api/auth/sign-in/begin"));
+        var response = await client.SendAsync(BuildPostRequest("/api/auth/sign-in/begin"));
         var cookies = response.Headers.GetValues("Set-Cookie").ToList();
 
         await Assert.That(cookies).IsNotEmpty();
@@ -200,7 +202,7 @@ public class ProtectingTheApi
         }
     }
 
-    private static HttpRequestMessage Post(string path)
+    private static HttpRequestMessage BuildPostRequest(string path)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, path);
         request.Headers.Add("X-KF-Request", "1");

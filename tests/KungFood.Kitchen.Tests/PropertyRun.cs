@@ -25,7 +25,7 @@ internal static class PropertyRun
         : DefaultSeed;
 
     /// <summary>Samples the generator and fails with the shrunk case, its seed and the message when the check returns one.</summary>
-    public static void Holds<T>(this Gen<T> generator, Func<T, string?> violation) =>
+    public static void AssertHolds<T>(this Gen<T> generator, Func<T, string?> violation) =>
         generator.Sample(
             value =>
             {

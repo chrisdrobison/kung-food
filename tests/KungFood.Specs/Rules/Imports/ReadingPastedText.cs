@@ -17,7 +17,8 @@ public class ReadingPastedText
         2. Add the onion and the lentils, cover with water and simmer for 25 minutes.
         """;
 
-    private static IEnumerable<string> Lines(ExtractedRecipe recipe) => recipe.Ingredients;
+    private static IEnumerable<string> GetIngredientLines(ExtractedRecipe recipe) =>
+        recipe.Ingredients;
 
     [Test]
     public async Task Text_with_a_title_an_ingredients_heading_and_a_method_heading_gives_that_title_those_lines_and_those_steps()
@@ -26,7 +27,7 @@ public class ReadingPastedText
 
         await Assert.That(recipe.Title).IsEqualTo("Smoky Lentil Stew");
         await Assert
-            .That(Lines(recipe))
+            .That(GetIngredientLines(recipe))
             .IsEquivalentTo([
                 "1½ cups brown lentils, rinsed",
                 "2 tbsp olive oil",

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
+import { readText } from '@/test/queries'
 
 const apps: { unmount(): void }[] = []
 let saved: unknown[]
@@ -26,8 +27,6 @@ const open = async (extra: Record<string, (request: Request) => Response | Promi
   return app
 }
 
-const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim()
-
 beforeEach(() => {
   localStorage.clear()
   stubViewport(1280)
@@ -40,10 +39,10 @@ describe('the Settings page', () => {
     const app = await open()
 
     expect(app.root.querySelector('h1')?.textContent).toBe('Settings')
-    expect([...app.root.querySelectorAll('h2')].map(text)).toEqual(['Model budget per household', 'Storage quota per household', 'Model ceiling for the server'])
-    expect(text(app.root)).toContain('What each household may spend on AI a month, unless it has its own budget.')
-    expect(text(app.root)).toContain('What each household may store, unless it has its own quota.')
-    expect(text(app.root)).toContain('The most every household together may spend on AI a month.')
+    expect([...app.root.querySelectorAll('h2')].map(readText)).toEqual(['Model budget per household', 'Storage quota per household', 'Model ceiling for the server'])
+    expect(readText(app.root)).toContain('What each household may spend on AI a month, unless it has its own budget.')
+    expect(readText(app.root)).toContain('What each household may store, unless it has its own quota.')
+    expect(readText(app.root)).toContain('The most every household together may spend on AI a month.')
     expect(app.input('Monthly budget').value).toBe('1.50')
     expect(app.input('Monthly ceiling').value).toBe('')
     expect(app.input('Storage quota').value).toBe('1024')
@@ -56,7 +55,7 @@ describe('the Settings page', () => {
 
     app.root.querySelector<HTMLButtonElement>('[data-info]')!.click()
     await vi.waitFor(() =>
-      expect(text(document.body.querySelector('[data-info-content]'))).toBe('Starts from Models:MonthlyCapUsd. Once saved, this value wins, with no restart.'),
+      expect(readText(document.body.querySelector('[data-info-content]'))).toBe('Starts from Models:MonthlyCapUsd. Once saved, this value wins, with no restart.'),
     )
   })
 
@@ -65,7 +64,7 @@ describe('the Settings page', () => {
 
     app.root.querySelector<HTMLButtonElement>('[aria-label="About the storage quota"]')!.click()
     await vi.waitFor(() =>
-      expect(text(document.body.querySelector('[data-info-content]'))).toBe(
+      expect(readText(document.body.querySelector('[data-info-content]'))).toBe(
         'Photos, imported files and uploaded archives count. At the quota new uploads are refused; nothing stored is removed. A saved value replaces Storage:HouseholdQuotaMb.',
       ),
     )
@@ -76,7 +75,7 @@ describe('the Settings page', () => {
 
     app.root.querySelector<HTMLButtonElement>('[aria-label="About the model ceiling"]')!.click()
     await vi.waitFor(() =>
-      expect(text(document.body.querySelector('[data-info-content]'))).toBe("At the ceiling every household's AI pauses until the 1st (UTC). Empty means no ceiling."),
+      expect(readText(document.body.querySelector('[data-info-content]'))).toBe("At the ceiling every household's AI pauses until the 1st (UTC). Empty means no ceiling."),
     )
   })
 
@@ -149,7 +148,7 @@ describe('the Settings page', () => {
   })
 
   it('shows the server’s refusal and no toast', async () => {
-    const app = await open({ 'PUT /api/admin/settings': () => problem(400, 'budget-invalid', 'A budget is from $0 to $10,000, in whole cents.') })
+    const app = await open({ 'PUT /api/admin/settings': () => makeProblemResponse(400, 'budget-invalid', 'A budget is from $0 to $10,000, in whole cents.') })
 
     app.type(app.input('Monthly budget'), '-1')
     app.button('Save').click()
@@ -160,7 +159,7 @@ describe('the Settings page', () => {
   })
 
   it('says so when the settings cannot be loaded', async () => {
-    const app = await open({ 'GET /api/admin/settings': () => problem(500, 'server-error', 'Something went wrong.') })
+    const app = await open({ 'GET /api/admin/settings': () => makeProblemResponse(500, 'server-error', 'Something went wrong.') })
 
     expect(app.root.textContent).toContain('Could not load the settings.')
     expect(app.root.querySelector('input')).toBeNull()

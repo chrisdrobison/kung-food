@@ -14,25 +14,29 @@ namespace KungFood.Web.Tests;
 /// </summary>
 public class McpCookbooksOverTheApi
 {
-    private static CookbookListing Listing(string name, int count, string? description = null) =>
-        new(Guid.NewGuid(), name, description, count);
+    private static CookbookListing CreateCookbookListing(
+        string name,
+        int count,
+        string? description = null
+    ) => new(Guid.NewGuid(), name, description, count);
 
-    private static RecipeListing Recipe(string title) => new(Guid.NewGuid(), title, McpRecipes.Day);
+    private static RecipeListing CreateRecipeListing(string title) =>
+        new(Guid.NewGuid(), title, McpRecipeFixtures.Day);
 
     [Test]
     public async Task Listing_cookbooks_asks_for_the_callers_household_and_gives_each_cookbook_with_its_id_name_and_recipe_count()
     {
         using var site = new McpSite();
-        var token = site.Token();
-        var weeknights = Listing("Weeknights", 3, "Quick dinners");
-        var baking = Listing("Baking", 0);
+        var token = site.IssueToken();
+        var weeknights = CreateCookbookListing("Weeknights", 3, "Quick dinners");
+        var baking = CreateCookbookListing("Baking", 0);
         site.Answer<ListCookbooks>((IReadOnlyList<CookbookListing>)[baking, weeknights]);
 
         var answer = await site.CallAsync(token, "list_cookbooks");
 
         await Assert.That(answer.IsToolError).IsFalse().Because(answer.Body);
         await Assert
-            .That(site.Sent<ListCookbooks>().Single().Caller.HouseholdId)
+            .That(site.FindSent<ListCookbooks>().Single().Caller.HouseholdId)
             .IsEqualTo(site.Household);
         await Assert.That(answer.Structured.GetProperty("count").GetInt32()).IsEqualTo(2);
         var second = answer.Structured.GetProperty("cookbooks")[1];
@@ -50,10 +54,10 @@ public class McpCookbooksOverTheApi
     public async Task Getting_a_cookbook_gives_its_recipes_with_id_and_title_in_the_order_the_app_returned_them()
     {
         using var site = new McpSite();
-        var token = site.Token();
-        var cookbook = Listing("Weeknights", 2);
-        var second = Recipe("Zucchini soup");
-        var first = Recipe("Apple pie");
+        var token = site.IssueToken();
+        var cookbook = CreateCookbookListing("Weeknights", 2);
+        var second = CreateRecipeListing("Zucchini soup");
+        var first = CreateRecipeListing("Apple pie");
         site.Answer<GetCookbook>(
             Result.Ok(
                 new CookbookContents(
@@ -61,8 +65,8 @@ public class McpCookbooksOverTheApi
                         cookbook.Id,
                         "Weeknights",
                         null,
-                        McpRecipes.Day,
-                        McpRecipes.Day,
+                        McpRecipeFixtures.Day,
+                        McpRecipeFixtures.Day,
                         [second.Id, first.Id]
                     ),
                     [second, first]
@@ -72,7 +76,7 @@ public class McpCookbooksOverTheApi
 
         var answer = await site.CallAsync(token, "get_cookbook", new { id = cookbook.Id });
 
-        var sent = site.Sent<GetCookbook>().Single();
+        var sent = site.FindSent<GetCookbook>().Single();
         await Assert.That(sent.CookbookId).IsEqualTo(cookbook.Id);
         await Assert.That(sent.Caller.HouseholdId).IsEqualTo(site.Household);
         await Assert.That(answer.IsToolError).IsFalse().Because(answer.Body);
@@ -91,8 +95,12 @@ public class McpCookbooksOverTheApi
     public async Task A_cookbook_with_sections_prints_each_non_empty_section_s_name_above_its_recipes_with_numbering_running_on()
     {
         using var site = new McpSite();
-        var token = site.Token();
-        var (loose, soup, bread) = (Recipe("Rice"), Recipe("Lentil soup"), Recipe("Rye"));
+        var token = site.IssueToken();
+        var (loose, soup, bread) = (
+            CreateRecipeListing("Rice"),
+            CreateRecipeListing("Lentil soup"),
+            CreateRecipeListing("Rye")
+        );
         site.Answer<GetCookbook>(
             Result.Ok(
                 new CookbookContents(
@@ -100,8 +108,8 @@ public class McpCookbooksOverTheApi
                         Guid.NewGuid(),
                         "Weeknights",
                         null,
-                        McpRecipes.Day,
-                        McpRecipes.Day,
+                        McpRecipeFixtures.Day,
+                        McpRecipeFixtures.Day,
                         [loose.Id],
                         [
                             new CookbookSection(Guid.NewGuid(), "Soups", [soup.Id]),
@@ -134,7 +142,7 @@ public class McpCookbooksOverTheApi
     public async Task A_cookbook_the_household_does_not_have_and_an_id_that_is_not_one_are_tool_errors_that_point_to_list_cookbooks()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
         site.Answer<GetCookbook>(Result.Fail<CookbookContents>(new NoSuchCookbook()));
 
         var unknown = await site.CallAsync(token, "get_cookbook", new { id = Guid.NewGuid() });
@@ -147,18 +155,18 @@ public class McpCookbooksOverTheApi
             .And.Contains("list_cookbooks");
         await Assert.That(garbled.IsToolError).IsTrue();
         await Assert.That(garbled.Text).Contains("list_cookbooks");
-        await Assert.That(site.Sent<GetCookbook>().Count).IsEqualTo(1);
+        await Assert.That(site.FindSent<GetCookbook>().Count).IsEqualTo(1);
     }
 
     [Test]
     public async Task Search_passes_the_cookbook_on_and_an_unknown_one_or_a_garbled_id_is_a_tool_error()
     {
         using var site = new McpSite();
-        var token = site.Token();
+        var token = site.IssueToken();
         var cookbook = Guid.NewGuid();
         site.Answer<ListRecipes>(
             asked => asked.CookbookId == cookbook,
-            Result.Ok((IReadOnlyList<RecipeListing>)[Recipe("Apple pie")])
+            Result.Ok((IReadOnlyList<RecipeListing>)[CreateRecipeListing("Apple pie")])
         );
         site.Answer<ListRecipes>(
             asked => asked.CookbookId != cookbook,
@@ -177,6 +185,6 @@ public class McpCookbooksOverTheApi
         await Assert.That(unknown.IsToolError).IsTrue();
         await Assert.That(unknown.Text).Contains("list_cookbooks");
         await Assert.That(garbled.IsToolError).IsTrue();
-        await Assert.That(site.Sent<ListRecipes>().Count).IsEqualTo(2);
+        await Assert.That(site.FindSent<ListRecipes>().Count).IsEqualTo(2);
     }
 }

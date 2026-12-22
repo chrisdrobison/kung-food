@@ -1,80 +1,76 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ModelUsageDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
+import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
+import { findDialog, findRequests, readText } from '@/test/queries'
+import { makeUsage } from '@/test/modelUsageFakes'
 
 const bookId = '44444444-0000-4000-8000-000000000001'
 const base = `/api/households/${householdId}`
 const bookPath = `${base}/cookbooks/${bookId}`
 
-const item = (id: string, title: string, over: Record<string, unknown> = {}) => ({
+const makeItem = (id: string, title: string, over: Record<string, unknown> = {}) => ({
   id,
   title,
   createdAt: '2026-03-03T10:00:00Z',
   tags: [] as string[],
   ...over,
 })
-const bananaA = item('55555555-0000-4000-8000-00000000000a', 'Banana bread', { lastCookedOn: '2026-12-02' })
-const bananaB = item('55555555-0000-4000-8000-00000000000b', 'Easy Banana Bread')
-const soup = item('55555555-0000-4000-8000-00000000000c', 'Lentil soup')
-const pieA = item('55555555-0000-4000-8000-00000000000d', 'Apple pie')
-const pieB = item('55555555-0000-4000-8000-00000000000e', 'Apple pie too')
-const pieC = item('55555555-0000-4000-8000-00000000000f', 'Apple pie three')
+const bananaA = makeItem('55555555-0000-4000-8000-00000000000a', 'Banana bread', { lastCookedOn: '2026-12-02' })
+const bananaB = makeItem('55555555-0000-4000-8000-00000000000b', 'Easy Banana Bread')
+const soup = makeItem('55555555-0000-4000-8000-00000000000c', 'Lentil soup')
+const pieA = makeItem('55555555-0000-4000-8000-00000000000d', 'Apple pie')
+const pieB = makeItem('55555555-0000-4000-8000-00000000000e', 'Apple pie too')
+const pieC = makeItem('55555555-0000-4000-8000-00000000000f', 'Apple pie three')
 
-const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
-
-let cookbook: { id: string; name: string; recipes: ReturnType<typeof item>[]; sections: never[] }
+let cookbook: { id: string; name: string; recipes: ReturnType<typeof makeItem>[]; sections: never[] }
 let groups: { recipeIds: string[]; reasons: string[] }[]
 
-function takenOut(id: string) {
+function removeRecipeFromGroups(id: string) {
   groups = groups.map((group) => ({ ...group, recipeIds: group.recipeIds.filter((other) => other !== id) })).filter((group) => group.recipeIds.length > 1)
   return new Response(null, { status: 204 })
 }
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
-const answers = (extra: Answers = {}): Answers => ({
+const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
   [`GET ${base}/cookbooks`]: () => Response.json([]),
-  [`GET ${base}/model-usage`]: () => Response.json(usage()),
+  [`GET ${base}/model-usage`]: () => Response.json(makeUsage()),
   [`GET ${bookPath}`]: () => Response.json(cookbook),
   [`GET ${bookPath}/duplicates`]: () => Response.json({ groups }),
-  ...Object.fromEntries([bananaA, bananaB, pieA, pieB, pieC].map(({ id }) => [`DELETE ${bookPath}/recipes/${id}`, () => takenOut(id)])),
+  ...Object.fromEntries([bananaA, bananaB, pieA, pieB, pieC].map(({ id }) => [`DELETE ${bookPath}/recipes/${id}`, () => removeRecipeFromGroups(id)])),
   ...extra,
 })
 
 async function open(extra: Answers = {}) {
   stubViewport(1360)
   stubContainerWidth(1120)
-  const app = await mountRoutedApp(`/cookbooks/${bookId}`, answers(extra), true)
+  const app = await mountRoutedApp(`/cookbooks/${bookId}`, buildAnswerRoutes(extra), true)
   await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-name]')).not.toBeNull())
   return app
 }
 
 type App = Awaited<ReturnType<typeof open>>
-const sheet = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
-const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
-const requests = (app: App, method: string, path: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
-const bookMenu = (app: App) => menuButton(app.root, 'More for this cookbook')!
-const button = (label: string) => [...sheet()!.querySelectorAll('button')].find((b) => text(b) === label) as HTMLButtonElement | undefined
-const removeButton = (title: string) => sheet()!.querySelector<HTMLButtonElement>(`button[aria-label="Remove ${title} from cookbook"]`)!
-const groupsShown = () => [...sheet()!.querySelectorAll('[data-duplicate-group]')]
+const bookMenu = (app: App) => findMenuButton(app.root, 'More for this cookbook')!
+const button = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => readText(b) === label) as HTMLButtonElement | undefined
+const removeButton = (title: string) => findDialog()!.querySelector<HTMLButtonElement>(`button[aria-label="Remove ${title} from cookbook"]`)!
+const findAllGroupsShown = () => [...findDialog()!.querySelectorAll('[data-duplicate-group]')]
 
 async function openSheet(app: App) {
   await chooseFromMenu(bookMenu(app), 'Find duplicates')
-  await vi.waitFor(() => expect(sheet()).not.toBeNull())
+  await vi.waitFor(() => expect(findDialog()).not.toBeNull())
 }
 
 async function openFound(app: App) {
   await openSheet(app)
-  await vi.waitFor(() => expect(sheet()!.querySelector('[data-duplicates-summary]')).not.toBeNull())
+  await vi.waitFor(() => expect(findDialog()!.querySelector('[data-duplicates-summary]')).not.toBeNull())
 }
 
 beforeEach(async () => {
@@ -95,14 +91,14 @@ afterEach(() => {
 
 describe('Find duplicates in the cookbook menu', () => {
   it('is offered right before Change order, and without a model', async () => {
-    const app = await open({ [`GET ${base}/model-usage`]: () => Response.json(usage({ modelConfigured: false })) })
+    const app = await open({ [`GET ${base}/model-usage`]: () => Response.json(makeUsage({ modelConfigured: false })) })
 
     await openMenu(bookMenu(app))
 
-    const names = [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => text(e))
+    const names = [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => readText(e))
     expect(names).toContain('Find duplicates')
     expect(names.indexOf('Find duplicates')).toBe(names.indexOf('Change order') - 1)
-    expect(entryNamed('Find duplicates')!.hasAttribute('data-duplicates-find')).toBe(true)
+    expect(findEntryNamed('Find duplicates')!.hasAttribute('data-duplicates-find')).toBe(true)
   })
 
   it('is not offered with fewer than two recipes', async () => {
@@ -111,8 +107,8 @@ describe('Find duplicates in the cookbook menu', () => {
 
     await openMenu(bookMenu(app))
 
-    expect(entryNamed('New section')).toBeDefined()
-    expect(entryNamed('Find duplicates')).toBeUndefined()
+    expect(findEntryNamed('New section')).toBeDefined()
+    expect(findEntryNamed('Find duplicates')).toBeUndefined()
   })
 })
 
@@ -123,26 +119,26 @@ describe('the find duplicates sheet', () => {
 
     await openSheet(app)
 
-    expect(text(sheet()!.querySelector('h2'))).toBe('Find duplicates')
-    expect(sheet()!.querySelector('[role="status"]')!.textContent).toBe('Comparing the recipes…')
+    expect(readText(findDialog()!.querySelector('h2'))).toBe('Find duplicates')
+    expect(findDialog()!.querySelector('[role="status"]')!.textContent).toBe('Comparing the recipes…')
     answer(Response.json({ groups }))
-    await vi.waitFor(() => expect(sheet()!.querySelector('[data-duplicates-summary]')).not.toBeNull())
-    expect(requests(app, 'GET', `${bookPath}/duplicates`)).toHaveLength(1)
-    expect(text(sheet()!.querySelector('[data-duplicates-summary]'))).toBe('2 groups of recipes look alike.')
-    expect(sheet()!.querySelector('[data-duplicates-summary]')!.getAttribute('role')).toBe('status')
-    expect(text(sheet())).toContain('A recipe you remove here stays in your recipes.')
-    expect(groupsShown().map((g) => text(g.querySelector('[data-duplicate-reasons]')))).toEqual(['Matching names', 'Saved from the same page · Similar names and ingredients'])
-    const first = groupsShown()[0]!
+    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-duplicates-summary]')).not.toBeNull())
+    expect(findRequests(app, 'GET', `${bookPath}/duplicates`)).toHaveLength(1)
+    expect(readText(findDialog()!.querySelector('[data-duplicates-summary]'))).toBe('2 groups of recipes look alike.')
+    expect(findDialog()!.querySelector('[data-duplicates-summary]')!.getAttribute('role')).toBe('status')
+    expect(readText(findDialog())).toContain('A recipe you remove here stays in your recipes.')
+    expect(findAllGroupsShown().map((g) => readText(g.querySelector('[data-duplicate-reasons]')))).toEqual(['Matching names', 'Saved from the same page · Similar names and ingredients'])
+    const first = findAllGroupsShown()[0]!
     const links = [...first.querySelectorAll('a')]
-    expect(links.map((a) => text(a))).toEqual(['Banana bread', 'Easy Banana Bread'])
+    expect(links.map((a) => readText(a))).toEqual(['Banana bread', 'Easy Banana Bread'])
     expect(links[0]!.getAttribute('href')).toBe(`/recipes/${bananaA.id}`)
-    expect([...first.querySelectorAll('[data-duplicate-recipe] p')].map((p) => text(p))).toEqual([
+    expect([...first.querySelectorAll('[data-duplicate-recipe] p')].map((p) => readText(p))).toEqual([
       'Added 3 March 2026 · Cooked 2 December 2026',
       'Added 3 March 2026 · Not cooked yet',
     ])
     expect(removeButton('Banana bread').textContent!.trim()).toBe('Remove')
-    expect(text(document.getElementById(removeButton('Banana bread').getAttribute('aria-describedby')!))).toBe('Added 3 March 2026 · Cooked 2 December 2026')
-    expect(groupsShown()[1]!.querySelectorAll('[data-duplicate-remove]')).toHaveLength(3)
+    expect(readText(document.getElementById(removeButton('Banana bread').getAttribute('aria-describedby')!))).toBe('Added 3 March 2026 · Cooked 2 December 2026')
+    expect(findAllGroupsShown()[1]!.querySelectorAll('[data-duplicate-remove]')).toHaveLength(3)
     expect(button('Done')).toBeDefined()
   })
 
@@ -152,7 +148,7 @@ describe('the find duplicates sheet', () => {
 
     await openFound(app)
 
-    expect(text(sheet()!.querySelector('[data-duplicates-summary]'))).toBe('1 group of recipes looks alike.')
+    expect(readText(findDialog()!.querySelector('[data-duplicates-summary]'))).toBe('1 group of recipes looks alike.')
   })
 
   it('says so when no recipes look alike', async () => {
@@ -160,21 +156,21 @@ describe('the find duplicates sheet', () => {
     const app = await open()
     await openSheet(app)
 
-    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-duplicates-none]'))).toBe('No duplicates found.'))
-    expect(sheet()!.querySelector('[data-duplicates-summary]')).toBeNull()
+    await vi.waitFor(() => expect(readText(findDialog()!.querySelector('[data-duplicates-none]'))).toBe('No duplicates found.'))
+    expect(findDialog()!.querySelector('[data-duplicates-summary]')).toBeNull()
   })
 
   it('shows a failure in an alert and asks again with Try again', async () => {
     let calls = 0
     const app = await open({
-      [`GET ${bookPath}/duplicates`]: () => (++calls === 1 ? problem(500, 'server-error', 'Something went wrong.') : Response.json({ groups })),
+      [`GET ${bookPath}/duplicates`]: () => (++calls === 1 ? makeProblemResponse(500, 'server-error', 'Something went wrong.') : Response.json({ groups })),
     })
     await openSheet(app)
 
-    await vi.waitFor(() => expect(text(sheet()!.querySelector('[role="alert"]'))).toContain('Something went wrong.'))
+    await vi.waitFor(() => expect(readText(findDialog()!.querySelector('[role="alert"]'))).toContain('Something went wrong.'))
     button('Try again')!.click()
 
-    await vi.waitFor(() => expect(sheet()!.querySelector('[data-duplicates-summary]')).not.toBeNull())
+    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-duplicates-summary]')).not.toBeNull())
     expect(calls).toBe(2)
   })
 
@@ -183,29 +179,29 @@ describe('the find duplicates sheet', () => {
     const app = await open({ [`GET ${bookPath}/duplicates`]: () => new Promise<Response>((resolve) => waiting.push(resolve)) })
     await openSheet(app)
     await vi.waitFor(() => expect(waiting).toHaveLength(1))
-    sheet()!.querySelector<HTMLButtonElement>('button[aria-label]')!.click()
-    await vi.waitFor(() => expect(sheet()).toBeNull())
+    findDialog()!.querySelector<HTMLButtonElement>('button[aria-label]')!.click()
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
 
     await openSheet(app)
     await vi.waitFor(() => expect(waiting).toHaveLength(2))
     waiting[0]!(Response.json({ groups: [{ recipeIds: [soup.id, pieA.id], reasons: ['SameSource'] }] }))
     await app.settle()
-    expect(sheet()!.querySelector('[data-duplicates-summary]')).toBeNull()
+    expect(findDialog()!.querySelector('[data-duplicates-summary]')).toBeNull()
     waiting[1]!(Response.json({ groups }))
 
-    await vi.waitFor(() => expect(sheet()!.querySelector('[data-duplicates-summary]')).not.toBeNull())
-    expect(groupsShown()).toHaveLength(2)
+    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-duplicates-summary]')).not.toBeNull())
+    expect(findAllGroupsShown()).toHaveLength(2)
   })
 
   it('reads the cookbook again when the answer names a recipe the page does not have yet', async () => {
-    const pho = item('55555555-0000-4000-8000-000000000010', 'Pho')
+    const pho = makeItem('55555555-0000-4000-8000-000000000010', 'Pho')
     const app = await open()
     cookbook = { ...cookbook, recipes: [...cookbook.recipes, pho] }
     groups = [{ recipeIds: [soup.id, pho.id], reasons: ['SameSource'] }]
 
     await openFound(app)
 
-    expect([...sheet()!.querySelectorAll('a')].map((a) => text(a))).toEqual(['Lentil soup', 'Pho'])
+    expect([...findDialog()!.querySelectorAll('a')].map((a) => readText(a))).toEqual(['Lentil soup', 'Pho'])
   })
 })
 
@@ -216,10 +212,10 @@ describe('removing a recipe from the sheet', () => {
 
     removeButton('Banana bread').click()
 
-    await vi.waitFor(() => expect(requests(app, 'DELETE', `${bookPath}/recipes/${bananaA.id}`)).toHaveLength(1))
-    await vi.waitFor(() => expect(groupsShown()).toHaveLength(1))
-    expect(text(sheet()!.querySelector('[data-duplicates-summary]'))).toBe('1 group of recipes looks alike.')
-    expect(sheet()!.querySelector(`[data-duplicate-remove="${bananaB.id}"]`)).toBeNull()
+    await vi.waitFor(() => expect(findRequests(app, 'DELETE', `${bookPath}/recipes/${bananaA.id}`)).toHaveLength(1))
+    await vi.waitFor(() => expect(findAllGroupsShown()).toHaveLength(1))
+    expect(readText(findDialog()!.querySelector('[data-duplicates-summary]'))).toBe('1 group of recipes looks alike.')
+    expect(findDialog()!.querySelector(`[data-duplicate-remove="${bananaB.id}"]`)).toBeNull()
     await vi.waitFor(() => expect(document.activeElement).toBe(removeButton('Apple pie')))
     expect(app.root.querySelectorAll('[data-cookbook-recipe]')).toHaveLength(5)
   })
@@ -230,7 +226,7 @@ describe('removing a recipe from the sheet', () => {
 
     removeButton('Apple pie three').click()
 
-    await vi.waitFor(() => expect(groupsShown()[1]!.querySelectorAll('[data-duplicate-remove]')).toHaveLength(2))
+    await vi.waitFor(() => expect(findAllGroupsShown()[1]!.querySelectorAll('[data-duplicate-remove]')).toHaveLength(2))
     await vi.waitFor(() => expect(document.activeElement).toBe(removeButton('Apple pie too')))
   })
 
@@ -241,8 +237,8 @@ describe('removing a recipe from the sheet', () => {
 
     removeButton('Easy Banana Bread').click()
 
-    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-duplicates-none]'))).toBe('No duplicates left.'))
-    await vi.waitFor(() => expect(document.activeElement).toBe(sheet()!.querySelector('[data-duplicates-none]')))
+    await vi.waitFor(() => expect(readText(findDialog()!.querySelector('[data-duplicates-none]'))).toBe('No duplicates left.'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(findDialog()!.querySelector('[data-duplicates-none]')))
   })
 
   it('loads the button and disables the others while it runs', async () => {
@@ -259,13 +255,13 @@ describe('removing a recipe from the sheet', () => {
   })
 
   it('shows a refusal in the sheet and keeps the row', async () => {
-    const app = await open({ [`DELETE ${bookPath}/recipes/${bananaB.id}`]: () => problem(500, 'server-error', 'Something went wrong.') })
+    const app = await open({ [`DELETE ${bookPath}/recipes/${bananaB.id}`]: () => makeProblemResponse(500, 'server-error', 'Something went wrong.') })
     await openFound(app)
 
     removeButton('Easy Banana Bread').click()
 
     await expectToast('Something went wrong.')
-    expect(groupsShown()).toHaveLength(2)
+    expect(findAllGroupsShown()).toHaveLength(2)
     expect(removeButton('Easy Banana Bread').disabled).toBe(false)
   })
 
@@ -276,23 +272,23 @@ describe('removing a recipe from the sheet', () => {
 
     removeButton('Apple pie too').click()
 
-    await vi.waitFor(() => expect(groupsShown()).toHaveLength(1))
-    expect(sheet()!.querySelector(`[data-duplicate-remove="${pieA.id}"]`)).toBeNull()
-    expect(requests(app, 'GET', `${bookPath}/duplicates`)).toHaveLength(2)
+    await vi.waitFor(() => expect(findAllGroupsShown()).toHaveLength(1))
+    expect(findDialog()!.querySelector(`[data-duplicate-remove="${pieA.id}"]`)).toBeNull()
+    expect(findRequests(app, 'GET', `${bookPath}/duplicates`)).toHaveLength(2)
     await vi.waitFor(() => expect(document.activeElement).toBe(removeButton('Easy Banana Bread')))
   })
 
   it('only drops the removed row when comparing again fails', async () => {
     let calls = 0
     const app = await open({
-      [`GET ${bookPath}/duplicates`]: () => (++calls === 1 ? Response.json({ groups }) : problem(500, 'server-error', 'Something went wrong.')),
+      [`GET ${bookPath}/duplicates`]: () => (++calls === 1 ? Response.json({ groups }) : makeProblemResponse(500, 'server-error', 'Something went wrong.')),
     })
     await openFound(app)
 
     removeButton('Apple pie too').click()
 
-    await vi.waitFor(() => expect(groupsShown()[1]!.querySelectorAll('[data-duplicate-remove]')).toHaveLength(2))
-    expect(sheet()!.querySelector('[role="alert"]')).toBeNull()
+    await vi.waitFor(() => expect(findAllGroupsShown()[1]!.querySelectorAll('[data-duplicate-remove]')).toHaveLength(2))
+    expect(findDialog()!.querySelector('[role="alert"]')).toBeNull()
   })
 
   it('closes with Done', async () => {
@@ -301,6 +297,6 @@ describe('removing a recipe from the sheet', () => {
 
     button('Done')!.click()
 
-    await vi.waitFor(() => expect(sheet()).toBeNull())
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
   })
 })

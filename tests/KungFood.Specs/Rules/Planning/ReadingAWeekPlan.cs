@@ -35,7 +35,7 @@ public class ReadingAWeekPlan
             NoFoods
         );
 
-    private static RecipeListing Listing(
+    private static RecipeListing CreateListing(
         PlannedMeal meal,
         string title,
         int? total = null,
@@ -53,10 +53,11 @@ public class ReadingAWeekPlan
             CookMinutes: cook
         );
 
-    private static Dictionary<Guid, RecipeListing> Listed(params RecipeListing[] listings) =>
-        listings.ToDictionary(l => l.Id);
+    private static Dictionary<Guid, RecipeListing> CreateListingsById(
+        params RecipeListing[] listings
+    ) => listings.ToDictionary(l => l.Id);
 
-    private static RecipePhoto PhotoOf(Guid recipeId) =>
+    private static RecipePhoto CreatePhoto(Guid recipeId) =>
         new(
             Guid.NewGuid(),
             recipeId,
@@ -69,7 +70,7 @@ public class ReadingAWeekPlan
             Noon
         );
 
-    private static CookLogEntry Entry(Guid mealId, params EaterVerdict[] verdicts) =>
+    private static CookLogEntry CreateCookLogEntry(Guid mealId, params EaterVerdict[] verdicts) =>
         new(
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -96,15 +97,15 @@ public class ReadingAWeekPlan
     [Test]
     public async Task A_recipe_meal_has_the_photo_and_shown_time_of_its_recipe_and_leftovers_only_the_photo()
     {
-        var dal = RecipeMeal(Day(1), "Dal");
-        var rice = RecipeMeal(Day(1), "Rice");
-        var photo = PhotoOf(dal.RecipeId!.Value);
-        var left = LeftoversOf(dal, Day(2));
+        var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
+        var rice = CreateRecipeMeal(GetDayOfWeek(1), "Rice");
+        var photo = CreatePhoto(dal.RecipeId!.Value);
+        var left = CreateLeftoversMeal(dal, GetDayOfWeek(2));
         var view = Read(
-            Planned(dal, rice, left, EatingOut(Day(3))),
-            Listed(
-                Listing(dal, "Dal", total: 40, photo: photo),
-                Listing(rice, "Rice", prep: 5, cook: 15)
+            CreatePlan(dal, rice, left, CreateEatingOutMeal(GetDayOfWeek(3))),
+            CreateListingsById(
+                CreateListing(dal, "Dal", total: 40, photo: photo),
+                CreateListing(rice, "Rice", prep: 5, cook: 15)
             )
         );
 
@@ -123,9 +124,9 @@ public class ReadingAWeekPlan
     [Test]
     public async Task A_gone_recipe_has_no_photo_or_time()
     {
-        var dal = RecipeMeal(Day(1), "Dal");
+        var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
 
-        var meal = Read(Planned(dal, LeftoversOf(dal, Day(2)))).Meals;
+        var meal = Read(CreatePlan(dal, CreateLeftoversMeal(dal, GetDayOfWeek(2)))).Meals;
 
         await Assert.That(meal.All(m => m.Photo is null && m.ShownMinutes is null)).IsTrue();
     }
@@ -133,9 +134,12 @@ public class ReadingAWeekPlan
     [Test]
     public async Task A_recipe_meal_shows_the_current_title_of_its_recipe()
     {
-        var chili = RecipeMeal(Day(1), "Chili", eaters: [Sam.Id, Robin.Id]);
+        var chili = CreateRecipeMeal(GetDayOfWeek(1), "Chili", eaters: [Sam.Id, Robin.Id]);
 
-        var view = Read(Planned(chili), Listed(Listing(chili, "Chili con carne")));
+        var view = Read(
+            CreatePlan(chili),
+            CreateListingsById(CreateListing(chili, "Chili con carne"))
+        );
 
         var meal = view.Meals.Single();
         await Assert.That(meal.Title).IsEqualTo("Chili con carne");
@@ -146,9 +150,9 @@ public class ReadingAWeekPlan
     [Test]
     public async Task A_recipe_that_is_gone_keeps_the_title_it_was_planned_with()
     {
-        var chili = RecipeMeal(Day(1), "Chili");
+        var chili = CreateRecipeMeal(GetDayOfWeek(1), "Chili");
 
-        var meal = Read(Planned(chili)).Meals.Single();
+        var meal = Read(CreatePlan(chili)).Meals.Single();
 
         await Assert.That(meal.RecipeGone).IsTrue();
         await Assert.That(meal.Title).IsEqualTo("Chili");
@@ -158,7 +162,7 @@ public class ReadingAWeekPlan
     [Test]
     public async Task Eating_out_has_no_title_and_is_never_gone()
     {
-        var meal = Read(Planned(EatingOut(Day(2)))).Meals.Single();
+        var meal = Read(CreatePlan(CreateEatingOutMeal(GetDayOfWeek(2)))).Meals.Single();
 
         await Assert.That(meal.Title).IsNull();
         await Assert.That(meal.RecipeGone).IsFalse();
@@ -168,10 +172,10 @@ public class ReadingAWeekPlan
     [Test]
     public async Task Everyone_is_set_when_every_eater_of_the_household_eats_and_not_when_only_some_do()
     {
-        var all = RecipeMeal(Day(1), "Chili", eaters: [Sam.Id, Robin.Id]);
-        var some = RecipeMeal(Day(2), "Soup", eaters: [Robin.Id]);
+        var all = CreateRecipeMeal(GetDayOfWeek(1), "Chili", eaters: [Sam.Id, Robin.Id]);
+        var some = CreateRecipeMeal(GetDayOfWeek(2), "Soup", eaters: [Robin.Id]);
 
-        var view = Read(Planned(all, some));
+        var view = Read(CreatePlan(all, some));
 
         await Assert.That(view.Meals[0].Everyone).IsTrue();
         await Assert.That(view.Meals[1].Everyone).IsFalse();
@@ -181,9 +185,9 @@ public class ReadingAWeekPlan
     [Test]
     public async Task An_eater_who_left_the_household_stops_showing_on_the_meal()
     {
-        var chili = RecipeMeal(Day(1), "Chili", eaters: [Sam.Id, Robin.Id]);
+        var chili = CreateRecipeMeal(GetDayOfWeek(1), "Chili", eaters: [Sam.Id, Robin.Id]);
 
-        var meal = Read(Planned(chili), null, null, Sam).Meals.Single();
+        var meal = Read(CreatePlan(chili), null, null, Sam).Meals.Single();
 
         await Assert.That(meal.EaterIds).IsEquivalentTo([Sam.Id]);
         await Assert.That(meal.Everyone).IsTrue();
@@ -192,17 +196,17 @@ public class ReadingAWeekPlan
     [Test]
     public async Task Leftovers_name_the_meal_they_are_of_and_its_day_and_the_source_lists_them_by_day()
     {
-        var dal = RecipeMeal(Day(1), "Dal");
-        var late = LeftoversOf(dal, Day(4));
-        var early = LeftoversOf(dal, Day(2));
-        var plan = Planned(dal, late, early);
+        var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
+        var late = CreateLeftoversMeal(dal, GetDayOfWeek(4));
+        var early = CreateLeftoversMeal(dal, GetDayOfWeek(2));
+        var plan = CreatePlan(dal, late, early);
 
-        var view = Read(plan, Listed(Listing(dal, "Dal")));
+        var view = Read(plan, CreateListingsById(CreateListing(dal, "Dal")));
 
         var leftovers = view.Meals.Single(m => m.Meal.Id == early.Id);
         await Assert.That(leftovers.Title).IsEqualTo("Dal");
         await Assert.That(leftovers.RecipeId).IsEqualTo(dal.RecipeId);
-        await Assert.That(leftovers.SourceDay).IsEqualTo(Day(1));
+        await Assert.That(leftovers.SourceDay).IsEqualTo(GetDayOfWeek(1));
         await Assert.That(leftovers.RecipeGone).IsFalse();
         await Assert.That(leftovers.Meal.RecipeId).IsNull();
         var source = view.Meals.Single(m => m.Meal.Id == dal.Id);
@@ -217,8 +221,8 @@ public class ReadingAWeekPlan
     [Test]
     public async Task Leftovers_of_a_gone_recipe_say_it_is_gone_under_the_title_of_the_meal()
     {
-        var dal = RecipeMeal(Day(1), "Dal");
-        var plan = Planned(dal, LeftoversOf(dal, Day(3)));
+        var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
+        var plan = CreatePlan(dal, CreateLeftoversMeal(dal, GetDayOfWeek(3)));
 
         var view = Read(plan);
 
@@ -229,14 +233,18 @@ public class ReadingAWeekPlan
     [Test]
     public async Task A_recipe_meal_with_an_entry_is_cooked_with_the_verdicts_in_name_order()
     {
-        var dal = RecipeMeal(Day(1), "Dal");
-        var entry = Entry(
+        var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
+        var entry = CreateCookLogEntry(
             dal.Id,
             new EaterVerdict(Sam.Id, "Sam", Verdict.Loved, null),
             new EaterVerdict(Robin.Id, "Robin", Verdict.Refused, "Too spicy")
         );
 
-        var meal = Read(Planned(dal), null, new Dictionary<Guid, CookLogEntry> { [dal.Id] = entry })
+        var meal = Read(
+            CreatePlan(dal),
+            null,
+            new Dictionary<Guid, CookLogEntry> { [dal.Id] = entry }
+        )
             .Meals.Single();
 
         await Assert.That(meal.Outcome).IsEqualTo(PlannedOutcome.Cooked);
@@ -249,16 +257,16 @@ public class ReadingAWeekPlan
     [Test]
     public async Task A_cooked_meal_that_was_also_skipped_reads_cooked_and_a_skipped_one_reads_skipped()
     {
-        var cooked = RecipeMeal(Day(1), "Dal");
-        var skipped = RecipeMeal(Day(2), "Soup");
-        var plan = Planned(cooked, skipped);
+        var cooked = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
+        var skipped = CreateRecipeMeal(GetDayOfWeek(2), "Soup");
+        var plan = CreatePlan(cooked, skipped);
         plan = WeekPlanRules.Skip(plan, cooked.Id, Noon)!;
         plan = WeekPlanRules.Skip(plan, skipped.Id, Noon)!;
 
         var view = Read(
             plan,
             null,
-            new Dictionary<Guid, CookLogEntry> { [cooked.Id] = Entry(cooked.Id) }
+            new Dictionary<Guid, CookLogEntry> { [cooked.Id] = CreateCookLogEntry(cooked.Id) }
         );
 
         await Assert.That(view.Meals[0].Outcome).IsEqualTo(PlannedOutcome.Cooked);
@@ -268,8 +276,12 @@ public class ReadingAWeekPlan
     [Test]
     public async Task A_meal_nobody_answered_and_the_meals_that_are_not_recipe_meals_have_no_outcome()
     {
-        var dal = RecipeMeal(Day(1), "Dal");
-        var plan = Planned(dal, EatingOut(Day(2)), LeftoversOf(dal, Day(3)));
+        var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
+        var plan = CreatePlan(
+            dal,
+            CreateEatingOutMeal(GetDayOfWeek(2)),
+            CreateLeftoversMeal(dal, GetDayOfWeek(3))
+        );
 
         var view = Read(plan);
 
@@ -280,7 +292,10 @@ public class ReadingAWeekPlan
     [Test]
     public async Task The_week_says_when_it_was_added_to_the_shopping_list()
     {
-        var plan = WeekPlanRules.MarkAddedToShopping(Planned(EatingOut(Day(1))), Noon);
+        var plan = WeekPlanRules.MarkAddedToShopping(
+            CreatePlan(CreateEatingOutMeal(GetDayOfWeek(1))),
+            Noon
+        );
 
         await Assert.That(Read(plan).AddedToShoppingAt).IsEqualTo(Noon);
     }

@@ -33,14 +33,7 @@ public class ArchiveRestoresOverTheApi
     private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
     private static readonly string Root = $"/api/households/{Household}/archive-restores";
 
-    private static EdgeOnlySite Site()
-    {
-        var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
-        return site;
-    }
-
-    private static ArchiveRestore Restore(
+    private static ArchiveRestore CreateArchiveRestore(
         ArchiveRestoreStatus status = ArchiveRestoreStatus.Queued,
         ArchiveProblem? failure = null,
         ArchiveRestoreSummary? summary = null,
@@ -66,11 +59,13 @@ public class ArchiveRestoresOverTheApi
             summary
         );
 
-    private static MultipartFormDataContent Upload(byte[] bytes, string name = "kung-food.zip") =>
-        new() { { new ByteArrayContent(bytes), "file", name } };
+    private static MultipartFormDataContent BuildUploadContent(
+        byte[] bytes,
+        string name = "kung-food.zip"
+    ) => new() { { new ByteArrayContent(bytes), "file", name } };
 
     /// <summary>Answers every StartArchiveRestore as given and keeps the commands it got.</summary>
-    private static List<StartArchiveRestore> Answering(
+    private static List<StartArchiveRestore> CaptureStartArchiveRestoreCommands(
         EdgeOnlySite site,
         Result<ArchiveRestore> answer
     )
@@ -85,13 +80,13 @@ public class ArchiveRestoresOverTheApi
         return got;
     }
 
-    private static async Task<JsonElement> ReadAsync(ArchiveRestore restore)
+    private static async Task<JsonElement> GetRestoreJsonAsync(ArchiveRestore restore)
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetArchiveRestore>(q => q.RestoreId == RestoreId)
             .RespondWith(Result.Ok(restore));
 
-        var response = await site.Client(Sam).GetAsync($"{Root}/{RestoreId}");
+        var response = await site.CreateClient(Sam).GetAsync($"{Root}/{RestoreId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         return await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -100,7 +95,7 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_started_restore_is_a_202_at_its_address_with_the_queued_restore_and_the_file_reaching_the_command()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var zip = new byte[] { 1, 2, 3, 4 };
         site.Bus.WhenInvokedMessageOf<StartArchiveRestore>(c =>
                 c.Caller.HouseholdId == Household
@@ -108,9 +103,10 @@ public class ArchiveRestoresOverTheApi
                 && c.FileName == "backup.zip"
                 && c.Content.SequenceEqual(zip)
             )
-            .RespondWith(Result.Ok(Restore()));
+            .RespondWith(Result.Ok(CreateArchiveRestore()));
 
-        var response = await site.Client(Sam).PostAsync(Root, Upload(zip, "backup.zip"));
+        var response = await site.CreateClient(Sam)
+            .PostAsync(Root, BuildUploadContent(zip, "backup.zip"));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
         await Assert.That(response.Headers.Location!.AbsolutePath).IsEqualTo($"{Root}/{RestoreId}");
@@ -125,15 +121,15 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_missing_part_and_an_empty_part_reach_the_command_as_no_content()
     {
-        using var site = Site();
-        var got = Answering(
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var got = CaptureStartArchiveRestoreCommands(
             site,
             Result.Fail<ArchiveRestore>(new ArchiveRefused(ArchiveProblem.Empty))
         );
 
-        await site.Client(Sam)
+        await site.CreateClient(Sam)
             .PostAsync(Root, new MultipartFormDataContent { { new StringContent("x"), "other" } });
-        await site.Client(Sam).PostAsync(Root, Upload([]));
+        await site.CreateClient(Sam).PostAsync(Root, BuildUploadContent([]));
 
         await Assert.That(got.Select(c => c.Content.Length)).IsEquivalentTo([0, 0]);
         await Assert.That(got.First().FileName).IsNull();
@@ -179,10 +175,13 @@ public class ArchiveRestoresOverTheApi
         string sentence
     )
     {
-        using var site = Site();
-        Answering(site, Result.Fail<ArchiveRestore>(new ArchiveRefused(problem)));
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        CaptureStartArchiveRestoreCommands(
+            site,
+            Result.Fail<ArchiveRestore>(new ArchiveRefused(problem))
+        );
 
-        var response = await site.Client(Sam).PostAsync(Root, Upload([1, 2, 3]));
+        var response = await site.CreateClient(Sam).PostAsync(Root, BuildUploadContent([1, 2, 3]));
 
         var body = await AssertProblem(response, 400, "archive-invalid");
         await Assert.That(body.GetProperty("detail").GetString()).IsEqualTo(sentence);
@@ -191,10 +190,13 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task An_archive_the_handler_finds_too_large_is_a_413_archive_too_large()
     {
-        using var site = Site();
-        Answering(site, Result.Fail<ArchiveRestore>(new ArchiveRefused(ArchiveProblem.TooLarge)));
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        CaptureStartArchiveRestoreCommands(
+            site,
+            Result.Fail<ArchiveRestore>(new ArchiveRefused(ArchiveProblem.TooLarge))
+        );
 
-        var response = await site.Client(Sam).PostAsync(Root, Upload([1, 2, 3]));
+        var response = await site.CreateClient(Sam).PostAsync(Root, BuildUploadContent([1, 2, 3]));
 
         var body = await AssertProblem(response, 413, "archive-too-large");
         await Assert
@@ -216,7 +218,7 @@ public class ArchiveRestoresOverTheApi
             "big.zip"
         );
 
-        var refused = await Controller(bus).Start(Household, file, CancellationToken.None);
+        var refused = await CreateController(bus).Start(Household, file, CancellationToken.None);
 
         var response = (ObjectResult)refused.Result!;
         await Assert.That(response.StatusCode).IsEqualTo(StatusCodes.Status413PayloadTooLarge);
@@ -229,8 +231,8 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_request_declaring_a_body_over_the_limit_is_refused_before_it_is_read_and_one_within_passes()
     {
-        var over = FilterContext(ArchiveSizeLimitAttribute.BodyLimit + 1);
-        var within = FilterContext(1024);
+        var over = CreateFilterContext(ArchiveSizeLimitAttribute.BodyLimit + 1);
+        var within = CreateFilterContext(1024);
 
         new ArchiveSizeLimitAttribute().OnResourceExecuting(over);
         new ArchiveSizeLimitAttribute().OnResourceExecuting(within);
@@ -249,10 +251,10 @@ public class ArchiveRestoresOverTheApi
         var bus = new TestMessageContext();
         var zip = new byte[] { 9, 8, 7 };
         bus.WhenInvokedMessageOf<StartArchiveRestore>(c => c.Content.SequenceEqual(zip))
-            .RespondWith(Result.Ok(Restore()));
+            .RespondWith(Result.Ok(CreateArchiveRestore()));
         var file = new FormFile(new AsyncOnlyReadStream(zip), 0, zip.Length, "file", "a.zip");
 
-        var started = await Controller(bus).Start(Household, file, CancellationToken.None);
+        var started = await CreateController(bus).Start(Household, file, CancellationToken.None);
 
         await Assert.That(started.Result).IsTypeOf<AcceptedAtRouteResult>();
     }
@@ -260,7 +262,9 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_running_restore_shows_how_far_it_has_come_and_has_no_summary()
     {
-        var detail = await ReadAsync(Restore(ArchiveRestoreStatus.Running, total: 10, done: 4));
+        var detail = await GetRestoreJsonAsync(
+            CreateArchiveRestore(ArchiveRestoreStatus.Running, total: 10, done: 4)
+        );
 
         await Assert
             .That(detail.GetRawText())
@@ -272,8 +276,8 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_done_restore_carries_its_summary_with_each_unreadable_file_and_why()
     {
-        var detail = await ReadAsync(
-            Restore(
+        var detail = await GetRestoreJsonAsync(
+            CreateArchiveRestore(
                 ArchiveRestoreStatus.Done,
                 summary: new ArchiveRestoreSummary(
                     2,
@@ -298,8 +302,8 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_failed_restore_carries_a_code_to_branch_on_and_a_sentence()
     {
-        var detail = await ReadAsync(
-            Restore(ArchiveRestoreStatus.Failed, failure: ArchiveProblem.TooCompressed)
+        var detail = await GetRestoreJsonAsync(
+            CreateArchiveRestore(ArchiveRestoreStatus.Failed, failure: ArchiveProblem.TooCompressed)
         );
 
         await Assert
@@ -312,11 +316,11 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_restore_the_handler_does_not_find_is_a_404_no_such_archive_restore()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetArchiveRestore>()
             .RespondWith(Result.Fail<ArchiveRestore>(new NoSuchArchiveRestore()));
 
-        var response = await site.Client(Sam).GetAsync($"{Root}/{RestoreId}");
+        var response = await site.CreateClient(Sam).GetAsync($"{Root}/{RestoreId}");
 
         await AssertProblem(response, 404, "no-such-archive-restore");
     }
@@ -324,12 +328,12 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task The_list_is_a_200_of_the_restores_in_the_order_the_handler_gave_them()
     {
-        using var site = Site();
-        var older = Restore(ArchiveRestoreStatus.Done) with { Id = Guid.NewGuid() };
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var older = CreateArchiveRestore(ArchiveRestoreStatus.Done) with { Id = Guid.NewGuid() };
         site.Bus.WhenInvokedMessageOf<ListArchiveRestores>(q => q.Caller.HouseholdId == Household)
-            .RespondWith<IReadOnlyList<ArchiveRestore>>([Restore(), older]);
+            .RespondWith<IReadOnlyList<ArchiveRestore>>([CreateArchiveRestore(), older]);
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var listed = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -340,48 +344,48 @@ public class ArchiveRestoresOverTheApi
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_archive_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client().SendAsync(Request(endpoint));
+        var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_archive_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_only_who_the_caller_is(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
         await AssertProblem(response, 404, "no-such-household");
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
         await Assert.That(((Envelope)site.Bus.Invoked.Single()).Message).IsTypeOf<ResolveCaller>();
     }
 
-    public static IEnumerable<string> Endpoints() =>
+    public static IEnumerable<string> ListEndpoints() =>
         ["StartArchiveRestore", "ListArchiveRestores", "GetArchiveRestore"];
 
-    private static HttpRequestMessage Request(string endpoint) =>
+    private static HttpRequestMessage BuildRequest(string endpoint) =>
         endpoint switch
         {
             "StartArchiveRestore" => new HttpRequestMessage(HttpMethod.Post, Root)
             {
-                Content = Upload([1, 2, 3]),
+                Content = BuildUploadContent([1, 2, 3]),
             },
             "ListArchiveRestores" => new HttpRequestMessage(HttpMethod.Get, Root),
             "GetArchiveRestore" => new HttpRequestMessage(HttpMethod.Get, $"{Root}/{RestoreId}"),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         };
 
-    private static LiveArchiveRestoresController Controller(TestMessageContext bus)
+    private static LiveArchiveRestoresController CreateController(TestMessageContext bus)
     {
         var http = new DefaultHttpContext();
         http.Features.Set(new CallerFeature(new Caller(Sam, Household)));
@@ -391,7 +395,7 @@ public class ArchiveRestoresOverTheApi
         };
     }
 
-    private static ResourceExecutingContext FilterContext(long contentLength)
+    private static ResourceExecutingContext CreateFilterContext(long contentLength)
     {
         var http = new DefaultHttpContext();
         http.Request.ContentLength = contentLength;
@@ -400,23 +404,5 @@ public class ArchiveRestoresOverTheApi
             [],
             []
         );
-    }
-
-    private static async Task<JsonElement> AssertProblem(
-        HttpResponseMessage response,
-        int status,
-        string slug
-    )
-    {
-        await Assert.That((int)response.StatusCode).IsEqualTo(status);
-        await Assert
-            .That(response.Content.Headers.ContentType?.MediaType)
-            .IsEqualTo("application/problem+json");
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert
-            .That(problem.GetProperty("type").GetString())
-            .IsEqualTo($"urn:kungfood:problem:{slug}");
-        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
-        return problem;
     }
 }

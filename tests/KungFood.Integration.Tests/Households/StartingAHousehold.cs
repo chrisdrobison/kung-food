@@ -17,7 +17,7 @@ public class StartingAHousehold
     {
         var sam = Guid.NewGuid();
 
-        await App.Send<Result>(Register(sam, NewEmail(), "Sam Cook"));
+        await App.Send<Result>(Register(sam, CreateEmail(), "Sam Cook"));
         var listed = await App.Send<Result<IReadOnlyList<Household>>>(new ListHouseholds(sam));
 
         await Assert.That(listed.IsSuccess).IsTrue();
@@ -31,8 +31,8 @@ public class StartingAHousehold
     [Test]
     public async Task Each_new_account_gets_a_household_of_its_own()
     {
-        var sam = await App.Registered(NewEmail());
-        var alex = await App.Registered(NewEmail("alex"));
+        var sam = await App.RegisterAccountAsync(CreateEmail());
+        var alex = await App.RegisterAccountAsync(CreateEmail("alex"));
 
         var samHouseholds = await App.Send<Result<IReadOnlyList<Household>>>(
             new ListHouseholds(sam)
@@ -49,8 +49,8 @@ public class StartingAHousehold
     [Test]
     public async Task A_registration_refused_for_its_email_starts_no_household()
     {
-        var email = NewEmail();
-        var first = await App.Registered(email);
+        var email = CreateEmail();
+        var first = await App.RegisterAccountAsync(email);
         var other = Guid.NewGuid();
 
         var refused = await App.Send<Result>(Register(other, email, "Other"));
@@ -71,7 +71,7 @@ public class StartingAHousehold
     {
         var id = Guid.NewGuid();
 
-        var refused = await App.Send<Result>(Register(id, NewEmail(), " "));
+        var refused = await App.Send<Result>(Register(id, CreateEmail(), " "));
 
         var households = await App.Send<Result<IReadOnlyList<Household>>>(new ListHouseholds(id));
         await Assert.That(refused.IsFailed).IsTrue();

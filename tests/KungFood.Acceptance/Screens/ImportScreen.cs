@@ -19,7 +19,7 @@ public sealed class ImportScreen(Device device)
     private ILocator UnsureLine =>
         Main.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Not sure about this line" });
 
-    public async Task StartAsync()
+    public async Task StartImportAsync()
     {
         await AddMenu.ChooseAsync(device, "Web address");
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Import a recipe" }))
@@ -257,7 +257,7 @@ public sealed class ImportScreen(Device device)
     public Task ShouldShowTheFactAsync(string fact, string text) =>
         Expect(Main.Locator($"[data-recipe-facts] [data-fact='{fact}'] dd")).ToHaveTextAsync(text);
 
-    public async Task ShouldBeForAsync(int servings, string unit)
+    public async Task ShouldShowServingsAsync(int servings, string unit)
     {
         var stepper = Main.Locator("[data-servings]");
         await Expect(stepper.GetByRole(AriaRole.Spinbutton)).ToHaveValueAsync($"{servings}");

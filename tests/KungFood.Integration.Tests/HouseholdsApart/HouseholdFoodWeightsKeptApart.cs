@@ -35,7 +35,7 @@ public class HouseholdFoodWeightsKeptApart
         );
         await Assert
             .That(
-                await Databases.Scalar<long>(
+                await Databases.QueryScalarAsync<long>(
                     admin,
                     "SELECT count(*) FROM \"HouseholdFoodWeights\" WHERE \"HouseholdId\" = @id",
                     ("id", seeded.HouseholdB)

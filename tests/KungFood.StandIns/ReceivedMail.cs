@@ -7,11 +7,11 @@ namespace KungFood.StandIns;
 public sealed partial record ReceivedMail(string Id, string[] To, string Subject, string Text)
 {
     [GeneratedRegex(@"https?://\S+")]
-    private static partial Regex Address();
+    private static partial Regex MatchAddress();
 
     /// <summary>The first web address in the text, as a mail client would make it a link.</summary>
-    public string FirstLink() =>
-        Address().Match(Text) is { Success: true } found
+    public string FindFirstLink() =>
+        MatchAddress().Match(Text) is { Success: true } found
             ? found.Value
             : throw new InvalidOperationException($"The mail has no link: {Text}");
 }

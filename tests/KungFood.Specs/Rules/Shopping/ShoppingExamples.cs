@@ -11,7 +11,7 @@ internal static class ShoppingExamples
     public static readonly FoodCatalogue Catalogue = FoodSeed.BuildCatalogue();
     public static readonly DateTimeOffset Noon = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
 
-    public static IngredientLine Line(
+    public static IngredientLine CreateLine(
         string text,
         long? amount,
         Unit? unit,
@@ -26,7 +26,7 @@ internal static class ShoppingExamples
             null
         );
 
-    public static Recipe RecipeOf(string title, params IngredientLine[] lines) =>
+    public static Recipe CreateRecipe(string title, params IngredientLine[] lines) =>
         new(
             Guid.NewGuid(),
             title,
@@ -37,12 +37,13 @@ internal static class ShoppingExamples
             1
         );
 
-    public static ShoppingEntry Typed(string text) => ShoppingEntries.FromText(text, Catalogue);
+    public static ShoppingEntry CreateTypedEntry(string text) =>
+        ShoppingEntries.FromText(text, Catalogue);
 
-    public static ShoppingList OfTyped(params string[] texts) =>
-        ShoppingListRules.Add(ShoppingList.Empty, texts.Select(Typed), Noon);
+    public static ShoppingList CreateListFromTyped(params string[] texts) =>
+        ShoppingListRules.Add(ShoppingList.Empty, texts.Select(CreateTypedEntry), Noon);
 
-    public static IReadOnlyList<ShoppingEntry> Entries(
+    public static IReadOnlyList<ShoppingEntry> CreateShoppingEntries(
         Recipe recipe,
         Rational? scale = null,
         params Guid[] leftOut
@@ -55,7 +56,7 @@ internal static class ShoppingExamples
             Catalogue
         );
 
-    public static IReadOnlyList<ShoppingEntry> Entries(
+    public static IReadOnlyList<ShoppingEntry> CreateShoppingEntries(
         Recipe recipe,
         IEnumerable<Recipe> linked,
         Rational? scale = null,
@@ -75,7 +76,7 @@ internal static class ShoppingExamples
             Yield = new RecipeYield(new Rational(amount), null, unit),
         };
 
-    public static IngredientLine Linking(IngredientLine line, Recipe recipe) =>
+    public static IngredientLine LinkLineToRecipe(IngredientLine line, Recipe recipe) =>
         line with
         {
             SubRecipeId = recipe.Id,
@@ -84,14 +85,20 @@ internal static class ShoppingExamples
         };
 
     public static ShoppingList WithRecipe(ShoppingList list, Recipe recipe) =>
-        ShoppingListRules.ReplaceRecipe(list, recipe.Id, Entries(recipe), Noon);
+        ShoppingListRules.ReplaceRecipe(list, recipe.Id, CreateShoppingEntries(recipe), Noon);
 
     public static ShoppingList WithRecipe(
         ShoppingList list,
         Recipe recipe,
         IEnumerable<Recipe> linked
-    ) => ShoppingListRules.ReplaceRecipe(list, recipe.Id, Entries(recipe, linked), Noon);
+    ) =>
+        ShoppingListRules.ReplaceRecipe(
+            list,
+            recipe.Id,
+            CreateShoppingEntries(recipe, linked),
+            Noon
+        );
 
-    public static string[] FoodIds(ShoppingList list) =>
+    public static string[] GetFoodIds(ShoppingList list) =>
         [.. list.Items.Select(i => i.FoodId ?? "none").Order()];
 }

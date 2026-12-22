@@ -22,11 +22,11 @@ public class FetchingAnImage
         );
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/p.jpg"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/p.jpg"));
 
         await Assert.That(outcome.IsFailed).IsFalse();
         await Assert.That(outcome.Image!.Content).IsEquivalentTo(Picture);
-        await Assert.That(outcome.Image.FinalUrl).IsEqualTo(site.Url("/p.jpg"));
+        await Assert.That(outcome.Image.FinalUrl).IsEqualTo(site.BuildUrl("/p.jpg"));
         await Assert.That(outcome.Image.ContentType).IsEqualTo("image/jpeg");
     }
 
@@ -38,7 +38,7 @@ public class FetchingAnImage
         await using var site = await LocalSite.StartAsync(context => Serve(context, contentType));
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/p"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/p"));
 
         await Assert.That(outcome.IsFailed).IsFalse();
     }
@@ -54,7 +54,7 @@ public class FetchingAnImage
         await using var site = await LocalSite.StartAsync(context => Serve(context, contentType));
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/p"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/p"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.NotAWebPage);
     }
@@ -74,9 +74,9 @@ public class FetchingAnImage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/old"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/old"));
 
-        await Assert.That(outcome.Image!.FinalUrl).IsEqualTo(site.Url("/new.jpg"));
+        await Assert.That(outcome.Image!.FinalUrl).IsEqualTo(site.BuildUrl("/new.jpg"));
     }
 
     [Test]
@@ -95,7 +95,7 @@ public class FetchingAnImage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/p.jpg"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/p.jpg"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BlockedAddress);
     }
@@ -115,7 +115,7 @@ public class FetchingAnImage
     {
         await using var services = FetcherHost.Build(allowLoopback: false);
 
-        var outcome = await services.Fetcher().FetchImageAsync(new Uri(url));
+        var outcome = await services.GetFetcher().FetchImageAsync(new Uri(url));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BlockedAddress);
     }
@@ -125,7 +125,9 @@ public class FetchingAnImage
     {
         await using var services = FetcherHost.Build(allowLoopback: false);
 
-        var outcome = await services.Fetcher().FetchImageAsync(new Uri("http://localhost/p.jpg"));
+        var outcome = await services
+            .GetFetcher()
+            .FetchImageAsync(new Uri("http://localhost/p.jpg"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BlockedAddress);
     }
@@ -136,7 +138,7 @@ public class FetchingAnImage
         await using var site = await LocalSite.StartAsync(context => Serve(context));
         await using var services = FetcherHost.Build(allowLoopback: false);
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/p.jpg"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/p.jpg"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BlockedAddress);
         await Assert.That(site.Requests).IsEmpty();
@@ -153,7 +155,7 @@ public class FetchingAnImage
         });
         await using var services = FetcherHost.Build(imageMaxBytes: 1_000);
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/big.jpg"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/big.jpg"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TooLarge);
     }
@@ -170,7 +172,7 @@ public class FetchingAnImage
         });
         await using var services = FetcherHost.Build(imageMaxBytes: 10_000);
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/endless.jpg"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/endless.jpg"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TooLarge);
     }
@@ -190,7 +192,7 @@ public class FetchingAnImage
         });
         await using var services = FetcherHost.Build(imageMaxBytes: 10_000);
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/bomb.png"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/bomb.png"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TooLarge);
     }
@@ -205,7 +207,7 @@ public class FetchingAnImage
         });
         await using var services = FetcherHost.Build(maxBytes: 1_000, imageMaxBytes: 60_000);
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/p.jpg"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/p.jpg"));
 
         await Assert.That(outcome.IsFailed).IsFalse();
         await Assert.That(outcome.Image!.Content.Length).IsEqualTo(50_000);
@@ -221,7 +223,7 @@ public class FetchingAnImage
         });
         await using var services = FetcherHost.Build(imageMaxBytes: 1_000);
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/exact.jpg"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/exact.jpg"));
 
         await Assert.That(outcome.Image!.Content.Length).IsEqualTo(1_000);
     }
@@ -237,7 +239,7 @@ public class FetchingAnImage
             imageTimeout: TimeSpan.FromMilliseconds(600)
         );
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/slow.jpg"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/slow.jpg"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TimedOut);
     }
@@ -254,7 +256,7 @@ public class FetchingAnImage
         });
         await using var services = FetcherHost.Build(imageTimeout: TimeSpan.FromMilliseconds(600));
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/stall.jpg"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/stall.jpg"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TimedOut);
     }
@@ -270,7 +272,9 @@ public class FetchingAnImage
 
         await Assert
             .That(async () =>
-                await services.Fetcher().FetchImageAsync(site.Url("/x.jpg"), cancelled.Token)
+                await services
+                    .GetFetcher()
+                    .FetchImageAsync(site.BuildUrl("/x.jpg"), cancelled.Token)
             )
             .Throws<OperationCanceledException>();
     }
@@ -288,7 +292,7 @@ public class FetchingAnImage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/p.jpg"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/p.jpg"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BadStatus);
     }
@@ -304,7 +308,7 @@ public class FetchingAnImage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/0"));
+        var outcome = await services.GetFetcher().FetchImageAsync(site.BuildUrl("/0"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.Unreachable);
     }
@@ -325,7 +329,7 @@ public class FetchingAnImage
         });
         await using var services = FetcherHost.Build();
 
-        await services.Fetcher().FetchImageAsync(site.Url("/start.jpg"));
+        await services.GetFetcher().FetchImageAsync(site.BuildUrl("/start.jpg"));
 
         var asked = site.Requests.ToList();
         await Assert.That(asked.Count).IsEqualTo(2);
@@ -341,7 +345,7 @@ public class FetchingAnImage
         await using var site = await LocalSite.StartAsync(context => Serve(context));
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/p.jpg"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/p.jpg"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.NotAWebPage);
     }

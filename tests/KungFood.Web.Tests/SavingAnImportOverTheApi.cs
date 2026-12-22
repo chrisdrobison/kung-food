@@ -6,7 +6,7 @@ using KungFood.Application.Imports;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Imports;
 using KungFood.Domain.Recipes;
-using static KungFood.Web.Tests.ImportsEdge;
+using static KungFood.Web.Tests.ImportApiFixtures;
 
 namespace KungFood.Web.Tests;
 
@@ -19,7 +19,7 @@ public class SavingAnImportOverTheApi
     private static readonly Guid RecipeId = Guid.NewGuid();
     private static readonly string Recipes = $"/api/households/{Household}/recipes";
 
-    private static Recipe Bare(RecipeProvenance? provenance = null) =>
+    private static Recipe CreateBareRecipe(RecipeProvenance? provenance = null) =>
         new(RecipeId, "Pie", [], [], Day, Day, 1, provenance);
 
     [Test]
@@ -31,16 +31,16 @@ public class SavingAnImportOverTheApi
         bool expectedKeepPhoto
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = new List<CreateRecipe>();
         site.Bus.WhenInvokedMessageOf<CreateRecipe>(c =>
             {
                 got.Add(c);
                 return true;
             })
-            .RespondWith(Result.Ok(Bare()));
+            .RespondWith(Result.Ok(CreateBareRecipe()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 Recipes,
                 new
@@ -59,16 +59,16 @@ public class SavingAnImportOverTheApi
     [Test]
     public async Task A_provenance_in_the_request_never_reaches_the_command_and_a_recipe_without_an_import_has_none_on_the_wire()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = new List<CreateRecipe>();
         site.Bus.WhenInvokedMessageOf<CreateRecipe>(c =>
             {
                 got.Add(c);
                 return true;
             })
-            .RespondWith(Result.Ok(Bare()));
+            .RespondWith(Result.Ok(CreateBareRecipe()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 Recipes,
                 new
@@ -88,11 +88,11 @@ public class SavingAnImportOverTheApi
     [Test]
     public async Task A_recipe_saved_from_a_web_page_carries_its_provenance_with_the_final_address_and_the_model_that_filled_gaps()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateRecipe>()
             .RespondWith(
                 Result.Ok(
-                    Bare(
+                    CreateBareRecipe(
                         new RecipeProvenance(
                             new Uri("https://recipes.example/pie-final"),
                             ExtractionSource.PageText,
@@ -105,7 +105,7 @@ public class SavingAnImportOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(Recipes, new { title = "Pie", importId = ImportId });
 
         var provenance = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(
@@ -131,15 +131,17 @@ public class SavingAnImportOverTheApi
         string kind
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateRecipe>()
             .RespondWith(
                 Result.Ok(
-                    Bare(new RecipeProvenance(null, method, ImportId, Day, 7, FileName: "pie.pdf"))
+                    CreateBareRecipe(
+                        new RecipeProvenance(null, method, ImportId, Day, 7, FileName: "pie.pdf")
+                    )
                 )
             );
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(Recipes, new { title = "Pie", importId = ImportId });
 
         var provenance = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(
@@ -165,7 +167,7 @@ public class SavingAnImportOverTheApi
         string detail
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         IError refusal = slug switch
         {
             "no-such-import" => new NoSuchImport(),
@@ -174,7 +176,7 @@ public class SavingAnImportOverTheApi
         };
         site.Bus.WhenInvokedMessageOf<CreateRecipe>().RespondWith(Result.Fail<Recipe>(refusal));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(Recipes, new { title = "Pie", importId = ImportId });
 
         var problem = await AssertProblem(response, status, slug);

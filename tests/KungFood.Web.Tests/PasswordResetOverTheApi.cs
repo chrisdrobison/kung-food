@@ -25,16 +25,18 @@ public class PasswordResetOverTheApi
         using var site = new EdgeOnlySite(sendsEmail: true);
         site.Bus.WhenInvokedMessageOf<RequestPasswordReset>(_ => true).RespondWith(Result.Ok());
 
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/password/reset/request",
                 new PasswordResetRequest("Ana@Example.com")
             );
 
-        var sent = Sent<RequestPasswordReset>(site).Single();
+        var sent = FindSent<RequestPasswordReset>(site).Single();
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
         await Assert.That(sent.Email).IsEqualTo("Ana@Example.com");
-        await Assert.That(sent.PageAddress).IsEqualTo($"{BuiltSite.Origin}/reset-password");
+        await Assert
+            .That(sent.PageAddress)
+            .IsEqualTo($"{StubbedWebRootSite.Origin}/reset-password");
     }
 
     [Test]
@@ -42,14 +44,16 @@ public class PasswordResetOverTheApi
     {
         using var site = new EdgeOnlySite();
 
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/password/reset/request",
                 new PasswordResetRequest("ana@example.com")
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(await ProblemType(response)).IsEqualTo(Problem("email-not-configured"));
+        await Assert
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(BuildProblemUrn("email-not-configured"));
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
@@ -60,7 +64,8 @@ public class PasswordResetOverTheApi
     {
         using var site = new EdgeOnlySite(sendsEmail);
 
-        var providers = await site.Client().GetFromJsonAsync<JsonElement>("/api/auth/providers");
+        var providers = await site.CreateClient()
+            .GetFromJsonAsync<JsonElement>("/api/auth/providers");
 
         await Assert
             .That(providers.GetProperty("passwordReset").GetBoolean())
@@ -73,9 +78,9 @@ public class PasswordResetOverTheApi
         using var site = new EdgeOnlySite();
         site.Bus.WhenInvokedMessageOf<ResetPassword>(_ => true).RespondWith(Result.Ok());
 
-        var response = await Reset(site, Token, Fresh);
+        var response = await ResetPasswordAsync(site, Token, Fresh);
 
-        var sent = Sent<ResetPassword>(site).Single();
+        var sent = FindSent<ResetPassword>(site).Single();
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(response.Headers.Contains("Set-Cookie")).IsFalse();
         await Assert.That(sent.Token).IsEqualTo(Token);
@@ -97,10 +102,12 @@ public class PasswordResetOverTheApi
     {
         using var site = new EdgeOnlySite();
 
-        var response = await Reset(site, Token, new string('a', length));
+        var response = await ResetPasswordAsync(site, Token, new string('a', length));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-        await Assert.That(await ProblemType(response)).IsEqualTo(Problem("password-invalid"));
+        await Assert
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(BuildProblemUrn("password-invalid"));
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
@@ -111,38 +118,38 @@ public class PasswordResetOverTheApi
         site.Bus.WhenInvokedMessageOf<ResetPassword>(_ => true)
             .RespondWith(Result.Fail(new PasswordResetNotUsable()));
 
-        var response = await Reset(site, Token, Fresh);
+        var response = await ResetPasswordAsync(site, Token, Fresh);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert
-            .That(await ProblemType(response))
-            .IsEqualTo(Problem("password-reset-not-usable"));
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(BuildProblemUrn("password-reset-not-usable"));
     }
 
     [Test]
     public async Task A_host_with_no_sender_address_stops_the_server_starting()
     {
-        using var site = new BuiltSite().WithWebHostBuilder(builder =>
+        using var site = new StubbedWebRootSite().WithWebHostBuilder(builder =>
             builder.UseSetting("Smtp:Host", "mail.example.test")
         );
 
         await Assert.That(() => site.CreateClient()).Throws<InvalidOperationException>();
     }
 
-    private static IEnumerable<T> Sent<T>(EdgeOnlySite site) =>
+    private static IEnumerable<T> FindSent<T>(EdgeOnlySite site) =>
         site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>();
 
-    private static string Problem(string slug) => $"urn:kungfood:problem:{slug}";
+    private static string BuildProblemUrn(string slug) => $"urn:kungfood:problem:{slug}";
 
-    private static async Task<string?> ProblemType(HttpResponseMessage response) =>
+    private static async Task<string?> ReadProblemTypeAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("type").GetString();
 
-    private static Task<HttpResponseMessage> Reset(
+    private static Task<HttpResponseMessage> ResetPasswordAsync(
         EdgeOnlySite site,
         string token,
         string password
     ) =>
-        site.Client()
+        site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/password/reset",
                 new PasswordResetCompletion(token, password)

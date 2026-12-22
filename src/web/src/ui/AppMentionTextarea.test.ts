@@ -10,7 +10,7 @@ const options: MentionOption[] = [
   { id: 'fennel', label: 'fennel', detail: '1 fennel bulb' },
 ]
 
-function mounted(initial = '') {
+function mountTextarea(initial = '') {
   const picks: [MentionOption, Mention][] = []
   const announced: string[] = []
   const Host = defineComponent({
@@ -38,19 +38,19 @@ function mounted(initial = '') {
     area.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
   }
-  const key = async (name: string, init: KeyboardEventInit = {}) => {
+  const pressKey = async (name: string, init: KeyboardEventInit = {}) => {
     const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init })
     area.dispatchEvent(event)
     await nextTick()
     return event
   }
   const listed = () => [...wrapper.root.querySelectorAll('[role="option"]')].map((o) => o.querySelector('span')?.textContent)
-  return { wrapper, area, type, key, listed, picks, announced }
+  return { wrapper, area, type, pressKey, listed, picks, announced }
 }
 
 describe('AppMentionTextarea', () => {
   it('is a combobox that is closed until an @ is typed', async () => {
-    const { area, type, wrapper } = mounted()
+    const { area, type, wrapper } = mountTextarea()
     expect(area.getAttribute('role')).toBe('combobox')
     expect(area.getAttribute('aria-expanded')).toBe('false')
     expect(area.hasAttribute('aria-controls')).toBe(false)
@@ -59,7 +59,7 @@ describe('AppMentionTextarea', () => {
   })
 
   it('opens a listbox of the options on @ and filters it by what follows', async () => {
-    const { area, type, listed, wrapper, announced } = mounted()
+    const { area, type, listed, wrapper, announced } = mountTextarea()
     await type('Whisk @')
     expect(listed()).toEqual(['eggs', 'flour', 'fennel'])
     expect(area.getAttribute('aria-expanded')).toBe('true')
@@ -72,24 +72,24 @@ describe('AppMentionTextarea', () => {
   })
 
   it('moves the active option with the arrows, wrapping, and names it for assistive technology', async () => {
-    const { area, type, key, wrapper } = mounted()
+    const { area, type, pressKey, wrapper } = mountTextarea()
     await type('Add @')
     const activeId = () => area.getAttribute('aria-activedescendant')
     const labelOfActive = () => document.getElementById(activeId()!)?.textContent
     expect(labelOfActive()).toContain('eggs')
-    await key('ArrowDown')
+    await pressKey('ArrowDown')
     expect(labelOfActive()).toContain('flour')
-    await key('ArrowUp')
-    await key('ArrowUp')
+    await pressKey('ArrowUp')
+    await pressKey('ArrowUp')
     expect(labelOfActive()).toContain('fennel')
     expect(wrapper.root.querySelector('[aria-selected="true"]')?.id).toBe(activeId())
   })
 
   it('picks the active option with Enter, without a line break, and reports where the @ was', async () => {
-    const { type, key, picks, area } = mounted()
+    const { type, pressKey, picks, area } = mountTextarea()
     await type('Whisk @f')
-    await key('ArrowDown')
-    const enter = await key('Enter')
+    await pressKey('ArrowDown')
+    const enter = await pressKey('Enter')
     expect(enter.defaultPrevented).toBe(true)
     expect(picks).toHaveLength(1)
     expect(picks[0]![0].id).toBe('fennel')
@@ -100,7 +100,7 @@ describe('AppMentionTextarea', () => {
   })
 
   it('picks an option that is clicked, and keeps the focus in the text', async () => {
-    const { type, wrapper, picks } = mounted()
+    const { type, wrapper, picks } = mountTextarea()
     await type('@')
     const second = wrapper.root.querySelectorAll<HTMLElement>('[role="option"]')[1]!
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
@@ -112,9 +112,9 @@ describe('AppMentionTextarea', () => {
   })
 
   it('closes on Escape and leaves the typed text, and does not reopen for the same @', async () => {
-    const { area, type, key, listed } = mounted()
+    const { area, type, pressKey, listed } = mountTextarea()
     await type('Whisk @fl')
-    const escape = await key('Escape')
+    const escape = await pressKey('Escape')
     expect(escape.defaultPrevented).toBe(true)
     expect(listed()).toEqual([])
     expect(area.value).toBe('Whisk @fl')
@@ -125,15 +125,15 @@ describe('AppMentionTextarea', () => {
   })
 
   it('leaves the arrows, Enter and the move shortcut alone when nothing is open or Alt is held', async () => {
-    const { type, key } = mounted()
+    const { type, pressKey } = mountTextarea()
     await type('Whisk')
-    expect((await key('Enter')).defaultPrevented).toBe(false)
+    expect((await pressKey('Enter')).defaultPrevented).toBe(false)
     await type('Whisk @')
-    expect((await key('ArrowDown', { altKey: true })).defaultPrevented).toBe(false)
+    expect((await pressKey('ArrowDown', { altKey: true })).defaultPrevented).toBe(false)
   })
 
   it('closes when the @ is followed by a space or the text has no @', async () => {
-    const { type, listed } = mounted()
+    const { type, listed } = mountTextarea()
     await type('Whisk @fl ')
     expect(listed()).toEqual([])
     await type('me@example')

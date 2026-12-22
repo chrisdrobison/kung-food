@@ -13,10 +13,11 @@ public sealed class ScriptedImages(IImageProcessor inner) : IImageProcessor
 {
     private readonly ConcurrentDictionary<string, PictureScript> _scripts = new();
 
-    public PictureScript Of(byte[] picture) => _scripts.GetOrAdd(KeyOf(picture), _ => new());
+    public PictureScript GetScript(byte[] picture) =>
+        _scripts.GetOrAdd(ComputeKey(picture), _ => new());
 
     public ImageOutcome<ImageFacts> ReadFacts(ReadOnlySpan<byte> image) =>
-        ScriptOf(image).FactsRefusal is { } refusal
+        FindScript(image).FactsRefusal is { } refusal
             ? ImageOutcome<ImageFacts>.Refused(refusal)
             : inner.ReadFacts(image);
 
@@ -25,7 +26,7 @@ public sealed class ScriptedImages(IImageProcessor inner) : IImageProcessor
         int maxEdge,
         CancellationToken cancellationToken = default
     ) =>
-        ScriptOf(image).PreviewRefusal is { } refusal
+        FindScript(image).PreviewRefusal is { } refusal
             ? ImageOutcome<ImagePreview>.Refused(refusal)
             : inner.ReadPreview(image, maxEdge, cancellationToken);
 
@@ -35,7 +36,7 @@ public sealed class ScriptedImages(IImageProcessor inner) : IImageProcessor
         CancellationToken cancellationToken = default
     )
     {
-        var script = ScriptOf(image.Span);
+        var script = FindScript(image.Span);
         foreach (var request in requests)
         {
             script.Record(request);
@@ -48,9 +49,9 @@ public sealed class ScriptedImages(IImageProcessor inner) : IImageProcessor
             : await inner.WriteVariantsAsync(image, requests, cancellationToken);
     }
 
-    private PictureScript ScriptOf(ReadOnlySpan<byte> picture) =>
-        _scripts.GetOrAdd(KeyOf(picture), _ => new());
+    private PictureScript FindScript(ReadOnlySpan<byte> picture) =>
+        _scripts.GetOrAdd(ComputeKey(picture), _ => new());
 
-    private static string KeyOf(ReadOnlySpan<byte> picture) =>
+    private static string ComputeKey(ReadOnlySpan<byte> picture) =>
         Convert.ToHexString(SHA256.HashData(picture));
 }

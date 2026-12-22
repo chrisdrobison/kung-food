@@ -16,7 +16,7 @@ public class PostgresWeekPlanContract : WeekPlanRepositoryContract
     protected override Task<IWeekPlanRepository> CreateRepositoryAsync() =>
         Host.GetAsync<IWeekPlanRepository>();
 
-    protected override Task<Guid> NewHouseholdAsync() => Host.NewHouseholdAsync();
+    protected override Task<Guid> CreateHouseholdAsync() => Host.CreateHouseholdAsync();
 
     [After(Test)]
     public async Task DisposeHost()

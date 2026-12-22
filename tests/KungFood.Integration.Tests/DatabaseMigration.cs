@@ -16,7 +16,7 @@ public class DatabaseMigration
     [Test]
     public async Task The_first_migration_is_recorded_as_applied_once_the_system_has_started()
     {
-        var applied = await AppliedMigrations();
+        var applied = await ListAppliedMigrationsAsync();
 
         await Assert.That(applied.Any(id => id.EndsWith("_Initial"))).IsTrue();
     }
@@ -25,7 +25,7 @@ public class DatabaseMigration
     [NotInParallel("food-seed")]
     public async Task Running_the_migrator_again_on_an_up_to_date_database_applies_nothing_and_succeeds()
     {
-        var before = await AppliedMigrations();
+        var before = await ListAppliedMigrationsAsync();
         System.App.ResourceNotifications.TryGetCurrentState(Migrator, out var first);
         var firstFinish = first!.Snapshot.StopTimeStamp;
 
@@ -41,7 +41,7 @@ public class DatabaseMigration
 
         await Assert.That(result.Success).IsTrue();
         await Assert.That(second!.Snapshot.ExitCode).IsEqualTo(0);
-        await Assert.That(await AppliedMigrations()).IsEquivalentTo(before);
+        await Assert.That(await ListAppliedMigrationsAsync()).IsEquivalentTo(before);
     }
 
     [Test]
@@ -61,7 +61,7 @@ public class DatabaseMigration
         await Assert.That(waitsForMigrator).IsTrue();
     }
 
-    private async Task<List<string>> AppliedMigrations()
+    private async Task<List<string>> ListAppliedMigrationsAsync()
     {
         var connectionString = await System.App.GetConnectionStringAsync("kungfood");
         await using var connection = new NpgsqlConnection(connectionString);

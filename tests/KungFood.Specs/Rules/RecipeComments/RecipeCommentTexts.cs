@@ -4,7 +4,7 @@ namespace KungFood.Specs.Rules.RecipeComments;
 
 public class RecipeCommentTexts
 {
-    private static RecipeComment By(Guid writer) =>
+    private static RecipeComment CreateHappeningBy(Guid writer) =>
         new(
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -55,7 +55,7 @@ public class RecipeCommentTexts
     public async Task The_writer_may_delete_it_and_so_may_the_household_that_has_the_cookbook_and_nobody_else()
     {
         var writer = Guid.NewGuid();
-        var comment = By(writer);
+        var comment = CreateHappeningBy(writer);
 
         await Assert.That(RecipeCommentRules.MayDelete(comment, writer, false)).IsTrue();
         await Assert.That(RecipeCommentRules.MayDelete(comment, Guid.NewGuid(), true)).IsTrue();

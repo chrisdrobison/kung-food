@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { mountApp } from '@/test/mountApp'
 import AppFileInput from './AppFileInput.vue'
 
-const file = (name: string, size: number) => {
+const makeFile = (name: string, size: number) => {
   const made = new File(['x'], name)
   Object.defineProperty(made, 'size', { value: size })
   return made
@@ -62,7 +62,7 @@ describe('AppFileInput', () => {
 
   it('emits the chosen file and shows its name and size', async () => {
     const { wrapper, choose, model } = mountInput()
-    const chosen = file('stew.pdf', 2.3 * 1024 * 1024)
+    const chosen = makeFile('stew.pdf', 2.3 * 1024 * 1024)
     choose(chosen)
     await wrapper.vm.$nextTick()
     expect(model.value).toBe(chosen)
@@ -74,14 +74,14 @@ describe('AppFileInput', () => {
     [900, '900 bytes'],
   ])('shows a size of %i bytes as %s', async (size, words) => {
     const { wrapper, choose } = mountInput()
-    choose(file('a.docx', size))
+    choose(makeFile('a.docx', size))
     await wrapper.vm.$nextTick()
     expect(wrapper.root.querySelector('[data-file-chosen]')!.textContent).toBe(`a.docx, ${words}`)
   })
 
   it('emits null and shows nothing when the choice is cleared', async () => {
     const { wrapper, choose, model } = mountInput()
-    choose(file('a.pdf', 10))
+    choose(makeFile('a.pdf', 10))
     await wrapper.vm.$nextTick()
     choose(null)
     await wrapper.vm.$nextTick()
@@ -91,7 +91,7 @@ describe('AppFileInput', () => {
 
   it('in a row is an outlined label, and leaves the chosen file’s name to the row', () => {
     const { wrapper, choose } = mountInput({ compact: true, inRow: true })
-    choose(file('archive.zip', 2048))
+    choose(makeFile('archive.zip', 2048))
 
     expect(wrapper.root.querySelector('label')!.className).toContain('ring')
     return vi.waitFor(() => expect(wrapper.root.querySelector('[data-file-chosen]')).toBeNull())

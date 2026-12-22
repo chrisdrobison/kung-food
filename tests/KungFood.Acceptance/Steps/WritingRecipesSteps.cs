@@ -63,7 +63,7 @@ public sealed class WritingRecipesSteps(AppScreens screens, RecipeSeeder recipes
 
     [Then("line {int} of ingredient group {int} reads {string}")]
     public Task ThenTheLineReads(int line, int group, string text) =>
-        screens.Editor.ShouldReadAsync(group, line, text);
+        screens.Editor.ShouldShowLineTextAsync(group, line, text);
 
     [Then("the move handle of line {int} of ingredient group {int} has focus")]
     public Task ThenTheMoveHandleHasFocus(int line, int group) =>
@@ -97,7 +97,7 @@ public sealed class WritingRecipesSteps(AppScreens screens, RecipeSeeder recipes
 
     [Then("ingredient group {int} is named {string}")]
     public Task ThenTheGroupIsNamed(int group, string name) =>
-        screens.Editor.ShouldNameGroupAsync(group, name);
+        screens.Editor.ShouldShowGroupNameAsync(group, name);
 
     [Then("I see the ingredient {string} in the group {string}")]
     public Task ThenISeeTheIngredientInTheGroup(string ingredient, string group) =>

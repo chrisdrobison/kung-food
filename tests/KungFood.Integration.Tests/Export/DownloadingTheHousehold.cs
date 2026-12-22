@@ -18,17 +18,17 @@ public class DownloadingTheHousehold
     [Test]
     public async Task A_household_with_three_recipes_a_photo_and_two_edits_downloads_every_file_and_a_manifest_that_counts_them()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         App.Clock.Set(Today);
         var pie = await App.Make(sam, "Pie");
         pie = await App.Retitle(sam, pie, "Apple Pie");
         pie = await App.Retitle(sam, pie, "Apple Pie (deep dish)");
         var chili = await App.Make(sam, "Chili");
         var beans = await App.Make(sam, "Beans");
-        var picture = Pictures.Png(400, 300);
+        var picture = GeneratedPictures.CreatePng(400, 300);
         await App.Photograph(sam, pie, picture);
-        var slow = Pictures.Png(400, 300);
-        App.Images.Of(slow).VariantTakes = TimeSpan.FromSeconds(1);
+        var slow = GeneratedPictures.CreatePng(400, 300);
+        App.Images.GetScript(slow).VariantTakes = TimeSpan.FromSeconds(1);
         var processing = new PhotoWorld(App, sam, chili);
         await processing.AddAsync(slow);
 
@@ -40,15 +40,15 @@ public class DownloadingTheHousehold
             .IsEquivalentTo(
                 [
                     "README.txt",
-                    $"recipes/{Stem(pie)}.jsonld",
-                    $"versions/{Stem(pie)}/1.json",
-                    $"versions/{Stem(pie)}/2.json",
-                    $"versions/{Stem(pie)}/3.json",
-                    $"photos/{Stem(pie)}.png",
-                    $"recipes/{Stem(beans)}.jsonld",
-                    $"versions/{Stem(beans)}/1.json",
-                    $"recipes/{Stem(chili)}.jsonld",
-                    $"versions/{Stem(chili)}/1.json",
+                    $"recipes/{GetFileStem(pie)}.jsonld",
+                    $"versions/{GetFileStem(pie)}/1.json",
+                    $"versions/{GetFileStem(pie)}/2.json",
+                    $"versions/{GetFileStem(pie)}/3.json",
+                    $"photos/{GetFileStem(pie)}.png",
+                    $"recipes/{GetFileStem(beans)}.jsonld",
+                    $"versions/{GetFileStem(beans)}/1.json",
+                    $"recipes/{GetFileStem(chili)}.jsonld",
+                    $"versions/{GetFileStem(chili)}/1.json",
                     "cookbooks.json",
                     "manifest.json",
                 ],
@@ -56,7 +56,7 @@ public class DownloadingTheHousehold
             );
         await Assert.That(archive.Paths[^1]).IsEqualTo("manifest.json");
 
-        var manifest = archive.Json("manifest.json");
+        var manifest = archive.ReadJson("manifest.json");
         var counts = manifest.GetProperty("counts");
         await Assert.That(manifest.GetProperty("formatVersion").GetInt32()).IsEqualTo(1);
         await Assert.That(manifest.GetProperty("household").GetString()).IsEqualTo("A");
@@ -67,30 +67,39 @@ public class DownloadingTheHousehold
         await Assert.That(counts.GetProperty("versions").GetInt32()).IsEqualTo(5);
         await Assert.That(counts.GetProperty("photos").GetInt32()).IsEqualTo(1);
         await Assert.That(counts.GetProperty("photosSkipped").GetInt32()).IsEqualTo(1);
-        await Assert.That(archive.Bytes($"photos/{Stem(pie)}.png")).IsEquivalentTo(picture);
         await Assert
-            .That(archive.Json($"recipes/{Stem(pie)}.jsonld").GetProperty("image").GetString())
-            .IsEqualTo($"../photos/{Stem(pie)}.png");
+            .That(archive.ReadBytes($"photos/{GetFileStem(pie)}.png"))
+            .IsEquivalentTo(picture);
         await Assert
             .That(
-                archive.Json($"recipes/{Stem(chili)}.jsonld").TryGetProperty("image", out var image)
+                archive
+                    .ReadJson($"recipes/{GetFileStem(pie)}.jsonld")
+                    .GetProperty("image")
+                    .GetString()
+            )
+            .IsEqualTo($"../photos/{GetFileStem(pie)}.png");
+        await Assert
+            .That(
+                archive
+                    .ReadJson($"recipes/{GetFileStem(chili)}.jsonld")
+                    .TryGetProperty("image", out var image)
             )
             .IsFalse();
-        await processing.SettledAsync();
+        await processing.WaitUntilSettledAsync();
     }
 
     [Test]
     public async Task Every_kept_version_is_written_with_its_number_when_it_was_saved_who_saved_it_and_the_recipe_as_it_was()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         App.Clock.Set(Today);
         var pie = await App.Make(sam, "Pie");
         pie = await App.Retitle(sam, pie, "Apple Pie");
 
         var archive = await App.Download(sam);
 
-        var first = archive.Json($"versions/{Stem(pie)}/1.json");
-        var second = archive.Json($"versions/{Stem(pie)}/2.json");
+        var first = archive.ReadJson($"versions/{GetFileStem(pie)}/1.json");
+        var second = archive.ReadJson($"versions/{GetFileStem(pie)}/2.json");
         await Assert.That(first.GetProperty("version").GetInt32()).IsEqualTo(1);
         await Assert.That(first.GetProperty("savedBy").GetString()).IsEqualTo("A");
         await Assert
@@ -117,27 +126,27 @@ public class DownloadingTheHousehold
     [Test]
     public async Task A_household_with_no_recipes_still_downloads_with_a_manifest_of_zeros()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var archive = await App.Download(sam);
 
         await Assert
             .That(archive.Paths)
             .IsEquivalentTo(["README.txt", "cookbooks.json", "manifest.json"]);
-        var counts = archive.Json("manifest.json").GetProperty("counts");
+        var counts = archive.ReadJson("manifest.json").GetProperty("counts");
         foreach (
             var name in new[] { "recipes", "versions", "photos", "photosSkipped", "cookbooks" }
         )
             await Assert.That(counts.GetProperty(name).GetInt32()).IsEqualTo(0);
         await Assert
-            .That(archive.Json("cookbooks.json").GetProperty("cookbooks").GetArrayLength())
+            .That(archive.ReadJson("cookbooks.json").GetProperty("cookbooks").GetArrayLength())
             .IsEqualTo(0);
     }
 
     [Test]
     public async Task An_archive_never_holds_another_households_recipes_photos_or_versions()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
         var mine = await App.Make(sam, "Pie");
         var theirs = await App.Make(alex, "Secret Stew");
         await App.Photograph(alex, theirs);
@@ -145,21 +154,25 @@ public class DownloadingTheHousehold
         var archive = await App.Download(sam);
 
         await Assert.That(archive.Paths.Where(p => p.Contains("secret"))).IsEmpty();
-        await Assert.That(archive.Paths).Contains($"recipes/{Stem(mine)}.jsonld");
+        await Assert.That(archive.Paths).Contains($"recipes/{GetFileStem(mine)}.jsonld");
         await Assert.That(archive.Paths.Any(p => p.StartsWith("photos/"))).IsFalse();
-        var counts = archive.Json("manifest.json").GetProperty("counts");
+        var counts = archive.ReadJson("manifest.json").GetProperty("counts");
         await Assert.That(counts.GetProperty("recipes").GetInt32()).IsEqualTo(1);
     }
 
     [Test]
     public async Task Two_recipes_with_one_title_and_the_same_first_digits_of_their_ids_get_different_names()
     {
-        var sam = await App.NewHouseholdAsync();
-        var first = ExportFixtures.HandwrittenToast(ExportFixtures.OwnIds()) with
+        var sam = await App.CreateHouseholdAsync();
+        var first = ExportFixtures.CreateHandwrittenToast(
+            ExportFixtures.CreateOwnIdGenerator()
+        ) with
         {
             Id = new("0195aaaa-bbbb-7000-8000-000000000001"),
         };
-        var second = ExportFixtures.HandwrittenToast(ExportFixtures.OwnIds()) with
+        var second = ExportFixtures.CreateHandwrittenToast(
+            ExportFixtures.CreateOwnIdGenerator()
+        ) with
         {
             Id = new("0195aaaa-bbbb-7000-8000-000000000002"),
         };
@@ -175,7 +188,7 @@ public class DownloadingTheHousehold
         await Assert
             .That(
                 archive
-                    .Json("manifest.json")
+                    .ReadJson("manifest.json")
                     .GetProperty("counts")
                     .GetProperty("recipes")
                     .GetInt32()
@@ -186,12 +199,12 @@ public class DownloadingTheHousehold
     [Test]
     public async Task A_photo_whose_original_is_gone_is_written_from_its_largest_copy_and_one_that_failed_is_skipped()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var pie = await App.Make(sam, "Pie");
         var chili = await App.Make(sam, "Chili");
-        var ready = await App.Photograph(sam, pie, Pictures.Png(1400, 900));
-        var broken = Pictures.Png(400, 300);
-        App.Images.Of(broken).VariantRefusal = ImageRefusal.Damaged;
+        var ready = await App.Photograph(sam, pie, GeneratedPictures.CreatePng(1400, 900));
+        var broken = GeneratedPictures.CreatePng(400, 300);
+        App.Images.GetScript(broken).VariantRefusal = ImageRefusal.Damaged;
         var failed = await App.Photograph(sam, chili, broken);
         await App.Blobs.RemoveAsync(sam.HouseholdId, ready.Original);
         var largest = ready
@@ -204,9 +217,11 @@ public class DownloadingTheHousehold
         await Assert.That(failed.State).IsEqualTo(RecipePhotoState.Failed);
         await Assert.That(largest.Format).IsEqualTo(PhotoVariantFormat.WebP);
         var kept = await App.Blobs.ReadAsync(sam.HouseholdId, largest.Blob);
-        await Assert.That(archive.Bytes($"photos/{Stem(pie)}.webp")).IsEquivalentTo(kept!.Content);
+        await Assert
+            .That(archive.ReadBytes($"photos/{GetFileStem(pie)}.webp"))
+            .IsEquivalentTo(kept!.Content);
         await Assert.That(archive.Paths.Count(p => p.StartsWith("photos/"))).IsEqualTo(1);
-        var counts = archive.Json("manifest.json").GetProperty("counts");
+        var counts = archive.ReadJson("manifest.json").GetProperty("counts");
         await Assert.That(counts.GetProperty("photos").GetInt32()).IsEqualTo(1);
         await Assert.That(counts.GetProperty("photosSkipped").GetInt32()).IsEqualTo(1);
     }
@@ -214,35 +229,35 @@ public class DownloadingTheHousehold
     [Test]
     public async Task Nothing_is_read_until_an_entry_is_asked_for_and_a_photo_is_read_only_with_its_recipe()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var apple = await App.Make(sam, "Apple Pie");
         var beans = await App.Make(sam, "Beans");
         await App.Photograph(sam, apple);
         await App.Photograph(sam, beans);
-        var before = App.Blobs.ReadsOf(sam.HouseholdId);
+        var before = App.Blobs.CountReads(sam.HouseholdId);
 
         var beforeReading = -1;
         var afterFirstRecipe = -1;
         await App.Send<Result>(new ExportHousehold(sam, async (archive, _) =>
             {
-                beforeReading = App.Blobs.ReadsOf(sam.HouseholdId);
+                beforeReading = App.Blobs.CountReads(sam.HouseholdId);
                 await using var entries = archive.Entries.GetAsyncEnumerator();
                 await entries.MoveNextAsync();
                 await entries.MoveNextAsync();
-                afterFirstRecipe = App.Blobs.ReadsOf(sam.HouseholdId);
+                afterFirstRecipe = App.Blobs.CountReads(sam.HouseholdId);
                 while (await entries.MoveNextAsync())
                     ;
             }));
 
         await Assert.That(beforeReading).IsEqualTo(before);
         await Assert.That(afterFirstRecipe).IsEqualTo(before + 1);
-        await Assert.That(App.Blobs.ReadsOf(sam.HouseholdId)).IsEqualTo(before + 2);
+        await Assert.That(App.Blobs.CountReads(sam.HouseholdId)).IsEqualTo(before + 2);
     }
 
     [Test]
     public async Task A_cancelled_download_stops_reading()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         await App.Make(sam, "Pie");
         using var cancel = new CancellationTokenSource();
         var stopped = false;

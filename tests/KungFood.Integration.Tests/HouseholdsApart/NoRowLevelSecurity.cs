@@ -10,15 +10,18 @@ public class NoRowLevelSecurity
     {
         await using var admin = await Databases.Open(System, Databases.AdminResource);
 
-        var tables = await Databases.Scalar<long>(
+        var tables = await Databases.QueryScalarAsync<long>(
             admin,
             """
             SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'public' AND (c.relrowsecurity OR c.relforcerowsecurity)
             """
         );
-        var policies = await Databases.Scalar<long>(admin, "SELECT count(*) FROM pg_policy");
-        var functions = await Databases.Scalar<long>(
+        var policies = await Databases.QueryScalarAsync<long>(
+            admin,
+            "SELECT count(*) FROM pg_policy"
+        );
+        var functions = await Databases.QueryScalarAsync<long>(
             admin,
             """
             SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

@@ -26,7 +26,7 @@ public class GoogleCloudStorageBlobStoreHealth
 
     private async Task<HealthReport> CheckAsync(string bucket)
     {
-        using var host = RunningGoogleCloudBlobStore.Host(System, bucket);
+        using var host = GoogleCloudBlobStoreHosts.CreateHost(System, bucket);
         return await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync();
     }
 }

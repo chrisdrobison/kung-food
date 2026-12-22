@@ -16,7 +16,7 @@ public class PostgresShoppingListContract : ShoppingListRepositoryContract
     protected override Task<IShoppingListRepository> CreateRepositoryAsync() =>
         Host.GetAsync<IShoppingListRepository>();
 
-    protected override Task<Guid> NewHouseholdAsync() => Host.NewHouseholdAsync();
+    protected override Task<Guid> CreateHouseholdAsync() => Host.CreateHouseholdAsync();
 
     [After(Test)]
     public async Task DisposeHost()

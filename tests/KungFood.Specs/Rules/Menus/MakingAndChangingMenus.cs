@@ -30,7 +30,7 @@ public class MakingAndChangingMenus
     [Test]
     public async Task Changing_a_menu_keeps_its_dishes()
     {
-        var menu = Dinner(Dish("Soup"));
+        var menu = CreateDinnerMenu(CreateDish("Soup"));
 
         var changed = MenuRules.Change(
             menu,
@@ -48,9 +48,9 @@ public class MakingAndChangingMenus
     [Test]
     public async Task A_dish_goes_last()
     {
-        var menu = Dinner(Dish("Soup"), Dish("Bread"));
+        var menu = CreateDinnerMenu(CreateDish("Soup"), CreateDish("Bread"));
 
-        var added = MenuRules.AddDish(menu, Dish("Pie"));
+        var added = MenuRules.AddDish(menu, CreateDish("Pie"));
 
         await Assert
             .That(added.Dishes.Select(d => d.Title))
@@ -61,7 +61,7 @@ public class MakingAndChangingMenus
     public async Task A_recipe_is_on_a_menu_once()
     {
         var recipe = Guid.NewGuid();
-        var menu = Dinner(Dish("Soup", recipe));
+        var menu = CreateDinnerMenu(CreateDish("Soup", recipe));
 
         await Assert
             .That(MenuRules.FindAddDishProblem(menu, recipe))
@@ -72,9 +72,11 @@ public class MakingAndChangingMenus
     [Test]
     public async Task A_menu_holds_30_dishes_and_not_a_31st()
     {
-        var full = Dinner([.. Enumerable.Range(0, MenuRules.MaxDishes).Select(i => Dish($"D{i}"))]);
-        var almost = Dinner([
-            .. Enumerable.Range(0, MenuRules.MaxDishes - 1).Select(i => Dish($"D{i}")),
+        var full = CreateDinnerMenu([
+            .. Enumerable.Range(0, MenuRules.MaxDishes).Select(i => CreateDish($"D{i}")),
+        ]);
+        var almost = CreateDinnerMenu([
+            .. Enumerable.Range(0, MenuRules.MaxDishes - 1).Select(i => CreateDish($"D{i}")),
         ]);
 
         await Assert
@@ -86,9 +88,9 @@ public class MakingAndChangingMenus
     [Test]
     public async Task A_dishes_scale_changes_and_nothing_else_does()
     {
-        var soup = Dish("Soup");
-        var bread = Dish("Bread");
-        var menu = Dinner(soup, bread);
+        var soup = CreateDish("Soup");
+        var bread = CreateDish("Bread");
+        var menu = CreateDinnerMenu(soup, bread);
 
         var changed = MenuRules.SetScale(menu, soup.Id, new Rational(2, 1));
 
@@ -100,9 +102,9 @@ public class MakingAndChangingMenus
     [Test]
     public async Task Removing_a_dish_takes_only_that_dish_and_an_unknown_dish_is_null()
     {
-        var soup = Dish("Soup");
-        var bread = Dish("Bread");
-        var menu = Dinner(soup, bread);
+        var soup = CreateDish("Soup");
+        var bread = CreateDish("Bread");
+        var menu = CreateDinnerMenu(soup, bread);
 
         var removed = MenuRules.RemoveDish(menu, soup.Id);
 
@@ -113,8 +115,8 @@ public class MakingAndChangingMenus
     [Test]
     public async Task A_dish_whose_recipe_is_gone_reads_as_gone_and_is_not_in_the_timeline_or_untimed()
     {
-        var soup = Dish("Soup");
-        var menu = Dinner(soup);
+        var soup = CreateDish("Soup");
+        var menu = CreateDinnerMenu(soup);
 
         var view = MenuRules.BuildView(menu, new Dictionary<Guid, RecipeListing>());
 
@@ -129,8 +131,8 @@ public class MakingAndChangingMenus
     [Test]
     public async Task A_dish_whose_recipe_exists_reads_with_the_recipes_current_title_and_times()
     {
-        var turkey = Dish("Turkey");
-        var menu = Dinner(turkey);
+        var turkey = CreateDish("Turkey");
+        var menu = CreateDinnerMenu(turkey);
         var listing = new RecipeListing(
             turkey.RecipeId,
             "Roast turkey",
@@ -153,7 +155,7 @@ public class MakingAndChangingMenus
     [Test]
     public async Task Scale_does_not_change_the_timeline()
     {
-        var turkey = Dish("Turkey", scale: new Rational(2, 1));
+        var turkey = CreateDish("Turkey", scale: new Rational(2, 1));
         var listing = new RecipeListing(
             turkey.RecipeId,
             "Turkey",
@@ -162,9 +164,9 @@ public class MakingAndChangingMenus
         );
         var listings = new Dictionary<Guid, RecipeListing> { [listing.Id] = listing };
 
-        var doubled = MenuRules.BuildView(Dinner(turkey), listings).Timeline;
+        var doubled = MenuRules.BuildView(CreateDinnerMenu(turkey), listings).Timeline;
         var single = MenuRules
-            .BuildView(Dinner(turkey with { Scale = Rational.One }), listings)
+            .BuildView(CreateDinnerMenu(turkey with { Scale = Rational.One }), listings)
             .Timeline;
 
         await Assert

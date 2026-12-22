@@ -20,14 +20,14 @@ public class RecipePhotosKeptApart
         var seeded = await Databases.SeedTwoHouseholds(System);
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
-        var (recipes, photos) = Repositories(scope);
-        var recipe = Soup();
+        var (recipes, photos) = GetRepositories(scope);
+        var recipe = CreateSoup();
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
-        var photo = Processing(recipe.Id, seeded.AccountA);
+        var photo = CreateProcessingPhoto(recipe.Id, seeded.AccountA);
         var variants = new[]
         {
-            Variant(320, 241, 320, PhotoVariantFormat.Avif),
-            Variant(320, 241, 320, PhotoVariantFormat.WebP),
+            CreatePhotoVariant(320, 241, 320, PhotoVariantFormat.Avif),
+            CreatePhotoVariant(320, 241, 320, PhotoVariantFormat.WebP),
         };
 
         var replaced = await photos.ReplaceAsync(seeded.HouseholdA, photo);
@@ -59,10 +59,10 @@ public class RecipePhotosKeptApart
         var seeded = await Databases.SeedTwoHouseholds(System);
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
-        var (recipes, photos) = Repositories(scope);
-        var recipe = Soup();
+        var (recipes, photos) = GetRepositories(scope);
+        var recipe = CreateSoup();
         await recipes.AddAsync(seeded.HouseholdB, recipe, seeded.AccountB);
-        var photo = Processing(recipe.Id, seeded.AccountB);
+        var photo = CreateProcessingPhoto(recipe.Id, seeded.AccountB);
         await photos.ReplaceAsync(seeded.HouseholdB, photo);
 
         var found = await photos.FindAsync(seeded.HouseholdA, recipe.Id);
@@ -75,7 +75,10 @@ public class RecipePhotosKeptApart
             RecipePhotoFailure.Unavailable
         );
         Func<Task> replace = () =>
-            photos.ReplaceAsync(seeded.HouseholdA, Processing(recipe.Id, seeded.AccountA));
+            photos.ReplaceAsync(
+                seeded.HouseholdA,
+                CreateProcessingPhoto(recipe.Id, seeded.AccountA)
+            );
 
         await Assert.That(found).IsNull();
         await Assert.That(listed).IsEmpty();
@@ -94,11 +97,11 @@ public class RecipePhotosKeptApart
         var seeded = await Databases.SeedTwoHouseholds(System);
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
-        var (recipes, photos) = Repositories(scope);
-        var recipe = Soup();
+        var (recipes, photos) = GetRepositories(scope);
+        var recipe = CreateSoup();
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
-        var first = Processing(recipe.Id, seeded.AccountA);
-        var second = Processing(recipe.Id, seeded.AccountA);
+        var first = CreateProcessingPhoto(recipe.Id, seeded.AccountA);
+        var second = CreateProcessingPhoto(recipe.Id, seeded.AccountA);
 
         await photos.ReplaceAsync(seeded.HouseholdA, first);
         var replaced = await photos.ReplaceAsync(seeded.HouseholdA, second);
@@ -119,20 +122,26 @@ public class RecipePhotosKeptApart
         var seeded = await Databases.SeedTwoHouseholds(System);
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
-        var (recipes, photos) = Repositories(scope);
-        var recipe = Soup();
-        var kept = Soup();
+        var (recipes, photos) = GetRepositories(scope);
+        var recipe = CreateSoup();
+        var kept = CreateSoup();
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdA, kept, seeded.AccountA);
-        await photos.ReplaceAsync(seeded.HouseholdA, Processing(recipe.Id, seeded.AccountA));
-        await photos.ReplaceAsync(seeded.HouseholdA, Processing(kept.Id, seeded.AccountA));
+        await photos.ReplaceAsync(
+            seeded.HouseholdA,
+            CreateProcessingPhoto(recipe.Id, seeded.AccountA)
+        );
+        await photos.ReplaceAsync(
+            seeded.HouseholdA,
+            CreateProcessingPhoto(kept.Id, seeded.AccountA)
+        );
 
         await recipes.RemoveAsync(seeded.HouseholdA, recipe.Id);
 
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         await Assert
             .That(
-                await Databases.Scalar<long>(
+                await Databases.QueryScalarAsync<long>(
                     admin,
                     "SELECT count(*) FROM \"RecipePhotos\" WHERE \"RecipeId\" = @id",
                     ("id", recipe.Id)
@@ -141,7 +150,7 @@ public class RecipePhotosKeptApart
             .IsEqualTo(0L);
         await Assert
             .That(
-                await Databases.Scalar<long>(
+                await Databases.QueryScalarAsync<long>(
                     admin,
                     "SELECT count(*) FROM \"RecipePhotos\" WHERE \"RecipeId\" = @id",
                     ("id", kept.Id)
@@ -150,7 +159,7 @@ public class RecipePhotosKeptApart
             .IsEqualTo(1L);
     }
 
-    private static (IRecipeRepository Recipes, IRecipePhotoRepository Photos) Repositories(
+    private static (IRecipeRepository Recipes, IRecipePhotoRepository Photos) GetRepositories(
         AsyncServiceScope scope
     ) =>
         (
@@ -158,7 +167,7 @@ public class RecipePhotosKeptApart
             scope.ServiceProvider.GetRequiredService<IRecipePhotoRepository>()
         );
 
-    private static RecipePhoto Processing(Guid recipeId, Guid addedBy) =>
+    private static RecipePhoto CreateProcessingPhoto(Guid recipeId, Guid addedBy) =>
         new(
             Guid.NewGuid(),
             recipeId,
@@ -171,14 +180,14 @@ public class RecipePhotosKeptApart
             Saved
         );
 
-    private static PhotoVariant Variant(
+    private static PhotoVariant CreatePhotoVariant(
         int edge,
         int width,
         int height,
         PhotoVariantFormat format
     ) => new(edge, width, height, format, new BlobId(Guid.NewGuid()), 1234);
 
-    private static Recipe Soup() =>
+    private static Recipe CreateSoup() =>
         new(
             Guid.NewGuid(),
             "Soup",

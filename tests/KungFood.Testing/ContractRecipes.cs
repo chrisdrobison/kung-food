@@ -7,7 +7,7 @@ public static class ContractRecipes
 {
     private static readonly DateTimeOffset Saved = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
 
-    public static Recipe Soup(Guid id, string title = "Soup")
+    public static Recipe CreateSoup(Guid id, string title = "Soup")
     {
         var line = new IngredientLine(Guid.NewGuid(), "water", null, "water", null);
         return new Recipe(

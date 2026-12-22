@@ -15,9 +15,9 @@ type Answer = () => Response | Promise<Response>
 let answers: Record<string, Answer>
 let asked: string[]
 
-const book = (id: string, name: string, recipeCount: number) => ({ id, name, description: null, recipeCount })
+const makeBook = (id: string, name: string, recipeCount: number) => ({ id, name, description: null, recipeCount })
 const settled = () => new Promise((resolve) => setTimeout(resolve, 60))
-const offline = () => {
+const throwOfflineError = () => {
   throw new TypeError('Failed to fetch')
 }
 
@@ -31,7 +31,7 @@ beforeEach(async () => {
   asked = []
   answers = {
     'GET /api/households': () => Response.json([household]),
-    [`GET ${base}/cookbooks`]: () => Response.json([book('c1', 'Weeknights', 3)]),
+    [`GET ${base}/cookbooks`]: () => Response.json([makeBook('c1', 'Weeknights', 3)]),
     [`GET ${base}/recipes/tags`]: () => Response.json([{ label: 'dinner', count: 8 }]),
   }
   api.setConfig({
@@ -86,7 +86,7 @@ describe('the cookbooks and tags the side bar and the recipe list share', () => 
     groups.setReading(true)
     await vi.waitFor(() => expect(groups.loaded).toBe(true))
     const before = asked.filter((k) => k.endsWith('/cookbooks')).length
-    answers[`GET ${base}/cookbooks`] = () => Response.json([book('c1', 'Weeknights', 4)])
+    answers[`GET ${base}/cookbooks`] = () => Response.json([makeBook('c1', 'Weeknights', 4)])
 
     announceRecipesChanged()
     await vi.waitFor(() => expect(groups.cookbooks[0]!.recipeCount).toBe(4))
@@ -138,7 +138,7 @@ describe('the cookbooks and tags the side bar and the recipe list share', () => 
       { id: 'b', title: 'B', createdAt: '2026-12-02T00:00:00Z', tags: ['dinner'] },
     ])
     await writeOffline('household', householdId)
-    answers = { 'GET /api/households': offline, [`GET ${base}/cookbooks`]: offline, [`GET ${base}/recipes/tags`]: offline }
+    answers = { 'GET /api/households': throwOfflineError, [`GET ${base}/cookbooks`]: throwOfflineError, [`GET ${base}/recipes/tags`]: throwOfflineError }
     const groups = open()
 
     groups.setReading(true)

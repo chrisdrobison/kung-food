@@ -18,16 +18,16 @@ public class SigningInADisabledAccount
     public async Task A_passkey_is_refused_with_account_disabled_and_the_open_session_ends_and_enabling_restores_both_ways_in()
     {
         var passkey = new SoftwareAuthenticator();
-        using var open = WebBrowser();
+        using var open = CreateWebBrowser();
         var account = await RegisterWithPasskey(open, passkey);
         var before = await open.Get("/api/auth/me");
 
         await SetDisabledAsync(account.Id, true);
         var session = await open.Get("/api/auth/me");
-        using var again = WebBrowser();
+        using var again = CreateWebBrowser();
         var refused = await SignInWithPasskey(again, passkey);
         await SetDisabledAsync(account.Id, false);
-        using var enabled = WebBrowser();
+        using var enabled = CreateWebBrowser();
         var restored = await SignInWithPasskey(enabled, passkey);
 
         await Assert.That(before.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -41,14 +41,14 @@ public class SigningInADisabledAccount
     [Test]
     public async Task A_google_sign_in_is_sent_back_to_the_sign_in_page_with_account_disabled_and_gets_no_session()
     {
-        var alex = System.Google.NewPerson();
-        using var first = ApiBrowser(navigating: false);
+        var alex = System.Google.CreatePerson();
+        using var first = CreateApiBrowser(navigating: false);
         await GoogleFlow.Run(first, System.Google, "/api/auth/google/sign-in", alex);
         var account = (
             await (await first.Get("/api/auth/me")).Content.ReadFromJsonAsync<AccountBody>()
         )!;
         await SetDisabledAsync(account.Id, true);
-        using var browser = ApiBrowser(navigating: true);
+        using var browser = CreateApiBrowser(navigating: true);
 
         var back = await GoogleFlow.Run(browser, System.Google, "/api/auth/google/sign-in", alex);
 
@@ -59,12 +59,12 @@ public class SigningInADisabledAccount
         await Assert.That(browser.Cookies.Keys).DoesNotContain("kf.session");
     }
 
-    private Browser WebBrowser() => new(System.App.GetEndpoint("web", "http"));
+    private Browser CreateWebBrowser() => new(System.App.GetEndpoint("web", "http"));
 
-    private Browser ApiBrowser(bool navigating) =>
+    private Browser CreateApiBrowser(bool navigating) =>
         new(System.App.GetEndpoint("api", "http"), followRedirects: false, navigating);
 
-    private static string NewEmail() => $"sam.{Guid.NewGuid():N}@example.com";
+    private static string CreateEmail() => $"sam.{Guid.NewGuid():N}@example.com";
 
     private static async Task<AccountBody> RegisterWithPasskey(
         Browser browser,
@@ -73,7 +73,7 @@ public class SigningInADisabledAccount
     {
         var begin = await browser.Post(
             "/api/auth/register/begin",
-            new { email = NewEmail(), displayName = "Sam" }
+            new { email = CreateEmail(), displayName = "Sam" }
         );
         var finish = await browser.Post(
             "/api/auth/register/finish",

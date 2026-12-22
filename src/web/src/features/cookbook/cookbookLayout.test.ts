@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { RecipeListItem } from '@/api'
 import { type CookbookLayout, buildLayout, moveToSection, buildOrderRequest, findSectionId } from './cookbookLayout'
 
-const recipe = (id: string) => ({ id, title: id.toUpperCase() }) as RecipeListItem
-const [a, b, c] = ['a', 'b', 'c'].map(recipe) as [RecipeListItem, RecipeListItem, RecipeListItem]
+const makeRecipe = (id: string) => ({ id, title: id.toUpperCase() }) as RecipeListItem
+const [a, b, c] = ['a', 'b', 'c'].map(makeRecipe) as [RecipeListItem, RecipeListItem, RecipeListItem]
 
 const soups = { id: 's1', name: 'Soups', recipeIds: ['b'] }
 const bakes = { id: 's2', name: 'Bakes', recipeIds: [] }

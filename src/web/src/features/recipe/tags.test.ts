@@ -3,7 +3,7 @@ import type { RecipeListItem } from '@/api'
 import { formatListStatus } from './listStatus'
 import { addNotice, addTags, cleanTag, countTags, hasEveryTag, renameTagIn, suggestTags, buildTagKey, getTagNameRefusal, parseTagsFromAddress } from './tags'
 
-const item = (id: string, createdAt: string, tags: string[]): RecipeListItem => ({ id, title: id, createdAt, tags })
+const makeItem = (id: string, createdAt: string, tags: string[]): RecipeListItem => ({ id, title: id, createdAt, tags })
 
 describe('a tag', () => {
   it('is the same tag whatever its capitals, accents or spacing', () => {
@@ -61,14 +61,14 @@ describe('suggesting the household tags', () => {
 })
 
 describe('the tags kept on the device', () => {
-  const list = [item('a', '2026-01-01', ['Soup', 'Quick']), item('b', '2026-02-01', ['soup']), item('c', '2026-03-01', ['Quick', 'Soup'])]
+  const list = [makeItem('a', '2026-01-01', ['Soup', 'Quick']), makeItem('b', '2026-02-01', ['soup']), makeItem('c', '2026-03-01', ['Quick', 'Soup'])]
 
   it('are counted most used first, in the spelling of the newest recipe', () => {
     expect(countTags(list)).toEqual([
       { label: 'Soup', count: 3 },
       { label: 'Quick', count: 2 },
     ])
-    expect(countTags([item('a', '2026-01-01', ['soup']), item('b', '2026-02-01', ['Soup'])])[0]!.label).toBe('Soup')
+    expect(countTags([makeItem('a', '2026-01-01', ['soup']), makeItem('b', '2026-02-01', ['Soup'])])[0]!.label).toBe('Soup')
   })
 
   it('are matched by all of the keys', () => {

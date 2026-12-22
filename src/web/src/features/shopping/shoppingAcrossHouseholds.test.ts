@@ -13,14 +13,14 @@ const ownId = '11111111-0000-4000-8000-00000000000a'
 const joinedId = '11111111-0000-4000-8000-00000000000b'
 const households = [ownId, joinedId].map((id) => ({ id, name: id, role: 'Owner', members: [] }))
 
-const item = (id: string, text: string, checked = false): ShoppingItemDetail => ({
+const makeItem = (id: string, text: string, checked = false): ShoppingItemDetail => ({
   id,
   text,
   checked,
   amount: { parts: [], estimate: false },
   contributions: [{ id: `${id}-c`, lineText: text, scale: { numerator: 1, denominator: 1 } }],
 })
-const listOf = (...items: ShoppingItemDetail[]): ShoppingListDetail => ({ aisles: [{ items }], version: 1 })
+const makeListOf = (...items: ShoppingItemDetail[]): ShoppingListDetail => ({ aisles: [{ items }], version: 1 })
 let lists: Record<string, ShoppingListDetail>
 const texts = (shown: ShoppingListDetail | null) => (shown?.aisles ?? []).flatMap((a) => a.items.map((i) => `${i.text}${i.checked ? '*' : ''}`))
 
@@ -30,7 +30,7 @@ let sent: string[]
 beforeEach(async () => {
   reachable = true
   sent = []
-  lists = { [ownId]: listOf(item('lemon', 'Lemon')), [joinedId]: listOf(item('flour', 'Flour')) }
+  lists = { [ownId]: makeListOf(makeItem('lemon', 'Lemon')), [joinedId]: makeListOf(makeItem('flour', 'Flour')) }
   vi.stubGlobal('navigator', { ...navigator, onLine: true })
   api.setConfig({
     baseUrl: 'http://localhost',
@@ -40,7 +40,7 @@ beforeEach(async () => {
       if (pathname === '/api/households') return Response.json(households)
       sent.push(`${input.method} ${pathname}`)
       const id = pathname.split('/')[3]!
-      if (input.method === 'PUT') lists[id] = listOf(item('lemon', 'Lemon', true))
+      if (input.method === 'PUT') lists[id] = makeListOf(makeItem('lemon', 'Lemon', true))
       return Response.json(lists[id])
     }) as unknown as typeof fetch,
   })

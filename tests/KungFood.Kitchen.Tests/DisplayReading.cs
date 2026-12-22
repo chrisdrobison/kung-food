@@ -19,7 +19,7 @@ internal static class DisplayReading
         ["⅞"] = new(7, 8),
     };
 
-    public static Unit ViewUnit(Dimension dimension, UnitSystem view) =>
+    public static Unit GetViewUnit(Dimension dimension, UnitSystem view) =>
         (dimension, view) switch
         {
             (Dimension.Volume, UnitSystem.Us) => Unit.Teaspoon,
@@ -29,34 +29,39 @@ internal static class DisplayReading
         };
 
     /// <summary>The amount in the view's base unit (tsp, mL, oz, g) or as a plain number for counts.</summary>
-    public static Rational Exact(Rational amount, Quantity quantity, UnitSystem view) =>
+    public static Rational ConvertToBaseAmount(
+        Rational amount,
+        Quantity quantity,
+        UnitSystem view
+    ) =>
         quantity.Unit is null
             ? amount
-            : amount * quantity.Unit.ToBase / ViewUnit(quantity.Dimension, view).ToBase;
+            : amount * quantity.Unit.ToBase / GetViewUnit(quantity.Dimension, view).ToBase;
 
     /// <summary>What the display adds up to in the view's base unit; a pinch counts as nothing.</summary>
-    public static Rational Value(DisplayAmount amount, Quantity quantity, UnitSystem view)
+    public static Rational SumDisplayValue(DisplayAmount amount, Quantity quantity, UnitSystem view)
     {
-        var baseUnit = quantity.Unit is null ? null : ViewUnit(quantity.Dimension, view);
+        var baseUnit = quantity.Unit is null ? null : GetViewUnit(quantity.Dimension, view);
         return amount.Terms.Aggregate(Rational.Zero, (sum, t) =>
             sum + t.Amount * (t.Unit is null ? Rational.One : t.Unit.ToBase / baseUnit!.ToBase)
         );
     }
 
-    public static IEnumerable<(Rational Exact, DisplayAmount Shown)> Ends(
+    public static IEnumerable<(Rational Exact, DisplayAmount Shown)> ListEnds(
         Quantity scaled,
         DisplayedQuantity shown,
         UnitSystem view
     )
     {
-        yield return (Exact(scaled.Lo, scaled, view), shown.Low!);
+        yield return (ConvertToBaseAmount(scaled.Lo, scaled, view), shown.Low!);
         if (scaled.Hi is { } hi)
         {
-            yield return (Exact(hi, scaled, view), shown.High!);
+            yield return (ConvertToBaseAmount(hi, scaled, view), shown.High!);
         }
     }
 
-    public static Rational Abs(Rational value) => value.Sign < 0 ? Rational.Zero - value : value;
+    public static Rational GetAbsoluteValue(Rational value) =>
+        value.Sign < 0 ? Rational.Zero - value : value;
 
     public static string? IsZero(DisplayAmount shown, Unit? unit) =>
         shown
@@ -69,10 +74,10 @@ internal static class DisplayReading
             ? null
             : $"zero shows as a single exact 0 {unit?.Code}";
 
-    public static DisplayedQuantity Alone(QuantityKind kind, DisplayAmount amount) =>
+    public static DisplayedQuantity CreateSingleDisplay(QuantityKind kind, DisplayAmount amount) =>
         new(kind, amount, null);
 
-    public static string Terms(DisplayAmount amount) =>
+    public static string DescribeTerms(DisplayAmount amount) =>
         amount.Form == DisplayForm.Pinch
             ? "a pinch"
             : string.Join(" + ", amount.Terms.Select(t => $"{t.Amount} {t.Unit?.Code}".Trim()));
@@ -82,7 +87,7 @@ internal static class DisplayReading
     {
         try
         {
-            return Disagreement(shown);
+            return FindDisagreement(shown);
         }
         catch (FormatException e)
         {
@@ -90,7 +95,7 @@ internal static class DisplayReading
         }
     }
 
-    private static string? Disagreement(DisplayedQuantity shown)
+    private static string? FindDisagreement(DisplayedQuantity shown)
     {
         var text = shown.Text;
         if (shown.Kind == QuantityKind.ToTaste)
@@ -141,7 +146,7 @@ internal static class DisplayReading
                 .All(p => p.First.Amount == p.Second.Amount && p.First.Unit == p.Second.Unit);
         return same
             ? null
-            : $"'{text}' reads as {string.Join(" + ", read.Select(t => $"{t.Amount} {t.Unit?.Code}"))} but the terms are {Terms(expected)}";
+            : $"'{text}' reads as {string.Join(" + ", read.Select(t => $"{t.Amount} {t.Unit?.Code}"))} but the terms are {DescribeTerms(expected)}";
     }
 
     private static List<DisplayTerm> ReadAmount(string text, DisplayTerm? sharedUnitFrom) =>
@@ -226,22 +231,27 @@ internal static class DisplayReading
 
     public static bool IsOwnedUsVolumeMeasure(IReadOnlyList<DisplayTerm> terms)
     {
-        static bool In(Rational[] set, Rational amount) => set.Contains(amount);
-        static bool Cups(Rational amount) =>
+        static bool IsInSet(Rational[] set, Rational amount) => set.Contains(amount);
+        static bool IsCupFraction(Rational amount) =>
             amount >= new Rational(1, 4)
             && ((amount * 4).Denominator.IsOne || (amount * 3).Denominator.IsOne);
 
         return terms switch
         {
-            [{ Unit: var u, Amount: var a }] when u == Unit.Teaspoon => In(OwnedTeaspoons, a),
-            [{ Unit: var u, Amount: var a }] when u == Unit.Tablespoon => In(OwnedTablespoons, a),
-            [{ Unit: var u, Amount: var a }] when u == Unit.Cup => Cups(a),
+            [{ Unit: var u, Amount: var a }] when u == Unit.Teaspoon => IsInSet(OwnedTeaspoons, a),
+            [{ Unit: var u, Amount: var a }] when u == Unit.Tablespoon => IsInSet(
+                OwnedTablespoons,
+                a
+            ),
+            [{ Unit: var u, Amount: var a }] when u == Unit.Cup => IsCupFraction(a),
             [{ Unit: var u1, Amount: var a1 }, { Unit: var u2, Amount: var a2 }]
-                when u1 == Unit.Cup && u2 == Unit.Tablespoon => Cups(a1)
-                && In(CompoundTablespoons, a2),
+                when u1 == Unit.Cup && u2 == Unit.Tablespoon => IsCupFraction(a1)
+                && IsInSet(CompoundTablespoons, a2),
             [{ Unit: var u1, Amount: var a1 }, { Unit: var u2, Amount: var a2 }]
-                when u1 == Unit.Tablespoon && u2 == Unit.Teaspoon => In(CompoundLeadTablespoons, a1)
-                && In(CompoundTeaspoons, a2),
+                when u1 == Unit.Tablespoon && u2 == Unit.Teaspoon => IsInSet(
+                CompoundLeadTablespoons,
+                a1
+            ) && IsInSet(CompoundTeaspoons, a2),
             _ => false,
         };
     }

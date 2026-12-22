@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ImportDraftDetail } from '@/api'
 import { formatAiMark, getAiReview } from './aiReview'
 
-const draft = (over: Partial<ImportDraftDetail> = {}) =>
+const makeDraft = (over: Partial<ImportDraftDetail> = {}) =>
   ({
     aiFilled: { title: false, ingredients: false, steps: false },
     needsAiReview: true,
@@ -11,11 +11,11 @@ const draft = (over: Partial<ImportDraftDetail> = {}) =>
 
 describe('what AI filled in on a draft', () => {
   it('is nothing to review when the server says no part came from a model', () => {
-    expect(getAiReview(draft({ needsAiReview: false }))).toBeUndefined()
+    expect(getAiReview(makeDraft({ needsAiReview: false }))).toBeUndefined()
   })
 
   it('carries the part marks', () => {
-    expect(getAiReview(draft({ aiFilled: { title: true, ingredients: false, steps: true } }))).toEqual({
+    expect(getAiReview(makeDraft({ aiFilled: { title: true, ingredients: false, steps: true } }))).toEqual({
       title: true,
       ingredients: false,
       steps: true,
@@ -24,7 +24,7 @@ describe('what AI filled in on a draft', () => {
   })
 
   it('says it was read from a scan or photo when the method is ImageRead', () => {
-    expect(getAiReview(draft({ method: 'ImageRead', aiFilled: { title: true, ingredients: true, steps: true } }))!.scan).toBe(true)
+    expect(getAiReview(makeDraft({ method: 'ImageRead', aiFilled: { title: true, ingredients: true, steps: true } }))!.scan).toBe(true)
   })
 })
 

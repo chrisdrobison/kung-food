@@ -8,16 +8,16 @@ public class SuggestingTags
 {
     private static readonly DateTimeOffset At = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
-    private static RecipeListing Recipe(int number, params string[] tags) =>
+    private static RecipeListing CreateRecipe(int number, params string[] tags) =>
         new(Guid.NewGuid(), $"Recipe {number}", At, Tags: tags);
 
     // Recipes 1 to 20, none with a tag, unless a test lists its own.
     private static readonly RecipeListing[] Plain =
     [
-        .. Enumerable.Range(1, 20).Select(n => Recipe(n)),
+        .. Enumerable.Range(1, 20).Select(n => CreateRecipe(n)),
     ];
 
-    private static SuggestedTagAnswer Named(string label, params int[] numbers) =>
+    private static SuggestedTagAnswer CreateTagAnswer(string label, params int[] numbers) =>
         new(label, numbers);
 
     private static IReadOnlyList<SuggestedTag> Read(
@@ -29,25 +29,28 @@ public class SuggestingTags
     private static IReadOnlyList<SuggestedTag> Read(params SuggestedTagAnswer[] answer) =>
         Read(Plain, [], answer);
 
-    private static Guid[] Ids(IReadOnlyList<RecipeListing> listed, params int[] numbers) =>
+    private static Guid[] GetIds(IReadOnlyList<RecipeListing> listed, params int[] numbers) =>
         [.. numbers.Select(n => listed[n - 1].Id)];
 
-    private static Guid[] Of(SuggestedTag tag) => [.. tag.Recipes.Select(r => r.Id)];
+    private static Guid[] GetRecipeIds(SuggestedTag tag) => [.. tag.Recipes.Select(r => r.Id)];
 
     [Test]
     public async Task A_number_not_in_the_list_is_dropped_and_a_number_repeated_in_one_tag_counts_once()
     {
-        var read = Read(Named("Soup", 0, 1, 1, 2, 21, -3), Named("Salad", 2, 3));
+        var read = Read(
+            CreateTagAnswer("Soup", 0, 1, 1, 2, 21, -3),
+            CreateTagAnswer("Salad", 2, 3)
+        );
 
         await Assert.That(read.Select(t => t.Label)).IsEquivalentTo(["Soup", "Salad"]);
-        await Assert.That(Of(read[0])).IsEquivalentTo(Ids(Plain, 1, 2));
-        await Assert.That(Of(read[1])).IsEquivalentTo(Ids(Plain, 2, 3));
+        await Assert.That(GetRecipeIds(read[0])).IsEquivalentTo(GetIds(Plain, 1, 2));
+        await Assert.That(GetRecipeIds(read[1])).IsEquivalentTo(GetIds(Plain, 2, 3));
     }
 
     [Test]
     public async Task A_recipe_is_given_with_its_title_so_the_page_can_show_it()
     {
-        var read = Read(Named("Soup", 2, 1));
+        var read = Read(CreateTagAnswer("Soup", 2, 1));
 
         await Assert
             .That(read[0].Recipes.Select(r => r.Title))
@@ -58,12 +61,12 @@ public class SuggestingTags
     public async Task A_label_is_cleaned_as_a_tags_is_and_one_that_fails_a_tags_rules_is_dropped()
     {
         var read = Read(
-            Named("  Main   Dishes ", 1, 2),
-            Named("   ", 1, 2),
-            Named(new string('a', 41), 1, 2),
-            Named("quick, easy", 1, 2),
-            Named("bell\u0007", 1, 2),
-            Named(new string('a', 40), 3, 4)
+            CreateTagAnswer("  Main   Dishes ", 1, 2),
+            CreateTagAnswer("   ", 1, 2),
+            CreateTagAnswer(new string('a', 41), 1, 2),
+            CreateTagAnswer("quick, easy", 1, 2),
+            CreateTagAnswer("bell\u0007", 1, 2),
+            CreateTagAnswer(new string('a', 40), 3, 4)
         );
 
         await Assert
@@ -74,11 +77,11 @@ public class SuggestingTags
     [Test]
     public async Task Two_answers_with_one_key_are_one_tag_in_the_first_spelling_with_both_sets_of_recipes()
     {
-        var read = Read(Named("Café", 1), Named("CAFE ", 2, 3));
+        var read = Read(CreateTagAnswer("Café", 1), CreateTagAnswer("CAFE ", 2, 3));
 
         await Assert.That(read.Count).IsEqualTo(1);
         await Assert.That(read[0].Label).IsEqualTo("Café");
-        await Assert.That(Of(read[0])).IsEquivalentTo(Ids(Plain, 1, 2, 3));
+        await Assert.That(GetRecipeIds(read[0])).IsEquivalentTo(GetIds(Plain, 1, 2, 3));
     }
 
     [Test]
@@ -87,8 +90,8 @@ public class SuggestingTags
         var read = Read(
             Plain,
             [new("Weeknight", 9), new("Soup", 4)],
-            Named("weeknight", 1),
-            Named("Stew", 2, 3)
+            CreateTagAnswer("weeknight", 1),
+            CreateTagAnswer("Stew", 2, 3)
         );
 
         await Assert
@@ -99,12 +102,12 @@ public class SuggestingTags
     [Test]
     public async Task A_recipe_that_has_the_tag_already_is_dropped_from_it()
     {
-        var listed = new[] { Recipe(1, "Soup"), Recipe(2), Recipe(3, "SOUP") };
+        var listed = new[] { CreateRecipe(1, "Soup"), CreateRecipe(2), CreateRecipe(3, "SOUP") };
 
-        var read = Read(listed, [new("Soup", 2)], Named("soup", 1, 2, 3));
+        var read = Read(listed, [new("Soup", 2)], CreateTagAnswer("soup", 1, 2, 3));
 
         await Assert.That(read.Single().Label).IsEqualTo("Soup");
-        await Assert.That(Of(read.Single())).IsEquivalentTo(Ids(listed, 2));
+        await Assert.That(GetRecipeIds(read.Single())).IsEquivalentTo(GetIds(listed, 2));
     }
 
     [Test]
@@ -113,26 +116,26 @@ public class SuggestingTags
         var full = Enumerable.Range(0, 19).Select(i => $"own {i}").ToArray();
         var listed = new[]
         {
-            Recipe(1, full),
-            Recipe(2, [.. full, "twenty"]),
-            Recipe(3),
-            Recipe(4),
+            CreateRecipe(1, full),
+            CreateRecipe(2, [.. full, "twenty"]),
+            CreateRecipe(3),
+            CreateRecipe(4),
         };
 
         var read = Read(
             listed,
             [],
-            Named("First", 1, 2, 3),
-            Named("Second", 1, 3, 4),
-            Named("Third", 4, 2)
+            CreateTagAnswer("First", 1, 2, 3),
+            CreateTagAnswer("Second", 1, 3, 4),
+            CreateTagAnswer("Third", 4, 2)
         );
 
         await Assert
-            .That(Of(read.Single(t => t.Label == "First")))
-            .IsEquivalentTo(Ids(listed, 1, 3));
+            .That(GetRecipeIds(read.Single(t => t.Label == "First")))
+            .IsEquivalentTo(GetIds(listed, 1, 3));
         await Assert
-            .That(Of(read.Single(t => t.Label == "Second")))
-            .IsEquivalentTo(Ids(listed, 3, 4));
+            .That(GetRecipeIds(read.Single(t => t.Label == "Second")))
+            .IsEquivalentTo(GetIds(listed, 3, 4));
         await Assert.That(read.Any(t => t.Label == "Third")).IsFalse();
         await Assert
             .That(read.SelectMany(t => t.Recipes).Count(r => r.Id == listed[1].Id))
@@ -145,10 +148,10 @@ public class SuggestingTags
         var read = Read(
             Plain,
             [new("Soup", 3), new("Pie", 2)],
-            Named("Lonely", 1),
-            Named("Soup", 2),
-            Named("Pie", 99),
-            Named("Salad", 1, 3)
+            CreateTagAnswer("Lonely", 1),
+            CreateTagAnswer("Soup", 2),
+            CreateTagAnswer("Pie", 99),
+            CreateTagAnswer("Salad", 1, 3)
         );
 
         await Assert
@@ -161,12 +164,12 @@ public class SuggestingTags
     {
         var listed = new[]
         {
-            Recipe(1, [.. Enumerable.Range(0, 20).Select(i => $"own {i}")]),
-            Recipe(2),
-            Recipe(3),
+            CreateRecipe(1, [.. Enumerable.Range(0, 20).Select(i => $"own {i}")]),
+            CreateRecipe(2),
+            CreateRecipe(3),
         };
 
-        var read = Read(listed, [], Named("Stew", 1, 2), Named("Soup", 2, 3));
+        var read = Read(listed, [], CreateTagAnswer("Stew", 1, 2), CreateTagAnswer("Soup", 2, 3));
 
         await Assert.That(read.Select(t => t.Label)).IsEquivalentTo(["Soup"]);
     }
@@ -176,8 +179,8 @@ public class SuggestingTags
     {
         var answer = Enumerable
             .Range(0, 13)
-            .Select(i => Named($"New {i}", 2 * i % 20 + 1, 2 * i % 20 + 2))
-            .Append(Named("Known", 5))
+            .Select(i => CreateTagAnswer($"New {i}", 2 * i % 20 + 1, 2 * i % 20 + 2))
+            .Append(CreateTagAnswer("Known", 5))
             .ToArray();
 
         var read = Read(Plain, [new("Known", 1)], answer);
@@ -194,27 +197,27 @@ public class SuggestingTags
         var read = Read(
             Plain,
             [new("Soup", 9), new("Weeknight", 4)],
-            Named("Salad", 9, 4),
-            Named("weeknight", 7),
-            Named("Pasta", 6, 5),
-            Named("soup", 3, 1)
+            CreateTagAnswer("Salad", 9, 4),
+            CreateTagAnswer("weeknight", 7),
+            CreateTagAnswer("Pasta", 6, 5),
+            CreateTagAnswer("soup", 3, 1)
         );
 
         await Assert
             .That(read.Select(t => t.Label))
             .IsEquivalentTo(["Soup", "Weeknight", "Salad", "Pasta"], CollectionOrdering.Matching);
         await Assert
-            .That(Of(read[0]))
-            .IsEquivalentTo(Ids(Plain, 1, 3), CollectionOrdering.Matching);
+            .That(GetRecipeIds(read[0]))
+            .IsEquivalentTo(GetIds(Plain, 1, 3), CollectionOrdering.Matching);
         await Assert
-            .That(Of(read[2]))
-            .IsEquivalentTo(Ids(Plain, 4, 9), CollectionOrdering.Matching);
+            .That(GetRecipeIds(read[2]))
+            .IsEquivalentTo(GetIds(Plain, 4, 9), CollectionOrdering.Matching);
     }
 
     [Test]
     public async Task An_answer_with_nothing_usable_suggests_nothing()
     {
         await Assert.That(Read()).IsEmpty();
-        await Assert.That(Read(Named("Soup"))).IsEmpty();
+        await Assert.That(Read(CreateTagAnswer("Soup"))).IsEmpty();
     }
 }

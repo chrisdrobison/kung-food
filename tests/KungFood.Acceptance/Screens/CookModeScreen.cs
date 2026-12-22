@@ -53,7 +53,7 @@ public sealed class CookModeScreen(Device device)
         }
     }
 
-    public Task ShouldBeAtAsync(int step, int total) =>
+    public Task ShouldBeAtStepAsync(int step, int total) =>
         Expect(Heading).ToHaveTextAsync($"Step {step} of {total}");
 
     public async Task ShouldListAsync(string ingredient, string amount)
@@ -79,7 +79,7 @@ public sealed class CookModeScreen(Device device)
 
     private ILocator Timers => Page.Locator("[data-timer-tray]");
 
-    private ILocator TimerRow(string name) =>
+    private ILocator FindTimerRow(string name) =>
         Timers.Locator($"[data-timer-id][aria-label='{name} timer']");
 
     public async Task StartTimerAsync(string label)
@@ -89,23 +89,23 @@ public sealed class CookModeScreen(Device device)
     }
 
     public Task ShouldCountDownAsync(string name, int minutes) =>
-        Expect(TimerRow(name).Locator("[data-timer-clock]"))
+        Expect(FindTimerRow(name).Locator("[data-timer-clock]"))
             .ToHaveTextAsync(new Regex($"^({minutes}|{minutes - 1}):\\d\\d$"));
 
     public async Task PauseTimerAsync(string name)
     {
-        await TimerRow(name)
+        await FindTimerRow(name)
             .GetByRole(AriaRole.Button, new() { Name = $"Pause {name} timer" })
             .ClickAsync();
-        await Expect(TimerRow(name)).ToHaveAttributeAsync("data-timer-state", "paused");
+        await Expect(FindTimerRow(name)).ToHaveAttributeAsync("data-timer-state", "paused");
     }
 
     public Task ShouldBePausedAsync(string name) =>
-        Expect(TimerRow(name)).ToHaveAttributeAsync("data-timer-state", "paused");
+        Expect(FindTimerRow(name)).ToHaveAttributeAsync("data-timer-state", "paused");
 
     public async Task CancelTimerAsync(string name)
     {
-        await TimerRow(name)
+        await FindTimerRow(name)
             .GetByRole(AriaRole.Button, new() { Name = $"Cancel {name} timer" })
             .ClickAsync();
         await Expect(Timers).ToHaveCountAsync(0);

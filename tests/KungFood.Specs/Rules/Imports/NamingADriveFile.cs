@@ -17,7 +17,7 @@ public class NamingADriveFile
     [Arguments("abc?alt=media")]
     [Arguments("abc def")]
     [Arguments("..")]
-    public async Task Anything_else_is_not(string? id) =>
+    public async Task Anything_else_is_not_a_file_id(string? id) =>
         await Assert.That(DriveFileIds.IsValid(id)).IsFalse();
 
     [Test]

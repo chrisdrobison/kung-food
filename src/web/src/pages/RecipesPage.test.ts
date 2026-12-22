@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { problem, cook } from '@/test/authFakes'
+import { makeProblemResponse, cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -12,11 +12,11 @@ const online = {
   'GET /api/households': () => Response.json([household]),
 }
 const text = (root: HTMLElement) => root.querySelector('main')!.textContent!
-const settled = (app: { root: HTMLElement }) =>
+const waitForSettle = (app: { root: HTMLElement }) =>
   vi.waitFor(() => expect(app.root.textContent).not.toContain('Loading recipes'))
 async function open(answers: Record<string, () => Response>) {
   const app = await mountRoutedApp('/recipes', answers, true)
-  await settled(app)
+  await waitForSettle(app)
   return app
 }
 
@@ -89,7 +89,7 @@ describe('the recipes list', () => {
   })
 
   it('shows the problem the API gives when the list cannot be read', async () => {
-    const app = await open({ ...online, [listPath]: () => problem(500, 'boom', 'The kitchen is on fire.') })
+    const app = await open({ ...online, [listPath]: () => makeProblemResponse(500, 'boom', 'The kitchen is on fire.') })
     expect(text(app.root)).toContain('Could not load your recipes')
     expect(text(app.root)).toContain('The kitchen is on fire.')
     expect(app.button('Try again')).toBeDefined()
@@ -109,13 +109,13 @@ describe('the recipes list', () => {
 })
 
 describe('the recipes list offline', () => {
-  const offline = () => {
+  const throwOfflineError = () => {
     throw new TypeError('Failed to fetch')
   }
   const answers = {
-    'GET /api/auth/me': offline,
-    'GET /api/households': offline,
-    [listPath]: offline,
+    'GET /api/auth/me': throwOfflineError,
+    'GET /api/households': throwOfflineError,
+    [listPath]: throwOfflineError,
   }
 
   it('opens from the copy saved on the last visit', async () => {

@@ -14,10 +14,10 @@ public class SigningInToMcp
 
     private Uri Web => System.App.GetEndpoint("web", "http");
 
-    private OAuthRequest NewRequest(string? clientId = null) =>
+    private OAuthRequest CreateRequest(string? clientId = null) =>
         new(
             clientId
-                ?? System.Clients.Serve(
+                ?? System.Clients.ServeDocument(
                     Guid.NewGuid().ToString("N"),
                     [OAuthRequest.Redirect, "http://127.0.0.1/cb"]
                 ),
@@ -32,7 +32,7 @@ public class SigningInToMcp
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private static async Task<List<JsonElement>> ConnectionsAsync(OAuthPerson person)
+    private static async Task<List<JsonElement>> ListConnectionsAsync(OAuthPerson person)
     {
         var response = await person.Browser.Get("/api/oauth/connections");
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -44,7 +44,7 @@ public class SigningInToMcp
     {
         using var person = await OAuthPerson.RegisterAsync(System);
 
-        var refused = await McpWire.ListToolsAsync(Web, null);
+        var refused = await McpClient.ListToolsAsync(Web, null);
         var challenge = refused.Response.Headers.WwwAuthenticate.ToString();
         await Assert.That(challenge).StartsWith("Bearer resource_metadata=\"");
         var documentUrl = challenge.Split('"')[1];
@@ -53,10 +53,10 @@ public class SigningInToMcp
             resource.GetProperty("authorization_servers")[0].GetString()!.TrimEnd('/')
                 + "/.well-known/oauth-authorization-server"
         );
-        var request = NewRequest();
+        var request = CreateRequest();
         var (access, _) = await OAuthFlow.ConnectAsync(person, request, "ChangeShoppingList");
-        var tools = await McpWire.ListToolsAsync(Web, access);
-        var call = await McpWire.CallAsync(Web, access, "get_shopping_list");
+        var tools = await McpClient.ListToolsAsync(Web, access);
+        var call = await McpClient.CallAsync(Web, access, "get_shopping_list");
 
         await Assert.That(refused.Response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(challenge).StartsWith("Bearer resource_metadata=\"");
@@ -81,10 +81,10 @@ public class SigningInToMcp
     public async Task A_grant_without_a_permission_does_not_list_that_tool_and_a_call_to_it_is_refused()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var (access, _) = await OAuthFlow.ConnectAsync(person, NewRequest(), "ChangeWeekPlan");
+        var (access, _) = await OAuthFlow.ConnectAsync(person, CreateRequest(), "ChangeWeekPlan");
 
-        var tools = await McpWire.ListToolsAsync(Web, access);
-        var call = await McpWire.CallAsync(Web, access, "update_shopping_list");
+        var tools = await McpClient.ListToolsAsync(Web, access);
+        var call = await McpClient.CallAsync(Web, access, "update_shopping_list");
 
         await Assert.That(tools.Response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(tools.ToolNames).Contains("commit_week_plan");
@@ -96,10 +96,10 @@ public class SigningInToMcp
     public async Task A_connection_ended_on_the_account_page_is_a_401_at_once_and_its_refresh_is_refused()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var request = NewRequest();
+        var request = CreateRequest();
         var (access, refresh) = await OAuthFlow.ConnectAsync(person, request);
-        var before = await McpWire.ListToolsAsync(Web, access);
-        var connection = (await ConnectionsAsync(person)).Single();
+        var before = await McpClient.ListToolsAsync(Web, access);
+        var connection = (await ListConnectionsAsync(person)).Single();
 
         var ended = await person.Browser.Delete(
             $"/api/oauth/connections/{connection.GetProperty("id").GetGuid()}"
@@ -107,28 +107,28 @@ public class SigningInToMcp
 
         await Assert.That(before.Response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(ended.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
-        var after = await McpWire.ListToolsAsync(Web, access);
+        var after = await McpClient.ListToolsAsync(Web, access);
         await Assert.That(after.Response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         var refreshed = await person.Browser.Post(
             "/oauth/token",
-            request.RefreshForm(refresh),
+            request.CreateRefreshForm(refresh),
             withRequestHeader: false
         );
         await Assert.That(refreshed.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
-            .That((await OAuthRequest.JsonOf(refreshed)).GetProperty("error").GetString())
+            .That((await OAuthRequest.ReadJsonAsync(refreshed)).GetProperty("error").GetString())
             .IsEqualTo("invalid_grant");
-        await Assert.That(await ConnectionsAsync(person)).IsEmpty();
+        await Assert.That(await ListConnectionsAsync(person)).IsEmpty();
     }
 
     [Test]
     public async Task A_member_who_left_the_household_is_a_401()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var (access, _) = await OAuthFlow.ConnectAsync(person, NewRequest());
+        var (access, _) = await OAuthFlow.ConnectAsync(person, CreateRequest());
         await LeaveAsync(person.Household);
 
-        var answer = await McpWire.ListToolsAsync(Web, access);
+        var answer = await McpClient.ListToolsAsync(Web, access);
 
         await Assert.That(answer.Response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
     }
@@ -137,7 +137,7 @@ public class SigningInToMcp
     public async Task An_oauth_token_opens_nothing_but_mcp_and_a_hand_made_token_still_opens_it()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var (access, _) = await OAuthFlow.ConnectAsync(person, NewRequest());
+        var (access, _) = await OAuthFlow.ConnectAsync(person, CreateRequest());
         var made = await person.Browser.Post(
             $"/api/households/{person.Household}/access-tokens",
             new
@@ -158,8 +158,8 @@ public class SigningInToMcp
         request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {access}");
 
         var onApi = await api.SendAsync(request);
-        var oauthAtMcp = await McpWire.ListToolsAsync(Web, access);
-        var handMadeAtMcp = await McpWire.ListToolsAsync(Web, handMade);
+        var oauthAtMcp = await McpClient.ListToolsAsync(Web, access);
+        var handMadeAtMcp = await McpClient.ListToolsAsync(Web, handMade);
 
         await Assert.That(onApi.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(oauthAtMcp.Response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -171,12 +171,12 @@ public class SigningInToMcp
     public async Task Allowing_the_same_client_in_the_same_household_again_leaves_one_connection_and_ends_the_earlier_one()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var first = NewRequest();
+        var first = CreateRequest();
         var (earlier, _) = await OAuthFlow.ConnectAsync(person, first);
-        var second = NewRequest(first.ClientId);
+        var second = CreateRequest(first.ClientId);
         var (later, _) = await OAuthFlow.ConnectAsync(person, second, "ChangeWeekPlan");
 
-        var connections = await ConnectionsAsync(person);
+        var connections = await ListConnectionsAsync(person);
 
         await Assert.That(connections.Count).IsEqualTo(1);
         await Assert
@@ -188,10 +188,10 @@ public class SigningInToMcp
             )
             .IsEquivalentTo(["ChangeWeekPlan"]);
         await Assert
-            .That((await McpWire.ListToolsAsync(Web, earlier)).Response.StatusCode)
+            .That((await McpClient.ListToolsAsync(Web, earlier)).Response.StatusCode)
             .IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert
-            .That((await McpWire.ListToolsAsync(Web, later)).Response.StatusCode)
+            .That((await McpClient.ListToolsAsync(Web, later)).Response.StatusCode)
             .IsEqualTo(HttpStatusCode.OK);
     }
 
@@ -200,11 +200,11 @@ public class SigningInToMcp
     {
         using var sam = await OAuthPerson.RegisterAsync(System, "Sam");
         using var kim = await OAuthPerson.RegisterAsync(System, "Kim");
-        var request = NewRequest();
+        var request = CreateRequest();
         await OAuthFlow.ConnectAsync(sam, request, "ChangeShoppingList", "ChangeCookLog");
 
-        var mine = (await ConnectionsAsync(sam)).Single();
-        var theirs = await ConnectionsAsync(kim);
+        var mine = (await ListConnectionsAsync(sam)).Single();
+        var theirs = await ListConnectionsAsync(kim);
         var cannotEnd = await kim.Browser.Delete(
             $"/api/oauth/connections/{mine.GetProperty("id").GetGuid()}"
         );
@@ -223,7 +223,7 @@ public class SigningInToMcp
             .IsGreaterThan(DateTimeOffset.UtcNow.AddMinutes(-5));
         await Assert.That(theirs).IsEmpty();
         await Assert.That(cannotEnd.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That((await ConnectionsAsync(sam)).Count).IsEqualTo(1);
+        await Assert.That((await ListConnectionsAsync(sam)).Count).IsEqualTo(1);
     }
 
     private async Task LeaveAsync(Guid household)

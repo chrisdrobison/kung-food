@@ -3,27 +3,27 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IngredientLineDetail, RecipeDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { frac, household, householdId, line, soupId } from '@/test/recipeFakes'
+import { makeFraction, household, householdId, makeLine, soupId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 type Weight = NonNullable<IngredientLineDetail['weight']>
-const usda = (grams: number, measure: string, basisGrams: number): Weight => ({
-  grams: frac(grams),
+const makeUsda = (grams: number, measure: string, basisGrams: number): Weight => ({
+  grams: makeFraction(grams),
   gramsTo: null,
   source: 'usda',
   estimate: true,
-  basis: { measure, preparation: null, grams: frac(basisGrams) },
+  basis: { measure, preparation: null, grams: makeFraction(basisGrams) },
 })
-const own = (grams: number, measure: string, basisGrams: number): Weight => ({ ...usda(grams, measure, basisGrams), source: 'household', estimate: false })
-const food = (id: string, name: string) => ({ id, name, category: 'BakingStaple', aisle: 'BakingAndSweeteners', scaleMode: 'linear' }) as IngredientLineDetail['knownFood']
+const openOwnRecipe = (grams: number, measure: string, basisGrams: number): Weight => ({ ...makeUsda(grams, measure, basisGrams), source: 'household', estimate: false })
+const makeFood = (id: string, name: string) => ({ id, name, category: 'BakingStaple', aisle: 'BakingAndSweeteners', scaleMode: 'linear' }) as IngredientLineDetail['knownFood']
 
 let flour: Weight
 let eggs: Weight
-const recipe = (): RecipeDetail => ({
+const makeRecipe = (): RecipeDetail => ({
   id: soupId,
   title: 'Pancakes',
   createdAt: '2026-12-01T10:00:00Z',
@@ -34,10 +34,10 @@ const recipe = (): RecipeDetail => ({
       id: 'g1',
       name: null,
       lines: [
-        line('flour', { text: '2 cups all-purpose flour', quantity: frac(2), unit: 'cup', food: 'all-purpose flour', knownFood: food('flour', 'Flour'), weight: flour }),
-        line('eggs', { text: '3 eggs', quantity: frac(3), food: 'eggs', knownFood: food('egg', 'Egg'), weight: eggs }),
-        line('butter', { text: '200 g butter', quantity: frac(200), unit: 'g', food: 'butter', knownFood: food('butter', 'Butter') }),
-        line('loose', { text: 'a handful of parsley' }),
+        makeLine('flour', { text: '2 cups all-purpose flour', quantity: makeFraction(2), unit: 'cup', food: 'all-purpose flour', knownFood: makeFood('flour', 'Flour'), weight: flour }),
+        makeLine('eggs', { text: '3 eggs', quantity: makeFraction(3), food: 'eggs', knownFood: makeFood('egg', 'Egg'), weight: eggs }),
+        makeLine('butter', { text: '200 g butter', quantity: makeFraction(200), unit: 'g', food: 'butter', knownFood: makeFood('butter', 'Butter') }),
+        makeLine('loose', { text: 'a handful of parsley' }),
       ],
     },
   ],
@@ -51,23 +51,23 @@ let saved: { measure: string; preparation: string | null; grams: string }[]
 let removed: URL[]
 let refusal: string | null
 
-const table = () => ({
+const buildBaseRoutes = () => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
   [`GET ${recipePath}`]: () => {
     reads += 1
-    return Response.json(recipe())
+    return Response.json(makeRecipe())
   },
   [`PUT ${weightPath}`]: async (request: Request) => {
-    if (refusal) return problem(400, 'household-weight-out-of-range', refusal)
+    if (refusal) return makeProblemResponse(400, 'household-weight-out-of-range', refusal)
     const body = await request.json()
     saved.push(body)
-    flour = own(Number(body.grams) * 2, 'cup', Number(body.grams))
+    flour = openOwnRecipe(Number(body.grams) * 2, 'cup', Number(body.grams))
     return Response.json({ foodId: 'flour', ...body })
   },
   [`DELETE ${weightPath}`]: (request: Request) => {
     removed.push(new URL(request.url))
-    flour = usda(250, 'cup', 125)
+    flour = makeUsda(250, 'cup', 125)
     return new Response(null, { status: 204 })
   },
 })
@@ -78,7 +78,7 @@ async function open(path = `/recipes/${soupId}`, weightView = true) {
   stubViewport(1360)
   stubContainerWidth(1120)
   if (weightView) localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale: '1', units: 'weight', weightUnit: 'g' }))
-  const app = await mountRoutedApp(path, table(), true)
+  const app = await mountRoutedApp(path, buildBaseRoutes(), true)
   mounted.push(app)
   await vi.waitFor(() => expect(app.root.textContent).not.toContain('Loading recipe'))
   return app
@@ -86,14 +86,14 @@ async function open(path = `/recipes/${soupId}`, weightView = true) {
 
 type Mounted = Awaited<ReturnType<typeof open>>
 const amounts = (app: Mounted) => [...app.root.querySelectorAll('[data-ingredient] [data-amount]')].map((a) => a.textContent!.trim())
-const correctButtons = (app: Mounted) => [...app.root.querySelectorAll<HTMLButtonElement>('[data-correct-weight]')]
+const findAllCorrectButtons = (app: Mounted) => [...app.root.querySelectorAll<HTMLButtonElement>('[data-correct-weight]')]
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
 const inDialog = (selector: string) => dialog()!.querySelector<HTMLElement>(selector)!
 const dialogButtons = () => [...dialog()!.querySelectorAll('button')].map((b) => b.textContent!.trim())
 const pageNote = (app: Mounted) => app.root.querySelector('main [data-weight-note]')
 
 async function openDialog(app: Mounted, at = 0) {
-  correctButtons(app)[at]!.click()
+  findAllCorrectButtons(app)[at]!.click()
   await vi.waitFor(() => expect(dialog()).not.toBeNull())
 }
 
@@ -108,8 +108,8 @@ beforeEach(async () => {
   localStorage.clear()
   sessionStorage.clear()
   await clearOffline()
-  flour = usda(250, 'cup', 125)
-  eggs = usda(150, 'large', 50)
+  flour = makeUsda(250, 'cup', 125)
+  eggs = makeUsda(150, 'large', 50)
   reads = 0
   saved = []
   removed = []
@@ -130,14 +130,14 @@ describe('correcting a weight on the recipe page', () => {
   it('offers it on each weighed amount in the weight view and nowhere else', async () => {
     const app = await open()
     expect(amounts(app)).toEqual(['~250 g', '~150 g', '200 g', ''])
-    expect(correctButtons(app).map((b) => b.textContent!.trim())).toEqual(['~250 g', '~150 g'])
-    expect(correctButtons(app).every((b) => b.matches('[data-amount]'))).toBe(true)
-    expect(correctButtons(app)[0]!.getAttribute('aria-label')).toBe('about 250 g, estimated')
+    expect(findAllCorrectButtons(app).map((b) => b.textContent!.trim())).toEqual(['~250 g', '~150 g'])
+    expect(findAllCorrectButtons(app).every((b) => b.matches('[data-amount]'))).toBe(true)
+    expect(findAllCorrectButtons(app)[0]!.getAttribute('aria-label')).toBe('about 250 g, estimated')
     expect(app.root.querySelectorAll('[data-weight-estimate]')).toHaveLength(2)
 
     localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale: '1', units: 'us' }))
     const us = await open(`/recipes/${soupId}`, false)
-    expect(correctButtons(us)).toHaveLength(0)
+    expect(findAllCorrectButtons(us)).toHaveLength(0)
   })
 
   it('asks in a dialog what one of the measure weighs, in grams, with the weight now', async () => {
@@ -173,12 +173,12 @@ describe('correcting a weight on the recipe page', () => {
     expect(saved).toEqual([{ measure: 'cup', preparation: null, grams: '120' }])
     expect(reads).toBe(before + 1)
     expect(amounts(app)).toEqual(['240 g', '~150 g', '200 g', ''])
-    expect(correctButtons(app)[0]!.getAttribute('aria-label')).toBe('240 g')
+    expect(findAllCorrectButtons(app)[0]!.getAttribute('aria-label')).toBe('240 g')
     expect(app.root.querySelectorAll('[data-weight-estimate]')).toHaveLength(1)
   })
 
   it('offers Use USDA\'s weight on a household weight, which takes it back and reads the recipe again', async () => {
-    flour = own(240, 'cup', 120)
+    flour = openOwnRecipe(240, 'cup', 120)
     const app = await open()
     await openDialog(app)
     const before = reads
@@ -219,18 +219,18 @@ describe('correcting a weight on the recipe page', () => {
   })
 
   it('shows the note about estimates only while a line is still a USDA estimate', async () => {
-    flour = own(240, 'cup', 120)
+    flour = openOwnRecipe(240, 'cup', 120)
     const app = await open()
     expect(pageNote(app)).not.toBeNull()
 
-    eggs = own(168, 'large', 56)
+    eggs = openOwnRecipe(168, 'large', 56)
     const all = await open(`/recipes/${soupId}`, false)
     expect(amounts(all).slice(0, 2)).toEqual(['240 g', '170 g'])
     expect(pageNote(all)).toBeNull()
   })
 
   it('shows a household weight in cook mode and offers no correction there', async () => {
-    flour = own(240, 'cup', 120)
+    flour = openOwnRecipe(240, 'cup', 120)
     const app = await open(`/recipes/${soupId}/cook`)
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 

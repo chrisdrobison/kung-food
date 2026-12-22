@@ -35,9 +35,9 @@ public class SuspendingAHousehold
     [Test]
     public async Task One_A_member_is_refused_a_suspended_household_while_their_other_household_works_and_resuming_restores_it()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         var samInAlexs = await sam.JoinAsync(App, alex);
 
         await Suspend(admin, sam.Caller);
@@ -59,9 +59,9 @@ public class SuspendingAHousehold
     [Test]
     public async Task Five_Someone_who_is_not_a_member_gets_no_such_household_whether_it_is_suspended_or_not()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var stranger = await SignedUp.RegisterAsync(App, "Stranger");
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var stranger = await RegisteredAccount.RegisterAsync(App, "Stranger");
 
         var before = await Resolve(stranger.AccountId, sam.Caller.HouseholdId);
         await Suspend(admin, sam.Caller);
@@ -75,8 +75,8 @@ public class SuspendingAHousehold
     [Test]
     public async Task Six_Suspending_and_resuming_are_recorded_with_the_household_and_repeating_either_records_nothing()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var name = (await App.Send<Result<Household>>(new GetHousehold(sam.Caller))).Value.Name;
         App.Clock.Set(Noon);
 
@@ -90,7 +90,7 @@ public class SuspendingAHousehold
         await Assert.That(resumedFirst.IsSuccess).IsTrue();
         await Assert.That(suspendedAgain.IsSuccess).IsTrue();
         await Assert.That(resumedAgain.IsSuccess).IsTrue();
-        var entries = await ActionsAsync(admin, sam.Caller.HouseholdId);
+        var entries = await ListAdminActionsAsync(admin, sam.Caller.HouseholdId);
         await Assert
             .That(entries.Select(e => e.Action))
             .IsEquivalentTo([AdminActionKind.HouseholdResumed, AdminActionKind.HouseholdSuspended]);
@@ -105,7 +105,7 @@ public class SuspendingAHousehold
     [Test]
     public async Task A_household_that_does_not_exist_is_refused_for_both_and_nothing_is_recorded()
     {
-        var admin = await AdminAsync();
+        var admin = await RegisterAdminAsync();
         var missing = Guid.NewGuid();
 
         var suspended = await App.Send<Result>(new SuspendHousehold(admin, missing));
@@ -113,33 +113,35 @@ public class SuspendingAHousehold
 
         await Assert.That(suspended.HasError<NoSuchHousehold>()).IsTrue();
         await Assert.That(resumed.HasError<NoSuchHousehold>()).IsTrue();
-        await Assert.That(await ActionsAsync(admin, missing)).IsEmpty();
+        await Assert.That(await ListAdminActionsAsync(admin, missing)).IsEmpty();
     }
 
     [Test]
     [Repeat(3)]
     public async Task Two_admins_suspending_at_the_same_moment_record_it_once()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         await Task.WhenAll(Suspend(admin, sam.Caller), Suspend(admin, sam.Caller));
 
-        await Assert.That(await ActionsAsync(admin, sam.Caller.HouseholdId)).HasSingleItem();
+        await Assert
+            .That(await ListAdminActionsAsync(admin, sam.Caller.HouseholdId))
+            .HasSingleItem();
     }
 
     [Test]
     public async Task The_admins_list_marks_a_suspended_household()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, $"Sam {Guid.NewGuid():N}");
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, $"Sam {Guid.NewGuid():N}");
         var samName = (await App.Send<Result<Household>>(new GetHousehold(sam.Caller))).Value.Name;
 
-        var before = await ListedAsync(samName);
+        var before = await ListAdminHouseholdsAsync(samName);
         await Suspend(admin, sam.Caller);
-        var during = await ListedAsync(samName);
+        var during = await ListAdminHouseholdsAsync(samName);
         await Resume(admin, sam.Caller);
-        var after = await ListedAsync(samName);
+        var after = await ListAdminHouseholdsAsync(samName);
 
         await Assert.That(before.Suspended).IsFalse();
         await Assert.That(during.Suspended).IsTrue();
@@ -149,8 +151,8 @@ public class SuspendingAHousehold
     [Test]
     public async Task Four_A_members_access_token_is_refused_while_the_household_is_suspended_and_works_again_when_it_is_resumed()
     {
-        var admin = await AdminAsync();
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var admin = await RegisterAdminAsync();
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var made = (
             await App.Send<Result<IssuedAccessToken>>(new CreateAccessToken(sam.Caller, "Laptop"))
         ).Value;
@@ -167,10 +169,10 @@ public class SuspendingAHousehold
     [Test]
     public async Task Two_And_Three_A_public_cookbooks_pages_and_photos_read_as_missing_while_it_is_suspended_and_work_again_when_it_is_resumed()
     {
-        var admin = await AdminAsync();
-        var (a, _) = await App.TwoHouseholdsAsync();
-        var (cookbook, link) = await App.PublishedAsync(a, "Weeknights", "Pie");
-        var recipe = (await App.Opened(a, cookbook)).Recipes.Single();
+        var admin = await RegisterAdminAsync();
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, link) = await App.PublishCookbookAsync(a, "Weeknights", "Pie");
+        var recipe = (await App.OpenCookbookAsync(a, cookbook)).Recipes.Single();
 
         await Suspend(admin, a);
         var during = await ReadPublicAsync(link.Token, recipe.Id);
@@ -187,10 +189,10 @@ public class SuspendingAHousehold
     [Test]
     public async Task A_cookbook_shared_to_another_household_is_missing_there_while_the_owner_is_suspended_and_back_when_it_is_resumed()
     {
-        var admin = await AdminAsync();
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var cookbook = await App.SharedAsync(a, b, "Weeknights", "Pie");
-        var recipe = (await App.Opened(a, cookbook)).Recipes.Single();
+        var admin = await RegisterAdminAsync();
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var cookbook = await App.ShareCookbookAsync(a, b, "Weeknights", "Pie");
+        var recipe = (await App.OpenCookbookAsync(a, cookbook)).Recipes.Single();
 
         await Suspend(admin, a);
         var listed = await App.Send<IReadOnlyList<SharedCookbookListing>>(
@@ -222,8 +224,8 @@ public class SuspendingAHousehold
     [Test]
     public async Task A_share_link_of_a_suspended_household_cannot_be_accepted_until_it_is_resumed()
     {
-        var admin = await AdminAsync();
-        var (a, b) = await App.TwoHouseholdsAsync();
+        var admin = await RegisterAdminAsync();
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
         var cookbook = await App.MakeCookbook(a, "Weeknights");
         var token = await App.LinkAsync(a, cookbook);
 
@@ -239,8 +241,8 @@ public class SuspendingAHousehold
     [Test]
     public async Task The_calendar_feed_of_a_suspended_household_reads_as_missing_until_it_is_resumed()
     {
-        var admin = await AdminAsync();
-        var sam = await App.NewHouseholdAsync();
+        var admin = await RegisterAdminAsync();
+        var sam = await App.CreateHouseholdAsync();
         var secret = await App.TurnOn(sam);
 
         await Suspend(admin, sam);
@@ -252,8 +254,8 @@ public class SuspendingAHousehold
         await Assert.That(after.IsSuccess).IsTrue();
     }
 
-    private async Task<Guid> AdminAsync() =>
-        await App.Registered(AccountScenes.NewEmail("ana"), "Ana");
+    private async Task<Guid> RegisterAdminAsync() =>
+        await App.RegisterAccountAsync(AccountScenes.CreateEmail("ana"), "Ana");
 
     private Task<Result> Suspend(Guid admin, Caller household) =>
         App.Send<Result>(new SuspendHousehold(admin, household.HouseholdId));
@@ -286,14 +288,17 @@ public class SuspendingAHousehold
             )
         );
 
-    private async Task<AdminHousehold> ListedAsync(string name) =>
+    private async Task<AdminHousehold> ListAdminHouseholdsAsync(string name) =>
         (
             await App.Send<Result<AdminHouseholdPage>>(
                 new ListAdminHouseholds(name, AdminHouseholdSort.Newest, 1)
             )
         ).Value.Households.Single();
 
-    private async Task<IReadOnlyList<AdminActionEntry>> ActionsAsync(Guid admin, Guid household) =>
+    private async Task<IReadOnlyList<AdminActionEntry>> ListAdminActionsAsync(
+        Guid admin,
+        Guid household
+    ) =>
         (await App.Send<Result<AdminActionPage>>(new ListAdminActions(admin, household, 1)))
             .Value
             .Entries;

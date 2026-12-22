@@ -14,8 +14,8 @@ public class ResolvingWhoActsInAHousehold
     [Test]
     public async Task An_account_lists_only_its_own_households()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
 
         var samSees = await App.Send<Result<IReadOnlyList<Household>>>(
             new ListHouseholds(sam.AccountId)
@@ -33,7 +33,7 @@ public class ResolvingWhoActsInAHousehold
     [Test]
     public async Task A_member_acting_in_their_own_household_reads_it()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var caller = await App.Send<Result<Caller>>(
             new ResolveCaller(sam.AccountId, sam.Caller.HouseholdId)
@@ -51,8 +51,8 @@ public class ResolvingWhoActsInAHousehold
     [Test]
     public async Task An_account_cannot_act_in_a_household_it_is_not_a_member_of()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
 
         var caller = await App.Send<Result<Caller>>(
             new ResolveCaller(sam.AccountId, alex.Caller.HouseholdId)
@@ -64,8 +64,8 @@ public class ResolvingWhoActsInAHousehold
     [Test]
     public async Task A_household_that_does_not_exist_is_refused_the_same_way_as_one_the_account_is_not_in()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
 
         var someoneElses = await App.Send<Result<Caller>>(
             new ResolveCaller(sam.AccountId, alex.Caller.HouseholdId)
@@ -85,7 +85,7 @@ public class ResolvingWhoActsInAHousehold
     [Test]
     public async Task An_account_that_does_not_exist_cannot_act_in_any_household()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var caller = await App.Send<Result<Caller>>(
             new ResolveCaller(Guid.NewGuid(), sam.Caller.HouseholdId)
@@ -97,7 +97,7 @@ public class ResolvingWhoActsInAHousehold
     [Test]
     public async Task Nothing_is_resolved_without_an_account_or_a_household()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var noAccount = await App.Send<Result<Caller>>(
             new ResolveCaller(Guid.Empty, sam.Caller.HouseholdId)

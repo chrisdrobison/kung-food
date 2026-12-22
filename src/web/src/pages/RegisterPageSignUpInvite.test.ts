@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pendingInvitation, pendingSignUpInvite } from '@/features/invitations/pendingInvitation'
-import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
@@ -10,7 +10,7 @@ const token = 'c2lnbnVwaW52aXRldG9rZW5zaWdudXBpbnZpdGV0b2s'
 const household = 'aG91c2Vob2xkaW52aXRhdGlvbmhvdXNlaG9sZGludml'
 const live = { 'POST /api/auth/sign-up-invites/check': () => new Response(null, { status: 204 }) }
 const dead = {
-  'POST /api/auth/sign-up-invites/check': () => problem(404, 'invitation-not-usable', 'That invitation cannot be used.'),
+  'POST /api/auth/sign-up-invites/check': () => makeProblemResponse(404, 'invitation-not-usable', 'That invitation cannot be used.'),
 }
 const inviteOnly = { 'GET /api/auth/sign-ups': () => Response.json({ inviteOnly: true }) }
 const ceremony = {
@@ -19,7 +19,7 @@ const ceremony = {
   'POST /api/auth/register/password': () => Response.json(cook),
 }
 const text = (root: HTMLElement) => root.textContent?.replace(/\s+/g, ' ')
-const describedBy = (input: HTMLElement) =>
+const readDescribedBy = (input: HTMLElement) =>
   input
     .getAttribute('aria-describedby')!
     .split(' ')
@@ -128,7 +128,7 @@ describe('register page opened from a sign-up invite link', () => {
     const app = await mountRoutedApp(`/register#${token}`, {
       ...ceremony,
       ...live,
-      'POST /api/auth/register/begin': () => problem(404, 'invitation-not-usable', 'That invitation cannot be used.'),
+      'POST /api/auth/register/begin': () => makeProblemResponse(404, 'invitation-not-usable', 'That invitation cannot be used.'),
     })
     await fillIn(app)
 
@@ -143,13 +143,13 @@ describe('register page opened from a sign-up invite link', () => {
       ...ceremony,
       ...live,
       'POST /api/auth/register/begin': () =>
-        problem(403, 'invitation-for-another-email', 'This invitation is for another email address.'),
+        makeProblemResponse(403, 'invitation-for-another-email', 'This invitation is for another email address.'),
     })
     await fillIn(app)
 
     const email = app.input('Email')
     expect(email.getAttribute('aria-invalid')).toBe('true')
-    expect(describedBy(email).join(' ')).toContain(
+    expect(readDescribedBy(email).join(' ')).toContain(
       'This invitation is for another email address. Use the email address the invitation was sent to.',
     )
     expect(document.activeElement).toBe(email)

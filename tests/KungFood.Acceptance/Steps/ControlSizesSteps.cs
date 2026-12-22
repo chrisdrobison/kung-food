@@ -8,11 +8,11 @@ public sealed class ControlSizesSteps(AppScreens screens)
 {
     [Then("the button or link {string} is {int} pixels high")]
     public Task ThenTheButtonOrLinkIsHigh(string name, int height) =>
-        screens.ControlSizes.ButtonShouldBeHighAsync(name, height);
+        screens.ControlSizes.ShouldHaveButtonHeightAsync(name, height);
 
     [Then("the field {string} is {int} pixels high")]
     public Task ThenTheFieldIsHigh(string label, int height) =>
-        screens.ControlSizes.FieldShouldBeHighAsync(label, height);
+        screens.ControlSizes.ShouldHaveFieldHeightAsync(label, height);
 
     [Then(
         "every button, link and field on the screen has a tap area of at least {int} by {int} pixels"

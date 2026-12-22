@@ -15,7 +15,7 @@ public class InvitingToAHousehold
     [Test]
     public async Task An_owner_creates_an_invitation_whose_token_expires_after_the_lifetime()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var created = await App.Send<Result<IssuedInvitation>>(new CreateInvitation(sam.Caller));
 
@@ -34,7 +34,7 @@ public class InvitingToAHousehold
     [Test]
     public async Task Every_invitation_has_a_token_of_its_own()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var first = await sam.InviteAsync(App);
         var second = await sam.InviteAsync(App);
@@ -45,8 +45,8 @@ public class InvitingToAHousehold
     [Test]
     public async Task A_member_who_is_not_an_owner_cannot_create_list_or_revoke_invitations()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         var issued = await sam.InviteAsync(App);
         var asMember = await alex.JoinAsync(App, sam);
 
@@ -66,7 +66,7 @@ public class InvitingToAHousehold
     [Test]
     public async Task An_owner_lists_open_invitations_without_tokens_and_not_the_expired_or_revoked_ones()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var old = (await sam.InviteAsync(App)).Invitation;
         App.Clock.Advance(TimeSpan.FromDays(6));
         var revoked = (await sam.InviteAsync(App)).Invitation;
@@ -88,8 +88,8 @@ public class InvitingToAHousehold
     [Test]
     public async Task An_owner_revokes_an_invitation_and_cannot_revoke_it_twice_or_revoke_another_households()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         var samsInvitation = (await sam.InviteAsync(App)).Invitation;
 
         var byAnotherHousehold = await App.Send<Result>(
@@ -108,8 +108,8 @@ public class InvitingToAHousehold
     [Test]
     public async Task Another_household_does_not_see_the_invitations()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         await sam.InviteAsync(App);
 
         var alexSees = await App.Send<Result<IReadOnlyList<Invitation>>>(

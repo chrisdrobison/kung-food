@@ -10,7 +10,7 @@ namespace KungFood.Integration.Tests.PublicCookbooks;
 
 internal static class PublicScenes
 {
-    public static async Task<(Cookbook Cookbook, PublicCookbookLink Link)> PublishedAsync(
+    public static async Task<(Cookbook Cookbook, PublicCookbookLink Link)> PublishCookbookAsync(
         this UseCaseSystem app,
         Caller owner,
         string name,

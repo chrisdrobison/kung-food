@@ -25,34 +25,27 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     private static readonly string Eaters = $"/api/households/{Household}/eaters";
     private static readonly string Foods = $"/api/households/{Household}/foods";
 
-    private static EdgeOnlySite Site()
-    {
-        var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
-        return site;
-    }
-
-    private static Eater RobinWith(params EaterFoodExclusion[] foods) =>
+    private static Eater CreateRobinExcluding(params EaterFoodExclusion[] foods) =>
         new(Robin, "Robin", null, []) { FoodExclusions = foods };
 
-    private static EaterFoodExclusion Peanut(FoodExclusionKind kind) =>
+    private static EaterFoodExclusion CreatePeanutExclusion(FoodExclusionKind kind) =>
         new("peanut", kind) { FoodName = "Peanut" };
 
-    private static StringContent Json(string body) =>
+    private static StringContent BuildJsonContent(string body) =>
         new(body, MediaTypeHeaderValue.Parse("application/json"));
 
-    private static HttpRequestMessage Put(string body) =>
-        new(HttpMethod.Put, $"{Eaters}/{Robin}/foods") { Content = Json(body) };
+    private static HttpRequestMessage BuildPutRequest(string body) =>
+        new(HttpMethod.Put, $"{Eaters}/{Robin}/foods") { Content = BuildJsonContent(body) };
 
     [Test]
     public async Task Setting_the_foods_sends_them_with_their_kinds_and_answers_the_eater_as_the_handler_gave_it()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetEaterFoods>()
             .RespondWith(
                 Result.Ok(
-                    RobinWith(
-                        Peanut(FoodExclusionKind.Allergy),
+                    CreateRobinExcluding(
+                        CreatePeanutExclusion(FoodExclusionKind.Allergy),
                         new EaterFoodExclusion("green-onion", FoodExclusionKind.Avoids)
                         {
                             FoodName = "Green onion",
@@ -61,9 +54,9 @@ public class FoodsAnEaterDoesNotEatOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .SendAsync(
-                Put(
+                BuildPutRequest(
                     """{"foods":[{"food":"green-onion","kind":"Avoids"},{"food":"peanut","kind":"Allergy"}]}"""
                 )
             );
@@ -95,10 +88,11 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     [Arguments("{}")]
     public async Task An_empty_or_missing_list_is_sent_as_no_foods(string body)
     {
-        using var site = Site();
-        site.Bus.WhenInvokedMessageOf<SetEaterFoods>().RespondWith(Result.Ok(RobinWith()));
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        site.Bus.WhenInvokedMessageOf<SetEaterFoods>()
+            .RespondWith(Result.Ok(CreateRobinExcluding()));
 
-        var response = await site.Client(Sam).SendAsync(Put(body));
+        var response = await site.CreateClient(Sam).SendAsync(BuildPutRequest(body));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var sent = site
@@ -119,19 +113,21 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     [Test]
     public async Task A_read_of_the_eater_and_the_list_of_eaters_carry_the_foods()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetEater>(q => q.EaterId == Robin)
-            .RespondWith(Result.Ok(RobinWith(Peanut(FoodExclusionKind.Allergy))));
+            .RespondWith(
+                Result.Ok(CreateRobinExcluding(CreatePeanutExclusion(FoodExclusionKind.Allergy)))
+            );
         site.Bus.WhenInvokedMessageOf<ListEaters>()
             .RespondWith(
                 Result.Ok<IReadOnlyList<Eater>>([
-                    RobinWith(Peanut(FoodExclusionKind.Avoids)),
+                    CreateRobinExcluding(CreatePeanutExclusion(FoodExclusionKind.Avoids)),
                     new Eater(Sam, "Sam", Sam, []),
                 ])
             );
 
-        var read = await site.Client(Sam).GetFromJsonAsync<JsonElement>($"{Eaters}/{Robin}");
-        var listed = await site.Client(Sam).GetFromJsonAsync<JsonElement>(Eaters);
+        var read = await site.CreateClient(Sam).GetFromJsonAsync<JsonElement>($"{Eaters}/{Robin}");
+        var listed = await site.CreateClient(Sam).GetFromJsonAsync<JsonElement>(Eaters);
 
         await Assert
             .That(read.GetProperty("foods").GetRawText())
@@ -152,13 +148,13 @@ public class FoodsAnEaterDoesNotEatOverTheApi
         string reason
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetEaterFoods>()
             .RespondWith(
                 Result.Fail<Eater>(new EaterFoodsInvalid(new EaterFoodsFault(problem, food)))
             );
 
-        var response = await site.Client(Sam).SendAsync(Put("""{"foods":[]}"""));
+        var response = await site.CreateClient(Sam).SendAsync(BuildPutRequest("""{"foods":[]}"""));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
@@ -177,11 +173,11 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     [Test]
     public async Task An_eater_who_is_not_in_the_household_is_a_404()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetEaterFoods>()
             .RespondWith(Result.Fail<Eater>(new NoSuchEater()));
 
-        var response = await site.Client(Sam).SendAsync(Put("""{"foods":[]}"""));
+        var response = await site.CreateClient(Sam).SendAsync(BuildPutRequest("""{"foods":[]}"""));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert
@@ -200,9 +196,9 @@ public class FoodsAnEaterDoesNotEatOverTheApi
         string body
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client(Sam).SendAsync(Put(body));
+        var response = await site.CreateClient(Sam).SendAsync(BuildPutRequest(body));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
@@ -217,7 +213,7 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     [Test]
     public async Task A_search_asks_for_the_text_as_given_and_answers_each_food_with_its_category_and_aisle()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SearchFoods>(q => q.Text == "scallion")
             .RespondWith(
                 Result.Ok<IReadOnlyList<Food>>([
@@ -233,9 +229,9 @@ public class FoodsAnEaterDoesNotEatOverTheApi
         site.Bus.WhenInvokedMessageOf<SearchFoods>(q => q.Text is "" or " ")
             .RespondWith(Result.Ok<IReadOnlyList<Food>>([]));
 
-        var found = await site.Client(Sam).GetAsync($"{Foods}?q=scallion");
-        var blank = await site.Client(Sam).GetAsync($"{Foods}?q=%20");
-        var absent = await site.Client(Sam).GetAsync(Foods);
+        var found = await site.CreateClient(Sam).GetAsync($"{Foods}?q=scallion");
+        var blank = await site.CreateClient(Sam).GetAsync($"{Foods}?q=%20");
+        var absent = await site.CreateClient(Sam).GetAsync(Foods);
 
         await Assert.That(found.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -258,10 +254,18 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     [Test]
     public async Task A_recipe_read_names_the_conflicts_and_the_ones_it_has_none_of_leave_them_off_the_wire()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var line = Guid.NewGuid();
         var plain = Guid.NewGuid();
-        var satay = new Recipe(RecipeId, "Satay", [], [], McpRecipes.Day, McpRecipes.Day, 1)
+        var satay = new Recipe(
+            RecipeId,
+            "Satay",
+            [],
+            [],
+            McpRecipeFixtures.Day,
+            McpRecipeFixtures.Day,
+            1
+        )
         {
             FoodConflicts =
             [
@@ -279,12 +283,22 @@ public class FoodsAnEaterDoesNotEatOverTheApi
             .RespondWith(Result.Ok(satay));
         site.Bus.WhenInvokedMessageOf<GetRecipe>(q => q.RecipeId == plain)
             .RespondWith(
-                Result.Ok(new Recipe(plain, "Toast", [], [], McpRecipes.Day, McpRecipes.Day, 1))
+                Result.Ok(
+                    new Recipe(
+                        plain,
+                        "Toast",
+                        [],
+                        [],
+                        McpRecipeFixtures.Day,
+                        McpRecipeFixtures.Day,
+                        1
+                    )
+                )
             );
 
-        var read = await site.Client(Sam)
+        var read = await site.CreateClient(Sam)
             .GetFromJsonAsync<JsonElement>($"/api/households/{Household}/recipes/{RecipeId}");
-        var without = await site.Client(Sam)
+        var without = await site.CreateClient(Sam)
             .GetAsync($"/api/households/{Household}/recipes/{plain}");
 
         await Assert

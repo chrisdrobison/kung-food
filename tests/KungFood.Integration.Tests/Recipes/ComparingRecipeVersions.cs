@@ -4,7 +4,7 @@ using KungFood.Domain.Households;
 using KungFood.Domain.Recipes;
 using KungFood.Integration.Tests.UseCases;
 using KungFood.Kitchen;
-using static KungFood.Integration.Tests.Recipes.RecipeHistoryFixtures;
+using static KungFood.Integration.Tests.Recipes.RecipeHistoryScenes;
 
 namespace KungFood.Integration.Tests.Recipes;
 
@@ -16,7 +16,7 @@ public class ComparingRecipeVersions
     [Test]
     public async Task A_changed_amount_reads_as_the_old_and_the_new_exact_quantity_and_unit()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
 
@@ -28,10 +28,10 @@ public class ComparingRecipeVersions
             [
                 new IngredientGroupInput(
                     "Batter",
-                    [WithAmount(batter.Lines[0], 5, 2), Keep(batter.Lines[1])],
+                    [WithAmount(batter.Lines[0], 5, 2), ToDraft(batter.Lines[1])],
                     batter.Id
                 ),
-                Keep(first.IngredientGroups[1]),
+                ToDraft(first.IngredientGroups[1]),
             ]
         );
 
@@ -49,7 +49,7 @@ public class ComparingRecipeVersions
     [Test]
     public async Task A_changed_unit_with_the_same_number_is_an_amount_change()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
 
@@ -61,10 +61,10 @@ public class ComparingRecipeVersions
             [
                 new IngredientGroupInput(
                     "Batter",
-                    [Keep(batter.Lines[0]) with { Unit = "tbsp" }, Keep(batter.Lines[1])],
+                    [ToDraft(batter.Lines[0]) with { Unit = "tbsp" }, ToDraft(batter.Lines[1])],
                     batter.Id
                 ),
-                Keep(first.IngredientGroups[1]),
+                ToDraft(first.IngredientGroups[1]),
             ]
         );
 
@@ -75,7 +75,7 @@ public class ComparingRecipeVersions
     [Test]
     public async Task An_added_line_a_removed_line_and_a_moved_line_are_told_apart()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
         var topping = first.IngredientGroups[1];
@@ -91,10 +91,13 @@ public class ComparingRecipeVersions
             [
                 new IngredientGroupInput(
                     "Batter",
-                    [Keep(flour), new IngredientLineInput("1 tsp salt", 1, 1, "tsp", "salt", null)],
+                    [
+                        ToDraft(flour),
+                        new IngredientLineInput("1 tsp salt", 1, 1, "tsp", "salt", null),
+                    ],
                     batter.Id
                 ),
-                new IngredientGroupInput("Topping", [Keep(eggs)], topping.Id),
+                new IngredientGroupInput("Topping", [ToDraft(eggs)], topping.Id),
             ]
         );
 
@@ -115,7 +118,7 @@ public class ComparingRecipeVersions
     [Test]
     public async Task A_renamed_group_is_a_rename_and_not_a_removal_and_an_addition()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
 
@@ -125,8 +128,12 @@ public class ComparingRecipeVersions
             first,
             "Pancakes",
             [
-                new IngredientGroupInput("Wet and dry", [.. batter.Lines.Select(Keep)], batter.Id),
-                Keep(first.IngredientGroups[1]),
+                new IngredientGroupInput(
+                    "Wet and dry",
+                    [.. batter.Lines.Select(ToDraft)],
+                    batter.Id
+                ),
+                ToDraft(first.IngredientGroups[1]),
             ]
         );
 
@@ -139,7 +146,7 @@ public class ComparingRecipeVersions
     [Test]
     public async Task A_title_a_step_and_a_group_added_and_removed_are_reported()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await CreatePancakes(App, sam);
         var steps = first.StepGroups[0];
 
@@ -148,7 +155,7 @@ public class ComparingRecipeVersions
             sam,
             first,
             "Fluffy pancakes",
-            [Keep(first.IngredientGroups[0]), new IngredientGroupInput("Garnish", [])],
+            [ToDraft(first.IngredientGroups[0]), new IngredientGroupInput("Garnish", [])],
             [
                 new StepGroupInput(
                     null,
@@ -176,7 +183,7 @@ public class ComparingRecipeVersions
     [Test]
     public async Task Food_note_and_text_changes_are_reported_on_their_own()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
 
@@ -189,11 +196,11 @@ public class ComparingRecipeVersions
                 new IngredientGroupInput(
                     "Batter",
                     [
-                        Keep(batter.Lines[0]) with
+                        ToDraft(batter.Lines[0]) with
                         {
                             Food = "plain flour",
                         },
-                        Keep(batter.Lines[1]) with
+                        ToDraft(batter.Lines[1]) with
                         {
                             Note = "beaten",
                             Text = "2 eggs, beaten",
@@ -201,7 +208,7 @@ public class ComparingRecipeVersions
                     ],
                     batter.Id
                 ),
-                Keep(first.IngredientGroups[1]),
+                ToDraft(first.IngredientGroups[1]),
             ]
         );
 
@@ -221,7 +228,7 @@ public class ComparingRecipeVersions
     [Test]
     public async Task Reordered_groups_and_lines_are_reported_as_reordered_not_as_additions()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await CreatePancakes(App, sam);
         var batter = first.IngredientGroups[0];
 
@@ -231,10 +238,10 @@ public class ComparingRecipeVersions
             first,
             "Pancakes",
             [
-                Keep(first.IngredientGroups[1]),
+                ToDraft(first.IngredientGroups[1]),
                 new IngredientGroupInput(
                     "Batter",
-                    [Keep(batter.Lines[1]), Keep(batter.Lines[0])],
+                    [ToDraft(batter.Lines[1]), ToDraft(batter.Lines[0])],
                     batter.Id
                 ),
             ]
@@ -252,7 +259,7 @@ public class ComparingRecipeVersions
     [Test]
     public async Task Two_identical_versions_have_no_changes()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await CreatePancakes(App, sam);
         await Save(App, sam, first, first.Title);
 

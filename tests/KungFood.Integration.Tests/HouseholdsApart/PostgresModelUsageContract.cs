@@ -19,7 +19,7 @@ public class PostgresModelUsageContract : ModelUsageRepositoryContract
         return services.CreateScope().ServiceProvider.GetRequiredService<IModelUsageRepository>();
     }
 
-    protected override async Task<Guid> NewHouseholdAsync() =>
+    protected override async Task<Guid> CreateHouseholdAsync() =>
         (await Databases.SeedTwoHouseholds(System)).HouseholdA;
 
     [After(Test)]

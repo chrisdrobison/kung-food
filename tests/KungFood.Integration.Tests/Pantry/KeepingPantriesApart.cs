@@ -14,13 +14,13 @@ public class KeepingPantriesApart
     [Test]
     public async Task Another_household_neither_reads_nor_changes_the_pantry()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        var freezer = (await App.AddLocation(sam, "Freezer")).Value.Location("Freezer");
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        var freezer = (await App.AddLocation(sam, "Freezer")).Value.FindLocation("Freezer");
         var peas = (await App.Stock(sam, freezer.Id, "green-pea"))
-            .Value.Stocked("Freezer", "green-pea")
+            .Value.FindStock("Freezer", "green-pea")
             .Stock;
 
-        var theirPantry = await App.Pantry(alex);
+        var theirPantry = await App.GetPantryAsync(alex);
         var theirStock = await App.Stock(alex, freezer.Id, "green-pea");
         var theirRename = await App.Send<Result<PantryView>>(
             new RenamePantryLocation(alex, freezer.Id, "Mine")
@@ -48,8 +48,8 @@ public class KeepingPantriesApart
         await Assert.That(theirState.HasError<NoSuchPantryStock>()).IsTrue();
         await Assert.That(theirMove.HasError<NoSuchPantryStock>()).IsTrue();
         await Assert.That(theirDelete.HasError<NoSuchPantryStock>()).IsTrue();
-        var ours = (await App.Pantry(sam)).Stocked("Freezer", "green-pea");
+        var ours = (await App.GetPantryAsync(sam)).FindStock("Freezer", "green-pea");
         await Assert.That(ours.Stock.State).IsEqualTo(StockState.Have);
-        await Assert.That((await App.Pantry(alex)).Location("Freezer").Stock).IsEmpty();
+        await Assert.That((await App.GetPantryAsync(alex)).FindLocation("Freezer").Stock).IsEmpty();
     }
 }

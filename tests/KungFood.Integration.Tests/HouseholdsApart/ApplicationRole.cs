@@ -10,16 +10,16 @@ public class ApplicationRole
     {
         await using var app = await Databases.Open(System, Databases.AppResource);
 
-        var user = await Databases.Scalar<string>(app, "SELECT current_user");
-        var superuser = await Databases.Scalar<bool>(
+        var user = await Databases.QueryScalarAsync<string>(app, "SELECT current_user");
+        var superuser = await Databases.QueryScalarAsync<bool>(
             app,
             "SELECT rolsuper FROM pg_roles WHERE rolname = current_user"
         );
-        var owned = await Databases.Scalar<long>(
+        var owned = await Databases.QueryScalarAsync<long>(
             app,
             "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user"
         );
-        var readsHistory = await Databases.Scalar<bool>(
+        var readsHistory = await Databases.QueryScalarAsync<bool>(
             app,
             "SELECT has_table_privilege(current_user, '\"__EFMigrationsHistory\"', 'SELECT')"
         );
@@ -35,11 +35,11 @@ public class ApplicationRole
     {
         await using var admin = await Databases.Open(System, Databases.AdminResource);
 
-        var sessions = await Databases.Scalar<long>(
+        var sessions = await Databases.QueryScalarAsync<long>(
             admin,
             "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'kungfood-api'"
         );
-        var asOthers = await Databases.Scalar<long>(
+        var asOthers = await Databases.QueryScalarAsync<long>(
             admin,
             "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'kungfood-api' AND usename <> 'kungfood_app'"
         );

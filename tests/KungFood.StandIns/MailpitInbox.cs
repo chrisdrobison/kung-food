@@ -11,11 +11,11 @@ public sealed class MailpitInbox(Uri address) : IDisposable
     private readonly HttpClient _http = new() { BaseAddress = address };
 
     /// <summary>A recipient address no other test uses.</summary>
-    public static string NewAddress(string name = "ana") =>
+    public static string CreateAddress(string name = "ana") =>
         $"{name}-{Guid.NewGuid():N}@example.test";
 
     /// <summary>Every message to the address now in the inbox, oldest first.</summary>
-    public async Task<IReadOnlyList<ReceivedMail>> MailTo(
+    public async Task<IReadOnlyList<ReceivedMail>> ReadMailToAsync(
         string recipient,
         CancellationToken cancellationToken = default
     )
@@ -59,7 +59,7 @@ public sealed class MailpitInbox(Uri address) : IDisposable
         {
             while (true)
             {
-                var mail = await MailTo(recipient, give.Token);
+                var mail = await ReadMailToAsync(recipient, give.Token);
                 if (mail.Count >= count)
                     return mail;
                 await Task.Delay(100, give.Token);

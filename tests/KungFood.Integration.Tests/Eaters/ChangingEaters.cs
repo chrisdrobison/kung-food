@@ -15,7 +15,7 @@ public class ChangingEaters
     [Test]
     public async Task An_eater_is_kept_with_a_trimmed_name_and_its_flags()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var added = await App.Send<Result<Eater>>(
             new AddEater(sam.Caller, "  Robin ", [DietaryFlag.NutFree])
@@ -31,7 +31,7 @@ public class ChangingEaters
     [Test]
     public async Task An_eater_needs_a_name_of_a_sensible_length()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var blank = await App.Send<Result<Eater>>(new AddEater(sam.Caller, "  ", []));
         var tooLong = await App.Send<Result<Eater>>(
@@ -51,8 +51,8 @@ public class ChangingEaters
     [Test]
     public async Task An_eater_with_no_login_is_renamed_and_given_new_flags()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var robin = await Robin(sam);
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var robin = await AddRobinAsync(sam);
 
         var updated = await App.Send<Result<Eater>>(
             new UpdateEater(sam.Caller, robin.Id, "Robyn", [DietaryFlag.DairyFree])
@@ -67,8 +67,8 @@ public class ChangingEaters
     [Test]
     public async Task An_update_with_a_bad_name_changes_nothing()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var robin = await Robin(sam);
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var robin = await AddRobinAsync(sam);
 
         var refused = await App.Send<Result<Eater>>(new UpdateEater(sam.Caller, robin.Id, " ", []));
         var read = await App.Send<Result<Eater>>(new GetEater(sam.Caller, robin.Id));
@@ -81,7 +81,7 @@ public class ChangingEaters
     [Test]
     public async Task A_member_keeps_dietary_flags_under_their_own_name()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var updated = await App.Send<Result<Eater>>(
             new UpdateEater(sam.Caller, sam.AccountId, "Sam", [DietaryFlag.GlutenFree])
@@ -98,8 +98,8 @@ public class ChangingEaters
     [Test]
     public async Task A_member_cannot_be_renamed_as_an_eater_or_removed()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         await alex.JoinAsync(App, sam);
 
         var renamed = await App.Send<Result<Eater>>(
@@ -118,7 +118,7 @@ public class ChangingEaters
     [Test]
     public async Task A_removed_eater_is_gone_and_cannot_be_removed_again()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var robin = (await App.Send<Result<Eater>>(new AddEater(sam.Caller, "Robin", []))).Value;
 
         var removed = await App.Send<Result>(new RemoveEater(sam.Caller, robin.Id));
@@ -130,7 +130,7 @@ public class ChangingEaters
         await Assert.That(read.HasError<NoSuchEater>()).IsTrue();
     }
 
-    private async Task<Eater> Robin(SignedUp sam) =>
+    private async Task<Eater> AddRobinAsync(RegisteredAccount sam) =>
         (
             await App.Send<Result<Eater>>(new AddEater(sam.Caller, "Robin", [DietaryFlag.NutFree]))
         ).Value;

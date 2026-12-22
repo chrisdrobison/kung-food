@@ -17,17 +17,17 @@ public class ChoosingWhoCanSignUp
     public required UseCaseSystem App { get; init; }
 
     [After(Test)]
-    public Task OpenAgain() => App.SetAsync(SignUpMode.Open);
+    public Task ReopenSignUpsAsync() => App.SetSignUpModeAsync(SignUpMode.Open);
 
     [Test]
     public async Task Sign_ups_are_open_until_an_admin_makes_them_invite_only_and_open_again_when_one_opens_them()
     {
-        await App.SetAsync(SignUpMode.Open);
-        var opened = await ModeAsync();
-        await App.SetAsync(SignUpMode.InviteOnly);
-        var closed = await ModeAsync();
-        await App.SetAsync(SignUpMode.Open);
-        var reopened = await ModeAsync();
+        await App.SetSignUpModeAsync(SignUpMode.Open);
+        var opened = await GetSignUpModeAsync();
+        await App.SetSignUpModeAsync(SignUpMode.InviteOnly);
+        var closed = await GetSignUpModeAsync();
+        await App.SetSignUpModeAsync(SignUpMode.Open);
+        var reopened = await GetSignUpModeAsync();
 
         await Assert.That(opened).IsEqualTo(SignUpMode.Open);
         await Assert.That(closed).IsEqualTo(SignUpMode.InviteOnly);
@@ -37,7 +37,7 @@ public class ChoosingWhoCanSignUp
     [Test]
     public async Task A_change_is_recorded_with_the_admin_and_the_server_as_the_target_and_nothing_else_is()
     {
-        var ana = await App.Registered(AccountScenes.NewEmail("ana"));
+        var ana = await App.RegisterAccountAsync(AccountScenes.CreateEmail("ana"));
         var anaEmail = (
             await App.Send<Result<KungFood.Domain.Accounts.Account>>(
                 new KungFood.Application.Accounts.GetAccount(ana)
@@ -45,13 +45,13 @@ public class ChoosingWhoCanSignUp
         )
             .Value
             .Email;
-        await App.SetAsync(SignUpMode.Open);
+        await App.SetSignUpModeAsync(SignUpMode.Open);
         App.Clock.Set(Noon);
-        await App.SetAsync(SignUpMode.InviteOnly, ana);
+        await App.SetSignUpModeAsync(SignUpMode.InviteOnly, ana);
         App.Clock.Set(Noon.AddMinutes(1));
-        await App.SetAsync(SignUpMode.Open, ana);
+        await App.SetSignUpModeAsync(SignUpMode.Open, ana);
 
-        var entries = await ActionsOfAsync(ana);
+        var entries = await ListAdminActionsAsync(ana);
 
         await Assert
             .That(entries.Select(e => e.Action))
@@ -71,14 +71,14 @@ public class ChoosingWhoCanSignUp
     public async Task Saving_the_mode_the_server_already_has_succeeds_and_records_nothing()
     {
         var ana = Guid.NewGuid();
-        await App.SetAsync(SignUpMode.Open);
+        await App.SetSignUpModeAsync(SignUpMode.Open);
 
-        await App.SetAsync(SignUpMode.Open, ana);
-        await App.SetAsync(SignUpMode.InviteOnly);
-        await App.SetAsync(SignUpMode.InviteOnly, ana);
+        await App.SetSignUpModeAsync(SignUpMode.Open, ana);
+        await App.SetSignUpModeAsync(SignUpMode.InviteOnly);
+        await App.SetSignUpModeAsync(SignUpMode.InviteOnly, ana);
 
-        await Assert.That(await ActionsOfAsync(ana)).IsEmpty();
-        await Assert.That(await ModeAsync()).IsEqualTo(SignUpMode.InviteOnly);
+        await Assert.That(await ListAdminActionsAsync(ana)).IsEmpty();
+        await Assert.That(await GetSignUpModeAsync()).IsEqualTo(SignUpMode.InviteOnly);
     }
 
     [Test]
@@ -87,21 +87,22 @@ public class ChoosingWhoCanSignUp
     {
         var ana = Guid.NewGuid();
         var ben = Guid.NewGuid();
-        await App.SetAsync(SignUpMode.Open);
+        await App.SetSignUpModeAsync(SignUpMode.Open);
 
         await Task.WhenAll(
-            App.SetAsync(SignUpMode.InviteOnly, ana),
-            App.SetAsync(SignUpMode.InviteOnly, ben)
+            App.SetSignUpModeAsync(SignUpMode.InviteOnly, ana),
+            App.SetSignUpModeAsync(SignUpMode.InviteOnly, ben)
         );
 
-        var recorded = (await ActionsOfAsync(ana)).Count + (await ActionsOfAsync(ben)).Count;
+        var recorded =
+            (await ListAdminActionsAsync(ana)).Count + (await ListAdminActionsAsync(ben)).Count;
         await Assert.That(recorded).IsEqualTo(1);
     }
 
-    private async Task<SignUpMode> ModeAsync() =>
+    private async Task<SignUpMode> GetSignUpModeAsync() =>
         (await App.Send<Result<SignUpMode>>(new GetSignUpMode())).Value;
 
-    private async Task<IReadOnlyList<AdminActionEntry>> ActionsOfAsync(Guid admin) =>
+    private async Task<IReadOnlyList<AdminActionEntry>> ListAdminActionsAsync(Guid admin) =>
         (await App.Send<Result<AdminActionPage>>(new ListAdminActions(admin, null, 1)))
             .Value
             .Entries;

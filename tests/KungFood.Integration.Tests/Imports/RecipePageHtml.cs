@@ -12,7 +12,7 @@ internal static class RecipePageHtml
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public static string Of(
+    public static string BuildRecipePage(
         string? title,
         string[] ingredients,
         string[] steps,

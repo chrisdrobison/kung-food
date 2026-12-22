@@ -4,7 +4,7 @@ namespace KungFood.Specs.Rules.Recipes;
 
 public class ListedTimes
 {
-    private static RecipeListing Listed(int? total, int? prep, int? cook) =>
+    private static RecipeListing CreateListing(int? total, int? prep, int? cook) =>
         new(
             Guid.NewGuid(),
             "Stew",
@@ -28,7 +28,7 @@ public class ListedTimes
         int? shown
     )
     {
-        var listing = Listed(total, prep, cook);
+        var listing = CreateListing(total, prep, cook);
 
         await Assert.That(listing.ShownMinutes).IsEqualTo(shown);
         await Assert.That(listing.TotalMinutes).IsEqualTo(total);

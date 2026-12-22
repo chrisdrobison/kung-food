@@ -15,15 +15,15 @@ public class ReadingAwkwardJsonLd
     [Arguments("malformed-json-ld-beside-good")]
     public async Task Each_awkward_shape_gives_the_same_recipe_as_the_clean_page(string page)
     {
-        var recipe = SavedPages.Read(page);
+        var recipe = RecipePageReading.Read(page);
 
-        await Assert.That(LentilStew.Core(recipe)).IsEqualTo(LentilStew.Expected);
+        await Assert.That(LentilStew.JoinSharedParts(recipe)).IsEqualTo(LentilStew.Expected);
     }
 
     [Test]
     public async Task A_recipe_among_the_nodes_an_SEO_plugin_emits_is_found_with_its_references_resolved()
     {
-        var recipe = SavedPages.Read("lentil-stew-seo-graph");
+        var recipe = RecipePageReading.Read("lentil-stew-seo-graph");
 
         await Assert.That(recipe!.Author).IsEqualTo(LentilStew.Author);
         await Assert.That(recipe.ImageUrl).IsEqualTo(LentilStew.ImageUrl);
@@ -34,7 +34,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task A_how_to_section_names_its_steps_and_keeps_their_order()
     {
-        var recipe = SavedPages.Read("lentil-stew-sections");
+        var recipe = RecipePageReading.Read("lentil-stew-sections");
 
         await Assert
             .That(recipe!.StepSections.Select(s => s.Name ?? "-"))
@@ -50,7 +50,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task Steps_beside_sections_keep_their_place_in_unnamed_sections()
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             """
             {"@type":"Recipe","name":"Toast","recipeIngredient":["bread","butter"],
              "recipeInstructions":[
@@ -74,7 +74,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task Steps_as_one_string_with_no_line_breaks_are_one_step()
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             """{"@type":"Recipe","name":"Toast","recipeInstructions":"Toast the bread until golden."}"""
         );
 
@@ -86,7 +86,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task An_item_list_of_steps_reads_like_an_array_of_steps()
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             """
             {"@type":"Recipe","name":"Toast",
              "recipeInstructions":{"@type":"ItemList","itemListElement":[
@@ -102,7 +102,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task Ingredients_as_one_string_are_split_at_its_line_breaks()
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             """{"@type":"Recipe","name":"Toast","recipeIngredient":"2 slices bread\n1 tbsp butter"}"""
         );
 
@@ -114,7 +114,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task The_legacy_ingredients_property_is_read_when_there_is_no_recipeIngredient()
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             """{"@type":"Recipe","name":"Toast","ingredients":["bread","butter"]}"""
         );
 
@@ -126,7 +126,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task A_blank_ingredient_or_step_is_dropped_and_the_others_are_not_reordered_or_merged()
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             """
             {"@type":"Recipe","name":"Toast",
              "recipeIngredient":["bread","  ","<br>","butter","bread"],
@@ -164,7 +164,7 @@ public class ReadingAwkwardJsonLd
     )]
     public async Task A_recipe_is_found_however_its_type_and_place_are_written(string json)
     {
-        var recipe = SavedPages.ReadJsonLd(json);
+        var recipe = RecipePageReading.ReadJsonLd(json);
 
         await Assert.That(recipe!.Title).IsEqualTo("Toast");
         await Assert
@@ -175,7 +175,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task The_first_recipe_on_the_page_wins()
     {
-        var recipe = SavedPages.ReadHtml(
+        var recipe = RecipePageReading.ReadHtml(
             """
             <script type="application/ld+json">{"@type":"Recipe","name":"First","recipeIngredient":["a"]}</script>
             <script type="application/ld+json">{"@type":"Recipe","name":"Second","recipeIngredient":["b"]}</script>
@@ -200,7 +200,7 @@ public class ReadingAwkwardJsonLd
         string expected
     )
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             $$"""{"@type":"Recipe","name":"Toast","image":{{image}}}"""
         );
 
@@ -215,7 +215,7 @@ public class ReadingAwkwardJsonLd
     [Arguments("PT0.5H", 30)]
     public async Task A_duration_is_read_as_a_time_span(string duration, int minutes)
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             $$"""{"@type":"Recipe","name":"Toast","totalTime":"{{duration}}"}"""
         );
 
@@ -230,7 +230,7 @@ public class ReadingAwkwardJsonLd
     [Arguments("PT99999999999999999999M")]
     public async Task A_duration_that_cannot_be_read_is_absent(string duration)
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             $$"""{"@type":"Recipe","name":"Toast","prepTime":"{{duration}}"}"""
         );
 
@@ -240,7 +240,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task The_most_descriptive_yield_is_kept()
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             """{"@type":"Recipe","name":"Toast","recipeYield":["4","4 servings",4]}"""
         );
 
@@ -250,7 +250,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task A_numeric_yield_is_kept_as_its_text()
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             """{"@type":"Recipe","name":"Toast","recipeYield":12}"""
         );
 
@@ -265,7 +265,7 @@ public class ReadingAwkwardJsonLd
         string author
     )
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             $$"""{"@type":"Recipe","name":"Toast","author":{{author}}}"""
         );
 
@@ -275,7 +275,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task Text_is_cleaned_of_entities_tags_and_extra_space_and_never_reworded()
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             """
             {"@type":"Recipe","name":"  Mac &amp;amp; <i>Cheese</i> ",
              "recipeIngredient":["1&nbsp;cup   &quot;sharp&quot; cheddar &#8211; grated","2 &lt; 3 eggs"]}
@@ -294,7 +294,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task A_recipe_with_no_name_ingredient_or_step_is_not_a_recipe()
     {
-        var recipe = SavedPages.ReadJsonLd(
+        var recipe = RecipePageReading.ReadJsonLd(
             """{"@type":"Recipe","image":"https://example.com/a.jpg","author":"Someone"}"""
         );
 
@@ -304,7 +304,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task A_later_recipe_is_used_when_the_first_has_nothing_in_it()
     {
-        var recipe = SavedPages.ReadHtml(
+        var recipe = RecipePageReading.ReadHtml(
             """
             <script type="application/ld+json">{"@type":"Recipe","image":"https://example.com/a.jpg"}</script>
             <script type="application/ld+json">{"@type":"Recipe","name":"Toast"}</script>
@@ -317,7 +317,7 @@ public class ReadingAwkwardJsonLd
     [Test]
     public async Task A_recipe_with_only_a_title_is_still_read_and_scores_poorly()
     {
-        var recipe = SavedPages.ReadJsonLd("""{"@type":"Recipe","name":"Toast"}""");
+        var recipe = RecipePageReading.ReadJsonLd("""{"@type":"Recipe","name":"Toast"}""");
 
         await Assert.That(recipe!.Title).IsEqualTo("Toast");
         await Assert.That(recipe.Ingredients).IsEmpty();

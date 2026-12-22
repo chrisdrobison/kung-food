@@ -26,9 +26,9 @@ public class BecomingAnInstanceAdmin
     [Test]
     public async Task The_first_account_on_a_server_with_no_admin_becomes_one()
     {
-        await NoAdminsAsync();
+        await RemoveAllAdminsAsync();
 
-        var ana = await RegisterAsync(AccountScenes.NewEmail("ana"), Anyone);
+        var ana = await RegisterAsync(AccountScenes.CreateEmail("ana"), Anyone);
 
         await Assert.That(await IsAdminAsync(ana)).IsTrue();
         await Assert.That(await CountAsync()).IsEqualTo(1);
@@ -37,10 +37,10 @@ public class BecomingAnInstanceAdmin
     [Test]
     public async Task An_account_created_while_an_admin_exists_is_not_an_admin()
     {
-        await NoAdminsAsync();
-        var ana = await RegisterAsync(AccountScenes.NewEmail("ana"), Anyone);
+        await RemoveAllAdminsAsync();
+        var ana = await RegisterAsync(AccountScenes.CreateEmail("ana"), Anyone);
 
-        var ben = await RegisterAsync(AccountScenes.NewEmail("ben"), Anyone);
+        var ben = await RegisterAsync(AccountScenes.CreateEmail("ben"), Anyone);
 
         await Assert.That(await IsAdminAsync(ana)).IsTrue();
         await Assert.That(await IsAdminAsync(ben)).IsFalse();
@@ -49,11 +49,11 @@ public class BecomingAnInstanceAdmin
     [Test]
     public async Task With_a_first_admin_email_set_only_that_email_becomes_the_first_admin()
     {
-        await NoAdminsAsync();
-        var anaEmail = AccountScenes.NewEmail("ana");
+        await RemoveAllAdminsAsync();
+        var anaEmail = AccountScenes.CreateEmail("ana");
         var rule = new FirstAdminRule(anaEmail.ToUpperInvariant());
 
-        var ben = await RegisterAsync(AccountScenes.NewEmail("ben"), rule);
+        var ben = await RegisterAsync(AccountScenes.CreateEmail("ben"), rule);
         var benWasAdmin = await IsAdminAsync(ben);
         var ana = await RegisterAsync(anaEmail, rule);
 
@@ -65,12 +65,12 @@ public class BecomingAnInstanceAdmin
     [Test]
     public async Task Accounts_created_at_the_same_moment_make_exactly_one_admin()
     {
-        await NoAdminsAsync();
+        await RemoveAllAdminsAsync();
 
         var created = await Task.WhenAll(
             Enumerable
                 .Range(0, 6)
-                .Select(_ => Task.Run(() => RegisterAsync(AccountScenes.NewEmail(), Anyone)))
+                .Select(_ => Task.Run(() => RegisterAsync(AccountScenes.CreateEmail(), Anyone)))
         );
 
         var admins = new List<Guid>();
@@ -84,9 +84,9 @@ public class BecomingAnInstanceAdmin
     [Test]
     public async Task Granting_admin_by_email_makes_an_existing_account_an_admin()
     {
-        await NoAdminsAsync();
-        var first = await RegisterAsync(AccountScenes.NewEmail("first"), Anyone);
-        var email = AccountScenes.NewEmail("ana");
+        await RemoveAllAdminsAsync();
+        var first = await RegisterAsync(AccountScenes.CreateEmail("first"), Anyone);
+        var email = AccountScenes.CreateEmail("ana");
         var ana = await RegisterAsync(email, Anyone);
 
         var granted = await GrantAdminAsync(email);
@@ -102,8 +102,8 @@ public class BecomingAnInstanceAdmin
     [Test]
     public async Task Granting_admin_to_an_email_no_account_uses_changes_nothing_and_fails()
     {
-        await NoAdminsAsync();
-        var email = AccountScenes.NewEmail("nobody");
+        await RemoveAllAdminsAsync();
+        var email = AccountScenes.CreateEmail("nobody");
 
         var result = await GrantAdminAsync(email);
 
@@ -111,7 +111,7 @@ public class BecomingAnInstanceAdmin
         await Assert.That(await CountAsync()).IsEqualTo(0);
     }
 
-    private async Task NoAdminsAsync()
+    private async Task RemoveAllAdminsAsync()
     {
         await using var admin = await Databases.Open(App.System, Databases.AdminResource);
         await Databases.Run(admin, """DELETE FROM "InstanceAdmins" """);
@@ -120,7 +120,7 @@ public class BecomingAnInstanceAdmin
     private async Task<Guid> RegisterAsync(string email, FirstAdminRule rule)
     {
         var id = Guid.NewGuid();
-        var registered = await App.Through<IServiceProvider, Result>(services =>
+        var registered = await App.UsePortAsync<IServiceProvider, Result>(services =>
             AccountsHandlers.Handle(
                 AccountScenes.Register(id, email),
                 services.GetRequiredService<IAccountRepository>(),

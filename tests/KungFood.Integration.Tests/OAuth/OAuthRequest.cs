@@ -15,8 +15,8 @@ internal sealed class OAuthRequest
         ClientId = clientId;
         RedirectUri = redirectUri;
         Resource = origin + "/mcp";
-        Verifier = Base64Url(RandomNumberGenerator.GetBytes(32));
-        Challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(Verifier)));
+        Verifier = ToBase64Url(RandomNumberGenerator.GetBytes(32));
+        Challenge = ToBase64Url(SHA256.HashData(Encoding.ASCII.GetBytes(Verifier)));
     }
 
     public string ClientId { get; }
@@ -39,7 +39,7 @@ internal sealed class OAuthRequest
 
     public bool OmitResource { get; set; }
 
-    public string Query()
+    public string BuildAuthorizeQuery()
     {
         var pairs = new List<(string, string?)>
         {
@@ -60,14 +60,14 @@ internal sealed class OAuthRequest
         );
     }
 
-    public string AuthorizePath => "/oauth/authorize?" + Query();
+    public string AuthorizePath => "/oauth/authorize?" + BuildAuthorizeQuery();
 
-    public FormUrlEncodedContent CodeForm(
+    public FormUrlEncodedContent CreateCodeExchangeForm(
         string code,
         string? resource = null,
         bool omitResource = false
     ) =>
-        Form(
+        CreateForm(
             ("grant_type", "authorization_code"),
             ("code", code),
             ("redirect_uri", RedirectUri),
@@ -76,26 +76,26 @@ internal sealed class OAuthRequest
             ("resource", omitResource ? null : resource ?? Resource)
         );
 
-    public FormUrlEncodedContent RefreshForm(
+    public FormUrlEncodedContent CreateRefreshForm(
         string refreshToken,
         string? resource = null,
         bool omitResource = false
     ) =>
-        Form(
+        CreateForm(
             ("grant_type", "refresh_token"),
             ("refresh_token", refreshToken),
             ("client_id", ClientId),
             ("resource", omitResource ? null : resource ?? Resource)
         );
 
-    private static FormUrlEncodedContent Form(params (string Name, string? Value)[] fields) =>
+    private static FormUrlEncodedContent CreateForm(params (string Name, string? Value)[] fields) =>
         new(
             fields
                 .Where(f => f.Value is not null)
                 .Select(f => new KeyValuePair<string, string>(f.Name, f.Value!))
         );
 
-    public static string Base64Url(byte[] bytes) =>
+    public static string ToBase64Url(byte[] bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public static Uri Parse(HttpResponseMessage response) =>
@@ -105,9 +105,9 @@ internal sealed class OAuthRequest
                 $"No Location in a {(int)response.StatusCode} response."
             );
 
-    public static string? Param(Uri uri, string name) =>
+    public static string? GetParameter(Uri uri, string name) =>
         HttpUtility.ParseQueryString(uri.Query)[name];
 
-    public static async Task<JsonElement> JsonOf(HttpResponseMessage response) =>
+    public static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response) =>
         JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
 }

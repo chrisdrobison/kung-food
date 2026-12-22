@@ -11,7 +11,7 @@ public class ReadingARecipeAtAScale
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private IngredientLineInput Line(
+    private IngredientLineInput CreateLine(
         string text,
         long? amount,
         string? unit,
@@ -19,7 +19,7 @@ public class ReadingARecipeAtAScale
         string? note = null
     ) => new(text, amount, amount is null ? null : 1, unit, food, note);
 
-    private async Task<Recipe> Wrote(Caller who, YieldInput? yield) =>
+    private async Task<Recipe> CreateRecipeAsync(Caller who, YieldInput? yield) =>
         (
             await App.Send<Result<Recipe>>(
                 new CreateRecipe(
@@ -29,9 +29,14 @@ public class ReadingARecipeAtAScale
                         new IngredientGroupInput(
                             "Batter",
                             [
-                                Line("2 cups all-purpose flour", 2, "cup", "all-purpose flour"),
-                                Line("3 eggs", 3, null, "eggs", "beaten"),
-                                Line("salt to taste", null, null, null),
+                                CreateLine(
+                                    "2 cups all-purpose flour",
+                                    2,
+                                    "cup",
+                                    "all-purpose flour"
+                                ),
+                                CreateLine("3 eggs", 3, null, "eggs", "beaten"),
+                                CreateLine("salt to taste", null, null, null),
                             ]
                         ),
                     ],
@@ -43,11 +48,11 @@ public class ReadingARecipeAtAScale
 
     private async Task<(Caller, Recipe)> StartAsync(YieldInput? yield = null)
     {
-        var sam = await App.NewHouseholdAsync();
-        return (sam, await Wrote(sam, yield));
+        var sam = await App.CreateHouseholdAsync();
+        return (sam, await CreateRecipeAsync(sam, yield));
     }
 
-    private string[] Shown(ScaledRecipe scaled) =>
+    private string[] GetShownAmounts(ScaledRecipe scaled) =>
         [.. scaled.IngredientGroups.SelectMany(g => g.Lines).Select(l => $"{l.Amount}|{l.Label}")];
 
     [Test]
@@ -59,7 +64,7 @@ public class ReadingARecipeAtAScale
 
         await Assert.That(read.IsSuccess).IsTrue();
         await Assert
-            .That(Shown(read.Value))
+            .That(GetShownAmounts(read.Value))
             .IsEquivalentTo(["2 cups|all-purpose flour", "3|eggs, beaten", "|salt to taste"]);
         await Assert.That(read.Value.Scale.ToString()).IsEqualTo("1");
         await Assert.That(read.Value.Recipe.Title).IsEqualTo("Pancakes");
@@ -75,8 +80,8 @@ public class ReadingARecipeAtAScale
         );
 
         await Assert.That(read.Value.Scale.ToString()).IsEqualTo("3/2");
-        await Assert.That(Shown(read.Value)[0]).IsEqualTo("3 cups|all-purpose flour");
-        await Assert.That(Shown(read.Value)[1]).IsEqualTo("4½|eggs, beaten");
+        await Assert.That(GetShownAmounts(read.Value)[0]).IsEqualTo("3 cups|all-purpose flour");
+        await Assert.That(GetShownAmounts(read.Value)[1]).IsEqualTo("4½|eggs, beaten");
     }
 
     [Test]
@@ -127,7 +132,7 @@ public class ReadingARecipeAtAScale
 
         await Assert.That(read.Value.Scale.ToString()).IsEqualTo("3/2");
         await Assert.That(read.Value.YieldText).IsEqualTo("6 servings");
-        await Assert.That(Shown(read.Value)[0]).IsEqualTo("3 cups|all-purpose flour");
+        await Assert.That(GetShownAmounts(read.Value)[0]).IsEqualTo("3 cups|all-purpose flour");
     }
 
     [Test]
@@ -161,7 +166,7 @@ public class ReadingARecipeAtAScale
             new GetScaledRecipe(sam, made.Id, Units: RecipeUnits.Metric)
         );
 
-        await Assert.That(Shown(read.Value)[0]).IsEqualTo("475 mL|all-purpose flour");
+        await Assert.That(GetShownAmounts(read.Value)[0]).IsEqualTo("475 mL|all-purpose flour");
     }
 
     [Test]
@@ -173,7 +178,7 @@ public class ReadingARecipeAtAScale
             new GetScaledRecipe(sam, made.Id, Units: RecipeUnits.Weight)
         );
 
-        await Assert.That(Shown(read.Value)[0]).IsEqualTo("~250 g|all-purpose flour");
+        await Assert.That(GetShownAmounts(read.Value)[0]).IsEqualTo("~250 g|all-purpose flour");
         await Assert.That(read.Value.IngredientGroups[0].Lines[0].Estimate).IsTrue();
         await Assert.That(read.Value.HasEstimates).IsTrue();
     }
@@ -182,7 +187,7 @@ public class ReadingARecipeAtAScale
     public async Task Another_household_does_not_find_the_recipe()
     {
         var (sam, made) = await StartAsync();
-        var alex = await App.NewHouseholdAsync();
+        var alex = await App.CreateHouseholdAsync();
 
         var read = await App.Send<Result<ScaledRecipe>>(new GetScaledRecipe(alex, made.Id));
 

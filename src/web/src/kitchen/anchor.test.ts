@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { type Quantity, calculateAnchorFactor, calculateAnchorFactorByEach, calculateAnchorFactorByWeight, offerAnchorMultiplier, approximate, createExactQuantity, findUnit, createRangeQuantity, createRational, ratioToString, toTaste } from './index'
+import { type Quantity, calculateAnchorFactor, calculateAnchorFactorByEach, calculateAnchorFactorByWeight, offerAnchorMultiplier, approximate, createExactQuantity, findUnit, createRangeQuantity, ratioToString, toTaste } from './index'
+import { formatFraction, parseFraction } from '@/test/kitchenFixtures'
 
 interface Fraction {
   n: string | number
@@ -25,16 +26,13 @@ const rows: Row[] = readdirSync(fixtureDirectory)
   .sort()
   .flatMap((name) => (JSON.parse(readFileSync(join(fixtureDirectory, name), 'utf8')) as { rows: Row[] }).rows)
 
-const fraction = (value: Fraction) => createRational(BigInt(value.n), BigInt(value.d))
-const text = (value: Fraction | undefined) => (value ? ratioToString(fraction(value)) : null)
-
-function line(input: Row['line']): Quantity {
+function toLineQuantity(input: Row['line']): Quantity {
   if (input.kind === 'toTaste') return toTaste()
   const unit = input.unit === undefined ? undefined : findUnit(input.unit)
-  const amount = fraction(input.amount!)
+  const amount = parseFraction(input.amount!)
   if (input.kind === 'exact') return createExactQuantity(amount, unit)
   if (input.kind === 'approximate') return approximate(amount, unit)
-  return createRangeQuantity(amount, fraction(input.to!), unit)
+  return createRangeQuantity(amount, parseFraction(input.to!), unit)
 }
 
 describe('Anchor golden fixtures', () => {
@@ -46,16 +44,16 @@ describe('Anchor golden fixtures', () => {
 
   it.each(rows.map((row) => [row.id, row] as const))('%s', (_id, row) => {
     const unit = row.have.unit === undefined ? undefined : findUnit(row.have.unit)
-    const have = fraction(row.have.amount)
+    const have = parseFraction(row.have.amount)
     const factor =
       row.by === 'weight'
-        ? calculateAnchorFactorByWeight(line(row.line), have, unit!, fraction(row.lineGrams!))
+        ? calculateAnchorFactorByWeight(toLineQuantity(row.line), have, unit!, parseFraction(row.lineGrams!))
         : row.by === 'each'
-          ? calculateAnchorFactorByEach(line(row.line), have, fraction(row.each!))
-          : calculateAnchorFactor(line(row.line), have, unit)
+          ? calculateAnchorFactorByEach(toLineQuantity(row.line), have, parseFraction(row.each!))
+          : calculateAnchorFactor(toLineQuantity(row.line), have, unit)
 
-    expect(factor && ratioToString(factor)).toBe(text(row.expect.factor))
-    if (factor) expect((offerAnchorMultiplier(factor) && ratioToString(offerAnchorMultiplier(factor)!)) ?? null).toBe(text(row.expect.offer))
+    expect(factor && ratioToString(factor)).toBe(formatFraction(row.expect.factor))
+    if (factor) expect((offerAnchorMultiplier(factor) && ratioToString(offerAnchorMultiplier(factor)!)) ?? null).toBe(formatFraction(row.expect.offer))
     else expect(row.expect.refused).toBe(true)
   })
 })

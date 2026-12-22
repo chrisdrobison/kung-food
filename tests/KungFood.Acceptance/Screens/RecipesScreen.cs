@@ -50,15 +50,15 @@ public sealed class RecipesScreen(Device device)
         Expect(Main.Locator("[data-fit-words]")).ToHaveTextAsync(words);
 
     public Task LineShouldBeMarkedAsync(string line, string mark) =>
-        Expect(Line(line).Locator("[data-fit-mark]")).ToHaveTextAsync(mark);
+        Expect(FindLine(line).Locator("[data-fit-mark]")).ToHaveTextAsync(mark);
 
     public Task LineShouldSayAsync(string line, string how) =>
-        Expect(Line(line).Locator("[data-fit-substitute]")).ToHaveTextAsync(how);
+        Expect(FindLine(line).Locator("[data-fit-substitute]")).ToHaveTextAsync(how);
 
     public Task LineShouldHaveNoMarkAsync(string line) =>
-        Expect(Line(line).Locator("[data-fit-mark]")).ToHaveCountAsync(0);
+        Expect(FindLine(line).Locator("[data-fit-mark]")).ToHaveCountAsync(0);
 
-    private ILocator Line(string text) =>
+    private ILocator FindLine(string text) =>
         Main.Locator("[data-ingredient]").Filter(new() { HasText = text });
 
     public Task OpenRecipeAsync(string title) =>

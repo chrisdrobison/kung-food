@@ -14,11 +14,11 @@ public class SuggestingTagsFromAPage
     [Test]
     public async Task Saving_keeps_the_tags_the_member_left_and_nothing_else()
     {
-        var sam = await App.NewHouseholdAsync();
-        var url = App.Pages.NewUrl();
+        var sam = await App.CreateHouseholdAsync();
+        var url = App.Pages.CreateUrl();
         App.Pages.ServeHtml(
             url,
-            RecipePageHtml.Of(
+            RecipePageHtml.BuildRecipePage(
                 "Buttermilk Pancakes",
                 ["1 1/2 cups flour, sifted", "2 eggs"],
                 ["Whisk.", "Fry."],
@@ -26,8 +26,8 @@ public class SuggestingTagsFromAPage
                 categories: ["Brunch"]
             )
         );
-        var started = await ImportFlows.StartedAsync(App, sam, url);
-        var import = await ImportFlows.SettledAsync(App, sam, started.Id);
+        var started = await ImportScenes.StartImportAsync(App, sam, url);
+        var import = await ImportScenes.WaitUntilSettledAsync(App, sam, started.Id);
         await Assert
             .That(string.Join("|", import.Draft!.SuggestedTags))
             .IsEqualTo("breakfast|quick|Brunch");

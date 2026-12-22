@@ -3,8 +3,8 @@ import { createExactQuantity, findUnit, createRangeQuantity, createRational, rat
 import type { Ingredient, IngredientGroup } from './recipeModel'
 import { listAnchorLines, parsePositiveAmount, listUnitChoices, findWeightBridge } from './scaleFromIngredient'
 
-const line = (id: string, quantity: Quantity | null): Ingredient => ({ id, text: id, food: null, note: null, quantity })
-const group = (...ingredients: Ingredient[]): IngredientGroup => ({ id: 'g', title: null, ingredients })
+const makeLine = (id: string, quantity: Quantity | null): Ingredient => ({ id, text: id, food: null, note: null, quantity })
+const makeGroup = (...ingredients: Ingredient[]): IngredientGroup => ({ id: 'g', title: null, ingredients })
 
 describe('readAmount', () => {
   it.each([
@@ -28,15 +28,15 @@ describe('readAmount', () => {
 describe('listAnchorLines', () => {
   it('keeps the lines with an amount, in recipe order across groups', () => {
     const lines = listAnchorLines([
-      group(line('a', createExactQuantity(createRational(2n), findUnit('cup'))), line('b', null), line('c', toTaste())),
-      group(line('d', createExactQuantity(createRational(0n), findUnit('g'))), line('e', createRangeQuantity(createRational(1n), createRational(2n))), line('f', createExactQuantity(createRational(3n)))),
+      makeGroup(makeLine('a', createExactQuantity(createRational(2n), findUnit('cup'))), makeLine('b', null), makeLine('c', toTaste())),
+      makeGroup(makeLine('d', createExactQuantity(createRational(0n), findUnit('g'))), makeLine('e', createRangeQuantity(createRational(1n), createRational(2n))), makeLine('f', createExactQuantity(createRational(3n)))),
     ])
 
     expect(lines.map((l) => l.id)).toEqual(['a', 'e', 'f'])
   })
 
   it('is empty when no line has an amount', () => {
-    expect(listAnchorLines([group(line('a', null), line('b', toTaste()))])).toEqual([])
+    expect(listAnchorLines([makeGroup(makeLine('a', null), makeLine('b', toTaste()))])).toEqual([])
   })
 })
 
@@ -71,33 +71,33 @@ describe('listUnitChoices', () => {
 })
 
 describe('findWeightBridge', () => {
-  const eggs = (weight?: Ingredient['weight']): Ingredient => ({ ...line('eggs', createExactQuantity(createRational(3n))), weight })
-  const flour = (weight?: Ingredient['weight']): Ingredient => ({ ...line('flour', createExactQuantity(createRational(2n), findUnit('cup'))), weight })
+  const makeEggs = (weight?: Ingredient['weight']): Ingredient => ({ ...makeLine('eggs', createExactQuantity(createRational(3n))), weight })
+  const makeFlour = (weight?: Ingredient['weight']): Ingredient => ({ ...makeLine('flour', createExactQuantity(createRational(2n), findUnit('cup'))), weight })
 
   it('takes the line weight, marked as an estimate when it is USDA', () => {
-    expect(findWeightBridge(eggs({ grams: createRational(150n) }), 'g')).toMatchObject({ kind: 'weight', text: '~150 g', estimate: true })
+    expect(findWeightBridge(makeEggs({ grams: createRational(150n) }), 'g')).toMatchObject({ kind: 'weight', text: '~150 g', estimate: true })
   })
 
   it('shows a household weight with no estimate mark', () => {
-    expect(findWeightBridge(eggs({ grams: createRational(180n), source: 'household' }), 'g')).toMatchObject({ kind: 'weight', text: '180 g', estimate: false })
+    expect(findWeightBridge(makeEggs({ grams: createRational(180n), source: 'household' }), 'g')).toMatchObject({ kind: 'weight', text: '180 g', estimate: false })
   })
 
   it('shows only the low end of a range weight, the one the factor uses', () => {
-    expect(findWeightBridge(eggs({ grams: createRational(100n), gramsTo: createRational(150n) }), 'g')).toMatchObject({ text: '~100 g' })
+    expect(findWeightBridge(makeEggs({ grams: createRational(100n), gramsTo: createRational(150n) }), 'g')).toMatchObject({ text: '~100 g' })
   })
 
   it('shows the weight in ounces for ounces and pounds', () => {
-    expect(findWeightBridge(flour({ grams: createRational(250n) }), 'oz')).toMatchObject({ text: '~9 oz' })
+    expect(findWeightBridge(makeFlour({ grams: createRational(250n) }), 'oz')).toMatchObject({ text: '~9 oz' })
   })
 
   it('asks what one weighs when the line has no weight', () => {
-    expect(findWeightBridge(eggs(), 'lb')).toEqual({ kind: 'each', per: '' })
-    expect(findWeightBridge(flour(), 'g')).toEqual({ kind: 'each', per: '1 cup' })
+    expect(findWeightBridge(makeEggs(), 'lb')).toEqual({ kind: 'each', per: '' })
+    expect(findWeightBridge(makeFlour(), 'g')).toEqual({ kind: 'each', per: '1 cup' })
   })
 
   it('has none while the unit is the count or a volume, or when the line is a weight', () => {
-    expect(findWeightBridge(eggs({ grams: createRational(150n) }), '').kind).toBe('none')
-    expect(findWeightBridge(flour({ grams: createRational(250n) }), 'cup').kind).toBe('none')
-    expect(findWeightBridge(line('thighs', createExactQuantity(createRational(1n), findUnit('lb'))), 'g').kind).toBe('none')
+    expect(findWeightBridge(makeEggs({ grams: createRational(150n) }), '').kind).toBe('none')
+    expect(findWeightBridge(makeFlour({ grams: createRational(250n) }), 'cup').kind).toBe('none')
+    expect(findWeightBridge(makeLine('thighs', createExactQuantity(createRational(1n), findUnit('lb'))), 'g').kind).toBe('none')
   })
 })

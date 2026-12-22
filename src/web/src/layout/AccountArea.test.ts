@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { stubViewport } from '@/test/viewport'
 import { startTheme } from '@/ui/theme'
@@ -7,18 +7,18 @@ import { expectToast } from '@/test/toasts'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
-const offline = (): Response => {
+const throwOfflineError = (): Response => {
   throw new TypeError('Failed to fetch')
 }
 
 const casey = { ...cook, displayName: 'Casey Cook' }
-const signedInAs = (account: object) => ({
+const buildSignedInRoutes = (account: object) => ({
   'GET /api/auth/me': () => Response.json(account),
   'GET /api/auth/providers': () => Response.json({ google: false }),
   'GET /api/auth/sign-in-methods': () => Response.json({ passkeys: 1, externalLogins: [] }),
   'POST /api/auth/sign-out': () => new Response(null, { status: 204 }),
 })
-const signedIn = signedInAs(casey)
+const signedIn = buildSignedInRoutes(casey)
 
 const nav = (root: HTMLElement) => root.querySelector<HTMLElement>('nav[aria-label="Main"]')!
 const accountLink = (root: HTMLElement) => nav(root).querySelector<HTMLAnchorElement>('a[href="/account"]')
@@ -66,7 +66,7 @@ describe('the phone shell', () => {
 
   it('falls back to a person icon and a plain name when there is no usable display name', async () => {
     stubViewport(390)
-    const app = await mountRoutedApp('/recipes', signedInAs({ ...cook, displayName: '  ' }), true)
+    const app = await mountRoutedApp('/recipes', buildSignedInRoutes({ ...cook, displayName: '  ' }), true)
     const tab = accountLink(app.root)!
 
     expect(tab.getAttribute('aria-label')).toBe('Your account')
@@ -147,7 +147,7 @@ describe.each([
 
   it('stays signed in and says why when the sign-out could not be sent', async () => {
     stubViewport(width)
-    const app = await mountRoutedApp('/account', { ...signedIn, 'POST /api/auth/sign-out': offline }, true)
+    const app = await mountRoutedApp('/account', { ...signedIn, 'POST /api/auth/sign-out': throwOfflineError }, true)
     app.button('Sign out').click()
     await app.settle()
     await expectToast(/reach Kung Food/)
@@ -175,7 +175,7 @@ describe.each([
 describe('the signed-out shell', () => {
   it('shows the sign-in screen alone, with no navigation, You tab or account row', async () => {
     stubViewport(390)
-    const app = await mountRoutedApp('/pantry', { 'GET /api/auth/me': () => problem(401, 'unauthorised', 'Sign in.') }, true)
+    const app = await mountRoutedApp('/pantry', { 'GET /api/auth/me': () => makeProblemResponse(401, 'unauthorised', 'Sign in.') }, true)
     expect(app.where().name).toBe('sign-in')
     expect(app.root.querySelector('nav')).toBeNull()
     expect(app.root.querySelector('a[href="/account"]')).toBeNull()

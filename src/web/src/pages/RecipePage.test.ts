@@ -2,9 +2,9 @@ import 'fake-indexeddb/auto'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { entryNamed, menuButton, openMenu } from '@/test/menus'
+import { findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { chooseFactor, chooseUnits } from '@/test/recipeToolbar'
 import { doughId, household, householdId, linkedSoup, pizzaWithDough, soup, soupId } from '@/test/recipeFakes'
@@ -28,7 +28,7 @@ async function openRecipe(windowWidth: number, contentWidth: number, answers: Re
 type Mounted = Awaited<ReturnType<typeof openRecipe>>
 
 
-const lines = (app: Mounted) =>
+const readLines = (app: Mounted) =>
   [...app.root.querySelectorAll('[data-ingredient]')].map((li) => [
     li.querySelector('[data-amount]')!.textContent!.trim(),
     li.querySelector('[data-name]')!.textContent!.trim(),
@@ -146,7 +146,7 @@ describe('opening a recipe', () => {
     expect(app.root.querySelector('main h1')?.textContent).toBe('Lentil soup')
     const headings = [...app.root.querySelectorAll('main h3')].map((h) => h.textContent?.trim())
     expect(headings).toEqual(['Soup', 'Finish', 'Cook'])
-    expect(lines(app).map(([, name]) => name)).toEqual([
+    expect(readLines(app).map(([, name]) => name)).toEqual([
       'flour, sifted',
       'garlic',
       'chilli flakes',
@@ -164,19 +164,19 @@ describe('opening a recipe', () => {
 
   it('offers an Edit control that opens the editor', async () => {
     const app = await openRecipe(1360, 1120)
-    await openMenu(menuButton(app.root, 'More for this recipe')!)
-    expect(entryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
+    await openMenu(findMenuButton(app.root, 'More for this recipe')!)
+    expect(findEntryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
   })
 
   it('offers a History link that opens the versions of the recipe', async () => {
     const app = await openRecipe(1360, 1120)
-    await openMenu(menuButton(app.root, 'More for this recipe')!)
-    expect(entryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
+    await openMenu(findMenuButton(app.root, 'More for this recipe')!)
+    expect(findEntryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
   })
 
   it('shows 1/3, a range, a count and a line with no quantity', async () => {
     const app = await openRecipe(1360, 1120)
-    expect(lines(app).map(([amount]) => amount)).toEqual(['⅓ cup', '4', '½ to 1 tsp', '', '', '1 tbsp'])
+    expect(readLines(app).map(([amount]) => amount)).toEqual(['⅓ cup', '4', '½ to 1 tsp', '', '', '1 tbsp'])
   })
 
   it('on a 1360 px window shows ingredients and method side by side, and no Cooked heading for a recipe never cooked', async () => {
@@ -192,12 +192,12 @@ describe('opening a recipe', () => {
   })
 
   it('says so when there is no such recipe', async () => {
-    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => problem(404, 'recipe-not-found', 'No such recipe.') })
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => makeProblemResponse(404, 'recipe-not-found', 'No such recipe.') })
     expect(app.root.querySelector('main h1')?.textContent).toBe('Recipe not found')
   })
 
   it('shows the problem the API gives when the recipe cannot be read', async () => {
-    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => problem(500, 'boom', 'The kitchen is on fire.') })
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => makeProblemResponse(500, 'boom', 'The kitchen is on fire.') })
     expect(app.root.querySelector('main')!.textContent).toContain('The kitchen is on fire.')
   })
 })
@@ -206,60 +206,60 @@ describe('scaling and units', () => {
   it('scales the exact fractions and renders them at 3x', async () => {
     const app = await openRecipe(1360, 1120)
     await chooseFactor(app.root, '3×')
-    expect(lines(app).map(([amount]) => amount)).toEqual(['1 cup', '12', '1½ tsp to 1 tbsp', '', '', '3 tbsp'])
+    expect(readLines(app).map(([amount]) => amount)).toEqual(['1 cup', '12', '1½ tsp to 1 tbsp', '', '', '3 tbsp'])
   })
 
   it('shows metric amounts in the metric view', async () => {
     const app = await openRecipe(1360, 1120)
     await chooseUnits(app.root, 'Metric')
-    expect(lines(app)[0]![0]).toMatch(/mL$/)
+    expect(readLines(app)[0]![0]).toMatch(/mL$/)
   })
 
   it('returns to the starting amounts at 1x', async () => {
     const app = await openRecipe(1360, 1120)
-    const before = lines(app)
+    const before = readLines(app)
     await chooseFactor(app.root, '2×')
-    expect(lines(app)).not.toEqual(before)
+    expect(readLines(app)).not.toEqual(before)
     await chooseFactor(app.root, '1×')
-    expect(lines(app)).toEqual(before)
+    expect(readLines(app)).toEqual(before)
   })
 
   it('opens at the scale and units last chosen for this recipe', async () => {
     const first = await openRecipe(1360, 1120)
     await chooseFactor(first.root, '3×')
     await chooseUnits(first.root, 'Metric')
-    const chosen = lines(first)
+    const chosen = readLines(first)
     first.stop()
     first.root.remove()
     const second = await openRecipe(1360, 1120)
-    expect(lines(second)).toEqual(chosen)
+    expect(readLines(second)).toEqual(chosen)
   })
 })
 
 describe('opening a recipe offline', () => {
-  const offline = () => {
+  const throwOfflineError = () => {
     throw new TypeError('Failed to fetch')
   }
 
   it('shows the copy saved when it was opened online', async () => {
     const first = await openRecipe(1360, 1120)
-    const seen = lines(first)
+    const seen = readLines(first)
     first.stop()
     first.root.remove()
 
     localStorage.setItem('kf-signed-in', '1')
     const second = await openRecipe(1360, 1120, {
-      'GET /api/auth/me': offline,
-      'GET /api/households': offline,
-      [recipePath]: offline,
+      'GET /api/auth/me': throwOfflineError,
+      'GET /api/households': throwOfflineError,
+      [recipePath]: throwOfflineError,
     })
-    expect(lines(second)).toEqual(seen)
+    expect(readLines(second)).toEqual(seen)
     expect(second.root.querySelector('main')!.textContent).toContain('saved on this device')
   })
 
   it('says it could not reach the server for a recipe never opened', async () => {
     localStorage.setItem('kf-signed-in', '1')
-    const app = await openRecipe(1360, 1120, { 'GET /api/auth/me': offline, 'GET /api/households': offline, [recipePath]: offline })
+    const app = await openRecipe(1360, 1120, { 'GET /api/auth/me': throwOfflineError, 'GET /api/households': throwOfflineError, [recipePath]: throwOfflineError })
     expect(app.root.querySelector('main')!.textContent).toContain('Could not reach Kung Food')
   })
 })

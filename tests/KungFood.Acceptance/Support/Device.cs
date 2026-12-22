@@ -40,10 +40,10 @@ public sealed class Device
             await VirtualAuthenticator.AttachAsync(_context, Page);
     }
 
-    public Task<IPage> NewPageAsync() => _context.NewPageAsync();
+    public Task<IPage> OpenNewPageAsync() => _context.NewPageAsync();
 
     /// <summary>Makes this the tab the person works in.</summary>
-    public void Use(IPage page) => Page = page;
+    public void SwitchToPage(IPage page) => Page = page;
 
     public Task SetOfflineAsync(bool offline) => _context.SetOfflineAsync(offline);
 
@@ -58,7 +58,7 @@ public sealed class Device
         string? trace = null;
         if (failed)
         {
-            var dir = Artifacts.DirectoryFor(scenario);
+            var dir = Artifacts.GetScenarioDirectory(scenario);
             await Page.ScreenshotAsync(
                 new PageScreenshotOptions
                 {

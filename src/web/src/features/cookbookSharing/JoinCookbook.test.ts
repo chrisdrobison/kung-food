@@ -2,10 +2,10 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { getReturnTarget } from '@/features/session/sessionGuard'
-import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
-import { toasts } from '@/test/toasts'
+import { readToasts } from '@/test/toasts'
 
 const base = `/api/households/${householdId}`
 const bakeId = '44444444-0000-4000-8000-000000000001'
@@ -18,7 +18,7 @@ let accepted: unknown[]
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
-const answers = (extra: Answers = {}): Answers => ({
+const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
   [`GET ${base}/cookbooks`]: () => Response.json([]),
@@ -51,7 +51,7 @@ afterEach(() => {
 })
 
 async function open(path: string, extra: Answers = {}) {
-  const app = await mountRoutedApp(path, answers(extra))
+  const app = await mountRoutedApp(path, buildAnswerRoutes(extra))
   apps.push(app)
   return app
 }
@@ -85,7 +85,7 @@ describe('the join page', () => {
 
   it('shows the sentence the server refuses with, and a way back to the cookbooks', async () => {
     const app = await open(`/cookbooks/join#${token}`, {
-      [`POST ${base}/shared-cookbooks/accept`]: () => problem(409, 'cookbook-already-yours', "That cookbook is already your household's own."),
+      [`POST ${base}/shared-cookbooks/accept`]: () => makeProblemResponse(409, 'cookbook-already-yours', "That cookbook is already your household's own."),
     })
     await vi.waitFor(() => expect(add(app)).not.toBeNull())
 
@@ -108,7 +108,7 @@ describe('the join page', () => {
     await vi.waitFor(() => expect(add(app)).not.toBeNull())
 
     add(app).click()
-    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
+    await vi.waitFor(() => expect(readToasts()).toHaveLength(1))
     expect(app.root.querySelector('[data-cookbook-join-refusal]')).toBeNull()
 
     reachable = true
@@ -129,7 +129,7 @@ describe('the join page', () => {
   it('keeps the token through signing in', async () => {
     let signedIn = false
     const app = await open(`/cookbooks/join#${token}`, {
-      'GET /api/auth/me': () => (signedIn ? Response.json(cook) : problem(401, 'unauthorised', 'Sign in.')),
+      'GET /api/auth/me': () => (signedIn ? Response.json(cook) : makeProblemResponse(401, 'unauthorised', 'Sign in.')),
       'POST /api/auth/sign-in/begin': () => Response.json({ challenge: 'BAUG' }),
       'POST /api/auth/sign-in/finish': () => {
         signedIn = true

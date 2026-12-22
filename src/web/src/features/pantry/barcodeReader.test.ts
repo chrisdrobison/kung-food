@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { barcodeFormats, chooseDetector, readPhoto, startCamera, type Detector } from './barcodeReader'
 
-const reading = (rawValue: string) => [{ rawValue }]
+const makeReading = (rawValue: string) => [{ rawValue }]
 
-function detectorClass(formats: string[] | null, tag: string) {
+function makeDetectorClass(formats: string[] | null, tag: string) {
   return class {
     static tag = tag
     static getSupportedFormats = formats === null ? undefined : async () => formats
@@ -14,7 +14,7 @@ function detectorClass(formats: string[] | null, tag: string) {
 
 describe('chooseDetector', () => {
   it('uses the browser’s own detector when it reads all three formats', async () => {
-    const native = detectorClass([...barcodeFormats, 'qr_code'], 'native')
+    const native = makeDetectorClass([...barcodeFormats, 'qr_code'], 'native')
     const ponyfill = vi.fn()
 
     const chosen = await chooseDetector(native, ponyfill)
@@ -26,10 +26,10 @@ describe('chooseDetector', () => {
 
   it.each([
     ['has no detector', undefined],
-    ['reads only some of the formats', detectorClass(['ean_13', 'qr_code'], 'native')],
-    ['cannot say which formats it reads', detectorClass(null, 'native')],
+    ['reads only some of the formats', makeDetectorClass(['ean_13', 'qr_code'], 'native')],
+    ['cannot say which formats it reads', makeDetectorClass(null, 'native')],
   ])('uses the ponyfill when the browser %s', async (_why, native) => {
-    const ponyfill = detectorClass([...barcodeFormats], 'ponyfill')
+    const ponyfill = makeDetectorClass([...barcodeFormats], 'ponyfill')
 
     const chosen = await chooseDetector(native, async () => ponyfill)
 
@@ -40,7 +40,7 @@ describe('chooseDetector', () => {
 describe('readPhoto', () => {
   it('gives the first number read from the picture, and none when there is none', async () => {
     vi.stubGlobal('createImageBitmap', async () => ({ close() {} }))
-    const found: Detector = { detect: async () => [...reading('5000157024671'), ...reading('96385074')] }
+    const found: Detector = { detect: async () => [...makeReading('5000157024671'), ...makeReading('96385074')] }
     const empty: Detector = { detect: async () => [] }
     const file = new File(['x'], 'shelf.jpg')
 
@@ -55,7 +55,7 @@ describe('startCamera', () => {
     vi.unstubAllGlobals()
   })
 
-  function camera() {
+  function stubCamera() {
     const stop = vi.fn()
     const getUserMedia = vi.fn(async () => ({ getTracks: () => [{ stop }] }))
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
@@ -65,8 +65,8 @@ describe('startCamera', () => {
 
   it('asks for the rear camera, looks about every 200 ms, and stops at the first number', async () => {
     vi.useFakeTimers()
-    const { stop, getUserMedia, video } = camera()
-    const detect = vi.fn<Detector['detect']>().mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValue(reading('5000157024671'))
+    const { stop, getUserMedia, video } = stubCamera()
+    const detect = vi.fn<Detector['detect']>().mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValue(makeReading('5000157024671'))
     const onRead = vi.fn()
 
     await startCamera({ detect }, video, onRead)
@@ -90,7 +90,7 @@ describe('startCamera', () => {
 
   it('stops looking and releases the camera when asked', async () => {
     vi.useFakeTimers()
-    const { stop, video } = camera()
+    const { stop, video } = stubCamera()
     const detect = vi.fn<Detector['detect']>().mockResolvedValue([])
 
     const running = await startCamera({ detect }, video, vi.fn())

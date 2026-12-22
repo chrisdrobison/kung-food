@@ -6,9 +6,14 @@ namespace KungFood.FoodWeights.Tests;
 /// <summary>Checks that the checked-in weight files agree; the USDA files are not in the repository.</summary>
 public class TheCheckedInWeights
 {
-    private static readonly string Data = Path.Combine(Root(), "src", "KungFood.Domain", "Data");
+    private static readonly string Data = Path.Combine(
+        FindRepositoryRoot(),
+        "src",
+        "KungFood.Domain",
+        "Data"
+    );
 
-    private static string Root()
+    private static string FindRepositoryRoot()
     {
         for (
             var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -20,7 +25,7 @@ public class TheCheckedInWeights
         throw new InvalidOperationException("The repository root was not found.");
     }
 
-    private static IReadOnlyList<(string Id, int FdcId)> Weights()
+    private static IReadOnlyList<(string Id, int FdcId)> ReadWeights()
     {
         using var document = JsonDocument.Parse(
             File.ReadAllText(Path.Combine(Data, "food-weights.json"))
@@ -43,7 +48,7 @@ public class TheCheckedInWeights
             .Order()
             .ToList();
 
-        await Assert.That(Weights().Order().ToList()).IsEquivalentTo(mapping);
+        await Assert.That(ReadWeights().Order().ToList()).IsEquivalentTo(mapping);
         await Assert.That(mapping.Count).IsGreaterThanOrEqualTo(200);
     }
 
@@ -51,7 +56,7 @@ public class TheCheckedInWeights
     public async Task Every_mapped_food_is_in_the_catalogue_and_sorted_by_id()
     {
         var catalogue = WeightsBuilder.ReadCatalogueIds(Path.Combine(Data, "foods.json"));
-        var ids = Weights().Select(w => w.Id).ToList();
+        var ids = ReadWeights().Select(w => w.Id).ToList();
 
         await Assert.That(ids.Where(id => !catalogue.Contains(id))).IsEmpty();
         await Assert

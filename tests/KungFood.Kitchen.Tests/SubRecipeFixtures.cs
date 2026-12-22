@@ -32,37 +32,29 @@ public static class SubRecipeFixtures
         var hasYield = row.TryGetProperty("yield", out var yield);
         return new SubRecipeFixtureRow(
             row.GetProperty("id").GetString()!,
-            row.TryGetProperty("line", out var line) ? Line(line) : null,
+            row.TryGetProperty("line", out var line) ? ParseLineQuantity(line) : null,
             row.TryGetProperty("food", out var food) ? food.GetString() : null,
-            hasYield ? Fraction(yield.GetProperty("amount")) : null,
+            hasYield ? ParseFraction(yield.GetProperty("amount")) : null,
             hasYield && yield.TryGetProperty("unit", out var unit) ? unit.GetString() : null,
-            expect.TryGetProperty("factor", out var factor) ? Fraction(factor) : null
+            expect.TryGetProperty("factor", out var factor) ? ParseFraction(factor) : null
         );
     }
 
-    private static Quantity Line(JsonElement line)
+    private static Quantity ParseLineQuantity(JsonElement line)
     {
         var kind = line.GetProperty("kind").GetString();
         if (kind == "toTaste")
         {
             return Quantity.ToTaste();
         }
-        var amount = Fraction(line.GetProperty("amount"));
+        var amount = ParseFraction(line.GetProperty("amount"));
         var unit = line.TryGetProperty("unit", out var code) ? Unit.Find(code.GetString()!) : null;
         return kind switch
         {
             "exact" => Quantity.Exact(amount, unit),
             "approximate" => Quantity.Approximate(amount, unit),
-            "range" => Quantity.Range(amount, Fraction(line.GetProperty("to")), unit),
+            "range" => Quantity.Range(amount, ParseFraction(line.GetProperty("to")), unit),
             _ => throw new InvalidOperationException($"Unknown line kind '{kind}'."),
         };
     }
-
-    private static Rational Fraction(JsonElement fraction) =>
-        new(Integer(fraction.GetProperty("n")), Integer(fraction.GetProperty("d")));
-
-    private static BigInteger Integer(JsonElement value) =>
-        BigInteger.Parse(
-            value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText()
-        );
 }

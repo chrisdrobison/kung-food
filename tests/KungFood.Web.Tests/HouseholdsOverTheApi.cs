@@ -27,25 +27,22 @@ public class HouseholdsOverTheApi
         ]
     );
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
-        site.Member(Alex, Household);
+        site.AddMember(Sam, Household);
+        site.AddMember(Alex, Household);
         return site;
     }
-
-    private static IEnumerable<T> Sent<T>(EdgeOnlySite site) =>
-        site.Bus.Invoked.OfType<Wolverine.Envelope>().Select(e => e.Message).OfType<T>();
 
     [Test]
     public async Task Listing_households_is_a_200_of_each_with_the_callers_role_and_its_members()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ListHouseholds>(q => q.AccountId == Alex)
             .RespondWith(Result.Ok<IReadOnlyList<Household>>([Samsons]));
 
-        var response = await site.Client(Alex).GetAsync("/api/households");
+        var response = await site.CreateClient(Alex).GetAsync("/api/households");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var listed = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -72,11 +69,11 @@ public class HouseholdsOverTheApi
     [Test]
     public async Task Starting_a_household_for_an_account_with_none_answers_the_households_the_account_has()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<StartHouseholdIfNone>(q => q.AccountId == Alex)
             .RespondWith(Result.Ok<IReadOnlyList<Household>>([Samsons]));
 
-        var response = await site.Client(Alex).PostAsync("/api/households", null);
+        var response = await site.CreateClient(Alex).PostAsync("/api/households", null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var listed = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -86,31 +83,31 @@ public class HouseholdsOverTheApi
             .That(listed.Select(h => h.GetProperty("id").GetGuid()))
             .IsEquivalentTo([Household]);
         await Assert
-            .That(Sent<StartHouseholdIfNone>(site))
+            .That(site.FindSent<StartHouseholdIfNone>())
             .IsEquivalentTo([new StartHouseholdIfNone(Alex)]);
     }
 
     [Test]
     public async Task Starting_a_household_when_nobody_is_signed_in_is_a_401()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().PostAsync("/api/households", null);
+        var response = await site.CreateClient().PostAsync("/api/households", null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(Sent<StartHouseholdIfNone>(site)).IsEmpty();
+        await Assert.That(site.FindSent<StartHouseholdIfNone>()).IsEmpty();
     }
 
     [Test]
     public async Task Reading_a_household_is_a_200_of_it_for_the_member_who_asked()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetHousehold>(q =>
                 q.Caller.AccountId == Sam && q.Caller.HouseholdId == Household
             )
             .RespondWith(Result.Ok(Samsons));
 
-        var response = await site.Client(Sam).GetAsync($"/api/households/{Household}");
+        var response = await site.CreateClient(Sam).GetAsync($"/api/households/{Household}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -118,7 +115,7 @@ public class HouseholdsOverTheApi
             .IsEqualTo(
                 $$"""{"id":"{{Household}}","name":"Sam's household","role":"Owner","members":[{"accountId":"{{Sam}}","displayName":"Sam","role":"Owner"},{"accountId":"{{Alex}}","displayName":"Alex","role":"Member"}],"suspended":false}"""
             );
-        await Assert.That(Sent<GetHousehold>(site).Count()).IsEqualTo(1);
+        await Assert.That(site.FindSent<GetHousehold>().Count()).IsEqualTo(1);
     }
 
     [Test]
@@ -126,9 +123,9 @@ public class HouseholdsOverTheApi
     [Arguments("Get")]
     public async Task Every_household_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().GetAsync(Path(endpoint));
+        var response = await site.CreateClient().GetAsync(BuildPath(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
@@ -137,10 +134,11 @@ public class HouseholdsOverTheApi
     [Test]
     public async Task A_household_that_does_not_exist_is_the_same_answer_as_one_the_account_is_not_in()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var notAMember = await site.Client(Stranger).GetAsync($"/api/households/{Household}");
-        var noSuchHousehold = await site.Client(Sam).GetAsync($"/api/households/{Guid.NewGuid()}");
+        var notAMember = await site.CreateClient(Stranger).GetAsync($"/api/households/{Household}");
+        var noSuchHousehold = await site.CreateClient(Sam)
+            .GetAsync($"/api/households/{Guid.NewGuid()}");
 
         await Assert.That(notAMember.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert
@@ -150,8 +148,10 @@ public class HouseholdsOverTheApi
         await Assert
             .That(problem.GetProperty("type").GetString())
             .IsEqualTo("urn:kungfood:problem:no-such-household");
-        await Assert.That(await ProblemOf(noSuchHousehold)).IsEqualTo(Fields(problem));
-        await Assert.That(Sent<GetHousehold>(site)).IsEmpty();
+        await Assert
+            .That(await ReadProblemTypeAsync(noSuchHousehold))
+            .IsEqualTo(ListFieldNames(problem));
+        await Assert.That(site.FindSent<GetHousehold>()).IsEmpty();
     }
 
     [Test]
@@ -161,32 +161,32 @@ public class HouseholdsOverTheApi
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ListHouseholds>()
             .RespondWith(Result.Fail<IReadOnlyList<Household>>(new NoSuchHousehold()));
         site.Bus.WhenInvokedMessageOf<GetHousehold>()
             .RespondWith(Result.Fail<Household>(new NoSuchHousehold()));
-        var notAMember = await site.Client(Stranger).GetAsync($"/api/households/{Household}");
+        var notAMember = await site.CreateClient(Stranger).GetAsync($"/api/households/{Household}");
 
-        var response = await site.Client(Sam).GetAsync(Path(endpoint));
+        var response = await site.CreateClient(Sam).GetAsync(BuildPath(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert
             .That(response.Content.Headers.ContentType?.MediaType)
             .IsEqualTo("application/problem+json");
         await Assert
-            .That(await ProblemOf(response))
-            .IsEqualTo(Fields(await notAMember.Content.ReadFromJsonAsync<JsonElement>()));
+            .That(await ReadProblemTypeAsync(response))
+            .IsEqualTo(ListFieldNames(await notAMember.Content.ReadFromJsonAsync<JsonElement>()));
     }
 
     [Test]
     public async Task A_member_of_a_suspended_household_is_a_403_with_its_problem_and_a_non_member_is_still_the_404_and_nothing_is_asked()
     {
         using var site = new EdgeOnlySite();
-        site.Suspended(Sam, Household);
+        site.AddSuspendedMember(Sam, Household);
 
-        var member = await site.Client(Sam).GetAsync($"/api/households/{Household}");
-        var stranger = await site.Client(Stranger).GetAsync($"/api/households/{Household}");
+        var member = await site.CreateClient(Sam).GetAsync($"/api/households/{Household}");
+        var stranger = await site.CreateClient(Stranger).GetAsync($"/api/households/{Household}");
 
         await Assert.That(member.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
         await Assert
@@ -200,16 +200,16 @@ public class HouseholdsOverTheApi
             .That(problem.GetProperty("title").GetString())
             .IsEqualTo("This household is suspended by the server's admin.");
         await Assert.That(stranger.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(Sent<GetHousehold>(site)).IsEmpty();
+        await Assert.That(site.FindSent<GetHousehold>()).IsEmpty();
     }
 
-    private static string Path(string endpoint) =>
+    private static string BuildPath(string endpoint) =>
         endpoint == "List" ? "/api/households" : $"/api/households/{Household}";
 
-    private static async Task<string> ProblemOf(HttpResponseMessage response) =>
-        Fields(await response.Content.ReadFromJsonAsync<JsonElement>());
+    private static async Task<string> ReadProblemTypeAsync(HttpResponseMessage response) =>
+        ListFieldNames(await response.Content.ReadFromJsonAsync<JsonElement>());
 
-    private static string Fields(JsonElement problem) =>
+    private static string ListFieldNames(JsonElement problem) =>
         string.Join(
             "|",
             new[] { "type", "title", "status", "detail" }.Select(n =>

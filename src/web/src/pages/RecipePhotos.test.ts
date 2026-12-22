@@ -42,7 +42,7 @@ const failed: RecipePhotoDetail = {
 
 let detail: RecipeDetail
 let listed: unknown[] = []
-const withPhoto = (photo?: RecipePhotoDetail): RecipeDetail => ({ ...soup, ...(photo ? { photo } : {}) })
+const makeWithPhoto = (photo?: RecipePhotoDetail): RecipeDetail => ({ ...soup, ...(photo ? { photo } : {}) })
 
 const answers = (extra: Record<string, () => Response> = {}) => ({
   'GET /api/auth/me': () => Response.json(cook),
@@ -91,7 +91,7 @@ function choosePhoto(app: App, file: File) {
 }
 
 beforeEach(async () => {
-  detail = withPhoto()
+  detail = makeWithPhoto()
   listed = []
   localStorage.clear()
   await clearOffline()
@@ -113,14 +113,14 @@ describe('the photo on a recipe', () => {
     expect(area(app)).toBeNull()
     expect(app.root.querySelector('input[type="file"]')).toBeNull()
 
-    detail = withPhoto(failed)
+    detail = makeWithPhoto(failed)
     const other = await openRecipe()
 
     expect(area(other)).toBeNull()
   })
 
   it('lays the header out as the text block, the photo and the rest, with the photo spanning both rows from 640 px', async () => {
-    detail = withPhoto(ready)
+    detail = makeWithPhoto(ready)
 
     const app = await openRecipe()
 
@@ -145,7 +145,7 @@ describe('the photo on a recipe', () => {
   })
 
   it('shows a ready photo beside the title with sources built from the real widths and the placeholder behind', async () => {
-    detail = withPhoto(ready)
+    detail = makeWithPhoto(ready)
 
     const app = await openRecipe()
 
@@ -168,7 +168,7 @@ describe('the photo on a recipe', () => {
   })
 
   it('shows a ready photo on the view as a cropped square or 4:3 picture with no picker and no remove button', async () => {
-    detail = withPhoto(ready)
+    detail = makeWithPhoto(ready)
 
     const app = await openRecipe()
 
@@ -184,7 +184,7 @@ describe('the photo on a recipe', () => {
   })
 
   it('shows the photo in the editor at a modest size with its own shape', async () => {
-    detail = withPhoto(ready)
+    detail = makeWithPhoto(ready)
 
     const app = await openEditor()
 
@@ -194,7 +194,7 @@ describe('the photo on a recipe', () => {
   })
 
   it('keeps Change photo and Remove photo on one line each, and beside the photo under the title on a phone', async () => {
-    detail = withPhoto(ready)
+    detail = makeWithPhoto(ready)
 
     const app = await openEditor()
 
@@ -211,7 +211,7 @@ describe('the photo on a recipe', () => {
   })
 
   it('says the photo is being prepared while it is processing, with the space reserved and no image', async () => {
-    detail = withPhoto(processing)
+    detail = makeWithPhoto(processing)
 
     const app = await openRecipe()
 
@@ -222,7 +222,7 @@ describe('the photo on a recipe', () => {
   })
 
   it('says why a photo failed and offers another in the editor', async () => {
-    detail = withPhoto(failed)
+    detail = makeWithPhoto(failed)
 
     const app = await openEditor()
 
@@ -242,13 +242,13 @@ describe('the photo on a recipe', () => {
 describe('a photo change in the editor', () => {
   const created = URL.createObjectURL
   const revoked = vi.fn()
-  const refusal = (status: number, detail: string) =>
+  const makeRefusalResponse = (status: number, detail: string) =>
     Response.json(
       { type: 'urn:kung-food:problem:recipe-photo-invalid', title: 'Not a photo', status, detail },
       { status, headers: { 'Content-Type': 'application/problem+json' } },
     )
   const recipeSaved = () => Response.json({ ...detail, version: 2 })
-  const sent = (app: App) =>
+  const findSentRequests = (app: App) =>
     app.requests.filter((r) => r.method !== 'GET').map((r) => `${r.method} ${new URL(r.url).pathname}`)
   const words = (app: App) => area(app).querySelector('[data-photo-pending-words]')!.textContent
   const jpeg = () => new File(['x'], 'soup.jpg', { type: 'image/jpeg' })
@@ -272,7 +272,7 @@ describe('a photo change in the editor', () => {
     expect(words(app)).toContain('New photo, saved when you save the recipe')
     expect(area(app).getAttribute('data-photo-pending')).toBe('new')
     expect(area(app).querySelector('[role="status"][data-photo-pending-words]')).not.toBeNull()
-    expect(sent(app)).toEqual([])
+    expect(findSentRequests(app)).toEqual([])
     expect(app.root.textContent).not.toContain('saved as soon as you choose it')
   })
 
@@ -287,7 +287,7 @@ describe('a photo change in the editor', () => {
   })
 
   it('discards the held photo and goes back to what the recipe has, releasing the preview', async () => {
-    detail = withPhoto(ready)
+    detail = makeWithPhoto(ready)
     const app = await openEditor()
     choosePhoto(app, jpeg())
     await app.settle()
@@ -299,7 +299,7 @@ describe('a photo change in the editor', () => {
     expect(state(app)).toBe('ready')
     expect(words(app)).toBe('')
     expect(revoked).toHaveBeenCalledWith('blob:held-photo')
-    expect(sent(app)).toEqual([])
+    expect(findSentRequests(app)).toEqual([])
   })
 
   it('refuses a photo over 15 MB when it is chosen and holds nothing', async () => {
@@ -312,7 +312,7 @@ describe('a photo change in the editor', () => {
 
     await expectToast('larger than 15 MB')
     expect(area(app).getAttribute('data-photo-pending')).toBe('none')
-    expect(sent(app)).toEqual([])
+    expect(findSentRequests(app)).toEqual([])
   })
 
   it('asks before leaving with a held photo and sends nothing when the member leaves', async () => {
@@ -330,7 +330,7 @@ describe('a photo change in the editor', () => {
     await app.settle()
 
     expect(app.where().path).toBe('/recipes')
-    expect(sent(app)).toEqual([])
+    expect(findSentRequests(app)).toEqual([])
   })
 
   it('saves the recipe first, then sends the photo with the request header, and goes to the recipe', async () => {
@@ -343,7 +343,7 @@ describe('a photo change in the editor', () => {
     await app.settle()
 
     app.button('Save recipe').click()
-    await vi.waitFor(() => expect(sent(app)).toEqual([`PUT ${recipePath}`, `PUT ${photoPath}`]))
+    await vi.waitFor(() => expect(findSentRequests(app)).toEqual([`PUT ${recipePath}`, `PUT ${photoPath}`]))
     const [put] = requests(app, 'PUT')
     expect(put!.headers.get('X-KF-Request')).toBe('1')
     expect(put!.headers.get('Content-Type')).toContain('multipart/form-data')
@@ -359,11 +359,11 @@ describe('a photo change in the editor', () => {
     app.button('Save recipe').click()
 
     await vi.waitFor(() => expect(app.where().path).toBe(`/recipes/${soupId}`))
-    expect(sent(app)).toEqual([`PUT ${photoPath}`])
+    expect(findSentRequests(app)).toEqual([`PUT ${photoPath}`])
   })
 
   it('marks a photo for removal without a dialog, sends nothing and can put it back', async () => {
-    detail = withPhoto(ready)
+    detail = makeWithPhoto(ready)
     const app = await openEditor()
 
     app.button('Remove photo').click()
@@ -372,7 +372,7 @@ describe('a photo change in the editor', () => {
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
     expect(words(app)).toContain('The photo will be removed when you save the recipe')
     expect(area(app).getAttribute('data-photo-pending')).toBe('removal')
-    expect(sent(app)).toEqual([])
+    expect(findSentRequests(app)).toEqual([])
 
     app.button('Keep the photo').click()
     await app.settle()
@@ -382,7 +382,7 @@ describe('a photo change in the editor', () => {
   })
 
   it('replaces a pending removal when a new file is chosen', async () => {
-    detail = withPhoto(ready)
+    detail = makeWithPhoto(ready)
     const app = await openEditor()
     app.button('Remove photo').click()
     await app.settle()
@@ -394,7 +394,7 @@ describe('a photo change in the editor', () => {
   })
 
   it('removes the photo after the recipe is saved', async () => {
-    detail = withPhoto(ready)
+    detail = makeWithPhoto(ready)
     const app = await openEditor({
       [`PUT ${recipePath}`]: recipeSaved,
       [`DELETE ${photoPath}`]: () => new Response(null, { status: 204 }),
@@ -405,12 +405,12 @@ describe('a photo change in the editor', () => {
 
     app.button('Save recipe').click()
 
-    await vi.waitFor(() => expect(sent(app)).toEqual([`PUT ${recipePath}`, `DELETE ${photoPath}`]))
+    await vi.waitFor(() => expect(findSentRequests(app)).toEqual([`PUT ${recipePath}`, `DELETE ${photoPath}`]))
     expect(requests(app, 'DELETE')[0]!.headers.get('X-KF-Request')).toBe('1')
   })
 
   it('treats a pending removal as unsaved and sends nothing when the member leaves', async () => {
-    detail = withPhoto(ready)
+    detail = makeWithPhoto(ready)
     const app = await openEditor()
     app.button('Remove photo').click()
     await app.settle()
@@ -420,7 +420,7 @@ describe('a photo change in the editor', () => {
     await app.settle()
 
     expect(confirm).toHaveBeenCalledOnce()
-    expect(sent(app)).toEqual([])
+    expect(findSentRequests(app)).toEqual([])
   })
 
   it('sends no photo when the recipe is refused, and keeps the photo held', async () => {
@@ -438,7 +438,7 @@ describe('a photo change in the editor', () => {
     app.button('Save recipe').click()
 
     await expectToast('The recipe was not saved Nope.')
-    expect(sent(app)).toEqual([`PUT ${recipePath}`])
+    expect(findSentRequests(app)).toEqual([`PUT ${recipePath}`])
     expect(area(app).getAttribute('data-photo-pending')).toBe('new')
     expect(app.where().path).toBe(`/recipes/${soupId}/edit`)
   })
@@ -447,7 +447,7 @@ describe('a photo change in the editor', () => {
     let attempts = 0
     const app = await openEditor({
       [`PUT ${recipePath}`]: recipeSaved,
-      [`PUT ${photoPath}`]: () => (++attempts === 1 ? refusal(400, 'That file is not a photo.') : Response.json(processing, { status: 202 })),
+      [`PUT ${photoPath}`]: () => (++attempts === 1 ? makeRefusalResponse(400, 'That file is not a photo.') : Response.json(processing, { status: 202 })),
     })
     app.type(app.input('Title'), 'Red lentil soup')
     choosePhoto(app, jpeg())
@@ -461,7 +461,7 @@ describe('a photo change in the editor', () => {
     app.button('Save recipe').click()
 
     await vi.waitFor(() => expect(app.where().path).toBe(`/recipes/${soupId}`))
-    expect(sent(app)).toEqual([`PUT ${recipePath}`, `PUT ${photoPath}`, `PUT ${photoPath}`])
+    expect(findSentRequests(app)).toEqual([`PUT ${recipePath}`, `PUT ${photoPath}`, `PUT ${photoPath}`])
   })
 
   it('lets a new recipe be given a photo, sent to the new recipe after it is created', async () => {
@@ -487,15 +487,15 @@ describe('a photo change in the editor', () => {
     app.button('Save recipe').click()
 
     await vi.waitFor(() => expect(app.where().path).toBe('/recipes/new-recipe'))
-    expect(sent(app)).toEqual([`POST ${listPath}`, `PUT ${listPath}/new-recipe/photo`])
+    expect(findSentRequests(app)).toEqual([`POST ${listPath}`, `PUT ${listPath}/new-recipe/photo`])
   })
 })
 
 describe('photos in the recipe list', () => {
-  const item = (id: string, title: string, photo?: RecipePhotoDetail) => ({ id, title, createdAt: '2026-12-01T00:00:00Z', ...(photo ? { photo } : {}) })
+  const makeItem = (id: string, title: string, photo?: RecipePhotoDetail) => ({ id, title, createdAt: '2026-12-01T00:00:00Z', ...(photo ? { photo } : {}) })
 
   it('shows a square, lazily loaded thumbnail for a ready photo and a neutral tile for the rest', async () => {
-    listed = [item(soupId, 'Lentil soup', ready), item('b', 'Apple pie'), item('c', 'Toast', processing), item('d', 'Stew', failed)]
+    listed = [makeItem(soupId, 'Lentil soup', ready), makeItem('b', 'Apple pie'), makeItem('c', 'Toast', processing), makeItem('d', 'Stew', failed)]
     stubViewport(1360)
 
     const app = await mountRoutedApp('/recipes', answers(), true)

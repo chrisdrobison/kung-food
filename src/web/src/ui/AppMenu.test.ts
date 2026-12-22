@@ -13,38 +13,38 @@ function mountMenu(items: MenuItem[]) {
   mounted = wrapper
   const trigger = () => wrapper.root.querySelector<HTMLButtonElement>('button[aria-label="More for Milk"]')!
   const menu = () => document.body.querySelector<HTMLElement>('[role="menu"]')
-  const entries = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-  return { trigger, menu, entries }
+  const findAllEntries = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  return { trigger, menu, findAllEntries }
 }
 
-const key = (target: Element, name: string) =>
+const pressKey = (target: Element, name: string) =>
   target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
 
 async function openByKeyboard(trigger: HTMLElement) {
   trigger.focus()
-  key(trigger, 'Enter')
+  pressKey(trigger, 'Enter')
   await flushPromises()
   await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).not.toBeNull())
 }
 
 describe('AppMenu', () => {
   it('is a button named by its label that keeps the items off the screen until opened', async () => {
-    const { trigger, menu, entries } = mountMenu([{ label: 'Edit' }])
+    const { trigger, menu, findAllEntries } = mountMenu([{ label: 'Edit' }])
 
     expect(trigger().getAttribute('aria-haspopup')).toBe('menu')
     expect(menu()).toBeNull()
 
     await openByKeyboard(trigger())
 
-    expect(entries().map((e) => e.textContent?.trim())).toEqual(['Edit'])
+    expect(findAllEntries().map((e) => e.textContent?.trim())).toEqual(['Edit'])
   })
 
   it('lists the destructive items last, after the others, whatever order they are given in', async () => {
-    const { trigger, entries } = mountMenu([{ label: 'Delete', danger: true }, { label: 'Edit' }, { label: 'Move' }])
+    const { trigger, findAllEntries } = mountMenu([{ label: 'Delete', danger: true }, { label: 'Edit' }, { label: 'Move' }])
 
     await openByKeyboard(trigger())
 
-    expect(entries().map((e) => e.textContent?.trim())).toEqual(['Edit', 'Move', 'Delete'])
+    expect(findAllEntries().map((e) => e.textContent?.trim())).toEqual(['Edit', 'Move', 'Delete'])
     expect(document.body.querySelector('[role="separator"]')).not.toBeNull()
   })
 
@@ -69,10 +69,10 @@ describe('AppMenu', () => {
 
     const menuEl = menu()!
     await vi.waitFor(() => expect(menuEl.contains(document.activeElement)).toBe(true))
-    key(document.activeElement!, 'ArrowDown')
+    pressKey(document.activeElement!, 'ArrowDown')
     await flushPromises()
     const focused = document.activeElement as HTMLElement
-    key(focused, 'Enter')
+    pressKey(focused, 'Enter')
     await flushPromises()
 
     expect(other).not.toHaveBeenCalled()
@@ -84,7 +84,7 @@ describe('AppMenu', () => {
     const { trigger, menu } = mountMenu([{ label: 'Edit' }])
     await openByKeyboard(trigger())
 
-    key(document.activeElement ?? document.body, 'Escape')
+    pressKey(document.activeElement ?? document.body, 'Escape')
 
     await vi.waitFor(() => expect(menu()).toBeNull())
     await vi.waitFor(() => expect(document.activeElement).toBe(trigger()))
@@ -92,10 +92,10 @@ describe('AppMenu', () => {
 
   it('does nothing when a disabled item is chosen', async () => {
     const onSelect = vi.fn()
-    const { trigger, entries } = mountMenu([{ label: 'Edit', disabled: true, onSelect }])
+    const { trigger, findAllEntries } = mountMenu([{ label: 'Edit', disabled: true, onSelect }])
     await openByKeyboard(trigger())
 
-    entries()[0]!.click()
+    findAllEntries()[0]!.click()
     await flushPromises()
 
     expect(onSelect).not.toHaveBeenCalled()
@@ -112,7 +112,7 @@ describe('AppMenu', () => {
 
     await openByKeyboard(trigger)
     expect([...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim())).toEqual(['Write it'])
-    key(document.activeElement ?? document.body, 'Escape')
+    pressKey(document.activeElement ?? document.body, 'Escape')
 
     await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
     await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
@@ -158,7 +158,7 @@ describe('AppMenu choosing an item', () => {
 })
 
 describe('AppMenu items that are checked or not', () => {
-  const entriesOfAnyKind = () => [...document.body.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
+  const findAllEntriesOfAnyKind = () => [...document.body.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
 
   it('draws them as menu item checkboxes that say which is on', async () => {
     const { trigger } = mountMenu([
@@ -169,7 +169,7 @@ describe('AppMenu items that are checked or not', () => {
 
     await openByKeyboard(trigger())
 
-    const [have, low, move] = entriesOfAnyKind()
+    const [have, low, move] = findAllEntriesOfAnyKind()
     expect(have!.getAttribute('role')).toBe('menuitemcheckbox')
     expect(have!.getAttribute('aria-checked')).toBe('true')
     expect(low!.getAttribute('role')).toBe('menuitemcheckbox')
@@ -186,13 +186,13 @@ describe('AppMenu items that are checked or not', () => {
     ])
     await openByKeyboard(trigger())
 
-    entriesOfAnyKind()[0]!.click()
+    findAllEntriesOfAnyKind()[0]!.click()
     await vi.waitFor(() => expect(menu()).toBeNull())
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(same).not.toHaveBeenCalled()
 
     await openByKeyboard(trigger())
-    const low = entriesOfAnyKind()[1]!
+    const low = findAllEntriesOfAnyKind()[1]!
     low.click()
 
     await vi.waitFor(() => expect(seen).toHaveLength(1))

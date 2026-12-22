@@ -11,8 +11,8 @@ public sealed class S3BlobInventoryContract : BlobInventoryContract
     public required RunningSystem System { get; init; }
 
     protected override IBlobStore CreateStore() =>
-        RunningBlobStore.Host(System, "blobs").Services.GetRequiredService<IBlobStore>();
+        S3BlobStoreHosts.CreateHost(System, "blobs").Services.GetRequiredService<IBlobStore>();
 
     protected override IBlobInventory CreateInventory() =>
-        RunningBlobStore.Host(System, "blobs").Services.GetRequiredService<IBlobInventory>();
+        S3BlobStoreHosts.CreateHost(System, "blobs").Services.GetRequiredService<IBlobInventory>();
 }

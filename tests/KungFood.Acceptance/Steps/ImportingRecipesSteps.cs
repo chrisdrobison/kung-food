@@ -29,7 +29,7 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     }
 
     [When("I press the bookmark on the recipe page")]
-    public Task WhenIPressTheBookmark() => screens.ImportBookmark.PressAsync();
+    public Task WhenIPressTheBookmark() => screens.ImportBookmark.PressBookmarkAsync();
 
     [Then("a new tab asks whether to import this page")]
     public Task ThenANewTabAsks() => screens.ImportBookmark.ShouldAskToImportAsync();
@@ -57,7 +57,7 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
         screens.Photo.ShouldHaveNoPhotoAsync(title);
 
     [When("I choose to import a recipe from a web address")]
-    public Task WhenIChooseToImport() => screens.Import.StartAsync();
+    public Task WhenIChooseToImport() => screens.Import.StartImportAsync();
 
     [When("I paste the address of the recipe page")]
     public Task WhenIPasteTheAddress() => screens.Import.ImportAsync(site.Recipe);
@@ -65,7 +65,7 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     [When("I choose to import a recipe from pasted text")]
     public async Task WhenIChooseToImportPastedText()
     {
-        await screens.Import.StartAsync();
+        await screens.Import.StartImportAsync();
         await screens.Import.ChoosePastedTextAsync();
     }
 
@@ -78,25 +78,29 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     [When("I choose to import a recipe from a file")]
     public async Task WhenIChooseToImportAFile()
     {
-        await screens.Import.StartAsync();
+        await screens.Import.StartImportAsync();
         await screens.Import.ChooseFileAsync();
     }
 
     [When("I upload a PDF of a lentil stew recipe named {string}")]
     public Task WhenIUploadAPdf(string name) =>
-        screens.Import.ImportFileAsync(name, RecipeFile.LentilStewPdf());
+        screens.Import.ImportFileAsync(name, RecipePdfs.CreateLentilStewPdf());
 
     [When("I upload a scanned PDF named {string}")]
     public Task WhenIUploadAScan(string name) =>
-        screens.Import.ImportFileAsync(name, RecipeFile.ScannedPdf());
+        screens.Import.ImportFileAsync(name, RecipePdfs.CreateScannedPdf());
 
     [When("I upload a PDF of a cookbook with three recipes named {string}")]
     public Task WhenIUploadACookbook(string name) =>
-        screens.Import.ImportFileAsync(name, RecipeFile.CookbookPdf());
+        screens.Import.ImportFileAsync(name, RecipePdfs.CreateCookbookPdf());
 
     [When("I upload a Paprika file with three recipes named {string}")]
     public Task WhenIUploadAPaprikaFile(string name) =>
-        screens.Import.ImportFileAsync(name, PaprikaFile.Library(), "application/octet-stream");
+        screens.Import.ImportFileAsync(
+            name,
+            PaprikaFile.CreateLibraryZip(),
+            "application/octet-stream"
+        );
 
     [When("I tick the recipe {string} and import it")]
     public Task WhenITickOneAndImport(string title) => screens.Import.ChooseRecipesAsync(title);
@@ -244,7 +248,7 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
         string total
     )
     {
-        await screens.Import.ShouldBeForAsync(servings, unit);
+        await screens.Import.ShouldShowServingsAsync(servings, unit);
         await screens.Import.ShouldShowTheFactAsync("prep", prep);
         await screens.Import.ShouldShowTheFactAsync("cook", cook);
         await screens.Import.ShouldShowTheFactAsync("total", total);

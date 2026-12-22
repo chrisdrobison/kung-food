@@ -13,19 +13,23 @@ public class LockingAndLeftoversInTheWeek
 
     private sealed record Dish(CandidateRecipe Recipe, params LineFood[] Lines);
 
-    private static LineFood Food(string name, FoodCategory category) =>
-        new(Guid.NewGuid(), new Food(name, name, [], category, FoodAisle.Produce));
+    private static Dish CreatePlainDish(string title) =>
+        new(new CandidateRecipe(Guid.NewGuid(), title));
 
-    private static Dish Plain(string title) => new(new CandidateRecipe(Guid.NewGuid(), title));
+    private static Dish CreatePoultryDish(string title) =>
+        new(
+            new CandidateRecipe(Guid.NewGuid(), title),
+            CreateLineFood("chicken", FoodCategory.Poultry)
+        );
 
-    private static Dish Poultry(string title) =>
-        new(new CandidateRecipe(Guid.NewGuid(), title), Food("chicken", FoodCategory.Poultry));
+    private static Dish CreateFishDish(string title) =>
+        new(
+            new CandidateRecipe(Guid.NewGuid(), title),
+            CreateLineFood("salmon", FoodCategory.Seafood)
+        );
 
-    private static Dish Fish(string title) =>
-        new(new CandidateRecipe(Guid.NewGuid(), title), Food("salmon", FoodCategory.Seafood));
-
-    private static IEnumerable<Dish> Library(int count) =>
-        Enumerable.Range(0, count).Select(i => Plain($"Recipe {i:00}"));
+    private static IEnumerable<Dish> CreateDishLibrary(int count) =>
+        Enumerable.Range(0, count).Select(i => CreatePlainDish($"Recipe {i:00}"));
 
     private static WeekProposal Propose(
         IEnumerable<Dish> dishes,
@@ -46,7 +50,7 @@ public class LockingAndLeftoversInTheWeek
                 [],
                 new HashSet<Guid>(),
                 [.. days.Select(d => new ProposalNight(d, [Sam], null))],
-                Day(0),
+                GetDayOfWeek(0),
                 without ?? new HashSet<Guid>(),
                 known.ToDictionary(d => d.Recipe.Id, d => (IReadOnlyList<LineFood>)d.Lines),
                 Week,
@@ -56,20 +60,20 @@ public class LockingAndLeftoversInTheWeek
         );
     }
 
-    private static ProposalVerdict Said(Dish dish, Verdict verdict) =>
+    private static ProposalVerdict CreateVerdict(Dish dish, Verdict verdict) =>
         new(dish.Recipe.Id, Sam.Id, Sam.Name, verdict);
 
     [Test]
     public async Task A_kept_pick_stays_on_its_day_with_no_alternates_even_when_it_would_not_be_chosen()
     {
-        var kept = Plain("Kept");
-        var dishes = Library(8).ToList();
+        var kept = CreatePlainDish("Kept");
+        var dishes = CreateDishLibrary(8).ToList();
 
         var proposal = Propose(
             dishes,
-            [Day(1), Day(2), Day(3)],
-            locked: [(kept, Day(2))],
-            verdicts: [Said(kept, Verdict.Refused)]
+            [GetDayOfWeek(1), GetDayOfWeek(2), GetDayOfWeek(3)],
+            locked: [(kept, GetDayOfWeek(2))],
+            verdicts: [CreateVerdict(kept, Verdict.Refused)]
         );
 
         var day = proposal.Days[1];
@@ -82,14 +86,14 @@ public class LockingAndLeftoversInTheWeek
     [Test]
     public async Task A_kept_pick_is_never_picked_for_another_night_or_left_out_by_without()
     {
-        var kept = Plain("Kept");
-        var dishes = Library(8).ToList();
+        var kept = CreatePlainDish("Kept");
+        var dishes = CreateDishLibrary(8).ToList();
 
         var proposal = Propose(
             dishes,
-            [Day(1), Day(2), Day(3)],
-            locked: [(kept, Day(3))],
-            verdicts: [Said(kept, Verdict.Loved)],
+            [GetDayOfWeek(1), GetDayOfWeek(2), GetDayOfWeek(3)],
+            locked: [(kept, GetDayOfWeek(3))],
+            verdicts: [CreateVerdict(kept, Verdict.Loved)],
             without: new HashSet<Guid> { kept.Recipe.Id }
         );
 
@@ -104,15 +108,15 @@ public class LockingAndLeftoversInTheWeek
     [Test]
     public async Task A_kept_pick_counts_for_the_variety_of_the_nights_beside_it()
     {
-        var kept = Poultry("Kept roast");
-        var curry = Poultry("Curry");
-        var bake = Fish("Bake");
+        var kept = CreatePoultryDish("Kept roast");
+        var curry = CreatePoultryDish("Curry");
+        var bake = CreateFishDish("Bake");
 
         var proposal = Propose(
             [curry, bake],
-            [Day(1), Day(2)],
-            locked: [(kept, Day(1))],
-            verdicts: [Said(curry, Verdict.Loved), Said(bake, Verdict.Liked)]
+            [GetDayOfWeek(1), GetDayOfWeek(2)],
+            locked: [(kept, GetDayOfWeek(1))],
+            verdicts: [CreateVerdict(curry, Verdict.Loved), CreateVerdict(bake, Verdict.Liked)]
         );
 
         await Assert.That(proposal.Days[1].Pick!.Title).IsEqualTo("Bake");
@@ -121,16 +125,16 @@ public class LockingAndLeftoversInTheWeek
     [Test]
     public async Task The_nights_that_are_not_kept_are_asked_for_again_and_follow_the_tie_break()
     {
-        var kept = Plain("Kept");
-        var dishes = Library(20).ToList();
-        var days = new[] { Day(1), Day(2), Day(3) };
+        var kept = CreatePlainDish("Kept");
+        var dishes = CreateDishLibrary(20).ToList();
+        var days = new[] { GetDayOfWeek(1), GetDayOfWeek(2), GetDayOfWeek(3) };
 
-        var first = Propose(dishes, days, locked: [(kept, Day(2))]);
-        var again = Propose(dishes, days, locked: [(kept, Day(2))]);
+        var first = Propose(dishes, days, locked: [(kept, GetDayOfWeek(2))]);
+        var again = Propose(dishes, days, locked: [(kept, GetDayOfWeek(2))]);
         var other = Propose(
             dishes,
             days,
-            locked: [(kept, Day(2))],
+            locked: [(kept, GetDayOfWeek(2))],
             without: first.Days.Where(d => !d.Locked).Select(d => d.Pick!.RecipeId).ToHashSet()
         );
 
@@ -143,7 +147,11 @@ public class LockingAndLeftoversInTheWeek
     [Test]
     public async Task A_leftovers_night_is_of_an_earlier_pick_one_to_three_days_before_which_is_cooked_for_two()
     {
-        var proposal = Propose(Library(12), [Day(1), Day(2), Day(3), Day(4)], leftovers: 1);
+        var proposal = Propose(
+            CreateDishLibrary(12),
+            [GetDayOfWeek(1), GetDayOfWeek(2), GetDayOfWeek(3), GetDayOfWeek(4)],
+            leftovers: 1
+        );
 
         var night = proposal.Days.Single(d => d.Leftovers is not null);
         var source = proposal.Days.Single(d => d.Day == night.Leftovers!.SourceDay);
@@ -166,7 +174,11 @@ public class LockingAndLeftoversInTheWeek
     [Test]
     public async Task The_number_of_leftovers_nights_is_met_with_each_pick_the_source_of_at_most_one()
     {
-        var proposal = Propose(Library(12), [Day(1), Day(2), Day(3), Day(4), Day(5)], leftovers: 2);
+        var proposal = Propose(
+            CreateDishLibrary(12),
+            [GetDayOfWeek(1), GetDayOfWeek(2), GetDayOfWeek(3), GetDayOfWeek(4), GetDayOfWeek(5)],
+            leftovers: 2
+        );
 
         var nights = proposal.Days.Where(d => d.Leftovers is not null).ToList();
         await Assert.That(nights.Count).IsEqualTo(2);
@@ -180,25 +192,33 @@ public class LockingAndLeftoversInTheWeek
     [Test]
     public async Task Leftovers_are_kept_to_as_many_nights_as_have_a_source_in_reach()
     {
-        var farApart = Propose(Library(6), [Day(1), Day(5)], leftovers: 1);
-        var oneDay = Propose(Library(6), [Day(1), Day(2)], leftovers: 2);
+        var farApart = Propose(
+            CreateDishLibrary(6),
+            [GetDayOfWeek(1), GetDayOfWeek(5)],
+            leftovers: 1
+        );
+        var oneDay = Propose(
+            CreateDishLibrary(6),
+            [GetDayOfWeek(1), GetDayOfWeek(2)],
+            leftovers: 2
+        );
 
         await Assert
             .That(farApart.Days.All(d => d.Leftovers is null && d.Pick is not null))
             .IsTrue();
         await Assert.That(oneDay.Days[0].Leftovers).IsNull();
-        await Assert.That(oneDay.Days[1].Leftovers!.SourceDay).IsEqualTo(Day(1));
+        await Assert.That(oneDay.Days[1].Leftovers!.SourceDay).IsEqualTo(GetDayOfWeek(1));
     }
 
     [Test]
     public async Task A_kept_night_is_never_leftovers_but_can_be_the_source_of_one()
     {
-        var kept = Plain("Kept");
+        var kept = CreatePlainDish("Kept");
 
         var proposal = Propose(
-            Library(8),
-            [Day(1), Day(2), Day(3)],
-            locked: [(kept, Day(2))],
+            CreateDishLibrary(8),
+            [GetDayOfWeek(1), GetDayOfWeek(2), GetDayOfWeek(3)],
+            locked: [(kept, GetDayOfWeek(2))],
             leftovers: 2
         );
 
@@ -211,8 +231,8 @@ public class LockingAndLeftoversInTheWeek
     [Test]
     public async Task A_leftovers_night_adds_nothing_to_the_variety_of_the_week_and_the_answer_is_the_same_each_time()
     {
-        var days = new[] { Day(1), Day(2), Day(3), Day(4) };
-        var dishes = Library(15).ToList();
+        var days = new[] { GetDayOfWeek(1), GetDayOfWeek(2), GetDayOfWeek(3), GetDayOfWeek(4) };
+        var dishes = CreateDishLibrary(15).ToList();
 
         var first = Propose(dishes, days, leftovers: 1);
         var again = Propose(dishes, days, leftovers: 1);
@@ -230,10 +250,10 @@ public class LockingAndLeftoversInTheWeek
     }
 
     [Test]
-    public async Task Without_locks_or_leftovers_the_answer_is_what_it_was()
+    public async Task Asking_for_no_locks_or_leftovers_locks_scales_and_reuses_no_night()
     {
-        var dishes = Library(12).ToList();
-        var days = new[] { Day(1), Day(2), Day(3) };
+        var dishes = CreateDishLibrary(12).ToList();
+        var days = new[] { GetDayOfWeek(1), GetDayOfWeek(2), GetDayOfWeek(3) };
 
         var plain = Propose(dishes, days);
         var asked = Propose(dishes, days, locked: [], leftovers: 0);

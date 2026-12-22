@@ -3,14 +3,14 @@ import type { RecipeDetail, RecipeListItem } from '@/api'
 import { household, soup, soupId } from '@/test/recipeFakes'
 import { foldAccentsAndCase, searchKept } from './keptSearch'
 
-const item = (id: string, title: string): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags: [] })
+const makeItem = (id: string, title: string): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags: [] })
 const salsa: RecipeDetail = {
   ...soup,
   id: 'salsa',
   title: 'Salsa',
   ingredientGroups: [{ id: 'g', name: null, lines: [{ ...soup.ingredientGroups[0]!.lines[0]!, id: 'j', text: '2 jalapeño peppers' }] }],
 }
-const list = [item('pie', 'Apple pie'), item(soupId, 'Lentil soup'), item('salsa', 'Salsa')]
+const list = [makeItem('pie', 'Apple pie'), makeItem(soupId, 'Lentil soup'), makeItem('salsa', 'Salsa')]
 
 describe('searching the recipes kept on the device', () => {
   it('folds case and accents', () => {
@@ -49,9 +49,9 @@ describe('searching the recipes kept on the device', () => {
 
 describe('searching the kept recipes by tag', () => {
   const tagged = [
-    { ...item('pie', 'Apple pie'), tags: ['Dessert', 'Weeknight'] },
-    { ...item(soupId, 'Lentil soup'), tags: ['Weeknight', 'Vegetarian'] },
-    { ...item('salsa', 'Salsa'), tags: ['Vegetarian'] },
+    { ...makeItem('pie', 'Apple pie'), tags: ['Dessert', 'Weeknight'] },
+    { ...makeItem(soupId, 'Lentil soup'), tags: ['Weeknight', 'Vegetarian'] },
+    { ...makeItem('salsa', 'Salsa'), tags: ['Vegetarian'] },
   ]
 
   it('lists, in list order, the recipes that have every tag when there are no words', () => {

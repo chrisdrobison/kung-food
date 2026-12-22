@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mountApp } from '@/test/mountApp'
 import AppSearchField from './AppSearchField.vue'
 
-function field(initial = '') {
+function mountSearchField(initial = '') {
   const value = ref(initial)
   const events: string[] = []
   const wrapper = mountApp(() =>
@@ -20,7 +20,7 @@ function field(initial = '') {
 
 describe('AppSearchField', () => {
   it('is a search input named by its visible label', () => {
-    const { wrapper, input } = field()
+    const { wrapper, input } = mountSearchField()
     const label = wrapper.root.querySelector('label')!
     expect(input().type).toBe('search')
     expect(label.textContent).toContain('Search recipes')
@@ -28,12 +28,12 @@ describe('AppSearchField', () => {
   })
 
   it('has no clear button while empty', () => {
-    const { wrapper } = field()
+    const { wrapper } = mountSearchField()
     expect(wrapper.root.querySelector('button')).toBeNull()
   })
 
   it('offers a clear button that announces itself, once there is text', () => {
-    const { wrapper, events } = field('lentl')
+    const { wrapper, events } = mountSearchField('lentl')
     const button = wrapper.root.querySelector<HTMLButtonElement>('button')!
     expect(button.getAttribute('aria-label')).toBe('Clear the search box')
     button.click()
@@ -41,7 +41,7 @@ describe('AppSearchField', () => {
   })
 
   it('says submit on Enter and passes typing through the model', async () => {
-    const { value, events, input } = field()
+    const { value, events, input } = mountSearchField()
     input().value = 'red'
     input().dispatchEvent(new Event('input', { bubbles: true }))
     input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))

@@ -15,9 +15,9 @@ public class McpImportingARecipeOverTheApi
     private static readonly Guid ImportId = Guid.NewGuid();
     private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
 
-    private static string ReviewUrl => $"{BuiltSite.Origin}/recipes/import/{ImportId}";
+    private static string ReviewUrl => $"{StubbedWebRootSite.Origin}/recipes/import/{ImportId}";
 
-    private static Import Import(
+    private static Import CreateImport(
         ImportStatus status,
         ImportDraft? draft = null,
         ImportFailure? failure = null,
@@ -37,7 +37,7 @@ public class McpImportingARecipeOverTheApi
             Found: found
         );
 
-    private static ImportDraft Stew(
+    private static ImportDraft CreateStewDraft(
         string[]? lines = null,
         IReadOnlyList<ImportDuplicate>? duplicates = null,
         AiFilledParts? filled = null
@@ -61,10 +61,10 @@ public class McpImportingARecipeOverTheApi
             AiFilled = filled ?? AiFilledParts.None,
         };
 
-    private static (McpSite Site, string Token) Ready(Import answer)
+    private static (McpSite Site, string Token) CreateSiteWithImport(Import answer)
     {
         var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeRecipes);
+        var token = site.IssueToken(AccessTokenPermissions.ChangeRecipes);
         site.Answer<StartImport>(Result.Ok(answer with { Status = ImportStatus.Fetched }));
         site.Answer<AwaitImport>(Result.Ok(answer));
         return (site, token);
@@ -75,7 +75,9 @@ public class McpImportingARecipeOverTheApi
     {
         using var site = new McpSite();
 
-        var listed = await site.ListToolsAsync(site.Token(AccessTokenPermissions.ChangeRecipes));
+        var listed = await site.ListToolsAsync(
+            site.IssueToken(AccessTokenPermissions.ChangeRecipes)
+        );
 
         var tool = listed
             .Result.GetProperty("tools")
@@ -99,7 +101,9 @@ public class McpImportingARecipeOverTheApi
     {
         using var site = new McpSite();
 
-        var listed = await site.ListToolsAsync(site.Token(AccessTokenPermissions.ChangeWeekPlan));
+        var listed = await site.ListToolsAsync(
+            site.IssueToken(AccessTokenPermissions.ChangeWeekPlan)
+        );
 
         var names = listed
             .Result.GetProperty("tools")
@@ -116,21 +120,23 @@ public class McpImportingARecipeOverTheApi
     )
     {
         using var site = new McpSite();
-        var token = site.Token(permissions);
+        var token = site.IssueToken(permissions);
 
         var answer = await site.CallAsync(token, "import_recipe", new { text = "Toast" });
 
         var error = answer.Message!.Value.GetProperty("error");
         await Assert.That(error.GetProperty("code").GetInt32()).IsEqualTo(-32600);
         await Assert.That(error.GetProperty("message").GetString()).Contains("forbidden");
-        await Assert.That(site.Sent<StartImport>()).IsEmpty();
-        await Assert.That(site.Sent<AwaitImport>()).IsEmpty();
+        await Assert.That(site.FindSent<StartImport>()).IsEmpty();
+        await Assert.That(site.FindSent<AwaitImport>()).IsEmpty();
     }
 
     [Test]
     public async Task Text_is_started_for_the_callers_household_and_awaited_for_at_most_twenty_seconds_and_a_draft_is_answered_with_what_to_review()
     {
-        var (site, token) = Ready(Import(ImportStatus.Drafted, Stew()));
+        var (site, token) = CreateSiteWithImport(
+            CreateImport(ImportStatus.Drafted, CreateStewDraft())
+        );
         using var _ = site;
 
         var answer = await site.CallAsync(
@@ -139,14 +145,14 @@ public class McpImportingARecipeOverTheApi
             new { text = "Smoky lentil stew\n\nIngredients\n2 cups lentils" }
         );
 
-        var started = site.Sent<StartImport>().Single();
+        var started = site.FindSent<StartImport>().Single();
         await Assert.That(started.Caller.HouseholdId).IsEqualTo(site.Household);
         await Assert.That(started.Caller.AccountId).IsEqualTo(site.Account);
         await Assert.That(started.Url).IsNull();
         await Assert
             .That(started.Text)
             .IsEqualTo("Smoky lentil stew\n\nIngredients\n2 cups lentils");
-        var awaited = site.Sent<AwaitImport>().Single();
+        var awaited = site.FindSent<AwaitImport>().Single();
         await Assert.That(awaited.ImportId).IsEqualTo(ImportId);
         await Assert.That(awaited.Caller.HouseholdId).IsEqualTo(site.Household);
         await Assert.That(awaited.MaxWait).IsEqualTo(TimeSpan.FromSeconds(20));
@@ -182,10 +188,10 @@ public class McpImportingARecipeOverTheApi
     [Test]
     public async Task A_web_address_is_started_as_the_url_and_a_page_the_model_filled_is_marked()
     {
-        var (site, token) = Ready(
-            Import(
+        var (site, token) = CreateSiteWithImport(
+            CreateImport(
                 ImportStatus.Drafted,
-                Stew(filled: new AiFilledParts(false, true, false)),
+                CreateStewDraft(filled: new AiFilledParts(false, true, false)),
                 kind: ImportSourceKind.Url
             )
         );
@@ -197,7 +203,7 @@ public class McpImportingARecipeOverTheApi
             new { url = "https://recipes.example/stew" }
         );
 
-        var started = site.Sent<StartImport>().Single();
+        var started = site.FindSent<StartImport>().Single();
         await Assert.That(started.Url).IsEqualTo("https://recipes.example/stew");
         await Assert.That(started.Text).IsNull();
         await Assert.That(answer.Structured.GetProperty("modelFilled").GetBoolean()).IsTrue();
@@ -206,7 +212,9 @@ public class McpImportingARecipeOverTheApi
     [Test]
     public async Task A_line_the_parser_could_not_read_is_named_with_its_group_number_and_name()
     {
-        var (site, token) = Ready(Import(ImportStatus.Drafted, Stew(lines: ["2 eggs", "???"])));
+        var (site, token) = CreateSiteWithImport(
+            CreateImport(ImportStatus.Drafted, CreateStewDraft(lines: ["2 eggs", "???"]))
+        );
         using var _ = site;
 
         var answer = await site.CallAsync(token, "import_recipe", new { text = "Stew" });
@@ -222,10 +230,10 @@ public class McpImportingARecipeOverTheApi
     public async Task A_draft_like_a_recipe_the_household_has_names_the_strongest_match()
     {
         var other = Guid.NewGuid();
-        var (site, token) = Ready(
-            Import(
+        var (site, token) = CreateSiteWithImport(
+            CreateImport(
                 ImportStatus.Drafted,
-                Stew(
+                CreateStewDraft(
                     duplicates:
                     [
                         new ImportDuplicate(other, "Lentil stew", DuplicateReason.SameSource),
@@ -247,8 +255,8 @@ public class McpImportingARecipeOverTheApi
     [Test]
     public async Task Text_holding_several_recipes_is_answered_with_their_titles_and_the_choice_left_to_the_member()
     {
-        var (site, token) = Ready(
-            Import(
+        var (site, token) = CreateSiteWithImport(
+            CreateImport(
                 ImportStatus.NeedsChoice,
                 found:
                 [
@@ -279,8 +287,8 @@ public class McpImportingARecipeOverTheApi
     [Test]
     public async Task A_failed_import_is_a_normal_answer_with_the_reason_in_words()
     {
-        var (site, token) = Ready(
-            Import(
+        var (site, token) = CreateSiteWithImport(
+            CreateImport(
                 ImportStatus.Failed,
                 failure: ImportFailure.NotAWebPage,
                 kind: ImportSourceKind.Url
@@ -312,7 +320,7 @@ public class McpImportingARecipeOverTheApi
         ImportStatus status
     )
     {
-        var (site, token) = Ready(Import(status, kind: ImportSourceKind.Url));
+        var (site, token) = CreateSiteWithImport(CreateImport(status, kind: ImportSourceKind.Url));
         using var _ = site;
 
         var answer = await site.CallAsync(
@@ -340,7 +348,7 @@ public class McpImportingARecipeOverTheApi
     )
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeRecipes);
+        var token = site.IssueToken(AccessTokenPermissions.ChangeRecipes);
         object arguments = case_ switch
         {
             "both" => new { url = "https://recipes.example/stew", text = "Stew" },
@@ -355,8 +363,8 @@ public class McpImportingARecipeOverTheApi
             .That(answer.Text)
             .Contains("url or text")
             .And.Contains("Nothing was imported.");
-        await Assert.That(site.Sent<StartImport>()).IsEmpty();
-        await Assert.That(site.Sent<AwaitImport>()).IsEmpty();
+        await Assert.That(site.FindSent<StartImport>()).IsEmpty();
+        await Assert.That(site.FindSent<AwaitImport>()).IsEmpty();
     }
 
     [Test]
@@ -378,7 +386,7 @@ public class McpImportingARecipeOverTheApi
         foreach (var (refusal, expected) in refusals)
         {
             using var site = new McpSite();
-            var token = site.Token(AccessTokenPermissions.ChangeRecipes);
+            var token = site.IssueToken(AccessTokenPermissions.ChangeRecipes);
             site.Answer<StartImport>(Result.Fail<Import>(refusal));
 
             var answer = await site.CallAsync(
@@ -390,7 +398,7 @@ public class McpImportingARecipeOverTheApi
             await Assert.That(answer.IsToolError).IsTrue();
             foreach (var part in expected)
                 await Assert.That(answer.Text).Contains(part);
-            await Assert.That(site.Sent<AwaitImport>()).IsEmpty();
+            await Assert.That(site.FindSent<AwaitImport>()).IsEmpty();
         }
     }
 }

@@ -9,48 +9,52 @@ public class RemovingPlannedMeals
     [Test]
     public async Task Removing_a_meal_closes_the_gap_in_its_day()
     {
-        var bread = RecipeMeal(Day(1), "Bread");
-        var plan = Planned(RecipeMeal(Day(1), "Soup"), bread, RecipeMeal(Day(1), "Pie"));
+        var bread = CreateRecipeMeal(GetDayOfWeek(1), "Bread");
+        var plan = CreatePlan(
+            CreateRecipeMeal(GetDayOfWeek(1), "Soup"),
+            bread,
+            CreateRecipeMeal(GetDayOfWeek(1), "Pie")
+        );
 
         var removed = WeekPlanRules.Remove(plan, bread.Id)!;
 
         await Assert
-            .That(Titles(removed, Day(1)))
+            .That(GetTitles(removed, GetDayOfWeek(1)))
             .IsEquivalentTo(["Soup", "Pie"], CollectionOrdering.Matching);
-        await Assert.That(Positions(removed, Day(1))).IsEquivalentTo([0, 1]);
+        await Assert.That(GetPositions(removed, GetDayOfWeek(1))).IsEquivalentTo([0, 1]);
     }
 
     [Test]
     public async Task Removing_the_source_removes_its_leftovers_and_closes_the_gaps_where_they_were()
     {
-        var dal = RecipeMeal(Day(1), "Dal");
-        var plan = Planned(
+        var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
+        var plan = CreatePlan(
             dal,
-            LeftoversOf(dal, Day(3)),
-            LeftoversOf(dal, Day(3)),
-            RecipeMeal(Day(3), "Rice"),
-            RecipeMeal(Day(1), "Pie")
+            CreateLeftoversMeal(dal, GetDayOfWeek(3)),
+            CreateLeftoversMeal(dal, GetDayOfWeek(3)),
+            CreateRecipeMeal(GetDayOfWeek(3), "Rice"),
+            CreateRecipeMeal(GetDayOfWeek(1), "Pie")
         );
         await Assert.That(WeekPlanRules.CountLeftovers(plan, dal.Id)).IsEqualTo(2);
 
         var removed = WeekPlanRules.Remove(plan, dal.Id)!;
 
         await Assert.That(removed.Meals.Count).IsEqualTo(2);
-        await Assert.That(Positions(removed, Day(1))).IsEquivalentTo([0]);
-        await Assert.That(Positions(removed, Day(3))).IsEquivalentTo([0]);
-        await Assert.That(Titles(removed, Day(3))).IsEquivalentTo(["Rice"]);
+        await Assert.That(GetPositions(removed, GetDayOfWeek(1))).IsEquivalentTo([0]);
+        await Assert.That(GetPositions(removed, GetDayOfWeek(3))).IsEquivalentTo([0]);
+        await Assert.That(GetTitles(removed, GetDayOfWeek(3))).IsEquivalentTo(["Rice"]);
     }
 
     [Test]
     public async Task Removing_leftovers_leaves_their_source_as_it_was()
     {
-        var dal = RecipeMeal(Day(1), "Dal", scale: new Kitchen.Rational(2));
-        var leftovers = LeftoversOf(dal, Day(3));
-        var plan = Planned(dal, leftovers);
+        var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal", scale: new Kitchen.Rational(2));
+        var leftovers = CreateLeftoversMeal(dal, GetDayOfWeek(3));
+        var plan = CreatePlan(dal, leftovers);
 
         var removed = WeekPlanRules.Remove(plan, leftovers.Id)!;
 
-        await Assert.That(removed.Meals.Single()).IsEqualTo(Meal(plan, Day(1), 0));
+        await Assert.That(removed.Meals.Single()).IsEqualTo(GetMealAt(plan, GetDayOfWeek(1), 0));
         await Assert.That(WeekPlanRules.CountLeftovers(removed, dal.Id)).IsEqualTo(0);
     }
 
@@ -58,7 +62,12 @@ public class RemovingPlannedMeals
     public async Task A_meal_the_plan_does_not_have_cannot_be_removed()
     {
         await Assert
-            .That(WeekPlanRules.Remove(Planned(EatingOut(Day(1))), Guid.NewGuid()))
+            .That(
+                WeekPlanRules.Remove(
+                    CreatePlan(CreateEatingOutMeal(GetDayOfWeek(1))),
+                    Guid.NewGuid()
+                )
+            )
             .IsNull();
     }
 }

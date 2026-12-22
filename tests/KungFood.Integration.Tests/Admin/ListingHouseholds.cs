@@ -30,12 +30,12 @@ public class ListingHouseholds
     [Test]
     public async Task A_household_is_listed_with_its_owners_and_what_it_holds_and_never_what_is_in_it()
     {
-        var token = Token();
+        var token = CreateSearchMarker();
         var created = new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
         App.Clock.Set(created);
-        var ana = await SignedUp.RegisterAsync(App, $"Ana {token}");
-        var ben = await SignedUp.RegisterAsync(App, $"Ben {token}");
-        var cy = await SignedUp.RegisterAsync(App, $"Cy {token}");
+        var ana = await RegisteredAccount.RegisterAsync(App, $"Ana {token}");
+        var ben = await RegisteredAccount.RegisterAsync(App, $"Ben {token}");
+        var cy = await RegisteredAccount.RegisterAsync(App, $"Cy {token}");
         await cy.JoinAsync(App, ana);
         foreach (var name in new[] { "Robin", "Sky", "Tom" })
             await App.Send<Result<KungFood.Domain.Eaters.Eater>>(
@@ -46,8 +46,8 @@ public class ListingHouseholds
         await App.Send<Result<KungFood.Domain.RecipePhotos.RecipePhoto>>(
             new AddRecipePhoto(
                 ana.Caller,
-                (await RecipesOf(ana.Caller)).First().Id,
-                Pictures.Png(32, 32)
+                (await ListRecipesAsync(ana.Caller)).First().Id,
+                GeneratedPictures.CreatePng(32, 32)
             )
         );
 
@@ -73,9 +73,9 @@ public class ListingHouseholds
     [Test]
     public async Task Owners_are_the_emails_of_every_owner_and_a_member_who_is_not_one_is_not_named()
     {
-        var token = Token();
-        var ana = await SignedUp.RegisterAsync(App, $"Ana {token}");
-        var ben = await SignedUp.RegisterAsync(App, $"Ben {token}");
+        var token = CreateSearchMarker();
+        var ana = await RegisteredAccount.RegisterAsync(App, $"Ana {token}");
+        var ben = await RegisteredAccount.RegisterAsync(App, $"Ben {token}");
         var invitation = await ana.InviteAsync(App);
         await App.Send<Result<Household>>(
             new KungFood.Application.Invitations.AcceptInvitation(ben.AccountId, invitation.Token)
@@ -83,7 +83,7 @@ public class ListingHouseholds
         await App.Send<Result>(
             new KungFood.Application.Households.MakeOwner(ana.Caller, ben.AccountId)
         );
-        var cy = await SignedUp.RegisterAsync(App, $"Cy {token}");
+        var cy = await RegisteredAccount.RegisterAsync(App, $"Cy {token}");
         await cy.JoinAsync(App, ana);
 
         var row = (await ListAsync($"Ana {token}")).Households.Single();
@@ -109,13 +109,21 @@ public class ListingHouseholds
     [Test]
     public async Task Listing_by_spend_puts_the_household_that_spent_more_first_and_a_search_by_a_members_email_lists_only_theirs()
     {
-        var token = Token();
-        var alder = await SignedUp.RegisterAsync(App, $"Alder {token}");
-        var birch = await SignedUp.RegisterAsync(App, $"Birch {token}");
+        var token = CreateSearchMarker();
+        var alder = await RegisteredAccount.RegisterAsync(App, $"Alder {token}");
+        var birch = await RegisteredAccount.RegisterAsync(App, $"Birch {token}");
         var alderAsk = $"Mix flour {Guid.NewGuid():N}";
         var birchAsk = $"Mix flour {Guid.NewGuid():N}";
-        App.Models.Answer(ModelAsk.Mentioning(alderAsk), new Proposal("A"), Costing(0.2m));
-        App.Models.Answer(ModelAsk.Mentioning(birchAsk), new Proposal("B"), Costing(0.7m));
+        App.Models.Answer(
+            ModelAsk.Mentioning(alderAsk),
+            new Proposal("A"),
+            CreateUsageCosting(0.2m)
+        );
+        App.Models.Answer(
+            ModelAsk.Mentioning(birchAsk),
+            new Proposal("B"),
+            CreateUsageCosting(0.7m)
+        );
         await AskAsync(alder.Caller, alderAsk);
         await AskAsync(birch.Caller, birchAsk);
         var birchEmail = (
@@ -144,8 +152,8 @@ public class ListingHouseholds
     [Test]
     public async Task A_household_shows_the_budget_it_has_and_whether_it_is_its_own()
     {
-        var token = Token();
-        var ana = await SignedUp.RegisterAsync(App, $"Ana {token}");
+        var token = CreateSearchMarker();
+        var ana = await RegisteredAccount.RegisterAsync(App, $"Ana {token}");
         await App.Send<Result>(
             new SetHouseholdModelBudget(Guid.NewGuid(), ana.Caller.HouseholdId, 4m)
         );
@@ -159,10 +167,10 @@ public class ListingHouseholds
     [Test]
     public async Task A_household_shows_what_it_stored_against_the_quota_it_has_and_whether_it_is_its_own()
     {
-        var token = Token();
-        var plain = await SignedUp.RegisterAsync(App, $"Plain {token}");
-        var own = await SignedUp.RegisterAsync(App, $"Own {token}");
-        var free = await SignedUp.RegisterAsync(App, $"Free {token}");
+        var token = CreateSearchMarker();
+        var plain = await RegisteredAccount.RegisterAsync(App, $"Plain {token}");
+        var own = await RegisteredAccount.RegisterAsync(App, $"Own {token}");
+        var free = await RegisteredAccount.RegisterAsync(App, $"Free {token}");
         foreach (var who in new[] { plain, own, free })
             await StoreAsync(who.Caller, 1_000);
         await App.Send<Result>(
@@ -189,10 +197,10 @@ public class ListingHouseholds
     [Test]
     public async Task Listing_by_storage_puts_the_household_that_stored_more_first_then_by_name()
     {
-        var token = Token();
-        var alder = await SignedUp.RegisterAsync(App, $"Alder {token}");
-        var birch = await SignedUp.RegisterAsync(App, $"Birch {token}");
-        var cedar = await SignedUp.RegisterAsync(App, $"Cedar {token}");
+        var token = CreateSearchMarker();
+        var alder = await RegisteredAccount.RegisterAsync(App, $"Alder {token}");
+        var birch = await RegisteredAccount.RegisterAsync(App, $"Birch {token}");
+        var cedar = await RegisteredAccount.RegisterAsync(App, $"Cedar {token}");
         await StoreAsync(birch.Caller, 5_000);
         await StoreAsync(alder.Caller, 100);
         await StoreAsync(cedar.Caller, 100);
@@ -210,9 +218,9 @@ public class ListingHouseholds
     [Test]
     public async Task Search_matches_part_of_a_name_ignoring_case_and_reads_percent_literally()
     {
-        var token = Token();
-        var wanted = await SignedUp.RegisterAsync(App, $"100% {token}");
-        await SignedUp.RegisterAsync(App, $"100x {token}");
+        var token = CreateSearchMarker();
+        var wanted = await RegisteredAccount.RegisterAsync(App, $"100% {token}");
+        await RegisteredAccount.RegisterAsync(App, $"100x {token}");
 
         var byName = await ListAsync($"  100% {token.ToUpperInvariant()}  ");
 
@@ -224,14 +232,14 @@ public class ListingHouseholds
     [Test]
     public async Task Households_are_listed_newest_first_then_unknown_creation_times_then_by_name()
     {
-        var token = Token();
+        var token = CreateSearchMarker();
         var start = new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero);
         App.Clock.Set(start);
-        var older = await SignedUp.RegisterAsync(App, $"Older {token}");
+        var older = await RegisteredAccount.RegisterAsync(App, $"Older {token}");
         App.Clock.Set(start.AddDays(2));
-        var newerB = await SignedUp.RegisterAsync(App, $"B newer {token}");
-        var newerA = await SignedUp.RegisterAsync(App, $"A newer {token}");
-        var unknown = await SignedUp.RegisterAsync(App, $"Unknown {token}");
+        var newerB = await RegisteredAccount.RegisterAsync(App, $"B newer {token}");
+        var newerA = await RegisteredAccount.RegisterAsync(App, $"A newer {token}");
+        var unknown = await RegisteredAccount.RegisterAsync(App, $"Unknown {token}");
         await ForgetCreatedAsync(unknown.Caller.HouseholdId);
 
         var found = await ListAsync(token);
@@ -253,9 +261,9 @@ public class ListingHouseholds
     [Test]
     public async Task Fifty_households_make_a_page_and_the_rest_the_next_one_and_a_page_past_the_end_is_empty()
     {
-        var token = Token();
+        var token = CreateSearchMarker();
         foreach (var n in Enumerable.Range(0, 51))
-            await SignedUp.RegisterAsync(App, $"Many{n:D2} {token}");
+            await RegisteredAccount.RegisterAsync(App, $"Many{n:D2} {token}");
 
         var first = await ListAsync(token, page: 1);
         var second = await ListAsync(token, page: 2);
@@ -271,10 +279,10 @@ public class ListingHouseholds
     [Test]
     public async Task A_household_started_by_registering_has_the_time_it_was_made_and_an_older_one_has_none()
     {
-        var token = Token();
+        var token = CreateSearchMarker();
         var made = new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero);
         App.Clock.Set(made);
-        var ana = await SignedUp.RegisterAsync(App, $"Ana {token}");
+        var ana = await RegisteredAccount.RegisterAsync(App, $"Ana {token}");
 
         var row = (await ListAsync(token)).Households.Single();
         await ForgetCreatedAsync(ana.Caller.HouseholdId);
@@ -285,7 +293,7 @@ public class ListingHouseholds
     }
 
     private Task StoreAsync(Caller caller, int bytes) =>
-        App.Through<HouseholdFiles, BlobId>(files =>
+        App.UsePortAsync<HouseholdFiles, BlobId>(files =>
             files.StoreAsync(
                 caller.HouseholdId,
                 new Blob(new byte[bytes], "application/octet-stream"),
@@ -293,10 +301,7 @@ public class ListingHouseholds
             )
         );
 
-    private static string Token() => Guid.NewGuid().ToString("N");
-
-    private static ModelUsage Costing(decimal usd) =>
-        new("a-model", (long)(usd * 1_000_000m), 0, new ModelPrice(1m, 0m));
+    private static string CreateSearchMarker() => Guid.NewGuid().ToString("N");
 
     private async Task<AdminHouseholdPage> ListAsync(
         string search,
@@ -322,11 +327,11 @@ public class ListingHouseholds
             )
         );
 
-    private async Task<IReadOnlyList<RecipeListing>> RecipesOf(Caller caller) =>
+    private async Task<IReadOnlyList<RecipeListing>> ListRecipesAsync(Caller caller) =>
         (await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(caller))).Value;
 
     private async Task<Result<ModelAnswer<Proposal>>> AskAsync(Caller caller, string input) =>
-        await App.Through<ModelCaller, Result<ModelAnswer<Proposal>>>(models =>
+        await App.UsePortAsync<ModelCaller, Result<ModelAnswer<Proposal>>>(models =>
             models.AskAsync<Proposal>(
                 caller,
                 ModelCapability.ExtractRecipe,

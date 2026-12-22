@@ -2,19 +2,19 @@ namespace KungFood.Kitchen.Tests;
 
 public class QuantityDisplayTests
 {
-    public static IEnumerable<FixtureRow> Rows() => KitchenFixtures.Rows;
+    public static IEnumerable<DisplayFixtureRow> GetRows() => DisplayFixtures.Rows;
 
-    private static DisplayedQuantity Show(FixtureRow row) =>
+    private static DisplayedQuantity Show(DisplayFixtureRow row) =>
         QuantityDisplay.Display(row.Input.Scale(row.Scale), row.View, row.Tolerance);
 
     [Test]
-    [MethodDataSource(nameof(Rows))]
-    public async Task Every_fixture_row_displays_as_the_golden_table_says(FixtureRow row)
+    [MethodDataSource(nameof(GetRows))]
+    public async Task Every_fixture_row_displays_as_the_golden_table_says(DisplayFixtureRow row)
     {
         var displayed = Show(row);
 
         await Assert
-            .That(KitchenFixtures.Describe(displayed))
+            .That(DisplayFixtures.Describe(displayed))
             .IsEqualTo(row.ExpectedStructure)
             .Because($"row '{row.Id}' structure");
         await Assert
@@ -26,8 +26,8 @@ public class QuantityDisplayTests
     [Test]
     public async Task Only_litres_and_kilograms_ever_print_a_decimal_point()
     {
-        await Assert.That(KitchenFixtures.Rows).IsNotEmpty();
-        foreach (var row in KitchenFixtures.Rows)
+        await Assert.That(DisplayFixtures.Rows).IsNotEmpty();
+        foreach (var row in DisplayFixtures.Rows)
         {
             var displayed = Show(row);
             var text = displayed.Render(row.Names);
@@ -47,7 +47,7 @@ public class QuantityDisplayTests
     [Test]
     public async Task A_display_never_has_more_than_two_terms()
     {
-        foreach (var row in KitchenFixtures.Rows)
+        foreach (var row in DisplayFixtures.Rows)
         {
             var displayed = Show(row);
 
@@ -71,7 +71,7 @@ public class QuantityDisplayTests
         );
 
         await Assert
-            .That(KitchenFixtures.Describe(named))
+            .That(DisplayFixtures.Describe(named))
             .IsEqualTo("Exact low=[Measure/rounded/3/2] high=[]");
         await Assert.That(named.Text).IsEqualTo("1½");
         await Assert.That(named.Render(new CountNames("clove", "cloves"))).IsEqualTo("1½ cloves");

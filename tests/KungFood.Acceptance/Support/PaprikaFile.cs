@@ -7,7 +7,7 @@ namespace KungFood.Acceptance.Support;
 /// <summary>An invented Paprika export, built at run time: a zip of gzipped JSON recipes, one with a photo.</summary>
 internal static class PaprikaFile
 {
-    public static byte[] Library()
+    public static byte[] CreateLibraryZip()
     {
         var photo = File.ReadAllBytes(
             Path.Combine(AppContext.BaseDirectory, "fixtures", "images", "orientation-1.jpg")

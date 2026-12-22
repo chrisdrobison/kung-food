@@ -71,7 +71,7 @@ public class ReadingPicturesWithEachProvider
             "sk-stand-in",
             server.Address.ToString().TrimEnd('/')
         );
-        var gateway = GatewayHost.Gateway(client, ("Models:Provider", "Anthropic"));
+        var gateway = GatewayHost.CreateGateway(client, ("Models:Provider", "Anthropic"));
 
         var outcome = await AskAsync(gateway, PdfAndPhoto);
 
@@ -110,7 +110,7 @@ public class ReadingPicturesWithEachProvider
             server.Address,
             new BasicAWSCredentials("stand-in", "stand-in")
         );
-        var gateway = GatewayHost.Gateway(client, ("Models:Provider", "Bedrock"));
+        var gateway = GatewayHost.CreateGateway(client, ("Models:Provider", "Bedrock"));
 
         var outcome = await AskAsync(gateway, PdfAndPhoto);
 
@@ -201,7 +201,7 @@ public class ReadingPicturesWithEachProvider
             "sk-stand-in",
             server.Address.ToString().TrimEnd('/')
         );
-        var gateway = GatewayHost.Gateway(client, ("Models:Provider", "Anthropic"));
+        var gateway = GatewayHost.CreateGateway(client, ("Models:Provider", "Anthropic"));
 
         var outcome = await AskAsync(gateway, [new ModelAttachment([1], "image/heic")]);
 
@@ -230,11 +230,17 @@ public class ReadingPicturesWithEachProvider
     [Test]
     public async Task Bedrock_and_Anthropic_route_the_capability_to_the_small_model_by_default()
     {
-        var bedrock = ScriptedChatClient.Replying(Answer.Replace("\\\"", "\""));
-        var anthropic = ScriptedChatClient.Replying(Answer.Replace("\\\"", "\""));
+        var bedrock = ScriptedChatClient.CreateReplying(Answer.Replace("\\\"", "\""));
+        var anthropic = ScriptedChatClient.CreateReplying(Answer.Replace("\\\"", "\""));
 
-        await AskAsync(GatewayHost.Gateway(bedrock, ("Models:Provider", "Bedrock")), PhotoOnly);
-        await AskAsync(GatewayHost.Gateway(anthropic, ("Models:Provider", "Anthropic")), PhotoOnly);
+        await AskAsync(
+            GatewayHost.CreateGateway(bedrock, ("Models:Provider", "Bedrock")),
+            PhotoOnly
+        );
+        await AskAsync(
+            GatewayHost.CreateGateway(anthropic, ("Models:Provider", "Anthropic")),
+            PhotoOnly
+        );
 
         await Assert
             .That(bedrock.Requests.Single().Options!.ModelId)
@@ -247,8 +253,8 @@ public class ReadingPicturesWithEachProvider
     [Test]
     public async Task The_text_call_with_no_files_sends_one_text_part_as_before()
     {
-        var client = ScriptedChatClient.Replying(Answer.Replace("\\\"", "\""));
-        var gateway = GatewayHost.Gateway(client, ("Models:Provider", "Bedrock"));
+        var client = ScriptedChatClient.CreateReplying(Answer.Replace("\\\"", "\""));
+        var gateway = GatewayHost.CreateGateway(client, ("Models:Provider", "Bedrock"));
 
         await gateway.AskAsync<ModelRecipeAnswer>(ModelCapability.ExtractRecipe, "i", "page text");
 
@@ -257,7 +263,7 @@ public class ReadingPicturesWithEachProvider
     }
 
     private static IModelGateway OpenAIGateway(StandInChatCompletions server, string provider) =>
-        GatewayHost.Gateway(
+        GatewayHost.CreateGateway(
             OpenAIModelsServices.Create("sk-stand-in", new Uri(server.Address, "/v1")),
             ("Models:Provider", provider),
             ($"Models:Routing:ReadRecipeFromImage:{provider}:Model", "a-vision-model"),

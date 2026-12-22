@@ -25,7 +25,7 @@ public class SignInTimeOverTheApi
         site.Bus.WhenInvokedMessageOf<RegisterAccountWithPassword>(_ => true)
             .RespondWith(Result.Ok());
 
-        await site.Client()
+        await site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/register/password",
                 new PasswordRegistration("sam@example.com", "Sam", "correct horse battery")

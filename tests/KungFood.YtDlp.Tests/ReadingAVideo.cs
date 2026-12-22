@@ -39,7 +39,7 @@ public class ReadingAVideo
         JsonSerializer.Serialize(
             new
             {
-                id = StandIn.Id,
+                id = StandInYtDlp.Id,
                 title = title ?? "Peanut Noodles",
                 channel,
                 uploader = "example_uploader",
@@ -56,7 +56,7 @@ public class ReadingAVideo
 
     private static Video CreateExpectedVideo(string? transcript) =>
         new(
-            StandIn.Id,
+            StandInYtDlp.Id,
             "Peanut Noodles",
             "Example Cook",
             "200 g noodles\n2 tbsp lime juice",
@@ -67,11 +67,11 @@ public class ReadingAVideo
     [Test]
     public async Task A_video_is_read_with_its_captions_one_line_to_an_event()
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.ServeInfo(BuildInfo(written: ["en"]));
         standIn.ServeCaptions(Json3);
 
-        var video = await standIn.CreateReader().ReadAsync(StandIn.Id);
+        var video = await standIn.CreateReader().ReadAsync(StandInYtDlp.Id);
 
         await Assert
             .That(video)
@@ -81,11 +81,11 @@ public class ReadingAVideo
     [Test]
     public async Task Only_the_video_id_reaches_the_program_and_the_two_steps_ask_for_the_information_then_the_captions()
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.ServeInfo(BuildInfo(written: ["en"]));
         standIn.ServeCaptions(Json3);
 
-        await standIn.CreateReader().ReadAsync(StandIn.Id);
+        await standIn.CreateReader().ReadAsync(StandInYtDlp.Id);
 
         var directory = standIn.GetWorkDirectory();
         await Assert
@@ -124,10 +124,10 @@ public class ReadingAVideo
     [Test]
     public async Task A_video_with_no_captions_is_read_without_a_transcript_and_without_a_second_step()
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.ServeInfo(BuildInfo(written: ["live_chat"]));
 
-        var video = await standIn.CreateReader().ReadAsync(StandIn.Id);
+        var video = await standIn.CreateReader().ReadAsync(StandInYtDlp.Id);
 
         await Assert.That(video).IsEqualTo(CreateExpectedVideo(null));
         await Assert.That(standIn.HasRun("captions")).IsFalse();
@@ -136,10 +136,10 @@ public class ReadingAVideo
     [Test]
     public async Task The_uploader_stands_in_for_a_missing_channel()
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.ServeInfo(BuildInfo(channel: null));
 
-        var video = await standIn.CreateReader().ReadAsync(StandIn.Id);
+        var video = await standIn.CreateReader().ReadAsync(StandInYtDlp.Id);
 
         await Assert.That(video!.Channel).IsEqualTo("example_uploader");
     }
@@ -152,11 +152,11 @@ public class ReadingAVideo
         string shell
     )
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.ServeInfo(BuildInfo(written: ["en"]));
         standIn.SetScript("captions", shell.Replace("video.info.json", "captions.en.json3"));
 
-        var video = await standIn.CreateReader().ReadAsync(StandIn.Id);
+        var video = await standIn.CreateReader().ReadAsync(StandInYtDlp.Id);
 
         await Assert.That(video).IsEqualTo(CreateExpectedVideo(null));
         await Assert.That(Directory.Exists(standIn.GetWorkDirectory())).IsFalse();
@@ -165,11 +165,11 @@ public class ReadingAVideo
     [Test]
     public async Task Captions_that_take_too_long_leave_the_video_without_a_transcript()
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.ServeInfo(BuildInfo(written: ["en"]));
         standIn.SetScript("captions", "sleep 30");
 
-        var video = await standIn.CreateReader(TimeSpan.FromSeconds(3)).ReadAsync(StandIn.Id);
+        var video = await standIn.CreateReader(TimeSpan.FromSeconds(3)).ReadAsync(StandInYtDlp.Id);
 
         await Assert.That(video).IsEqualTo(CreateExpectedVideo(null));
     }
@@ -177,10 +177,10 @@ public class ReadingAVideo
     [Test]
     public async Task A_run_that_fails_gives_nothing_and_leaves_no_files()
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.SetScript("info", "echo 'ERROR: unavailable' >&2; exit 1");
 
-        var video = await standIn.CreateReader().ReadAsync(StandIn.Id);
+        var video = await standIn.CreateReader().ReadAsync(StandInYtDlp.Id);
 
         await Assert.That(video).IsNull();
         await Assert.That(standIn.HasRun("info")).IsTrue();
@@ -198,10 +198,10 @@ public class ReadingAVideo
     )]
     public async Task An_answer_that_makes_no_sense_gives_nothing(string shell)
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.SetScript("info", shell);
 
-        await Assert.That(await standIn.CreateReader().ReadAsync(StandIn.Id)).IsNull();
+        await Assert.That(await standIn.CreateReader().ReadAsync(StandInYtDlp.Id)).IsNull();
         await Assert.That(Directory.Exists(standIn.GetWorkDirectory())).IsFalse();
     }
 
@@ -209,28 +209,28 @@ public class ReadingAVideo
     [Test]
     public async Task A_video_with_neither_description_nor_captions_gives_nothing()
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.ServeInfo("""{"title":"youtube video #aB3_dE-6gH9","description":null}""");
 
-        await Assert.That(await standIn.CreateReader().ReadAsync(StandIn.Id)).IsNull();
+        await Assert.That(await standIn.CreateReader().ReadAsync(StandInYtDlp.Id)).IsNull();
     }
 
     [Test]
     public async Task A_server_with_no_program_gives_nothing()
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         File.Delete(standIn.Program);
 
-        await Assert.That(await standIn.CreateReader().ReadAsync(StandIn.Id)).IsNull();
+        await Assert.That(await standIn.CreateReader().ReadAsync(StandInYtDlp.Id)).IsNull();
     }
 
     [Test]
     public async Task A_run_over_its_time_gives_nothing_and_the_programs_whole_process_tree_is_stopped()
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.SetScript("info", """sleep 30 & echo $! > "$here/child.pid"; wait""");
 
-        var video = await standIn.CreateReader(TimeSpan.FromSeconds(3)).ReadAsync(StandIn.Id);
+        var video = await standIn.CreateReader(TimeSpan.FromSeconds(3)).ReadAsync(StandInYtDlp.Id);
 
         await Assert.That(video).IsNull();
         await WaitUntilStoppedAsync(standIn);
@@ -240,11 +240,11 @@ public class ReadingAVideo
     [Test]
     public async Task A_caller_that_gives_up_stops_the_program()
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.SetScript("info", """sleep 30 & echo $! > "$here/child.pid"; wait""");
         using var gone = new CancellationTokenSource();
 
-        var reading = standIn.CreateReader().ReadAsync(StandIn.Id, gone.Token);
+        var reading = standIn.CreateReader().ReadAsync(StandInYtDlp.Id, gone.Token);
         await WaitUntilAsync(() => FindChildProcessId(standIn) is not null);
         await gone.CancelAsync();
 
@@ -256,7 +256,7 @@ public class ReadingAVideo
     [Test]
     public async Task No_more_than_two_videos_are_read_at_once()
     {
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.SetScript(
             "info",
             """echo run >> "$here/started"; while [ ! -f "$here/release" ]; do sleep 0.05; done; exit 1"""
@@ -267,7 +267,7 @@ public class ReadingAVideo
                 ? File.ReadAllLines(standIn.GetPath("started")).Length
                 : 0;
 
-        var reads = Enumerable.Range(0, 3).Select(_ => reader.ReadAsync(StandIn.Id)).ToArray();
+        var reads = Enumerable.Range(0, 3).Select(_ => reader.ReadAsync(StandInYtDlp.Id)).ToArray();
         await WaitUntilAsync(() => CountStarted() >= 2);
         await Task.Delay(500);
 
@@ -281,10 +281,10 @@ public class ReadingAVideo
     public async Task The_servers_environment_does_not_reach_the_program()
     {
         System.Environment.SetEnvironmentVariable("KUNGFOOD_TEST_SECRET", "do-not-pass");
-        using var standIn = new StandIn();
+        using var standIn = new StandInYtDlp();
         standIn.ServeInfo(BuildInfo());
 
-        await standIn.CreateReader().ReadAsync(StandIn.Id);
+        await standIn.CreateReader().ReadAsync(StandInYtDlp.Id);
 
         var environment = standIn.ReadEnvironment("info");
         var directory = standIn.GetWorkDirectory();
@@ -312,13 +312,13 @@ public class ReadingAVideo
             await Assert.That(environment[name]).IsEqualTo(directory);
     }
 
-    private static int? FindChildProcessId(StandIn standIn) =>
+    private static int? FindChildProcessId(StandInYtDlp standIn) =>
         File.Exists(standIn.GetPath("child.pid"))
         && int.TryParse(File.ReadAllText(standIn.GetPath("child.pid")), out var id)
             ? id
             : null;
 
-    private static Task WaitUntilStoppedAsync(StandIn standIn)
+    private static Task WaitUntilStoppedAsync(StandInYtDlp standIn)
     {
         var id = FindChildProcessId(standIn)
             ?? throw new InvalidOperationException("The run never started.");

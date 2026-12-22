@@ -19,7 +19,7 @@ public class HouseholdScopeGuard
     [Test]
     public async Task Every_entity_of_household_data_has_a_query_filter_on_the_current_household()
     {
-        var unfiltered = HouseholdEntities()
+        var unfiltered = ListHouseholdEntities()
             .Where(type => !type.GetDeclaredQueryFilters().Any())
             .Select(type => type.DisplayName());
 
@@ -34,7 +34,7 @@ public class HouseholdScopeGuard
     [Test]
     public async Task The_entities_guarded_include_the_household_tables_the_model_has()
     {
-        var names = HouseholdEntities().Select(type => type.GetTableName()).ToList();
+        var names = ListHouseholdEntities().Select(type => type.GetTableName()).ToList();
 
         await Assert.That(names).Contains("Households");
         await Assert.That(names).Contains("Recipes");
@@ -46,8 +46,8 @@ public class HouseholdScopeGuard
     [Test]
     public async Task A_raw_statement_on_a_household_table_names_the_HouseholdId_column()
     {
-        var tables = HouseholdEntities().Select(type => type.GetTableName()!).ToList();
-        var statements = RawSqlStatements.InPostgresDataSource();
+        var tables = ListHouseholdEntities().Select(type => type.GetTableName()!).ToList();
+        var statements = RawSqlStatements.FindPostgresStatements();
 
         var unscoped = statements
             .Where(s =>
@@ -72,8 +72,8 @@ public class HouseholdScopeGuard
     [Test]
     public async Task Each_exemption_still_covers_a_statement_that_needs_it()
     {
-        var tables = HouseholdEntities().Select(type => type.GetTableName()!).ToList();
-        var statements = RawSqlStatements.InPostgresDataSource();
+        var tables = ListHouseholdEntities().Select(type => type.GetTableName()!).ToList();
+        var statements = RawSqlStatements.FindPostgresStatements();
 
         var stale = NotScopedToOneHousehold.Keys.Where(file =>
             !statements.Any(s =>
@@ -94,7 +94,7 @@ public class HouseholdScopeGuard
             && sql.Contains("\"HouseholdId\"")
         );
 
-    private static IEnumerable<IEntityType> HouseholdEntities()
+    private static IEnumerable<IEntityType> ListHouseholdEntities()
     {
         using var db = new KungFoodDbContext(
             new DbContextOptionsBuilder<KungFoodDbContext>().UseNpgsql("Host=unused").Options

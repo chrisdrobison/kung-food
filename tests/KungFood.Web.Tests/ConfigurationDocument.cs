@@ -64,7 +64,7 @@ public class ConfigurationDocument
         );
         text.Append("## Settings\n\n");
 
-        foreach (var type in SettingsClasses().OrderBy(Section, StringComparer.Ordinal))
+        foreach (var type in FindSettingsClasses().OrderBy(GetSectionName, StringComparer.Ordinal))
             RenderSection(text, type);
 
         text.Append("## Local development: the AppHost\n\n");
@@ -75,7 +75,7 @@ public class ConfigurationDocument
         return text.ToString();
     }
 
-    private static string Section(Type type) =>
+    private static string GetSectionName(Type type) =>
         (string)
             type.GetField(
                         "Section",
@@ -83,7 +83,7 @@ public class ConfigurationDocument
                     )!
                 .GetRawConstantValue()!;
 
-    private static IEnumerable<Type> SettingsClasses()
+    private static IEnumerable<Type> FindSettingsClasses()
     {
         var found = new Dictionary<string, Loaded>();
         var pending = new Stack<Loaded>();
@@ -111,9 +111,9 @@ public class ConfigurationDocument
 
     private static void RenderSection(StringBuilder text, Type type)
     {
-        var section = Section(type);
+        var section = GetSectionName(type);
         var instance = Activator.CreateInstance(type, nonPublic: true)!;
-        var summary = SummaryOf($"T:{type.FullName}", type.Assembly, false)
+        var summary = ReadSummary($"T:{type.FullName}", type.Assembly, false)
             ?? throw new InvalidOperationException(
                 $"{type.FullName} has no <summary>; every settings class needs one."
             );
@@ -122,12 +122,12 @@ public class ConfigurationDocument
         text.Append(
             "| Key | Environment variable | Type | Default | Summary |\n|---|---|---|---|---|\n"
         );
-        foreach (var property in Properties(type))
+        foreach (var property in GetSettableProperties(type))
             AddRows(text, section, property, instance);
         text.Append('\n');
     }
 
-    private static IEnumerable<PropertyInfo> Properties(Type type) =>
+    private static IEnumerable<PropertyInfo> GetSettableProperties(Type type) =>
         type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             .Where(property => property.SetMethod is { IsPublic: true })
             .OrderBy(property => property.MetadataToken);
@@ -142,7 +142,7 @@ public class ConfigurationDocument
         var key =
             $"{prefix}:{property.GetCustomAttribute<ConfigurationKeyNameAttribute>()?.Name ?? property.Name}";
         var owner = property.DeclaringType!;
-        var summary = SummaryOf($"P:{owner.FullName}.{property.Name}", owner.Assembly, true)
+        var summary = ReadSummary($"P:{owner.FullName}.{property.Name}", owner.Assembly, true)
             ?? throw new InvalidOperationException(
                 $"{owner.FullName}.{property.Name} has no <summary>; every setting needs one."
             );
@@ -151,7 +151,7 @@ public class ConfigurationDocument
 
         if (IsDictionary(type, out var valueType))
         {
-            Row(text, key, property, "map", Default(property, value), summary);
+            AppendRow(text, key, property, "map", FormatDefault(property, value), summary);
             var leaf = valueType;
             var path = $"{key}:<key>";
             while (IsDictionary(leaf, out var inner))
@@ -161,18 +161,25 @@ public class ConfigurationDocument
             }
 
             var element = Activator.CreateInstance(leaf, nonPublic: true)!;
-            foreach (var nested in Properties(leaf))
+            foreach (var nested in GetSettableProperties(leaf))
                 AddRows(text, path, nested, element);
             return;
         }
 
         if (IsScalarList(type))
         {
-            Row(text, $"{key}:<n>", property, "list of strings", Default(property, value), summary);
+            AppendRow(
+                text,
+                $"{key}:<n>",
+                property,
+                "list of strings",
+                FormatDefault(property, value),
+                summary
+            );
             return;
         }
 
-        Row(text, key, property, TypeName(type), Default(property, value), summary);
+        AppendRow(text, key, property, DescribeType(type), FormatDefault(property, value), summary);
     }
 
     private static bool IsDictionary(Type type, out Type valueType)
@@ -203,7 +210,7 @@ public class ConfigurationDocument
                 || type.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>)
             );
 
-    private static string TypeName(Type type)
+    private static string DescribeType(Type type)
     {
         if (type == typeof(string))
             return "string";
@@ -222,7 +229,7 @@ public class ConfigurationDocument
         );
     }
 
-    private static string Default(PropertyInfo property, object? value)
+    private static string FormatDefault(PropertyInfo property, object? value)
     {
         if (property.GetCustomAttribute<RequiredAttribute>() is not null)
             return "required";
@@ -245,7 +252,7 @@ public class ConfigurationDocument
         };
     }
 
-    private static void Row(
+    private static void AppendRow(
         StringBuilder text,
         string key,
         PropertyInfo property,
@@ -264,7 +271,7 @@ public class ConfigurationDocument
         );
     }
 
-    private static string? SummaryOf(string memberId, Loaded assembly, bool inTable)
+    private static string? ReadSummary(string memberId, Loaded assembly, bool inTable)
     {
         var path = Path.ChangeExtension(assembly.Location, ".xml");
         if (!File.Exists(path))
@@ -279,11 +286,11 @@ public class ConfigurationDocument
         if (member?.Element("summary") is not { } summary)
             return null;
 
-        var rendered = Regex.Replace(Inline(summary.Nodes(), inTable), @"\s+", " ").Trim();
+        var rendered = Regex.Replace(RenderInline(summary.Nodes(), inTable), @"\s+", " ").Trim();
         return rendered.Length == 0 ? null : rendered;
     }
 
-    private static string Inline(IEnumerable<XNode> nodes, bool inTable)
+    private static string RenderInline(IEnumerable<XNode> nodes, bool inTable)
     {
         var text = new StringBuilder();
         foreach (var node in nodes)
@@ -310,7 +317,7 @@ public class ConfigurationDocument
                     text.Append('`').Append((string?)parameter.Attribute("name")).Append('`');
                     break;
                 case XElement element:
-                    text.Append(Inline(element.Nodes(), inTable));
+                    text.Append(RenderInline(element.Nodes(), inTable));
                     break;
             }
         }
@@ -329,7 +336,7 @@ public class ConfigurationDocument
         var rows = new List<string>();
         foreach (Match match in Regex.Matches(source, @"AddParameter\("))
         {
-            var call = CallFrom(source, match.Index + match.Length - 1);
+            var call = ExtractCall(source, match.Index + match.Length - 1);
             var name = Regex.Match(call, "\"([^\"]+)\"") is { Success: true } literal
                 ? literal.Groups[1].Value
                 : throw new InvalidOperationException(
@@ -358,7 +365,7 @@ public class ConfigurationDocument
                     sets.Add($"`{use.Groups[1].Value}`");
                 foreach (Match connection in Regex.Matches(source, @"AddConnectionString\("))
                 {
-                    var statement = CallFrom(source, connection.Index + connection.Length - 1);
+                    var statement = ExtractCall(source, connection.Index + connection.Length - 1);
                     if (statement.Contains("{" + id + "}"))
                         sets.Add(
                             $"the `{Regex.Match(statement, "\"([^\"]+)\"").Groups[1].Value}` connection string"
@@ -402,7 +409,7 @@ public class ConfigurationDocument
         }
     }
 
-    private static string CallFrom(string source, int open)
+    private static string ExtractCall(string source, int open)
     {
         var depth = 0;
         for (var i = open; i < source.Length; i++)
@@ -414,16 +421,5 @@ public class ConfigurationDocument
         }
 
         throw new InvalidOperationException($"Unbalanced parentheses in {AppHostFile}.");
-    }
-
-    private static string FindRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "KungFood.slnx")))
-            dir = dir.Parent;
-        return dir?.FullName
-            ?? throw new InvalidOperationException(
-                "KungFood.slnx not found above the test directory."
-            );
     }
 }

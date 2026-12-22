@@ -12,7 +12,7 @@ vi.mock('virtual:pwa-register/vue', () => ({
 
 const { default: UpdatePrompt } = await import('./UpdatePrompt.vue')
 
-const named = (root: HTMLElement, label: string) =>
+const findNamed = (root: HTMLElement, label: string) =>
   [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)
 
 beforeEach(() => {
@@ -32,14 +32,14 @@ describe('UpdatePrompt', () => {
     needRefresh.value = true
     await flushPromises()
     expect(root.querySelector('[role="status"]')?.textContent).toContain('new version')
-    expect(named(root, 'Update')).toBeDefined()
+    expect(findNamed(root, 'Update')).toBeDefined()
   })
 
   it('activates the new version and reloads when accepted', async () => {
     const { root } = mountApp(() => h(UpdatePrompt))
     needRefresh.value = true
     await flushPromises()
-    named(root, 'Update')!.click()
+    findNamed(root, 'Update')!.click()
     expect(updateServiceWorker).toHaveBeenCalledWith(true)
   })
 
@@ -47,7 +47,7 @@ describe('UpdatePrompt', () => {
     const { root } = mountApp(() => h(UpdatePrompt))
     needRefresh.value = true
     await flushPromises()
-    named(root, 'Later')!.click()
+    findNamed(root, 'Later')!.click()
     await flushPromises()
     expect(root.querySelector('[role="status"]')).toBeNull()
     expect(updateServiceWorker).not.toHaveBeenCalled()

@@ -17,32 +17,35 @@ internal static class SourceTree
         ".git",
     ];
 
-    public static IReadOnlyList<string> Projects() =>
+    public static IReadOnlyList<string> ListProjects() =>
         [
             .. new[] { "src", Path.Combine("src", "DataSources") }
                 .Select(area => Path.Combine(Root, area))
                 .Where(Directory.Exists)
                 .SelectMany(area => Directory.EnumerateDirectories(area, "KungFood.*"))
                 .SelectMany(dir => Directory.EnumerateFiles(dir, "KungFood.*.csproj"))
-                .Select(Name)
+                .Select(GetFileName)
                 .Order(),
         ];
 
-    public static IReadOnlyList<string> ProjectReferences(string project, string area = "src") =>
+    public static IReadOnlyList<string> ReadProjectReferences(
+        string project,
+        string area = "src"
+    ) =>
         [
             .. XDocument
-                .Load(ProjectFile(project, area))
+                .Load(GetProjectFile(project, area))
                 .Descendants("ProjectReference")
-                .Select(r => Name(r.Attribute("Include")!.Value.Replace('\\', '/'))),
+                .Select(r => GetFileName(r.Attribute("Include")!.Value.Replace('\\', '/'))),
         ];
 
     // Added to every project by Directory.Packages.props; they run at build time and ship no code.
     private static readonly string[] BuildTools = ["CSharpier.MsBuild"];
 
     /// <summary>Reads every package the project resolves, transitive ones included, build tools excluded.</summary>
-    public static IReadOnlyList<string> ResolvedPackages(string project, string area = "src")
+    public static IReadOnlyList<string> ReadResolvedPackages(string project, string area = "src")
     {
-        var assets = Path.Combine(ProjectDirectory(project, area), "obj", "project.assets.json");
+        var assets = Path.Combine(GetProjectDirectory(project, area), "obj", "project.assets.json");
         using var json = JsonDocument.Parse(File.ReadAllText(assets));
         return
         [
@@ -56,10 +59,10 @@ internal static class SourceTree
     }
 
     /// <summary>Reads hand-written C# under the folders, skipping build output, migrations and generated code.</summary>
-    public static IReadOnlyList<SourceFile> CSharpFiles(params string[] areas) =>
+    public static IReadOnlyList<SourceFile> ReadCSharpFiles(params string[] areas) =>
         [
             .. areas
-                .SelectMany(area => Walk(Path.Combine(Root, area)))
+                .SelectMany(area => EnumerateSourceFiles(Path.Combine(Root, area)))
                 .Where(path =>
                     !path.EndsWith(".g.cs", StringComparison.Ordinal)
                     && !path.EndsWith(".feature.cs", StringComparison.Ordinal)
@@ -71,7 +74,7 @@ internal static class SourceTree
                 .OrderBy(file => file.Path, StringComparer.Ordinal),
         ];
 
-    private static IEnumerable<string> Walk(string directory)
+    private static IEnumerable<string> EnumerateSourceFiles(string directory)
     {
         if (!Directory.Exists(directory))
             yield break;
@@ -84,12 +87,12 @@ internal static class SourceTree
             if (SkippedDirectories.Contains(Path.GetFileName(child)))
                 continue;
 
-            foreach (var file in Walk(child))
+            foreach (var file in EnumerateSourceFiles(child))
                 yield return file;
         }
     }
 
-    private static string ProjectDirectory(string project, string area) =>
+    private static string GetProjectDirectory(string project, string area) =>
         new[]
         {
             Path.Combine(Root, area, $"KungFood.{project}"),
@@ -99,10 +102,10 @@ internal static class SourceTree
             $"No project folder for KungFood.{project} under {area}."
         );
 
-    private static string ProjectFile(string project, string area) =>
-        Path.Combine(ProjectDirectory(project, area), $"KungFood.{project}.csproj");
+    private static string GetProjectFile(string project, string area) =>
+        Path.Combine(GetProjectDirectory(project, area), $"KungFood.{project}.csproj");
 
-    private static string Name(string path) =>
+    private static string GetFileName(string path) =>
         Path.GetFileNameWithoutExtension(path)["KungFood.".Length..];
 
     private static string FindRoot()

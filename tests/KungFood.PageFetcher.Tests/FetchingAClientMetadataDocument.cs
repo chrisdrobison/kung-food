@@ -24,11 +24,11 @@ public class FetchingAClientMetadataDocument
     public async Task A_good_document_comes_back_with_its_name_and_redirects()
     {
         await using var site = await LocalSite.StartAsync(c =>
-            Serve(c, ClientMetadataHost.Document())
+            Serve(c, ClientMetadataHost.BuildDocumentJson())
         );
         await using var services = ClientMetadataHost.Build(site);
 
-        var outcome = await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        var outcome = await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
 
         await Assert.That(outcome.Failure).IsNull();
         await Assert.That(outcome.Document!.ClientName).IsEqualTo("Claude");
@@ -42,12 +42,14 @@ public class FetchingAClientMetadataDocument
     public async Task A_json_media_type_with_a_suffix_is_json()
     {
         await using var site = await LocalSite.StartAsync(c =>
-            Serve(c, ClientMetadataHost.Document(), "application/client+json")
+            Serve(c, ClientMetadataHost.BuildDocumentJson(), "application/client+json")
         );
         await using var services = ClientMetadataHost.Build(site);
 
         await Assert
-            .That((await services.Source().GetAsync(ClientMetadataHost.ClientId)).Document)
+            .That(
+                (await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId)).Document
+            )
             .IsNotNull();
     }
 
@@ -55,17 +57,17 @@ public class FetchingAClientMetadataDocument
     public async Task A_redirect_is_not_followed_and_is_a_bad_status()
     {
         await using var other = await LocalSite.StartAsync(c =>
-            Serve(c, ClientMetadataHost.Document())
+            Serve(c, ClientMetadataHost.BuildDocumentJson())
         );
         await using var site = await LocalSite.StartAsync(c =>
         {
             c.Response.StatusCode = 302;
-            c.Response.Headers.Location = other.Url("/oauth/client.json").ToString();
+            c.Response.Headers.Location = other.BuildUrl("/oauth/client.json").ToString();
             return Task.CompletedTask;
         });
         await using var services = ClientMetadataHost.Build(site);
 
-        var outcome = await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        var outcome = await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
 
         await Assert.That(outcome.Failure).IsEqualTo(ClientMetadataFailure.BadStatus);
         await Assert.That(other.Requests).IsEmpty();
@@ -85,7 +87,9 @@ public class FetchingAClientMetadataDocument
         await using var services = ClientMetadataHost.Build(site);
 
         await Assert
-            .That((await services.Source().GetAsync(ClientMetadataHost.ClientId)).Failure)
+            .That(
+                (await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId)).Failure
+            )
             .IsEqualTo(ClientMetadataFailure.BadStatus);
     }
 
@@ -94,13 +98,13 @@ public class FetchingAClientMetadataDocument
     {
         var padding = new string('x', 6000);
         await using var declared = await LocalSite.StartAsync(c =>
-            Serve(c, ClientMetadataHost.Document(extra: $"\"x\":\"{padding}\""))
+            Serve(c, ClientMetadataHost.BuildDocumentJson(extra: $"\"x\":\"{padding}\""))
         );
         await using var unsaid = await LocalSite.StartAsync(async c =>
         {
             c.Response.ContentType = "application/json";
             var body = Encoding.UTF8.GetBytes(
-                ClientMetadataHost.Document(extra: $"\"x\":\"{padding}\"")
+                ClientMetadataHost.BuildDocumentJson(extra: $"\"x\":\"{padding}\"")
             );
             await c.Response.Body.WriteAsync(body.AsMemory(0, 2000));
             await c.Response.Body.FlushAsync();
@@ -110,10 +114,10 @@ public class FetchingAClientMetadataDocument
         await using var second = ClientMetadataHost.Build(unsaid);
 
         await Assert
-            .That((await first.Source().GetAsync(ClientMetadataHost.ClientId)).Failure)
+            .That((await first.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId)).Failure)
             .IsEqualTo(ClientMetadataFailure.TooLarge);
         await Assert
-            .That((await second.Source().GetAsync(ClientMetadataHost.ClientId)).Failure)
+            .That((await second.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId)).Failure)
             .IsEqualTo(ClientMetadataFailure.TooLarge);
     }
 
@@ -125,7 +129,7 @@ public class FetchingAClientMetadataDocument
         );
         await using var services = ClientMetadataHost.Build(site);
 
-        var outcome = await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        var outcome = await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
 
         await Assert.That(outcome.Failure).IsEqualTo(ClientMetadataFailure.DocumentRefused);
     }
@@ -136,14 +140,14 @@ public class FetchingAClientMetadataDocument
         await using var site = await LocalSite.StartAsync(c =>
             Serve(
                 c,
-                ClientMetadataHost.Document(
+                ClientMetadataHost.BuildDocumentJson(
                     extra: "\"token_endpoint_auth_method\":\"private_key_jwt\""
                 )
             )
         );
         await using var services = ClientMetadataHost.Build(site);
 
-        var outcome = await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        var outcome = await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
 
         await Assert.That(outcome.Failure).IsEqualTo(ClientMetadataFailure.DocumentRefused);
         await Assert
@@ -155,11 +159,11 @@ public class FetchingAClientMetadataDocument
     public async Task A_document_that_names_another_client_id_is_refused()
     {
         await using var site = await LocalSite.StartAsync(c =>
-            Serve(c, ClientMetadataHost.Document("https://claude.ai/oauth/other.json"))
+            Serve(c, ClientMetadataHost.BuildDocumentJson("https://claude.ai/oauth/other.json"))
         );
         await using var services = ClientMetadataHost.Build(site);
 
-        var outcome = await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        var outcome = await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
 
         await Assert.That(outcome.Problem).IsEqualTo(ClientMetadataProblem.ClientIdDiffers);
     }
@@ -170,14 +174,14 @@ public class FetchingAClientMetadataDocument
         await using var site = await LocalSite.StartAsync(async c =>
         {
             await Task.Delay(TimeSpan.FromSeconds(5), c.RequestAborted);
-            await Serve(c, ClientMetadataHost.Document());
+            await Serve(c, ClientMetadataHost.BuildDocumentJson());
         });
         await using var services = ClientMetadataHost.Build(
             site,
             timeout: TimeSpan.FromMilliseconds(300)
         );
 
-        var outcome = await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        var outcome = await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
 
         await Assert.That(outcome.Failure).IsEqualTo(ClientMetadataFailure.TimedOut);
     }
@@ -194,11 +198,11 @@ public class FetchingAClientMetadataDocument
     )
     {
         await using var site = await LocalSite.StartAsync(c =>
-            Serve(c, ClientMetadataHost.Document(clientId))
+            Serve(c, ClientMetadataHost.BuildDocumentJson(clientId))
         );
         await using var services = ClientMetadataHost.Build(site);
 
-        var outcome = await services.Source().GetAsync(clientId);
+        var outcome = await services.GetMetadataSource().GetAsync(clientId);
 
         await Assert.That(outcome.Failure).IsEqualTo(ClientMetadataFailure.ClientIdNotAllowed);
         await Assert.That(site.Requests).IsEmpty();
@@ -209,19 +213,25 @@ public class FetchingAClientMetadataDocument
     {
         const string id = "https://assistant.home.example/c.json";
         await using var site = await LocalSite.StartAsync(c =>
-            Serve(c, ClientMetadataHost.Document(id))
+            Serve(c, ClientMetadataHost.BuildDocumentJson(id))
         );
         await using var services = ClientMetadataHost.Build(
             site,
             extraHosts: ["assistant.home.example"]
         );
 
-        await Assert.That((await services.Source().GetAsync(id)).Document).IsNotNull();
+        await Assert.That((await services.GetMetadataSource().GetAsync(id)).Document).IsNotNull();
         await Assert
-            .That((await services.Source().GetAsync(ClientMetadataHost.ClientId)).Failure)
+            .That(
+                (await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId)).Failure
+            )
             .IsNotEqualTo(ClientMetadataFailure.ClientIdNotAllowed);
         await Assert
-            .That((await services.Source().GetAsync("https://other.example/c.json")).Failure)
+            .That(
+                (
+                    await services.GetMetadataSource().GetAsync("https://other.example/c.json")
+                ).Failure
+            )
             .IsEqualTo(ClientMetadataFailure.ClientIdNotAllowed);
     }
 
@@ -235,7 +245,9 @@ public class FetchingAClientMetadataDocument
     {
         await using var services = ClientMetadataHost.Build(extraHosts: [host]);
 
-        var outcome = await services.Source().GetAsync($"https://{host}/oauth/client.json");
+        var outcome = await services
+            .GetMetadataSource()
+            .GetAsync($"https://{host}/oauth/client.json");
 
         await Assert.That(outcome.Failure).IsEqualTo(ClientMetadataFailure.Unreachable);
         await Assert.That(outcome.Document).IsNull();
@@ -246,17 +258,17 @@ public class FetchingAClientMetadataDocument
     {
         var clock = new ManualTime(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero));
         await using var site = await LocalSite.StartAsync(c =>
-            Serve(c, ClientMetadataHost.Document(), cache: "max-age=600")
+            Serve(c, ClientMetadataHost.BuildDocumentJson(), cache: "max-age=600")
         );
         await using var services = ClientMetadataHost.Build(site, clock: clock);
 
-        await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
         clock.Advance(TimeSpan.FromMinutes(9));
-        await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
         await Assert.That(site.Requests.Count).IsEqualTo(1);
 
         clock.Advance(TimeSpan.FromMinutes(2));
-        await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
         await Assert.That(site.Requests.Count).IsEqualTo(2);
     }
 
@@ -265,17 +277,17 @@ public class FetchingAClientMetadataDocument
     {
         var clock = new ManualTime(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero));
         await using var site = await LocalSite.StartAsync(c =>
-            Serve(c, ClientMetadataHost.Document(), cache: "max-age=31536000")
+            Serve(c, ClientMetadataHost.BuildDocumentJson(), cache: "max-age=31536000")
         );
         await using var services = ClientMetadataHost.Build(site, clock: clock);
 
-        await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
         clock.Advance(TimeSpan.FromHours(23));
-        await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
         await Assert.That(site.Requests.Count).IsEqualTo(1);
 
         clock.Advance(TimeSpan.FromHours(2));
-        await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
         await Assert.That(site.Requests.Count).IsEqualTo(2);
     }
 
@@ -286,12 +298,12 @@ public class FetchingAClientMetadataDocument
     public async Task A_document_the_headers_say_not_to_keep_is_fetched_every_time(string cache)
     {
         await using var site = await LocalSite.StartAsync(c =>
-            Serve(c, ClientMetadataHost.Document(), cache: cache)
+            Serve(c, ClientMetadataHost.BuildDocumentJson(), cache: cache)
         );
         await using var services = ClientMetadataHost.Build(site);
 
-        await services.Source().GetAsync(ClientMetadataHost.ClientId);
-        await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
+        await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
 
         await Assert.That(site.Requests.Count).IsEqualTo(2);
     }
@@ -308,13 +320,13 @@ public class FetchingAClientMetadataDocument
                 return Task.CompletedTask;
             }
 
-            return Serve(c, ClientMetadataHost.Document(), cache: "max-age=600");
+            return Serve(c, ClientMetadataHost.BuildDocumentJson(), cache: "max-age=600");
         });
         await using var services = ClientMetadataHost.Build(site);
 
-        var first = await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        var first = await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
         broken = false;
-        var second = await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        var second = await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
 
         await Assert.That(first.Failure).IsEqualTo(ClientMetadataFailure.BadStatus);
         await Assert.That(second.Document).IsNotNull();
@@ -327,14 +339,14 @@ public class FetchingAClientMetadataDocument
         await using var site = await LocalSite.StartAsync(c =>
             Serve(
                 c,
-                ClientMetadataHost.Document(extra: "\"client_secret\":\"x\""),
+                ClientMetadataHost.BuildDocumentJson(extra: "\"client_secret\":\"x\""),
                 cache: "max-age=600"
             )
         );
         await using var services = ClientMetadataHost.Build(site);
 
-        await services.Source().GetAsync(ClientMetadataHost.ClientId);
-        await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
+        await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
 
         await Assert.That(site.Requests.Count).IsEqualTo(2);
     }
@@ -343,11 +355,11 @@ public class FetchingAClientMetadataDocument
     public async Task Without_the_test_setting_loopback_is_refused_so_the_local_server_is_never_asked()
     {
         await using var site = await LocalSite.StartAsync(c =>
-            Serve(c, ClientMetadataHost.Document())
+            Serve(c, ClientMetadataHost.BuildDocumentJson())
         );
         await using var services = ClientMetadataHost.Build(site: null);
 
-        var outcome = await services.Source().GetAsync(ClientMetadataHost.ClientId);
+        var outcome = await services.GetMetadataSource().GetAsync(ClientMetadataHost.ClientId);
 
         await Assert.That(outcome.Document).IsNull();
         await Assert.That(site.Requests).IsEmpty();

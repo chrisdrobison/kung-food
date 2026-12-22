@@ -15,7 +15,7 @@ internal static class AssistantRecipes
         "Claude Code on my laptop"
     );
 
-    public static IReadOnlyList<AssistantIngredientGroup> Lentils() =>
+    public static IReadOnlyList<AssistantIngredientGroup> CreateLentilIngredients() =>
         [
             new AssistantIngredientGroup(
                 null,
@@ -24,10 +24,10 @@ internal static class AssistantRecipes
             new AssistantIngredientGroup("To finish", ["Salt, to taste"]),
         ];
 
-    public static IReadOnlyList<AssistantStepGroup> Simmer() =>
+    public static IReadOnlyList<AssistantStepGroup> CreateSimmerSteps() =>
         [new AssistantStepGroup(null, ["Heat the oil.", "Simmer the lentils for 25 minutes."])];
 
-    public static SaveRecipeFromAssistant Make(
+    public static SaveRecipeFromAssistant CreateSaveCommand(
         Caller caller,
         string title = "Smoky lentil stew",
         IReadOnlyList<AssistantIngredientGroup>? ingredients = null,
@@ -43,8 +43,8 @@ internal static class AssistantRecipes
             null,
             null,
             title,
-            ingredients ?? Lentils(),
-            steps ?? Simmer(),
+            ingredients ?? CreateLentilIngredients(),
+            steps ?? CreateSimmerSteps(),
             yield,
             10,
             30,
@@ -67,6 +67,7 @@ internal static class AssistantRecipes
     public static Task<Result<Recipe>> Read(UseCaseSystem app, Caller who, Guid id) =>
         app.Send<Result<Recipe>>(new GetRecipe(who, id));
 
-    public static (Quantity? Quantity, string? Food, string? Note) Shape(IngredientLine line) =>
-        (line.Quantity, line.Food, line.Note);
+    public static (Quantity? Quantity, string? Food, string? Note) DescribeLine(
+        IngredientLine line
+    ) => (line.Quantity, line.Food, line.Note);
 }

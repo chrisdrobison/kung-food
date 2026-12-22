@@ -24,7 +24,7 @@ public static class DocumentFixtures
     ];
 
     /// <summary>A PDF whose pages each hold the given lines, one printed line to a line.</summary>
-    public static byte[] Pdf(params string[][] pages)
+    public static byte[] CreatePdf(params string[][] pages)
     {
         var builder = new PdfDocumentBuilder();
         var font = builder.AddStandard14Font(Standard14Font.Helvetica);
@@ -38,10 +38,10 @@ public static class DocumentFixtures
         return builder.Build();
     }
 
-    public static byte[] StewPdf() => Pdf(StewLines);
+    public static byte[] CreateStewPdf() => CreatePdf(StewLines);
 
     /// <summary>A PDF of pages with nothing printed on them, as a scan with no text layer would be. Each call makes different bytes (a fresh page width), so no two tests share a file.</summary>
-    public static byte[] ScannedPdf(int pages = 1)
+    public static byte[] CreateScannedPdf(int pages = 1)
     {
         var builder = new PdfDocumentBuilder();
         var width = 595 + Random.Shared.NextDouble();
@@ -50,10 +50,11 @@ public static class DocumentFixtures
         return builder.Build();
     }
 
-    public static byte[] CorruptPdf() => Encoding.ASCII.GetBytes("%PDF-1.7\n1 0 obj << /Broken\n");
+    public static byte[] CreateCorruptPdf() =>
+        Encoding.ASCII.GetBytes("%PDF-1.7\n1 0 obj << /Broken\n");
 
     /// <summary>A PDF whose security handler wants a password the empty one is not.</summary>
-    public static byte[] PasswordProtectedPdf()
+    public static byte[] CreatePasswordProtectedPdf()
     {
         var o = new string('A', 64);
         var pdf = new StringBuilder();
@@ -68,21 +69,21 @@ public static class DocumentFixtures
         return Encoding.ASCII.GetBytes(pdf.ToString());
     }
 
-    public static byte[] StewDocx() =>
-        Docx(
-            Heading("Smoky Lentil Stew"),
-            Heading("Ingredients"),
-            ListItem("1 1/2 cups brown lentils, rinsed"),
-            ListItem("2 tbsp olive oil"),
-            Heading("Method"),
-            Paragraph("Heat the oil in a pot."),
-            Paragraph("Add the lentils and simmer for 25 minutes."),
-            Table(["Salt", "1 tsp"], ["Pepper", "1/2 tsp"])
+    public static byte[] CreateStewDocx() =>
+        CreateDocx(
+            CreateHeading("Smoky Lentil Stew"),
+            CreateHeading("Ingredients"),
+            CreateListItem("1 1/2 cups brown lentils, rinsed"),
+            CreateListItem("2 tbsp olive oil"),
+            CreateHeading("Method"),
+            CreateParagraph("Heat the oil in a pot."),
+            CreateParagraph("Add the lentils and simmer for 25 minutes."),
+            CreateTable(["Salt", "1 tsp"], ["Pepper", "1/2 tsp"])
         );
 
-    public static byte[] Docx(params OpenXmlElement[] body) => Docx(true, body);
+    public static byte[] CreateDocx(params OpenXmlElement[] body) => CreateDocx(true, body);
 
-    public static byte[] Docx(bool withHeader, params OpenXmlElement[] body)
+    public static byte[] CreateDocx(bool withHeader, params OpenXmlElement[] body)
     {
         using var stream = new MemoryStream();
         using (
@@ -97,7 +98,7 @@ public static class DocumentFixtures
             if (withHeader)
             {
                 var header = main.AddNewPart<HeaderPart>();
-                header.Header = new Header(Paragraph("HEADER TEXT THAT IS NOT THE RECIPE"));
+                header.Header = new Header(CreateParagraph("HEADER TEXT THAT IS NOT THE RECIPE"));
                 section.Append(
                     new HeaderReference
                     {
@@ -114,7 +115,7 @@ public static class DocumentFixtures
     }
 
     /// <summary>A Word file whose body is one picture per paragraph, in the order given, with a picture in its header that is not part of the body.</summary>
-    public static byte[] DocxOfPictures(params byte[][] pictures)
+    public static byte[] CreateDocxOfPictures(params byte[][] pictures)
     {
         using var stream = new MemoryStream();
         using (
@@ -179,15 +180,15 @@ public static class DocumentFixtures
         return stream.ToArray();
     }
 
-    public static Paragraph Paragraph(string text) => new(new Run(new Text(text)));
+    public static Paragraph CreateParagraph(string text) => new(new Run(new Text(text)));
 
-    public static Paragraph Heading(string text) =>
+    public static Paragraph CreateHeading(string text) =>
         new(
             new ParagraphProperties(new ParagraphStyleId { Val = "Heading1" }),
             new Run(new Text(text))
         );
 
-    public static Paragraph ListItem(string text) =>
+    public static Paragraph CreateListItem(string text) =>
         new(
             new ParagraphProperties(
                 new NumberingProperties(
@@ -198,11 +199,15 @@ public static class DocumentFixtures
             new Run(new Text(text))
         );
 
-    public static Table Table(params string[][] rows) =>
-        new(rows.Select(row => new TableRow(row.Select(cell => new TableCell(Paragraph(cell))))));
+    public static Table CreateTable(params string[][] rows) =>
+        new(
+            rows.Select(row => new TableRow(
+                row.Select(cell => new TableCell(CreateParagraph(cell)))
+            ))
+        );
 
     /// <summary>A zip that looks like a Word file and unpacks to far more than any recipe, in a few kilobytes.</summary>
-    public static byte[] DocxBomb(long unpackedBytes)
+    public static byte[] CreateDocxBomb(long unpackedBytes)
     {
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
@@ -220,7 +225,7 @@ public static class DocumentFixtures
     }
 
     /// <summary>A zip with the parts of a Word file and the given number of extra empty entries.</summary>
-    public static byte[] DocxWithEntries(int extra)
+    public static byte[] CreateDocxWithEntries(int extra)
     {
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
@@ -234,7 +239,7 @@ public static class DocumentFixtures
         return stream.ToArray();
     }
 
-    public static byte[] PlainZip()
+    public static byte[] CreatePlainZip()
     {
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
@@ -244,7 +249,7 @@ public static class DocumentFixtures
     }
 
     /// <summary>The first bytes of a Word 97-2003 file, which is not a zip.</summary>
-    public static byte[] LegacyDoc() =>
+    public static byte[] CreateLegacyDoc() =>
         [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0, 0, 0, 0, 0];
 
     private static void Write(ZipArchive zip, string name, Stream content)

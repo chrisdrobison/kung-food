@@ -5,25 +5,27 @@ namespace KungFood.Kitchen.Tests;
 
 public class ScalingAndConversionPropertyTests
 {
-    private static Gen<(Scenario Scenario, Rational Second)> TwoFactors =>
-        Gen.Select(KitchenGenerators.Scenarios(toTaste: true), KitchenGenerators.Factors, (s, b) =>
-            (s, b)
+    private static Gen<(DisplayCase Scenario, Rational Second)> TwoFactors =>
+        Gen.Select(
+            KitchenGenerators.GenerateScenarios(toTaste: true),
+            KitchenGenerators.Factors,
+            (s, b) => (s, b)
         );
 
     private static string Show(DisplayedQuantity shown) =>
-        $"{KitchenFixtures.Describe(shown)} | {shown.Text}";
+        $"{DisplayFixtures.Describe(shown)} | {shown.Text}";
 
     [Test]
     public void Scaling_by_a_then_b_is_exactly_scaling_by_a_times_b_and_displays_the_same()
     {
-        TwoFactors.Holds(t =>
+        TwoFactors.AssertHolds(t =>
         {
             var (s, b) = t;
             var stepwise = s.Quantity.Scale(s.Factor).Scale(b);
             var once = s.Quantity.Scale(s.Factor * b);
             if (stepwise != once)
             {
-                return $"stored amounts differ: {Scenario.Describe(stepwise)} against {Scenario.Describe(once)}";
+                return $"stored amounts differ: {DisplayCase.Describe(stepwise)} against {DisplayCase.Describe(once)}";
             }
             var first = QuantityDisplay.Display(stepwise, s.View, s.Tolerance);
             var second = QuantityDisplay.Display(once, s.View, s.Tolerance);
@@ -37,8 +39,8 @@ public class ScalingAndConversionPropertyTests
     public void Scaling_by_one_changes_nothing()
     {
         KitchenGenerators
-            .Scenarios(toTaste: true)
-            .Holds(s =>
+            .GenerateScenarios(toTaste: true)
+            .AssertHolds(s =>
             {
                 var same = s.Quantity.Scale(Rational.One);
                 var unchanged =
@@ -53,12 +55,12 @@ public class ScalingAndConversionPropertyTests
     public void Scaling_by_zero_shows_zero_at_every_end()
     {
         KitchenGenerators
-            .Scenarios()
-            .Holds(s =>
+            .GenerateScenarios()
+            .AssertHolds(s =>
             {
                 var emptied = s.Quantity.Scale(Rational.Zero);
                 var shown = QuantityDisplay.Display(emptied, s.View, s.Tolerance);
-                var unit = emptied.Unit is null ? null : ViewUnit(emptied.Dimension, s.View);
+                var unit = emptied.Unit is null ? null : GetViewUnit(emptied.Dimension, s.View);
                 return IsZero(shown.Low!, unit)
                     ?? (shown.High is { } high ? IsZero(high, unit) : null);
             });
@@ -68,8 +70,8 @@ public class ScalingAndConversionPropertyTests
     public void Scaling_never_changes_to_taste_and_never_changes_the_kind_or_unit()
     {
         KitchenGenerators
-            .Scenarios(toTaste: true)
-            .Holds(s =>
+            .GenerateScenarios(toTaste: true)
+            .AssertHolds(s =>
             {
                 var scaled = s.Scaled;
                 return
@@ -85,14 +87,14 @@ public class ScalingAndConversionPropertyTests
     public void Converting_to_another_unit_of_the_same_dimension_and_back_gives_the_original_exactly()
     {
         KitchenGenerators
-            .Conversions()
-            .Holds(c =>
+            .GenerateConversionCases()
+            .AssertHolds(c =>
             {
                 var there = c.Quantity.ConvertTo(c.Target);
                 var back = there.ConvertTo(c.Quantity.Unit!);
                 return back == c.Quantity && there.Unit == c.Target && there.Kind == c.Quantity.Kind
                     ? null
-                    : $"came back as {Scenario.Describe(back)}";
+                    : $"came back as {DisplayCase.Describe(back)}";
             });
     }
 
@@ -100,8 +102,8 @@ public class ScalingAndConversionPropertyTests
     public void Converting_keeps_the_exact_amount_in_the_base_unit()
     {
         KitchenGenerators
-            .Conversions()
-            .Holds(c =>
+            .GenerateConversionCases()
+            .AssertHolds(c =>
             {
                 var there = c.Quantity.ConvertTo(c.Target);
                 var sameLow = there.Lo * c.Target.ToBase == c.Quantity.Lo * c.Quantity.Unit!.ToBase;
@@ -115,12 +117,12 @@ public class ScalingAndConversionPropertyTests
     public void The_unit_a_quantity_was_written_in_never_changes_how_it_is_shown()
     {
         Gen.Select(
-                KitchenGenerators.Conversions(),
+                KitchenGenerators.GenerateConversionCases(),
                 KitchenGenerators.Views,
                 KitchenGenerators.Tolerances,
                 (c, v, t) => (c, v, t)
             )
-            .Holds(x =>
+            .AssertHolds(x =>
             {
                 var (c, view, tolerance) = x;
                 var original = Show(QuantityDisplay.Display(c.Quantity, view, tolerance));

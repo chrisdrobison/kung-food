@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ShoppingAmountDetail } from '@/api'
 import { formatAisleTitle, formatShownAmount, listRecipes } from './shoppingAmount'
-
-const frac = (numerator: number, denominator = 1) => ({ numerator, denominator })
+import { makeFraction } from '@/test/recipeFakes'
 
 describe('formatShownAmount', () => {
   it('shows an exact volume in the chosen unit system, unmarked', () => {
@@ -16,20 +15,20 @@ describe('formatShownAmount', () => {
   })
 
   it('marks an estimate with a tilde whatever the unit system', () => {
-    const amount: ShoppingAmountDetail = { parts: [{ quantity: frac(325), unit: 'g' }], estimate: true, source: 'usda' }
+    const amount: ShoppingAmountDetail = { parts: [{ quantity: makeFraction(325), unit: 'g' }], estimate: true, source: 'usda' }
 
     expect(formatShownAmount(amount, 'us')).toEqual({ text: '~330 g', estimate: true })
   })
 
   it('joins parts with a plus and shows a count and a range', () => {
-    const amount: ShoppingAmountDetail = { parts: [{ quantity: frac(1), quantityTo: frac(2), unit: 'cup' }, { quantity: frac(3) }], estimate: false }
+    const amount: ShoppingAmountDetail = { parts: [{ quantity: makeFraction(1), quantityTo: makeFraction(2), unit: 'cup' }, { quantity: makeFraction(3) }], estimate: false }
 
     expect(formatShownAmount(amount, 'us').text).toBe('1 to 2 cups + 3')
   })
 
   it('shows nothing for an item with no amount or an unknown unit', () => {
     expect(formatShownAmount({ parts: [], estimate: false }, 'us').text).toBe('')
-    expect(formatShownAmount({ parts: [{ quantity: frac(1), unit: 'furlong' }], estimate: false }, 'us').text).toBe('')
+    expect(formatShownAmount({ parts: [{ quantity: makeFraction(1), unit: 'furlong' }], estimate: false }, 'us').text).toBe('')
   })
 })
 
@@ -41,10 +40,10 @@ describe('listRecipes', () => {
       checked: false,
       amount: { parts: [], estimate: false },
       contributions: [
-        { id: '1', lineText: 'a', scale: frac(1), recipeId: 'r1', recipeTitle: 'Bread' },
-        { id: '2', lineText: 'b', scale: frac(1) },
-        { id: '3', lineText: 'c', scale: frac(1), recipeId: 'r1', recipeTitle: 'Bread' },
-        { id: '4', lineText: 'd', scale: frac(1), recipeId: 'r2', recipeTitle: 'Cake' },
+        { id: '1', lineText: 'a', scale: makeFraction(1), recipeId: 'r1', recipeTitle: 'Bread' },
+        { id: '2', lineText: 'b', scale: makeFraction(1) },
+        { id: '3', lineText: 'c', scale: makeFraction(1), recipeId: 'r1', recipeTitle: 'Bread' },
+        { id: '4', lineText: 'd', scale: makeFraction(1), recipeId: 'r2', recipeTitle: 'Cake' },
       ],
     }
 

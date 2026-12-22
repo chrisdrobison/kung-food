@@ -15,7 +15,7 @@ public class PrintingACookbook
     [Test]
     public async Task A_cookbook_prints_the_recipes_in_no_section_then_each_section_in_order_with_the_latest_version_of_each()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights", "Quick and kind.");
         var (a, b, c) = (
             await App.MakeRecipe(sam, "Ants"),
@@ -25,7 +25,7 @@ public class PrintingACookbook
         foreach (var recipe in new[] { a, b, c })
             await App.Add(sam, cookbook, recipe);
         var desserts = await App.MakeSection(sam, cookbook, "Desserts");
-        await App.Order(sam, cookbook, [a.Id], (desserts, [b.Id, c.Id]));
+        await App.SetCookbookOrderAsync(sam, cookbook, [a.Id], (desserts, [b.Id, c.Id]));
         await App.Send<Result<Recipe>>(
             new UpdateRecipe(
                 sam,
@@ -65,9 +65,9 @@ public class PrintingACookbook
     [Test]
     public async Task A_cookbook_of_another_household_and_one_shared_with_this_household_are_refused_as_no_such_cookbook()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
         var theirs = await App.MakeCookbook(alex, "Alex's");
-        var shared = await App.SharedAsync(alex, sam, "Shared with Sam", "Rice");
+        var shared = await App.ShareCookbookAsync(alex, sam, "Shared with Sam", "Rice");
 
         var apart = await App.Send<Result<PrintableCookbook>>(
             new GetPrintableCookbook(sam, theirs.Id)

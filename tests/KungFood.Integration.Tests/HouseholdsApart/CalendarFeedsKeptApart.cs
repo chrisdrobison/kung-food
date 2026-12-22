@@ -85,12 +85,12 @@ public class CalendarFeedsKeptApart
         await feeds.TurnOnAsync(seeded.HouseholdA, hash, issued.Feed.TurnedOnAt);
 
         await using var admin = await Databases.Open(System, Databases.AdminResource);
-        var stored = await Databases.Scalar<byte[]>(
+        var stored = await Databases.QueryScalarAsync<byte[]>(
             admin,
             "SELECT \"SecretHash\" FROM \"CalendarFeeds\" WHERE \"HouseholdId\" = @household",
             ("household", seeded.HouseholdA)
         );
-        var columns = await Databases.Scalar<long>(
+        var columns = await Databases.QueryScalarAsync<long>(
             admin,
             "SELECT count(*) FROM information_schema.columns WHERE table_name = 'CalendarFeeds'"
         );
@@ -108,7 +108,7 @@ public class CalendarFeedsKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var plans = scope.ServiceProvider.GetRequiredService<IWeekPlanRepository>();
-        PlannedMeal Out(DateOnly day, Guid eater) =>
+        PlannedMeal CreateEatingOutMeal(DateOnly day, Guid eater) =>
             new(
                 Guid.NewGuid(),
                 day,
@@ -121,13 +121,13 @@ public class CalendarFeedsKeptApart
                 null
             );
         await plans.UpdateAsync(seeded.HouseholdA, Monday, plan =>
-            WeekPlanRules.Add(plan, Out(Monday, seeded.EaterA))
+            WeekPlanRules.Add(plan, CreateEatingOutMeal(Monday, seeded.EaterA))
         );
         await plans.UpdateAsync(seeded.HouseholdA, Monday.AddDays(7 * 13), plan =>
-            WeekPlanRules.Add(plan, Out(Monday.AddDays(7 * 13), seeded.EaterA))
+            WeekPlanRules.Add(plan, CreateEatingOutMeal(Monday.AddDays(7 * 13), seeded.EaterA))
         );
         await plans.UpdateAsync(seeded.HouseholdB, Monday, plan =>
-            WeekPlanRules.Add(plan, Out(Monday, seeded.EaterB))
+            WeekPlanRules.Add(plan, CreateEatingOutMeal(Monday, seeded.EaterB))
         );
         await plans.UpdateAsync(seeded.HouseholdA, Monday.AddDays(7), _ =>
             WeekPlanRules.CreateEmptyPlan(Monday.AddDays(7))

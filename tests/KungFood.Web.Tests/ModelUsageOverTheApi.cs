@@ -16,17 +16,10 @@ public class ModelUsageOverTheApi
     private static readonly string Url = $"/api/households/{Household}/model-usage";
     private static readonly DateTimeOffset Start = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private static EdgeOnlySite Site()
-    {
-        var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task A_member_reads_what_the_household_spent_against_its_cap_and_when_the_month_ends()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetModelUsage>(q =>
                 q.Caller.AccountId == Sam && q.Caller.HouseholdId == Household
             )
@@ -43,7 +36,7 @@ public class ModelUsageOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam).GetAsync(Url);
+        var response = await site.CreateClient(Sam).GetAsync(Url);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -72,9 +65,9 @@ public class ModelUsageOverTheApi
     [Test]
     public async Task A_signed_out_request_is_refused_before_the_bus()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client().GetAsync(Url);
+        var response = await site.CreateClient().GetAsync(Url);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
@@ -83,9 +76,9 @@ public class ModelUsageOverTheApi
     [Test]
     public async Task An_account_that_is_not_a_member_gets_a_404_before_the_bus()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client(Guid.NewGuid()).GetAsync(Url);
+        var response = await site.CreateClient(Guid.NewGuid()).GetAsync(Url);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(site.Bus.Invoked.OfType<GetModelUsage>()).IsEmpty();

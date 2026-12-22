@@ -23,27 +23,27 @@ public class ListingAccounts
     [Test]
     public async Task Each_account_is_listed_with_its_households_and_roles_its_sign_in_methods_and_whether_it_is_an_admin()
     {
-        var token = Token();
+        var token = CreateSearchMarker();
         var created = new DateTimeOffset(2026, 12, 1, 10, 30, 0, TimeSpan.Zero);
         App.Clock.Set(created);
-        var ana = await SignedUp.RegisterAsync(App, $"Ana {token}");
+        var ana = await RegisteredAccount.RegisterAsync(App, $"Ana {token}");
         await MakeAdminAsync(ana.AccountId);
         var ben = Guid.NewGuid();
         await App.Send<Result>(
             new RegisterAccountWithPassword(
                 ben,
-                AccountScenes.NewEmail("ben"),
+                AccountScenes.CreateEmail("ben"),
                 $"Ben {token}",
                 "hash"
             )
         );
-        await App.Send<Result>(new LinkExternalLogin(ben, "google", AccountScenes.NewSubject()));
+        await App.Send<Result>(new LinkExternalLogin(ben, "google", AccountScenes.CreateSubject()));
         var invitation = await ana.InviteAsync(App);
         await App.Send<Result<Household>>(new AcceptInvitation(ben, invitation.Token));
-        var cy = await SignedUp.RegisterAsync(App, $"Cy {token}");
+        var cy = await RegisteredAccount.RegisterAsync(App, $"Cy {token}");
         await App.Send<Result>(new SetPasswordHash(cy.AccountId, "hash"));
         await App.Send<Result>(
-            new LinkExternalLogin(cy.AccountId, "google", AccountScenes.NewSubject())
+            new LinkExternalLogin(cy.AccountId, "google", AccountScenes.CreateSubject())
         );
 
         var page = await ListAsync(token);
@@ -77,10 +77,13 @@ public class ListingAccounts
     [Test]
     public async Task Search_matches_part_of_an_email_or_a_display_name_ignoring_case()
     {
-        var token = Token();
-        var byName = await App.Registered(AccountScenes.NewEmail("plain"), $"Zed {token}");
-        var byEmail = await App.Registered($"Sam-{token}@example.test", "Plain");
-        await App.Registered(AccountScenes.NewEmail("other"), "Other");
+        var token = CreateSearchMarker();
+        var byName = await App.RegisterAccountAsync(
+            AccountScenes.CreateEmail("plain"),
+            $"Zed {token}"
+        );
+        var byEmail = await App.RegisterAccountAsync($"Sam-{token}@example.test", "Plain");
+        await App.RegisterAccountAsync(AccountScenes.CreateEmail("other"), "Other");
 
         var found = await ListAsync($"  {token.ToUpperInvariant()} ");
 
@@ -97,9 +100,12 @@ public class ListingAccounts
         string lookalike
     )
     {
-        var token = Token();
-        var wanted = await App.Registered(AccountScenes.NewEmail(), $"{literal} {token}");
-        await App.Registered(AccountScenes.NewEmail(), $"{lookalike} {token}");
+        var token = CreateSearchMarker();
+        var wanted = await App.RegisterAccountAsync(
+            AccountScenes.CreateEmail(),
+            $"{literal} {token}"
+        );
+        await App.RegisterAccountAsync(AccountScenes.CreateEmail(), $"{lookalike} {token}");
 
         var found = await ListAsync($"{literal} {token}");
 
@@ -109,9 +115,9 @@ public class ListingAccounts
     [Test]
     public async Task Fifty_accounts_make_a_page_and_the_rest_the_next_one_and_a_page_past_the_end_is_empty()
     {
-        var token = Token();
+        var token = CreateSearchMarker();
         foreach (var n in Enumerable.Range(0, 51))
-            await App.Registered(AccountScenes.NewEmail($"n{n:D2}"), $"Many {token}");
+            await App.RegisterAccountAsync(AccountScenes.CreateEmail($"n{n:D2}"), $"Many {token}");
 
         var first = await ListAsync(token, 1);
         var second = await ListAsync(token, 2);
@@ -137,14 +143,20 @@ public class ListingAccounts
     [Test]
     public async Task Accounts_are_listed_newest_first_then_unknown_creation_times_then_by_email()
     {
-        var token = Token();
+        var token = CreateSearchMarker();
         var start = new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero);
         App.Clock.Set(start);
-        var older = await App.Registered(AccountScenes.NewEmail("older"), $"Older {token}");
+        var older = await App.RegisterAccountAsync(
+            AccountScenes.CreateEmail("older"),
+            $"Older {token}"
+        );
         App.Clock.Set(start.AddDays(2));
-        var newerB = await App.Registered($"b-{token}@example.test", $"Newer {token}");
-        var newerA = await App.Registered($"a-{token}@example.test", $"Newer {token}");
-        var unknown = await App.Registered(AccountScenes.NewEmail("unknown"), $"Unknown {token}");
+        var newerB = await App.RegisterAccountAsync($"b-{token}@example.test", $"Newer {token}");
+        var newerA = await App.RegisterAccountAsync($"a-{token}@example.test", $"Newer {token}");
+        var unknown = await App.RegisterAccountAsync(
+            AccountScenes.CreateEmail("unknown"),
+            $"Unknown {token}"
+        );
         await ForgetTimesAsync(unknown);
 
         var found = await ListAsync(token);
@@ -157,8 +169,8 @@ public class ListingAccounts
     [Test]
     public async Task Signing_in_sets_the_last_sign_in_each_time()
     {
-        var token = Token();
-        var ben = await App.Registered(AccountScenes.NewEmail("ben"), $"Ben {token}");
+        var token = CreateSearchMarker();
+        var ben = await App.RegisterAccountAsync(AccountScenes.CreateEmail("ben"), $"Ben {token}");
         var first = new DateTimeOffset(2026, 12, 3, 9, 15, 0, TimeSpan.Zero);
         App.Clock.Set(first);
 
@@ -175,8 +187,8 @@ public class ListingAccounts
     [Test]
     public async Task An_account_made_before_the_times_were_kept_has_none_until_it_next_signs_in()
     {
-        var token = Token();
-        var ben = await App.Registered(AccountScenes.NewEmail("ben"), $"Ben {token}");
+        var token = CreateSearchMarker();
+        var ben = await App.RegisterAccountAsync(AccountScenes.CreateEmail("ben"), $"Ben {token}");
         await ForgetTimesAsync(ben);
 
         var before = (await ListAsync(token)).Accounts.Single();
@@ -191,7 +203,7 @@ public class ListingAccounts
         await Assert.That(after.LastSignInAt).IsEqualTo(signedIn);
     }
 
-    private static string Token() => Guid.NewGuid().ToString("N");
+    private static string CreateSearchMarker() => Guid.NewGuid().ToString("N");
 
     private async Task<AdminAccountPage> ListAsync(string search, int page = 1) =>
         (await App.Send<Result<AdminAccountPage>>(new ListAdminAccounts(search, page))).Value;

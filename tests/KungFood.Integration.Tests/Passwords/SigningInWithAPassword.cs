@@ -18,13 +18,13 @@ public class SigningInWithAPassword
     [Test]
     public async Task A_new_visitor_who_registers_with_a_password_is_signed_in_with_a_session_cookie()
     {
-        using var browser = NewBrowser();
-        var email = NewEmail();
+        using var browser = System.CreateBrowser();
+        var email = CreateEmail();
 
         var registered = await Register(browser, email);
         var cookie = browser.LastSetCookies.Single(c => c.StartsWith("kf.session="));
         var me = await browser.Get("/api/auth/me");
-        var methods = await Methods(browser);
+        var methods = await GetSignInMethodsAsync(browser);
 
         await Assert.That(me.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(await me.Content.ReadFromJsonAsync<AccountBody>()).IsEqualTo(registered);
@@ -38,11 +38,11 @@ public class SigningInWithAPassword
     [Test]
     public async Task The_password_is_stored_as_a_hash_and_never_as_typed()
     {
-        using var browser = NewBrowser();
-        var email = NewEmail();
+        using var browser = System.CreateBrowser();
+        var email = CreateEmail();
         await Register(browser, email);
 
-        var hash = await StoredHash(email);
+        var hash = await GetStoredHashAsync(email);
 
         await Assert.That(hash).IsNotEqualTo(Password);
         await Assert.That(hash).DoesNotContain(Password);
@@ -51,14 +51,14 @@ public class SigningInWithAPassword
     [Test]
     public async Task A_wrong_password_an_unknown_email_and_an_account_with_no_password_answer_alike_and_give_no_session()
     {
-        var email = NewEmail();
-        using (var first = NewBrowser())
+        var email = CreateEmail();
+        using (var first = System.CreateBrowser())
             await Register(first, email);
-        var passkeyEmail = await PasskeyAccountEmail();
-        using var browser = NewBrowser();
+        var passkeyEmail = await RegisterPasskeyAccountAsync();
+        using var browser = System.CreateBrowser();
 
         var wrong = await SignIn(browser, email, "not the password");
-        var unknown = await SignIn(browser, NewEmail(), Password);
+        var unknown = await SignIn(browser, CreateEmail(), Password);
         var noPassword = await SignIn(browser, passkeyEmail, Password);
 
         await Assert.That(wrong.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
@@ -76,11 +76,11 @@ public class SigningInWithAPassword
     public async Task Five_wrong_passwords_lock_password_sign_in_and_the_right_one_is_refused_but_a_passkey_still_works()
     {
         var passkey = new SoftwareAuthenticator();
-        using var browser = NewBrowser();
-        var email = NewEmail();
+        using var browser = System.CreateBrowser();
+        var email = CreateEmail();
         var registered = await Register(browser, passkey, email);
         var setPassword = await browser.Put("/api/auth/password", new { newPassword = Password });
-        using var attacker = NewBrowser();
+        using var attacker = System.CreateBrowser();
 
         var answers = new List<HttpStatusCode>();
         for (var i = 0; i < 5; i++)
@@ -105,8 +105,8 @@ public class SigningInWithAPassword
     [Test]
     public async Task Changing_a_password_with_the_right_current_one_leaves_only_the_new_one_signing_in()
     {
-        var email = NewEmail();
-        using var browser = NewBrowser();
+        var email = CreateEmail();
+        using var browser = System.CreateBrowser();
         await Register(browser, email);
 
         var changed = await browser.Put(
@@ -114,7 +114,7 @@ public class SigningInWithAPassword
             new { currentPassword = Password, newPassword = "a brand new password" }
         );
 
-        using var other = NewBrowser();
+        using var other = System.CreateBrowser();
         await Assert.That(changed.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
             .That((await SignIn(other, email, Password)).StatusCode)
@@ -158,17 +158,17 @@ public class SigningInWithAPassword
         return (await finish.Content.ReadFromJsonAsync<AccountBody>())!;
     }
 
-    private async Task<string> PasskeyAccountEmail()
+    private async Task<string> RegisterPasskeyAccountAsync()
     {
-        var email = NewEmail();
-        using var browser = NewBrowser();
+        var email = CreateEmail();
+        using var browser = System.CreateBrowser();
         await Register(browser, new SoftwareAuthenticator(), email);
         return email;
     }
 
     private async Task<AccountBody> SignInWithPasskey(SoftwareAuthenticator passkey)
     {
-        using var browser = NewBrowser();
+        using var browser = System.CreateBrowser();
         var begin = await browser.Post("/api/auth/sign-in/begin");
         var options = await begin.Content.ReadAsStringAsync();
         var finish = await browser.Post(
@@ -185,12 +185,12 @@ public class SigningInWithAPassword
         string password
     ) => browser.Post("/api/auth/sign-in/password", new { email, password });
 
-    private static async Task<JsonElement> Methods(Browser browser) =>
+    private static async Task<JsonElement> GetSignInMethodsAsync(Browser browser) =>
         await (
             await browser.Get("/api/auth/sign-in-methods")
         ).Content.ReadFromJsonAsync<JsonElement>();
 
-    private async Task<string> StoredHash(string email)
+    private async Task<string> GetStoredHashAsync(string email)
     {
         await using var connection = new NpgsqlConnection(
             await System.App.GetConnectionStringAsync("kungfood")
@@ -204,7 +204,5 @@ public class SigningInWithAPassword
         return (string)(await command.ExecuteScalarAsync())!;
     }
 
-    private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
-
-    private static string NewEmail() => $"sam.{Guid.NewGuid():N}@example.com";
+    private static string CreateEmail() => $"sam.{Guid.NewGuid():N}@example.com";
 }

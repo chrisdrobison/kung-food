@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { doughId, pizzaWithDough, soup } from '@/test/recipeFakes'
 import { createRecipeEditor } from './recipeEditor'
 
-function typed(text: string) {
+function typeIntoEditor(text: string) {
   const editor = createRecipeEditor()
   const line = editor.draft.ingredientGroups[0]!.lines[0]!
   editor.setLineText(line, text)
@@ -30,13 +30,13 @@ describe('a new editor', () => {
 
 describe('typing a line', () => {
   it('reads quantity, unit, food and note into chips', () => {
-    const { line } = typed('1 1/2 cups flour, sifted')
+    const { line } = typeIntoEditor('1 1/2 cups flour, sifted')
     expect(line.readable).toBe(true)
     expect(line.chips).toEqual({ quantity: '1 1/2', unit: 'cup', food: 'flour', note: 'sifted' })
   })
 
   it('keeps the exact text typed and sends exact parts', () => {
-    const { editor } = typed('1 1/2 cups flour, sifted')
+    const { editor } = typeIntoEditor('1 1/2 cups flour, sifted')
     expect(first(editor)).toEqual({
       text: '1 1/2 cups flour, sifted',
       quantity: { numerator: 3, denominator: 2 },
@@ -48,13 +48,13 @@ describe('typing a line', () => {
   })
 
   it('keeps 1/3 as a fraction, never a float', () => {
-    const { editor, line } = typed('1/3 cup sugar')
+    const { editor, line } = typeIntoEditor('1/3 cup sugar')
     expect(line.chips.quantity).toBe('1/3')
     expect(first(editor).quantity).toEqual({ numerator: 1, denominator: 3 })
   })
 
   it('sends a range as quantity and quantityTo', () => {
-    const { editor, line } = typed('1-2 tbsp oil')
+    const { editor, line } = typeIntoEditor('1-2 tbsp oil')
     expect(line.chips.quantity).toBe('1 to 2')
     expect(first(editor)).toMatchObject({
       quantity: { numerator: 1, denominator: 1 },
@@ -65,12 +65,12 @@ describe('typing a line', () => {
   })
 
   it('sends a count with no unit', () => {
-    const { editor } = typed('4 garlic cloves')
+    const { editor } = typeIntoEditor('4 garlic cloves')
     expect(first(editor)).toMatchObject({ quantity: { numerator: 4, denominator: 1 }, unit: null, food: 'garlic cloves' })
   })
 
   it('saves a line the parser cannot read with its text and no parts', () => {
-    const { editor, line } = typed('1/0 cup mystery')
+    const { editor, line } = typeIntoEditor('1/0 cup mystery')
     expect(line.readable).toBe(false)
     expect(first(editor)).toEqual({
       text: '1/0 cup mystery',
@@ -85,7 +85,7 @@ describe('typing a line', () => {
 
 describe('correcting a chip', () => {
   it('keeps the correction while the text is left alone, and still saves the original text', () => {
-    const { editor, line } = typed('2 cups flour')
+    const { editor, line } = typeIntoEditor('2 cups flour')
     editor.setChip(line, 'quantity', '2 1/2')
     editor.setChip(line, 'unit', 'g')
     editor.setChip(line, 'food', 'plain flour')
@@ -101,7 +101,7 @@ describe('correcting a chip', () => {
   })
 
   it('reads a corrected quantity as a range and exact', () => {
-    const { editor, line } = typed('2 cups flour')
+    const { editor, line } = typeIntoEditor('2 cups flour')
     editor.setChip(line, 'quantity', '1/3 to 2/3')
     expect(first(editor)).toMatchObject({
       quantity: { numerator: 1, denominator: 3 },
@@ -110,13 +110,13 @@ describe('correcting a chip', () => {
   })
 
   it('sends no amount when the quantity chip is emptied', () => {
-    const { editor, line } = typed('2 cups flour')
+    const { editor, line } = typeIntoEditor('2 cups flour')
     editor.setChip(line, 'quantity', '')
     expect(first(editor)).toMatchObject({ quantity: null, quantityTo: null })
   })
 
   it('replaces the corrections and says so when the text is edited again', () => {
-    const { editor, line } = typed('2 cups flour')
+    const { editor, line } = typeIntoEditor('2 cups flour')
     editor.setChip(line, 'food', 'plain flour')
     expect(line.replaced).toBe(false)
     editor.setLineText(line, '3 cups flour')
@@ -125,13 +125,13 @@ describe('correcting a chip', () => {
   })
 
   it('does not report a replacement when nothing was corrected', () => {
-    const { line, editor } = typed('2 cups flour')
+    const { line, editor } = typeIntoEditor('2 cups flour')
     editor.setLineText(line, '3 cups flour')
     expect(line.replaced).toBe(false)
   })
 
   it('clears the notice when the person corrects a chip again', () => {
-    const { editor, line } = typed('2 cups flour')
+    const { editor, line } = typeIntoEditor('2 cups flour')
     editor.setChip(line, 'food', 'x')
     editor.setLineText(line, '3 cups flour')
     editor.setChip(line, 'note', 'fine')
@@ -139,7 +139,7 @@ describe('correcting a chip', () => {
   })
 
   it('flags a quantity it cannot read and blocks saving at that field', () => {
-    const { editor, line } = typed('2 cups flour')
+    const { editor, line } = typeIntoEditor('2 cups flour')
     editor.setChip(line, 'quantity', 'lots')
     editor.draft.title = 'Bread'
     expect(editor.check()).toEqual([
@@ -656,7 +656,7 @@ describe('a line that uses a recipe', () => {
   })
 
   it('sends the id of a new recipe\'s line when it is linked', () => {
-    const { editor, line } = typed('1 batch pizza dough')
+    const { editor, line } = typeIntoEditor('1 batch pizza dough')
 
     editor.setLineRecipe(line, dough)
 

@@ -10,19 +10,19 @@ internal static class ExportFixtures
     public static readonly DateTimeOffset Created = new(2026, 11, 2, 10, 20, 30, TimeSpan.Zero);
     public static readonly DateTimeOffset Updated = new(2026, 11, 20, 18, 5, 0, TimeSpan.Zero);
 
-    public static Guid Id(int n) => new($"00000000-0000-7000-8000-{n:D12}");
+    public static Guid CreateFixedId(int n) => new($"00000000-0000-7000-8000-{n:D12}");
 
     /// <summary>Creates an id generator whose ids no other test holds.</summary>
-    public static Func<int, Guid> OwnIds()
+    public static Func<int, Guid> CreateOwnIdGenerator()
     {
         var own = new Dictionary<int, Guid>();
         return n => own.TryGetValue(n, out var id) ? id : own[n] = Guid.CreateVersion7();
     }
 
-    public static Recipe ImportedApplePie(Func<int, Guid>? ids = null) =>
-        ImportedApplePieWith(ids ?? Id);
+    public static Recipe CreateImportedApplePie(Func<int, Guid>? ids = null) =>
+        CreateImportedApplePieWith(ids ?? CreateFixedId);
 
-    private static Recipe ImportedApplePieWith(Func<int, Guid> Id) =>
+    private static Recipe CreateImportedApplePieWith(Func<int, Guid> Id) =>
         new(
             Id(1),
             "Grand-mère's Apple Pie",
@@ -111,10 +111,10 @@ internal static class ExportFixtures
             Tags = ["Dessert", "Fall"],
         };
 
-    public static Recipe HandwrittenToast(Func<int, Guid>? ids = null) =>
-        HandwrittenToastWith(ids ?? Id);
+    public static Recipe CreateHandwrittenToast(Func<int, Guid>? ids = null) =>
+        CreateHandwrittenToastWith(ids ?? CreateFixedId);
 
-    private static Recipe HandwrittenToastWith(Func<int, Guid> Id) =>
+    private static Recipe CreateHandwrittenToastWith(Func<int, Guid> Id) =>
         new(
             Id(2),
             "Toast",
@@ -131,6 +131,6 @@ internal static class ExportFixtures
             1
         );
 
-    public static string Expected(string file) =>
+    public static string ReadExpectedFile(string file) =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Export", "Expected", file));
 }

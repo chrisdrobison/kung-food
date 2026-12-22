@@ -23,23 +23,16 @@ public class PublicCookbookLinksOverTheApi
     private static readonly string Root =
         $"/api/households/{Household}/cookbooks/{CookbookId}/public-link";
 
-    private static EdgeOnlySite Site()
-    {
-        var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task A_page_that_is_off_reads_as_a_200_with_no_path_and_no_time()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetPublicCookbookLink>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
             )
             .RespondWith(Result.Ok<PublicCookbookLink?>(null));
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -50,11 +43,11 @@ public class PublicCookbookLinksOverTheApi
     [Test]
     public async Task A_page_that_is_on_reads_as_a_200_with_the_path_under_c_and_the_time()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetPublicCookbookLink>(q => q.CookbookId == CookbookId)
             .RespondWith(Result.Ok<PublicCookbookLink?>(new(CookbookId, Token, Made)));
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -65,13 +58,13 @@ public class PublicCookbookLinksOverTheApi
     [Test]
     public async Task Turning_it_on_is_a_200_with_the_path_and_the_time()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<TurnOnPublicCookbookLink>(c =>
                 c.Caller.HouseholdId == Household && c.CookbookId == CookbookId
             )
             .RespondWith(Result.Ok(new PublicCookbookLink(CookbookId, Token, Made)));
 
-        var response = await site.Client(Sam).PutAsync(Root, null);
+        var response = await site.CreateClient(Sam).PutAsync(Root, null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -82,24 +75,24 @@ public class PublicCookbookLinksOverTheApi
     [Test]
     public async Task Turning_it_off_is_a_204()
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<TurnOffPublicCookbookLink>(c =>
                 c.Caller.HouseholdId == Household && c.CookbookId == CookbookId
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync(Root);
+        var response = await site.CreateClient(Sam).DeleteAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task A_cookbook_the_household_does_not_have_is_a_404_no_such_cookbook(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetPublicCookbookLink>()
             .RespondWith(Result.Fail<PublicCookbookLink?>(new NoSuchCookbook()));
         site.Bus.WhenInvokedMessageOf<TurnOnPublicCookbookLink>()
@@ -107,40 +100,40 @@ public class PublicCookbookLinksOverTheApi
         site.Bus.WhenInvokedMessageOf<TurnOffPublicCookbookLink>()
             .RespondWith(Result.Fail(new NoSuchCookbook()));
 
-        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
 
         await ExpectProblem(response, 404, "no-such-cookbook");
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_owner_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client().SendAsync(Request(endpoint));
+        var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_owner_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
-        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
         await ExpectProblem(response, 404, "no-such-household");
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
     }
 
-    public static IEnumerable<string> Endpoints() => ["Get", "TurnOn", "TurnOff"];
+    public static IEnumerable<string> ListEndpoints() => ["Get", "TurnOn", "TurnOff"];
 
-    private static HttpRequestMessage Request(string endpoint) =>
+    private static HttpRequestMessage BuildRequest(string endpoint) =>
         endpoint switch
         {
             "Get" => new HttpRequestMessage(HttpMethod.Get, Root),

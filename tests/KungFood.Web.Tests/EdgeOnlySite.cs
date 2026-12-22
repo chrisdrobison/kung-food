@@ -46,7 +46,7 @@ internal sealed class EdgeOnlySite : IDisposable
         Bus.WhenInvokedMessageOf<CheckSignIn>(asked => !_disabled.Contains(asked.AccountId))
             .RespondWith(Result.Ok());
         Bus.WhenInvokedMessageOf<RecordSignIn>().RespondWith(Result.Ok());
-        _site = new BuiltSite().WithWebHostBuilder(builder =>
+        _site = new StubbedWebRootSite().WithWebHostBuilder(builder =>
         {
             if (sendsEmail)
             {
@@ -109,7 +109,19 @@ internal sealed class EdgeOnlySite : IDisposable
 
     public IServiceProvider Services => _site.Services;
 
-    public void Member(Guid account, Guid household)
+    /// <summary>Creates a site on which the account is a member of the household.</summary>
+    public static EdgeOnlySite CreateWithMember(Guid account, Guid household)
+    {
+        var site = new EdgeOnlySite();
+        site.AddMember(account, household);
+        return site;
+    }
+
+    /// <summary>Finds the messages of one type the endpoints sent over the bus, oldest first.</summary>
+    public List<T> FindSent<T>() =>
+        [.. Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
+
+    public void AddMember(Guid account, Guid household)
     {
         _members.Add((account, household));
         Bus.WhenInvokedMessageOf<ResolveCaller>(asked =>
@@ -118,7 +130,7 @@ internal sealed class EdgeOnlySite : IDisposable
             .RespondWith(Result.Ok(new Caller(account, household)));
     }
 
-    public void Suspended(Guid account, Guid household)
+    public void AddSuspendedMember(Guid account, Guid household)
     {
         _members.Add((account, household));
         Bus.WhenInvokedMessageOf<ResolveCaller>(asked =>
@@ -127,21 +139,21 @@ internal sealed class EdgeOnlySite : IDisposable
             .RespondWith(Result.Fail<Caller>(new HouseholdSuspended()));
     }
 
-    public void Disabled(Guid account)
+    public void DisableAccount(Guid account)
     {
         _disabled.Add(account);
         Bus.WhenInvokedMessageOf<CheckSignIn>(asked => asked.AccountId == account)
             .RespondWith(Result.Fail(new AccountDisabled()));
     }
 
-    public void InstanceAdmin(Guid account)
+    public void MakeInstanceAdmin(Guid account)
     {
         _admins.Add(account);
         Bus.WhenInvokedMessageOf<IsInstanceAdmin>(asked => asked.AccountId == account)
             .RespondWith(Result.Ok(true));
     }
 
-    public HttpClient Client(
+    public HttpClient CreateClient(
         Guid? account = null,
         DateTimeOffset? signedInAt = null,
         bool followRedirects = true

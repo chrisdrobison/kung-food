@@ -15,12 +15,12 @@ describe('what an import says about its source', () => {
   })
 
   it('says how an AI-read draft was made only when no notice already says AI can be wrong', () => {
-    const draft = (method: ImportDraftDetail['method'], needsAiReview: boolean) => ({ method, needsAiReview }) as ImportDraftDetail
+    const makeDraft = (method: ImportDraftDetail['method'], needsAiReview: boolean) => ({ method, needsAiReview }) as ImportDraftDetail
 
-    expect(formatAiMethodSentence(draft('ImageRead', false))).toBe('Read by AI from a scan or photo, so check it against your file.')
-    expect(formatAiMethodSentence(draft('PageText', false))).toBe("The page has no recipe data, so AI copied the recipe from the page's text.")
-    expect(formatAiMethodSentence(draft('ImageRead', true))).toBeNull()
-    expect(formatAiMethodSentence(draft('PageText', true))).toBeNull()
+    expect(formatAiMethodSentence(makeDraft('ImageRead', false))).toBe('Read by AI from a scan or photo, so check it against your file.')
+    expect(formatAiMethodSentence(makeDraft('PageText', false))).toBe("The page has no recipe data, so AI copied the recipe from the page's text.")
+    expect(formatAiMethodSentence(makeDraft('ImageRead', true))).toBeNull()
+    expect(formatAiMethodSentence(makeDraft('PageText', true))).toBeNull()
   })
 
   it('says nothing about a draft read without AI', () => {

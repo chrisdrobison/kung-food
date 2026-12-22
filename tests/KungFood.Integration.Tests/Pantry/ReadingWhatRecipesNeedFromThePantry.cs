@@ -21,11 +21,24 @@ public class ReadingWhatRecipesNeedFromThePantry
     [Test]
     public async Task A_stocked_household_reads_each_recipe_with_lines_and_the_lines_of_one()
     {
-        var sam = await App.NewHouseholdAsync();
-        var supper = await App.Recipe(sam, "Leek rice", "1 cup rice", "2 leeks", "1 tsp salt");
-        await App.Recipe(sam, "Leek soup", "3 leeks", "1 leek", "1 carrot", "2 tbsp zorblax");
-        await App.Recipe(sam, "Water");
-        var shelf = (await App.AddLocation(sam, "Shelf")).Value.Location("Shelf");
+        var sam = await App.CreateHouseholdAsync();
+        var supper = await App.CreateRecipeAsync(
+            sam,
+            "Leek rice",
+            "1 cup rice",
+            "2 leeks",
+            "1 tsp salt"
+        );
+        await App.CreateRecipeAsync(
+            sam,
+            "Leek soup",
+            "3 leeks",
+            "1 leek",
+            "1 carrot",
+            "2 tbsp zorblax"
+        );
+        await App.CreateRecipeAsync(sam, "Water");
+        var shelf = (await App.AddLocation(sam, "Shelf")).Value.FindLocation("Shelf");
         await App.Stock(sam, shelf.Id, "rice");
 
         var all = (
@@ -55,8 +68,8 @@ public class ReadingWhatRecipesNeedFromThePantry
     [Test]
     public async Task An_empty_pantry_is_not_stocked_and_reading_makes_none()
     {
-        var sam = await App.NewHouseholdAsync();
-        var supper = await App.Recipe(sam, "Leek rice", "1 cup rice", "2 leeks");
+        var sam = await App.CreateHouseholdAsync();
+        var supper = await App.CreateRecipeAsync(sam, "Leek rice", "1 cup rice", "2 leeks");
 
         var all = (
             await App.Send<Result<PantryRecipeFits>>(new ListRecipePantryFits(sam, Today))
@@ -67,18 +80,18 @@ public class ReadingWhatRecipesNeedFromThePantry
 
         await Assert.That(all).IsEqualTo(PantryRecipeFits.NotStocked);
         await Assert.That(one).IsEqualTo(RecipePantryFit.NotStocked);
-        await Assert.That((await App.Pantry(sam)).Version).IsEqualTo(0);
+        await Assert.That((await App.GetPantryAsync(sam)).Version).IsEqualTo(0);
     }
 
     [Test]
     public async Task A_recipe_the_household_lacks_is_not_found_and_another_household_never_counts()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        var theirs = await App.Recipe(alex, "Leek rice", "1 cup rice", "2 leeks");
-        var shelf = (await App.AddLocation(alex, "Shelf")).Value.Location("Shelf");
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        var theirs = await App.CreateRecipeAsync(alex, "Leek rice", "1 cup rice", "2 leeks");
+        var shelf = (await App.AddLocation(alex, "Shelf")).Value.FindLocation("Shelf");
         await App.Stock(alex, shelf.Id, "rice");
-        var own = await App.Recipe(sam, "Rice bowl", "1 cup rice");
-        var ownShelf = (await App.AddLocation(sam, "Shelf")).Value.Location("Shelf");
+        var own = await App.CreateRecipeAsync(sam, "Rice bowl", "1 cup rice");
+        var ownShelf = (await App.AddLocation(sam, "Shelf")).Value.FindLocation("Shelf");
         await App.Stock(sam, ownShelf.Id, "carrot");
 
         var unknown = await App.Send<Result<RecipePantryFit>>(
@@ -100,9 +113,9 @@ public class ReadingWhatRecipesNeedFromThePantry
     [Test]
     public async Task Milk_and_a_lemon_stand_in_for_buttermilk_in_both_answers_until_an_eater_does_not_eat_milk()
     {
-        var sam = await App.NewHouseholdAsync();
-        var recipe = await App.Recipe(sam, "Pancakes", "1 cup buttermilk", "1 leek");
-        var shelf = (await App.AddLocation(sam, "Shelf")).Value.Location("Shelf");
+        var sam = await App.CreateHouseholdAsync();
+        var recipe = await App.CreateRecipeAsync(sam, "Pancakes", "1 cup buttermilk", "1 leek");
+        var shelf = (await App.AddLocation(sam, "Shelf")).Value.FindLocation("Shelf");
         await App.Stock(sam, shelf.Id, "milk");
         await App.Stock(sam, shelf.Id, "lemon");
 
@@ -147,9 +160,9 @@ public class ReadingWhatRecipesNeedFromThePantry
     [Test]
     public async Task Trout_on_hand_is_named_as_similar_to_salmon_until_an_eater_does_not_eat_trout()
     {
-        var sam = await App.NewHouseholdAsync();
-        var recipe = await App.Recipe(sam, "Poached salmon", "1 lb salmon");
-        var shelf = (await App.AddLocation(sam, "Shelf")).Value.Location("Shelf");
+        var sam = await App.CreateHouseholdAsync();
+        var recipe = await App.CreateRecipeAsync(sam, "Poached salmon", "1 lb salmon");
+        var shelf = (await App.AddLocation(sam, "Shelf")).Value.FindLocation("Shelf");
         await App.Stock(sam, shelf.Id, "trout");
 
         var one = (
@@ -174,11 +187,11 @@ public class ReadingWhatRecipesNeedFromThePantry
     [Test]
     public async Task A_date_set_in_the_pantry_says_in_both_answers_which_food_is_due_soon()
     {
-        var sam = await App.NewHouseholdAsync();
-        var recipe = await App.Recipe(sam, "Pancakes", "1 cup yogurt", "1 leek");
-        var fridge = (await App.AddLocation(sam, "Fridge")).Value.Location("Fridge");
+        var sam = await App.CreateHouseholdAsync();
+        var recipe = await App.CreateRecipeAsync(sam, "Pancakes", "1 cup yogurt", "1 leek");
+        var fridge = (await App.AddLocation(sam, "Fridge")).Value.FindLocation("Fridge");
         var yogurt = (await App.Stock(sam, fridge.Id, "yogurt"))
-            .Value.Stocked("Fridge", "yogurt")
+            .Value.FindStock("Fridge", "yogurt")
             .Stock.Id;
         var friday = new DateOnly(2026, 12, 18);
         await App.Send<Result<PantryView>>(new SetPantryStockUseBy(sam, yogurt, friday));

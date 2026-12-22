@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { formatEntryName, sortByMostUsed, pickTopEntries } from './sideBarEntries'
 
-const entry = (name: string, count: number) => ({ name, count })
-const seven = [entry('g', 1), entry('b', 4), entry('a', 4), entry('c', 3), entry('d', 2), entry('f', 1), entry('e', 1)]
+const makeEntry = (name: string, count: number) => ({ name, count })
+const seven = [makeEntry('g', 1), makeEntry('b', 4), makeEntry('a', 4), makeEntry('c', 3), makeEntry('d', 2), makeEntry('f', 1), makeEntry('e', 1)]
 
 describe('the entries a side bar shows', () => {
   it('puts the most recipes first and breaks ties by name', () => {
@@ -23,7 +23,7 @@ describe('the entries a side bar shows', () => {
   })
 
   it('compares names without regard to case', () => {
-    expect(sortByMostUsed([entry('banana', 2), entry('Apple', 2)]).map((e) => e.name)).toEqual(['Apple', 'banana'])
+    expect(sortByMostUsed([makeEntry('banana', 2), makeEntry('Apple', 2)]).map((e) => e.name)).toEqual(['Apple', 'banana'])
   })
 
   it('names an entry with its count, singular for one', () => {

@@ -34,14 +34,14 @@ describe('reading a blurhash made by the server', () => {
 
 describe('the placeholder address', () => {
   it('is a bitmap whose size matches the photo shape', () => {
-    const size = (address: string) => {
+    const readImageSize = (address: string) => {
       const view = new DataView(bytesOf(address).buffer)
       return [view.getInt32(18, true), view.getInt32(22, true)]
     }
     const wide = buildPlaceholderAddress(red, 400, 200)!
     expect(wide.startsWith('data:image/bmp;base64,')).toBe(true)
-    expect(size(wide)).toEqual([32, 16])
-    expect(size(buildPlaceholderAddress(red, 200, 400)!)).toEqual([16, 32])
+    expect(readImageSize(wide)).toEqual([32, 16])
+    expect(readImageSize(buildPlaceholderAddress(red, 200, 400)!)).toEqual([16, 32])
   })
 
   it('is null for a missing or damaged hash', () => {

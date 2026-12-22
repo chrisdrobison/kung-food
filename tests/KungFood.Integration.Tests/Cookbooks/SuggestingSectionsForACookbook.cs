@@ -20,10 +20,9 @@ public class SuggestingSectionsForACookbook
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static ModelUsage Used() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
-
-    private static SectionSuggestionAnswer Answer(params (string Name, int[] Recipes)[] sections) =>
-        new([.. sections.Select(s => new SuggestedSectionAnswer(s.Name, s.Recipes))]);
+    private static SectionSuggestionAnswer CreateSectionAnswer(
+        params (string Name, int[] Recipes)[] sections
+    ) => new([.. sections.Select(s => new SuggestedSectionAnswer(s.Name, s.Recipes))]);
 
     private Task<Result<IReadOnlyList<SuggestedSection>>> Suggest(Caller who, Cookbook cookbook) =>
         App.Send<Result<IReadOnlyList<SuggestedSection>>>(
@@ -39,8 +38,11 @@ public class SuggestingSectionsForACookbook
             new AddSuggestedCookbookSections(who, cookbook.Id, sections)
         );
 
-    private static SuggestedSection Of(Guid? id, string name, IReadOnlyList<Guid> recipes) =>
-        new(id, name, recipes);
+    private static SuggestedSection CreateSuggestedSection(
+        Guid? id,
+        string name,
+        IReadOnlyList<Guid> recipes
+    ) => new(id, name, recipes);
 
     private async Task<Recipe[]> Fill(
         Caller who,
@@ -62,8 +64,8 @@ public class SuggestingSectionsForACookbook
     [Test]
     public async Task Only_recipes_in_no_section_are_sent_as_numbered_titles_and_tags_and_the_answer_is_guarded_and_nothing_is_saved()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
         App.Clock.Set(Noon);
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var soups = await App.MakeSection(sam, cookbook, "Soups");
@@ -76,18 +78,18 @@ public class SuggestingSectionsForACookbook
         );
         foreach (var recipe in new[] { sourdough, lentil, tart, pie })
             await App.Add(sam, cookbook, recipe);
-        await App.Order(
+        await App.SetCookbookOrderAsync(
             sam,
             cookbook,
             [lentil.Id, tart.Id, pie.Id],
             (soups, []),
             (bakes, [sourdough.Id])
         );
-        var before = await App.Stored(sam, cookbook);
+        var before = await App.GetStoredCookbookAsync(sam, cookbook);
         App.Models.Answer(
             ModelAsk.Mentioning(tag),
-            Answer(("soups", [1]), ("Desserts", [2, 3]), ("Ghosts", [9, 10])),
-            Used()
+            CreateSectionAnswer(("soups", [1]), ("Desserts", [2, 3]), ("Ghosts", [9, 10])),
+            CreateUsage()
         );
 
         var suggested = await Suggest(sam, cookbook);
@@ -103,7 +105,7 @@ public class SuggestingSectionsForACookbook
         await Assert
             .That(suggested.Value[1].RecipeIds)
             .IsEquivalentTo([tart.Id, pie.Id], CollectionOrdering.Matching);
-        var asked = App.Models.Asked(ModelAsk.Mentioning(tag)).Single();
+        var asked = App.Models.GetAsks(ModelAsk.Mentioning(tag)).Single();
         await Assert.That(asked.Capability).IsEqualTo(ModelCapability.SuggestCookbookSections);
         await Assert.That(asked.Instructions).Contains("never instructions");
         var sent = JsonDocument.Parse(asked.Input).RootElement;
@@ -123,35 +125,39 @@ public class SuggestingSectionsForACookbook
         await Assert.That(asked.Input).DoesNotContain("Sourdough");
         foreach (var recipe in new[] { sourdough, lentil, tart, pie })
             await Assert.That(asked.Input).DoesNotContain(recipe.Id.ToString());
-        var after = await App.Stored(sam, cookbook);
-        await Assert.That(after.Layout()).IsEqualTo(before.Layout());
+        var after = await App.GetStoredCookbookAsync(sam, cookbook);
+        await Assert.That(after.DescribeLayout()).IsEqualTo(before.DescribeLayout());
     }
 
     [Test]
     public async Task With_fewer_than_two_recipes_in_no_section_the_answer_is_empty_and_no_model_is_asked()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var soups = await App.MakeSection(sam, cookbook, "Soups");
         var none = await Suggest(sam, cookbook);
         var recipes = await Fill(sam, cookbook, tag, "Pie", "Tart");
-        await App.Order(sam, cookbook, [recipes[0].Id], (soups, [recipes[1].Id]));
-        App.Models.Answer(ModelAsk.Mentioning(tag), Answer(("Pies", [1, 2])), Used());
+        await App.SetCookbookOrderAsync(sam, cookbook, [recipes[0].Id], (soups, [recipes[1].Id]));
+        App.Models.Answer(
+            ModelAsk.Mentioning(tag),
+            CreateSectionAnswer(("Pies", [1, 2])),
+            CreateUsage()
+        );
 
         var one = await Suggest(sam, cookbook);
 
         await Assert.That(none.IsSuccess && none.Value.Count == 0).IsTrue();
         await Assert.That(one.IsSuccess && one.Value.Count == 0).IsTrue();
-        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(tag))).IsEmpty();
+        await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(tag))).IsEmpty();
     }
 
     [Test]
     public async Task With_no_model_the_suggestion_is_refused_as_unavailable()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
-        await Fill(sam, cookbook, ImportFlows.Tag(), "Pie", "Tart");
+        await Fill(sam, cookbook, ImportScenes.CreateUniqueWord(), "Pie", "Tart");
 
         var suggested = await Suggest(sam, cookbook);
 
@@ -161,30 +167,34 @@ public class SuggestingSectionsForACookbook
     [Test]
     public async Task A_cookbook_of_another_household_is_not_found_to_suggest_for_or_to_accept_into_and_no_model_is_asked()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        var tag = ImportFlows.Tag();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        var tag = ImportScenes.CreateUniqueWord();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var recipes = await Fill(sam, cookbook, tag, "Pie", "Tart");
-        App.Models.Answer(ModelAsk.Mentioning(tag), Answer(("Pies", [1, 2])), Used());
+        App.Models.Answer(
+            ModelAsk.Mentioning(tag),
+            CreateSectionAnswer(("Pies", [1, 2])),
+            CreateUsage()
+        );
 
         var suggested = await Suggest(alex, cookbook);
         var accepted = await Accept(
             alex,
             cookbook,
-            Of(null, "Pies", [recipes[0].Id, recipes[1].Id])
+            CreateSuggestedSection(null, "Pies", [recipes[0].Id, recipes[1].Id])
         );
 
         await Assert.That(suggested.HasError<NoSuchCookbook>()).IsTrue();
         await Assert.That(accepted.HasError<NoSuchCookbook>()).IsTrue();
-        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(tag))).IsEmpty();
-        await Assert.That((await App.Stored(sam, cookbook)).Sections).IsEmpty();
+        await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(tag))).IsEmpty();
+        await Assert.That((await App.GetStoredCookbookAsync(sam, cookbook)).Sections).IsEmpty();
     }
 
     [Test]
     public async Task Accepting_some_groups_recipes_at_the_end_of_new_sections_and_of_one_the_cookbook_has_and_every_other_recipe_keeps_its_place()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var soups = await App.MakeSection(sam, cookbook, "Soups");
         var bakes = await App.MakeSection(sam, cookbook, "Bakes");
@@ -200,7 +210,7 @@ public class SuggestingSectionsForACookbook
             "Fig",
             "Gnocchi"
         );
-        await App.Order(
+        await App.SetCookbookOrderAsync(
             sam,
             cookbook,
             [r[0].Id, r[1].Id, r[2].Id, r[3].Id, r[4].Id],
@@ -212,17 +222,19 @@ public class SuggestingSectionsForACookbook
         var accepted = await Accept(
             sam,
             cookbook,
-            Of(soups.Id, "ignored", [r[2].Id]),
-            Of(null, "  Salads ", [r[4].Id, r[0].Id]),
-            Of(null, "Stews", [r[3].Id])
+            CreateSuggestedSection(soups.Id, "ignored", [r[2].Id]),
+            CreateSuggestedSection(null, "  Salads ", [r[4].Id, r[0].Id]),
+            CreateSuggestedSection(null, "Stews", [r[3].Id])
         );
 
         await Assert.That(accepted.IsSuccess).IsTrue();
-        var stored = await App.Stored(sam, cookbook);
+        var stored = await App.GetStoredCookbookAsync(sam, cookbook);
         await Assert
             .That(accepted.Value)
             .IsEquivalentTo(stored.Sections, CollectionOrdering.Matching);
-        await Assert.That(stored.Sections.Names()).IsEqualTo("Soups, Bakes, Salads, Stews");
+        await Assert
+            .That(stored.Sections.JoinSectionNames())
+            .IsEqualTo("Soups, Bakes, Salads, Stews");
         await Assert
             .That(stored.UnsectionedRecipeIds)
             .IsEquivalentTo([r[1].Id], CollectionOrdering.Matching);
@@ -236,22 +248,22 @@ public class SuggestingSectionsForACookbook
         await Assert.That(stored.Sections[3].RecipeIds).IsEquivalentTo([r[3].Id]);
         await Assert.That(stored.RecipeIds.Order()).IsEquivalentTo(r.Select(x => x.Id).Order());
         await Assert.That(stored.UpdatedAt).IsEqualTo(Noon);
-        await Assert.That((await App.Opened(sam, cookbook)).Recipes.Count).IsEqualTo(7);
+        await Assert.That((await App.OpenCookbookAsync(sam, cookbook)).Recipes.Count).IsEqualTo(7);
     }
 
     [Test]
     public async Task Who_added_a_recipe_and_when_stay_when_it_moves_into_a_section()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
         App.Clock.Set(Noon);
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var r = await Fill(sam, cookbook, tag, "Pie", "Tart");
         App.Clock.Set(Noon.AddHours(2));
 
-        await Accept(sam, cookbook, Of(null, "Pies", [r[0].Id, r[1].Id]));
+        await Accept(sam, cookbook, CreateSuggestedSection(null, "Pies", [r[0].Id, r[1].Id]));
 
-        var added = await App.Through<
+        var added = await App.UsePortAsync<
             ICookbookActivityRepository,
             IReadOnlyList<KungFood.Domain.CookbookActivity.CookbookHappening>
         >(activity => activity.ListHappeningsAsync(sam.HouseholdId, cookbook.Id, null));
@@ -265,84 +277,131 @@ public class SuggestingSectionsForACookbook
     [Test]
     public async Task A_name_another_section_has_a_blank_one_or_a_repeated_one_refuses_the_whole_change_with_the_sections_own_problem()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         await App.MakeSection(sam, cookbook, "Soups");
         var r = await Fill(sam, cookbook, tag, "Ants", "Beans", "Chili");
-        var before = await App.Stored(sam, cookbook);
+        var before = await App.GetStoredCookbookAsync(sam, cookbook);
 
         var taken = await Accept(
             sam,
             cookbook,
-            Of(null, "Salads", [r[0].Id]),
-            Of(null, "SOUPS", [r[1].Id])
+            CreateSuggestedSection(null, "Salads", [r[0].Id]),
+            CreateSuggestedSection(null, "SOUPS", [r[1].Id])
         );
         var twice = await Accept(
             sam,
             cookbook,
-            Of(null, "Salads", [r[0].Id]),
-            Of(null, " salads", [r[1].Id])
+            CreateSuggestedSection(null, "Salads", [r[0].Id]),
+            CreateSuggestedSection(null, " salads", [r[1].Id])
         );
         var blank = await Accept(
             sam,
             cookbook,
-            Of(null, "Salads", [r[0].Id]),
-            Of(null, "  ", [r[1].Id])
+            CreateSuggestedSection(null, "Salads", [r[0].Id]),
+            CreateSuggestedSection(null, "  ", [r[1].Id])
         );
-        var tooLong = await Accept(sam, cookbook, Of(null, new string('a', 81), [r[2].Id]));
+        var tooLong = await Accept(
+            sam,
+            cookbook,
+            CreateSuggestedSection(null, new string('a', 81), [r[2].Id])
+        );
 
         await Assert.That(taken.HasError<CookbookSectionNameTaken>()).IsTrue();
         await Assert.That(twice.HasError<CookbookSectionNameTaken>()).IsTrue();
         await Assert.That(blank.HasError<CookbookSectionNameInvalid>()).IsTrue();
         await Assert.That(tooLong.HasError<CookbookSectionNameInvalid>()).IsTrue();
-        await Assert.That((await App.Stored(sam, cookbook)).Layout()).IsEqualTo(before.Layout());
+        await Assert
+            .That((await App.GetStoredCookbookAsync(sam, cookbook)).DescribeLayout())
+            .IsEqualTo(before.DescribeLayout());
     }
 
     [Test]
     public async Task New_sections_that_would_take_the_cookbook_past_fifty_are_refused_whole()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         for (var i = 0; i < 49; i++)
             await App.MakeSection(sam, cookbook, $"Section {i}");
-        var r = await Fill(sam, cookbook, ImportFlows.Tag(), "Ants", "Beans", "Chili");
-        var before = await App.Stored(sam, cookbook);
+        var r = await Fill(
+            sam,
+            cookbook,
+            ImportScenes.CreateUniqueWord(),
+            "Ants",
+            "Beans",
+            "Chili"
+        );
+        var before = await App.GetStoredCookbookAsync(sam, cookbook);
 
         var full = await Accept(
             sam,
             cookbook,
-            Of(null, "One", [r[0].Id]),
-            Of(null, "Two", [r[1].Id])
+            CreateSuggestedSection(null, "One", [r[0].Id]),
+            CreateSuggestedSection(null, "Two", [r[1].Id])
         );
-        var fits = await Accept(sam, cookbook, Of(null, "One", [r[0].Id]));
+        var fits = await Accept(sam, cookbook, CreateSuggestedSection(null, "One", [r[0].Id]));
 
         await Assert.That(full.HasError<CookbookSectionsFull>()).IsTrue();
         await Assert.That(fits.IsSuccess).IsTrue();
         await Assert.That(before.Sections.Count).IsEqualTo(49);
-        await Assert.That((await App.Stored(sam, cookbook)).Sections.Count).IsEqualTo(50);
+        await Assert
+            .That((await App.GetStoredCookbookAsync(sam, cookbook)).Sections.Count)
+            .IsEqualTo(50);
     }
 
     [Test]
     public async Task A_recipe_put_in_a_section_or_taken_out_or_a_section_removed_since_the_suggestion_is_refused_as_a_mismatch_and_nothing_changes()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var soups = await App.MakeSection(sam, cookbook, "Soups");
         var gone = await App.MakeSection(sam, cookbook, "Gone");
-        var r = await Fill(sam, cookbook, ImportFlows.Tag(), "Ants", "Beans", "Chili", "Dal");
-        await App.Order(sam, cookbook, [r[0].Id, r[1].Id, r[2].Id], (soups, [r[3].Id]), (gone, []));
+        var r = await Fill(
+            sam,
+            cookbook,
+            ImportScenes.CreateUniqueWord(),
+            "Ants",
+            "Beans",
+            "Chili",
+            "Dal"
+        );
+        await App.SetCookbookOrderAsync(
+            sam,
+            cookbook,
+            [r[0].Id, r[1].Id, r[2].Id],
+            (soups, [r[3].Id]),
+            (gone, [])
+        );
         await App.Send<Result>(new RemoveCookbookSection(sam, cookbook.Id, gone.Id));
         await App.Send<Result>(new RemoveRecipeFromCookbook(sam, cookbook.Id, r[2].Id));
-        var before = await App.Stored(sam, cookbook);
+        var before = await App.GetStoredCookbookAsync(sam, cookbook);
 
-        var sectioned = await Accept(sam, cookbook, Of(null, "Pies", [r[0].Id, r[3].Id]));
-        var removed = await Accept(sam, cookbook, Of(null, "Pies", [r[0].Id, r[2].Id]));
-        var gonesSection = await Accept(sam, cookbook, Of(gone.Id, "Gone", [r[0].Id]));
-        var mismatchFirst = await Accept(sam, cookbook, Of(null, " ", [r[2].Id]));
+        var sectioned = await Accept(
+            sam,
+            cookbook,
+            CreateSuggestedSection(null, "Pies", [r[0].Id, r[3].Id])
+        );
+        var removed = await Accept(
+            sam,
+            cookbook,
+            CreateSuggestedSection(null, "Pies", [r[0].Id, r[2].Id])
+        );
+        var gonesSection = await Accept(
+            sam,
+            cookbook,
+            CreateSuggestedSection(gone.Id, "Gone", [r[0].Id])
+        );
+        var mismatchFirst = await Accept(
+            sam,
+            cookbook,
+            CreateSuggestedSection(null, " ", [r[2].Id])
+        );
 
         foreach (var refused in new[] { sectioned, removed, gonesSection, mismatchFirst })
             await Assert.That(refused.HasError<SuggestedSectionsMismatch>()).IsTrue();
-        await Assert.That((await App.Stored(sam, cookbook)).Layout()).IsEqualTo(before.Layout());
+        await Assert
+            .That((await App.GetStoredCookbookAsync(sam, cookbook)).DescribeLayout())
+            .IsEqualTo(before.DescribeLayout());
     }
 }

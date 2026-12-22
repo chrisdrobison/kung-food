@@ -2,10 +2,10 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household } from '@/test/recipeFakes'
-import { toasts } from '@/test/toasts'
+import { readToasts } from '@/test/toasts'
 
 const token = 'dG9rZW50b2tlbnRva2VudG9rZW50b2tlbnRva2VudG9rZW4'
 const mapleId = '11111111-0000-4000-8000-000000000002'
@@ -21,7 +21,7 @@ let joined: boolean
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
 const visitor: Answers = {}
-const signedIn = (extra: Answers = {}): Answers => ({
+const buildSignedInRoutes = (extra: Answers = {}): Answers => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json(joined ? [household, maple] : [household]),
   'POST /api/invitations/accept': async (request) => {
@@ -89,8 +89,8 @@ describe('the invitation page, for a visitor', () => {
   it('finds the token again after signing in, and joins with it', async () => {
     let signed = false
     const app = await open(`/households/join#${token}`, {
-      ...signedIn(),
-      'GET /api/auth/me': () => (signed ? Response.json(cook) : problem(401, 'unauthorised', 'Sign in.')),
+      ...buildSignedInRoutes(),
+      'GET /api/auth/me': () => (signed ? Response.json(cook) : makeProblemResponse(401, 'unauthorised', 'Sign in.')),
       'POST /api/auth/sign-in/begin': () => Response.json({ challenge: 'BAUG' }),
       'POST /api/auth/sign-in/finish': () => {
         signed = true
@@ -123,7 +123,7 @@ describe('the invitation page, for a visitor', () => {
 
 describe('the invitation page, for someone signed in', () => {
   it('joins on request, works in the household joined and lands on the recipes', async () => {
-    const app = await open(`/households/join#${token}`, signedIn())
+    const app = await open(`/households/join#${token}`, buildSignedInRoutes())
     await vi.waitFor(() => expect(join(app)).not.toBeNull())
 
     expect(text(app, 'h1')).toBe('You are invited to join a household.')
@@ -140,7 +140,7 @@ describe('the invitation page, for someone signed in', () => {
   it('shows the refusal and forgets the token when the link cannot be used', async () => {
     const app = await open(
       `/households/join#${token}`,
-      signedIn({ 'POST /api/invitations/accept': () => problem(404, 'invitation-not-usable', 'unused') }),
+      buildSignedInRoutes({ 'POST /api/invitations/accept': () => makeProblemResponse(404, 'invitation-not-usable', 'unused') }),
     )
     await vi.waitFor(() => expect(join(app)).not.toBeNull())
 
@@ -153,7 +153,7 @@ describe('the invitation page, for someone signed in', () => {
   })
 
   it('refuses at once, without asking the server, when there is no token, and offers the recipes', async () => {
-    const app = await open('/households/join', signedIn())
+    const app = await open('/households/join', buildSignedInRoutes())
     await app.settle()
 
     expect(text(app, 'h1')).toBe(notUsable)
@@ -165,7 +165,7 @@ describe('the invitation page, for someone signed in', () => {
     let reachable = false
     const app = await open(
       `/households/join#${token}`,
-      signedIn({
+      buildSignedInRoutes({
         'POST /api/invitations/accept': () => {
           if (!reachable) throw new TypeError('Failed to fetch')
           return Response.json(maple)
@@ -175,7 +175,7 @@ describe('the invitation page, for someone signed in', () => {
     await vi.waitFor(() => expect(join(app)).not.toBeNull())
 
     join(app).click()
-    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
+    await vi.waitFor(() => expect(readToasts()).toHaveLength(1))
     expect(text(app, 'h1')).toBe('You are invited to join a household.')
     expect(sessionStorage.getItem('kungfood.invitation')).toBe(token)
 

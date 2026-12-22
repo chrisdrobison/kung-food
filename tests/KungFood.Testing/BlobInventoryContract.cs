@@ -10,13 +10,13 @@ public abstract class BlobInventoryContract
 
     protected abstract IBlobInventory CreateInventory();
 
-    private static Blob Of(int bytes) => new(new byte[bytes], "application/octet-stream");
+    private static Blob CreateBlob(int bytes) => new(new byte[bytes], "application/octet-stream");
 
     [Test]
     public async Task A_stored_blob_is_listed_under_its_household_with_its_exact_size()
     {
         var household = Guid.NewGuid();
-        var id = await CreateStore().StoreAsync(household, Of(1234));
+        var id = await CreateStore().StoreAsync(household, CreateBlob(1234));
 
         var listed = await CreateInventory().ListAsync();
 
@@ -33,7 +33,7 @@ public abstract class BlobInventoryContract
     public async Task An_empty_blob_is_listed_with_no_bytes()
     {
         var household = Guid.NewGuid();
-        await CreateStore().StoreAsync(household, Of(0));
+        await CreateStore().StoreAsync(household, CreateBlob(0));
 
         var listed = await CreateInventory().ListAsync();
 
@@ -46,8 +46,8 @@ public abstract class BlobInventoryContract
         var store = CreateStore();
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
-        var inFirst = await store.StoreAsync(first, Of(10));
-        var inSecond = await store.StoreAsync(second, Of(20));
+        var inFirst = await store.StoreAsync(first, CreateBlob(10));
+        var inSecond = await store.StoreAsync(second, CreateBlob(20));
 
         var listed = await CreateInventory().ListAsync();
 
@@ -64,8 +64,8 @@ public abstract class BlobInventoryContract
     {
         var store = CreateStore();
         var household = Guid.NewGuid();
-        var kept = await store.StoreAsync(household, Of(1));
-        var removed = await store.StoreAsync(household, Of(2));
+        var kept = await store.StoreAsync(household, CreateBlob(1));
+        var removed = await store.StoreAsync(household, CreateBlob(2));
         await store.RemoveAsync(household, removed);
 
         var listed = await CreateInventory().ListAsync();
@@ -84,7 +84,7 @@ public abstract class BlobInventoryContract
         await Parallel.ForEachAsync(
             Enumerable.Range(0, 1005),
             new ParallelOptions { MaxDegreeOfParallelism = 16 },
-            async (_, token) => made.Add(await store.StoreAsync(household, Of(1), token))
+            async (_, token) => made.Add(await store.StoreAsync(household, CreateBlob(1), token))
         );
 
         var listed = await CreateInventory().ListAsync();
@@ -98,7 +98,7 @@ public abstract class BlobInventoryContract
     public async Task The_size_of_a_stored_blob_is_its_byte_count()
     {
         var household = Guid.NewGuid();
-        var id = await CreateStore().StoreAsync(household, Of(777));
+        var id = await CreateStore().StoreAsync(household, CreateBlob(777));
 
         await Assert.That(await CreateInventory().SizeOfAsync(household, id)).IsEqualTo(777);
     }
@@ -116,7 +116,7 @@ public abstract class BlobInventoryContract
     {
         var store = CreateStore();
         var household = Guid.NewGuid();
-        var id = await store.StoreAsync(household, Of(5));
+        var id = await store.StoreAsync(household, CreateBlob(5));
         await store.RemoveAsync(household, id);
 
         await Assert.That(await CreateInventory().SizeOfAsync(household, id)).IsNull();
@@ -126,7 +126,7 @@ public abstract class BlobInventoryContract
     public async Task Another_household_has_no_size_for_a_blob_it_does_not_hold()
     {
         var owner = Guid.NewGuid();
-        var id = await CreateStore().StoreAsync(owner, Of(5));
+        var id = await CreateStore().StoreAsync(owner, CreateBlob(5));
 
         await Assert.That(await CreateInventory().SizeOfAsync(Guid.NewGuid(), id)).IsNull();
     }

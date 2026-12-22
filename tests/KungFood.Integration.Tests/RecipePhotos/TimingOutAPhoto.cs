@@ -13,19 +13,19 @@ public class TimingOutAPhoto
     public async Task A_photo_whose_sizes_are_not_made_in_the_time_allowed_fails_and_keeps_no_variants()
     {
         var photos = await PhotoWorld.StartAsync(App);
-        var picture = Pictures.Png(1921, 1081);
-        App.Images.Of(picture).VariantTakes = Timeout.InfiniteTimeSpan;
+        var picture = GeneratedPictures.CreatePng(1921, 1081);
+        App.Images.GetScript(picture).VariantTakes = Timeout.InfiniteTimeSpan;
 
         await photos.AddAsync(picture);
         await Assert
             .That(
                 await Eventually.Is(() =>
-                    Task.FromResult(App.Images.Of(picture).Requests.Count >= 1)
+                    Task.FromResult(App.Images.GetScript(picture).Requests.Count >= 1)
                 )
             )
             .IsTrue();
         App.Timers.Pass(RecipePhotoRules.VariantsBudget);
-        var failed = await photos.SettledAsync();
+        var failed = await photos.WaitUntilSettledAsync();
 
         await Assert.That(failed.State).IsEqualTo(RecipePhotoState.Failed);
         await Assert.That(failed.Failure).IsEqualTo(RecipePhotoFailure.Unavailable);

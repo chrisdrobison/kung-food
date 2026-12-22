@@ -9,23 +9,23 @@ import RecipeNutrition from './RecipeNutrition.vue'
 import type { Recipe, UnitView, WeightUnit } from './recipeModel'
 
 const one = { numerator: 1, denominator: 1 }
-const nutrient = (key: string, shown: string, partial = false) => ({ key, amount: one, shown, partial })
+const makeNutrient = (key: string, shown: string, partial = false) => ({ key, amount: one, shown, partial })
 
-const nutrition = (changes: Partial<NutritionDetail> = {}): NutritionDetail => ({
+const makeNutrition = (changes: Partial<NutritionDetail> = {}): NutritionDetail => ({
   basis: 'serving',
   servings: { numerator: 4, denominator: 1 },
   counted: 9,
   lines: 12,
   notCounted: [],
   nutrients: [
-    nutrient('calories', '240'),
-    nutrient('fat', '12'),
-    nutrient('saturatedFat', '2.5'),
-    nutrient('carbohydrate', '30'),
-    nutrient('fiber', '3', true),
-    nutrient('sugars', '2', true),
-    nutrient('protein', '8'),
-    nutrient('sodium', '480'),
+    makeNutrient('calories', '240'),
+    makeNutrient('fat', '12'),
+    makeNutrient('saturatedFat', '2.5'),
+    makeNutrient('carbohydrate', '30'),
+    makeNutrient('fiber', '3', true),
+    makeNutrient('sugars', '2', true),
+    makeNutrient('protein', '8'),
+    makeNutrient('sodium', '480'),
   ],
   ...changes,
 })
@@ -41,8 +41,8 @@ function mountSection(detail: NutritionDetail, notCounted: string[] = []) {
   const wrapper = mountApp(() => h(RecipeNutrition, { nutrition: detail, notCounted }))
   mounted = wrapper
   const text = (selector: string) => wrapper.root.querySelector(selector)?.textContent?.trim()
-  const rows = () => [...wrapper.root.querySelectorAll<HTMLElement>('[data-nutrient]')]
-  return { wrapper, text, rows }
+  const findAllRows = () => [...wrapper.root.querySelectorAll<HTMLElement>('[data-nutrient]')]
+  return { wrapper, text, findAllRows }
 }
 
 const info = () => document.body.querySelector<HTMLElement>('[data-info-content]')
@@ -59,33 +59,33 @@ async function openNutritionTab(wrapper: { root: HTMLElement }) {
 
 describe('RecipeNutrition', () => {
   it('says what the numbers are for and how many ingredients are in them', () => {
-    expect(mountSection(nutrition()).text('[data-nutrition-basis]')).toBe('Per serving, from 9 of 12 ingredients.')
+    expect(mountSection(makeNutrition()).text('[data-nutrition-basis]')).toBe('Per serving, from 9 of 12 ingredients.')
     mounted?.unmount()
-    expect(mountSection(nutrition({ basis: 'recipe', servings: undefined })).text('[data-nutrition-basis]')).toBe('Whole recipe, from 9 of 12 ingredients.')
+    expect(mountSection(makeNutrition({ basis: 'recipe', servings: undefined })).text('[data-nutrition-basis]')).toBe('Whole recipe, from 9 of 12 ingredients.')
   })
 
   it('lists each nutrient with its amount and unit, calories with none, the three sub-nutrients indented', () => {
-    const { rows } = mountSection(nutrition())
+    const { findAllRows } = mountSection(makeNutrition())
 
-    expect(rows().map((row) => row.querySelector('dt')!.textContent)).toEqual(['Calories', 'Fat', 'Saturated fat', 'Carbohydrate', 'Fiber', 'Sugars', 'Protein', 'Sodium'])
-    const amount = (key: string) => rows().find((row) => row.dataset.nutrient === key)!.querySelector('dd')!.textContent
+    expect(findAllRows().map((row) => row.querySelector('dt')!.textContent)).toEqual(['Calories', 'Fat', 'Saturated fat', 'Carbohydrate', 'Fiber', 'Sugars', 'Protein', 'Sodium'])
+    const amount = (key: string) => findAllRows().find((row) => row.dataset.nutrient === key)!.querySelector('dd')!.textContent
     expect(amount('calories')).toBe('240')
     expect(amount('fat')).toBe('12 g')
     expect(amount('saturatedFat')).toBe('2.5 g')
     expect(amount('sodium')).toBe('480 mg')
-    expect(rows().filter((row) => row.classList.contains('pl-4')).map((row) => row.dataset.nutrient)).toEqual(['saturatedFat', 'fiber', 'sugars'])
+    expect(findAllRows().filter((row) => row.classList.contains('pl-4')).map((row) => row.dataset.nutrient)).toEqual(['saturatedFat', 'fiber', 'sugars'])
   })
 
   it('shows a partial value as ≥ with the name "at least"', () => {
-    const { rows } = mountSection(nutrition())
-    const sugars = rows().find((row) => row.dataset.nutrient === 'sugars')!.querySelector('dd')!
+    const { findAllRows } = mountSection(makeNutrition())
+    const sugars = findAllRows().find((row) => row.dataset.nutrient === 'sugars')!.querySelector('dd')!
 
     expect(sugars.querySelector('[aria-hidden="true"]')!.textContent).toBe('≥ 2 g')
     expect(sugars.querySelector('.sr-only')!.textContent).toBe('at least 2 g')
   })
 
   it('keeps the estimate, the lines not counted and what ≥ means in the info, not on the page', async () => {
-    const { wrapper } = mountSection(nutrition({ notCounted: ['a', 'b'] }), ['salt to taste', '1 cup dragon scales'])
+    const { wrapper } = mountSection(makeNutrition({ notCounted: ['a', 'b'] }), ['salt to taste', '1 cup dragon scales'])
     expect(info()).toBeNull()
 
     await openInfo(wrapper)
@@ -97,7 +97,7 @@ describe('RecipeNutrition', () => {
   })
 
   it('leaves out the not counted list and the ≥ note when every line counts and no value is partial', async () => {
-    const { wrapper } = mountSection(nutrition({ nutrients: [nutrient('calories', '240')] }))
+    const { wrapper } = mountSection(makeNutrition({ nutrients: [makeNutrient('calories', '240')] }))
 
     await openInfo(wrapper)
 
@@ -111,7 +111,7 @@ describe('the Nutrition panel of a recipe', () => {
     stubContainerWidth(1200)
   })
 
-  const recipe = (changes: Partial<Recipe>): Recipe => ({
+  const makeRecipe = (changes: Partial<Recipe>): Recipe => ({
     id: 'r',
     title: 'Pancakes',
     source: null,
@@ -146,7 +146,7 @@ describe('the Nutrition panel of a recipe', () => {
   }
 
   it('is a Nutrition tab beside Instructions, with the texts of the lines not counted in the info', async () => {
-    const wrapper = await mountPanels(recipe({ nutrition: nutrition({ notCounted: ['salt'] }) }))
+    const wrapper = await mountPanels(makeRecipe({ nutrition: makeNutrition({ notCounted: ['salt'] }) }))
 
     expect([...wrapper.root.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim())).toEqual(['Instructions', 'Nutrition'])
     await openNutritionTab(wrapper)
@@ -155,8 +155,8 @@ describe('the Nutrition panel of a recipe', () => {
   })
 
   it('has no Nutrition tab when the recipe has no nutrition, or the page is not meant to show it', async () => {
-    expect((await mountPanels(recipe({}))).root.querySelector('[role="tab"]')).toBeNull()
+    expect((await mountPanels(makeRecipe({}))).root.querySelector('[role="tab"]')).toBeNull()
     mounted?.unmount()
-    expect((await mountPanels(recipe({ nutrition: nutrition() }), false)).root.querySelector('[data-nutrition]')).toBeNull()
+    expect((await mountPanels(makeRecipe({ nutrition: makeNutrition() }), false)).root.querySelector('[data-nutrition]')).toBeNull()
   })
 })

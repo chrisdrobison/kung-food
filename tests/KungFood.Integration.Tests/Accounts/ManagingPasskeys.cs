@@ -15,9 +15,9 @@ public class ManagingPasskeys
     public async Task Registering_stores_the_account_and_its_passkey_together()
     {
         var id = Guid.NewGuid();
-        var credential = SamplePasskey.NewCredentialId();
+        var credential = SamplePasskey.CreateCredentialId();
 
-        var registered = await App.Send<Result>(Register(id, NewEmail(), "Sam", credential));
+        var registered = await App.Send<Result>(Register(id, CreateEmail(), "Sam", credential));
         var listed = await App.Send<Result<IReadOnlyList<Passkey>>>(new ListPasskeys(id));
 
         await Assert.That(registered.IsSuccess).IsTrue();
@@ -30,10 +30,10 @@ public class ManagingPasskeys
     [Test]
     public async Task Registering_with_a_taken_email_stores_neither_the_account_nor_its_passkey()
     {
-        var email = NewEmail();
-        await App.Registered(email);
+        var email = CreateEmail();
+        await App.RegisterAccountAsync(email);
         var other = Guid.NewGuid();
-        var credential = SamplePasskey.NewCredentialId();
+        var credential = SamplePasskey.CreateCredentialId();
 
         var registered = await App.Send<Result>(
             Register(other, email.ToUpperInvariant(), "Other", credential)
@@ -50,13 +50,13 @@ public class ManagingPasskeys
     public async Task The_owner_of_a_credential_id_is_found_and_an_unknown_one_is_not()
     {
         var id = Guid.NewGuid();
-        var email = NewEmail();
-        var credential = SamplePasskey.NewCredentialId();
+        var email = CreateEmail();
+        var credential = SamplePasskey.CreateCredentialId();
         await App.Send<Result>(Register(id, email, "Sam", credential));
 
         var owner = await App.Send<Result<Account>>(new FindAccountByPasskey(credential));
         var stranger = await App.Send<Result<Account>>(
-            new FindAccountByPasskey(SamplePasskey.NewCredentialId())
+            new FindAccountByPasskey(SamplePasskey.CreateCredentialId())
         );
 
         await Assert.That(owner.Value).IsEqualTo(new Account(id, email, "Sam"));
@@ -67,8 +67,8 @@ public class ManagingPasskeys
     public async Task One_passkey_of_an_account_is_found_by_its_credential_id_only_for_that_account()
     {
         var id = Guid.NewGuid();
-        var credential = SamplePasskey.NewCredentialId();
-        await App.Send<Result>(Register(id, NewEmail(), "Sam", credential));
+        var credential = SamplePasskey.CreateCredentialId();
+        await App.Send<Result>(Register(id, CreateEmail(), "Sam", credential));
 
         var mine = await App.Send<Result<Passkey>>(new GetPasskey(id, credential));
         var someoneElses = await App.Send<Result<Passkey>>(
@@ -83,8 +83,8 @@ public class ManagingPasskeys
     public async Task Recording_a_sign_in_updates_the_stored_sign_count()
     {
         var id = Guid.NewGuid();
-        var credential = SamplePasskey.NewCredentialId();
-        await App.Send<Result>(Register(id, NewEmail(), "Sam", credential));
+        var credential = SamplePasskey.CreateCredentialId();
+        await App.Send<Result>(Register(id, CreateEmail(), "Sam", credential));
 
         var recorded = await App.Send<Result>(
             new RecordPasskeyUse(id, SamplePasskey.With(credential, signCount: 7))
@@ -98,10 +98,10 @@ public class ManagingPasskeys
     [Test]
     public async Task Recording_a_sign_in_for_a_passkey_the_account_does_not_have_is_refused()
     {
-        var id = await App.Registered(NewEmail());
+        var id = await App.RegisterAccountAsync(CreateEmail());
 
         var recorded = await App.Send<Result>(
-            new RecordPasskeyUse(id, SamplePasskey.With(SamplePasskey.NewCredentialId(), 1))
+            new RecordPasskeyUse(id, SamplePasskey.With(SamplePasskey.CreateCredentialId(), 1))
         );
 
         await Assert.That(recorded.HasError<NoSuchPasskey>()).IsTrue();
@@ -111,9 +111,9 @@ public class ManagingPasskeys
     public async Task Removing_a_passkey_leaves_the_account_without_it_and_refuses_a_second_removal()
     {
         var id = Guid.NewGuid();
-        var credential = SamplePasskey.NewCredentialId();
-        await App.Send<Result>(Register(id, NewEmail(), "Sam", credential));
-        await App.Send<Result>(new LinkExternalLogin(id, "google", NewSubject()));
+        var credential = SamplePasskey.CreateCredentialId();
+        await App.Send<Result>(Register(id, CreateEmail(), "Sam", credential));
+        await App.Send<Result>(new LinkExternalLogin(id, "google", CreateSubject()));
 
         var removed = await App.Send<Result>(new RemovePasskey(id, credential));
         var removedAgain = await App.Send<Result>(new RemovePasskey(id, credential));

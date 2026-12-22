@@ -5,6 +5,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 import { formatSize, formatStorageUsed as usedWordsOf } from './storageText'
+import { readText } from '@/test/queries'
 
 const storagePath = `/api/households/${householdId}/storage`
 
@@ -31,8 +32,7 @@ async function open(answer: () => Response | Promise<Response> = () => Response.
 type Mounted = Awaited<ReturnType<typeof open>>
 
 const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-storage]')!
-const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
-const usedWords = (app: Mounted) => text(section(app).querySelector('[data-storage-used]'))
+const usedWords = (app: Mounted) => readText(section(app).querySelector('[data-storage-used]'))
 
 beforeEach(() => {
   used = { bytes: 222_298_112, quotaBytes: 1_073_741_824 }
@@ -52,7 +52,7 @@ describe('storage on the account page', () => {
     const app = await open()
 
     expect(section(app).querySelector('h2')!.textContent).toBe('Storage')
-    expect(text(section(app).querySelector('li'))).toContain('Photos and files')
+    expect(readText(section(app).querySelector('li'))).toContain('Photos and files')
     expect(usedWords(app)).toBe('212 MB of 1 GB')
     expect(section(app).getAttribute('data-state')).toBe('ready')
     expect(section(app).previousElementSibling?.hasAttribute('data-model-usage')).toBe(true)
@@ -86,7 +86,7 @@ describe('storage on the account page', () => {
     const app = await open(() => new Promise<Response>(() => undefined), false)
 
     expect(section(app).getAttribute('data-state')).toBe('loading')
-    expect(text(section(app).querySelector('li'))).toContain('Loading…')
+    expect(readText(section(app).querySelector('li'))).toContain('Loading…')
   })
 
   it('says it needs a connection when the browser is offline and nothing has come', async () => {
@@ -95,7 +95,7 @@ describe('storage on the account page', () => {
     const app = await open(() => new Promise<Response>(() => undefined), false)
 
     expect(section(app).getAttribute('data-state')).toBe('offline')
-    expect(text(section(app).querySelector('li'))).toContain('Storage needs a connection.')
+    expect(readText(section(app).querySelector('li'))).toContain('Storage needs a connection.')
   })
 
   it('says it could not be loaded when the server cannot be reached', async () => {

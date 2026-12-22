@@ -16,7 +16,7 @@ internal static class CookLogScenes
     public static readonly DateOnly Today = new(2026, 12, 7);
     public static readonly DateTimeOffset Noon = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
 
-    public static CookLogEntryInput Draft(
+    public static CookLogEntryInput CreateCookLogDraft(
         DateOnly? on = null,
         string? note = null,
         long? numerator = null,
@@ -24,8 +24,11 @@ internal static class CookLogScenes
         params CookLogVerdictInput[] verdicts
     ) => new(on ?? Today, numerator, denominator, note, verdicts);
 
-    public static CookLogVerdictInput Says(Guid eater, Verdict verdict, string? note = null) =>
-        new(eater, verdict, note);
+    public static CookLogVerdictInput CreateVerdictDraft(
+        Guid eater,
+        Verdict verdict,
+        string? note = null
+    ) => new(eater, verdict, note);
 
     public static async Task<Recipe> MakeRecipe(this UseCaseSystem app, Caller who, string title) =>
         (await app.Send<Result<Recipe>>(new CreateRecipe(who, title, [], []))).Value;
@@ -40,7 +43,7 @@ internal static class CookLogScenes
         CookLogEntryInput draft
     ) => app.Send<Result<CookLogEntry>>(new RecordCookLogEntry(who, recipe.Id, draft));
 
-    public static async Task<CookLogEntry> Recorded(
+    public static async Task<CookLogEntry> RecordSuccessfullyAsync(
         this UseCaseSystem app,
         Caller who,
         Recipe recipe,
@@ -57,7 +60,7 @@ internal static class CookLogScenes
             new UpdateCookLogEntry(who, entry.RecipeId, entry.Id, draft)
         );
 
-    public static async Task<IReadOnlyList<CookLogEntry>> Entries(
+    public static async Task<IReadOnlyList<CookLogEntry>> ListCookLogAsync(
         this UseCaseSystem app,
         Caller who,
         Recipe recipe
@@ -66,7 +69,7 @@ internal static class CookLogScenes
             await app.Send<Result<IReadOnlyList<CookLogEntry>>>(new ListCookLog(who, recipe.Id))
         ).Value;
 
-    public static async Task<CookLogSummary?> SummaryOf(
+    public static async Task<CookLogSummary?> GetCookLogSummaryAsync(
         this UseCaseSystem app,
         Caller who,
         Recipe recipe

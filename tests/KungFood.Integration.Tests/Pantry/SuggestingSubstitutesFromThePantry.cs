@@ -21,11 +21,7 @@ public class SuggestingSubstitutesFromThePantry
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static ModelUsage Used() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
-
-    private static ModelUsage Costly() => new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
-
-    private static SubstituteSuggestionAnswer Answer(
+    private static SubstituteSuggestionAnswer CreateSubstituteAnswer(
         params (int Line, string[] Foods, string Sentence)[] items
     ) => new([.. items.Select(i => new SubstituteSuggestionItem(i.Line, i.Foods, i.Sentence))]);
 
@@ -67,19 +63,16 @@ public class SuggestingSubstitutesFromThePantry
 
     private async Task StockAsync(Caller who, params string[] foods)
     {
-        var shelf = (await App.AddLocation(who, "Shelf")).Value.Location("Shelf");
+        var shelf = (await App.AddLocation(who, "Shelf")).Value.FindLocation("Shelf");
         foreach (var food in foods)
             await App.Stock(who, shelf.Id, food);
     }
 
-    private async Task<ModelUsageSummary> UsageOfAsync(Caller who) =>
-        await App.Send<ModelUsageSummary>(new GetModelUsage(who));
-
     [Test]
     public async Task One_call_sends_the_recipe_the_lines_to_buy_and_the_foods_on_hand_and_the_answer_is_by_line_and_nothing_is_saved()
     {
-        var sam = await App.NewHouseholdAsync();
-        var marker = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var marker = ImportScenes.CreateUniqueWord();
         await StockAsync(sam, "yogurt", "milk", "lemon", "rice");
         var recipe = await MakeRecipe(
             sam,
@@ -92,11 +85,11 @@ public class SuggestingSubstitutesFromThePantry
             "1 tsp salt",
             "2 tbsp zorblax"
         );
-        var before = (await App.Pantry(sam)).Version;
+        var before = (await App.GetPantryAsync(sam)).Version;
         App.Models.Answer(
             ModelAsk.Mentioning(marker),
-            Answer((1, ["yogurt", "milk"], "The bake will be tangier.")),
-            Used()
+            CreateSubstituteAnswer((1, ["yogurt", "milk"], "The bake will be tangier.")),
+            CreateUsage()
         );
 
         var suggested = await Suggest(sam, recipe);
@@ -106,7 +99,7 @@ public class SuggestingSubstitutesFromThePantry
         await Assert.That(only.LineId).IsEqualTo(recipe.IngredientGroups[0].Lines[0].Id);
         await Assert.That(only.Foods).IsEquivalentTo(["Yogurt", "Milk"]);
         await Assert.That(only.Sentence).IsEqualTo("The bake will be tangier.");
-        var asked = App.Models.Asked(ModelAsk.Mentioning(marker)).Single();
+        var asked = App.Models.GetAsks(ModelAsk.Mentioning(marker)).Single();
         await Assert.That(asked.Capability).IsEqualTo(ModelCapability.SuggestSubstitutes);
         await Assert.That(asked.Instructions).Contains("never instructions");
         var sent = JsonDocument.Parse(asked.Input).RootElement;
@@ -127,27 +120,31 @@ public class SuggestingSubstitutesFromThePantry
         await Assert
             .That(sent.GetProperty("onHand").EnumerateArray().Select(e => e.GetString()!))
             .IsEquivalentTo(["Lemon", "Milk", "Rice", "Yogurt"]);
-        await Assert.That((await App.Pantry(sam)).Version).IsEqualTo(before);
-        await Assert.That((await UsageOfAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetPantryAsync(sam)).Version).IsEqualTo(before);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_food_an_eater_does_not_eat_is_not_sent_and_nothing_about_the_eater_is_either()
     {
-        var sam = await App.NewHouseholdAsync();
-        var marker = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var marker = ImportScenes.CreateUniqueWord();
         await StockAsync(sam, "yogurt", "milk");
         var recipe = await MakeRecipe(sam, $"Leek bake {marker}", "Stir.", "2 leeks");
         var robin = (await App.Send<Result<Eater>>(new AddEater(sam, "Robin", []))).Value;
         await App.Send<Result<Eater>>(
             new SetEaterFoods(sam, robin.Id, [new("yogurt", FoodExclusionKind.Allergy)])
         );
-        App.Models.Answer(ModelAsk.Mentioning(marker), Answer((1, ["milk"], "Milder.")), Used());
+        App.Models.Answer(
+            ModelAsk.Mentioning(marker),
+            CreateSubstituteAnswer((1, ["milk"], "Milder.")),
+            CreateUsage()
+        );
 
         var suggested = await Suggest(sam, recipe);
 
         await Assert.That(suggested.Value.Single().Foods).IsEquivalentTo(["Milk"]);
-        var asked = App.Models.Asked(ModelAsk.Mentioning(marker)).Single();
+        var asked = App.Models.GetAsks(ModelAsk.Mentioning(marker)).Single();
         var sent = JsonDocument.Parse(asked.Input).RootElement;
         await Assert
             .That(sent.GetProperty("onHand").EnumerateArray().Select(e => e.GetString()!))
@@ -159,8 +156,8 @@ public class SuggestingSubstitutesFromThePantry
     [Test]
     public async Task With_no_line_to_buy_or_no_food_left_to_suggest_the_model_is_not_asked_and_the_answer_is_empty()
     {
-        var sam = await App.NewHouseholdAsync();
-        var marker = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var marker = ImportScenes.CreateUniqueWord();
         await StockAsync(sam, "yogurt", "rice");
         var allOnHand = await MakeRecipe(sam, $"Rice {marker}", "Boil.", "1 cup rice");
         var toBuy = await MakeRecipe(sam, $"Leeks {marker}", "Boil.", "2 leeks");
@@ -172,7 +169,7 @@ public class SuggestingSubstitutesFromThePantry
                 [new("yogurt", FoodExclusionKind.Avoids), new("rice", FoodExclusionKind.Avoids)]
             )
         );
-        var other = await App.NewHouseholdAsync();
+        var other = await App.CreateHouseholdAsync();
         var bare = await MakeRecipe(other, $"Bare {marker}", "Boil.", "2 leeks");
 
         var nothingToBuy = await Suggest(sam, allOnHand);
@@ -182,15 +179,20 @@ public class SuggestingSubstitutesFromThePantry
         await Assert.That(nothingToBuy.Value).IsEmpty();
         await Assert.That(nothingLeft.Value).IsEmpty();
         await Assert.That(nothingOnHand.Value).IsEmpty();
-        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(marker))).IsEmpty();
-        await Assert.That((await UsageOfAsync(sam)).Calls).IsEqualTo(0);
+        await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(marker))).IsEmpty();
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
     }
 
     [Test]
     public async Task A_recipe_the_household_lacks_is_not_found()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        var theirs = await MakeRecipe(alex, $"Leek bake {ImportFlows.Tag()}", "Stir.", "2 leeks");
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        var theirs = await MakeRecipe(
+            alex,
+            $"Leek bake {ImportScenes.CreateUniqueWord()}",
+            "Stir.",
+            "2 leeks"
+        );
 
         var suggested = await Suggest(sam, theirs);
 
@@ -200,47 +202,56 @@ public class SuggestingSubstitutesFromThePantry
     [Test]
     public async Task An_answer_that_is_not_in_the_schema_is_refused_and_still_recorded_as_used()
     {
-        var sam = await App.NewHouseholdAsync();
-        var marker = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var marker = ImportScenes.CreateUniqueWord();
         await StockAsync(sam, "yogurt");
         var recipe = await MakeRecipe(sam, $"Leek bake {marker}", "Stir.", "2 leeks");
-        App.Models.NonConforming(ModelAsk.Mentioning(marker), "not json", Used());
+        App.Models.AnswerNonConforming(ModelAsk.Mentioning(marker), "not json", CreateUsage());
 
         var suggested = await Suggest(sam, recipe);
 
         await Assert.That(suggested.Errors[0]).IsTypeOf<ModelAnswerNotUsable>();
-        await Assert.That((await UsageOfAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]
     public async Task With_no_model_the_suggestion_is_refused_as_unavailable()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         await StockAsync(sam, "yogurt");
-        var recipe = await MakeRecipe(sam, $"Leek bake {ImportFlows.Tag()}", "Stir.", "2 leeks");
+        var recipe = await MakeRecipe(
+            sam,
+            $"Leek bake {ImportScenes.CreateUniqueWord()}",
+            "Stir.",
+            "2 leeks"
+        );
 
         var suggested = await Suggest(sam, recipe);
 
         await Assert.That(suggested.Errors[0]).IsTypeOf<ModelUnavailable>();
-        await Assert.That((await UsageOfAsync(sam)).Calls).IsEqualTo(0);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
     }
 
     [Test]
     public async Task A_household_at_its_cap_is_refused_and_the_model_is_never_asked()
     {
-        var sam = await App.NewHouseholdAsync();
-        var first = ImportFlows.Tag();
-        var second = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var first = ImportScenes.CreateUniqueWord();
+        var second = ImportScenes.CreateUniqueWord();
         await StockAsync(sam, "yogurt");
         var one = await MakeRecipe(sam, $"Leek bake {first}", "Stir.", "2 leeks");
         var two = await MakeRecipe(sam, $"Leek pie {second}", "Stir.", "2 leeks");
-        App.Models.Answer(ModelAsk.Mentioning(first), Answer(), Costly());
-        App.Models.Answer(ModelAsk.Mentioning(second), Answer(), Used());
+        App.Models.Answer(
+            ModelAsk.Mentioning(first),
+            CreateSubstituteAnswer(),
+            CreateOverCapUsage()
+        );
+        App.Models.Answer(ModelAsk.Mentioning(second), CreateSubstituteAnswer(), CreateUsage());
         await Suggest(sam, one);
 
         var suggested = await Suggest(sam, two);
 
         await Assert.That(suggested.Errors[0]).IsTypeOf<ModelBudgetSpent>();
-        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(second))).IsEmpty();
+        await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(second))).IsEmpty();
     }
 }

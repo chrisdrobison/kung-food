@@ -7,10 +7,10 @@ namespace KungFood.Specs.Rules.PublicCookbooks;
 
 public class PublicCookbookAddresses
 {
-    private static PhotoVariant Variant(int edge, PhotoVariantFormat format) =>
+    private static PhotoVariant CreateVariant(int edge, PhotoVariantFormat format) =>
         new(edge, edge, edge * 3 / 4, format, new BlobId(Guid.NewGuid()), 1);
 
-    private static RecipePhoto Photo(params PhotoVariant[] variants) =>
+    private static RecipePhoto CreatePhoto(params PhotoVariant[] variants) =>
         new(
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -43,7 +43,7 @@ public class PublicCookbookAddresses
     {
         var token = PublicCookbookRules.GenerateToken();
         var recipe = Guid.NewGuid();
-        var photo = Photo(Variant(640, PhotoVariantFormat.WebP));
+        var photo = CreatePhoto(CreateVariant(640, PhotoVariantFormat.WebP));
 
         await Assert.That(PublicCookbookRules.BuildCookbookPath(token)).IsEqualTo($"/c/{token}");
         await Assert
@@ -57,16 +57,16 @@ public class PublicCookbookAddresses
     [Test]
     public async Task The_preview_is_the_largest_webp_of_at_most_1280_or_the_smallest_there_is()
     {
-        var several = Photo(
-            Variant(320, PhotoVariantFormat.WebP),
-            Variant(1280, PhotoVariantFormat.Avif),
-            Variant(960, PhotoVariantFormat.WebP),
-            Variant(1280, PhotoVariantFormat.WebP),
-            Variant(1920, PhotoVariantFormat.WebP)
+        var several = CreatePhoto(
+            CreateVariant(320, PhotoVariantFormat.WebP),
+            CreateVariant(1280, PhotoVariantFormat.Avif),
+            CreateVariant(960, PhotoVariantFormat.WebP),
+            CreateVariant(1280, PhotoVariantFormat.WebP),
+            CreateVariant(1920, PhotoVariantFormat.WebP)
         );
-        var onlyLarge = Photo(
-            Variant(2400, PhotoVariantFormat.WebP),
-            Variant(1920, PhotoVariantFormat.WebP)
+        var onlyLarge = CreatePhoto(
+            CreateVariant(2400, PhotoVariantFormat.WebP),
+            CreateVariant(1920, PhotoVariantFormat.WebP)
         );
 
         await Assert.That(PublicCookbookRules.FindPreviewVariant(several)!.Edge).IsEqualTo(1280);
@@ -76,7 +76,9 @@ public class PublicCookbookAddresses
         await Assert.That(PublicCookbookRules.FindPreviewVariant(onlyLarge)!.Edge).IsEqualTo(1920);
         await Assert
             .That(
-                PublicCookbookRules.FindPreviewVariant(Photo(Variant(320, PhotoVariantFormat.Avif)))
+                PublicCookbookRules.FindPreviewVariant(
+                    CreatePhoto(CreateVariant(320, PhotoVariantFormat.Avif))
+                )
             )
             .IsNull();
         await Assert.That(PublicCookbookRules.FindPreviewVariant(null)).IsNull();

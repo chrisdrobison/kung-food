@@ -12,19 +12,26 @@ public class DisplayBoundsPropertyTests
     public void Us_volumes_are_within_tolerance_or_use_a_named_fallback_with_its_own_bound()
     {
         KitchenGenerators
-            .Scenarios(u => u?.Dimension == Dimension.Volume, UnitSystem.Us)
-            .Holds(s => CheckEnds(s, (x, d, shown) => UsVolume(x, d, shown, s.Tolerance)));
+            .GenerateScenarios(u => u?.Dimension == Dimension.Volume, UnitSystem.Us)
+            .AssertHolds(s =>
+                CheckEnds(s, (x, d, shown) => CheckUsVolume(x, d, shown, s.Tolerance))
+            );
     }
 
     [Test]
     public void Metric_volumes_from_a_tablespoon_and_masses_are_within_half_a_step_of_the_band_the_exact_amount_is_in()
     {
         KitchenGenerators
-            .Scenarios(u => u?.Dimension is Dimension.Volume or Dimension.Mass, UnitSystem.Metric)
-            .Holds(s =>
+            .GenerateScenarios(
+                u => u?.Dimension is Dimension.Volume or Dimension.Mass,
+                UnitSystem.Metric
+            )
+            .AssertHolds(s =>
             {
                 var volume = s.Scaled.Dimension == Dimension.Volume;
-                return CheckEnds(s, (x, d, shown) => Metric(x, d, shown, volume, s.Tolerance));
+                return CheckEnds(s, (x, d, shown) =>
+                    CheckMetricVolume(x, d, shown, volume, s.Tolerance)
+                );
             });
     }
 
@@ -32,22 +39,24 @@ public class DisplayBoundsPropertyTests
     public void Us_weights_are_within_half_a_step_unless_they_are_a_quarter_or_third_of_a_pound()
     {
         KitchenGenerators
-            .Scenarios(u => u?.Dimension == Dimension.Mass, UnitSystem.Us)
-            .Holds(s => CheckEnds(s, UsWeight));
+            .GenerateScenarios(u => u?.Dimension == Dimension.Mass, UnitSystem.Us)
+            .AssertHolds(s => CheckEnds(s, CheckUsWeight));
     }
 
     [Test]
     public void Counts_are_within_a_quarter_of_a_half_and_never_zero_for_a_nonzero_amount()
     {
-        KitchenGenerators.Scenarios(u => u is null).Holds(s => CheckEnds(s, Count));
+        KitchenGenerators
+            .GenerateScenarios(u => u is null)
+            .AssertHolds(s => CheckEnds(s, CheckCount));
     }
 
     [Test]
     public void Counts_ignore_the_view_and_tolerance()
     {
         KitchenGenerators
-            .Scenarios(u => u is null)
-            .Holds(s =>
+            .GenerateScenarios(u => u is null)
+            .AssertHolds(s =>
             {
                 var others = new[] { UnitSystem.Us, UnitSystem.Metric }
                     .SelectMany(view =>
@@ -55,7 +64,7 @@ public class DisplayBoundsPropertyTests
                             QuantityDisplay.Display(s.Scaled, view, t)
                         )
                     )
-                    .Select(shown => $"{KitchenFixtures.Describe(shown)}|{shown.Text}");
+                    .Select(shown => $"{DisplayFixtures.Describe(shown)}|{shown.Text}");
                 return others.Distinct().Count() == 1
                     ? null
                     : "counts show differently by view or tolerance";
@@ -63,24 +72,24 @@ public class DisplayBoundsPropertyTests
     }
 
     private static string? CheckEnds(
-        Scenario scenario,
+        DisplayCase scenario,
         Func<Rational, Rational, DisplayAmount, string?> check
     )
     {
         var scaled = scenario.Scaled;
         var shown = scenario.Shown;
-        foreach (var (exact, amount) in Ends(scaled, shown, scenario.View))
+        foreach (var (exact, amount) in ListEnds(scaled, shown, scenario.View))
         {
-            var value = Value(amount, scaled, scenario.View);
+            var value = SumDisplayValue(amount, scaled, scenario.View);
             if (check(exact, value, amount) is { } message)
             {
-                return $"{message} (exact {exact}, shows {Terms(amount)}, text '{shown.Text}')";
+                return $"{message} (exact {exact}, shows {DescribeTerms(amount)}, text '{shown.Text}')";
             }
         }
         return null;
     }
 
-    internal static string? UsVolume(
+    internal static string? CheckUsVolume(
         Rational x,
         Rational d,
         DisplayAmount shown,
@@ -93,7 +102,7 @@ public class DisplayBoundsPropertyTests
         }
         if (shown.Form == DisplayForm.Pinch)
         {
-            var nothingNearEighth = Abs(Eighth - x) > tolerance * x;
+            var nothingNearEighth = GetAbsoluteValue(Eighth - x) > tolerance * x;
             return x < Eighth && nothingNearEighth && !shown.IsExact
                 ? null
                 : "a pinch needs an amount under 1/8 tsp that is not within tolerance of 1/8 tsp";
@@ -102,7 +111,7 @@ public class DisplayBoundsPropertyTests
         {
             return "the exact flag disagrees with the amounts";
         }
-        var error = Abs(d - x);
+        var error = GetAbsoluteValue(d - x);
         var owned = IsOwnedUsVolumeMeasure(shown.Terms);
         if (owned && error <= tolerance * x)
         {
@@ -123,7 +132,7 @@ public class DisplayBoundsPropertyTests
             : "from 1 tbsp up the result is a measure within tolerance or the nearest measure, within 1 1/2 tsp and 1/11 of the amount";
     }
 
-    private static string? Metric(
+    private static string? CheckMetricVolume(
         Rational x,
         Rational d,
         DisplayAmount shown,
@@ -135,7 +144,7 @@ public class DisplayBoundsPropertyTests
         {
             var teaspoon = Unit.Teaspoon.ToBase;
             return shown.Terms.All(t => t.Unit == Unit.Teaspoon)
-                ? UsVolume(x / teaspoon, d / teaspoon, shown, tolerance)
+                ? CheckUsVolume(x / teaspoon, d / teaspoon, shown, tolerance)
                 : "a volume under a tablespoon shows in teaspoons";
         }
         var small = volume ? Unit.Milliliter : Unit.Gram;
@@ -143,7 +152,7 @@ public class DisplayBoundsPropertyTests
         {
             return IsZero(shown, small);
         }
-        var step = MetricStep(x, volume);
+        var step = GetMetricStep(x, volume);
         if (shown.Form == DisplayForm.Pinch)
         {
             return x < Half && !shown.IsExact
@@ -155,14 +164,14 @@ public class DisplayBoundsPropertyTests
         return
             shown.Terms is [{ Unit: var unit }]
             && unit == expectedUnit
-            && Abs(d - x) <= step / 2
+            && GetAbsoluteValue(d - x) <= step / 2
             && (d / step).Denominator.IsOne
             && shown.IsExact == (d == x)
             ? null
             : $"expected one {expectedUnit.Code} term on a multiple of {step}, within {step / 2}";
     }
 
-    private static Rational MetricStep(Rational x, bool volume) =>
+    private static Rational GetMetricStep(Rational x, bool volume) =>
         volume
             ? x <= 30
                 ? 1
@@ -179,7 +188,7 @@ public class DisplayBoundsPropertyTests
                         ? 10
                         : 25;
 
-    private static string? UsWeight(Rational x, Rational d, DisplayAmount shown)
+    private static string? CheckUsWeight(Rational x, Rational d, DisplayAmount shown)
     {
         if (x.Sign == 0)
         {
@@ -205,7 +214,11 @@ public class DisplayBoundsPropertyTests
             x < 1 ? new Rational(1, 4)
             : x < 16 ? Half
             : 1;
-        if (Abs(d - x) > step / 2 || !(d / step).Denominator.IsOne || shown.IsExact != (d == x))
+        if (
+            GetAbsoluteValue(d - x) > step / 2
+            || !(d / step).Denominator.IsOne
+            || shown.IsExact != (d == x)
+        )
         {
             return $"expected a multiple of {step} within {step / 2}";
         }
@@ -223,13 +236,14 @@ public class DisplayBoundsPropertyTests
         return shaped ? null : "weights show as pounds, ounces, or pounds plus ounces";
     }
 
-    private static string? Count(Rational x, Rational d, DisplayAmount shown)
+    private static string? CheckCount(Rational x, Rational d, DisplayAmount shown)
     {
         if (x.Sign == 0)
         {
             return IsZero(shown, null);
         }
-        var nearestHalf = x < new Rational(1, 4) ? d == Half : Abs(d - x) <= new Rational(1, 4);
+        var nearestHalf =
+            x < new Rational(1, 4) ? d == Half : GetAbsoluteValue(d - x) <= new Rational(1, 4);
         return
             shown.Terms is [{ Unit: null }]
             && (d * 2).Denominator.IsOne

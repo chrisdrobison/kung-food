@@ -20,14 +20,14 @@ public sealed class ContractHost(RunningSystem system) : IAsyncDisposable
         return _scope.ServiceProvider.GetRequiredService<T>();
     }
 
-    public async Task<Guid> NewHouseholdAsync()
+    public async Task<Guid> CreateHouseholdAsync()
     {
         var seeded = await Databases.SeedTwoHouseholds(system);
         _accounts[seeded.HouseholdA] = seeded.AccountA;
         return seeded.HouseholdA;
     }
 
-    public Guid AccountOf(Guid householdId) => _accounts[householdId];
+    public Guid GetAccountId(Guid householdId) => _accounts[householdId];
 
     public async ValueTask DisposeAsync()
     {

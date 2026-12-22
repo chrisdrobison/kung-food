@@ -1,6 +1,7 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
+using KungFood.Integration.Tests.Passkeys;
 using KungFood.StandIns;
 using TUnit.Core.Interfaces;
 
@@ -38,6 +39,9 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
 
     public DistributedApplication App =>
         _app ?? throw new InvalidOperationException("The system has not started.");
+
+    /// <summary>Creates a signed-out browser on the web app.</summary>
+    internal Browser CreateBrowser() => new(App.GetEndpoint("web", "http"));
 
     public async Task InitializeAsync()
     {
@@ -118,11 +122,11 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
             KnownResourceStates.Running,
             cts.Token
         );
-        MigratorAtStartup = SnapshotOf("migrator");
+        MigratorAtStartup = GetSnapshot("migrator");
         StartupTime = clock.Elapsed;
     }
 
-    private CustomResourceSnapshot SnapshotOf(string resource) =>
+    private CustomResourceSnapshot GetSnapshot(string resource) =>
         App.ResourceNotifications.TryGetCurrentState(resource, out var state)
             ? state.Snapshot
             : throw new InvalidOperationException($"Resource '{resource}' has no state.");

@@ -18,12 +18,12 @@ public sealed class PeopleScreen(Device device)
                 response.Url.EndsWith("/eaters", StringComparison.Ordinal)
                 && response.Request.Method == "POST"
         );
-        await Expect(Row(name)).ToBeVisibleAsync();
+        await Expect(FindRow(name)).ToBeVisibleAsync();
     }
 
     public async Task ShouldOfferFoodsAsync(string name)
     {
-        await MoreMenu.OpenAsync(device, Row(name), $"More for {name}");
+        await MoreMenu.OpenAsync(device, FindRow(name), $"More for {name}");
         await Expect(
                 device.Page.GetByRole(
                     AriaRole.Menuitem,
@@ -36,7 +36,7 @@ public sealed class PeopleScreen(Device device)
 
     public async Task RemoveAsync(string name)
     {
-        await MoreMenu.ChooseAsync(device, Row(name), $"More for {name}", "Remove");
+        await MoreMenu.ChooseAsync(device, FindRow(name), $"More for {name}", "Remove");
         await device.Page.RunAndWaitForResponseAsync(
             () => device.Page.Locator("[data-eater-remove-yes]").ClickAsync(),
             response =>
@@ -48,10 +48,10 @@ public sealed class PeopleScreen(Device device)
 
     public async Task ShouldBeGoneAsync(string name)
     {
-        await Expect(Row(name)).ToHaveCountAsync(0);
+        await Expect(FindRow(name)).ToHaveCountAsync(0);
     }
 
-    private ILocator Row(string name) =>
+    private ILocator FindRow(string name) =>
         Section
             .Locator("[data-eater]")
             .Filter(

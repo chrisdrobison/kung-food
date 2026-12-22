@@ -33,7 +33,7 @@ public class SigningUpOverTheApi
         using var site = new EdgeOnlySite();
         site.Bus.WhenInvokedMessageOf<GetSignUpMode>().RespondWith(Result.Ok(mode));
 
-        var response = await site.Client().GetAsync("/api/auth/sign-ups");
+        var response = await site.CreateClient().GetAsync("/api/auth/sign-ups");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -44,11 +44,11 @@ public class SigningUpOverTheApi
     public async Task An_admin_reads_the_mode_by_name()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<GetSignUpMode>()
             .RespondWith(Result.Ok(Domain.Admin.SignUpMode.InviteOnly));
 
-        var response = await site.Client(Ana).GetAsync("/api/admin/sign-ups");
+        var response = await site.CreateClient(Ana).GetAsync("/api/admin/sign-ups");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -64,14 +64,15 @@ public class SigningUpOverTheApi
     )
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<SetSignUpMode>().RespondWith(Result.Ok());
 
-        var response = await site.Client(Ana).PutAsJsonAsync("/api/admin/sign-ups", new { mode });
+        var response = await site.CreateClient(Ana)
+            .PutAsJsonAsync("/api/admin/sign-ups", new { mode });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(Sent<SetSignUpMode>(site))
+            .That(site.FindSent<SetSignUpMode>())
             .IsEquivalentTo([new SetSignUpMode(Ana, expected)]);
     }
 
@@ -79,15 +80,15 @@ public class SigningUpOverTheApi
     public async Task An_account_that_is_not_an_admin_gets_404_from_both_and_nothing_is_asked()
     {
         using var site = new EdgeOnlySite();
-        var client = site.Client(Ben);
+        var client = site.CreateClient(Ben);
 
         var read = await client.GetAsync("/api/admin/sign-ups");
         var write = await client.PutAsJsonAsync("/api/admin/sign-ups", new { mode = "open" });
 
         await Assert.That(read.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(write.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(Sent<GetSignUpMode>(site)).IsEmpty();
-        await Assert.That(Sent<SetSignUpMode>(site)).IsEmpty();
+        await Assert.That(site.FindSent<GetSignUpMode>()).IsEmpty();
+        await Assert.That(site.FindSent<SetSignUpMode>()).IsEmpty();
     }
 
     [Test]
@@ -145,7 +146,7 @@ public class SigningUpOverTheApi
         site.Bus.WhenInvokedMessageOf<StartRegistration>()
             .RespondWith(Result.Fail<Account>((IError)Activator.CreateInstance(error)!));
 
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .PostAsJsonAsync(
                 path,
                 new PasswordRegistration("sam@example.com", "Sam", "correct horse battery")
@@ -170,14 +171,14 @@ public class SigningUpOverTheApi
         site.Bus.WhenInvokedMessageOf<StartRegistration>().RespondWith(Result.Ok(sam));
         site.Bus.WhenInvokedMessageOf<RegisterAccountWithPassword>().RespondWith(Result.Ok());
 
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/register/password",
                 new PasswordRegistration("sam@example.com", "Sam", "correct horse battery", Token)
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var sent = Sent<object>(site);
+        var sent = site.FindSent<object>();
         await Assert
             .That(sent.OfType<StartRegistration>().Single().InvitationToken)
             .IsEqualTo(Token);
@@ -193,13 +194,15 @@ public class SigningUpOverTheApi
         site.Bus.WhenInvokedMessageOf<StartRegistration>()
             .RespondWith(Result.Ok(new Account(Guid.NewGuid(), "sam@example.com", "Sam")));
 
-        await site.Client()
+        await site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/register/begin",
                 new PasskeyRegistration("sam@example.com", "Sam", Token)
             );
 
-        await Assert.That(Sent<StartRegistration>(site).Single().InvitationToken).IsEqualTo(Token);
+        await Assert
+            .That(site.FindSent<StartRegistration>().Single().InvitationToken)
+            .IsEqualTo(Token);
     }
 
     [Test]
@@ -207,17 +210,17 @@ public class SigningUpOverTheApi
     {
         await using var google = await StandInGoogle.StartAsync();
         using var site = new EdgeOnlySite(googleAuthority: google.Authority);
-        var alex = google.NewPerson();
+        var alex = google.CreatePerson();
         site.Bus.WhenInvokedMessageOf<SignInWithExternalLogin>()
             .RespondWith(Result.Ok(new Account(Guid.NewGuid(), alex.Email, "Alex")));
 
-        var finished = await RunGoogleAsync(site, google, alex, Token);
+        var finished = await SignUpWithGoogleAsync(site, google, alex, Token);
 
         await Assert.That(finished.Begin.Contains(Token)).IsFalse();
         await Assert.That(finished.Finish.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
         await Assert.That(finished.Finish.Headers.Location!.OriginalString).IsEqualTo("/recipes");
         await Assert
-            .That(Sent<SignInWithExternalLogin>(site).Single().InvitationToken)
+            .That(site.FindSent<SignInWithExternalLogin>().Single().InvitationToken)
             .IsEqualTo(Token);
     }
 
@@ -226,13 +229,15 @@ public class SigningUpOverTheApi
     {
         await using var google = await StandInGoogle.StartAsync();
         using var site = new EdgeOnlySite(googleAuthority: google.Authority);
-        var alex = google.NewPerson();
+        var alex = google.CreatePerson();
         site.Bus.WhenInvokedMessageOf<SignInWithExternalLogin>()
             .RespondWith(Result.Ok(new Account(Guid.NewGuid(), alex.Email, "Alex")));
 
-        await RunGoogleAsync(site, google, alex, null);
+        await SignUpWithGoogleAsync(site, google, alex, null);
 
-        await Assert.That(Sent<SignInWithExternalLogin>(site).Single().InvitationToken).IsNull();
+        await Assert
+            .That(site.FindSent<SignInWithExternalLogin>().Single().InvitationToken)
+            .IsNull();
     }
 
     [Test]
@@ -246,21 +251,21 @@ public class SigningUpOverTheApi
     {
         await using var google = await StandInGoogle.StartAsync();
         using var site = new EdgeOnlySite(googleAuthority: google.Authority);
-        var alex = google.NewPerson();
+        var alex = google.CreatePerson();
         site.Bus.WhenInvokedMessageOf<SignInWithExternalLogin>()
             .RespondWith(Result.Fail<Account>((IError)Activator.CreateInstance(error)!));
 
-        var finished = await RunGoogleAsync(site, google, alex, null);
+        var finished = await SignUpWithGoogleAsync(site, google, alex, null);
 
         await Assert.That(finished.Finish.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
         await Assert.That(finished.Finish.Headers.Location!.OriginalString).IsEqualTo(expected);
     }
 
     /// <summary>Plays the browser: posts the form, approves at the stand-in provider, returns to the callback and finishes.</summary>
-    private static async Task<(string Begin, HttpResponseMessage Finish)> RunGoogleAsync(
+    private static async Task<(string Begin, HttpResponseMessage Finish)> SignUpWithGoogleAsync(
         EdgeOnlySite site,
         StandInGoogle google,
-        GooglePerson person,
+        StandInGoogleAccount person,
         string? invitation
     )
     {
@@ -276,7 +281,7 @@ public class SigningUpOverTheApi
         var authorize = begun.Headers.Location!;
 
         using var provider = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
-        var approved = await provider.GetAsync(StandInGoogle.Approve(authorize, person));
+        var approved = await provider.GetAsync(StandInGoogle.BuildSignedInUrl(authorize, person));
         await Assert.That(approved.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
         var callback = approved.Headers.Location!;
 
@@ -303,7 +308,4 @@ public class SigningUpOverTheApi
             request.Headers.Add("Cookie", string.Join("; ", cookies));
         return await browser.SendAsync(request);
     }
-
-    private static List<T> Sent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

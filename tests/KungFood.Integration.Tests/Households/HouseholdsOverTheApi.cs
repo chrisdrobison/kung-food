@@ -15,14 +15,14 @@ public class HouseholdsOverTheApi
     public async Task Signing_in_again_finds_the_same_household_and_starts_no_other()
     {
         var passkey = new SoftwareAuthenticator();
-        using var firstVisit = NewBrowser();
+        using var firstVisit = System.CreateBrowser();
         var sam = await Register(firstVisit, passkey, "Sam");
-        var first = (await Households(firstVisit)).Single();
+        var first = (await GetHouseholdsAsync(firstVisit)).Single();
         await firstVisit.Post("/api/auth/sign-out");
 
-        using var secondVisit = NewBrowser();
+        using var secondVisit = System.CreateBrowser();
         await SignIn(secondVisit, passkey);
-        var second = await Households(secondVisit);
+        var second = await GetHouseholdsAsync(secondVisit);
 
         await Assert.That(second.Select(h => h.Id)).IsEquivalentTo([first.Id]);
         await Assert
@@ -40,8 +40,8 @@ public class HouseholdsOverTheApi
     {
         var run = Guid.NewGuid().ToString("N");
         var email = $"sam.{run}@example.com";
-        using var first = NewBrowser();
-        using var second = NewBrowser();
+        using var first = System.CreateBrowser();
+        using var second = System.CreateBrowser();
         var firstPasskey = new SoftwareAuthenticator();
         var secondPasskey = new SoftwareAuthenticator();
         var firstOptions = await BeginRegistration(first, email, $"First {run}");
@@ -82,7 +82,7 @@ public class HouseholdsOverTheApi
             .IsEqualTo(0);
     }
 
-    private static async Task<List<HouseholdBody>> Households(Browser browser)
+    private static async Task<List<HouseholdBody>> GetHouseholdsAsync(Browser browser)
     {
         var response = await browser.Get("/api/households");
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -100,8 +100,6 @@ public class HouseholdsOverTheApi
             command.Parameters.AddWithValue(name, value);
         return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
-
-    private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task<string> BeginRegistration(
         Browser browser,

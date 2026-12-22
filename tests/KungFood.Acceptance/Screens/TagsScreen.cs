@@ -16,7 +16,7 @@ public sealed class TagsScreen(Device device)
 
     private readonly FilterSheet _filter = new(device);
 
-    private ILocator Toggle(string tag) =>
+    private ILocator FindTagToggle(string tag) =>
         _filter.Sheet.GetByRole(
             AriaRole.Button,
             new() { NameRegex = new Regex($"^{Regex.Escape(tag)} \\(\\d+\\)$") }
@@ -61,8 +61,9 @@ public sealed class TagsScreen(Device device)
     public async Task ToggleAsync(string tag, bool pressed)
     {
         await _filter.OpenAsync();
-        await Toggle(tag).ClickAsync();
-        await Expect(Toggle(tag)).ToHaveAttributeAsync("aria-pressed", pressed ? "true" : "false");
+        await FindTagToggle(tag).ClickAsync();
+        await Expect(FindTagToggle(tag))
+            .ToHaveAttributeAsync("aria-pressed", pressed ? "true" : "false");
         await _filter.CloseAsync();
     }
 

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household } from '@/test/recipeFakes'
-import { toasts } from '@/test/toasts'
+import { readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const leave = vi.hoisted(() => vi.fn())
@@ -11,7 +11,7 @@ vi.mock('./consentSource', async (original) => ({ ...(await original<typeof impo
 const query = 'response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fclient.json&redirect_uri=https%3A%2F%2Fclaude.ai%2Fcb&scope=plan%3Awrite&state=s1'
 const other = { id: '11111111-0000-4000-8000-000000000002', name: 'Lake house' }
 
-const details = (extra: object = {}) => ({
+const makeDetails = (extra: object = {}) => ({
   clientHost: 'claude.ai',
   clientName: 'Claude',
   redirectHost: 'claude.ai',
@@ -26,7 +26,7 @@ let answered: { query: string; allow: boolean; householdId?: string; permissions
 
 const track = <T extends { unmount(): void; stop(): void }>(app: T) => (mounted.push(app), app)
 
-async function open(consent: object = details(), extra: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
+async function open(consent: object = makeDetails(), extra: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
   return track(await mountRoutedApp(`/consent?${query}`, {
     'GET /api/auth/me': () => Response.json(cook),
     'GET /api/auth/providers': () => Response.json({ google: false }),
@@ -65,7 +65,7 @@ describe('the consent page', () => {
   })
 
   it('warns when the answer goes only to this device', async () => {
-    const app = await open(details({ onlyLoopbackRedirects: true, redirectHost: 'localhost' }))
+    const app = await open(makeDetails({ onlyLoopbackRedirects: true, redirectHost: 'localhost' }))
     await vi.waitFor(() => expect(page(app).getAttribute('data-state')).toBe('ready'))
 
     expect(text(app, 'data-consent-loopback')).toContain('this device only')
@@ -74,10 +74,10 @@ describe('the consent page', () => {
   it('ticks what the app asked for, and sends the choice with the household when allowed', async () => {
     const app = await open()
     await vi.waitFor(() => expect(page(app).getAttribute('data-state')).toBe('ready'))
-    const box = (which: string) =>
+    const findBox = (which: string) =>
       app.root.querySelector(`[data-mcp-permission-${which}]`)!.closest('[data-slot="item"]')!.querySelector<HTMLElement>('[role="checkbox"]')!
-    expect(box('plan').getAttribute('aria-checked')).toBe('true')
-    expect(box('recipes').getAttribute('aria-checked')).toBe('false')
+    expect(findBox('plan').getAttribute('aria-checked')).toBe('true')
+    expect(findBox('recipes').getAttribute('aria-checked')).toBe('false')
 
     app.button('Allow').click()
     await vi.waitFor(() => expect(leave).toHaveBeenCalledWith(query))
@@ -90,7 +90,7 @@ describe('the consent page', () => {
     await vi.waitFor(() => expect(page(one).getAttribute('data-state')).toBe('ready'))
     expect(one.root.querySelector('[data-consent-household]')).toBeNull()
 
-    const two = await open(details({ households: [{ id: household.id, name: household.name }, other] }))
+    const two = await open(makeDetails({ households: [{ id: household.id, name: household.name }, other] }))
     await vi.waitFor(() => expect(page(two).getAttribute('data-state')).toBe('ready'))
     const select = two.root.querySelector<HTMLSelectElement>('[data-consent-household] select')!
     select.value = other.id
@@ -112,7 +112,7 @@ describe('the consent page', () => {
   })
 
   it('shows the refusal and no way to allow when the app cannot be connected', async () => {
-    const app = await open(details(), { 'GET /api/oauth/consent': () => problem(400, 'oauth-client-not-accepted', 'This app cannot be connected. It may be gone.') })
+    const app = await open(makeDetails(), { 'GET /api/oauth/consent': () => makeProblemResponse(400, 'oauth-client-not-accepted', 'This app cannot be connected. It may be gone.') })
     await vi.waitFor(() => expect(page(app).getAttribute('data-state')).toBe('refused'))
 
     expect(text(app, 'data-consent-refused')).toContain('cannot be connected')
@@ -120,11 +120,11 @@ describe('the consent page', () => {
   })
 
   it('stays on the page with the problem when the answer is refused', async () => {
-    const app = await open(details(), { 'POST /api/oauth/consent': () => problem(404, 'no-such-household', 'There is no such household.') })
+    const app = await open(makeDetails(), { 'POST /api/oauth/consent': () => makeProblemResponse(404, 'no-such-household', 'There is no such household.') })
     await vi.waitFor(() => expect(page(app).getAttribute('data-state')).toBe('ready'))
 
     app.button('Allow').click()
-    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
+    await vi.waitFor(() => expect(readToasts()).toHaveLength(1))
 
     expect(leave).not.toHaveBeenCalled()
   })

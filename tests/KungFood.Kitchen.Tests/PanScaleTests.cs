@@ -2,10 +2,10 @@ namespace KungFood.Kitchen.Tests;
 
 public class PanScaleTests
 {
-    public static IEnumerable<PanFixtureRow> Rows() => PanFixtures.Rows;
+    public static IEnumerable<PanFixtureRow> GetRows() => PanFixtures.Rows;
 
     [Test]
-    [MethodDataSource(nameof(Rows))]
+    [MethodDataSource(nameof(GetRows))]
     public async Task Every_row_scales_as_the_golden_table_says(PanFixtureRow row)
     {
         var factor = PanScale.CalculateFactor(row.Recipe, row.Yours);
@@ -27,6 +27,6 @@ public class PanScaleTests
     [Test]
     public async Task The_golden_table_has_its_rows()
     {
-        await Assert.That(Rows().Count()).IsGreaterThanOrEqualTo(15);
+        await Assert.That(GetRows().Count()).IsGreaterThanOrEqualTo(15);
     }
 }

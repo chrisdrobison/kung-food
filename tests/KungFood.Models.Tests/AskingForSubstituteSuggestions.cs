@@ -19,9 +19,9 @@ public class AskingForSubstituteSuggestions
     [Test]
     public async Task The_answer_is_asked_for_by_a_flat_schema_with_every_property_required_and_read_strictly()
     {
-        var client = ScriptedChatClient.Replying(Answer);
+        var client = ScriptedChatClient.CreateReplying(Answer);
 
-        var outcome = await AskAsync(GatewayHost.Gateway(client, Bedrock));
+        var outcome = await AskAsync(GatewayHost.CreateGateway(client, Bedrock));
 
         await Assert.That(outcome.Kind).IsEqualTo(ModelOutcomeKind.Answered);
         var suggestion = outcome.Answer!.Value.Suggestions.Single();
@@ -49,9 +49,11 @@ public class AskingForSubstituteSuggestions
     [Test]
     public async Task An_answer_with_text_where_a_line_number_belongs_is_not_in_the_schema()
     {
-        var client = ScriptedChatClient.Replying(Answer.Replace("\"line\":1", "\"line\":\"one\""));
+        var client = ScriptedChatClient.CreateReplying(
+            Answer.Replace("\"line\":1", "\"line\":\"one\"")
+        );
 
-        var outcome = await AskAsync(GatewayHost.Gateway(client, Bedrock));
+        var outcome = await AskAsync(GatewayHost.CreateGateway(client, Bedrock));
 
         await Assert.That(outcome.Kind).IsEqualTo(ModelOutcomeKind.NonConforming);
     }
@@ -64,12 +66,12 @@ public class AskingForSubstituteSuggestions
         string model
     )
     {
-        var client = ScriptedChatClient.Replying(
+        var client = ScriptedChatClient.CreateReplying(
             """{"suggestions":[]}""",
             inputTokens: 1_000_000,
             outputTokens: 1_000_000
         );
-        var gateway = GatewayHost.Gateway(
+        var gateway = GatewayHost.CreateGateway(
             client,
             ("Models:Provider", provider),
             ("Models:Anthropic:ApiKey", "sk-stand-in")

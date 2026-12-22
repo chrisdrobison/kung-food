@@ -15,7 +15,7 @@ public class PermissionsOfAccessTokens
     [Test]
     public async Task A_token_made_without_a_permission_is_read_only_and_says_so_when_listed_and_resolved()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var made = await MakeAsync(sam, "Laptop");
 
@@ -29,7 +29,7 @@ public class PermissionsOfAccessTokens
     [Test]
     public async Task A_token_made_to_change_the_shopping_list_keeps_that_permission()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var made = await MakeAsync(sam, "Shopper", AccessTokenPermissions.ChangeShoppingList);
 
@@ -46,7 +46,7 @@ public class PermissionsOfAccessTokens
     [Test]
     public async Task A_permission_nobody_defined_cannot_be_given()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var made = await App.Send<Result<IssuedAccessToken>>(
             new CreateAccessToken(sam.Caller, "Odd", (AccessTokenPermissions)64)
@@ -59,7 +59,7 @@ public class PermissionsOfAccessTokens
     [Test]
     public async Task A_token_may_hold_both_permissions_or_only_the_one_for_the_meal_plan()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         const AccessTokenPermissions both =
             AccessTokenPermissions.ChangeShoppingList | AccessTokenPermissions.ChangeWeekPlan;
 
@@ -79,7 +79,7 @@ public class PermissionsOfAccessTokens
     [Test]
     public async Task A_token_made_to_change_recipes_keeps_that_alone_or_with_the_others()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var writer = await MakeAsync(sam, "Writer", AccessTokenPermissions.ChangeRecipes);
         var everything = await MakeAsync(sam, "Everything", AccessTokenRules.AllPermissions);
@@ -97,7 +97,7 @@ public class PermissionsOfAccessTokens
     [Test]
     public async Task A_token_made_to_change_the_cook_log_keeps_that_and_one_made_before_it_does_not_have_it()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var cook = await MakeAsync(sam, "Cook", AccessTokenPermissions.ChangeCookLog);
         var reader = await MakeAsync(sam, "Reader");
@@ -115,7 +115,7 @@ public class PermissionsOfAccessTokens
     [Test]
     public async Task A_resolved_token_gives_its_name_so_what_it_saves_can_say_where_it_came_from()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var made = await MakeAsync(sam, "Claude Code on my laptop");
 
         var owner = await App.Send<Result<AccessTokenOwner>>(new ResolveAccessToken(made.Secret));
@@ -125,7 +125,7 @@ public class PermissionsOfAccessTokens
     }
 
     private async Task<IssuedAccessToken> MakeAsync(
-        SignedUp who,
+        RegisteredAccount who,
         string name,
         AccessTokenPermissions permissions = AccessTokenPermissions.ReadOnly
     ) =>
@@ -135,7 +135,7 @@ public class PermissionsOfAccessTokens
             )
         ).Value;
 
-    private async Task<IReadOnlyList<AccessToken>> ListAsync(SignedUp who) =>
+    private async Task<IReadOnlyList<AccessToken>> ListAsync(RegisteredAccount who) =>
         (
             await App.Send<Result<IReadOnlyList<AccessToken>>>(new ListAccessTokens(who.Caller))
         ).Value;

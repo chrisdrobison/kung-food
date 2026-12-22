@@ -5,37 +5,42 @@ namespace KungFood.Kitchen.Tests;
 
 public static class NutritionFixtures
 {
-    public static IReadOnlyList<LabelRoundingRow> Rounding { get; } = LoadRounding();
+    public static IReadOnlyList<LabelRoundingFixtureRow> Rounding { get; } = LoadRounding();
 
-    public static IReadOnlyList<NutritionTotalsRow> Totals { get; } = LoadTotals();
+    public static IReadOnlyList<NutritionTotalsFixtureRow> Totals { get; } = LoadTotals();
 
-    private static List<LabelRoundingRow> LoadRounding() =>
+    private static List<LabelRoundingFixtureRow> LoadRounding() =>
         [
-            .. Rows("label-rounding.json")
-                .Select(row => new LabelRoundingRow(
+            .. ReadRows("label-rounding.json")
+                .Select(row => new LabelRoundingFixtureRow(
                     row.GetProperty("id").GetString()!,
                     Enum.Parse<Nutrient>(row.GetProperty("nutrient").GetString()!, true),
-                    Fraction(row.GetProperty("amount")),
+                    ParseFraction(row.GetProperty("amount")),
                     row.GetProperty("expect").GetProperty("shown").GetString()!
                 )),
         ];
 
-    private static List<NutritionTotalsRow> LoadTotals() =>
+    private static List<NutritionTotalsFixtureRow> LoadTotals() =>
         [
-            .. Rows("totals.json")
-                .Select(row => new NutritionTotalsRow(
+            .. ReadRows("totals.json")
+                .Select(row => new NutritionTotalsFixtureRow(
                     row.GetProperty("id").GetString()!,
-                    row.TryGetProperty("servings", out var servings) ? Fraction(servings) : null,
+                    row.TryGetProperty("servings", out var servings)
+                        ? ParseFraction(servings)
+                        : null,
                     [
                         .. row.GetProperty("lines")
                             .EnumerateArray()
                             .Select(line => new NutritionLine(
-                                Fraction(line.GetProperty("grams")),
+                                ParseFraction(line.GetProperty("grams")),
                                 FoodNutrients.From(
                                     line.GetProperty("per100")
                                         .EnumerateObject()
                                         .Select(p =>
-                                            (Enum.Parse<Nutrient>(p.Name, true), Fraction(p.Value))
+                                            (
+                                                Enum.Parse<Nutrient>(p.Name, true),
+                                                ParseFraction(p.Value)
+                                            )
                                         )
                                 )
                             )),
@@ -45,14 +50,14 @@ public static class NutritionFixtures
                             .EnumerateArray()
                             .Select(e => new NutrientTotal(
                                 Enum.Parse<Nutrient>(e.GetProperty("nutrient").GetString()!, true),
-                                Fraction(e.GetProperty("amount")),
+                                ParseFraction(e.GetProperty("amount")),
                                 e.GetProperty("partial").GetBoolean()
                             )),
                     ]
                 )),
         ];
 
-    private static IEnumerable<JsonElement> Rows(string file)
+    private static IEnumerable<JsonElement> ReadRows(string file)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "fixtures", "nutrition", file);
         using var document = JsonDocument.Parse(File.ReadAllText(path));
@@ -62,7 +67,7 @@ public static class NutritionFixtures
         ];
     }
 
-    private static Rational Fraction(JsonElement fraction) =>
+    private static Rational ParseFraction(JsonElement fraction) =>
         new(
             BigInteger.Parse(fraction.GetProperty("n").GetString()!),
             BigInteger.Parse(fraction.GetProperty("d").GetString()!)

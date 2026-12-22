@@ -2,10 +2,10 @@ namespace KungFood.Kitchen.Tests;
 
 public class IngredientLineParserTests
 {
-    public static IEnumerable<ParserFixtureRow> Rows() => ParserFixtures.Rows;
+    public static IEnumerable<ParserFixtureRow> GetRows() => ParserFixtures.Rows;
 
     [Test]
-    [MethodDataSource(nameof(Rows))]
+    [MethodDataSource(nameof(GetRows))]
     public async Task Every_row_parses_as_the_golden_table_says(ParserFixtureRow row)
     {
         var parsed = IngredientLineParser.Parse(row.Input);
@@ -18,9 +18,9 @@ public class IngredientLineParserTests
     }
 
     [Test]
-    public async Task The_parser_rows_are_still_there()
+    public async Task The_parser_rows_are_loaded()
     {
-        await Assert.That(Rows().Count()).IsGreaterThanOrEqualTo(60);
+        await Assert.That(GetRows().Count()).IsGreaterThanOrEqualTo(60);
     }
 
     [Test]

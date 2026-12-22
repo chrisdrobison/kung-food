@@ -65,7 +65,7 @@ public sealed class StandInChatCompletions : IAsyncDisposable
             context.Response.ContentType = "application/json";
             await context.Response.WriteAsync(
                 status == 200
-                    ? Completion(answer(recorded), promptTokens, completionTokens)
+                    ? BuildCompletionJson(answer(recorded), promptTokens, completionTokens)
                     : """{"error":{"message":"stand-in failure"}}"""
             );
         });
@@ -77,7 +77,11 @@ public sealed class StandInChatCompletions : IAsyncDisposable
         );
     }
 
-    private static string Completion(string text, int promptTokens, int completionTokens) =>
+    private static string BuildCompletionJson(
+        string text,
+        int promptTokens,
+        int completionTokens
+    ) =>
         System.Text.Json.JsonSerializer.Serialize(
             new
             {

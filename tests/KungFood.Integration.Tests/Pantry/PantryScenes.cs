@@ -9,7 +9,7 @@ namespace KungFood.Integration.Tests.Pantry;
 /// <summary>Pantry steps the tests share, through the bus.</summary>
 internal static class PantryScenes
 {
-    public static async Task<PantryView> Pantry(this UseCaseSystem app, Caller who) =>
+    public static async Task<PantryView> GetPantryAsync(this UseCaseSystem app, Caller who) =>
         (await app.Send<Result<PantryView>>(new GetPantry(who))).Value;
 
     public static Task<Result<PantryView>> AddLocation(
@@ -32,9 +32,9 @@ internal static class PantryScenes
             new StockPantryFood(who, locationId, foodId, state, numerator, denominator, unit)
         );
 
-    public static PantryLocationView Location(this PantryView view, string name) =>
+    public static PantryLocationView FindLocation(this PantryView view, string name) =>
         view.Locations.Single(l => l.Name == name);
 
-    public static PantryStockView Stocked(this PantryView view, string location, string foodId) =>
-        view.Location(location).Stock.Single(s => s.Stock.FoodId == foodId);
+    public static PantryStockView FindStock(this PantryView view, string location, string foodId) =>
+        view.FindLocation(location).Stock.Single(s => s.Stock.FoodId == foodId);
 }

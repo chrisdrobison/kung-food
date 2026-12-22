@@ -19,10 +19,10 @@ public class AdminActivity
     [Test]
     public async Task Entries_are_listed_newest_first_and_each_filter_narrows_them_and_both_together_narrow_to_both()
     {
-        var ana = await App.Registered(AccountScenes.NewEmail("ana"));
-        var cy = await App.Registered(AccountScenes.NewEmail("cy"));
-        var ben = await App.Registered(AccountScenes.NewEmail("ben"));
-        var dee = await App.Registered(AccountScenes.NewEmail("dee"));
+        var ana = await App.RegisterAccountAsync(AccountScenes.CreateEmail("ana"));
+        var cy = await App.RegisterAccountAsync(AccountScenes.CreateEmail("cy"));
+        var ben = await App.RegisterAccountAsync(AccountScenes.CreateEmail("ben"));
+        var dee = await App.RegisterAccountAsync(AccountScenes.CreateEmail("dee"));
         await App.MakeAdminAsync(ana);
         await App.MakeAdminAsync(cy);
         App.Clock.Set(Noon);
@@ -53,8 +53,8 @@ public class AdminActivity
     [Test]
     public async Task A_page_holds_50_entries_a_page_below_1_reads_as_1_and_a_page_past_the_end_is_empty_with_the_true_total()
     {
-        var ana = await App.Registered(AccountScenes.NewEmail("ana"));
-        var ben = await App.Registered(AccountScenes.NewEmail("ben"));
+        var ana = await App.RegisterAccountAsync(AccountScenes.CreateEmail("ana"));
+        var ben = await App.RegisterAccountAsync(AccountScenes.CreateEmail("ben"));
         await App.MakeAdminAsync(ana);
         for (var i = 0; i < 51; i++)
         {

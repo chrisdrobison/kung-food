@@ -1,13 +1,15 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ModelUsageDetail, ProposalPreferenceDetail, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail } from '@/api'
+import type { ProposalPreferenceDetail, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
+import { readText } from '@/test/queries'
+import { makeUsage } from '@/test/modelUsageFakes'
 
 const base = `/api/households/${householdId}`
 const weekPath = `${base}/week-plans/2026-12-14`
@@ -15,12 +17,11 @@ const sam = { id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'Sam' }
 const friday = '2026-12-18'
 
 const week: WeekPlanDetail = { week: '2026-12-14', eaters: [sam], meals: [], addedToShoppingAt: null }
-const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
-const wish = (over: Partial<ProposalPreferenceDetail>): ProposalPreferenceDetail => ({ kind: 'nights', meal: { tag: 'Soup' }, min: 1, max: null, day: null, foodId: null, foodName: null, met: false, found: null, ...over })
+const makeWish = (over: Partial<ProposalPreferenceDetail>): ProposalPreferenceDetail => ({ kind: 'nights', meal: { tag: 'Soup' }, min: 1, max: null, day: null, foodId: null, foodName: null, met: false, found: null, ...over })
 
-const soup = wish({})
-const noSoup = wish({ min: 0, max: 0 })
-const noMushroom = wish({ kind: 'avoid-food', meal: null, min: null, foodId: 'mushroom', foodName: 'Mushroom' })
+const soup = makeWish({})
+const noSoup = makeWish({ min: 0, max: 0 })
+const noMushroom = makeWish({ kind: 'avoid-food', meal: null, min: null, foodId: 'mushroom', foodName: 'Mushroom' })
 const read: WeekWishesDetail = {
   preferences: [soup, noSoup, noMushroom],
   nightLimits: [{ day: friday, minutes: 25 }],
@@ -30,7 +31,7 @@ const read: WeekWishesDetail = {
 const emptyProposal: WeekProposalDetail = { days: [], leftOut: 0, preferences: [] }
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
-async function open(extra: Answers = {}, model: () => Response = () => Response.json(usage())) {
+async function open(extra: Answers = {}, model: () => Response = () => Response.json(makeUsage())) {
   stubViewport(1360)
   stubContainerWidth(1120)
   return mountRoutedApp(
@@ -49,8 +50,7 @@ type Mounted = Awaited<ReturnType<typeof open>>
 
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')!
 const hook = (name: string) => dialog().querySelector<HTMLButtonElement>(`[data-plan-${name}]`)!
-const hooks = (name: string) => [...dialog().querySelectorAll<HTMLElement>(`[data-plan-${name}]`)]
-const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
+const findHooks = (name: string) => [...dialog().querySelectorAll<HTMLElement>(`[data-plan-${name}]`)]
 
 async function openDialog(app: Mounted) {
   const button = () => app.root.querySelector<HTMLButtonElement>('[data-plan-suggest]')!
@@ -82,10 +82,10 @@ afterEach(() => {
 
 describe('the wish box on the Suggest sheet', () => {
   it.each([
-    ['no model is set up', () => Response.json(usage({ modelConfigured: false }))],
-    ['the budget is spent', () => Response.json(usage({ budgetSpent: true }))],
-    ['the server is paused', () => Response.json(usage({ serverPaused: true }))],
-    ['the usage cannot be read', () => problem(500, 'broken', 'No.')],
+    ['no model is set up', () => Response.json(makeUsage({ modelConfigured: false }))],
+    ['the budget is spent', () => Response.json(makeUsage({ budgetSpent: true }))],
+    ['the server is paused', () => Response.json(makeUsage({ serverPaused: true }))],
+    ['the usage cannot be read', () => makeProblemResponse(500, 'broken', 'No.')],
   ])('is not offered when %s', async (_, model) => {
     const app = await open({}, model)
     await openDialog(app)
@@ -107,13 +107,13 @@ describe('the wish box on the Suggest sheet', () => {
     await typeWish('one soup night, no soup, no mushroom, Friday in 25 minutes, Ben is allergic to nuts')
 
     hook('wishes-read').click()
-    await vi.waitFor(() => expect(hooks('wish')).toHaveLength(3))
+    await vi.waitFor(() => expect(findHooks('wish')).toHaveLength(3))
 
     expect(sent).toEqual({ days: ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'], text: 'one soup night, no soup, no mushroom, Friday in 25 minutes, Ben is allergic to nuts' })
-    expect(hooks('wish').map((line) => text(line.querySelector('span')))).toEqual(['One soup night', 'No soup', 'No mushroom'])
-    expect(text(hook('wish-limit').querySelector('span'))).toBe('Friday 18 December: 25 minutes or less')
-    expect(text(hook('wish-part'))).toBe('“Ben is allergic to nuts”')
-    expect(text(hook('wish-conflict'))).toBe('“One soup night” and “No soup” disagree.')
+    expect(findHooks('wish').map((line) => readText(line.querySelector('span')))).toEqual(['One soup night', 'No soup', 'No mushroom'])
+    expect(readText(hook('wish-limit').querySelector('span'))).toBe('Friday 18 December: 25 minutes or less')
+    expect(readText(hook('wish-part'))).toBe('“Ben is allergic to nuts”')
+    expect(readText(hook('wish-conflict'))).toBe('“One soup night” and “No soup” disagree.')
     expect(app.requests.filter((request) => request.method === 'POST' && request.url.endsWith('/proposal'))).toHaveLength(0)
   })
 
@@ -122,12 +122,12 @@ describe('the wish box on the Suggest sheet', () => {
     await openDialog(app)
     await typeWish('soup')
     hook('wishes-read').click()
-    await vi.waitFor(() => expect(hooks('wish')).toHaveLength(3))
+    await vi.waitFor(() => expect(findHooks('wish')).toHaveLength(3))
 
-    hooks('wish')[1]!.querySelector<HTMLButtonElement>('[data-plan-wish-drop]')!.click()
+    findHooks('wish')[1]!.querySelector<HTMLButtonElement>('[data-plan-wish-drop]')!.click()
 
-    await vi.waitFor(() => expect(hooks('wish').map((line) => text(line.querySelector('span')))).toEqual(['One soup night', 'No mushroom']))
-    expect(hooks('wish-conflict')).toHaveLength(0)
+    await vi.waitFor(() => expect(findHooks('wish').map((line) => readText(line.querySelector('span')))).toEqual(['One soup night', 'No mushroom']))
+    expect(findHooks('wish-conflict')).toHaveLength(0)
   })
 
   it('sends what is left as the preferences, and the limit as that night’s time, only when Suggest is pressed', async () => {
@@ -142,9 +142,9 @@ describe('the wish box on the Suggest sheet', () => {
     await openDialog(app)
     await typeWish('soup')
     hook('wishes-read').click()
-    await vi.waitFor(() => expect(hooks('wish')).toHaveLength(3))
-    hooks('wish')[1]!.querySelector<HTMLButtonElement>('[data-plan-wish-drop]')!.click()
-    await vi.waitFor(() => expect(hooks('wish')).toHaveLength(2))
+    await vi.waitFor(() => expect(findHooks('wish')).toHaveLength(3))
+    findHooks('wish')[1]!.querySelector<HTMLButtonElement>('[data-plan-wish-drop]')!.click()
+    await vi.waitFor(() => expect(findHooks('wish')).toHaveLength(2))
 
     hook('suggest-go').click()
 
@@ -168,10 +168,10 @@ describe('the wish box on the Suggest sheet', () => {
     await openDialog(app)
     await typeWish('soup')
     hook('wishes-read').click()
-    await vi.waitFor(() => expect(hooks('wish-limit')).toHaveLength(1))
+    await vi.waitFor(() => expect(findHooks('wish-limit')).toHaveLength(1))
 
     hook('wish-limit-drop').click()
-    await vi.waitFor(() => expect(hooks('wish-limit')).toHaveLength(0))
+    await vi.waitFor(() => expect(findHooks('wish-limit')).toHaveLength(0))
     hook('suggest-go').click()
 
     await vi.waitFor(() => expect(proposed).toBeDefined())
@@ -185,11 +185,11 @@ describe('the wish box on the Suggest sheet', () => {
 
     hook('wishes-read').click()
 
-    await vi.waitFor(() => expect(text(hook('wishes-nothing'))).toBe('Nothing was understood.'))
+    await vi.waitFor(() => expect(readText(hook('wishes-nothing'))).toBe('Nothing was understood.'))
   })
 
   it('tells why when the wishes could not be read and keeps the words', async () => {
-    const app = await open({ [`POST ${weekPath}/wishes`]: () => problem(503, 'model-unavailable', 'No model is available right now.') })
+    const app = await open({ [`POST ${weekPath}/wishes`]: () => makeProblemResponse(503, 'model-unavailable', 'No model is available right now.') })
     await openDialog(app)
     await typeWish('soup')
 
@@ -209,7 +209,7 @@ describe('the wish box on the Suggest sheet', () => {
     box.value = 'a'.repeat(501)
     box.dispatchEvent(new Event('input', { bubbles: true }))
 
-    await vi.waitFor(() => expect(text(dialog().querySelector('[data-plan-wishes]'))).toContain('501/500'))
+    await vi.waitFor(() => expect(readText(dialog().querySelector('[data-plan-wishes]'))).toContain('501/500'))
     expect(hook('wishes-read').disabled).toBe(true)
   })
 })

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { pendingInvitation, pendingSignUpInvite } from '@/features/invitations/pendingInvitation'
-import { expectToast, toasts } from '@/test/toasts'
+import { expectToast, readToasts } from '@/test/toasts'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
@@ -42,7 +42,7 @@ describe('sign-in page', () => {
   it('shows the API detail when the passkey is rejected, in a toast', async () => {
     const app = await mountRoutedApp('/pantry', {
       ...ceremony,
-      'POST /api/auth/sign-in/finish': () => problem(401, 'sign-in-failed', 'That passkey did not sign you in.'),
+      'POST /api/auth/sign-in/finish': () => makeProblemResponse(401, 'sign-in-failed', 'That passkey did not sign you in.'),
     })
     app.button('Sign in with a passkey').click()
     await app.settle()
@@ -84,19 +84,19 @@ describe('sign-in page', () => {
 
   describe('with Google', () => {
     const google = (available: boolean) => ({ 'GET /api/auth/providers': () => Response.json({ google: available }) })
-    const continueLink = (root: HTMLElement) =>
+    const findContinueLink = (root: HTMLElement) =>
       [...root.querySelectorAll('a')].find((a) => a.textContent?.includes('Continue with Google'))
 
     it('offers Continue with Google when the server says it is set up, carrying where the visitor was going', async () => {
       const app = await mountRoutedApp('/pantry', { ...ceremony, ...google(true) })
-      expect(continueLink(app.root)?.getAttribute('href')).toBe('/api/auth/google/sign-in?returnUrl=%2Fpantry')
+      expect(findContinueLink(app.root)?.getAttribute('href')).toBe('/api/auth/google/sign-in?returnUrl=%2Fpantry')
       app.stop()
     })
 
     it('offers no button and no error when Google is not set up', async () => {
       const app = await mountRoutedApp('/sign-in', { ...ceremony, ...google(false) })
-      expect(continueLink(app.root)).toBeUndefined()
-      expect(toasts()).toEqual([])
+      expect(findContinueLink(app.root)).toBeUndefined()
+      expect(readToasts()).toEqual([])
       app.stop()
     })
 
@@ -107,8 +107,8 @@ describe('sign-in page', () => {
           throw new TypeError('Failed to fetch')
         },
       })
-      expect(continueLink(app.root)).toBeUndefined()
-      expect(toasts()).toEqual([])
+      expect(findContinueLink(app.root)).toBeUndefined()
+      expect(readToasts()).toEqual([])
       app.button('Sign in with a passkey').click()
       await app.settle()
       await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
@@ -117,7 +117,7 @@ describe('sign-in page', () => {
 
     it('does not carry a return path that leaves the app', async () => {
       const app = await mountRoutedApp('/sign-in?redirect=//evil.example', { ...ceremony, ...google(true) })
-      expect(continueLink(app.root)?.getAttribute('href')).toBe('/api/auth/google/sign-in?returnUrl=%2F')
+      expect(findContinueLink(app.root)?.getAttribute('href')).toBe('/api/auth/google/sign-in?returnUrl=%2F')
       app.stop()
     })
 
@@ -161,7 +161,7 @@ describe('sign-in page', () => {
 
     it('shows nothing for a problem it does not know, and never echoes the query', async () => {
       const app = await mountRoutedApp('/sign-in?problem=%3Cb%3Eoops%3C%2Fb%3E', { ...ceremony, ...google(true) })
-      expect(toasts()).toEqual([])
+      expect(readToasts()).toEqual([])
       expect(app.root.innerHTML).not.toContain('oops')
       app.stop()
     })
@@ -214,7 +214,7 @@ describe('sign-in page', () => {
     it('shows the one answer for a failed sign-in, in a toast', async () => {
       const app = await mountRoutedApp(
         '/sign-in',
-        passwordSignIn(() => problem(401, 'sign-in-failed', 'That email and password did not sign you in.')),
+        passwordSignIn(() => makeProblemResponse(401, 'sign-in-failed', 'That email and password did not sign you in.')),
       )
       await signInWith(app)
 
@@ -226,7 +226,7 @@ describe('sign-in page', () => {
     it('says the account is disabled when the server refuses it so', async () => {
       const app = await mountRoutedApp(
         '/sign-in',
-        passwordSignIn(() => problem(403, 'account-disabled', "This account is disabled by the server's admin.")),
+        passwordSignIn(() => makeProblemResponse(403, 'account-disabled', "This account is disabled by the server's admin.")),
       )
       await signInWith(app)
 
@@ -237,7 +237,7 @@ describe('sign-in page', () => {
     it('says what the server said when password sign-in is locked', async () => {
       const app = await mountRoutedApp(
         '/sign-in',
-        passwordSignIn(() => problem(429, 'password-locked', 'Too many wrong passwords. Try again in 15 minutes, or sign in another way.')),
+        passwordSignIn(() => makeProblemResponse(429, 'password-locked', 'Too many wrong passwords. Try again in 15 minutes, or sign in another way.')),
       )
       await signInWith(app)
 
@@ -258,13 +258,13 @@ describe('sign-in page', () => {
   })
 
   describe('forgot password', () => {
-    const offers = (passwordReset: boolean) => ({
+    const buildProviderRoutes = (passwordReset: boolean) => ({
       'GET /api/auth/providers': () => Response.json({ google: false, passwordReset }),
     })
     const forgot = (root: HTMLElement) => [...root.querySelectorAll('a')].find((a) => a.textContent?.includes('Forgot password?'))
 
     it('links to the forgot password page when the server can send email', async () => {
-      const app = await mountRoutedApp('/sign-in', { ...ceremony, ...offers(true) })
+      const app = await mountRoutedApp('/sign-in', { ...ceremony, ...buildProviderRoutes(true) })
       expect(forgot(app.root)?.getAttribute('href')).toBe('/forgot-password')
       const submit = app.button('Sign in with a password')
       expect(submit.compareDocumentPosition(forgot(app.root)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -272,7 +272,7 @@ describe('sign-in page', () => {
     })
 
     it('offers no link when the server cannot send email', async () => {
-      const app = await mountRoutedApp('/sign-in', { ...ceremony, ...offers(false) })
+      const app = await mountRoutedApp('/sign-in', { ...ceremony, ...buildProviderRoutes(false) })
       expect(forgot(app.root)).toBeUndefined()
       app.stop()
     })

@@ -6,7 +6,7 @@ namespace KungFood.Specs.Rules.Imports;
 
 public class ReadingAPaprikaRecipe
 {
-    private static PaprikaRecipe Recipe(
+    private static PaprikaRecipe CreateRecipe(
         string name = "Lentil Soup",
         string? ingredients = "2 cups red lentils\n1 tbsp olive oil",
         string? directions = "Rinse.\n\nSimmer.",
@@ -44,7 +44,7 @@ public class ReadingAPaprikaRecipe
     public async Task Each_ingredient_line_is_kept_as_written_and_goes_through_the_usual_line_parser()
     {
         var draft = ImportDraft.From(
-            Read(Recipe(ingredients: "2 cups red lentils\r\n\r\n  1 tbsp olive oil  \r\n"))
+            Read(CreateRecipe(ingredients: "2 cups red lentils\r\n\r\n  1 tbsp olive oil  \r\n"))
         )!;
 
         var lines = draft.IngredientGroups.Single().Lines;
@@ -61,7 +61,7 @@ public class ReadingAPaprikaRecipe
     public async Task Directions_are_one_step_a_paragraph_with_line_breaks_inside_a_step_made_spaces()
     {
         var steps = Read(
-            Recipe(directions: "Rinse the lentils\nwell.\r\n\r\nSimmer.\r\n\r\n\r\nServe.")
+            CreateRecipe(directions: "Rinse the lentils\nwell.\r\n\r\nSimmer.\r\n\r\n\r\nServe.")
         ).Steps;
 
         await Assert.That(steps).IsEquivalentTo(["Rinse the lentils well.", "Simmer.", "Serve."]);
@@ -70,7 +70,7 @@ public class ReadingAPaprikaRecipe
     [Test]
     public async Task Directions_with_no_blank_line_are_one_step_a_line()
     {
-        var steps = Read(Recipe(directions: "Rinse.\nSimmer.\rServe.")).Steps;
+        var steps = Read(CreateRecipe(directions: "Rinse.\nSimmer.\rServe.")).Steps;
 
         await Assert.That(steps).IsEquivalentTo(["Rinse.", "Simmer.", "Serve."]);
     }
@@ -79,7 +79,7 @@ public class ReadingAPaprikaRecipe
     public async Task Every_kind_of_line_ending_and_control_characters_are_handled()
     {
         var recipe = Read(
-            Recipe(
+            CreateRecipe(
                 ingredients: "1 egg\u2028 2 cups milk\u0085salt\0\u0007",
                 directions: "A\u2029\u2029B"
             )
@@ -93,7 +93,7 @@ public class ReadingAPaprikaRecipe
     public async Task The_description_then_the_notes_are_notes_one_a_paragraph_then_the_source_and_the_nutrition()
     {
         var notes = Read(
-            Recipe(
+            CreateRecipe(
                 description: "A plain soup.",
                 notes: "Keeps three days.\n\nThickens as it cools.",
                 source: "Aunt Mira",
@@ -117,7 +117,7 @@ public class ReadingAPaprikaRecipe
     {
         var draft = ImportDraft.From(
             Read(
-                Recipe(
+                CreateRecipe(
                     servings: " 4 servings ",
                     categories: ["Soups", "Weeknight", "soups", "Main, Dinner"]
                 )
@@ -161,7 +161,7 @@ public class ReadingAPaprikaRecipe
     [Test]
     public async Task The_three_times_come_across()
     {
-        var recipe = Read(Recipe(prep: "10 min", cook: "1 hr 5 min", total: "1 hr 15 min"));
+        var recipe = Read(CreateRecipe(prep: "10 min", cook: "1 hr 5 min", total: "1 hr 15 min"));
 
         await Assert.That(recipe.PrepTime).IsEqualTo(TimeSpan.FromMinutes(10));
         await Assert.That(recipe.CookTime).IsEqualTo(TimeSpan.FromMinutes(65));
@@ -172,20 +172,24 @@ public class ReadingAPaprikaRecipe
     public async Task The_source_address_is_kept_only_when_it_is_a_usable_web_address()
     {
         await Assert
-            .That(PaprikaRecipes.ParseSourceUrl(Recipe(sourceUrl: "https://example.com/soup")))
+            .That(
+                PaprikaRecipes.ParseSourceUrl(CreateRecipe(sourceUrl: "https://example.com/soup"))
+            )
             .IsEqualTo(new Uri("https://example.com/soup"));
         await Assert
-            .That(PaprikaRecipes.ParseSourceUrl(Recipe(sourceUrl: "javascript:alert(1)")))
+            .That(PaprikaRecipes.ParseSourceUrl(CreateRecipe(sourceUrl: "javascript:alert(1)")))
             .IsNull();
-        await Assert.That(PaprikaRecipes.ParseSourceUrl(Recipe(sourceUrl: "soup.html"))).IsNull();
-        await Assert.That(PaprikaRecipes.ParseSourceUrl(Recipe(sourceUrl: " "))).IsNull();
+        await Assert
+            .That(PaprikaRecipes.ParseSourceUrl(CreateRecipe(sourceUrl: "soup.html")))
+            .IsNull();
+        await Assert.That(PaprikaRecipes.ParseSourceUrl(CreateRecipe(sourceUrl: " "))).IsNull();
     }
 
     [Test]
     public async Task A_recipe_with_only_a_name_is_a_draft_with_that_title_and_nothing_else()
     {
         var draft = ImportDraft.From(
-            Read(Recipe(name: "  Crème brûlée 🍮 ", ingredients: null, directions: null))
+            Read(CreateRecipe(name: "  Crème brûlée 🍮 ", ingredients: null, directions: null))
         )!;
 
         await Assert.That(draft.Title).IsEqualTo("Crème brûlée 🍮");
@@ -199,7 +203,7 @@ public class ReadingAPaprikaRecipe
     public async Task A_found_recipe_counts_its_lines_and_steps_and_previews_three_ingredients()
     {
         var found = PaprikaRecipes.ToFoundRecipe(
-            Recipe(
+            CreateRecipe(
                 ingredients: "1 egg\n2 cups milk\n3 tbsp sugar\nsalt",
                 directions: "Mix.\n\nBake."
             ),
@@ -219,7 +223,7 @@ public class ReadingAPaprikaRecipe
     [Test]
     public async Task A_recipe_survives_being_kept_as_a_snapshot_with_its_photo()
     {
-        var kept = Recipe(name: "Pear Tart", notes: "Cold.") with { Photo = [1, 2, 3, 255] };
+        var kept = CreateRecipe(name: "Pear Tart", notes: "Cold.") with { Photo = [1, 2, 3, 255] };
 
         var back = PaprikaRecipe.FromBytes(kept.ToBytes())!;
 

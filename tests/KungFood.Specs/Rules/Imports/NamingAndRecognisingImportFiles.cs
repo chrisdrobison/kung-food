@@ -9,10 +9,10 @@ public class NamingAndRecognisingImportFiles
     public async Task A_pdf_is_recognised_by_its_first_bytes_and_a_docx_by_its_parts()
     {
         await Assert
-            .That(ImportFileTypes.Detect(DocumentFixtures.StewPdf()))
+            .That(ImportFileTypes.Detect(DocumentFixtures.CreateStewPdf()))
             .IsEqualTo(ImportFileKind.Pdf);
         await Assert
-            .That(ImportFileTypes.Detect(DocumentFixtures.StewDocx()))
+            .That(ImportFileTypes.Detect(DocumentFixtures.CreateStewDocx()))
             .IsEqualTo(ImportFileKind.Docx);
     }
 
@@ -21,10 +21,14 @@ public class NamingAndRecognisingImportFiles
     {
         await Assert.That(ImportFileTypes.Detect([])).IsNull();
         await Assert.That(ImportFileTypes.Detect("hello"u8.ToArray())).IsNull();
-        await Assert.That(ImportFileTypes.Detect(DocumentFixtures.PlainZip())).IsNull();
-        await Assert.That(ImportFileTypes.Detect(DocumentFixtures.LegacyDoc())).IsNull();
-        await Assert.That(ImportFileTypes.IsLegacyOffice(DocumentFixtures.LegacyDoc())).IsTrue();
-        await Assert.That(ImportFileTypes.IsLegacyOffice(DocumentFixtures.StewPdf())).IsFalse();
+        await Assert.That(ImportFileTypes.Detect(DocumentFixtures.CreatePlainZip())).IsNull();
+        await Assert.That(ImportFileTypes.Detect(DocumentFixtures.CreateLegacyDoc())).IsNull();
+        await Assert
+            .That(ImportFileTypes.IsLegacyOffice(DocumentFixtures.CreateLegacyDoc()))
+            .IsTrue();
+        await Assert
+            .That(ImportFileTypes.IsLegacyOffice(DocumentFixtures.CreateStewPdf()))
+            .IsFalse();
     }
 
     [Test]
@@ -33,14 +37,14 @@ public class NamingAndRecognisingImportFiles
         await Assert
             .That(
                 ImportFileTypes.Detect(
-                    DocumentFixtures.DocxWithEntries(ImportFileTypes.DocxMaxEntries - 2)
+                    DocumentFixtures.CreateDocxWithEntries(ImportFileTypes.DocxMaxEntries - 2)
                 )
             )
             .IsEqualTo(ImportFileKind.Docx);
         await Assert
             .That(
                 ImportFileTypes.Detect(
-                    DocumentFixtures.DocxWithEntries(ImportFileTypes.DocxMaxEntries - 1)
+                    DocumentFixtures.CreateDocxWithEntries(ImportFileTypes.DocxMaxEntries - 1)
                 )
             )
             .IsNull();
@@ -101,7 +105,7 @@ public class NamingAndRecognisingImportFiles
     [Test]
     public async Task A_heif_with_a_heic_brand_is_a_heic_and_an_avif_is_not()
     {
-        static byte[] Ftyp(string major, params string[] compatible) =>
+        static byte[] BuildFtypHeader(string major, params string[] compatible) =>
             [
                 0,
                 0,
@@ -116,13 +120,15 @@ public class NamingAndRecognisingImportFiles
                 .. compatible.SelectMany(brand => System.Text.Encoding.ASCII.GetBytes(brand)),
             ];
 
-        await Assert.That(ImportFileTypes.Detect(Ftyp("heic"))).IsEqualTo(ImportFileKind.Heic);
         await Assert
-            .That(ImportFileTypes.Detect(Ftyp("mif1", "miaf", "heic")))
+            .That(ImportFileTypes.Detect(BuildFtypHeader("heic")))
             .IsEqualTo(ImportFileKind.Heic);
-        await Assert.That(ImportFileTypes.Detect(Ftyp("avif", "mif1", "miaf"))).IsNull();
-        await Assert.That(ImportFileTypes.Detect(Ftyp("mif1", "avif"))).IsNull();
-        await Assert.That(ImportFileTypes.Detect(Ftyp("isom", "mp42"))).IsNull();
+        await Assert
+            .That(ImportFileTypes.Detect(BuildFtypHeader("mif1", "miaf", "heic")))
+            .IsEqualTo(ImportFileKind.Heic);
+        await Assert.That(ImportFileTypes.Detect(BuildFtypHeader("avif", "mif1", "miaf"))).IsNull();
+        await Assert.That(ImportFileTypes.Detect(BuildFtypHeader("mif1", "avif"))).IsNull();
+        await Assert.That(ImportFileTypes.Detect(BuildFtypHeader("isom", "mp42"))).IsNull();
     }
 
     [Test]

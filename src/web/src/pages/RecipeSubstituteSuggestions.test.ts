@@ -2,16 +2,17 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ModelUsageDetail, SubstituteSuggestionsDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { cook, problem } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { menuButton } from '@/test/menus'
+import { findMenuButton } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
+import { readText } from '@/test/queries'
+import { makeUsage } from '@/test/modelUsageFakes'
 
 const base = `/api/households/${householdId}`
-const usage = (over: Partial<ModelUsageDetail> = {}): ModelUsageDetail => ({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0, capUsd: 1, calls: 0, resetsAt: '2027-01-01T00:00:00Z', ...over })
-const line = (lineId: string, fit: string, similar: string[] = []) => ({ lineId, fit, substitute: fit === 'Substitute' ? 'Use the same amount of butter.' : null, similar })
+const makeLine = (lineId: string, fit: string, similar: string[] = []) => ({ lineId, fit, substitute: fit === 'Substitute' ? 'Use the same amount of butter.' : null, similar })
 
 let fit: unknown
 let suggested: () => Response | Promise<Response>
@@ -44,9 +45,8 @@ async function open() {
 }
 
 type App = Awaited<ReturnType<typeof open>>
-const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim()
 const button = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-suggest-substitutes]')
-const row = (app: App, lineId: string) => [...app.root.querySelectorAll('[data-ingredient]')][['flour', 'garlic', 'chilli', 'salt', 'loose', 'oil'].indexOf(lineId)]!
+const findRow = (app: App, lineId: string) => [...app.root.querySelectorAll('[data-ingredient]')][['flour', 'garlic', 'chilli', 'salt', 'loose', 'oil'].indexOf(lineId)]!
 const answer = (suggestions: SubstituteSuggestionsDetail['suggestions']) => () => Response.json({ suggestions })
 
 beforeEach(async () => {
@@ -56,9 +56,9 @@ beforeEach(async () => {
     substituted: ['Oil'],
     unrecognised: 0,
     useSoon: [],
-    lines: [line('flour', 'ToBuy', ['Trout']), line('garlic', 'ToBuy'), line('oil', 'Substitute')],
+    lines: [makeLine('flour', 'ToBuy', ['Trout']), makeLine('garlic', 'ToBuy'), makeLine('oil', 'Substitute')],
   }
-  model = usage()
+  model = makeUsage()
   asked = 0
   suggested = answer([{ lineId: 'flour', foods: ['Yogurt'], sentence: 'The sauce will be sharper.' }])
   localStorage.clear()
@@ -76,17 +76,17 @@ describe('suggesting substitutes on a recipe', () => {
     const app = await open()
     await vi.waitFor(() => expect(button(app)).not.toBeNull())
     expect(asked).toBe(0)
-    expect(text(row(app, 'flour').querySelector('[data-fit-similar]'))).toBe('Similar: trout')
+    expect(readText(findRow(app, 'flour').querySelector('[data-fit-similar]'))).toBe('Similar: trout')
 
     button(app)!.click()
 
-    await vi.waitFor(() => expect(text(row(app, 'flour').querySelector('[data-fit-mark]'))).toBe('Suggestion'))
+    await vi.waitFor(() => expect(readText(findRow(app, 'flour').querySelector('[data-fit-mark]'))).toBe('Suggestion'))
     expect(asked).toBe(1)
-    expect(text(row(app, 'flour').querySelector('[data-fit-suggestion]'))).toBe('Try yogurt. The sauce will be sharper.')
-    expect(row(app, 'flour').querySelector('[data-fit-similar]')).toBeNull()
-    expect(text(row(app, 'garlic').querySelector('[data-fit-mark]'))).toBe('To buy')
-    expect(text(row(app, 'oil').querySelector('[data-fit-mark]'))).toBe('Substitute')
-    expect(text(app.root.querySelector('[data-fit-words]'))).toBe('Buy garlic and flour · 1 substitute')
+    expect(readText(findRow(app, 'flour').querySelector('[data-fit-suggestion]'))).toBe('Try yogurt. The sauce will be sharper.')
+    expect(findRow(app, 'flour').querySelector('[data-fit-similar]')).toBeNull()
+    expect(readText(findRow(app, 'garlic').querySelector('[data-fit-mark]'))).toBe('To buy')
+    expect(readText(findRow(app, 'oil').querySelector('[data-fit-mark]'))).toBe('Substitute')
+    expect(readText(app.root.querySelector('[data-fit-words]'))).toBe('Buy garlic and flour · 1 substitute')
   })
 
   it('is busy while the model is asked and cannot be pressed twice', async () => {
@@ -111,26 +111,26 @@ describe('suggesting substitutes on a recipe', () => {
 
     button(app)!.click()
 
-    await vi.waitFor(() => expect(text(app.root.querySelector('[data-suggest-none]'))).toBe('No suggestion for these foods.'))
+    await vi.waitFor(() => expect(readText(app.root.querySelector('[data-suggest-none]'))).toBe('No suggestion for these foods.'))
     expect(app.root.querySelector('[data-fit-suggestion]')).toBeNull()
   })
 
   it('shows the sentence the server gives when it refuses', async () => {
-    suggested = () => problem(429, 'model-budget-spent', 'This household has spent its model budget for the month.')
+    suggested = () => makeProblemResponse(429, 'model-budget-spent', 'This household has spent its model budget for the month.')
     const app = await open()
     await vi.waitFor(() => expect(button(app)).not.toBeNull())
 
     button(app)!.click()
 
-    await vi.waitFor(() => expect(text(app.root.querySelector('[data-suggest-refusal]'))).toBe('This household has spent its model budget for the month.'))
-    expect(text(row(app, 'flour').querySelector('[data-fit-mark]'))).toBe('To buy')
+    await vi.waitFor(() => expect(readText(app.root.querySelector('[data-suggest-refusal]'))).toBe('This household has spent its model budget for the month.'))
+    expect(readText(findRow(app, 'flour').querySelector('[data-fit-mark]'))).toBe('To buy')
   })
 
   it('has the suggestions only while the page is open', async () => {
     const app = await open()
     await vi.waitFor(() => expect(button(app)).not.toBeNull())
     button(app)!.click()
-    await vi.waitFor(() => expect(text(row(app, 'flour').querySelector('[data-fit-mark]'))).toBe('Suggestion'))
+    await vi.waitFor(() => expect(readText(findRow(app, 'flour').querySelector('[data-fit-mark]'))).toBe('Suggestion'))
 
     await app.router.push('/recipes')
     await vi.waitFor(() => expect(app.root.querySelector('[data-fit-words]')).toBeNull())
@@ -138,21 +138,21 @@ describe('suggesting substitutes on a recipe', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-fit-words]')).not.toBeNull())
 
     expect(app.root.querySelector('[data-fit-suggestion]')).toBeNull()
-    expect(text(row(app, 'flour').querySelector('[data-fit-mark]'))).toBe('To buy')
+    expect(readText(findRow(app, 'flour').querySelector('[data-fit-mark]'))).toBe('To buy')
   })
 
   it('adds one sentence to the words about the pantry marks', async () => {
     const app = await open()
 
-    menuButton(app.root, 'About the pantry marks')!.click()
+    findMenuButton(app.root, 'About the pantry marks')!.click()
 
     await vi.waitFor(() => expect(document.body.textContent).toContain('Suggestion means a model proposed it, so check it first.'))
   })
 
   it.each([
-    ['no line is to buy', false, () => (fit = { stocked: true, missing: [], substituted: ['Oil'], unrecognised: 0, useSoon: [], lines: [line('flour', 'OnHand'), line('oil', 'Substitute')] })],
-    ['no model is configured', true, () => (model = usage({ modelConfigured: false }))],
-    ['the budget is spent', true, () => (model = usage({ budgetSpent: true }))],
+    ['no line is to buy', false, () => (fit = { stocked: true, missing: [], substituted: ['Oil'], unrecognised: 0, useSoon: [], lines: [makeLine('flour', 'OnHand'), makeLine('oil', 'Substitute')] })],
+    ['no model is configured', true, () => (model = makeUsage({ modelConfigured: false }))],
+    ['the budget is spent', true, () => (model = makeUsage({ budgetSpent: true }))],
   ])('does not offer the button when %s', async (_, readsModel, arrange) => {
     arrange()
     const app = await open()

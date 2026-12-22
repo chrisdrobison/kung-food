@@ -26,7 +26,7 @@ public sealed class StandInClientSite : IAsyncDisposable
     public Uri Address { get; }
 
     /// <summary>How the site answers for one client_id; the others are not affected, so tests can run side by side.</summary>
-    public void Behave(string clientId, ClientSiteMode mode) =>
+    public void SetBehaviour(string clientId, ClientSiteMode mode) =>
         _modes[new Uri(clientId).AbsolutePath] = mode;
 
     public int Requests => Volatile.Read(ref _requests);
@@ -79,7 +79,7 @@ public sealed class StandInClientSite : IAsyncDisposable
     }
 
     /// <summary>Serves a document for a client and returns its client_id, as the API sees it on claude.ai.</summary>
-    public string Serve(string name, string[] redirectUris, string? clientName = null)
+    public string ServeDocument(string name, string[] redirectUris, string? clientName = null)
     {
         var path = $"/oauth/{name}.json";
         var clientId = $"https://claude.ai{path}";
@@ -90,7 +90,7 @@ public sealed class StandInClientSite : IAsyncDisposable
     }
 
     /// <summary>Replaces what is served for a client_id with the JSON given, as a client that changed its document would.</summary>
-    public void Replace(string clientId, string json) =>
+    public void ReplaceDocument(string clientId, string json) =>
         _documents[new Uri(clientId).AbsolutePath] = json;
 
     public ValueTask DisposeAsync() => _app.DisposeAsync();

@@ -19,17 +19,17 @@ public class ExportOverTheApi
     [Test]
     public async Task The_household_download_counts_its_cookbook_names_the_jpeg_photo_and_carries_the_current_title()
     {
-        using var browser = NewBrowser();
-        await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
+        var household = await GetHouseholdIdAsync(browser);
         var recipeId = await CreateRecipe(browser, household, "Lentil soup");
         await Update(browser, household, recipeId, "Lentil soup with lemon");
         await browser.Put(
             $"/api/households/{household}/recipes/{recipeId}/photo",
-            Upload(ImageFixtures.Read("portrait-1536.jpg"), "portrait-1536.jpg")
+            CreateUploadForm(ImageFixtures.Read("portrait-1536.jpg"), "portrait-1536.jpg")
         );
         await WaitUntilSettled(browser, household, recipeId);
-        await Collect(browser, household, "Soups", recipeId);
+        await CreateCookbookWithRecipesAsync(browser, household, "Soups", recipeId);
 
         var response = await browser.Get($"/api/households/{household}/export");
 
@@ -55,21 +55,32 @@ public class ExportOverTheApi
     [Test]
     public async Task A_recipe_in_two_cookbooks_is_listed_in_both_in_each_cookbook_s_order_and_another_household_s_cookbook_is_left_out()
     {
-        using var sam = NewBrowser();
-        using var alex = NewBrowser();
-        await Register(sam, "Sam");
-        await Register(alex, "Alex");
-        var household = await HouseholdOf(sam);
-        var elsewhere = await HouseholdOf(alex);
+        using var sam = System.CreateBrowser();
+        using var alex = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(sam, "Sam");
+        await RegisterWithPasskeyAsync(alex, "Alex");
+        var household = await GetHouseholdIdAsync(sam);
+        var elsewhere = await GetHouseholdIdAsync(alex);
         var chili = await CreateRecipe(sam, household, "Chili");
         var pie = await CreateRecipe(sam, household, "Pie");
-        var weeknights = await Collect(sam, household, "Weeknights", chili, pie);
-        await Collect(sam, household, "Holidays", pie);
+        var weeknights = await CreateCookbookWithRecipesAsync(
+            sam,
+            household,
+            "Weeknights",
+            chili,
+            pie
+        );
+        await CreateCookbookWithRecipesAsync(sam, household, "Holidays", pie);
         await sam.Put(
             $"/api/households/{household}/cookbooks/{weeknights}/order",
             new { recipeIds = new[] { pie, chili } }
         );
-        await Collect(alex, elsewhere, "Alex only", await CreateRecipe(alex, elsewhere, "Stew"));
+        await CreateCookbookWithRecipesAsync(
+            alex,
+            elsewhere,
+            "Alex only",
+            await CreateRecipe(alex, elsewhere, "Stew")
+        );
 
         var response = await sam.Get($"/api/households/{household}/export");
 
@@ -95,7 +106,7 @@ public class ExportOverTheApi
             await Assert.That(paths).Contains(recipe.GetProperty("path").GetString()!);
     }
 
-    private static async Task<Guid> Collect(
+    private static async Task<Guid> CreateCookbookWithRecipesAsync(
         Browser browser,
         Guid household,
         string name,
@@ -117,7 +128,7 @@ public class ExportOverTheApi
         return buffer.ToArray();
     }
 
-    private static MultipartFormDataContent Upload(byte[] bytes, string fileName)
+    private static MultipartFormDataContent CreateUploadForm(byte[] bytes, string fileName)
     {
         var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
@@ -190,32 +201,5 @@ public class ExportOverTheApi
         );
         await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
         return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-    }
-
-    private static async Task<Guid> HouseholdOf(Browser browser)
-    {
-        var response = await browser.Get("/api/households");
-        return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
-    }
-
-    private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
-
-    private static async Task Register(Browser browser, string displayName)
-    {
-        var passkey = new SoftwareAuthenticator();
-        var begin = await browser.Post(
-            "/api/auth/register/begin",
-            new
-            {
-                email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com",
-                displayName,
-            }
-        );
-        await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var finish = await browser.Post(
-            "/api/auth/register/finish",
-            passkey.Register(await begin.Content.ReadAsStringAsync(), browser.Origin)
-        );
-        await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 }

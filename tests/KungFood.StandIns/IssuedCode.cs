@@ -1,7 +1,7 @@
 namespace KungFood.StandIns;
 
 internal sealed record IssuedCode(
-    GooglePerson Person,
+    StandInGoogleAccount Person,
     string ClientId,
     string RedirectUri,
     string Nonce,

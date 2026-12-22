@@ -16,7 +16,7 @@ public class MakingAndRevokingAccessTokens
     [Test]
     public async Task A_member_starts_with_no_tokens()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var listed = await App.Send<Result<IReadOnlyList<AccessToken>>>(
             new ListAccessTokens(sam.Caller)
@@ -29,7 +29,7 @@ public class MakingAndRevokingAccessTokens
     [Test]
     public async Task A_new_token_has_a_secret_of_its_own_and_is_listed_unused_with_its_name_and_time()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var first = await App.Send<Result<IssuedAccessToken>>(
             new CreateAccessToken(sam.Caller, "  Claude Code on my laptop ")
@@ -61,7 +61,7 @@ public class MakingAndRevokingAccessTokens
     [Test]
     public async Task A_token_with_a_name_that_will_not_do_is_refused_and_makes_nothing()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var blank = await App.Send<Result<IssuedAccessToken>>(
             new CreateAccessToken(sam.Caller, "   ")
@@ -78,8 +78,8 @@ public class MakingAndRevokingAccessTokens
     [Test]
     public async Task A_member_can_have_ten_tokens_in_a_household_and_the_eleventh_is_refused_until_one_is_revoked()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         var made = new List<IssuedAccessToken>();
         for (var i = 0; i < 10; i++)
             made.Add(
@@ -109,7 +109,7 @@ public class MakingAndRevokingAccessTokens
     [Test]
     public async Task A_token_resolves_to_its_member_and_household_and_a_revoked_one_stops_at_once()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var made = await MakeAsync(sam, "Laptop");
 
         var resolved = await App.Send<Result<AccessTokenOwner>>(
@@ -130,8 +130,8 @@ public class MakingAndRevokingAccessTokens
     [Test]
     public async Task Revoking_a_token_that_is_not_yours_or_not_there_changes_nothing()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         var mine = await MakeAsync(sam, "Mine");
 
         var theirs = await App.Send<Result>(new RevokeAccessToken(alex.Caller, mine.Token.Id));
@@ -149,8 +149,8 @@ public class MakingAndRevokingAccessTokens
     [Test]
     public async Task Another_members_list_never_shows_my_tokens()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         await MakeAsync(sam, "Mine");
 
         await Assert.That(await ListAsync(alex)).IsEmpty();
@@ -160,7 +160,7 @@ public class MakingAndRevokingAccessTokens
     [Arguments("kf_short")]
     public async Task A_malformed_or_unknown_secret_is_the_same_refusal(string? secret)
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         await MakeAsync(sam, "Laptop");
 
         var read = await App.Send<Result<AccessTokenOwner>>(new ResolveAccessToken(secret));
@@ -178,8 +178,8 @@ public class MakingAndRevokingAccessTokens
     [Test]
     public async Task A_token_of_a_member_who_has_left_the_household_is_refused()
     {
-        var owner = await SignedUp.RegisterAsync(App, "Owner");
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var owner = await RegisteredAccount.RegisterAsync(App, "Owner");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var asMember = await sam.JoinAsync(App, owner);
         var made = (
             await App.Send<Result<IssuedAccessToken>>(new CreateAccessToken(asMember, "Laptop"))
@@ -203,7 +203,7 @@ public class MakingAndRevokingAccessTokens
     [Test]
     public async Task Using_a_token_sets_when_it_was_last_used_but_at_most_once_a_minute()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var made = await MakeAsync(sam, "Laptop");
 
         App.Clock.Advance(TimeSpan.FromMinutes(5));
@@ -211,35 +211,36 @@ public class MakingAndRevokingAccessTokens
         await App.Send<Result<AccessTokenOwner>>(new ResolveAccessToken(made.Secret));
         App.Clock.Advance(TimeSpan.FromSeconds(30));
         await App.Send<Result<AccessTokenOwner>>(new ResolveAccessToken(made.Secret));
-        var soon = (await LastUsed(sam)).LastUsedAt;
+        var soon = (await GetOnlyTokenAsync(sam)).LastUsedAt;
         App.Clock.Advance(TimeSpan.FromSeconds(31));
         var later = App.Clock.GetUtcNow();
         await App.Send<Result<AccessTokenOwner>>(new ResolveAccessToken(made.Secret));
 
         await Assert.That(soon).IsEqualTo(firstUse);
-        await Assert.That((await LastUsed(sam)).LastUsedAt).IsEqualTo(later);
+        await Assert.That((await GetOnlyTokenAsync(sam)).LastUsedAt).IsEqualTo(later);
     }
 
     [Test]
     public async Task A_refused_secret_sets_no_last_used()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         await MakeAsync(sam, "Laptop");
 
         await App.Send<Result<AccessTokenOwner>>(
             new ResolveAccessToken(AccessTokenRules.GenerateSecret())
         );
 
-        await Assert.That((await LastUsed(sam)).LastUsedAt).IsNull();
+        await Assert.That((await GetOnlyTokenAsync(sam)).LastUsedAt).IsNull();
     }
 
-    private async Task<IssuedAccessToken> MakeAsync(SignedUp who, string name) =>
+    private async Task<IssuedAccessToken> MakeAsync(RegisteredAccount who, string name) =>
         (await App.Send<Result<IssuedAccessToken>>(new CreateAccessToken(who.Caller, name))).Value;
 
-    private async Task<IReadOnlyList<AccessToken>> ListAsync(SignedUp who) =>
+    private async Task<IReadOnlyList<AccessToken>> ListAsync(RegisteredAccount who) =>
         (
             await App.Send<Result<IReadOnlyList<AccessToken>>>(new ListAccessTokens(who.Caller))
         ).Value;
 
-    private async Task<AccessToken> LastUsed(SignedUp who) => (await ListAsync(who)).Single();
+    private async Task<AccessToken> GetOnlyTokenAsync(RegisteredAccount who) =>
+        (await ListAsync(who)).Single();
 }

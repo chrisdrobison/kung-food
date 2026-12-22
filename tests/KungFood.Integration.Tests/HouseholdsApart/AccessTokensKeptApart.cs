@@ -26,7 +26,7 @@ public class AccessTokensKeptApart
         await using var scope = services.CreateAsyncScope();
         var tokens = scope.ServiceProvider.GetRequiredService<IAccessTokenRepository>();
         var hash = AccessTokenRules.HashSecret(AccessTokenRules.GenerateSecret())!;
-        var token = Token(seeded.HouseholdA, seeded.AccountA);
+        var token = CreateAccessToken(seeded.HouseholdA, seeded.AccountA);
         await tokens.AddAsync(seeded.HouseholdA, token, hash, AccessTokenRules.MaxPerMember);
 
         var owner = await tokens.FindOwnerBySecretHashAsync(hash);
@@ -64,11 +64,11 @@ public class AccessTokensKeptApart
         var tokens = scope.ServiceProvider.GetRequiredService<IAccessTokenRepository>();
         var shopperHash = AccessTokenRules.HashSecret(AccessTokenRules.GenerateSecret())!;
         var readerHash = AccessTokenRules.HashSecret(AccessTokenRules.GenerateSecret())!;
-        var shopper = Token(seeded.HouseholdA, seeded.AccountA) with
+        var shopper = CreateAccessToken(seeded.HouseholdA, seeded.AccountA) with
         {
             Permissions = AccessTokenPermissions.ChangeShoppingList,
         };
-        var reader = Token(seeded.HouseholdA, seeded.AccountA);
+        var reader = CreateAccessToken(seeded.HouseholdA, seeded.AccountA);
         await tokens.AddAsync(seeded.HouseholdA, shopper, shopperHash, 10);
         await tokens.AddAsync(seeded.HouseholdA, reader, readerHash, 10);
 
@@ -97,11 +97,11 @@ public class AccessTokensKeptApart
         var tokens = scope.ServiceProvider.GetRequiredService<IAccessTokenRepository>();
         var plannerHash = AccessTokenRules.HashSecret(AccessTokenRules.GenerateSecret())!;
         var bothHash = AccessTokenRules.HashSecret(AccessTokenRules.GenerateSecret())!;
-        var planner = Token(seeded.HouseholdA, seeded.AccountA) with
+        var planner = CreateAccessToken(seeded.HouseholdA, seeded.AccountA) with
         {
             Permissions = AccessTokenPermissions.ChangeWeekPlan,
         };
-        var both = Token(seeded.HouseholdA, seeded.AccountA) with
+        var both = CreateAccessToken(seeded.HouseholdA, seeded.AccountA) with
         {
             Permissions =
                 AccessTokenPermissions.ChangeShoppingList | AccessTokenPermissions.ChangeWeekPlan,
@@ -130,11 +130,11 @@ public class AccessTokensKeptApart
         var tokens = scope.ServiceProvider.GetRequiredService<IAccessTokenRepository>();
         var writerHash = AccessTokenRules.HashSecret(AccessTokenRules.GenerateSecret())!;
         var allHash = AccessTokenRules.HashSecret(AccessTokenRules.GenerateSecret())!;
-        var writer = Token(seeded.HouseholdA, seeded.AccountA) with
+        var writer = CreateAccessToken(seeded.HouseholdA, seeded.AccountA) with
         {
             Permissions = AccessTokenPermissions.ChangeRecipes,
         };
-        var all = Token(seeded.HouseholdA, seeded.AccountA) with
+        var all = CreateAccessToken(seeded.HouseholdA, seeded.AccountA) with
         {
             Permissions = AccessTokenRules.AllPermissions,
         };
@@ -184,7 +184,7 @@ public class AccessTokensKeptApart
         await using var scope = services.CreateAsyncScope();
         var tokens = scope.ServiceProvider.GetRequiredService<IAccessTokenRepository>();
         var hash = AccessTokenRules.HashSecret(AccessTokenRules.GenerateSecret())!;
-        var token = Token(seeded.HouseholdA, seeded.AccountA);
+        var token = CreateAccessToken(seeded.HouseholdA, seeded.AccountA);
         await tokens.AddAsync(seeded.HouseholdA, token, hash, AccessTokenRules.MaxPerMember);
 
         var otherMember = await tokens.ListAsync(seeded.HouseholdA, seeded.AccountB);
@@ -207,13 +207,13 @@ public class AccessTokensKeptApart
         for (var i = 0; i < 3; i++)
             await tokens.AddAsync(
                 seeded.HouseholdA,
-                Token(seeded.HouseholdA, seeded.AccountA),
+                CreateAccessToken(seeded.HouseholdA, seeded.AccountA),
                 AccessTokenRules.HashSecret(AccessTokenRules.GenerateSecret())!,
                 3
             );
         var fourth = await tokens.AddAsync(
             seeded.HouseholdA,
-            Token(seeded.HouseholdA, seeded.AccountA),
+            CreateAccessToken(seeded.HouseholdA, seeded.AccountA),
             AccessTokenRules.HashSecret(AccessTokenRules.GenerateSecret())!,
             3
         );
@@ -258,18 +258,18 @@ public class AccessTokensKeptApart
         var hash = AccessTokenRules.HashSecret(secret)!;
         await tokens.AddAsync(
             seeded.HouseholdA,
-            Token(seeded.HouseholdA, seeded.AccountA),
+            CreateAccessToken(seeded.HouseholdA, seeded.AccountA),
             hash,
             10
         );
 
         await using var admin = await Databases.Open(System, Databases.AdminResource);
-        var stored = await Databases.Scalar<byte[]>(
+        var stored = await Databases.QueryScalarAsync<byte[]>(
             admin,
             "SELECT \"SecretHash\" FROM \"AccessTokens\" WHERE \"HouseholdId\" = @household",
             ("household", seeded.HouseholdA)
         );
-        var columns = await Databases.Scalar<long>(
+        var columns = await Databases.QueryScalarAsync<long>(
             admin,
             "SELECT count(*) FROM information_schema.columns WHERE table_name = 'AccessTokens'"
         );
@@ -293,11 +293,11 @@ public class AccessTokensKeptApart
         var hash = AccessTokenRules.HashSecret(AccessTokenRules.GenerateSecret())!;
         await tokens.AddAsync(
             seeded.HouseholdA,
-            Token(seeded.HouseholdA, seeded.AccountA),
+            CreateAccessToken(seeded.HouseholdA, seeded.AccountA),
             hash,
             10
         );
-        var theirs = Recipe("Their secret stew");
+        var theirs = CreateRecipe("Their secret stew");
         await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
         await plans.UpdateAsync(seeded.HouseholdB, Monday, plan =>
             WeekPlanRules.Add(
@@ -346,10 +346,10 @@ public class AccessTokensKeptApart
         await Assert.That((await shopping.GetAsync(owner.HouseholdId)).Items).IsEmpty();
     }
 
-    private static AccessToken Token(Guid household, Guid account) =>
+    private static AccessToken CreateAccessToken(Guid household, Guid account) =>
         new(Guid.CreateVersion7(), account, household, "Laptop", Made, null);
 
-    private static Recipe Recipe(string title) =>
+    private static Recipe CreateRecipe(string title) =>
         new(
             Guid.NewGuid(),
             title,

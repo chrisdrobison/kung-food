@@ -12,9 +12,9 @@ public sealed class ChoosingTheHouseholdSteps(SecondDevice second)
 
     [When("{string} switches to the household {string} on the second device")]
     public Task WhenTheySwitch(string person, string name) =>
-        second.Screens.Household.ChooseAsync(name);
+        second.Screens.Household.ChooseHouseholdAsync(name);
 
     [Then("{string} on the second device is in the household {string}")]
     public Task ThenTheyAreIn(string person, string name) =>
-        second.Screens.Household.ShouldNameAsync(name);
+        second.Screens.Household.ShouldShowHouseholdNameAsync(name);
 }

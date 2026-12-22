@@ -36,7 +36,7 @@ const press = async (app: App, el: Element, key: 'ArrowUp' | 'ArrowDown', init: 
   await app.settle()
   return event
 }
-const textOf = (app: App, group: number) =>
+const readTextOf = (app: App, group: number) =>
   [...app.root.querySelectorAll(`[aria-label="ingredient group ${group}"] input[name$=".text"]`)].map((i) => (i as HTMLInputElement).value)
 
 describe('moving a line with the keyboard', () => {
@@ -54,7 +54,7 @@ describe('moving a line with the keyboard', () => {
     button.focus()
     const event = await press(app, button, 'ArrowDown')
     expect(event.defaultPrevented).toBe(true)
-    expect(textOf(app, 1).slice(0, 2)).toEqual(['4 garlic', '1/3 cup flour'])
+    expect(readTextOf(app, 1).slice(0, 2)).toEqual(['4 garlic', '1/3 cup flour'])
     expect(document.activeElement).toBe(handle(app, 'Move Ingredient 2 of ingredient group 1'))
     expect(live(app).textContent).toBe('Flour moved to position 2 of 5 in Soup')
   })
@@ -64,7 +64,7 @@ describe('moving a line with the keyboard', () => {
     const field = app.input('Ingredient 2')
     field.focus()
     await press(app, field, 'ArrowUp')
-    expect(textOf(app, 1).slice(0, 2)).toEqual(['4 garlic', '1/3 cup flour'])
+    expect(readTextOf(app, 1).slice(0, 2)).toEqual(['4 garlic', '1/3 cup flour'])
     expect(document.activeElement).toBe(app.input('Ingredient 1'))
     expect(live(app).textContent).toBe('Garlic moved to position 1 of 5 in Soup')
   })
@@ -74,8 +74,8 @@ describe('moving a line with the keyboard', () => {
     const button = handle(app, 'Move Ingredient 5 of ingredient group 1')
     button.focus()
     await press(app, button, 'ArrowDown')
-    expect(textOf(app, 1)).toHaveLength(4)
-    expect(textOf(app, 2)).toEqual(['a handful of parsley, torn', '1 tbsp oil'])
+    expect(readTextOf(app, 1)).toHaveLength(4)
+    expect(readTextOf(app, 2)).toEqual(['a handful of parsley, torn', '1 tbsp oil'])
     expect(document.activeElement).toBe(handle(app, 'Move Ingredient 1 of ingredient group 2'))
     expect(live(app).textContent).toBe('A handful of parsley, torn moved to position 1 of 2 in Finish')
   })
@@ -84,7 +84,7 @@ describe('moving a line with the keyboard', () => {
     const app = await openSoup()
     const button = handle(app, 'Move Ingredient 1 of ingredient group 1')
     await press(app, button, 'ArrowUp')
-    expect(textOf(app, 1)[0]).toBe('1/3 cup flour')
+    expect(readTextOf(app, 1)[0]).toBe('1/3 cup flour')
     expect(live(app).textContent).toBe('Flour is already first.')
   })
 
@@ -93,7 +93,7 @@ describe('moving a line with the keyboard', () => {
     const field = app.input('Ingredient 1')
     expect((await press(app, field, 'ArrowDown', {})).defaultPrevented).toBe(false)
     expect((await press(app, field, 'ArrowDown', { altKey: true, shiftKey: true })).defaultPrevented).toBe(false)
-    expect(textOf(app, 1)[0]).toBe('1/3 cup flour')
+    expect(readTextOf(app, 1)[0]).toBe('1/3 cup flour')
     expect(live(app).textContent).toBe('')
   })
 
@@ -118,8 +118,8 @@ describe('moving an ingredient group with the keyboard', () => {
     const button = handle(app, 'Move ingredient group 1')
     button.focus()
     await press(app, button, 'ArrowDown')
-    expect(textOf(app, 1)).toEqual(['1 tbsp oil'])
-    expect(textOf(app, 2)).toHaveLength(5)
+    expect(readTextOf(app, 1)).toEqual(['1 tbsp oil'])
+    expect(readTextOf(app, 2)).toHaveLength(5)
     expect(document.activeElement).toBe(handle(app, 'Move ingredient group 2'))
     expect(live(app).textContent).toBe('Soup moved to position 2 of 2')
   })
@@ -129,23 +129,23 @@ describe('moving an ingredient group with the keyboard', () => {
     const name = app.input('Name of ingredient group 2')
     name.focus()
     await press(app, name, 'ArrowUp')
-    expect(textOf(app, 1)).toEqual(['1 tbsp oil'])
+    expect(readTextOf(app, 1)).toEqual(['1 tbsp oil'])
     expect(document.activeElement).toBe(app.input('Name of ingredient group 1'))
     expect(live(app).textContent).toBe('Finish moved to position 1 of 2')
   })
 })
 
 describe('removing an ingredient group', () => {
-  const menuOf = (app: App, group: number) =>
+  const findMenuOf = (app: App, group: number) =>
     app.root.querySelector<HTMLButtonElement>(`button[aria-label="More for ingredient group ${group}"]`)!
-  const removeGroup = (app: App, group: number) => chooseFromMenu(menuOf(app, group), 'Remove group, keep its lines')
+  const removeGroup = (app: App, group: number) => chooseFromMenu(findMenuOf(app, group), 'Remove group, keep its lines')
 
   it('moves its lines into the previous group and says how many', async () => {
     const app = await openSoup()
     await removeGroup(app, 2)
     await app.settle()
     expect(app.root.querySelector('[aria-label="ingredient group 2"]')).toBeNull()
-    expect(textOf(app, 1)).toEqual([
+    expect(readTextOf(app, 1)).toEqual([
       '1/3 cup flour',
       '4 garlic',
       '1/2 to 1 tsp chilli',
@@ -161,8 +161,8 @@ describe('removing an ingredient group', () => {
     const app = await openSoup()
     await removeGroup(app, 1)
     await app.settle()
-    expect(textOf(app, 1)).toHaveLength(6)
-    expect(textOf(app, 1)[0]).toBe('1/3 cup flour')
+    expect(readTextOf(app, 1)).toHaveLength(6)
+    expect(readTextOf(app, 1)[0]).toBe('1/3 cup flour')
     expect(live(app).textContent).toBe('Soup removed. 5 lines moved to Finish.')
   })
 
@@ -175,7 +175,7 @@ describe('removing an ingredient group', () => {
 })
 
 describe('steps and step groups', () => {
-  const stepsOf = (app: App, group: number) =>
+  const readStepsOf = (app: App, group: number) =>
     [...app.root.querySelectorAll(`[aria-label="step group ${group}"] textarea`)].map((i) => (i as HTMLTextAreaElement).value)
 
   it('moves a step down into the next group, with focus kept on its handle', async () => {
@@ -183,8 +183,8 @@ describe('steps and step groups', () => {
     const button = handle(app, 'Move step 2 of step group 1')
     button.focus()
     await press(app, button, 'ArrowDown')
-    expect(stepsOf(app, 1)).toEqual(['Warm the oil.'])
-    expect(stepsOf(app, 2)).toEqual(['Add the lentils.', 'Serve hot.'])
+    expect(readStepsOf(app, 1)).toEqual(['Warm the oil.'])
+    expect(readStepsOf(app, 2)).toEqual(['Add the lentils.', 'Serve hot.'])
     expect(document.activeElement).toBe(handle(app, 'Move step 1 of step group 2'))
     expect(live(app).textContent).toBe('Add the lentils. moved to position 1 of 2 in step group 2')
   })
@@ -194,7 +194,7 @@ describe('steps and step groups', () => {
     const field = app.input('Step 1')
     field.focus()
     await press(app, field, 'ArrowDown')
-    expect(stepsOf(app, 1)).toEqual(['Add the lentils.', 'Warm the oil.'])
+    expect(readStepsOf(app, 1)).toEqual(['Add the lentils.', 'Warm the oil.'])
     expect(document.activeElement).toBe(app.input('Step 2'))
   })
 
@@ -202,7 +202,7 @@ describe('steps and step groups', () => {
     const app = await openSoup()
     const button = handle(app, 'Move step group 2')
     await press(app, button, 'ArrowUp')
-    expect(stepsOf(app, 1)).toEqual(['Serve hot.'])
+    expect(readStepsOf(app, 1)).toEqual(['Serve hot.'])
     expect(live(app).textContent).toBe('Step group 2 moved to position 1 of 2')
 
     await chooseFromMenu(
@@ -210,7 +210,7 @@ describe('steps and step groups', () => {
       'Remove group, keep its steps',
     )
     await app.settle()
-    expect(stepsOf(app, 1)).toEqual(['Serve hot.', 'Warm the oil.', 'Add the lentils.'])
+    expect(readStepsOf(app, 1)).toEqual(['Serve hot.', 'Warm the oil.', 'Add the lentils.'])
     expect(live(app).textContent).toBe('Step group 1 removed. 1 step moved to Cook.')
   })
 })
@@ -245,9 +245,9 @@ describe('the unit list', () => {
       'Show the parts',
     )
     const select = app.root.querySelector('[aria-label="ingredient group 1"] select')!
-    const before = textOf(app, 1)
+    const before = readTextOf(app, 1)
     const event = await press(app, select, 'ArrowDown')
     expect(event.defaultPrevented).toBe(false)
-    expect(textOf(app, 1)).toEqual(before)
+    expect(readTextOf(app, 1)).toEqual(before)
   })
 })

@@ -4,9 +4,9 @@ namespace KungFood.Kitchen.Tests;
 
 public static class LineScaleModeFixtures
 {
-    public static IReadOnlyList<LineScaleModeRow> Rows { get; } = Load();
+    public static IReadOnlyList<LineScaleModeFixtureRow> Rows { get; } = Load();
 
-    private static List<LineScaleModeRow> Load()
+    private static List<LineScaleModeFixtureRow> Load()
     {
         var path = Path.Combine(
             AppContext.BaseDirectory,
@@ -20,7 +20,7 @@ public static class LineScaleModeFixtures
             .. document
                 .RootElement.GetProperty("rows")
                 .EnumerateArray()
-                .Select(row => new LineScaleModeRow(
+                .Select(row => new LineScaleModeFixtureRow(
                     row.GetProperty("id").GetString()!,
                     Enum.Parse<ScaleMode>(row.GetProperty("foodMode").GetString()!, true),
                     row.GetProperty("lineNote").GetString(),
