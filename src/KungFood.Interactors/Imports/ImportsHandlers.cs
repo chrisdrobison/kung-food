@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Imports;
 using KungFood.Application.RecipePhotos;
@@ -16,12 +17,20 @@ using KungFood.Repositories;
 using Microsoft.Extensions.Logging;
 using Wolverine;
 using Wolverine.Attributes;
+using Wolverine.Runtime.Handlers;
 
 namespace KungFood.Interactors.Imports;
 
 [WolverineHandler]
 public static class ImportsHandlers
 {
+    // Reading a video may take 40 s and the page is then still to be fetched, past a handler's usual limit.
+    public static void Configure(HandlerChain chain)
+    {
+        if (chain.MessageType == typeof(FetchImport))
+            chain.ExecutionTimeoutInSeconds = 90;
+    }
+
     public static async Task<(Result<Import>, OutgoingMessages)> Handle(
         StartImport command,
         IImportRepository imports,
@@ -310,6 +319,7 @@ public static class ImportsHandlers
         FetchImport command,
         IImportRepository imports,
         IPageFetcher fetcher,
+        IVideoReader videos,
         IDocumentText documents,
         IDocumentPictures pictures,
         IPaprikaRecipes paprika,
@@ -350,6 +360,23 @@ public static class ImportsHandlers
         if (import.SourceUrl is not { } sourceUrl)
             return [];
 
+        if (
+            YouTubeAddress.VideoIdOf(sourceUrl) is { } videoId
+            && await videos.ReadAsync(videoId, cancellationToken) is { } video
+        )
+            return await KeepSnapshotAsync(
+                command,
+                new FetchedPage(
+                    JsonSerializer.SerializeToUtf8Bytes(video),
+                    YouTubeAddress.PageOf(video.Id),
+                    ImportFileTypes.VideoContentType
+                ),
+                imports,
+                blobs,
+                clock,
+                cancellationToken
+            );
+
         var fetched = await fetcher.FetchAsync(sourceUrl, cancellationToken);
         if (fetched.IsFailed)
         {
@@ -362,7 +389,26 @@ public static class ImportsHandlers
             return [];
         }
 
-        var page = fetched.Page;
+        return await KeepSnapshotAsync(
+            command,
+            fetched.Page,
+            imports,
+            blobs,
+            clock,
+            cancellationToken
+        );
+    }
+
+    private static async Task<OutgoingMessages> KeepSnapshotAsync(
+        FetchImport command,
+        FetchedPage page,
+        IImportRepository imports,
+        HouseholdFiles blobs,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
         var blob = await blobs.StoreAsync(
             householdId,
             new Blob(page.Content, page.ContentType),
@@ -378,8 +424,15 @@ public static class ImportsHandlers
             page.Content.LongLength,
             page.Charset
         );
-        if (await imports.MarkFetchedAsync(householdId, import.Id, snapshot, cancellationToken))
-            return [new DraftImport(command.Caller, import.Id)];
+        if (
+            await imports.MarkFetchedAsync(
+                householdId,
+                command.ImportId,
+                snapshot,
+                cancellationToken
+            )
+        )
+            return [new DraftImport(command.Caller, command.ImportId)];
 
         await blobs.RemoveAsync(householdId, blob, cancellationToken);
         return [];
@@ -647,6 +700,12 @@ public static class ImportsHandlers
                 models,
                 cancellationToken
             );
+        // A video's title is always known, so a title alone says nothing was read.
+        if (
+            snapshot.ContentType == ImportFileTypes.VideoContentType
+            && draft is { IngredientGroups.Count: 0, StepGroups.Count: 0 }
+        )
+            draft = null;
         if (draft is not null)
         {
             draft = await WithDuplicatesAsync(
@@ -772,6 +831,12 @@ public static class ImportsHandlers
         IReadableText readable
     )
     {
+        if (snapshot.ContentType == ImportFileTypes.VideoContentType)
+        {
+            var video = JsonSerializer.Deserialize<Video>(page.Content)!;
+            return (VideoReading.ToExtracted(video), () => VideoReading.TextOf(video));
+        }
+
         var html = PageText.Decode(page.Content, snapshot.Charset);
         return (reader.Read(html, snapshot.FinalUrl!), () => readable.Of(html));
     }

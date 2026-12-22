@@ -35,3 +35,5 @@ An import starts from a URL a member typed, and the server fetches it. That is s
 Added later: see [ADR 0100](0100-importing-the-page-open-in-the-browser.md) for a page the member's browser hands over, which the server does not fetch.
 
 Added later: see [ADR 0162](0162-an-import-ignores-robots-txt.md), which replaces decision 6. robots.txt is no longer read.
+
+Added later: see [ADR 0164](0164-youtube-videos-are-read-with-yt-dlp.md), which is the one exception to "no evasion of bot protection": a YouTube video is read with yt-dlp.

@@ -33,6 +33,7 @@ var api = "src/KungFood.Web";
     ("Test-Imaging", "KungFood.Imaging.Tests", "imaging"),
     ("Test-PageFetcher", "KungFood.PageFetcher.Tests", "page-fetcher"),
     ("Test-RecipePages", "KungFood.RecipePages.Tests", "recipe-pages"),
+    ("Test-YtDlp", "KungFood.YtDlp.Tests", "yt-dlp"),
     ("Test-Documents", "KungFood.Documents.Tests", "documents"),
 ];
 

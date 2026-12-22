@@ -73,3 +73,5 @@ A page's data can be complete and still poor: a flat ingredient list where the p
 5. **Not for scans, photos or Paprika recipes** (`import-has-no-text`). A model has read the first two already, and the last holds fields a person separated.
 
 Added later: see [ADR 0162](0162-an-import-ignores-robots-txt.md) for a page whose text is its description.
+
+Added later: see [ADR 0164](0164-youtube-videos-are-read-with-yt-dlp.md) for a YouTube video, whose text is its description and captions.

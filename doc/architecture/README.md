@@ -39,7 +39,7 @@ flowchart LR
         S3[("S3<br/>blob store")]
         IMG["Imaging<br/>HEIC, JPEG, AVIF, WebP"]
         DOCS["Documents<br/>PDF and Word text"]
-        PAGES["PageFetcher, RecipePages<br/>guarded HTTP, page reader"]
+        PAGES["PageFetcher, RecipePages, YtDlp<br/>guarded HTTP, page and video readers"]
         LLM["Models, Models.Bedrock,<br/>Models.Anthropic, Models.OpenAI"]
         SR["SignalR<br/>household notices"]
     end

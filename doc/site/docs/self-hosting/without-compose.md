@@ -75,3 +75,5 @@ For health checks, `/health` returns 200 when the database and bucket are reacha
 Run a single API instance: SignalR uses in-memory state.
 
 All other settings are optional; see the [configuration reference](../configuration/reference.md).
+
+To read the transcript of an imported YouTube video, put [yt-dlp](./compose.md#youtube-videos-optional) on the API's PATH.

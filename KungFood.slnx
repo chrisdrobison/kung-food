@@ -28,6 +28,7 @@
     <Project Path="src/DataSources/KungFood.DataSources.S3/KungFood.DataSources.S3.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.SignalR/KungFood.DataSources.SignalR.csproj" />
     <Project Path="src/DataSources/KungFood.DataSources.Smtp/KungFood.DataSources.Smtp.csproj" />
+    <Project Path="src/DataSources/KungFood.DataSources.YtDlp/KungFood.DataSources.YtDlp.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/food-weights/FoodWeights.csproj" />
@@ -48,5 +49,6 @@
     <Project Path="tests/KungFood.StandIns/KungFood.StandIns.csproj" />
     <Project Path="tests/KungFood.Testing/KungFood.Testing.csproj" />
     <Project Path="tests/KungFood.Web.Tests/KungFood.Web.Tests.csproj" />
+    <Project Path="tests/KungFood.YtDlp.Tests/KungFood.YtDlp.Tests.csproj" />
   </Folder>
 </Solution>

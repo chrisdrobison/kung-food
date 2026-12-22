@@ -30,6 +30,7 @@
     <ProjectReference Include="../DataSources/KungFood.DataSources.Models.Bedrock/KungFood.DataSources.Models.Bedrock.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.Models.OpenAI/KungFood.DataSources.Models.OpenAI.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.PageFetcher/KungFood.DataSources.PageFetcher.csproj" />
+    <ProjectReference Include="../DataSources/KungFood.DataSources.YtDlp/KungFood.DataSources.YtDlp.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.Postgres/KungFood.DataSources.Postgres.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.RecipePages/KungFood.DataSources.RecipePages.csproj" />
     <ProjectReference Include="../DataSources/KungFood.DataSources.Blobs/KungFood.DataSources.Blobs.csproj" />

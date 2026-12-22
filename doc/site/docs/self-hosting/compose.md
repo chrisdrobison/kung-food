@@ -73,6 +73,32 @@ Common additions:
 - **A model provider**, for recipe extraction from photos, pantry recognition and other AI features. See [Choose a model provider](../configuration/index.md#example-choose-a-model-provider).
 - **Google sign-in**. See [Google sign-in](../configuration/index.md#example-google-sign-in). The compose file already trusts `X-Forwarded-Proto`, which Google sign-in requires behind a proxy. Not yet tested with a real Google client.
 
+## YouTube videos (optional)
+
+With [yt-dlp](https://github.com/yt-dlp/yt-dlp) in the API container, importing a YouTube address reads the video's description and its transcript. Without it Kung Food reads only the video's description.
+
+1. From yt-dlp's [releases page](https://github.com/yt-dlp/yt-dlp/releases/latest), download `yt-dlp_linux` (x64), or `yt-dlp_linux_aarch64` on ARM.
+2. Save it beside `compose.yaml` as `yt-dlp` and make it executable:
+
+   ```bash
+   chmod 755 yt-dlp
+   ```
+
+3. Add this to the `api` service in `compose.yaml`, then run `docker compose up -d`:
+
+   ```yaml
+   volumes:
+     - ./yt-dlp:/usr/local/bin/yt-dlp:ro
+   ```
+
+Replace the file when YouTube imports stop finding the transcript.
+
+:::note
+
+Reading videos this way may be against YouTube's terms, and YouTube may block your server's address. These steps have not been tried in the container.
+
+:::
+
 ## Using a different blob store
 
 The compose file uses [versitygw](https://github.com/versity/versitygw), which stores each blob as a plain file in the `blobs` volume. To use another S3-compatible store, such as Amazon S3 or Cloudflare R2:
