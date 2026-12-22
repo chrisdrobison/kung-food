@@ -310,21 +310,6 @@ public class FetchingAnImage
     }
 
     [Test]
-    public async Task An_image_a_robots_file_disallows_is_not_fetched()
-    {
-        await using var site = await LocalSite.StartAsync(
-            context => Serve(context),
-            robots: "User-agent: *\nDisallow: /private/\n"
-        );
-        await using var services = FetcherHost.Build();
-
-        var outcome = await services.Fetcher().FetchImageAsync(site.Url("/private/p.jpg"));
-
-        await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.NotAllowedByRobots);
-        await Assert.That(site.Requests.Select(r => r.Path)).DoesNotContain("/private/p.jpg");
-    }
-
-    [Test]
     public async Task The_request_names_the_fetcher_asks_for_images_and_sends_no_cookies()
     {
         await using var site = await LocalSite.StartAsync(async context =>
@@ -342,7 +327,7 @@ public class FetchingAnImage
 
         await services.Fetcher().FetchImageAsync(site.Url("/start.jpg"));
 
-        var asked = site.Requests.Where(r => r.Path != "/robots.txt").ToList();
+        var asked = site.Requests.ToList();
         await Assert.That(asked.Count).IsEqualTo(2);
         await Assert
             .That(asked.Select(r => r.UserAgent).Distinct())

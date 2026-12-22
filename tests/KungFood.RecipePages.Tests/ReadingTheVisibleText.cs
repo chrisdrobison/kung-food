@@ -115,4 +115,43 @@ public class ReadingTheVisibleText
         await Assert.That(text.Length).IsGreaterThan(ReadableText.MaxCharacters - 200);
         await Assert.That(text.Split('\n').Last()).EndsWith("soup.");
     }
+
+    [Test]
+    [Arguments("name=\"description\"")]
+    [Arguments("property=\"og:description\"")]
+    public async Task A_page_that_shows_almost_nothing_gives_the_caption_in_its_description(
+        string attribute
+    )
+    {
+        var text = Readable.Of(PageDescribedBy(Caption, "<a>Log In</a> <a>Sign Up</a>", attribute));
+
+        await Assert.That(text).IsEqualTo(Caption.Replace("\n\n", "\n"));
+    }
+
+    [Test]
+    public async Task A_description_is_not_read_when_the_page_shows_enough_text_or_the_description_is_short()
+    {
+        var shown = string.Concat(Enumerable.Repeat("Simmer the soup slowly. ", 20)).Trim();
+
+        await Assert
+            .That(Readable.Of(PageDescribedBy(Caption, $"<p>{shown}</p>")))
+            .IsEqualTo(shown);
+        await Assert
+            .That(Readable.Of(PageDescribedBy("Soups for every day.", "<p>Log In</p>")))
+            .IsEqualTo("Log In");
+    }
+
+    private const string Caption =
+        "12 likes, 3 comments - example_cook on December 1, 2026: \"Peanut & Lime Noodles\n\n"
+        + "Ingredients:\n200 g dried noodles\n½ cup smooth peanut butter\n2 tbsp lime juice\n1 tbsp soy sauce\n\n"
+        + "Instructions:\n1. Boil the noodles until just tender, then drain them.\n"
+        + "2. Whisk the peanut butter, lime juice and soy sauce with a splash of hot water.\n"
+        + "3. Toss the noodles in the sauce and serve at once.\"";
+
+    private static string PageDescribedBy(
+        string description,
+        string body,
+        string attribute = "name=\"description\""
+    ) =>
+        $"<html><head><meta {attribute} content=\"{System.Net.WebUtility.HtmlEncode(description)}\"></head><body>{body}</body></html>";
 }

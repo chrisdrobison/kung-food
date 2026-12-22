@@ -33,3 +33,5 @@ An import starts from a URL a member typed, and the server fetches it. That is s
 4. An import fetches from the machine's own network position. A network where the server can reach private ranges is still protected by the check, but the check is the only defence there; egress rules on the host are worth adding when the system is deployed.
 
 Added later: see [ADR 0100](0100-importing-the-page-open-in-the-browser.md) for a page the member's browser hands over, which the server does not fetch.
+
+Added later: see [ADR 0162](0162-an-import-ignores-robots-txt.md), which replaces decision 6. robots.txt is no longer read.

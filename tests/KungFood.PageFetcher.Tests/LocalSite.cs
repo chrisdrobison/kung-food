@@ -28,11 +28,7 @@ internal sealed class LocalSite : IAsyncDisposable
 
     public Uri Url(string path) => new(Address, path);
 
-    public static async Task<LocalSite> StartAsync(
-        Func<HttpContext, Task> handler,
-        string? robots = null,
-        Func<HttpContext, Task>? robotsHandler = null
-    )
+    public static async Task<LocalSite> StartAsync(Func<HttpContext, Task> handler)
     {
         var requests = new ConcurrentQueue<RecordedRequest>();
         var builder = WebApplication.CreateSlimBuilder();
@@ -50,14 +46,7 @@ internal sealed class LocalSite : IAsyncDisposable
                     context.Request.Headers.Cookie.ToString()
                 )
             );
-            if (context.Request.Path != "/robots.txt")
-                return handler(context);
-            if (robotsHandler is not null)
-                return robotsHandler(context);
-
-            context.Response.StatusCode = robots is null ? 404 : 200;
-            context.Response.ContentType = "text/plain";
-            return robots is null ? Task.CompletedTask : context.Response.WriteAsync(robots);
+            return handler(context);
         });
         await app.StartAsync();
         var address = new Uri(app.Urls.First());

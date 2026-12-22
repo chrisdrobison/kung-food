@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.StandIns;
 
-// A web site on a loopback port that serves the pages a test gives it, as UTF-8 HTML, and the images it is given under /images. It has no robots.txt unless a test gives it one.
+// A web site on a loopback port that serves the pages a test gives it, as UTF-8 HTML, and the images it is given under /images.
 // An image address on example.com/images in a page is rewritten to this site's own, so no page sends the API to the internet; the image is a 404 unless a test serves it.
 // The API fetches it only when the system was started with KUNGFOOD_TEST_ALLOW_LOOPBACK, which only test fixtures set.
 public sealed class StandInRecipeSite : IAsyncDisposable
@@ -30,11 +30,11 @@ public sealed class StandInRecipeSite : IAsyncDisposable
 
     /// <param name="pages">The HTML to serve, by absolute path such as <c>/lentil-stew</c>.</param>
     /// <param name="images">The image bytes to serve as JPEG, by absolute path such as <c>/images/lentil-stew.jpg</c>.</param>
-    /// <param name="robots">The text of <c>/robots.txt</c>; without it the path is a 404.</param>
+    /// <param name="refusingTheImporter">Answers the page fetcher with a 403, as a site with a bot wall does; a browser gets the page.</param>
     public static async Task<StandInRecipeSite> StartAsync(
         IReadOnlyDictionary<string, string> pages,
         IReadOnlyDictionary<string, byte[]>? images = null,
-        string? robots = null
+        bool refusingTheImporter = false
     )
     {
         var address = "";
@@ -45,19 +45,21 @@ public sealed class StandInRecipeSite : IAsyncDisposable
         app.Run(async context =>
         {
             if (
+                refusingTheImporter
+                && context.Request.Headers.UserAgent.ToString().StartsWith("KungFoodImporter")
+            )
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+
+            if (
                 images is not null
                 && images.TryGetValue(context.Request.Path.Value ?? "", out var image)
             )
             {
                 context.Response.ContentType = "image/jpeg";
                 await context.Response.Body.WriteAsync(image);
-                return;
-            }
-
-            if (robots is not null && context.Request.Path.Value == "/robots.txt")
-            {
-                context.Response.ContentType = "text/plain; charset=utf-8";
-                await context.Response.Body.WriteAsync(Encoding.UTF8.GetBytes(robots));
                 return;
             }
 

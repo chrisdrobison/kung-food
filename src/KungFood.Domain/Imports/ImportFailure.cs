@@ -6,7 +6,7 @@ public enum ImportFailure
     /// <summary>The address, or one it redirects to, is private, loopback, link-local or otherwise not public.</summary>
     BlockedAddress,
 
-    /// <summary>The site's robots.txt disallows the path for this fetcher.</summary>
+    /// <summary>Only on imports from before robots.txt was ignored ([ADR 0162](../../../doc/decisions/0162-an-import-ignores-robots-txt.md)).</summary>
     NotAllowedByRobots,
 
     /// <summary>The page is larger than the size limit.</summary>

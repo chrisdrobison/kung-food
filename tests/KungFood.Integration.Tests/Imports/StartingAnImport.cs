@@ -75,7 +75,6 @@ public class StartingAnImport
 
     [Test]
     [Arguments(ImportFailure.BlockedAddress)]
-    [Arguments(ImportFailure.NotAllowedByRobots)]
     [Arguments(ImportFailure.TooLarge)]
     [Arguments(ImportFailure.NotAWebPage)]
     [Arguments(ImportFailure.TimedOut)]
