@@ -9,7 +9,7 @@ defineProps<{ editor: RecipeEditor; errors: Record<string, string> }>()
   <div class="@container" data-yield-and-times>
     <div class="grid grid-cols-3 items-start gap-3 @3xl:grid-cols-6">
       <AppField
-        label="Makes"
+        label="Servings"
         name="yield.amount"
         autocomplete="off"
         :model-value="editor.draft.yield.amount"
@@ -25,7 +25,8 @@ defineProps<{ editor: RecipeEditor; errors: Record<string, string> }>()
         @update:model-value="editor.set(editor.draft.yield, 'amountTo', $event)"
       />
       <AppField
-        label="What it makes"
+        label="Unit (optional)"
+        placeholder="servings"
         name="yield.unit"
         autocomplete="off"
         :model-value="editor.draft.yield.unit"

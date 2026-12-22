@@ -5,7 +5,9 @@ import type { IngredientLineDetail, RecipeDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
+import { menuEntriesOf } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { chooseFactor, chooseUnits, unitsButton } from '@/test/recipeToolbar'
 import { frac, household, householdId, line, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
@@ -80,17 +82,10 @@ async function open(path = `/recipes/${soupId}`, table: Record<string, () => Res
 
 type Mounted = Awaited<ReturnType<typeof open>>
 
-const choose = async (app: Mounted, group: string, label: string) => {
-  const radio = [...app.root.querySelectorAll<HTMLElement>(`[role="radiogroup"][aria-label="${group}"] [role="radio"]`)].find(
-    (r) => r.closest('label')?.textContent?.trim() === label,
-  )
-  radio!.click()
-  await flushPromises()
-}
 const amounts = (app: Mounted) => [...app.root.querySelectorAll('[data-ingredient] [data-amount]')].map((a) => a.textContent!.trim())
 const setView = (units: string, scale = '1', weightUnit?: string) =>
   localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale, units, ...(weightUnit ? { weightUnit } : {}) }))
-const weightUnitChoice = (app: Mounted) => app.root.querySelector('[role="radiogroup"][aria-label="Weight in"]')
+const pageNote = (app: Mounted) => app.root.querySelector('[data-weight-note]')?.textContent?.trim()
 const infoButton = (app: Mounted, within = 'main') =>
   app.root.querySelector<HTMLElement>(`${within} button[aria-label="About estimated weights"]`)
 async function openNote(app: Mounted, within = 'main', inside = 'body') {
@@ -115,32 +110,38 @@ afterEach(() => {
 })
 
 describe('the weight view of a recipe', () => {
-  it('is the third choice of Units, beside US and Metric, and US is still the start', async () => {
+  it('is Grams and Ounces in the units menu, beside US and Metric, and US is the start', async () => {
     const app = await open()
-    const labels = [...app.root.querySelectorAll('[role="radiogroup"][aria-label="Units"] label')].map((l) => l.textContent!.trim())
-    expect(labels).toEqual(['US', 'Metric', 'Weight'])
+    const entries = await menuEntriesOf(unitsButton(app.root))
+    expect(entries.map((e) => [e.textContent!.trim(), e.getAttribute('aria-checked')])).toEqual([
+      ['US', 'true'],
+      ['Metric', 'false'],
+      ['Grams', 'false'],
+      ['Ounces', 'false'],
+    ])
+    expect(unitsButton(app.root).getAttribute('aria-label')).toBe('Units: US')
     expect(amounts(app)[0]).toBe('2 cups')
-    expect(infoButton(app)).toBeNull()
+    expect(pageNote(app)).toBeUndefined()
   })
 
   it('shows an estimated weight with a mark, a stated weight without, a small volume as a volume, a range as a range and the rest as metric', async () => {
     const app = await open()
-    await choose(app, 'Units', 'Weight')
+    await chooseUnits(app.root, 'Grams')
 
     expect(amounts(app)).toEqual(['~250 g', '200 g', '½ tsp', '~6 to 9 g', '240 mL', ''])
   })
 
   it('scales an estimate exactly with the factor', async () => {
     const app = await open()
-    await choose(app, 'Units', 'Weight')
-    await choose(app, 'Scale', '2×')
+    await chooseUnits(app.root, 'Grams')
+    await chooseFactor(app.root, '2×')
 
     expect(amounts(app)).toEqual(['~500 g', '400 g', '1 tsp', '~10 to 20 g', '475 mL', ''])
   })
 
   it('scales an estimate by servings: 6 servings of a recipe for 4 is a factor of one and a half', async () => {
     const app = await open()
-    await choose(app, 'Units', 'Weight')
+    await chooseUnits(app.root, 'Grams')
     const field = app.root.querySelector<HTMLInputElement>('input[name="servings"]')!
     field.value = '6'
     field.dispatchEvent(new Event('input', { bubbles: true }))
@@ -152,7 +153,7 @@ describe('the weight view of a recipe', () => {
 
   it('gives each estimate an accessible name in words and never a bare mark', async () => {
     const app = await open()
-    await choose(app, 'Units', 'Weight')
+    await chooseUnits(app.root, 'Grams')
 
     const marked = [...app.root.querySelectorAll('[data-weight-estimate]')]
     expect(marked.map((m) => [m.getAttribute('role'), m.getAttribute('aria-label')])).toEqual([
@@ -162,29 +163,28 @@ describe('the weight view of a recipe', () => {
     expect(marked.every((m) => m.matches('[data-amount]'))).toBe(true)
   })
 
-  it('says what the mark means in an info popover, and only when a line is an estimate', async () => {
+  it('says what the mark means under the ingredients, and only when a line is an estimate', async () => {
     const app = await open()
-    await choose(app, 'Units', 'Weight')
-    expect(app.root.querySelectorAll('[data-weight-note]')).toHaveLength(0)
-    expect((await openNote(app)).textContent).toBe('~ marks an estimate from USDA average weights.')
+    await chooseUnits(app.root, 'Grams')
+    expect(pageNote(app)).toBe('~ marks an estimate from USDA average weights.')
 
-    await choose(app, 'Units', 'Metric')
-    expect(infoButton(app)).toBeNull()
+    await chooseUnits(app.root, 'Metric')
+    expect(pageNote(app)).toBeUndefined()
   })
 
   it('has no note and no mark for a recipe with nothing to weigh', async () => {
     const plain = { ...bakes, ingredientGroups: [{ id: 'g', name: null, lines: [bakes.ingredientGroups[0]!.lines[1]!, bakes.ingredientGroups[0]!.lines[4]!] }] }
     const app = await open(`/recipes/${soupId}`, answers(plain))
-    await choose(app, 'Units', 'Weight')
+    await chooseUnits(app.root, 'Grams')
 
     expect(amounts(app)).toEqual(['200 g', '240 mL'])
-    expect(infoButton(app)).toBeNull()
+    expect(pageNote(app)).toBeUndefined()
     expect(app.root.querySelector('[data-weight-estimate]')).toBeNull()
   })
 
   it('is kept for the recipe like the other two and comes back when it is opened again', async () => {
     const first = await open()
-    await choose(first, 'Units', 'Weight')
+    await chooseUnits(first.root, 'Grams')
     expect(JSON.parse(localStorage.getItem(`kf-recipe-view:${soupId}`)!)).toEqual({ scale: '1', units: 'weight', weightUnit: 'g' })
     first.stop()
     first.root.remove()
@@ -197,10 +197,10 @@ describe('the weight view of a recipe', () => {
     const cached = JSON.parse(JSON.stringify(bakes)) as RecipeDetail
     for (const lineDetail of cached.ingredientGroups[0]!.lines) delete (lineDetail as { weight?: unknown }).weight
     const app = await open(`/recipes/${soupId}`, answers(cached))
-    await choose(app, 'Units', 'Weight')
+    await chooseUnits(app.root, 'Grams')
 
     expect(amounts(app)).toEqual(['475 mL', '200 g', '½ tsp', '2 to 3', '240 mL', ''])
-    expect(infoButton(app)).toBeNull()
+    expect(pageNote(app)).toBeUndefined()
   })
 
   it('still shows the weights offline for a recipe opened before', async () => {
@@ -214,62 +214,46 @@ describe('the weight view of a recipe', () => {
 
     expect(second.root.querySelector('main')!.textContent).toContain('saved on this device')
     expect(amounts(second)[0]).toBe('~250 g')
-    expect(infoButton(second)).not.toBeNull()
+    expect(pageNote(second)).toBeDefined()
   })
 })
 
 describe('the weight view in ounces', () => {
-  it('offers grams or ounces only in the weight view, and starts in grams', async () => {
-    const app = await open()
-    expect(weightUnitChoice(app)).toBeNull()
-
-    await choose(app, 'Units', 'Weight')
-    expect([...weightUnitChoice(app)!.querySelectorAll('label')].map((l) => l.textContent!.trim())).toEqual(['Grams', 'Ounces'])
-    expect(amounts(app)[0]).toBe('~250 g')
-
-    await choose(app, 'Units', 'Metric')
-    expect(weightUnitChoice(app)).toBeNull()
-  })
-
   it('shows estimates in ounces with the mark, own weights as the US view shows them and the rest as US', async () => {
     const app = await open()
-    await choose(app, 'Units', 'Weight')
-    await choose(app, 'Weight in', 'Ounces')
+    await chooseUnits(app.root, 'Ounces')
 
     expect(amounts(app)).toEqual(['~9 oz', '7 oz', '½ tsp', '~¼ to ¼ oz', '1 cup', ''])
-    expect((await openNote(app)).textContent).toBe('~ marks an estimate from USDA average weights.')
+    expect(pageNote(app)).toBe('~ marks an estimate from USDA average weights.')
   })
 
   it('scales in ounces and crosses into pounds', async () => {
     const app = await open()
-    await choose(app, 'Units', 'Weight')
-    await choose(app, 'Weight in', 'Ounces')
-    await choose(app, 'Scale', '2×')
+    await chooseUnits(app.root, 'Ounces')
+    await chooseFactor(app.root, '2×')
 
     expect(amounts(app).slice(0, 2)).toEqual(['~1 lb + 2 oz', '14 oz'])
   })
 
   it('says each estimate in words, with ounces and pounds spelled out', async () => {
     const app = await open()
-    await choose(app, 'Units', 'Weight')
-    await choose(app, 'Weight in', 'Ounces')
+    await chooseUnits(app.root, 'Ounces')
     expect([...app.root.querySelectorAll('[data-weight-estimate]')].map((m) => m.getAttribute('aria-label'))[0]).toBe('about 9 ounces, estimated')
 
-    await choose(app, 'Scale', '2×')
+    await chooseFactor(app.root, '2×')
     expect([...app.root.querySelectorAll('[data-weight-estimate]')].map((m) => m.getAttribute('aria-label'))[0]).toBe('about 1 pound + 2 ounces, estimated')
   })
 
   it('is kept on the device and comes back, and going back to grams is kept too', async () => {
     const first = await open()
-    await choose(first, 'Units', 'Weight')
-    await choose(first, 'Weight in', 'Ounces')
+    await chooseUnits(first.root, 'Ounces')
     expect(JSON.parse(localStorage.getItem(`kf-recipe-view:${soupId}`)!)).toEqual({ scale: '1', units: 'weight', weightUnit: 'oz' })
     first.stop()
     first.root.remove()
 
     const second = await open()
     expect(amounts(second)[0]).toBe('~9 oz')
-    await choose(second, 'Weight in', 'Grams')
+    await chooseUnits(second.root, 'Grams')
     expect(JSON.parse(localStorage.getItem(`kf-recipe-view:${soupId}`)!).weightUnit).toBe('g')
   })
 })

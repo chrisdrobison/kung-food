@@ -9,14 +9,13 @@ import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppPanels from '@/ui/AppPanels.vue'
-import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import CorrectWeightDialog from './CorrectWeightDialog.vue'
 import IngredientAmount from './IngredientAmount.vue'
 import RecipeNutrition from './RecipeNutrition.vue'
-import RecipeScale from './RecipeScale.vue'
+import RecipeToolbar from './RecipeToolbar.vue'
 import { factorWords } from './servings'
 import { multiply, ratioToString } from '@/kitchen'
-import { foodNote, ingredientLabel, ingredientShown, isScale, parseScale, stepPieces, unitOptions, weightNote, weightUnitOptions, type Ingredient, type Recipe, type UnitView, type WeightUnit } from './recipeView'
+import { foodNote, ingredientLabel, ingredientShown, isScale, parseScale, stepPieces, weightNote, type Ingredient, type Recipe, type UnitView, type WeightUnit } from './recipeView'
 
 const props = withDefaults(defineProps<{ recipe: Recipe; fit?: RecipePantryFitDetail | null; linkRecipes?: boolean; correctWeights?: boolean; nutrition?: boolean }>(), { linkRecipes: true, correctWeights: false, nutrition: true })
 const emit = defineEmits<{ corrected: [] }>()
@@ -89,16 +88,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
 <template>
   <AppPanels :panels="panels" columns="minmax(20rem, 2fr) minmax(0, 3fr)">
     <template #ingredients>
-      <div class="mb-5 grid max-w-md gap-3">
-        <RecipeScale v-model="scale" :recipe-yield="recipe.yield" :groups="recipe.groups" :step-groups="recipe.stepGroups" />
-        <div class="flex items-center gap-1">
-          <AppSegmentedControl v-model="units" class="min-w-0 flex-1" label="Units" :options="unitOptions" />
-          <AppInfo v-if="hasEstimate" label="About estimated weights"
-            ><p data-weight-note>{{ weightNote }}</p></AppInfo
-          >
-        </div>
-        <AppSegmentedControl v-if="units === 'weight'" v-model="weightUnit" label="Weight in" :options="weightUnitOptions" />
-      </div>
+      <RecipeToolbar v-model:scale="scale" v-model:units="units" v-model:weight-unit="weightUnit" class="mb-3" :recipe-yield="recipe.yield" :groups="recipe.groups" :step-groups="recipe.stepGroups" />
       <div v-if="fit" class="mb-3">
         <div class="flex items-center gap-1">
           <p class="min-w-0 font-medium" data-fit-words>{{ fitWords(fit) }}</p>
@@ -111,8 +101,8 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
         <p v-if="noSuggestion" class="mt-2 text-sm text-ink-muted" role="status" data-suggest-none>No suggestion for these foods.</p>
         <p v-if="refusal" class="mt-2 text-sm text-error" role="alert" data-suggest-refusal>{{ refusal }}</p>
       </div>
-      <section v-for="group in recipe.groups" :key="group.id" :role="group.title ? 'group' : undefined" :aria-label="group.title || undefined" class="mb-5">
-        <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>
+      <section v-for="group in recipe.groups" :key="group.id" :role="group.title ? 'group' : undefined" :aria-label="group.title || undefined" class="mb-8">
+        <h3 v-if="group.title" class="mb-1 rounded-md bg-sunken px-3 py-1.5 font-semibold">{{ group.title }}</h3>
         <ul class="divide-y divide-line">
           <li
             v-for="ingredient in group.ingredients"
@@ -154,6 +144,7 @@ const similarOf = (lineId: string) => similarWords(fitOfLine.value.get(lineId)?.
           </li>
         </ul>
       </section>
+      <p v-if="hasEstimate" class="text-sm text-ink-muted" data-weight-note>{{ weightNote }}</p>
       <CorrectWeightDialog v-if="correctWeights" v-model:open="correctOpen" :ingredient="correcting" @changed="emit('corrected')" />
     </template>
     <template #method>

@@ -9,6 +9,9 @@ internal static class RecipeParts
     public static string? Yield(Recipe recipe) =>
         RecipeScaling.YieldText(recipe.Yield, Rational.One);
 
+    private static string YieldLabel(Recipe recipe) =>
+        string.IsNullOrWhiteSpace(recipe.Yield?.Unit) ? "Servings" : "Yield";
+
     public static int? Total(Recipe recipe) =>
         recipe.TotalMinutes
         ?? (recipe.PrepMinutes is { } prep && recipe.CookMinutes is { } cook ? prep + cook : null);
@@ -17,7 +20,7 @@ internal static class RecipeParts
     {
         var facts = new List<FactView>();
         if (!string.IsNullOrWhiteSpace(Yield(recipe)))
-            facts.Add(new FactView("Makes", Yield(recipe)!));
+            facts.Add(new FactView(YieldLabel(recipe), Yield(recipe)!));
         if (recipe.PrepMinutes is > 0 and var prepMinutes)
             facts.Add(new FactView("Prep", PublicPageText.Minutes(prepMinutes)));
         if (recipe.CookMinutes is > 0 and var cookMinutes)

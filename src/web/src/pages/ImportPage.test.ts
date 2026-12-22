@@ -1141,9 +1141,9 @@ describe('the yield, times and notes of a draft', () => {
   it('prefills the review editor with the yield, times and notes', async () => {
     const app = await withFacts()
 
-    expect(app.input('Makes').value).toBe('4')
+    expect(app.input('Servings').value).toBe('4')
     expect(app.input('Up to (optional)').value).toBe('6')
-    expect(app.input('What it makes').value).toBe('servings')
+    expect(app.input('Unit (optional)').value).toBe('servings')
     expect(app.input('Prep, minutes').value).toBe('10')
     expect(app.input('Cook, minutes').value).toBe('45')
     expect(app.input('Total, minutes').value).toBe('')

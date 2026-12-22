@@ -16,6 +16,7 @@ import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import AppStateButton from '@/ui/AppStateButton.vue'
+import AppStepper from '@/ui/AppStepper.vue'
 import AppTabs from '@/ui/AppTabs.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
@@ -59,6 +60,7 @@ const stateItems = ['Have', 'Low', 'Out'].map((state) => ({ label: state, checke
 const linkItems = [
   { label: 'Download', icon: 'lucide:download' as const, to: '/ui', external: true, download: true, data: { 'data-gallery-download': '' } },
 ]
+const servings = ref(8)
 const chips = ref(['Dinner'])
 const chipLabels = ['Dinner', 'Quick', 'Vegetarian', 'Soup']
 const toggleChip = (label: string) => (chips.value = chips.value.includes(label) ? chips.value.filter((c) => c !== label) : [...chips.value, label])
@@ -109,6 +111,7 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
       <AppField v-model="email" label="Email" type="email" required hint="We never share it" />
       <AppField model-value="" label="Password" type="password" error="Use at least 12 characters" />
       <AppField model-value="Locked" label="Disabled" disabled />
+      <AppStepper class="max-w-64" name="gallery-servings" label="Servings" unit="servings" :value="`${servings}`" :fewer-disabled="servings <= 1" @fewer="servings--" @more="servings++" @commit="(text) => Number(text) >= 1 && (servings = Number(text))" />
       <AppSelect v-model="unit" label="Unit" :options="unitOptions" />
       <AppSelect model-value="" label="Unit with an error" :options="unitOptions" error="Needs a quantity." />
       <AppTextarea v-model="step" label="Step" hint="Several lines are fine" />

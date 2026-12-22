@@ -467,7 +467,7 @@ describe('yield, times and notes', () => {
     const app = await open('/recipes/new')
 
     expect(app.root.querySelector('[data-yield-and-times] h2')).toBeNull()
-    for (const label of ['Makes', 'Up to (optional)', 'What it makes', 'Prep, minutes', 'Cook, minutes', 'Total, minutes'])
+    for (const label of ['Servings', 'Up to (optional)', 'Unit (optional)', 'Prep, minutes', 'Cook, minutes', 'Total, minutes'])
       expect(app.input(label), label).toBeTruthy()
     expect(app.root.querySelector('[data-notes-editor] h2')!.textContent).toBe('Notes')
     expect(app.button('Add a note')).toBeTruthy()
@@ -477,8 +477,8 @@ describe('yield, times and notes', () => {
     const app = await open('/recipes/new', created())
     app.type(app.input('Title'), 'Flatbread')
     app.type(app.input('Ingredient 1'), '2 cups flour')
-    app.type(app.input('Makes'), '1 1/2')
-    app.type(app.input('What it makes'), 'dozen')
+    app.type(app.input('Servings'), '1 1/2')
+    app.type(app.input('Unit (optional)'), 'dozen')
     app.type(app.input('Prep, minutes'), '15')
     app.type(app.input('Cook, minutes'), '30')
     app.button('Add a note').click()
@@ -510,14 +510,14 @@ describe('yield, times and notes', () => {
     const app = await open('/recipes/new', created())
     app.type(app.input('Title'), 'Flatbread')
     app.type(app.input('Ingredient 1'), '2 cups flour')
-    app.type(app.input('Makes'), 'lots')
+    app.type(app.input('Servings'), 'lots')
     app.type(app.input('Prep, minutes'), '0')
     await save(app)
 
     expect(await bodyOf<NewRecipe>(app, 'POST')).toBeUndefined()
     expect(app.root.textContent).toContain('Enter an amount such as 6 or 1 1/2, or leave it empty.')
     expect(app.root.textContent).toContain('Enter the prep time as whole minutes from 1 to 10080, or leave it empty.')
-    expect(document.activeElement).toBe(app.input('Makes'))
+    expect(document.activeElement).toBe(app.input('Servings'))
   })
 
   it('fills the form from the saved recipe, and clears what is emptied', async () => {
@@ -526,13 +526,13 @@ describe('yield, times and notes', () => {
       [`GET ${recipes}/${soupId}`]: () => Response.json(withFacts),
       [`PUT ${recipes}/${soupId}`]: () => Response.json(withFacts),
     })
-    expect(app.input('Makes').value).toBe('6')
-    expect(app.input('What it makes').value).toBe('servings')
+    expect(app.input('Servings').value).toBe('6')
+    expect(app.input('Unit (optional)').value).toBe('servings')
     expect(app.input('Prep, minutes').value).toBe('10')
     expect([app.input('Note 1').value, app.input('Note 2').value]).toEqual(['A', 'B'])
 
-    app.type(app.input('Makes'), '')
-    app.type(app.input('What it makes'), '')
+    app.type(app.input('Servings'), '')
+    app.type(app.input('Unit (optional)'), '')
     app.type(app.input('Prep, minutes'), '')
     await app.settle()
     await save(app)

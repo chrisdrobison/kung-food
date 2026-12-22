@@ -150,7 +150,7 @@ describe('the header of a recipe', () => {
     } as RecipeDetail)
 
     const facts = app.root.querySelector('[data-recipe-facts]')!
-    expect(text(facts)).toContain('4 servings')
+    expect(text(facts)).not.toContain('servings')
     expect(text(facts)).toContain('Prep 15 min')
     expect(text(facts)).toContain('Cooked 5 days ago')
     const log = app.root.querySelector('[data-cook-log-section]')!
@@ -265,23 +265,20 @@ describe('what the mark on an estimated weight means', () => {
     ],
   } as RecipeDetail
 
-  it('is in an info popover beside Units, only when a line is an estimate', async () => {
+  it('is under the ingredients when a line is an estimate', async () => {
     localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale: '1', units: 'weight', weightUnit: 'g' }))
     const app = await open(bakes)
 
-    expect(app.root.querySelector('[data-weight-note]')).toBeNull()
-    expect(text(app.root)).not.toContain('marks an estimate')
-    const info = app.root.querySelector<HTMLElement>('button[aria-label="About estimated weights"]')!
-    info.click()
-    await vi.waitFor(() => expect(document.body.querySelector('[data-weight-note]')).not.toBeNull())
-    expect(text(document.body.querySelector('[data-weight-note]'))).toBe('~ marks an estimate from USDA average weights.')
+    const note = app.root.querySelector('[data-weight-note]')!
+    expect(app.root.querySelector('[data-ingredient]')!.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(text(note)).toBe('~ marks an estimate from USDA average weights.')
   })
 
-  it('has no info button when units are not weights', async () => {
+  it('is not there when units are not weights', async () => {
     const app = await open(bakes)
     await flushPromises()
 
-    expect(app.root.querySelector('button[aria-label="About estimated weights"]')).toBeNull()
+    expect(app.root.querySelector('[data-weight-note]')).toBeNull()
   })
 })
 

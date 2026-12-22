@@ -13,11 +13,11 @@ public sealed class CookModeScreen(Device device)
 
     public async Task ScaleAsync(string label)
     {
-        var option = device
-            .Page.Locator("[role=radiogroup][aria-label=Scale] label")
-            .Filter(new() { HasText = label });
-        await option.ClickAsync();
-        await Expect(option.GetByRole(AriaRole.Radio)).ToHaveAttributeAsync("aria-checked", "true");
+        await device.Page.Locator("[data-scale-menu]").ClickAsync();
+        await device
+            .Page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = label, Exact = true })
+            .ClickAsync();
+        await Expect(device.Page.Locator("[data-scale-words]")).ToContainTextAsync(label);
     }
 
     public async Task ChangeScaleAsync(string label)

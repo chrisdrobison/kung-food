@@ -21,10 +21,6 @@ public sealed class WeightViewSteps(AppScreens screens, RecipeSeeder recipes)
     [When("I choose the units {string}")]
     public Task WhenIChooseTheUnits(string label) => screens.WeightView.ChooseUnitsAsync(label);
 
-    [When("I choose the weight unit {string}")]
-    public Task WhenIChooseTheWeightUnit(string label) =>
-        screens.WeightView.ChooseWeightUnitAsync(label);
-
     [Then("the ingredient {string} shows {string} and says it is an estimate")]
     public Task ThenTheIngredientIsAnEstimate(string ingredient, string amount) =>
         screens.WeightView.ShouldShowAsync(ingredient, amount, estimate: true);

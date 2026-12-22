@@ -6,6 +6,7 @@ import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { chooseFactor, chooseUnits } from '@/test/recipeToolbar'
 import { doughId, household, householdId, linkedSoup, pizzaWithDough, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
@@ -26,13 +27,6 @@ async function openRecipe(windowWidth: number, contentWidth: number, answers: Re
 
 type Mounted = Awaited<ReturnType<typeof openRecipe>>
 
-const choose = async (app: Mounted, group: string, label: string) => {
-  const radio = [...app.root.querySelectorAll<HTMLElement>(`[role="radiogroup"][aria-label="${group}"] [role="radio"]`)].find(
-    (r) => r.closest('label')?.textContent?.trim() === label,
-  )
-  radio!.click()
-  await flushPromises()
-}
 
 const lines = (app: Mounted) =>
   [...app.root.querySelectorAll('[data-ingredient]')].map((li) => [
@@ -211,29 +205,29 @@ describe('opening a recipe', () => {
 describe('scaling and units', () => {
   it('scales the exact fractions and renders them at 3x', async () => {
     const app = await openRecipe(1360, 1120)
-    await choose(app, 'Scale', '3×')
+    await chooseFactor(app.root, '3×')
     expect(lines(app).map(([amount]) => amount)).toEqual(['1 cup', '12', '1½ tsp to 1 tbsp', '', '', '3 tbsp'])
   })
 
   it('shows metric amounts in the metric view', async () => {
     const app = await openRecipe(1360, 1120)
-    await choose(app, 'Units', 'Metric')
+    await chooseUnits(app.root, 'Metric')
     expect(lines(app)[0]![0]).toMatch(/mL$/)
   })
 
   it('returns to the starting amounts at 1x', async () => {
     const app = await openRecipe(1360, 1120)
     const before = lines(app)
-    await choose(app, 'Scale', '2×')
+    await chooseFactor(app.root, '2×')
     expect(lines(app)).not.toEqual(before)
-    await choose(app, 'Scale', '1×')
+    await chooseFactor(app.root, '1×')
     expect(lines(app)).toEqual(before)
   })
 
   it('opens at the scale and units last chosen for this recipe', async () => {
     const first = await openRecipe(1360, 1120)
-    await choose(first, 'Scale', '3×')
-    await choose(first, 'Units', 'Metric')
+    await chooseFactor(first.root, '3×')
+    await chooseUnits(first.root, 'Metric')
     const chosen = lines(first)
     first.stop()
     first.root.remove()

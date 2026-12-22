@@ -33,6 +33,7 @@ export const appIcons = [
   'lucide:list-plus',
   'lucide:log-out',
   'lucide:message-square',
+  'lucide:minus',
   'lucide:pencil',
   'lucide:plus',
   'lucide:printer',

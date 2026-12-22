@@ -181,7 +181,7 @@ public partial class PrintedCookbookOverTheApi
         await Assert
             .That(html)
             .Contains("<h4>Sauce</h4>")
-            .And.Contains("<dt>Makes</dt><dd>4 servings</dd>")
+            .And.Contains("<dt>Yield</dt><dd>4 servings</dd>")
             .And.Contains("<dt>Total</dt><dd>1 hr</dd>")
             .And.Contains("<p>Serve warm.</p>");
         var part = html.IndexOf("<h2 class=\"part\">Desserts</h2>", StringComparison.Ordinal);

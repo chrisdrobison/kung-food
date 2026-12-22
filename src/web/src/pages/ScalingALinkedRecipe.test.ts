@@ -102,7 +102,7 @@ describe('a recipe opened from a link with a scale', () => {
     app.root.querySelector<HTMLAnchorElement>('[data-sub-recipe] a')!.click()
     await vi.waitFor(() => expect(text(app.root.querySelector('h1'))).toBe('Pizza dough'))
 
-    expect(text(app.root.querySelector('[data-scale-words]'))).toBe('Scaled by 1½×')
+    expect(text(app.root.querySelector('[data-scale-words]'))).toContain('Scaled by 1½×')
     expect(app.where().fullPath).toBe(`/recipes/${doughId}`)
     expect(JSON.parse(localStorage.getItem(`kf-recipe-view:${doughId}`)!)).toMatchObject({ scale: '3/2' })
   })

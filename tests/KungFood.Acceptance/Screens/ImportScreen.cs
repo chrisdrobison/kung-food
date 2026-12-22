@@ -247,8 +247,8 @@ public sealed class ImportScreen(Device device)
         int total
     )
     {
-        await Expect(Main.GetByLabel("Makes", new() { Exact = true })).ToHaveValueAsync(amount);
-        await Expect(Main.GetByLabel("What it makes")).ToHaveValueAsync(unit);
+        await Expect(Main.GetByLabel("Servings", new() { Exact = true })).ToHaveValueAsync(amount);
+        await Expect(Main.GetByLabel("Unit (optional)")).ToHaveValueAsync(unit);
         await Expect(Main.GetByLabel("Prep, minutes")).ToHaveValueAsync($"{prep}");
         await Expect(Main.GetByLabel("Cook, minutes")).ToHaveValueAsync($"{cook}");
         await Expect(Main.GetByLabel("Total, minutes")).ToHaveValueAsync($"{total}");
@@ -256,6 +256,13 @@ public sealed class ImportScreen(Device device)
 
     public Task ShouldShowTheFactAsync(string fact, string text) =>
         Expect(Main.Locator($"[data-recipe-facts] [data-fact='{fact}'] dd")).ToHaveTextAsync(text);
+
+    public async Task ShouldBeForAsync(int servings, string unit)
+    {
+        var stepper = Main.Locator("[data-servings]");
+        await Expect(stepper.GetByRole(AriaRole.Spinbutton)).ToHaveValueAsync($"{servings}");
+        await Expect(stepper).ToContainTextAsync(unit);
+    }
 
     public Task ShouldShowTheAmountOfAsync(string food, string amount) =>
         Expect(

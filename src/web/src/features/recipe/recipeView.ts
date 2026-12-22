@@ -139,18 +139,14 @@ export const scaleOptions = [
 /** What a recipe's amounts are shown in: a unit system, or grams where Kung Food can weigh the line. */
 export type UnitView = UnitSystem | 'weight'
 
-export const unitOptions: { label: string; value: UnitView }[] = [
-  { label: 'US', value: 'us' },
-  { label: 'Metric', value: 'metric' },
-  { label: 'Weight', value: 'weight' },
-]
-
 /** What the weight view counts in: grams, or ounces and pounds. */
 export type WeightUnit = 'g' | 'oz'
 
-export const weightUnitOptions: { label: string; value: WeightUnit }[] = [
-  { label: 'Grams', value: 'g' },
-  { label: 'Ounces', value: 'oz' },
+export const amountViews: { label: string; units: UnitView; weightUnit?: WeightUnit }[] = [
+  { label: 'US', units: 'us' },
+  { label: 'Metric', units: 'metric' },
+  { label: 'Grams', units: 'weight', weightUnit: 'g' },
+  { label: 'Ounces', units: 'weight', weightUnit: 'oz' },
 ]
 
 /** A factor kept as text: a whole number or a fraction, above zero. */

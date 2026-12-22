@@ -9,6 +9,7 @@ import RecipePanels from '@/features/recipe/RecipePanels.vue'
 import RecipeSourceLine from '@/features/recipe/RecipeSourceLine.vue'
 import { failureOf } from '@/features/recipe/recipeSource'
 import { type Recipe, type UnitView, type WeightUnit, parseScale } from '@/features/recipe/recipeView'
+import { lastUnits } from '@/features/recipe/useRecipeView'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
@@ -42,8 +43,9 @@ async function saveCopy() {
 
 // The choices last only while the page is open: nothing of a shared recipe is kept on this device.
 const scale = ref('1')
-const units = ref<UnitView>('us')
-const weightUnit = ref<WeightUnit>('g')
+const start = lastUnits()
+const units = ref<UnitView>(start.units)
+const weightUnit = ref<WeightUnit>(start.weightUnit)
 </script>
 
 <template>

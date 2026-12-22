@@ -6,6 +6,7 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { scaleWords } from '@/test/recipeToolbar'
 import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
@@ -572,7 +573,7 @@ describe('changing the scale in cook mode', () => {
   it('scales by servings when the recipe has a yield', async () => {
     const app = await openCook('', yielding)
     await openScale(app)
-    sheet()!.querySelector<HTMLButtonElement>('[data-servings-more]')!.click()
+    sheet()!.querySelector<HTMLButtonElement>('[data-stepper-more]')!.click()
     await flushPromises()
     expect(scaleButton(app).textContent!.trim()).toBe('Scale: 4 servings')
     expect(stepIngredients(app)).toEqual([['1 tbsp + 1 tsp', 'olive oil']])
@@ -624,10 +625,7 @@ describe('changing the scale in cook mode', () => {
 
     const page = track(await mountRoutedApp(`/recipes/${soupId}`, answers(), true))
     await vi.waitFor(() => expect(page.root.querySelector('main h1')?.textContent).toBe('Lentil soup'))
-    const on = [...page.root.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="Scale"] [role="radio"]')]
-      .filter((r) => r.getAttribute('aria-checked') === 'true')
-      .map((r) => r.closest('label')?.textContent?.trim())
-    expect(on).toEqual(['3×'])
+    expect(scaleWords(page.root)).toContain('3×')
   })
 
   it('works from the copy kept on the device with no connection', async () => {
