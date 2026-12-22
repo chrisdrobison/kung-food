@@ -35,4 +35,4 @@ The reader is an engineer. Write as a technical writer would for a project like 
 | `scripts/prepare-api-reference.mjs` | Writes the API document into `vendor/` (generated, not committed) for the API reference |
 | `firebase.json`, `.firebaserc` | Firebase Hosting: what is served, its cache headers, the project |
 
-A pull request that touches this folder or `src/web/openapi.json` gets a preview URL; a merge to `main` publishes it at https://kungfood.dev (`.github/workflows/docs.yml`).
+A pull request that touches this folder or `src/web/openapi.json` gets a preview URL until it closes; a merge to `main` publishes it at https://kungfood.dev (`.github/workflows/docs.yml`).
