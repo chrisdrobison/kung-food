@@ -1,5 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" fill="#173f30"/>
-  <path d="M146 232h220a110 110 0 0 1-220 0z" fill="#f5f6f1"/>
-  <circle cx="256" cy="176" r="46" fill="#f2b632"/>
+  <path d="M352 222L428 186L414 226L436 262L352 250z" fill="#e2502f"/>
+  <clipPath id="bao"><path d="M108 306C108 206 178 158 230 142C236 112 276 112 282 142C334 158 404 206 404 306C404 366 340 384 256 384S108 366 108 306z"/></clipPath>
+  <path d="M108 306C108 206 178 158 230 142C236 112 276 112 282 142C334 158 404 206 404 306C404 366 340 384 256 384S108 366 108 306z" fill="#f5f6f1"/>
+  <path d="M256 150V196M234 156Q206 172 192 198M278 156Q306 172 320 198" fill="none" stroke="#c3cfc4" stroke-width="9" stroke-linecap="round"/>
+  <rect x="90" y="212" width="332" height="46" fill="#e2502f" clip-path="url(#bao)"/>
+  <path d="M170 284L232 304A32 32 0 0 1 170 284zM342 284L280 304A32 32 0 0 0 342 284z" fill="#173f30" stroke="#173f30" stroke-width="10" stroke-linejoin="round"/>
 </svg>
