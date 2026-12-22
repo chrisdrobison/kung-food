@@ -40,3 +40,13 @@ The compose file sets `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, so the API tru
 ## Public access for assistants
 
 Claude and ChatGPT call the MCP server from their own infrastructure, so to [connect them](../connect.md) the site must be reachable from the internet on port 443. Claude Code only needs network access to the site from the machine it runs on.
+
+A site that resolves to a private or VPN address can't be connected, even when the phone or computer running the assistant can open it. If you can't open port 443, use a public tunnel such as [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) or [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel).
+
+If Claude can't reach the site, check for a firewall, CDN or bot-protection rule that blocks automated requests. Exempt these paths:
+
+- `/mcp`
+- `/oauth/*`
+- `/.well-known/*`
+
+To check access, open `https://recipes.example.com/.well-known/oauth-protected-resource/mcp` from outside your network. It returns JSON.
