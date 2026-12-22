@@ -141,7 +141,7 @@ internal static class ImportedRecipeReply
         if (o.ModelFilled == true)
             text.AppendLine()
                 .AppendLine(
-                    "A model filled part of this draft; the member must confirm it in the app."
+                    "A model filled part of this draft; the member should check it in the app."
                 );
         if (o.Resembles is { } alike)
             text.AppendLine()

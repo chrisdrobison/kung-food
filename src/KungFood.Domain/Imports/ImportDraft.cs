@@ -40,7 +40,7 @@ public sealed record ImportDraft
     /// <summary>The recipes the household already had when the draft was made that this import looks like, strongest first. A snapshot: a listed recipe may be gone since.</summary>
     public IReadOnlyList<ImportDuplicate> Duplicates { get; init; } = [];
 
-    /// <summary>True when anything in the draft came from a model, so a member must confirm before saving.</summary>
+    /// <summary>True when anything in the draft came from a model, which the review screen says before the member saves.</summary>
     public bool HasAiMarks =>
         AiFilled.Any || IngredientGroups.Any(group => group.Lines.Any(line => line.SuggestedByAi));
 

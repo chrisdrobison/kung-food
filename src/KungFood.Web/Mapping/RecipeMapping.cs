@@ -171,7 +171,6 @@ internal static class RecipeMapping
                 )),
             ],
             request.ImportId,
-            request.AiReviewed is true,
             request.KeepPhoto is not false,
             ToFacts(
                 request.Yield,

@@ -10,7 +10,6 @@ public sealed record CreateRecipe(
     IReadOnlyList<IngredientGroupDraft> IngredientGroups,
     IReadOnlyList<StepGroupDraft> StepGroups,
     Guid? ImportId = null,
-    bool AiReviewed = false,
     bool KeepPhoto = true,
     RecipeFactsDraft? Facts = null,
     RecipeProvenance? Provenance = null

@@ -4,7 +4,6 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import type { RecipeDetail } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppSortable from '@/ui/AppSortable.vue'
@@ -12,7 +11,7 @@ import { useErrorToast } from '@/ui/useErrorToast'
 import RecipePhotoArea from '../photo/RecipePhotoArea.vue'
 import { useHeldPhoto } from '../photo/useHeldPhoto'
 import AiMark from './AiMark.vue'
-import { aiConfirmLabel, aiMarkText, aiNotice } from './aiReview'
+import { aiMarkText } from './aiReview'
 import IngredientGroupEditor from './IngredientGroupEditor.vue'
 import NotesEditor from './NotesEditor.vue'
 import StepGroupEditor from './StepGroupEditor.vue'
@@ -32,7 +31,7 @@ const form = ref<HTMLElement | null>(null)
 const editor = createRecipeEditor(props.recipe ?? props.imported)
 const heldPhoto = useHeldPhoto()
 const unsaved = computed(() => editor.dirty.value || heldPhoto.pending.value)
-const { working, errors, alert, conflict, confirmProblem, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value, heldPhoto, props.target)
+const { working, errors, alert, conflict, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value, heldPhoto, props.target)
 useErrorToast(
   () => alert.value?.message,
   () => alert.value?.title,
@@ -94,9 +93,7 @@ function addStepGroup() {
         <p v-if="target.notice" class="text-ink-muted" data-editor-notice>{{ target.notice }}</p>
         <slot name="notice" />
 
-        <AppAlert v-if="editor.ai" tone="caution" title="AI filled in part of this recipe" data-ai-notice>
-          {{ aiNotice(editor.ai) }}
-        </AppAlert>
+        <AppAlert v-if="editor.ai" tone="caution" title="AI filled in part of this recipe" data-ai-notice />
 
         <div
           class="grid items-start gap-x-3 gap-y-3 sm:gap-x-4"
@@ -177,15 +174,6 @@ function addStepGroup() {
             <NotesEditor :editor="editor" :errors="errors" />
           </div>
         </div>
-
-        <AppCheckbox
-          v-if="editor.ai"
-          v-model="editor.aiConfirmed.value"
-          data-ai-confirm
-          :label="aiConfirmLabel"
-          :error="confirmProblem"
-          describedby="ai-confirm-problem"
-        />
       </form>
       <aside v-if="$slots.aside" class="mt-8 lg:sticky lg:top-4 lg:mt-0"><slot name="aside" /></aside>
     </div>

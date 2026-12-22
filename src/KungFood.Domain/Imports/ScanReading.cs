@@ -4,7 +4,7 @@ namespace KungFood.Domain.Imports;
 
 /// <summary>
 /// Turns a model's reading of a scan or photo into an extracted recipe. There is no text to check the answer against, so every
-/// part it gave is marked as given by the model and the member must confirm it. Over-long parts are dropped, never cut.
+/// part it gave is marked as given by the model and the review screen marks it. Over-long parts are dropped, never cut.
 /// </summary>
 public static class ScanReading
 {

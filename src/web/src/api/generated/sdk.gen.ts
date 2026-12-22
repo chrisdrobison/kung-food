@@ -1024,7 +1024,7 @@ export const chooseImportRecipes = <ThrowOnError extends boolean = true>(options
  * Has a model read a drafted import's page or text again.
  *
  * For a draft the page's own data gave badly. The model copies the ingredients and the steps, with their headings, from the kept page or text, and they replace the draft's; a part it does not give keeps what it was, and so do the title, the times and the photo.
- * The replaced parts are marked in `aiFilled`, so saving needs `aiReviewed`. A refusal leaves the draft as it was. Read the import again for the new draft.
+ * The replaced parts are marked in `aiFilled`. A refusal leaves the draft as it was. Read the import again for the new draft.
  */
 export const readImportWithAi = <ThrowOnError extends boolean = true>(options: Options<ReadImportWithAiData, ThrowOnError>): RequestResult<ReadImportWithAiResponses, ReadImportWithAiErrors, ThrowOnError> => (options.client ?? client).post<ReadImportWithAiResponses, ReadImportWithAiErrors, ThrowOnError>({ url: '/api/households/{householdId}/imports/{importId}/ai-reading', ...options });
 
@@ -1475,7 +1475,6 @@ export const listRecipes = <ThrowOnError extends boolean = true>(options: Option
  *
  * With an `importId` the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import's provenance.
  * Provenance is never taken from the request. The import records that it was saved and as which recipe.
- * When the import's draft has anything a model filled in (`needsAiReview`), the member must confirm it: send `aiReviewed: true`.
  * If the import holds a kept copy of its page's photo, the recipe's photo is that copy (processing, then ready) unless `keepPhoto` is false. A photo still being fetched when the recipe is saved is dropped.
  */
 export const createRecipe = <ThrowOnError extends boolean = true>(options: Options<CreateRecipeData, ThrowOnError>): RequestResult<CreateRecipeResponses, CreateRecipeErrors, ThrowOnError> => (options.client ?? client).post<CreateRecipeResponses, CreateRecipeErrors, ThrowOnError>({

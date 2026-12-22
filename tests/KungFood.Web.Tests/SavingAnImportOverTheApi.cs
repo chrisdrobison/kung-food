@@ -21,15 +21,11 @@ public class SavingAnImportOverTheApi
         new(RecipeId, "Pie", [], [], Day, Day, 1, provenance);
 
     [Test]
-    [Arguments(null, null, false, true)]
-    [Arguments(true, null, true, true)]
-    [Arguments(false, null, false, true)]
-    [Arguments(null, false, false, false)]
-    [Arguments(true, true, true, true)]
-    public async Task The_import_the_confirmation_and_the_photo_choice_reach_the_command_as_sent_and_the_photo_is_kept_unless_declined(
-        bool? aiReviewed,
+    [Arguments(null, true)]
+    [Arguments(false, false)]
+    [Arguments(true, true)]
+    public async Task The_import_and_the_photo_choice_reach_the_command_as_sent_and_the_photo_is_kept_unless_declined(
         bool? keepPhoto,
-        bool expectedAiReviewed,
         bool expectedKeepPhoto
     )
     {
@@ -49,14 +45,12 @@ public class SavingAnImportOverTheApi
                 {
                     title = "Pie",
                     importId = ImportId,
-                    aiReviewed,
                     keepPhoto,
                 }
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
         await Assert.That(got.Single().ImportId).IsEqualTo(ImportId);
-        await Assert.That(got.Single().AiReviewed).IsEqualTo(expectedAiReviewed);
         await Assert.That(got.Single().KeepPhoto).IsEqualTo(expectedKeepPhoto);
     }
 
@@ -163,11 +157,6 @@ public class SavingAnImportOverTheApi
     [Arguments("no-such-import", 404, "There is no import with that id in this household.")]
     [Arguments("import-has-no-draft", 409, "The import has no draft to save a recipe from.")]
     [Arguments("import-already-saved", 409, "A recipe was already saved from that import.")]
-    [Arguments(
-        "import-needs-ai-review",
-        409,
-        "Parts of that import's draft were filled in by a model. Check them and send aiReviewed: true to save."
-    )]
     public async Task Each_import_refusal_is_its_problem_with_its_status_and_its_sentence(
         string slug,
         int status,
@@ -179,8 +168,7 @@ public class SavingAnImportOverTheApi
         {
             "no-such-import" => new NoSuchImport(),
             "import-has-no-draft" => new ImportHasNoDraft(),
-            "import-already-saved" => new ImportAlreadySaved(),
-            _ => new ImportNeedsAiReview(),
+            _ => new ImportAlreadySaved(),
         };
         site.Bus.WhenInvokedMessageOf<CreateRecipe>().RespondWith(Result.Fail<Recipe>(refusal));
 

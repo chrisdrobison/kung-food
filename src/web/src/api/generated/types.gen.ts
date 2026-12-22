@@ -1690,7 +1690,7 @@ export type ImportDraftDetail = {
      */
     aiFilled: ImportDraftAiPartsDetail;
     /**
-     * True when anything in the draft, a part or a line, came from a model. Saving it then needs the member's confirmation (`aiReviewed`).
+     * True when anything in the draft, a part or a line, came from a model. The review screen says so before the member saves.
      */
     needsAiReview: boolean;
     /**
@@ -1754,7 +1754,7 @@ export type ImportDraftLineDetail = {
      */
     unsure: boolean;
     /**
-     * True when the parser could not read the line and a model did, and its answer passed the checks (every number and the food are in the text). The member must confirm it.
+     * True when the parser could not read the line and a model did, and its answer passed the checks (every number and the food are in the text). The review screen marks it.
      */
     suggestedByAi: boolean;
     /**
@@ -2614,10 +2614,6 @@ export type NewRecipe = {
      * The import this recipe is saved from. The recipe is made from the parts sent, not from the import's stored draft, and carries the import's provenance. The import must be the household's, drafted and not yet saved.
      */
     importId?: null | string;
-    /**
-     * True when the member confirmed the parts of the import's draft that a model filled in. Needed when the import's draft says `needsAiReview`; without it the save is refused.
-     */
-    aiReviewed?: null | boolean;
     /**
      * With an import id: whether to keep the copy of the page's photo the import holds as the recipe's photo. Omitted means true. When false, or when the import holds no copy yet, the recipe is saved without a photo and the import's copy is removed.
      */
@@ -11600,7 +11596,7 @@ export type CreateRecipeErrors = {
      */
     404: ProblemDetails;
     /**
-     * The import has no draft, a recipe was already saved from it, or its draft has parts a model filled in and `aiReviewed` is not true (`import-needs-ai-review`). Nothing was saved.
+     * The import has no draft, or a recipe was already saved from it. Nothing was saved.
      */
     409: ProblemDetails;
 };

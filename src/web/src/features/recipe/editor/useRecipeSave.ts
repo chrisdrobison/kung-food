@@ -4,7 +4,6 @@ import { ApiProblem } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import type { HeldPhoto } from '../photo/useHeldPhoto'
 import { failureOf, saveNewRecipe, sendRecipePhotoChange } from '../recipeSource'
-import { aiConfirmMissing } from './aiReview'
 import type { FieldProblem, RecipeEditor } from './recipeEditor'
 import { type RecipeEditorTarget, ownRecipeTarget } from './recipeEditorTarget'
 
@@ -43,13 +42,6 @@ export function useRecipeSave(
   const errors = ref<Record<string, string>>({})
   const alert = ref<SaveAlert | null>(null)
   const conflict = ref(false)
-  const confirmProblem = ref<string>()
-
-  async function askForConfirmation() {
-    confirmProblem.value = aiConfirmMissing
-    await nextTick()
-    root()?.querySelector<HTMLElement>('[data-ai-confirm] [role="checkbox"]')?.focus()
-  }
 
   function show(problems: FieldProblem[]) {
     const placed = problems.filter((problem) => fieldPattern.test(errorKey(problem.field)))
@@ -68,10 +60,6 @@ export function useRecipeSave(
     }
     if (error instanceof ApiProblem && error.type === 'urn:kungfood:problem:recipe-changed') {
       conflict.value = true
-      return
-    }
-    if (error instanceof ApiProblem && error.type === 'urn:kungfood:problem:import-needs-ai-review') {
-      void askForConfirmation()
       return
     }
     const failure = failureOf(error)
@@ -101,10 +89,8 @@ export function useRecipeSave(
     alert.value = null
     errors.value = {}
     conflict.value = false
-    confirmProblem.value = undefined
     const photoOnly = savedId !== undefined && photo?.pending.value === true && !editor.dirty.value
     if (!photoOnly) {
-      if (editor.ai && !editor.aiConfirmed.value) return askForConfirmation()
       const problems = editor.check()
       if (problems.length > 0) return show(problems)
     }
@@ -146,5 +132,5 @@ export function useRecipeSave(
     }
   }
 
-  return { working, errors, alert, conflict, confirmProblem, save, loadLatest }
+  return { working, errors, alert, conflict, save, loadLatest }
 }

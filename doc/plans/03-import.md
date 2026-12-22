@@ -108,7 +108,7 @@ flowchart TD
 
 1. Given a recipe URL whose page has JSON-LD, when the user pastes it, then a draft appears with title, image, ingredients and steps, and ingredient groups match the page's headings.
 2. Given a page whose ingredient groups are missing from JSON-LD, when the user imports it, then the groups are recovered from the page and the review screen shows them.
-3. Given a page with no usable structured data, when it is imported, then the draft is built from the page text, fields the AI inferred are marked, and the user must confirm before saving.
+3. Given a page with no usable structured data, when it is imported, then the draft is built from the page text, fields the AI inferred are marked, and nothing is saved until the user presses Save on the review screen.
 4. Given an ingredient line the parser is unsure about, when the draft is shown, then the line is flagged, the original text is visible, and the user can edit the quantity, unit and food.
 5. Given a recipe already in the library from the same URL or a near-identical title and ingredients, when the user imports it, then they are told and can open the existing one, save anyway, or cancel.
 6. Given a PDF with twelve recipes, when the user uploads it, then a list of found recipes appears, the user ticks some, and each imports as its own import with its own status in the queue. Given a waiting or failed import, when the user discards it, then it leaves the queue and its stored file is removed.

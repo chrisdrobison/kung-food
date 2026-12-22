@@ -318,7 +318,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     /// <summary>Has a model read a drafted import's page or text again.</summary>
     /// <remarks>
     /// For a draft the page's own data gave badly. The model copies the ingredients and the steps, with their headings, from the kept page or text, and they replace the draft's; a part it does not give keeps what it was, and so do the title, the times and the photo.
-    /// The replaced parts are marked in `aiFilled`, so saving needs `aiReviewed`. A refusal leaves the draft as it was. Read the import again for the new draft.
+    /// The replaced parts are marked in `aiFilled`. A refusal leaves the draft as it was. Read the import again for the new draft.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="importId">The import's id.</param>

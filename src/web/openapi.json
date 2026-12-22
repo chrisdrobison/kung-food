@@ -7928,7 +7928,7 @@
           "Imports"
         ],
         "summary": "Has a model read a drafted import\u0027s page or text again.",
-        "description": "For a draft the page\u0027s own data gave badly. The model copies the ingredients and the steps, with their headings, from the kept page or text, and they replace the draft\u0027s; a part it does not give keeps what it was, and so do the title, the times and the photo.\nThe replaced parts are marked in \u0060aiFilled\u0060, so saving needs \u0060aiReviewed\u0060. A refusal leaves the draft as it was. Read the import again for the new draft.",
+        "description": "For a draft the page\u0027s own data gave badly. The model copies the ingredients and the steps, with their headings, from the kept page or text, and they replace the draft\u0027s; a part it does not give keeps what it was, and so do the title, the times and the photo.\nThe replaced parts are marked in \u0060aiFilled\u0060. A refusal leaves the draft as it was. Read the import again for the new draft.",
         "operationId": "ReadImportWithAi",
         "parameters": [
           {
@@ -11758,7 +11758,7 @@
           "Recipes"
         ],
         "summary": "Creates a recipe from parts the caller has already structured.",
-        "description": "With an \u0060importId\u0060 the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import\u0027s provenance.\nProvenance is never taken from the request. The import records that it was saved and as which recipe.\nWhen the import\u0027s draft has anything a model filled in (\u0060needsAiReview\u0060), the member must confirm it: send \u0060aiReviewed: true\u0060.\nIf the import holds a kept copy of its page\u0027s photo, the recipe\u0027s photo is that copy (processing, then ready) unless \u0060keepPhoto\u0060 is false. A photo still being fetched when the recipe is saved is dropped.",
+        "description": "With an \u0060importId\u0060 the recipe is saved from that import: it is made from the parts sent, which the member has reviewed, and carries the import\u0027s provenance.\nProvenance is never taken from the request. The import records that it was saved and as which recipe.\nIf the import holds a kept copy of its page\u0027s photo, the recipe\u0027s photo is that copy (processing, then ready) unless \u0060keepPhoto\u0060 is false. A photo still being fetched when the recipe is saved is dropped.",
         "operationId": "CreateRecipe",
         "parameters": [
           {
@@ -11835,7 +11835,7 @@
             }
           },
           "409": {
-            "description": "The import has no draft, a recipe was already saved from it, or its draft has parts a model filled in and \u0060aiReviewed\u0060 is not true (\u0060import-needs-ai-review\u0060). Nothing was saved.",
+            "description": "The import has no draft, or a recipe was already saved from it. Nothing was saved.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -18295,7 +18295,7 @@
           },
           "needsAiReview": {
             "type": "boolean",
-            "description": "True when anything in the draft, a part or a line, came from a model. Saving it then needs the member\u0027s confirmation (\u0060aiReviewed\u0060)."
+            "description": "True when anything in the draft, a part or a line, came from a model. The review screen says so before the member saves."
           },
           "unsplit": {
             "type": "boolean",
@@ -18446,7 +18446,7 @@
           },
           "suggestedByAi": {
             "type": "boolean",
-            "description": "True when the parser could not read the line and a model did, and its answer passed the checks (every number and the food are in the text). The member must confirm it."
+            "description": "True when the parser could not read the line and a model did, and its answer passed the checks (every number and the food are in the text). The review screen marks it."
           },
           "doubtful": {
             "type": "boolean",
@@ -20041,13 +20041,6 @@
             ],
             "description": "The import this recipe is saved from. The recipe is made from the parts sent, not from the import\u0027s stored draft, and carries the import\u0027s provenance. The import must be the household\u0027s, drafted and not yet saved.",
             "format": "uuid"
-          },
-          "aiReviewed": {
-            "type": [
-              "null",
-              "boolean"
-            ],
-            "description": "True when the member confirmed the parts of the import\u0027s draft that a model filled in. Needed when the import\u0027s draft says \u0060needsAiReview\u0060; without it the save is refused."
           },
           "keepPhoto": {
             "type": [

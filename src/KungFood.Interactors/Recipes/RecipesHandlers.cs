@@ -369,8 +369,6 @@ public static class RecipesHandlers
                 return (Result.Fail<Recipe>(new ImportAlreadySaved()), []);
             if (import is not { Status: ImportStatus.Drafted, Draft: not null, Snapshot: not null })
                 return (Result.Fail<Recipe>(new ImportHasNoDraft()), []);
-            if (import.Draft!.HasAiMarks && !command.AiReviewed)
-                return (Result.Fail<Recipe>(new ImportNeedsAiReview()), []);
         }
 
         var now = clock.GetUtcNow();
