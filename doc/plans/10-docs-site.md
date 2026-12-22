@@ -76,7 +76,7 @@ Generated from code, like `doc/problems.md`.
 
 1. **Triggers.** Push to `main` and pull requests that touch `doc/site/**`, `doc/screenshots/**`, `src/web/openapi.json` or the workflow; and Run workflow by hand.
 2. **Build job.** Checkout, setup Node 26 with the npm cache on `doc/site/package-lock.json`, `./build.ps1 Docs-Build`, upload `doc/site/build`.
-3. **Preview job** (pull requests from this repository only; forks have no secrets). Deploys to the channel `pr-<number>`, expiring after 7 days; the action comments the URL on the PR.
+3. **Preview job** (pull requests from this repository only; forks have no secrets). Deploys to the channel `pr-<number>`, expiring after 7 days; the action comments the URL on the PR. The remove-preview job deletes the channel when the pull request closes.
 4. **Deploy job** (`main` and by hand). Deploys to the `live` channel. `concurrency: docs-live`, never cancelled midway.
 5. **Secret.** `FIREBASE_SERVICE_ACCOUNT_KUNG_FOOD_D68BB`, a service account with the Firebase Hosting Admin role. `firebase init hosting:github` in `doc/site` makes it and stores it in the repository.
 6. **Permissions.** `contents: read`, `pull-requests: write` (the preview comment), `checks: write`.
