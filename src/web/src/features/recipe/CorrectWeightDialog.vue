@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { basisFood, gramsInput } from './correctWeight'
 import { removeFoodWeight, saveFoodWeight } from './foodWeightSource'
 import { failureOf } from './recipeSource'
@@ -21,6 +21,7 @@ const household = computed(() => props.ingredient?.weight?.source === 'household
 const grams = ref('')
 const working = ref(false)
 const problem = ref('')
+useErrorToast(problem)
 
 watch(
   open,
@@ -56,7 +57,6 @@ const useUsda = () => change(() => removeFoodWeight(food.value!.id, basis.value!
     <form id="correct-weight-form" class="grid gap-3" data-correct-weight-form novalidate @submit.prevent="save">
       <AppField v-model="grams" :label="label" name="grams" suffix="g" inputmode="decimal" autocomplete="off" data-correct-weight-grams />
       <p class="text-sm text-ink-muted">Your household's weight replaces USDA's in every recipe.</p>
-      <AppAlert v-if="problem" data-correct-weight-problem>{{ problem }}</AppAlert>
     </form>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" @click="open = false" />

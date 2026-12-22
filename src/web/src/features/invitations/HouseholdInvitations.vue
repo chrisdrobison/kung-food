@@ -4,13 +4,15 @@ import type { HouseholdMember } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { invitationLine, onceLine } from './invitationWords'
 import { useInvitations } from './useInvitations'
 
 const props = defineProps<{ members: HouseholdMember[]; blocked: boolean }>()
 
 const root = ref<HTMLElement | null>(null)
-const { invitations, link, working, problem, announcement, load, make, withdraw, copy } = useInvitations()
+const { invitations, link, working, loadFailure, problem, announcement, load, make, withdraw, copy } = useInvitations()
+useErrorToast(problem)
 
 const maker = (id: string) => props.members.find((m) => m.accountId === id)?.displayName ?? null
 
@@ -30,7 +32,7 @@ const copyLink = () => copy(root.value?.querySelector<HTMLInputElement>('[data-i
 <template>
   <div ref="root" class="mt-4 space-y-3" data-invitations>
     <p class="sr-only" role="status" aria-live="polite" data-invitations-announcement>{{ announcement }}</p>
-    <AppAlert v-if="problem" tone="caution" data-invitations-problem>{{ problem }}</AppAlert>
+    <AppAlert v-if="loadFailure" tone="caution" data-invitations-load-failed>{{ loadFailure }}</AppAlert>
 
     <AppButton variant="secondary" label="Invite someone" :disabled="blocked" :loading="working" data-invitation-make @click="makeAndShow" />
 

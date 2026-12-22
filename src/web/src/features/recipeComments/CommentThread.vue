@@ -2,12 +2,12 @@
 import { computed, nextTick, ref } from 'vue'
 import { failureMessage } from '@/features/cookbook/cookbookSource'
 import { failureOf } from '@/features/recipe/recipeSource'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { aboutComments, added, byline, deleted, deleteQuestion, deleteWarning, isBlank, isTooLong, tooLong } from './recipeComments'
 import type { CommentSource, RecipeCommentItem } from './recipeCommentsSource'
 
@@ -23,11 +23,13 @@ const items = ref<RecipeCommentItem[]>([...props.comments])
 const text = ref('')
 const sending = ref(false)
 const sendProblem = ref<string | null>(null)
+useErrorToast(sendProblem)
 const announcement = ref('')
 const asking = ref<RecipeCommentItem | null>(null)
 const askOpen = ref(false)
 const removing = ref(false)
 const removeProblem = ref<string | null>(null)
+useErrorToast(removeProblem)
 const root = ref<HTMLElement | null>(null)
 // The button that opened the question is gone once its comment is deleted.
 const removedAt = ref<number | null>(null)
@@ -106,7 +108,6 @@ async function remove() {
 
     <div v-if="canComment" class="mt-3 space-y-3" data-recipe-comment-composer>
       <AppTextarea v-model="text" label="Add a comment" :rows="3" :error="longProblem" />
-      <AppAlert v-if="sendProblem" data-recipe-comment-problem>{{ sendProblem }}</AppAlert>
       <div class="flex items-center gap-1">
         <AppButton variant="secondary" label="Comment" :disabled="cannotSend" :loading="sending" data-recipe-comment-send @click="send" />
         <AppInfo label="About comments"><p>{{ aboutComments }}</p></AppInfo>
@@ -116,7 +117,6 @@ async function remove() {
     <AppDialog v-model:open="askOpen" :title="deleteQuestion" :focus-after-close="focusAfterRemoval">
       <div class="space-y-3">
         <p>{{ deleteWarning }}</p>
-        <AppAlert v-if="removeProblem">{{ removeProblem }}</AppAlert>
       </div>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="removing" @click="askOpen = false" />

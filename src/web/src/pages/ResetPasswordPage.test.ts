@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { problem } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { expectToast } from '@/test/toasts'
 
 const token = 'Tq3v9Xk2mP7aLr4Zc8Nw1Yb6Hd5Js0GfUeRoIiSt_-'
 const saved = { 'POST /api/auth/password/reset': () => new Response(null, { status: 204 }) }
@@ -109,7 +110,7 @@ describe('reset password page', () => {
       },
     })
     await save(app)
-    expect(app.root.textContent).toContain('Could not reach Kung Food.')
+    await expectToast('Could not reach Kung Food.')
     expect(app.button('Save password')).toBeDefined()
     app.stop()
   })

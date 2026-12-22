@@ -14,6 +14,8 @@ import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
+import { useAppToast } from '@/ui/useAppToast'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 const KEY = 'kf-shopping-units'
 const online = useOnline()
@@ -35,6 +37,7 @@ const {
   removeRecipe,
   clearChecked,
 } = useShoppingList()
+useErrorToast(() => (status.value === 'ready' ? problem.value : null))
 const live = useLiveStore()
 let unfollow: (() => void) | null = null
 
@@ -71,7 +74,7 @@ const checkedFoods = computed(() => {
 })
 const checkedNotFoods = computed(() => items.value.filter((item) => item.checked && !item.foodId).length)
 const putting = ref(false)
-const stocked = ref<number | null>(null)
+const toast = useAppToast()
 const hasEstimate = computed(() => items.value.some((item) => item.amount.estimate))
 
 const listMenu = computed((): MenuItem[] => [
@@ -147,7 +150,6 @@ watch(online, (now) => {
       </header>
 
       <div class="mt-4 space-y-4">
-        <AppAlert v-if="problem" data-shopping-problem>{{ problem }}</AppAlert>
         <p v-if="!online" class="text-ink-muted" data-shopping-offline data-shopping-device-copy>
           Offline, last in step {{ lastInStep }}; recipe changes, Put in pantry and Clear checked need a connection.
         </p>
@@ -187,9 +189,6 @@ watch(online, (now) => {
             </ul>
           </section>
         </div>
-        <p v-if="stocked !== null" role="status" class="text-ink-muted" data-shopping-pantry-notice>
-          Put {{ stocked === 1 ? '1 food' : `${stocked} foods` }} in the pantry.
-        </p>
       </div>
     </template>
 
@@ -201,6 +200,6 @@ watch(online, (now) => {
         <AppButton variant="secondary" label="Try again" @click="load" />
       </div>
     </template>
-    <PutInPantrySheet v-model:open="putting" :foods="checkedFoods" :not-foods="checkedNotFoods" @done="stocked = $event" />
+    <PutInPantrySheet v-model:open="putting" :foods="checkedFoods" :not-foods="checkedNotFoods" @done="(count) => toast.say(`Put ${count === 1 ? '1 food' : `${count} foods`} in the pantry.`)" />
   </div>
 </template>

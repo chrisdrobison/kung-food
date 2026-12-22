@@ -4,8 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { failureMessage } from '@/features/cookbook/cookbookSource'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { failureOf } from '@/features/recipe/recipeSource'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { acceptLink } from './cookbookSharingSource'
 import { notUsable, tokenInHash } from './sharingWords'
 
@@ -16,6 +16,7 @@ const household = useHouseholdStore()
 const token = tokenInHash(route.hash)
 const refusal = ref<string | null>(token ? null : notUsable)
 const problem = ref<string | null>(null)
+useErrorToast(problem)
 const working = ref(false)
 const heading = ref<HTMLElement | null>(null)
 
@@ -65,7 +66,6 @@ async function add() {
     </template>
     <template v-else>
       <h1 ref="heading" tabindex="-1" class="text-2xl font-semibold outline-none">A cookbook was shared with you.</h1>
-      <AppAlert v-if="problem" data-cookbook-join-problem>{{ problem }}</AppAlert>
       <AppButton v-if="householdName" :label="`Add to ${householdName}`" :loading="working" data-cookbook-join @click="add" />
     </template>
   </div>

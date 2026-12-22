@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { failureOf } from '@/features/session/useSessionStore'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { clearOwnStorageQuota, saveStorageQuota } from './adminHouseholdsSource'
 import { megabytesField, saveLabel, storageQuotaDialogTitle, storageQuotaSentence, useDefaultLabel } from './adminHouseholdsText'
 import { megabytesOf, noLimitLabel, quotaFieldLabel } from './adminSettingsText'
@@ -18,6 +18,7 @@ const field = ref('')
 const noLimit = ref(false)
 const working = ref(false)
 const failure = ref<string | null>(null)
+useErrorToast(failure)
 const megabytes = computed(() => megabytesOf(field.value))
 const valid = computed(() => noLimit.value || megabytes.value !== null)
 
@@ -58,7 +59,6 @@ const clear = () => run(() => clearOwnStorageQuota(props.householdId))
       <p>{{ storageQuotaSentence }}</p>
       <AppField v-model="field" :label="quotaFieldLabel" suffix="MB" inputmode="numeric" :disabled="noLimit" />
       <AppCheckbox v-model="noLimit" :label="noLimitLabel" />
-      <AppAlert v-if="failure">{{ failure }}</AppAlert>
     </form>
     <template #actions>
       <AppButton label="Cancel" variant="secondary" :disabled="working" @click="open = false" />

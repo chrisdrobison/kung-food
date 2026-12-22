@@ -13,7 +13,6 @@ const props = defineProps<{
   readWishes?: (days: string[], text: string) => Promise<WeekWishesDetail>
   /** Whether the meals were added. */
   accept: (picks: ProposalPickRequest[]) => Promise<boolean>
-  problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -30,5 +29,5 @@ const describedBy = computed(() => (!props.online ? offlineNoteId : reason.value
     data-plan-suggest
     @click="open = true"
   />
-  <PlanSuggestDialog v-if="open" v-model:open="open" :week="week" :today="today" :propose="propose" :read-wishes="readWishes" :accept="accept" :problem="problem" />
+  <PlanSuggestDialog v-if="open" v-model:open="open" :week="week" :today="today" :propose="propose" :read-wishes="readWishes" :accept="accept" />
 </template>

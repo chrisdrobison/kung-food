@@ -1,5 +1,6 @@
 import { reactive, ref } from 'vue'
 import { ApiProblem } from '@/api'
+import { useAppToast } from '@/ui/useAppToast'
 import { type Failure, failureOf, loadRecipe, loadVersionChanges, loadVersions, restoreVersion } from '../recipeSource'
 import { useRecipeView } from '../useRecipeView'
 import { describeChanges } from './changeSentences'
@@ -13,11 +14,6 @@ export interface HistoryEntry {
   changes: { status: 'loading' | 'ready' | 'failed'; sentences: string[] } | null
 }
 
-export interface Notice {
-  tone: 'good' | 'bad'
-  message: string
-}
-
 const FORMER_MEMBER = 'a former member'
 
 /** The saves of one recipe, newest first, each with what it changed, and the restore of an earlier one. */
@@ -27,7 +23,8 @@ export function useRecipeHistory(recipeId: string) {
   const failure = ref<Failure | null>(null)
   const title = ref('')
   const entries = ref<HistoryEntry[]>([])
-  const notice = ref<Notice | null>(null)
+  const problem = ref<string | null>(null)
+  const toast = useAppToast()
   const confirming = ref<number | null>(null)
   const working = ref(false)
 
@@ -70,22 +67,19 @@ export function useRecipeHistory(recipeId: string) {
     const current = entries.value[0]
     if (version === null || !current) return
     working.value = true
-    notice.value = null
+    problem.value = null
     try {
       const restored = await restoreVersion(recipeId, version, current.version)
       confirming.value = null
       await load()
-      notice.value = { tone: 'good', message: `Version ${version} is restored. It is saved as version ${restored.version}.` }
+      toast.say(`Version ${version} is restored. It is saved as version ${restored.version}.`)
     } catch (error) {
       confirming.value = null
       if (error instanceof ApiProblem && error.type === 'urn:kungfood:problem:recipe-changed') {
         await load()
-        notice.value = {
-          tone: 'bad',
-          message: 'Someone saved this recipe since you opened its history, so nothing was restored. Choose again.',
-        }
+        problem.value = 'Someone saved this recipe since you opened its history, so nothing was restored. Choose again.'
       } else {
-        notice.value = { tone: 'bad', message: failureOf(error).message }
+        problem.value = failureOf(error).message
       }
     } finally {
       working.value = false
@@ -93,7 +87,7 @@ export function useRecipeHistory(recipeId: string) {
   }
 
   const ask = (version: number) => {
-    notice.value = null
+    problem.value = null
     confirming.value = version
   }
   const cancel = () => {
@@ -106,5 +100,5 @@ export function useRecipeHistory(recipeId: string) {
   }
 
   void load()
-  return { status, failure, title, entries, notice, confirming, working, ask, cancel, restore, retry }
+  return { status, failure, title, entries, problem, confirming, working, ask, cancel, restore, retry }
 }

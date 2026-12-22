@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { clearToasts } from '@/test/toasts'
+import { toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { actionText } from './adminActivityText'
 
@@ -38,7 +38,6 @@ beforeEach(() => {
   stubViewport(1280)
   mode = 'open'
   saved = []
-  clearToasts()
 })
 afterEach(() => apps.splice(0).forEach((app) => app.unmount()))
 
@@ -96,7 +95,7 @@ describe('the Sign-ups page', () => {
     await app.settle()
 
     expect(radios(app).map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false'])
-    expect(app.root.querySelector('[role="alert"]')).not.toBeNull()
+    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
     expect(document.body.textContent).not.toContain('Sign-ups are invite only.')
   })
 

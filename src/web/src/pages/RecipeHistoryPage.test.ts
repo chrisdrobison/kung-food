@@ -8,6 +8,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { frac, household, householdId, line, soup, soupId } from '@/test/recipeFakes'
+import { expectToast, toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}/recipes/${soupId}`
@@ -199,7 +200,7 @@ describe('restoring a version', () => {
     expect(new URL(post.url).pathname).toBe(`${base}/versions/1/restore`)
     expect(await post.json()).toEqual({ version: 3 })
     expect(entries(app)[0]!.querySelector('h2')!.textContent).toContain('Version 4')
-    expect(app.root.querySelector('main')!.textContent).toContain('Version 1 is restored. It is saved as version 4.')
+    await vi.waitFor(() => expect(toasts()).toEqual(['Version 1 is restored. It is saved as version 4.']))
   })
 
   it('tells a person when someone saved first, restores nothing and shows the latest list', async () => {
@@ -219,7 +220,7 @@ describe('restoring a version', () => {
     buttonIn(entries(app)[2]!, 'Restore version 1')!.click()
     await vi.waitFor(() => expect(entries(app)).toHaveLength(4))
 
-    expect(app.root.querySelector('main')!.textContent).toContain('Someone saved this recipe since you opened its history')
+    await expectToast('Someone saved this recipe since you opened its history')
   })
 
   it('shows the problem the API gives when the restore fails, and keeps the list', async () => {
@@ -229,9 +230,7 @@ describe('restoring a version', () => {
     )
     await ask(app, 2)
     buttonIn(entries(app)[2]!, 'Restore version 1')!.click()
-    await vi.waitFor(() =>
-      expect(app.root.querySelector('main [role="alert"]')?.textContent).toContain('The recipe has no saved version with that number.'),
-    )
+    await expectToast('The recipe has no saved version with that number.')
     expect(entries(app)).toHaveLength(3)
   })
 })

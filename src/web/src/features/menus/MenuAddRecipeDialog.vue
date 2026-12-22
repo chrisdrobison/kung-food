@@ -12,7 +12,6 @@ const props = defineProps<{
   add: (recipeId: string, scale: Fraction) => Promise<boolean>
   /** Recipes already on the menu, which a menu holds once. */
   onMenu: string[]
-  problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -34,7 +33,6 @@ async function choose(recipeId: string) {
   <AppDialog v-model:open="open" title="Add a recipe">
     <div class="space-y-3" data-menu-add-dialog>
       <AppSearchField v-model="draft" label="Search recipes" :maxlength="pickerSearchMaxLength" data-menu-add-search @clear="draft = ''" />
-      <AppAlert v-if="problem" data-menu-problem>{{ problem }}</AppAlert>
       <AppAlert v-if="loadFailure">{{ loadFailure.message }}</AppAlert>
       <p v-else-if="loading" class="text-ink-muted">Loading recipes…</p>
       <p v-else-if="text && rows.length === 0" class="text-ink-muted">No recipes match that search.</p>

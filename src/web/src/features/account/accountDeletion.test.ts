@@ -4,6 +4,7 @@ import { actionText } from '@/features/admin/adminActivityText'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { chooseFromMenu, menuButton, menuEntriesOf } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
@@ -149,7 +150,7 @@ describe('deleting your own account', () => {
     await vi.waitFor(() => expect(press('Delete account').disabled).toBe(false))
     press('Delete account').click()
 
-    await vi.waitFor(() => expect(dialogText()).toContain('The server needs at least one admin.'))
+    await expectToast('The server needs at least one admin.')
     expect(app.where().path).toBe('/account')
   })
 

@@ -10,12 +10,14 @@ import { useMenuList } from '@/features/menus/useMenus'
 import { localDate } from '@/features/planning/weekDates'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 const router = useRouter()
 const online = useOnline()
 const { status, data: menus, failure, retry } = useMenuList()
 const creating = ref(false)
 const problem = ref<string | null>(null)
+useErrorToast(problem)
 const today = localDate()
 
 const groups = computed(() => splitMenus(menus.value ?? [], today))
@@ -73,6 +75,6 @@ async function create(menu: NewMenu) {
       </section>
     </template>
 
-    <MenuFormDialog v-model:open="creating" :save="create" :problem="problem" />
+    <MenuFormDialog v-model:open="creating" :save="create" />
   </div>
 </template>

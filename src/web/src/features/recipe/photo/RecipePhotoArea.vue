@@ -6,6 +6,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
 import AppPhoto from '@/ui/AppPhoto.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import CropPhotoButton from '@/features/photo-edit/CropPhotoButton.vue'
 import TakePhotoButton from '@/features/photo-edit/TakePhotoButton.vue'
 import { photoAccept } from './recipePhoto'
@@ -14,6 +15,7 @@ import { useRecipePhoto } from './useRecipePhoto'
 
 const props = defineProps<{ recipeId?: string; title: string; photo?: RecipePhotoDetail | null; mode?: 'view' | 'edit'; held?: HeldPhoto }>()
 const reading = computed(() => props.mode === 'view')
+useErrorToast(() => props.held?.problem.value)
 
 const { facts } = useRecipePhoto(props.recipeId ?? '', props.photo)
 
@@ -100,7 +102,6 @@ const previewable = computed(() => !previewBroken.value && !/hei[cf]/i.test(`${h
       <AppAlert v-if="facts?.state === 'failed' && !holding" title="The photo could not be prepared" data-photo-failed>
         {{ facts.failureReason }}
       </AppAlert>
-      <AppAlert v-if="held?.problem.value" data-photo-problem>{{ held.problem.value }}</AppAlert>
 
       <template v-if="!reading && held">
         <p :role="pendingWords ? 'status' : undefined" class="text-sm text-ink-muted" data-photo-pending-words>{{ pendingWords }}</p>

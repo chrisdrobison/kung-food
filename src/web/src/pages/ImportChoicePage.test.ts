@@ -6,6 +6,7 @@ import { cook } from '@/test/authFakes'
 import { chooseFromMenu, menuButton } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 
 const imports = `/api/households/${householdId}/imports`
 const parentId = '44444444-0000-4000-8000-000000000001'
@@ -372,7 +373,7 @@ describe('discarding an import that waits', () => {
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     inDialog('Discard import').click()
 
-    await vi.waitFor(() => expect(dialog()!.textContent).toContain('can be discarded'))
+    await expectToast('can be discarded')
     expect(app.where().fullPath).toBe(`/recipes/import/${parentId}`)
   })
 

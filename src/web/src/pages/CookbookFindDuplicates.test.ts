@@ -7,6 +7,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const bookId = '44444444-0000-4000-8000-000000000001'
@@ -263,7 +264,7 @@ describe('removing a recipe from the sheet', () => {
 
     removeButton('Easy Banana Bread').click()
 
-    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-duplicates-refusal]'))).toContain('Something went wrong.'))
+    await expectToast('Something went wrong.')
     expect(groupsShown()).toHaveLength(2)
     expect(removeButton('Easy Banana Bread').disabled).toBe(false)
   })

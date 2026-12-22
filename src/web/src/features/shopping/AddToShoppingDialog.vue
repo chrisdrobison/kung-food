@@ -5,16 +5,17 @@ import type { RecipePantryFitDetail } from '@/api'
 import { fractionOfScale } from '@/features/cookLog/cookLog'
 import { startsTicked } from '@/features/pantry/pantryFit'
 import { ingredientLabel, ingredientShown, parseScale, type Recipe, type UnitView, type WeightUnit } from '@/features/recipe/recipeView'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { useShoppingList } from './useShoppingList'
 
 const props = defineProps<{ recipe: Recipe; scale: string; units: UnitView; weightUnit?: WeightUnit; fit?: RecipePantryFitDetail | null }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { putRecipe, problem } = useShoppingList()
+useErrorToast(problem)
 const ticked = ref<Record<string, boolean>>({})
 const working = ref(false)
 const added = ref(false)
@@ -75,7 +76,6 @@ async function add() {
           <p v-if="line.adds" class="ml-8 pb-2 text-sm text-ink-muted">{{ line.adds }}</p>
         </li>
       </ul>
-      <AppAlert v-if="problem">{{ problem }}</AppAlert>
     </form>
     <template #actions>
       <AppButton variant="secondary" :label="added ? 'Close' : 'Cancel'" @click="open = false" />

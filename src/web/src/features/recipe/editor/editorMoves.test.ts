@@ -107,7 +107,7 @@ describe('moving a line with the keyboard', () => {
 
   it('announces through one polite live region', async () => {
     const app = await openSoup()
-    expect(app.root.querySelectorAll('[aria-live]')).toHaveLength(1)
+    expect(app.root.querySelectorAll('[aria-live]:not([data-toast-live])')).toHaveLength(1)
     expect(live(app).getAttribute('aria-live')).toBe('polite')
   })
 })

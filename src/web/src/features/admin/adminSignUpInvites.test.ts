@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { clearToasts } from '@/test/toasts'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 type Invite = { id: string; email: string | null; madeBy: string; createdAt: string; expiresAt: string }
@@ -55,7 +55,6 @@ beforeEach(() => {
   canEmail = false
   made = { id: 'i-9', token: 'dG9rZW50b2tlbnRva2VudG9rZW50b2tlbnRva2VudG9rZW4', expiresAt: '2027-01-03T09:00:00Z', emailed: false }
   requests = []
-  clearToasts()
 })
 afterEach(() => apps.splice(0).forEach((app) => app.unmount()))
 
@@ -180,7 +179,7 @@ describe('the Sign-up invites section', () => {
     app.button('Make invite').click()
     await app.settle()
 
-    expect(text(section(app).querySelector('[role="alert"]'))).toContain('Enter an email address such as name@example.com.')
+    await expectToast('Enter an email address such as name@example.com.')
     expect(section(app).querySelector('[data-sign-up-invite-link]')).toBeNull()
   })
 
@@ -212,6 +211,6 @@ describe('the Sign-up invites section', () => {
     await app.settle()
 
     expect(rows(app)).toHaveLength(1)
-    expect(text(section(app).querySelector('[role="alert"]'))).toContain('There is no open sign-up invite with that id.')
+    await expectToast('There is no open sign-up invite with that id.')
   })
 })

@@ -3,6 +3,7 @@ import { ApiProblem, type RecipeListItem } from '@/api'
 import { type Delta, moveGroup, moveItem, stepGroup, stepItem } from '@/features/recipe/editor/moves'
 import { failureOf } from '@/features/recipe/recipeSource'
 import type { SortMove } from '@/ui/sortable'
+import { useAppToast } from '@/ui/useAppToast'
 import {
   type CookbookLayout,
   LOOSE,
@@ -121,7 +122,7 @@ export function useCookbookRecipes(
   const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
   const problem = ref<string | null>(null)
   const announcement = ref('')
-  const notice = ref<string | null>(null)
+  const toast = useAppToast()
 
   let confirmed = cloneLayout(initial)
   let chain: Promise<unknown> = Promise.resolve()
@@ -175,10 +176,15 @@ export function useCookbookRecipes(
     layout.value = cloneLayout(confirmed)
   }
 
+  // Cleared first, so the same words said again are a new toast.
+  function tell(text: string) {
+    problem.value = null
+    problem.value = text
+  }
+
   async function reloaded(text = 'Someone else changed this cookbook, so it was loaded again. Your change was not saved.') {
     await readAgain()
-    problem.value = text
-    announce(problem.value)
+    tell(text)
     saveState.value = 'idle'
   }
 
@@ -194,8 +200,7 @@ export function useCookbookRecipes(
       }
     }
     layout.value = cloneLayout(confirmed)
-    problem.value = `The change could not be saved, so the cookbook was put back as it was. ${failureMessage(failureOf(error))}`
-    announce('The change was not saved. The cookbook was put back as it was.')
+    tell(`The change could not be saved, so the cookbook was put back as it was. ${failureMessage(failureOf(error))}`)
     saveState.value = 'idle'
   }
 
@@ -396,7 +401,6 @@ export function useCookbookRecipes(
 
   /** What the model suggests as tags for the cookbook's recipes, once the changes already made are saved. Nothing is saved. */
   function suggestTags(): Promise<TagSuggestion> {
-    notice.value = null
     return chain.then(async () => {
       const tags = await operations.suggestTags!()
       if (tags.some((tag) => tag.recipes.some((recipe) => !ids.value.has(recipe.id)))) await readAgain()
@@ -422,8 +426,7 @@ export function useCookbookRecipes(
       }
       await readAgain()
       problem.value = null
-      notice.value = 'Tags added.'
-      announce('Tags added.')
+      toast.say('Tags added.')
       return { status: 'saved' }
     })
   }
@@ -435,7 +438,6 @@ export function useCookbookRecipes(
     saveState,
     problem,
     announcement,
-    notice,
     drop,
     step,
     dropSection,

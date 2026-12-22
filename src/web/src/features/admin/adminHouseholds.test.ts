@@ -3,6 +3,7 @@ import type { AdminHousehold, AdminHouseholdList } from '@/api'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { chooseFromMenu, menuButton, menuEntriesOf } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { actionText } from './adminActivityText'
 
@@ -247,7 +248,7 @@ describe('setting a household’s budget', () => {
     app.type(field(), '1.005')
     press('Save')
 
-    await vi.waitFor(() => expect(dialogText()).toContain('A budget is from $0 to $10,000, in whole cents.'))
+    await expectToast('A budget is from $0 to $10,000, in whole cents.')
   })
 })
 
@@ -383,7 +384,7 @@ describe('suspending and resuming a household', () => {
     await chooseFromMenu(menuFor(app, 'Alder'), 'Suspend')
     press('Suspend')
 
-    await vi.waitFor(() => expect(dialogText()).toContain('There is no household with that id.'))
+    await expectToast('There is no household with that id.')
   })
 
   it('resumes at once, with nothing asked first', async () => {
@@ -488,7 +489,7 @@ describe('deleting a household', () => {
     await app.settle()
     sure().click()
 
-    await vi.waitFor(() => expect(dialogText()).toContain('Suspend the household first.'))
+    await expectToast('Suspend the household first.')
   })
 
   it('goes on to signing in again when the API asks for it, and asks again by itself after a passkey', async () => {

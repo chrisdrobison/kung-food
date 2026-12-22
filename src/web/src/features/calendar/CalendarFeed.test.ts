@@ -5,6 +5,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, menuButton } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -232,7 +233,7 @@ describe('the calendar feed on the plan page', () => {
     click(hook('turn-on'))
 
     await vi.waitFor(() => expect(section().getAttribute('data-state')).toBe('on'))
-    expect(text(hook('problem'))).toContain('already on')
+    await expectToast('already on')
   })
 
   it('says the feed could not be read, and tries again', async () => {

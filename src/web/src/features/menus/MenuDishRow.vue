@@ -14,7 +14,6 @@ import MenuScaleDialog from './MenuScaleDialog.vue'
 const props = defineProps<{
   dish: MenuDishDetail
   online: boolean
-  problem?: string | null
   /** Whether the scale was kept. */
   setScale: (scale: Fraction) => Promise<boolean>
   remove: () => Promise<boolean>
@@ -77,6 +76,6 @@ const facts = computed(() =>
         @click="scaling = true"
       />
     </div>
-    <MenuScaleDialog v-if="scaling" v-model:open="scaling" :dish="dish" :save="setScale" :problem="problem" />
+    <MenuScaleDialog v-if="scaling" v-model:open="scaling" :dish="dish" :save="setScale" />
   </li>
 </template>

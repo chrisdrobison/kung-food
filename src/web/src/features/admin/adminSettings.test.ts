@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { clearToasts } from '@/test/toasts'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const apps: { unmount(): void }[] = []
@@ -32,7 +32,6 @@ beforeEach(() => {
   localStorage.clear()
   stubViewport(1280)
   saved = []
-  clearToasts()
 })
 afterEach(() => apps.splice(0).forEach((app) => app.unmount()))
 
@@ -156,7 +155,7 @@ describe('the Settings page', () => {
     app.button('Save').click()
     await app.settle()
 
-    expect(app.root.querySelector('[role="alert"]')?.textContent).toContain('A budget is from $0 to $10,000, in whole cents.')
+    await expectToast('A budget is from $0 to $10,000, in whole cents.')
     expect(document.body.textContent).not.toContain('Saved.')
   })
 

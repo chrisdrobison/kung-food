@@ -14,6 +14,7 @@ import { type Failure, useSessionStore } from '@/features/session/useSessionStor
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 const session = useSessionStore()
 const household = useHouseholdStore()
@@ -25,11 +26,13 @@ const displayName = ref('')
 const emailError = ref<string>()
 const nameError = ref<string>()
 const failure = ref<string | null>(null)
+useErrorToast(failure, 'Could not create your account')
 const working = ref(false)
 const passwordForm = ref<HTMLElement | null>(null)
 const password = ref('')
 const passwordError = ref<string>()
 const passwordFailure = ref<string | null>(null)
+useErrorToast(passwordFailure, 'Could not create your account')
 const passwordWorking = ref(false)
 const supported = passkeysSupported()
 // A sign-up invite's link carries its token after the #; it moves into storage and out of the address.
@@ -181,7 +184,6 @@ async function submitPassword() {
           required
           :error="nameError"
         />
-        <AppAlert v-if="failure" title="Could not create your account">{{ failure }}</AppAlert>
         <AppButton
           class="w-full"
           type="submit"
@@ -202,7 +204,6 @@ async function submitPassword() {
           hint="At least 12 characters."
           :error="passwordError"
         />
-        <AppAlert v-if="passwordFailure" title="Could not create your account">{{ passwordFailure }}</AppAlert>
         <AppButton
           class="w-full"
           type="submit"

@@ -4,10 +4,10 @@ import { ApiProblem } from '@/api'
 import AdminSignInAgain from '@/features/admin/AdminSignInAgain.vue'
 import { signInAgainType } from '@/features/admin/adminRoleText'
 import { failureOf, useSessionStore } from '@/features/session/useSessionStore'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { deleteAccount, loadDeletionPreview } from './accountDeletionSource'
 import { alsoDeletedText, deleteAccountLabel, dialogTitle, emailFieldLabel, emailMatches, goneText } from './accountDeletionText'
 
@@ -23,6 +23,7 @@ const typed = ref('')
 const households = ref<string[] | null>(null)
 const working = ref(false)
 const failure = ref<string | null>(null)
+useErrorToast(failure)
 
 const own = computed(() => !props.accountId)
 const named = computed(() => (own.value ? null : props.email))
@@ -76,7 +77,6 @@ async function confirm() {
     <p>{{ goneText(own) }}</p>
     <p v-if="also" class="mt-2" data-also-deleted>{{ also }}</p>
     <AppField v-model="typed" class="mt-3" :label="emailFieldLabel(named)" name="confirm-email" autocomplete="off" />
-    <AppAlert v-if="failure" class="mt-3">{{ failure }}</AppAlert>
     <template #actions>
       <AppButton label="Cancel" variant="secondary" @click="open = false" />
       <AppButton :label="deleteAccountLabel" variant="danger" :disabled="!matches" :loading="working" @click="confirm" />

@@ -3,6 +3,7 @@ import type { AdminAccount, AdminAccountList } from '@/api'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { chooseFromMenu, menuButton, menuEntriesOf } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { actionText } from './adminActivityText'
 
@@ -115,7 +116,7 @@ describe('disabling and enabling an account', () => {
     await chooseFromMenu(menuFor(app, ben.email), 'Disable account')
     press('Disable account')
 
-    await vi.waitFor(() => expect(dialogText()).toContain('The server needs at least one admin.'))
+    await expectToast('The server needs at least one admin.')
   })
 
   it('enables at once with no dialog and shows the row updated', async () => {

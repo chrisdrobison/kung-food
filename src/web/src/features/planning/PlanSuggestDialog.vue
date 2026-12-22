@@ -4,7 +4,6 @@ import { RouterLink } from 'vue-router'
 import type { ProposalLockRequest, ProposalNightRequest, ProposalPantryFirst, ProposalPickRequest, ProposalPreferenceDetail, ProposalPreferenceRequest, ProposedDayDetail, WeekPlanDetail, WeekProposalDetail, WeekWishesDetail, WishConflictKind } from '@/api'
 import { modelIsAvailable } from '@/features/models/modelUsageSource'
 import { usePantry } from '@/features/pantry/usePantry'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -13,6 +12,7 @@ import AppInfo from '@/ui/AppInfo.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { conflictWords, preferencesToSend, preferenceWords } from './preferenceWords'
 import { failureMessage } from './planningSource'
 import { dayInWords, weekDays } from './weekDates'
@@ -25,7 +25,6 @@ const props = defineProps<{
   readWishes?: (days: string[], text: string) => Promise<WeekWishesDetail>
   /** Whether the meals were added. */
   accept: (picks: ProposalPickRequest[]) => Promise<boolean>
-  problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -90,6 +89,7 @@ const proposed = ref<ProposedDayDetail[] | null>(null)
 const seen = ref<string[]>([])
 const working = ref(false)
 const error = ref<string | null>(null)
+useErrorToast(error, 'Could not find meals')
 const nothing = ref(false)
 const noMore = ref(false)
 const announcement = ref('')
@@ -108,6 +108,7 @@ const wishesOffered = ref(false)
 const wishText = ref('')
 const reading = ref(false)
 const wishError = ref<string | null>(null)
+useErrorToast(wishError, 'Could not read the wishes')
 const wishesRead = ref(false)
 const notUnderstood = ref<string[]>([])
 const wishConflicts = ref<{ kind: WishConflictKind; members: ProposalPreferenceDetail[] }[]>([])
@@ -276,7 +277,6 @@ async function confirm() {
         <div v-if="wishesOffered" class="space-y-2" data-plan-wishes>
           <AppTextarea v-model="wishText" label="Anything for this week?" :hint="`${wishText.length}/${wishLimit}`" :rows="2" name="wishes" data-plan-wishes-text />
           <AppButton variant="secondary" label="Read" :loading="reading" :disabled="!canRead" data-plan-wishes-read @click="readOutWishes" />
-          <AppAlert v-if="wishError" title="Could not read the wishes" data-plan-wishes-problem>{{ wishError }}</AppAlert>
           <template v-if="wishesRead">
             <p v-if="nothingRead" class="text-ink-muted" data-plan-wishes-nothing>Nothing was understood.</p>
             <ul v-if="wishes.length > 0 || limitLines.length > 0" class="space-y-1" aria-label="Understood" data-plan-wish-lines>
@@ -376,10 +376,6 @@ async function confirm() {
         </section>
       </template>
 
-      <AppAlert v-if="error" title="Could not find meals" data-plan-problem>{{ error }}</AppAlert>
-      <AppAlert v-if="problem && proposed" title="Could not add the meals" data-plan-problem>
-        <p v-for="line in problem.split('\n')" :key="line" class="break-words">{{ line }}</p>
-      </AppAlert>
     </div>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" @click="open = false" />

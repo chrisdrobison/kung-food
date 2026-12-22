@@ -9,6 +9,7 @@ export function useInvitations() {
   const invitations = ref<OpenInvitation[]>([])
   const link = ref<string | null>(null)
   const working = ref(false)
+  const loadFailure = ref<string | null>(null)
   const problem = ref<string | null>(null)
   const announcement = ref('')
 
@@ -19,10 +20,11 @@ export function useInvitations() {
   }
 
   async function load() {
+    loadFailure.value = null
     try {
       invitations.value = await loadInvitations()
     } catch (error) {
-      problem.value = failureMessage(failureOf(error))
+      loadFailure.value = failureMessage(failureOf(error))
     }
   }
 
@@ -65,5 +67,5 @@ export function useInvitations() {
     }
   }
 
-  return { invitations, link, working, problem, announcement, load, make, withdraw, copy }
+  return { invitations, link, working, loadFailure, problem, announcement, load, make, withdraw, copy }
 }

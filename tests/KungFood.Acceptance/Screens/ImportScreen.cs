@@ -314,7 +314,7 @@ public sealed class ImportScreen(Device device)
     {
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Recipes", Level = 1 }))
             .ToBeVisibleAsync();
-        await Expect(Main).ToContainTextAsync("was deleted.");
+        await Toasts.ShouldSayAsync(device, "was deleted.");
         await Expect(Main).ToContainTextAsync("Add your first recipe");
     }
 

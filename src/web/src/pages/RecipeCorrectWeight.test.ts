@@ -7,6 +7,7 @@ import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { frac, household, householdId, line, soupId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 type Weight = NonNullable<IngredientLineDetail['weight']>
@@ -201,9 +202,8 @@ describe('correcting a weight on the recipe page', () => {
 
     await type('1250')
     inDialog('[data-correct-weight-save]').click()
-    await vi.waitFor(() => expect(dialog()!.querySelector('[data-correct-weight-problem]')).not.toBeNull())
+    await expectToast('That weight is not plausible')
 
-    expect(inDialog('[data-correct-weight-problem]').textContent).toContain('That weight is not plausible')
     expect(reads).toBe(before)
     expect(amounts(app)[0]).toBe('~250 g')
   })

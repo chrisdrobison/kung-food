@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { expectToast, toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
@@ -46,35 +47,30 @@ describe('account page', () => {
     app.stop()
   })
 
-  it('says Google is linked after coming back from linking, and moves focus to the message', async () => {
+  it('says Google is linked after coming back from linking, and not again on a reload', async () => {
     const app = await mountRoutedApp('/account?linked=google', signedIn(withGoogle), true)
-    const status = [...app.root.querySelectorAll<HTMLElement>('[role="status"]')].find((s) =>
-      s.textContent?.includes('Google is linked'),
-    )!
 
-    expect(status.textContent?.trim()).toBe('Google is linked')
-    expect(document.activeElement).toBe(status)
+    await vi.waitFor(() => expect(toasts()).toEqual(['Google is linked.']))
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/account'))
     app.stop()
   })
 
   it('does not claim a link that did not happen', async () => {
     const app = await mountRoutedApp('/account?linked=google', signedIn(passkeyOnly), true)
-    expect(app.root.textContent).not.toContain('Google is linked')
+    expect(toasts()).toEqual([])
     app.stop()
   })
 
   it('says why linking was refused', async () => {
     const app = await mountRoutedApp('/account?problem=external-login-taken', signedIn(passkeyOnly), true)
-    const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
 
-    expect(alert.textContent).toContain('already linked to another Kung Food account')
-    expect(document.activeElement).toBe(alert)
+    await expectToast('already linked to another Kung Food account')
     app.stop()
   })
 
   it('ignores a problem it does not know', async () => {
     const app = await mountRoutedApp('/account?problem=whatever', signedIn(passkeyOnly), true)
-    expect(app.root.querySelector('[role="alert"]')).toBeNull()
+    expect(toasts()).toEqual([])
     app.stop()
   })
 

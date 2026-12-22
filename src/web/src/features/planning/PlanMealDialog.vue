@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import type { Fraction, PlannedEaterDetail, PlannedMealDetail } from '@/api'
 import { fractionOfScale, scaleText } from '@/features/cookLog/cookLog'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -16,7 +15,6 @@ const props = defineProps<{
   meal: PlannedMealDetail
   eaters: PlannedEaterDetail[]
   save: (changes: { scale: Fraction; eaterIds: string[]; note: string | null }) => Promise<boolean>
-  problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -75,7 +73,6 @@ async function submit() {
         <p v-if="nobody" class="text-error" role="alert">Choose at least one eater.</p>
       </fieldset>
       <AppField v-model="note" label="Note" name="note" :error="noteError" autocomplete="off" data-plan-edit-note />
-      <AppAlert v-if="problem" data-plan-problem>{{ problem }}</AppAlert>
     </form>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" @click="open = false" />

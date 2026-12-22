@@ -7,8 +7,8 @@ import { failureMessage } from '@/features/cookbook/cookbookSource'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { failureOf } from '@/features/recipe/recipeSource'
 import { useSessionStore } from '@/features/session/useSessionStore'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { acceptToken } from './invitationsSource'
 import { invitedHeading, invitedLine, joinPath } from './invitationWords'
 import { pendingInvitation } from './pendingInvitation'
@@ -23,6 +23,7 @@ if (fromAddress) pendingInvitation.keep(fromAddress)
 
 const refusal = ref(pendingInvitation.read() === null)
 const problem = ref<string | null>(null)
+useErrorToast(problem)
 const working = ref(false)
 const heading = ref<HTMLElement | null>(null)
 const back = { redirect: joinPath }
@@ -66,7 +67,6 @@ async function join() {
     </template>
     <template v-else>
       <h1 ref="heading" tabindex="-1" class="text-2xl font-semibold outline-none">{{ invitedHeading }}</h1>
-      <AppAlert v-if="problem" data-invitation-problem>{{ problem }}</AppAlert>
       <AppButton v-if="session.status === 'signedIn'" label="Join" :loading="working" data-invitation-join @click="join" />
       <template v-else>
         <p>{{ invitedLine }}</p>

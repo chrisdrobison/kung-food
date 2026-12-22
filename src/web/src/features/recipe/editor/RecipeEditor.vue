@@ -8,6 +8,7 @@ import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppSortable from '@/ui/AppSortable.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import RecipePhotoArea from '../photo/RecipePhotoArea.vue'
 import { useHeldPhoto } from '../photo/useHeldPhoto'
 import AiMark from './AiMark.vue'
@@ -32,6 +33,10 @@ const editor = createRecipeEditor(props.recipe ?? props.imported)
 const heldPhoto = useHeldPhoto()
 const unsaved = computed(() => editor.dirty.value || heldPhoto.pending.value)
 const { working, errors, alert, conflict, confirmProblem, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value, heldPhoto, props.target)
+useErrorToast(
+  () => alert.value?.message,
+  () => alert.value?.title,
+)
 const { message: announcement, moves } = provideEditorMoves(editor, () => form.value)
 
 const leaveQuestion = 'Leave without saving? What you changed here will be lost.'
@@ -81,7 +86,6 @@ function addStepGroup() {
           </div>
         </div>
 
-        <AppAlert v-if="alert" :title="alert.title">{{ alert.message }}</AppAlert>
         <AppAlert v-if="conflict" title="Someone else saved this recipe first">
           <p>Your changes are still here; loading the latest version replaces them.</p>
           <AppButton class="mt-2" variant="secondary" label="Load the latest version" @click="loadLatest" />

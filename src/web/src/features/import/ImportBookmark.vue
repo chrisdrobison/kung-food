@@ -6,25 +6,25 @@ import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppInfo from '@/ui/AppInfo.vue'
+import { useAppToast } from '@/ui/useAppToast'
 import { bookmarkAddress } from './importBookmark'
 
 const route = useRoute()
 const root = ref<HTMLElement | null>(null)
 const fine = useMediaQuery('(any-pointer: fine)')
 const address = bookmarkAddress(window.location.origin)
-const copied = ref('')
+const toast = useAppToast()
 const shown = ref(false)
 
 async function copy() {
   try {
     await navigator.clipboard.writeText(address)
     shown.value = false
-    copied.value = 'Copied'
+    toast.say('Copied.')
   } catch {
     shown.value = true
     await nextTick()
     root.value?.querySelector<HTMLInputElement>('[data-bookmark-code]')?.select()
-    copied.value = 'The code could not be copied. It is selected: copy it yourself.'
   }
 }
 
@@ -59,7 +59,7 @@ onMounted(async () => {
         Import to Kung Food
       </a>
       <AppButton :variant="fine ? 'quiet' : 'secondary'" label="Copy the code" data-bookmark-copy @click="copy" />
-      <span role="status" aria-live="polite" class="text-sm text-ink-muted" data-bookmark-copied>{{ copied }}</span>
+      <span role="status" class="text-sm text-ink-muted" data-bookmark-not-copied>{{ shown ? 'The code could not be copied. It is selected: copy it yourself.' : '' }}</span>
     </div>
     <AppField v-if="shown" label="Code" :model-value="address" readonly autocomplete="off" :input-attrs="{ 'data-bookmark-code': '' }" />
   </section>

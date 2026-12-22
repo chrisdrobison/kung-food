@@ -6,6 +6,7 @@ import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -194,7 +195,7 @@ describe('the wish box on the Suggest sheet', () => {
 
     hook('wishes-read').click()
 
-    await vi.waitFor(() => expect(text(hook('wishes-problem'))).toContain('No model is available right now.'))
+    await expectToast('No model is available right now.')
     expect(dialog().querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('soup')
   })
 

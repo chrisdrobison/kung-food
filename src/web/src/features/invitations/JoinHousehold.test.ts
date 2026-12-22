@@ -5,6 +5,7 @@ import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household } from '@/test/recipeFakes'
+import { toasts } from '@/test/toasts'
 
 const token = 'dG9rZW50b2tlbnRva2VudG9rZW50b2tlbnRva2VudG9rZW4'
 const mapleId = '11111111-0000-4000-8000-000000000002'
@@ -174,7 +175,7 @@ describe('the invitation page, for someone signed in', () => {
     await vi.waitFor(() => expect(join(app)).not.toBeNull())
 
     join(app).click()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-invitation-problem]')).not.toBeNull())
+    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
     expect(text(app, 'h1')).toBe('You are invited to join a household.')
     expect(sessionStorage.getItem('kungfood.invitation')).toBe(token)
 

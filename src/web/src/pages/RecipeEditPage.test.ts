@@ -7,6 +7,7 @@ import { cook } from '@/test/authFakes'
 import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 
 const recipes = `/api/households/${householdId}/recipes`
 const base = {
@@ -213,8 +214,7 @@ describe('saving a new recipe', () => {
     app.type(app.input('Title'), 'Flatbread')
     app.type(app.input('Step 1'), 'Knead.')
     await save(app)
-    expect(app.root.textContent).toContain('The recipe was not saved')
-    expect(app.root.textContent).toContain('What you typed is still here')
+    await expectToast(/The recipe was not saved.*What you typed is still here/)
     expect(app.input('Title').value).toBe('Flatbread')
     expect(app.input('Step 1').value).toBe('Knead.')
     expect(app.where().fullPath).toBe('/recipes/new')

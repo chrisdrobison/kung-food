@@ -8,6 +8,7 @@ import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -260,7 +261,7 @@ describe('Pantry: add from a photo', () => {
 
     await readPhotos('a.jpg')
 
-    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-pantry-photo-refusal]'))).toContain('No model is available right now.'))
+    await expectToast('No model is available right now.')
     expect(sheet()!.querySelector('[data-pantry-photo-choose]')).not.toBeNull()
   })
 
@@ -276,12 +277,12 @@ describe('Pantry: add from a photo', () => {
     await openSheet(app)
 
     await readPhotos('a.jpg', 'b.jpg', 'c.jpg', 'd.jpg')
-    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-pantry-photo-refusal]'))).toContain('one to three photos'))
+    await expectToast('one to three photos')
     pick('notes.pdf')
     await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-files-chosen]'))).toBe('notes.pdf'))
     sheet()!.querySelector<HTMLButtonElement>('[data-pantry-photo-read]')!.click()
 
-    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-pantry-photo-refusal]'))).toContain('JPEG, PNG or HEIC'))
+    await expectToast('JPEG, PNG or HEIC')
     expect(sentPhotos).toEqual([])
   })
 })

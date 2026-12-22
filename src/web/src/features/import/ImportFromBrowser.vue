@@ -2,8 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { failureOf } from '@/features/recipe/recipeSource'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { cleanPage, pageFrom, readyWord, type SentPage } from './importBookmark'
 import { startPageImportOf } from './importSource'
 
@@ -14,6 +14,7 @@ const heading = ref<HTMLElement | null>(null)
 const page = ref<SentPage | null>(null)
 const timedOut = ref(!window.opener)
 const problem = ref<string>()
+useErrorToast(problem, 'The import was not started')
 const working = ref(false)
 
 const state = computed(() => (page.value ? 'arrived' : timedOut.value ? 'none' : 'waiting'))
@@ -76,7 +77,6 @@ async function send() {
         <p v-if="page.title.trim()" class="font-medium" data-page-title>{{ page.title.trim() }}</p>
         <p class="text-sm text-ink-muted" data-page-host>{{ page.host }}</p>
       </div>
-      <AppAlert v-if="problem" title="The import was not started">{{ problem }}</AppAlert>
       <AppButton label="Import recipe" :loading="working" data-import-page @click="send" />
     </template>
     <template v-else-if="state === 'none'">

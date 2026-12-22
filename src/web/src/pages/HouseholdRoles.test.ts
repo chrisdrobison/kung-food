@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -142,9 +143,8 @@ describe('the household members and their roles, on the account page', () => {
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     click(inDialog('[data-household-step-down-yes]'))
 
-    await vi.waitFor(() => expect(section(app).querySelector('[data-household-members-problem]')).not.toBeNull())
-    expect(text(section(app).querySelector('[data-household-members-problem]'))).toContain('Could not change who is an owner')
-    expect(text(section(app).querySelector('[data-household-members-problem]'))).toContain('A household needs an owner.')
+    await expectToast('Could not change who is an owner')
+    await expectToast('A household needs an owner.')
     await vi.waitFor(() => expect(section(app).querySelector('[data-household-step-down]')).toBeNull())
     app.stop()
   })

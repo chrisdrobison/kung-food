@@ -4,6 +4,7 @@ import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { chooseFromMenu, menuButton } from '@/test/menus'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -227,9 +228,8 @@ describe('the foods someone does not eat, on the account page', () => {
 
     await openFoods(app, 'Robin')
     editor().querySelector<HTMLButtonElement>('[data-eater-food-remove]')!.click()
-    await vi.waitFor(() => expect(editor().querySelector('[data-eater-foods-problem]')).not.toBeNull())
+    await expectToast('The catalogue has no food with that id.')
 
-    expect(text(editor().querySelector('[data-eater-foods-problem]'))).toContain('The catalogue has no food with that id.')
     expect(rows()).toEqual([['peanut', 'Allergy']])
     app.unmount()
     app.stop()
@@ -248,10 +248,8 @@ describe('the foods someone does not eat, on the account page', () => {
     await vi.waitFor(() => expect(dialog()).toBeNull())
     refuse()
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-eater-foods-failed]')).not.toBeNull())
-    const said = text(app.root.querySelector('[data-eater-foods-failed]'))
-    expect(said).toContain('Could not change the foods Robin does not eat')
-    expect(said).toContain('The catalogue has no food with that id.')
+    await expectToast('Could not change the foods Robin does not eat')
+    await expectToast('The catalogue has no food with that id.')
     app.unmount()
     app.stop()
   })

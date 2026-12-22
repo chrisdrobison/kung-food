@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { problem } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { expectToast } from '@/test/toasts'
 
 const accepted = { 'POST /api/auth/password/reset/request': () => new Response(null, { status: 202 }) }
 const linkTo = (root: HTMLElement, text: string) =>
@@ -49,7 +50,7 @@ describe('forgot password page', () => {
     app.stop()
   })
 
-  it('shows the problem detail, announces it and moves focus to it when the server sends no email', async () => {
+  it('shows the problem detail in a toast when the server sends no email', async () => {
     const app = await mountRoutedApp('/forgot-password', {
       'POST /api/auth/password/reset/request': () =>
         problem(404, 'email-not-configured', 'This server cannot send email.'),
@@ -58,9 +59,7 @@ describe('forgot password page', () => {
     app.button('Send reset link').click()
     await app.settle()
 
-    const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
-    expect(alert.textContent).toContain('This server cannot send email.')
-    expect(document.activeElement).toBe(alert)
+    await expectToast('This server cannot send email.')
     app.stop()
   })
 

@@ -18,6 +18,8 @@ import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import { useAppToast } from '@/ui/useAppToast'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 const PLACE_KEY = 'kf-pantry-put-in'
 const online = useOnline()
@@ -39,6 +41,7 @@ const {
   moveStock,
   removeStock,
 } = usePantry()
+useErrorToast(() => (status.value === 'ready' ? problem.value : null))
 const live = useLiveStore()
 let unfollow: (() => void) | null = null
 
@@ -50,7 +53,7 @@ const receipting = ref(false)
 const scanning = ref(false)
 const modelOffered = ref(false)
 const announcement = ref('')
-const added = ref('')
+const toast = useAppToast()
 const place = ref('')
 const search = ref<InstanceType<typeof PantryFoodSearch> | null>(null)
 const page = ref<HTMLElement | null>(null)
@@ -126,7 +129,7 @@ async function put(food: KnownFoodDetail) {
   if (!where) return
   place.value = where.id
   if (await run(() => stockFood(where.id, food.id))) {
-    added.value = `Added ${food.name} to ${where.name}.`
+    toast.say(`Added ${food.name} to ${where.name}.`)
     await nextTick()
     search.value?.focus()
   }
@@ -166,7 +169,6 @@ watch(online, (now) => {
       </div>
 
       <div v-else-if="locations.length === 0" class="mt-4 space-y-4 sm:max-w-xl">
-        <AppAlert v-if="problem" data-pantry-problem>{{ problem }}</AppAlert>
         <PantryAddLocationForm :working="working" :offline="!online" @add="(name, done) => newLocation(name, done)" />
       </div>
 
@@ -187,13 +189,11 @@ watch(online, (now) => {
               :held-note="`Already in ${chosen?.name}.`"
               :locked="locked"
               @choose="put"
-              @typing="added = ''"
             >
               <template #before-results>
                 <AppSelect v-if="locations.length > 1" :model-value="chosen?.id ?? ''" label="Put in" :options="options" @update:model-value="place = $event" />
               </template>
             </PantryFoodSearch>
-            <p role="status" class="text-sm text-ink-muted" data-pantry-added>{{ added }}</p>
           </div>
           <AppButton v-if="modelOffered" variant="secondary" icon="lucide:camera" :disabled="!online" class="ml-auto lg:ml-0" data-pantry-photo @click="photographing = true"
             ><span class="sr-only lg:not-sr-only">From a photo</span></AppButton
@@ -217,7 +217,6 @@ watch(online, (now) => {
             Changes from others may be late.
             <AppButton variant="quiet" label="Refresh" data-pantry-refresh @click="refresh" />
           </p>
-          <AppAlert v-if="problem && !addingLocation" data-pantry-problem>{{ problem }}</AppAlert>
 
           <div class="grid items-start gap-x-8 gap-y-6" style="grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr))">
             <PantryLocationSection
@@ -240,7 +239,6 @@ watch(online, (now) => {
         <AppDialog v-model:open="addingLocation" title="Add a location">
           <div class="space-y-3">
             <PantryAddLocationForm :working="working" :offline="!online" @add="(name, done) => newLocation(name, done)" />
-            <AppAlert v-if="problem" data-pantry-problem>{{ problem }}</AppAlert>
           </div>
         </AppDialog>
         <PantryPhotoSheet v-model:open="photographing" :locations="locations" />

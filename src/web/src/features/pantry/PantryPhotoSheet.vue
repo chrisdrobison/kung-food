@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { KnownFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppFilesInput from '@/ui/AppFilesInput.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppSheet from '@/ui/AppSheet.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import PantryFoodChoices, { type PantryFood } from './PantryFoodChoices.vue'
 import PantryFoodSearch from './PantryFoodSearch.vue'
 import { failureMessage, photosRefusal, proposeFromPhotos, proposeFromReceipt } from './pantrySource'
@@ -20,6 +20,7 @@ const files = ref<File[]>([])
 const location = ref('')
 const stage = ref<'choose' | 'reading' | 'proposed'>('choose')
 const refusal = ref<string | null>(null)
+useErrorToast(refusal)
 const foods = ref<PantryFood[]>([])
 const notMatched = ref<string[]>([])
 const choosingFor = ref<string | null>(null)
@@ -89,7 +90,6 @@ async function confirm() {
     <form v-if="stage === 'choose'" class="space-y-3" novalidate data-pantry-photo-choose @submit.prevent="read">
       <AppFilesInput v-model="files" label="Photos" accept="image/*" :hint="mode === 'receipt' ? 'A long receipt can go in up to three photos. They are not kept.' : 'One to three photos. They are not kept.'" name="pantry-photos" />
       <AppSelect v-model="location" label="Location for the photos" :options="options" />
-      <AppAlert v-if="refusal" data-pantry-photo-refusal>{{ refusal }}</AppAlert>
       <div class="flex justify-end gap-2">
         <AppButton variant="secondary" label="Cancel" @click="open = false" />
         <AppButton type="submit" label="Read photos" data-pantry-photo-read />
@@ -129,7 +129,6 @@ async function confirm() {
           </li>
         </ul>
       </div>
-      <AppAlert v-if="problem" data-pantry-photo-problem>{{ problem }}</AppAlert>
       <div class="flex justify-end gap-2">
         <AppButton variant="secondary" label="Cancel" @click="open = false" />
         <AppButton type="submit" label="Put in pantry" :loading="working" :disabled="entries.length === 0" data-pantry-photo-confirm />

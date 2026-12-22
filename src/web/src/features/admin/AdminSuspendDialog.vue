@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { failureOf } from '@/features/session/useSessionStore'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { suspend } from './adminHouseholdsSource'
 import { suspendBody, suspendLabel, suspendTitle } from './adminHouseholdsText'
 
@@ -13,6 +13,7 @@ const emit = defineEmits<{ changed: [] }>()
 
 const working = ref(false)
 const failure = ref<string | null>(null)
+useErrorToast(failure)
 
 watch(open, (now) => {
   if (now) failure.value = null
@@ -38,7 +39,6 @@ async function confirm() {
 <template>
   <AppDialog v-model:open="open" :title="suspendTitle(name)">
     <p>{{ suspendBody(name) }}</p>
-    <AppAlert v-if="failure" class="mt-3">{{ failure }}</AppAlert>
     <template #actions>
       <AppButton label="Cancel" variant="secondary" @click="open = false" />
       <AppButton :label="suspendLabel" variant="danger" :loading="working" @click="confirm" />

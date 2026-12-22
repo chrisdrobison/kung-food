@@ -5,6 +5,7 @@ import { returnTarget } from '@/features/session/sessionGuard'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { toasts } from '@/test/toasts'
 
 const base = `/api/households/${householdId}`
 const bakeId = '44444444-0000-4000-8000-000000000001'
@@ -107,7 +108,7 @@ describe('the join page', () => {
     await vi.waitFor(() => expect(add(app)).not.toBeNull())
 
     add(app).click()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-join-problem]')).not.toBeNull())
+    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
     expect(app.root.querySelector('[data-cookbook-join-refusal]')).toBeNull()
 
     reachable = true

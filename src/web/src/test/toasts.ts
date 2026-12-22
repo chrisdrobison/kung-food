@@ -1,4 +1,12 @@
-import { useAppToast } from '@/ui/appToast'
+import { expect, vi } from 'vitest'
 
-// Toasts are kept for the whole page, so a test starts with none left by the one before.
-export const clearToasts = () => useAppToast().clear()
+/** What the toasts on screen say, oldest first. */
+export const toasts = () =>
+  [...document.querySelectorAll('[role="region"] li')].flatMap((toast) => {
+    const words = [...toast.querySelectorAll('[data-slot="title"], [data-slot="description"]')].map((part) => part.textContent!.trim())
+    return words.length > 0 ? [words.join(' ')] : []
+  })
+
+/** Waits for one toast, with these words in it. */
+export const expectToast = (words: string | RegExp) =>
+  vi.waitFor(() => expect(toasts()).toEqual([typeof words === 'string' ? expect.stringContaining(words) : expect.stringMatching(words)]))

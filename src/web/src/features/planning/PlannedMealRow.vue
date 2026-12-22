@@ -23,7 +23,6 @@ import { dayInWords, weekdayName } from './weekDates'
 const props = defineProps<{
   meal: PlannedMealDetail
   week: WeekPlanDetail
-  problem?: string | null
   edit: (changes: { scale: Fraction; eaterIds: string[]; note: string | null }) => Promise<boolean>
   place: (day: string, position: number) => Promise<boolean>
   remove: () => Promise<boolean>
@@ -236,7 +235,7 @@ async function take() {
       :planned-meal="{ week: week.week, mealId: meal.id }"
       @saved="emit('answered')"
     />
-    <PlanMealDialog v-if="editing" v-model:open="editing" :meal="meal" :eaters="week.eaters" :save="edit" :problem="problem" />
-    <PlanMoveDialog v-if="moving" v-model:open="moving" :meal="meal" :monday="week.week" :meals="week.meals" :place="place" :problem="problem" />
+    <PlanMealDialog v-if="editing" v-model:open="editing" :meal="meal" :eaters="week.eaters" :save="edit" />
+    <PlanMoveDialog v-if="moving" v-model:open="moving" :meal="meal" :monday="week.week" :meals="week.meals" :place="place" />
   </li>
 </template>

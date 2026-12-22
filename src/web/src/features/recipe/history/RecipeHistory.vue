@@ -5,11 +5,13 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppMenu from '@/ui/AppMenu.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { useRecipeHistory } from './useRecipeHistory'
 
 const props = defineProps<{ recipeId: string }>()
 
-const { status, failure, title, entries, notice, confirming, working, ask, cancel, restore, retry } = useRecipeHistory(props.recipeId)
+const { status, failure, title, entries, problem, confirming, working, ask, cancel, restore, retry } = useRecipeHistory(props.recipeId)
+useErrorToast(problem)
 const notFound = computed(() => failure.value?.kind === 'notFound')
 
 const when = (savedAt: string) => new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -32,7 +34,6 @@ const when = (savedAt: string) => new Date(savedAt).toLocaleString(undefined, { 
     </div>
 
     <div v-else-if="status !== 'failed'" class="mt-4 space-y-4">
-      <AppAlert v-if="notice" class="sm:max-w-2xl" :tone="notice.tone">{{ notice.message }}</AppAlert>
 
       <ol v-if="entries.length > 0" class="divide-y divide-line border-y border-line">
         <li v-for="entry in entries" :key="entry.version" data-version class="py-3">

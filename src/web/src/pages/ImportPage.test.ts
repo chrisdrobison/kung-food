@@ -6,6 +6,7 @@ import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup } from '@/test/recipeFakes'
+import { expectToast, toasts } from '@/test/toasts'
 
 const imports = `/api/households/${householdId}/imports`
 const recipes = `/api/households/${householdId}/recipes`
@@ -265,7 +266,7 @@ describe('starting an import of a file', () => {
     app.button('Import file').click()
     await later(app)
 
-    expect(text(app)).toContain('Importing needs a connection. Try again when you are back online.')
+    await expectToast('Importing needs a connection. Try again when you are back online.')
     expect(app.where().fullPath).toBe('/recipes/import?source=file')
   })
 })
@@ -467,7 +468,7 @@ describe('a draft', () => {
 
     await confirmRetry(app)
 
-    await vi.waitFor(() => expect(dialog()!.textContent).toContain('No model is available right now.'))
+    await expectToast('No model is available right now.')
     expect(app.input('Ingredient 1').value).toBe('something else')
   })
 
@@ -716,7 +717,7 @@ describe('the import from your browser section of the start page', () => {
     expect(section(app).querySelector('[data-bookmark-copy]')).not.toBeNull()
   })
 
-  it('copies the same address the link has and says Copied', async () => {
+  it('copies the same address the link has and says so in a toast', async () => {
     pointer(true)
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
@@ -726,7 +727,7 @@ describe('the import from your browser section of the start page', () => {
     await later(app)
 
     expect(writeText).toHaveBeenCalledWith(section(app).querySelector('a[data-bookmark-link]')!.getAttribute('href'))
-    expect(section(app).querySelector('[data-bookmark-copied]')!.textContent).toBe('Copied')
+    await vi.waitFor(() => expect(toasts()).toEqual(['Copied.']))
   })
 
   it('shows the code selected in a field when the clipboard refuses', async () => {
@@ -739,7 +740,7 @@ describe('the import from your browser section of the start page', () => {
     const field = section(app).querySelector<HTMLInputElement>('[data-bookmark-code]')!
     expect(field.readOnly).toBe(true)
     expect(field.value).toMatch(/^javascript:/)
-    expect(section(app).querySelector('[data-bookmark-copied]')!.textContent).toContain('It is selected')
+    expect(section(app).querySelector('[data-bookmark-not-copied]')!.textContent).toContain('It is selected')
   })
 
   it('scrolls to the section when the address ends in #bookmark', async () => {

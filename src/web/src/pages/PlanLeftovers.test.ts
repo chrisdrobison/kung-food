@@ -7,6 +7,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMealMenu, mealMenuButton, menuEntriesOf } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soupId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -173,7 +174,7 @@ describe('planning leftovers from a planned meal', () => {
 
     inDialog('[data-plan-leftovers-confirm]').click()
 
-    await vi.waitFor(() => expect(text(inDialog('[data-plan-problem]'))).toContain('Leftovers must come on a later day'))
+    await expectToast('Leftovers must come on a later day')
     expect(day(app, wednesday).querySelectorAll('[data-planned-meal]')).toHaveLength(0)
   })
 
@@ -344,7 +345,7 @@ describe('moving a meal with leftovers', () => {
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-move-form]')).not.toBeNull())
     ;(inDialog('[data-plan-move-confirm]') as HTMLButtonElement).click()
 
-    await vi.waitFor(() => expect(text(inDialog('[data-plan-problem]'))).toContain('Leftovers must come on a later day'))
+    await expectToast('Leftovers must come on a later day')
     expect(day(app, thursday).querySelectorAll('[data-planned-meal]')).toHaveLength(1)
   })
 })

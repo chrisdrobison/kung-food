@@ -6,6 +6,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const bakeId = '44444444-0000-4000-8000-000000000001'
@@ -273,7 +274,7 @@ describe('changing the order with sections', () => {
 
     altKey(recipeHandle(app, 'Soda bread'), 'ArrowDown')
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-problem]')!.textContent).toContain('put back as it was'))
+    await expectToast('put back as it was')
     expect(titles(app.root.querySelector('[data-order-list] ul'))).toEqual(['Bean stew', 'Soda bread'])
   })
 
@@ -284,7 +285,7 @@ describe('changing the order with sections', () => {
 
     altKey(recipeHandle(app, 'Soda bread'), 'ArrowDown')
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-problem]')!.textContent).toContain('Someone else changed this cookbook'))
+    await expectToast('Someone else changed this cookbook')
     expect([...app.root.querySelectorAll('[data-order-section] [data-section-name]')].map((n) => text(n))).toEqual(['Bakes', 'Soups'])
     expect(titles(app.root.querySelector('[data-order-list]'))).toEqual(['Soda bread', 'Bean stew', 'Lentil soup'])
   })

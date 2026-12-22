@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { chooseFromMenu, entryNamed, menuButton, openMenu, closeMenu } from '@/test/menus'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
@@ -161,7 +162,7 @@ describe('the password row on the account page', () => {
     type(field('New password'), 'another long password')
     confirm().click()
 
-    await vi.waitFor(() => expect(dialog()!.querySelector('[data-password-problem]')?.textContent).toContain('Too many wrong passwords.'))
+    await expectToast('Too many wrong passwords.')
     app.stop()
   })
 

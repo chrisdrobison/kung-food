@@ -6,6 +6,7 @@ import { cook, problem } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soupId } from '@/test/recipeFakes'
+import { expectToast, toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -337,7 +338,7 @@ describe('suggesting meals for the week', () => {
 
     hook('suggest-go').click()
 
-    await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-problem]')).not.toBeNull())
+    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
     expect(dialog()!.querySelector('[data-plan-proposed-day]')).toBeNull()
   })
 
@@ -351,8 +352,7 @@ describe('suggesting meals for the week', () => {
 
     hook('suggest-accept').click()
 
-    await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-problem]')).not.toBeNull())
-    expect(text(dialog()!.querySelector('[data-plan-problem]'))).toContain('12 meals')
+    await expectToast('12 meals')
     expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull()
   })
 
@@ -378,9 +378,7 @@ describe('suggesting meals for the week', () => {
 
     hook('suggest-accept').click()
 
-    await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-problem]')).not.toBeNull())
-    const lines = [...dialog()!.querySelectorAll('[data-plan-problem] p.break-words')].map((line) => text(line))
-    expect(lines).toEqual(['Nothing was added.', 'Lentil soup on Wednesday 16 December: Robin is allergic to peanut.'])
+    await expectToast('Nothing was added.\nLentil soup on Wednesday 16 December: Robin is allergic to peanut.')
     expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull()
   })
 
@@ -602,7 +600,7 @@ describe('suggesting meals for the week', () => {
       keep(wednesday).click()
       hook('suggest-others').click()
 
-      await vi.waitFor(() => expect(text(dialog()!.querySelector('[data-plan-problem]'))).toContain('Robin is allergic to peanut'))
+      await expectToast('Robin is allergic to peanut')
       expect(dialog()!.querySelector('[data-plan-proposed-day]')).not.toBeNull()
     })
   })

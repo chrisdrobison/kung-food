@@ -11,6 +11,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu from '@/ui/AppMenu.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { needsConnection } from './connectClaudeText'
 import { endConnection, loadConnections } from './oauthConnectionsSource'
 import { aboutConnections, connectionWords, connectionsTitle, serverAddress, signInSentence } from './oauthConnectionsText'
@@ -20,6 +21,7 @@ const connections = ref<OAuthConnectionDetail[] | null>(null)
 const loadFailure = ref<string | null>(null)
 const working = ref(false)
 const problem = ref<string | null>(null)
+useErrorToast(problem, 'Could not end the connection')
 const announcement = ref('')
 const ending = ref<OAuthConnectionDetail | null>(null)
 const address = serverAddress(window.location.origin)
@@ -123,7 +125,6 @@ onMounted(() => online.value && void load())
       <AppAlert tone="caution" data-connections-load-failed>{{ loadFailure }}</AppAlert>
       <AppButton variant="secondary" label="Try again" data-connections-retry @click="load" />
     </div>
-    <AppAlert v-else-if="problem" tone="caution" title="Could not end the connection" class="mt-3" data-connections-problem>{{ problem }}</AppAlert>
 
     <AppDialog v-model:open="endOpen" title="End this connection?">
       <div class="space-y-3" data-connection-end-confirm>

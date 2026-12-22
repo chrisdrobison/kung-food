@@ -7,9 +7,9 @@ import AccountRows from '@/features/account/AccountRows.vue'
 import { useOnline } from '@/features/export/useOnline'
 import { failureOf } from '@/features/recipe/recipeSource'
 import { useSessionStore } from '@/features/session/useSessionStore'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import HouseholdInvitations from '@/features/invitations/HouseholdInvitations.vue'
 import { makeCurrentHouseholdOwner, stepDownInCurrentHousehold } from './householdSource'
 import type { HouseholdView } from './useHousehold'
@@ -19,6 +19,7 @@ const props = defineProps<{ view: HouseholdView; offline?: boolean }>()
 const online = useOnline()
 const session = useSessionStore()
 const problem = ref<string | null>(null)
+useErrorToast(problem, 'Could not change who is an owner')
 const working = ref(false)
 const announcement = ref('')
 const making = ref<HouseholdMember | null>(null)
@@ -74,7 +75,6 @@ const stepDown = () => void change(stepDownInCurrentHousehold, 'You are now a me
 
     <HouseholdInvitations v-if="isOwner" :members="members" :blocked="blocked" />
 
-    <AppAlert v-if="problem" tone="caution" title="Could not change who is an owner" class="mt-3" data-household-members-problem>{{ problem }}</AppAlert>
 
     <AppDialog v-model:open="makingOpen" :title="`Make ${making?.displayName ?? ''} an owner?`">
       <p>Owners can rename the household and invite people.</p>

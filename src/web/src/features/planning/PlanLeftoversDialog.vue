@@ -4,7 +4,6 @@ import type { Fraction, NewPlannedMeal, PlannedMealDetail, WeekPlanDetail } from
 import { fractionOfScale, scaleText } from '@/features/cookLog/cookLog'
 import { parseScale } from '@/features/recipe/recipeView'
 import { factorWords } from '@/features/recipe/servings'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -21,7 +20,6 @@ const props = defineProps<{
   day?: string
   /** Whether the meal was kept. */
   add: (meal: NewPlannedMeal) => Promise<boolean>
-  problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -113,7 +111,6 @@ async function submit() {
         <p v-if="typedWords" class="mt-1 text-sm text-ink-muted" data-plan-leftovers-says>{{ sourceName }} will be changed to {{ typedWords }}.</p>
       </div>
       <AppCheckbox v-model="keep" :label="`Leave the scale as it is (${nowWords})`" data-plan-leftovers-keep-scale />
-      <AppAlert v-if="problem" data-plan-problem>{{ problem }}</AppAlert>
     </form>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" @click="open = false" />

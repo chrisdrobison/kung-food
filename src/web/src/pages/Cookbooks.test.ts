@@ -6,6 +6,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { expectToast, toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const bakeId = '44444444-0000-4000-8000-000000000001'
@@ -208,9 +209,8 @@ describe('a cookbook page', () => {
 
     altDown(handle(app, 0))
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-problem]')!.textContent).toContain('put back as it was'))
+    await expectToast('put back as it was')
     expect(rows(app)).toEqual(['Lentil soup', 'Soda bread'])
-    expect(app.root.querySelector('[data-cookbook-announcement]')!.textContent).toContain('not saved')
   })
 
   it('removes a recipe from the cookbook with its menu and keeps focus on the menu of the next recipe', async () => {
@@ -233,7 +233,7 @@ describe('a cookbook page', () => {
 
     await chooseFromMenu(recipeMenu(app, 'Soda bread'), 'Remove from cookbook')
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-problem]')).not.toBeNull())
+    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
     expect(rows(app)).toEqual(['Lentil soup', 'Soda bread'])
   })
 
@@ -264,7 +264,7 @@ describe('a cookbook page', () => {
 
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/cookbooks'))
     expect(requests(app, 'DELETE', bookPath)).toHaveLength(1)
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-notice]')!.textContent).toContain('was deleted'))
+    await vi.waitFor(() => expect(toasts()).toEqual(['“Weeknights” was deleted. Its recipes are kept.']))
   })
 
   it('edits the name and description in the same dialog', async () => {

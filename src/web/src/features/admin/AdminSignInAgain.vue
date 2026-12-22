@@ -3,7 +3,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import { useSignInMethodsStore } from '@/features/session/useSignInMethodsStore'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
@@ -69,7 +68,6 @@ async function usePassword() {
 <template>
   <AppDialog v-model:open="open" title="Sign in again" description="For your safety, sign in again to continue.">
     <div class="grid gap-3">
-      <AppAlert v-if="failure">{{ failure }}</AppAlert>
       <AppButton v-if="passkeys" label="Use a passkey" icon="lucide:key-round" :loading="working" @click="usePasskey" />
       <form v-if="methods.hasPassword" class="grid gap-3" @submit.prevent="usePassword">
         <AppField :model-value="session.account?.email ?? ''" label="Email" type="email" name="email" readonly />

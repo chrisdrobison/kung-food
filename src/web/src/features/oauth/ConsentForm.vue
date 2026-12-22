@@ -9,6 +9,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppCheckboxGroup, { type CheckboxOption } from '@/ui/AppCheckboxGroup.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { answerConsent, continueAuthorization, loadConsent, type ConsentRequest } from './consentSource'
 import { aboutConsent, allowLabel, askingTitle, callsItself, denyLabel, householdLabel, loopbackWarning, noRequest, notAccepted, permissionsLabel, sendsBackTo } from './consentText'
 
@@ -23,6 +24,7 @@ const request = computed<ConsentRequest>(() => ({
 
 const details = ref<OAuthConsentDetails | null>(null)
 const failure = ref<string | null>(null)
+useErrorToast(() => (details.value ? failure.value : null))
 const household = ref('')
 const chosen = ref<string[]>([readPermission])
 const working = ref(false)
@@ -95,7 +97,6 @@ async function answer(allow: boolean) {
           <p class="text-base font-medium text-ink">{{ permissionsLabel }}</p>
           <AppCheckboxGroup v-model="chosen" :label="permissionsLabel" :options="options" />
         </div>
-        <AppAlert v-if="failure" data-consent-failed>{{ failure }}</AppAlert>
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <AppButton variant="secondary" :label="denyLabel" :disabled="working" data-consent-deny @click="answer(false)" />
           <AppButton type="submit" :label="allowLabel" :loading="working" :disabled="!household" data-consent-allow />

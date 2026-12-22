@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -124,9 +125,8 @@ describe('the household name, on the account page', () => {
     const app = await open('Owner', { [`PUT ${base}`]: () => problem(403, 'owner-only', 'Only an owner of the household may rename it.') })
 
     await rename(app, 'The Coles')
-    await vi.waitFor(() => expect(section(app).querySelector('[data-household-problem]')).not.toBeNull())
+    await expectToast('Only an owner of the household may rename it.')
 
-    expect(text(section(app).querySelector('[data-household-problem]'))).toContain('Only an owner of the household may rename it.')
     app.stop()
   })
 

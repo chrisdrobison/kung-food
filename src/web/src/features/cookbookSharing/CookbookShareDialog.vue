@@ -9,6 +9,7 @@ import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import type { CookbookShare, ShareRole } from './cookbookSharingSource'
 import PublicPageSection from './PublicPageSection.vue'
 import { anotherHouseholdHeading, commentLine, editInfo, editLine, householdLine, linkLine, readLine, roleOptions } from './sharingWords'
@@ -20,7 +21,8 @@ const open = defineModel<boolean>('open', { default: false })
 const online = useOnline()
 const root = ref<HTMLElement | null>(null)
 const role = ref<ShareRole>('Viewer')
-const { shares, link, working, problem, announcement, load, make, end, changeRole, copy, reset } = useCookbookShares(props.cookbookId)
+const { shares, link, working, loadFailure, problem, announcement, load, make, end, changeRole, copy, reset } = useCookbookShares(props.cookbookId)
+useErrorToast(problem)
 
 watch(open, (now) => {
   if (now && online.value) void load()
@@ -82,8 +84,8 @@ const menuOf = (share: CookbookShare): MenuItem[] => [
         </div>
 
         <p v-if="!online" id="cookbook-share-offline" class="text-ink-muted" data-cookbook-share-offline>{{ needsConnection }}</p>
-        <AppAlert v-if="problem" data-cookbook-share-problem>{{ problem }}</AppAlert>
 
+        <AppAlert v-if="loadFailure" data-cookbook-share-load-failed>{{ loadFailure }}</AppAlert>
         <AppButton
           label="Make a link"
           :disabled="!online"

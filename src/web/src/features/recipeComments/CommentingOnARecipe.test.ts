@@ -11,6 +11,7 @@ import { mountApp } from '@/test/mountApp'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import RecipeConversations from './RecipeConversations.vue'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -152,7 +153,7 @@ describe('comments under a shared recipe', () => {
     await app.settle()
     sendButton(app).click()
 
-    await vi.waitFor(() => expect(text(app.root.querySelector('[data-recipe-comment-problem]'))).toBe('Your household can read this cookbook, not comment on it.'))
+    await expectToast('Your household can read this cookbook, not comment on it.')
     expect(field(app)!.value).toBe('Hello')
     expect(listed(app)).toHaveLength(1)
   })

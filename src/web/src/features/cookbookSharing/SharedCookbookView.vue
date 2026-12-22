@@ -11,12 +11,12 @@ import { todayLocal } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
 import { failureOf } from '@/features/recipe/recipeSource'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import type { RecipeListItem } from '@/api'
 import { type SharedCookbookContents, leaveShared, loadSharedCookbook, saveSharedOrder, takeOutOfShared } from './cookbookSharingSource'
 import { removeRecipeQuestion, removeRecipeWarning } from './sharingWords'
@@ -52,6 +52,7 @@ const {
     add: () => Promise.reject(new Error('A shared cookbook takes no new recipes.')),
   },
 )
+useErrorToast(changeProblem)
 
 const root = ref<HTMLElement | null>(null)
 const heading = ref<HTMLElement | null>(null)
@@ -64,6 +65,7 @@ const afterTaking = ref<string | null>(null)
 const removing = ref(false)
 const working = ref(false)
 const problem = ref<string | null>(null)
+useErrorToast(problem)
 
 const menu = computed<MenuItem[]>(() => {
   const items: MenuItem[] = []
@@ -152,7 +154,6 @@ async function remove() {
 
     <div class="mt-4 flex flex-col gap-3">
       <p v-if="editor" role="status" class="text-sm text-ink-muted empty:sr-only" data-cookbook-saved>{{ saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : '' }}</p>
-      <AppAlert v-if="changeProblem" class="sm:max-w-xl" data-cookbook-problem>{{ changeProblem }}</AppAlert>
       <p class="sr-only" role="status" aria-live="polite" data-cookbook-announcement>{{ announcement }}</p>
 
       <CookbookOrderList
@@ -210,7 +211,6 @@ async function remove() {
     <AppDialog v-model:open="removing" title="Remove this cookbook?">
       <div class="space-y-3">
         <p data-shared-remove-warning>You will need a new link to read it again.</p>
-        <AppAlert v-if="problem">{{ problem }}</AppAlert>
       </div>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="working" @click="removing = false" />

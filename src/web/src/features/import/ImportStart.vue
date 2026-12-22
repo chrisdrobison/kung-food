@@ -4,13 +4,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiProblem, type DrivePickerSettings } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import { failureOf } from '@/features/recipe/recipeSource'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import TakePhotoButton from '@/features/photo-edit/TakePhotoButton.vue'
 import ImportBookmark from './ImportBookmark.vue'
 import ImportFromDrive from './ImportFromDrive.vue'
@@ -34,6 +34,7 @@ const file = ref<File | null>(null)
 const taken = ref<File | null>(null)
 const error = ref<string>()
 const alert = ref<string>()
+useErrorToast(alert, 'The import was not started')
 const working = ref(false)
 
 const shared = sharedImportOf({ title: one(route.query.title), text: one(route.query.text), url: one(route.query.url) })
@@ -129,7 +130,6 @@ async function submit() {
       </AppInfo>
     </div>
     <form ref="form" class="mt-4 max-w-3xl space-y-4" novalidate @submit.prevent="submit">
-      <AppAlert v-if="alert" title="The import was not started">{{ alert }}</AppAlert>
       <AppSegmentedControl v-model="source" class="max-w-sm" label="What to import from" :options="sources" />
       <ImportFromDrive v-if="source === 'drive' && drive" :settings="drive" @started="driveStarted" @after-start="queue?.refresh()" />
       <div v-else-if="source === 'url' || source === 'file'" class="flex flex-col items-start gap-3 sm:flex-row">

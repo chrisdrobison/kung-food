@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household } from '@/test/recipeFakes'
+import { toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const leave = vi.hoisted(() => vi.fn())
@@ -123,7 +124,7 @@ describe('the consent page', () => {
     await vi.waitFor(() => expect(page(app).getAttribute('data-state')).toBe('ready'))
 
     app.button('Allow').click()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-consent-failed]')).not.toBeNull())
+    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
 
     expect(leave).not.toHaveBeenCalled()
   })

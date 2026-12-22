@@ -3,11 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ApiProblem } from '@/api'
 import { failureOf } from '@/features/recipe/recipeSource'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import {
   type CookbookSummary,
   type RecipeCookbook,
@@ -28,6 +28,7 @@ const loaded = ref(false)
 const open = defineModel<boolean>('open', { default: false })
 const status = ref('')
 const problem = ref<string | null>(null)
+useErrorToast(problem)
 const busy = ref<string | null>(null)
 const newName = ref('')
 const nameError = ref<string | undefined>()
@@ -138,7 +139,6 @@ async function create() {
           <AppButton variant="secondary" label="Create" :loading="busy === 'new'" data-cookbook-create @click="create" />
         </div>
         <p role="status" class="text-sm text-ink-muted" data-recipe-cookbooks-status>{{ status }}</p>
-        <AppAlert v-if="problem">{{ problem }}</AppAlert>
       </div>
       <template #actions>
         <AppButton label="Done" @click="open = false" />

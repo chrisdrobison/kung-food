@@ -8,6 +8,7 @@ import CookLogDialog from '@/features/cookLog/CookLogDialog.vue'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { mountApp } from '@/test/mountApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 
 const recipeId = '22222222-0000-4000-8000-000000000001'
 const base = `/api/households/${householdId}`
@@ -286,7 +287,7 @@ describe('what is left after a new cook', () => {
     button('Update pantry').click()
     await flushPromises()
 
-    expect(dialog()!.querySelector('[role="alert"]')!.textContent).toContain('That food is no longer there.')
+    await expectToast('That food is no longer there.')
     expect(rowsShown()).toHaveLength(3)
   })
 })
