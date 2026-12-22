@@ -1,11 +1,12 @@
 import 'fake-indexeddb/auto'
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NewRecipe, RecipeDetail, UpdatedRecipe } from '@/api'
 import { clearOffline, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { pressAndWait } from '@/test/pressAndWait'
 import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 
@@ -45,16 +46,7 @@ const bodyOf = async <T>(app: App, method: string) => {
   return request ? ((await request.json()) as T) : undefined
 }
 
-const later = async (app: App) => {
-  await app.settle()
-  await new Promise((resolve) => setTimeout(resolve, 30))
-  await app.settle()
-}
-
-const save = async (app: App) => {
-  app.button('Save recipe').click()
-  await later(app)
-}
+const save = (app: App) => pressAndWait(app.button('Save recipe'))
 
 const typeLine = async (app: App, text: string) => {
   app.type(app.input('Ingredient 1'), text)
@@ -70,6 +62,9 @@ const showParts = async (app: App, line = 1) => {
 
 const fieldsOf = (app: App, label: string) =>
   [...app.root.querySelectorAll('label')].filter((l) => l.textContent?.trim() === label)
+
+// A save opens this page; its first load can take longer than a wait allows.
+beforeAll(() => import('./RecipePage.vue'))
 
 beforeEach(async () => {
   await clearOffline()
@@ -161,7 +156,7 @@ describe('saving a new recipe', () => {
     expect(title.getAttribute('aria-invalid')).toBe('true')
     expect(document.activeElement).toBe(title)
     expect(app.root.textContent).toContain('Enter a title for the recipe.')
-    expect(app.root.querySelector('[role="alert"]')).not.toBeNull()
+    await vi.waitFor(() => expect(app.root.querySelector('[role="alert"]')).not.toBeNull())
     expect(app.requests.some((r) => r.method === 'POST')).toBe(false)
     expect(app.where().fullPath).toBe('/recipes/new')
   })
@@ -263,8 +258,7 @@ describe('editing a recipe', () => {
     expect(app.where().fullPath).toBe(`/recipes/${soupId}/edit`)
 
     app.button('Load the latest version').click()
-    await later(app)
-    expect(app.input('Title').value).toBe('Their soup')
+    await vi.waitFor(() => expect(app.input('Title').value).toBe('Their soup'))
     expect(app.root.textContent).not.toContain('Someone else saved this recipe first')
   })
 
@@ -328,8 +322,7 @@ describe('adding and removing', () => {
     expect(document.activeElement).toBe(app.input('Ingredient 2'))
 
     await chooseFromMenu(lineMenu(app, 2), 'Remove')
-    await app.settle()
-    expect(fieldsOf(app, 'Ingredient 2')).toHaveLength(0)
+    await vi.waitFor(() => expect(fieldsOf(app, 'Ingredient 2')).toHaveLength(0))
   })
 
   it('adds an ingredient group and a step group', async () => {
@@ -402,8 +395,7 @@ describe('linking an ingredient in a step', () => {
       [`PUT ${recipes}/${soupId}`]: () => Response.json({ ...linkedSoup, version: 2 }),
     })
     await chooseFromMenu(lineMenu(app, 1, 2), 'Remove')
-    await app.settle()
-    expect(app.root.querySelector('[aria-label="Ingredients linked in step 1"]')).toBeNull()
+    await vi.waitFor(() => expect(app.root.querySelector('[aria-label="Ingredients linked in step 1"]')).toBeNull())
     expect(app.input('Step 1').value).toBe('Warm the oil.')
 
     await save(app)

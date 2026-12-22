@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto'
 import { File as NodeFile } from 'node:buffer'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImportDetail, ImportDraftDetail, ImportFailureCode, ImportDraftLineDetail, NewRecipe } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { pressAndWait } from '@/test/pressAndWait'
 import { household, householdId, soup } from '@/test/recipeFakes'
 import { expectToast, toasts } from '@/test/toasts'
 
@@ -85,14 +86,11 @@ async function open(path: string, answers: Answers = {}) {
   return app
 }
 
-const later = async (app: App) => {
-  await app.settle()
-  await new Promise((resolve) => setTimeout(resolve, 30))
-  await app.settle()
-}
-
 const text = (app: App) => app.root.textContent ?? ''
 const posted = (app: App, path: string) => app.requests.filter((r) => r.method === 'POST' && new URL(r.url).pathname === path)
+
+// Starting an import and saving a draft open these pages; their first load can take longer than a wait allows.
+beforeAll(() => Promise.all([import('./ImportPage.vue'), import('./RecipePage.vue')]))
 
 beforeEach(async () => {
   await clearOffline()
@@ -111,8 +109,7 @@ describe('starting an import', () => {
     })
 
     app.type(app.input('Recipe web address'), ' https://recipes.example/pancakes ')
-    app.button('Import recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Import recipe'))
 
     expect(await posted(app, imports)[0]!.json()).toEqual({ url: 'https://recipes.example/pancakes' })
     await vi.waitFor(() => expect(app.where().fullPath).toBe(`/recipes/import/${importId}`))
@@ -124,8 +121,7 @@ describe('starting an import', () => {
     })
 
     app.type(app.input('Recipe web address'), 'not an address')
-    app.button('Import recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Import recipe'))
 
     const field = app.input('Recipe web address')
     expect(field.getAttribute('aria-invalid')).toBe('true')
@@ -137,8 +133,7 @@ describe('starting an import', () => {
   it('asks for an address when the field is empty and sends nothing', async () => {
     const app = await open('/recipes/import')
 
-    app.button('Import recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Import recipe'))
 
     expect(text(app)).toContain('Paste the address of a recipe page.')
     expect(app.requests.some((r) => r.method === 'POST')).toBe(false)
@@ -148,8 +143,7 @@ describe('starting an import', () => {
     const app = await open('/recipes/import')
 
     app.type(app.input('Recipe web address'), 'https://recipes.example/pancakes')
-    app.button('Import recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Import recipe'))
 
     expect(text(app)).toContain('Importing needs a connection')
     expect(app.where().fullPath).toBe('/recipes/import')
@@ -193,7 +187,7 @@ describe('starting an import of a file', () => {
     const app = await open('/recipes/import')
 
     ;[...app.root.querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.closest('label')?.textContent?.trim() === 'File')!.click()
-    await later(app)
+    await app.settle()
 
     expect(app.input('Recipe file').type).toBe('file')
     expect(app.button('Import file')).toBeTruthy()
@@ -206,8 +200,7 @@ describe('starting an import of a file', () => {
     })
 
     choose(app, pdf())
-    app.button('Import file').click()
-    await later(app)
+    await pressAndWait(app.button('Import file'))
 
     const request = posted(app, files)[0]!
     expect(request.headers.get('content-type')).toContain('multipart/form-data')
@@ -224,8 +217,7 @@ describe('starting an import of a file', () => {
     const app = await open('/recipes/import?source=file')
 
     if (chosen) choose(app, chosen)
-    app.button('Import file').click()
-    await later(app)
+    await pressAndWait(app.button('Import file'))
 
     expect(text(app)).toContain(message)
     expect(app.input('Recipe file').getAttribute('aria-invalid')).toBe('true')
@@ -236,11 +228,10 @@ describe('starting an import of a file', () => {
   it('drops the refusal once another file is chosen', async () => {
     const app = await open('/recipes/import?source=file')
     choose(app, pdf('stew.pdf', 10 * 1024 * 1024 + 1))
-    app.button('Import file').click()
-    await later(app)
+    await pressAndWait(app.button('Import file'))
 
     choose(app, pdf())
-    await later(app)
+    await app.settle()
 
     expect(text(app)).not.toContain('This file is larger than 10 MB.')
     expect(app.input('Recipe file').getAttribute('aria-invalid')).toBeNull()
@@ -252,8 +243,7 @@ describe('starting an import of a file', () => {
     })
 
     choose(app, pdf())
-    app.button('Import file').click()
-    await later(app)
+    await pressAndWait(app.button('Import file'))
 
     expect(text(app)).toContain('The file is larger than 10 MB.')
     expect(document.activeElement).toBe(app.input('Recipe file'))
@@ -263,8 +253,7 @@ describe('starting an import of a file', () => {
     const app = await open('/recipes/import?source=file')
 
     choose(app, pdf())
-    app.button('Import file').click()
-    await later(app)
+    await pressAndWait(app.button('Import file'))
 
     await expectToast('Importing needs a connection. Try again when you are back online.')
     expect(app.where().fullPath).toBe('/recipes/import?source=file')
@@ -432,8 +421,7 @@ describe('a draft', () => {
   const confirmRetry = async (app: App) => {
     app.button('Retry with AI').click()
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
-    dialog()!.querySelector<HTMLElement>('[data-retry-with-ai-confirm]')!.click()
-    await later(app)
+    await pressAndWait(dialog()!.querySelector<HTMLButtonElement>('[data-retry-with-ai-confirm]')!)
   }
 
   it('has AI read the page again on request and shows the new draft in place of the edited one', async () => {
@@ -552,8 +540,7 @@ describe('saving a reviewed draft', () => {
     app.type(foods[0]!, 'lemon juice')
     await app.settle()
 
-    app.button('Save recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Save recipe'))
 
     const body = (await posted(app, recipes)[0]!.json()) as NewRecipe
     expect(body.importId).toBe(importId)
@@ -576,7 +563,7 @@ describe('saving a reviewed draft', () => {
     })
 
     await app.router.push('/recipes')
-    await later(app)
+    await app.settle()
 
     expect(app.requests.some((r) => r.method === 'POST')).toBe(false)
     expect(app.where().fullPath).toBe('/recipes')
@@ -589,7 +576,7 @@ describe('saving a reviewed draft', () => {
     await app.settle()
 
     await app.router.push('/recipes')
-    await later(app)
+    await app.settle()
 
     expect(confirm).toHaveBeenCalled()
     expect(app.where().fullPath).toBe(`/recipes/import/${importId}`)
@@ -601,8 +588,7 @@ describe('saving a reviewed draft', () => {
       [`POST ${recipes}`]: () => refusal(409, 'import-already-saved', 'A recipe was already saved from that import.'),
     })
 
-    app.button('Save recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Save recipe'))
 
     expect(text(app)).toContain('A recipe was already saved from that import.')
     expect(app.input('Title').value).toBe('Buttermilk Pancakes')
@@ -633,11 +619,10 @@ describe('an import that failed', () => {
       [`GET ${imports}/${next}`]: () => Response.json(detail({ id: next, state: 'Queued', draft: null, snapshot: null })),
     })
 
-    app.button('Try again').click()
-    await later(app)
+    await pressAndWait(app.button('Try again'))
 
     expect(await posted(app, imports)[0]!.json()).toEqual({ url: 'https://recipes.example/pancakes' })
-    expect(app.where().fullPath).toBe(`/recipes/import/${next}`)
+    await vi.waitFor(() => expect(app.where().fullPath).toBe(`/recipes/import/${next}`))
   })
 })
 
@@ -724,7 +709,7 @@ describe('the import from your browser section of the start page', () => {
     const app = await open('/recipes/import')
 
     section(app).querySelector<HTMLElement>('[data-bookmark-copy]')!.click()
-    await later(app)
+    await app.settle()
 
     expect(writeText).toHaveBeenCalledWith(section(app).querySelector('a[data-bookmark-link]')!.getAttribute('href'))
     await vi.waitFor(() => expect(toasts()).toEqual(['Copied.']))
@@ -735,7 +720,7 @@ describe('the import from your browser section of the start page', () => {
     const app = await open('/recipes/import')
 
     section(app).querySelector<HTMLElement>('[data-bookmark-copy]')!.click()
-    await later(app)
+    await app.settle()
 
     const field = section(app).querySelector<HTMLInputElement>('[data-bookmark-code]')!
     expect(field.readOnly).toBe(true)
@@ -784,11 +769,10 @@ describe('an import whose recipe was deleted', () => {
       [`GET ${imports}/${next}`]: () => Response.json(detail({ id: next, state: 'Queued', draft: null, snapshot: null })),
     })
 
-    app.button('Import again').click()
-    await later(app)
+    await pressAndWait(app.button('Import again'))
 
     expect(await posted(app, imports)[0]!.json()).toEqual({ url: 'https://recipes.example/pancakes' })
-    expect(app.where().fullPath).toBe(`/recipes/import/${next}`)
+    await vi.waitFor(() => expect(app.where().fullPath).toBe(`/recipes/import/${next}`))
   })
 
   it('offers Paste again for pasted text, with no address', async () => {
@@ -869,8 +853,7 @@ describe('a draft a model filled in', () => {
   it('blocks saving until the box is ticked: nothing is sent, focus goes to the box and a message says why', async () => {
     const app = await openAi()
 
-    app.button('Save recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Save recipe'))
 
     expect(posted(app, recipes)).toHaveLength(0)
     expect(document.activeElement).toBe(confirm(app))
@@ -885,14 +868,12 @@ describe('a draft a model filled in', () => {
     })
     app.type(app.input('Ingredient 2'), '– 3 cups rice')
     await app.settle()
-    app.button('Save recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Save recipe'))
     expect(posted(app, recipes)).toHaveLength(0)
 
     confirm(app).click()
     await app.settle()
-    app.button('Save recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Save recipe'))
 
     const body = (await posted(app, recipes)[0]!.json()) as NewRecipe
     expect(body.importId).toBe(importId)
@@ -908,8 +889,7 @@ describe('a draft a model filled in', () => {
     })
 
     expect(app.root.querySelector('[data-ai-notice], [data-ai-mark], [data-ai-line], [data-ai-confirm]')).toBeNull()
-    app.button('Save recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Save recipe'))
 
     expect(((await posted(app, recipes)[0]!.json()) as NewRecipe).aiReviewed).toBeUndefined()
   })
@@ -921,8 +901,7 @@ describe('a draft a model filled in', () => {
     confirm(app).click()
     await app.settle()
 
-    app.button('Save recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Save recipe'))
 
     expect(posted(app, recipes)).toHaveLength(1)
     expect(document.activeElement).toBe(confirm(app))
@@ -972,8 +951,7 @@ describe('a draft of a recipe the household already has', () => {
       [`GET ${recipes}/new-recipe`]: () => Response.json(created),
     })
 
-    app.button('Save recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Save recipe'))
 
     const body = (await posted(app, recipes)[0]!.json()) as NewRecipe
     expect(body.importId).toBe(importId)
@@ -986,9 +964,8 @@ describe('a draft of a recipe the household already has', () => {
 
     const link = [...notice(app)!.querySelectorAll('a')].find((a) => a.textContent === 'Our pancakes')!
     link.click()
-    await later(app)
 
-    expect(app.where().fullPath).toBe(`/recipes/${existing}`)
+    await vi.waitFor(() => expect(app.where().fullPath).toBe(`/recipes/${existing}`))
     expect(posted(app, recipes)).toHaveLength(0)
   })
 
@@ -1030,8 +1007,7 @@ describe('the photo copied from the page', () => {
   })
   const keep = (app: App) => app.root.querySelector<HTMLElement>('[data-import-photo-keep] [role="checkbox"]')!
   const saved = async (app: App) => {
-    app.button('Save recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Save recipe'))
     return (await posted(app, recipes)[0]!.json()) as NewRecipe
   }
 
@@ -1165,8 +1141,7 @@ describe('the yield, times and notes of a draft', () => {
       [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
       [`GET ${recipes}/new-recipe`]: () => Response.json(created),
     })
-    app.button('Save recipe').click()
-    await later(app)
+    await pressAndWait(app.button('Save recipe'))
 
     const body = (await posted(app, recipes)[0]!.json()) as NewRecipe
     expect(body).toMatchObject({ yield: { amount: { numerator: 4, denominator: 1 }, unit: 'servings' }, prepMinutes: 10, notes: ['Keeps two days.'] })
