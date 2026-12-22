@@ -176,7 +176,7 @@ describe('starting an import of a file', () => {
     await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
     const about = document.body.querySelector('[data-info-content]')!.textContent!
     expect(about).toContain('Nothing is saved until you have reviewed it.')
-    expect(about).toContain('a Paprika .paprikarecipes file, up to 50 MB')
+    expect(about).toContain('exported from the Paprika app (.paprikarecipes), up to 50 MB')
     expect(document.body.querySelectorAll('[data-import-review-first]')).toHaveLength(1)
     expect(app.root.querySelectorAll('button[class~="bg-primary"]')).toHaveLength(1)
     expect(app.button('Import file')).toBeTruthy()
@@ -672,8 +672,8 @@ describe('the import from your browser section of the start page', () => {
     section(app).querySelector<HTMLElement>('[data-bookmark-about]')!.click()
     await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
     const about = document.body.querySelector('[data-info-content]')!.textContent!
-    expect(about).toContain('For a site that refuses Kung Food, or that you have to sign in to.')
-    expect(about).toContain('It sends the page you have open. Nothing is sent until you press Import recipe.')
+    expect(about).toContain('For recipe sites that block Kung Food or that you have to sign in to.')
+    expect(about).toContain('Nothing is sent until you press Import recipe there.')
   })
 
   it('with a mouse offers a draggable link that does nothing when clicked, and a button to copy the code', async () => {

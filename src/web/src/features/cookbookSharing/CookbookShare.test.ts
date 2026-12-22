@@ -133,7 +133,7 @@ describe('sharing a cookbook', () => {
     findDialog()!.querySelector<HTMLElement>('[data-info]')!.click()
     await vi.waitFor(() =>
       expect(readText(document.body.querySelector('[data-info-content]'))).toBe(
-        'A change shows everywhere you use the recipe. Every save is in its history, so you can restore an earlier one.',
+        'They edit your recipes, not copies, so you see their changes too. If you do not like one, restore an earlier version from the recipe’s history.',
       ),
     )
     hook('make')!.click()
@@ -269,7 +269,7 @@ describe('the public page of a cookbook', () => {
     findDialog()!.querySelector<HTMLElement>('[data-public-page] [data-info]')!.click()
     await vi.waitFor(() =>
       expect(readText(document.body.querySelector('[data-info-content]'))).toBe(
-        "It shows the recipes with their photos and notes, as they are now. Your household's name, tags and cook log are left out. Search engines are asked not to list it.",
+        "Use it to share this cookbook with people who do not use Kung Food. It shows the recipes with their photos and notes, and changes you make show there too. Your household's name, your tags and the record of what you cooked are left out. Search engines are asked not to list it.",
       ),
     )
   })

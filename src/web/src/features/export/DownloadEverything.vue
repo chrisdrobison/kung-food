@@ -21,10 +21,8 @@ const address = computed(() => (household.householdId ? buildHouseholdExportAddr
 <template>
   <AccountSection id="your-data" title="Your data" info-label="About your data" :info-attrs="{ 'data-bring-in-archive-about': '' }" data-your-data>
     <template #info>
-      <p>Download everything is a zip of every recipe, saved version, photo and cookbook.</p>
-      <p>The recipes, photos and cookbooks in a zip made by Download everything are added to this household when you bring it in.</p>
-      <p>Nothing here is changed or replaced, and a recipe that is already here is left alone.</p>
-      <p>Saved versions in the zip are not brought in.</p>
+      <p>Download everything saves one zip file with your recipes, their earlier versions, photos, cookbooks and the record of what you cooked. Keep it as a backup, or use it to move your recipes to another household or server. Your meal plan, shopping list, pantry and the people who eat here are not in it.</p>
+      <p>Bring in an archive adds the contents of a zip like that to this household. Nothing here is overwritten: a recipe that is exactly the same is skipped, and one you have changed since comes in as a second copy. Earlier versions are not brought in.</p>
     </template>
     <AccountRows>
       <AccountRow name="Download everything">

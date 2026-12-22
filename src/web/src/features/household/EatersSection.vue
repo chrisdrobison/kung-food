@@ -175,12 +175,14 @@ function buildEaterMenu(eater: EaterDetail): MenuItem[] {
   <AccountSection
     id="eaters"
     title="People who eat here"
-    info-label="About foods someone does not eat"
-    :info-attrs="{ 'data-eater-foods-about': '' }"
+    info-label="About people who eat here"
+    :info-attrs="{ 'data-eaters-about': '' }"
     data-eaters
   >
     <template #info>
-      <p>A recipe with one of these foods says so above its ingredients and is left out when Kung Food suggests meals.</p>
+      <p>Tell Kung Food who you cook for, so it can warn you about their allergies and suggest meals they like.</p>
+      <p>Add anyone who does not sign in, such as a child. People who sign in are listed already. Then open the … menu beside a name to note allergies and foods that person does not eat.</p>
+      <p>Recipes with those foods show a warning, and Suggest meals on the Plan page leaves them out when that person is eating. After you cook a recipe, note who liked it, and Suggest meals picks it more often.</p>
     </template>
     <div ref="root">
       <p class="sr-only" role="status" aria-live="polite" data-eaters-announcement>{{ announcement }}</p>

@@ -166,7 +166,7 @@ describe('the weight view of a recipe', () => {
   it('says what the mark means under the ingredients, and only when a line is an estimate', async () => {
     const app = await open()
     await chooseUnits(app.root, 'Grams')
-    expect(pageNote(app)).toBe('~ marks an estimate from USDA average weights.')
+    expect(pageNote(app)).toBe('~ means about: the weight is estimated from averages for that food.')
 
     await chooseUnits(app.root, 'Metric')
     expect(pageNote(app)).toBeUndefined()
@@ -224,7 +224,7 @@ describe('the weight view in ounces', () => {
     await chooseUnits(app.root, 'Ounces')
 
     expect(amounts(app)).toEqual(['~9 oz', '7 oz', '½ tsp', '~¼ to ¼ oz', '1 cup', ''])
-    expect(pageNote(app)).toBe('~ marks an estimate from USDA average weights.')
+    expect(pageNote(app)).toBe('~ means about: the weight is estimated from averages for that food.')
   })
 
   it('scales in ounces and crosses into pounds', async () => {
@@ -272,7 +272,7 @@ describe('cook mode in the weight view', () => {
       ['~250 g', 'all-purpose flour'],
     ])
     expect(app.root.querySelectorAll('[data-step-ingredient] [data-weight-estimate]')).toHaveLength(1)
-    expect((await openNote(app, '[data-step-ingredients]', '#kf-night')).textContent).toBe('~ marks an estimate from USDA average weights.')
+    expect((await openNote(app, '[data-step-ingredients]', '#kf-night')).textContent).toBe('~ means about: the weight is estimated from averages for that food.')
     expect([...app.root.querySelectorAll('[data-inline-amount]')].map((a) => a.textContent!.trim())).toEqual(['(200 g)', '(~250 g)'])
   })
 

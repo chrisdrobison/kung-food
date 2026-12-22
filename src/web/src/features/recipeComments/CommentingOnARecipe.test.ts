@@ -178,7 +178,7 @@ describe('comments under a shared recipe', () => {
     const info = app.root.querySelector<HTMLElement>('[data-recipe-comment-composer] [data-info]')!
     expect(info.getAttribute('aria-label')).toBe('About comments')
     info.click()
-    await vi.waitFor(() => expect(readText(document.body.querySelector('[data-info-content]'))).toBe("Everyone who has this cookbook sees it, with your name and your household's."))
+    await vi.waitFor(() => expect(readText(document.body.querySelector('[data-info-content]'))).toBe("Everyone who has this cookbook sees your comment, with your name and your household's name."))
   })
 
   it('asks before deleting a comment of the person, then removes it and says so', async () => {

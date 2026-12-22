@@ -16,7 +16,7 @@ const untimed = computed(() => listUntimedDishes(props.menu))
     <div class="flex items-center gap-1">
       <h2 id="menu-timeline-title" class="text-lg font-semibold">Timeline</h2>
       <AppInfo label="About the timeline">
-        <p>Times count back from serving, from each recipe's total, prep and cook times. Scale does not change them.</p>
+        <p>When to start each dish so that everything is ready at serving time. The times come from the recipes and do not grow when you make more, so allow extra for a big batch.</p>
       </AppInfo>
     </div>
     <div v-for="day in days" :key="day.heading ?? 'day'" class="mt-2" data-menu-timeline-day>

@@ -206,7 +206,7 @@ describe('choosing among the recipes found in a document', () => {
     expect(button.textContent).toContain('Import it all as one recipe')
     expect(button.disabled).toBe(false)
     app.root.querySelector<HTMLElement>('[data-import-whole-about]')!.click()
-    await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')?.textContent).toContain('Use this if the file is really one recipe.'))
+    await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')?.textContent).toContain('Use this if the file is really one recipe in several parts'))
     document.body.querySelector<HTMLElement>('[data-import-whole-about]')!.click()
 
     button.click()
