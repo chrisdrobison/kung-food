@@ -1,4 +1,4 @@
-#:sdk Cake.Sdk@7.0.0
+#:sdk Cake.Sdk@7.1.0
 
 using System.Diagnostics;
 using System.IO.Compression;
@@ -227,11 +227,13 @@ Task("Generate-FoodData")
     .Does(() =>
     {
         var usda = downloads.Combine("usda-sr-legacy").FullPath;
-        var foodCsv = System.IO.Directory
-            .EnumerateFiles(usda, "food.csv", SearchOption.AllDirectories)
+        var foodCsv = System
+            .IO.Directory.EnumerateFiles(usda, "food.csv", SearchOption.AllDirectories)
             .FirstOrDefault();
         if (foodCsv is null)
-            throw new CakeException($"No food.csv under {usda}. Delete it and run Download-Data again.");
+            throw new CakeException(
+                $"No food.csv under {usda}. Delete it and run Download-Data again."
+            );
         Run(
             "dotnet",
             $"run --project tools/food-weights --configuration {configuration} -- \"{System.IO.Path.GetDirectoryName(foodCsv)}\""
