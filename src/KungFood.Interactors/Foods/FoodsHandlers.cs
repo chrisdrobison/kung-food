@@ -9,7 +9,7 @@ namespace KungFood.Interactors.Foods;
 [WolverineHandler]
 public static class FoodsHandlers
 {
-    public static async Task<Result<IReadOnlyList<Food>>> Handle(
+    public static async Task<Result<IReadOnlyList<FoodMatch>>> Handle(
         SearchFoods query,
         IFoodCatalogue foods,
         CancellationToken cancellationToken

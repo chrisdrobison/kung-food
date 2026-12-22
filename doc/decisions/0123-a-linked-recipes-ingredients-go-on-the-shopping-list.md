@@ -33,4 +33,4 @@ Pantry fit following a link (in the recipe dialog or "leave out what you have" i
 2. **Ticking the linked recipe's lines in the dialog.** The left-out ids name the outer recipe's lines; a second set of ids would need a second answer from the API for a first version.
 3. **Following nested links.** Walking links needs the loop guard ([ADR 0115](0115-an-ingredient-line-links-to-a-recipe.md), cost 1).
 
-Added later: see [ADR 0165](0165-food-warnings-and-the-pantry-follow-a-linked-recipe.md): "Leave out what the pantry has" for a week, and food warnings, follow a link.
+Added later: see [ADR 0166](0166-food-warnings-and-the-pantry-follow-a-linked-recipe.md): "Leave out what the pantry has" for a week, and food warnings, follow a link.

@@ -21,8 +21,8 @@ import {
   stockPantryFood,
   stockPantryFoods,
   suggestRecipeSubstitutes,
+  type FoundFoodDetail,
   type Fraction,
-  type KnownFoodDetail,
   type PantryAmount,
   type PantryDetail,
   type PantryBarcodeLookupDetail,
@@ -138,7 +138,7 @@ export async function removeStock(stockId: string): Promise<PantryDetail> {
   return (await removePantryStock({ path: { householdId, stockId } })).data
 }
 
-export async function findFoods(text: string, signal?: AbortSignal): Promise<KnownFoodDetail[]> {
+export async function findFoods(text: string, signal?: AbortSignal): Promise<FoundFoodDetail[]> {
   const householdId = await resolveHouseholdId()
   return (await searchFoods({ path: { householdId }, query: { q: text }, signal })).data
 }

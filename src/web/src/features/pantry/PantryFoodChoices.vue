@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { KnownFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
+import type { FoundFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppSelect from '@/ui/AppSelect.vue'
@@ -24,7 +24,7 @@ const props = defineProps<{
   notes?: Record<string, string | null | undefined>
 }>()
 const entries = defineModel<PantryPlacement[]>('entries', { default: () => [] })
-const emit = defineEmits<{ choose: [locationId: string]; change: [foodId: string, to: KnownFoodDetail] }>()
+const emit = defineEmits<{ choose: [locationId: string]; change: [foodId: string, to: FoundFoodDetail] }>()
 
 const ticked = ref<Record<string, boolean>>({})
 const where = ref<Record<string, string>>({})
@@ -51,7 +51,7 @@ function choose(foodId: string, locationId: string) {
   emit('choose', locationId)
 }
 
-function change(foodId: string, to: KnownFoodDetail) {
+function change(foodId: string, to: FoundFoodDetail) {
   where.value[to.id] = findStockedLocationId(to.id) ?? where.value[foodId] ?? getStartingPlace(to.id)
   ticked.value[to.id] = true
   changing.value = null

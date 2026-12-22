@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import type { EaterFoodRequest, EaterDetail, FoodExclusionKind, KnownFoodDetail } from '@/api'
+import type { EaterFoodRequest, EaterDetail, FoodExclusionKind, FoundFoodDetail } from '@/api'
 import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -21,7 +21,7 @@ const kindOptions = [
 ]
 
 const text = ref('')
-const found = ref<KnownFoodDetail[] | null>(null)
+const found = ref<FoundFoodDetail[] | null>(null)
 const searching = ref(false)
 const saving = ref(false)
 const problem = ref<string | null>(null)
@@ -101,7 +101,7 @@ async function save(list: EaterFoodRequest[], said: string) {
   }
 }
 
-async function add(food: KnownFoodDetail, kind: FoodExclusionKind) {
+async function add(food: FoundFoodDetail, kind: FoodExclusionKind) {
   if (!props.eater) return
   if (await save([...toFoodRequests(foods.value), { food: food.id, kind }], `${food.name} was added for ${props.eater.name}.`)) {
     text.value = ''

@@ -37,4 +37,4 @@ Blocking the plan, warnings on the shopping list and in cook mode, Suggest meals
 3. **An alert per row.** A week can hold many meals; a named list is quieter and still read to a screen reader.
 4. **Storing conflicts on the plan.** They would go stale when a recipe, the catalogue or an eater's list changed.
 
-Added later: see [ADR 0165](0165-food-warnings-and-the-pantry-follow-a-linked-recipe.md) for the foods of a linked recipe.
+Added later: see [ADR 0166](0166-food-warnings-and-the-pantry-follow-a-linked-recipe.md) for the foods of a linked recipe.

@@ -1,4 +1,4 @@
-# 0165: Food warnings and the week's pantry check follow a linked recipe: its foods count as foods of the line that links to it, at any depth for warnings and one level for the list
+# 0166: Food warnings and the week's pantry check follow a linked recipe: its foods count as foods of the line that links to it, at any depth for warnings and one level for the list
 
 Date: 2026-12-22. Status: accepted.
 

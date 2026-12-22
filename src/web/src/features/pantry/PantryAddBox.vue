@@ -1,0 +1,256 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
+import type { PantryLocationDetail, StockState } from '@/api'
+import { useMediaQuery } from '@/layout/useMediaQuery'
+import AppAlert from '@/ui/AppAlert.vue'
+import AppButton from '@/ui/AppButton.vue'
+import AppCombobox from '@/ui/AppCombobox.vue'
+import AppToggleChip from '@/ui/AppToggleChip.vue'
+import { useAppToast } from '@/ui/useAppToast'
+import { buildAddOptions, findExactOption, type AddOption } from './pantryAdd'
+import { useFoodSearch } from './useFoodSearch'
+import { usePantry } from './usePantry'
+
+const PLACE_KEY = 'kf-pantry-put-in'
+
+const props = defineProps<{
+  locations: PantryLocationDetail[]
+  locked: boolean
+  /** Runs a change of the pantry, holding the page's controls while it is on its way. */
+  run: (action: () => Promise<boolean>) => Promise<boolean>
+}>()
+
+const { problem, stockFood, setState, removeStock } = usePantry()
+const toast = useAppToast()
+const combobox = useTemplateRef<{ focus: () => void; blur: () => void }>('combobox')
+const holder = useTemplateRef<HTMLElement>('holder')
+const addToId = useId()
+
+const readRememberedPlace = () => {
+  try {
+    return localStorage.getItem(PLACE_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+const place = ref(readRememberedPlace())
+watch(place, (value) => {
+  try {
+    localStorage.setItem(PLACE_KEY, value)
+  } catch {
+    // The choice then lasts only until the page closes.
+  }
+})
+const chosen = computed(() => props.locations.find((location) => location.id === place.value) ?? props.locations[0])
+
+const text = ref('')
+const open = ref(false)
+const { found, problem: searchProblem, isCurrent, retry, waitForCurrent } = useFoodSearch(text)
+const options = computed(() => buildAddOptions(found.value ?? [], props.locations, chosen.value?.id ?? ''))
+const exact = computed(() => findExactOption(options.value))
+const message = computed(() => searchProblem.value ?? (isCurrent.value && found.value?.length === 0 ? 'No food by that name.' : undefined))
+const status = computed(() => {
+  if (!open.value || !isCurrent.value || !found.value) return ''
+  const count = found.value.length
+  return count === 0 ? 'No food by that name.' : `${count} ${count === 1 ? 'food' : 'foods'}. Use the up and down arrows and Enter.`
+})
+
+// Under 768 px the box fills the screen while its field is in use.
+const wide = useMediaQuery('(min-width: 48rem)')
+const engaged = ref(false)
+const full = computed(() => engaged.value && !wide.value)
+const heldHeight = ref<string>()
+const frame = ref<{ top?: string; height?: string }>({})
+let focusingQuietly = false
+
+function engage() {
+  if (focusingQuietly || engaged.value) return
+  heldHeight.value = holder.value ? `${holder.value.offsetHeight}px` : undefined
+  engaged.value = true
+}
+
+/** Puts focus in the field without filling a phone's screen; a tap or typing does that. */
+function focus() {
+  focusingQuietly = true
+  combobox.value?.focus()
+  focusingQuietly = false
+}
+
+function close() {
+  engaged.value = false
+  open.value = false
+  combobox.value?.blur()
+}
+
+/** Sizes the full screen to what the keyboard leaves in view. */
+function fitToViewport() {
+  const view = window.visualViewport
+  frame.value = view ? { top: `${view.offsetTop}px`, height: `${view.height}px` } : {}
+}
+
+function releaseScreen() {
+  document.documentElement.style.overflow = ''
+  window.visualViewport?.removeEventListener('resize', fitToViewport)
+  window.visualViewport?.removeEventListener('scroll', fitToViewport)
+}
+
+watch(full, (now) => {
+  if (!now) return releaseScreen()
+  document.documentElement.style.overflow = 'hidden'
+  fitToViewport()
+  window.visualViewport?.addEventListener('resize', fitToViewport)
+  window.visualViewport?.addEventListener('scroll', fitToViewport)
+})
+onBeforeUnmount(() => {
+  if (full.value) releaseScreen()
+})
+
+interface Said {
+  message: string
+  undo?: () => void
+}
+
+/** The last change, told in the full screen, where the keyboard would cover a toast. */
+const said = ref<Said | null>(null)
+const refusal = ref<string | null>(null)
+let toastId: string | number | undefined
+
+function tell(words: string, undo?: () => void) {
+  if (full.value) {
+    said.value = { message: words, undo }
+    return
+  }
+  said.value = null
+  if (toastId !== undefined) toast.take(toastId)
+  toastId = toast.say(words, undo && { label: 'Undo', run: undo })
+}
+
+async function save(action: () => Promise<boolean>) {
+  refusal.value = null
+  const saved = await props.run(action)
+  if (!saved) refusal.value = problem.value
+  return saved
+}
+
+async function undo(stockId: string, before: StockState | undefined) {
+  said.value = null
+  if (await save(() => (before ? setState(stockId, before) : removeStock(stockId)))) tell('Undone.')
+}
+
+let saving = false
+
+async function pick({ food, stock, action }: AddOption) {
+  const where = chosen.value
+  if (!where || saving || props.locked) return
+  place.value = where.id
+  if (action === 'Already here') return tell(`${food.name} is already in ${where.name}.`)
+  const typed = text.value
+  saving = true
+  try {
+    if (!(await save(() => (stock ? setState(stock.id, 'Have') : stockFood(where.id, food.id))))) return
+    const stockId = stock?.id ?? props.locations.find((location) => location.id === where.id)?.stock.find((held) => held.foodId === food.id)?.id
+    if (text.value === typed) text.value = ''
+    tell(stock ? `Restocked ${food.name} in ${where.name}.` : `Added ${food.name} to ${where.name}.`, stockId ? () => void undo(stockId, stock?.state) : undefined)
+    await nextTick()
+    focus()
+  } finally {
+    saving = false
+  }
+}
+
+let awaited: string | null = null
+
+/** Enter with no row active: once the results for the text are in, picks the food it names exactly. */
+async function pickExactWhenFound() {
+  const typed = text.value
+  if (!typed.trim() || isCurrent.value || awaited === typed) return
+  awaited = typed
+  const current = await waitForCurrent()
+  if (awaited === typed) awaited = null
+  const named = options.value[exact.value]
+  if (current && open.value && named) await pick(named)
+}
+
+watch(text, (value) => {
+  awaited = null
+  refusal.value = null
+  if (value) engage()
+})
+
+defineExpose({ focus })
+</script>
+
+<template>
+  <div ref="holder" :style="full ? { minHeight: heldHeight } : undefined">
+    <div
+      :class="full ? 'fixed inset-0 z-30 flex flex-col bg-ground px-[max(1rem,env(safe-area-inset-left))] pt-[max(0.75rem,env(safe-area-inset-top))] pb-[env(safe-area-inset-bottom)]' : ''"
+      :style="full ? frame : undefined"
+      :data-full="full ? '' : undefined"
+      data-pantry-add-box
+    >
+      <AppCombobox
+        ref="combobox"
+        v-model="text"
+        v-model:open="open"
+        label="Add a food"
+        placeholder="Add a food"
+        hide-label
+        clear-label="Clear the food search"
+        :maxlength="100"
+        :inline="full"
+        :options="options"
+        :option-key="(option: AddOption) => option.food.id"
+        :start="exact"
+        :stale="!isCurrent"
+        :message="message"
+        @pick="pick"
+        @submit="pickExactWhenFound"
+        @focus="engage"
+        @leave="engaged = false"
+        @escape="full && close()"
+      >
+        <template #before>
+          <div v-if="locations.length > 1" role="group" :aria-labelledby="addToId" class="flex flex-wrap items-center gap-2 pointer-coarse:gap-3">
+            <span :id="addToId" class="text-sm text-ink-muted">Add to</span>
+            <AppToggleChip
+              v-for="location in locations"
+              :key="location.id"
+              :label="location.name"
+              :pressed="location.id === chosen?.id"
+              :data-pantry-add-place="location.id"
+              @mousedown.prevent
+              @toggle="place = location.id"
+            />
+          </div>
+        </template>
+        <template v-if="full" #trailing>
+          <AppButton variant="quiet" label="Done" data-pantry-add-done @click="close" />
+        </template>
+        <template v-if="full" #between>
+          <div class="flex items-center justify-between gap-2" :class="said ? '' : 'sr-only'">
+            <p role="status" class="min-w-0 break-words" data-pantry-add-said>{{ said?.message }}</p>
+            <AppButton v-if="said?.undo" variant="secondary" label="Undo" data-pantry-add-undo @mousedown.prevent @click="said.undo()" />
+          </div>
+          <p v-if="refusal" class="text-tone-bad-ink" data-pantry-add-problem>{{ refusal }}</p>
+        </template>
+        <template #option="{ option }">
+          <div class="flex w-full items-center gap-3" data-pantry-food-result :data-food-id="option.food.id">
+            <span class="min-w-0 flex-1 break-words">
+              <span data-pantry-result-part>{{ option.food.name }}</span>
+              <span v-if="option.note" class="ml-2 text-sm text-ink-muted" data-pantry-result-part>{{ option.note }}</span>
+            </span>
+            <span class="shrink-0 text-sm font-medium" :class="option.action === 'Already here' ? 'text-ink-muted' : 'text-primary'" data-pantry-result-part>{{ option.action }}</span>
+          </div>
+        </template>
+        <template #message>
+          <div v-if="searchProblem" class="space-y-2" data-pantry-search-failed>
+            <AppAlert tone="caution">{{ searchProblem }}</AppAlert>
+            <AppButton variant="secondary" label="Try again" @mousedown.prevent @click="retry" />
+          </div>
+          <p v-else class="text-ink-muted" data-pantry-food-nothing>{{ message }}</p>
+        </template>
+      </AppCombobox>
+      <p role="status" class="sr-only" data-pantry-add-status>{{ status }}</p>
+    </div>
+  </div>
+</template>

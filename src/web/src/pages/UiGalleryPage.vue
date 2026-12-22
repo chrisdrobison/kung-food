@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
+import AppCombobox from '@/ui/AppCombobox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
@@ -33,6 +34,9 @@ const scaleOptions = [
   { label: 'One', value: 'one' },
   { label: 'Double', value: 'double' },
 ]
+const fruit = ref('')
+const fruitOpen = ref(false)
+const fruitOptions = computed(() => ['Apple', 'Apricot', 'Banana', 'Fig'].filter((one) => fruit.value && one.toLowerCase().includes(fruit.value.toLowerCase())))
 const tab = ref('ingredients')
 const tabs = [
   { label: 'Ingredients', value: 'ingredients' },
@@ -130,6 +134,22 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
       <h2 id="g-search" class="text-lg font-semibold">Search field</h2>
       <AppSearchField v-model="search" label="Search recipes" />
       <AppSearchField v-model="search" label="Search recipes, label hidden" placeholder="Search recipes" hide-label />
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-combobox">
+      <h2 id="g-combobox" class="text-lg font-semibold">Combobox</h2>
+      <AppCombobox
+        v-model="fruit"
+        v-model:open="fruitOpen"
+        label="Fruit"
+        placeholder="Type a fruit"
+        :options="fruitOptions"
+        :option-key="(one: string) => one"
+        :message="fruit && fruitOptions.length === 0 ? 'No fruit by that name.' : undefined"
+        @pick="fruit = $event"
+      >
+        <template #option="{ option }">{{ option }}</template>
+      </AppCombobox>
     </section>
 
     <section class="space-y-3" aria-labelledby="g-photo">
