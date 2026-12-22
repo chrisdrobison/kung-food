@@ -39,6 +39,7 @@ const {
   setAmount,
   setUseBy,
   moveStock,
+  linkStock,
   removeStock,
 } = usePantry()
 useErrorToast(() => (status.value === 'ready' ? problem.value : null))
@@ -135,6 +136,10 @@ async function put(food: KnownFoodDetail) {
   }
 }
 
+async function link(stockId: string, foodId: string, done: () => void) {
+  if (await run(() => linkStock(stockId, foodId))) done()
+}
+
 async function addNewLocation(name: string, done: () => void) {
   if (await run(() => addLocation(name))) {
     done()
@@ -185,7 +190,7 @@ watch(online, (now) => {
               hide-label
               action="Add"
               :action-for="(name) => `Add ${name} to ${chosen?.name}`"
-              :held="chosen?.stock.map((stock) => stock.foodId) ?? []"
+              :held="chosen?.stock.flatMap((stock) => stock.foodId ?? []) ?? []"
               :held-note="`Already in ${chosen?.name}.`"
               :locked="locked"
               @choose="put"
@@ -229,6 +234,7 @@ watch(online, (now) => {
               @state="changeState"
               @amount="changeAmount"
               @use-by="changeUseBy"
+              @link="link"
               @move="(stockId, locationId) => removeRowAndMoveFocus(location.id, stockId, () => moveStock(stockId, locationId), `Moved ${getStockName(stockId)} to ${locations.find((l) => l.id === locationId)?.name}.`)"
               @remove="(stockId) => removeRowAndMoveFocus(location.id, stockId, () => removeStock(stockId), `Removed ${getStockName(stockId)} from ${location.name}.`)"
             />

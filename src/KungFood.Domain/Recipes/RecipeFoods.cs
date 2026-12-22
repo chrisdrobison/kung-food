@@ -1,4 +1,5 @@
 using KungFood.Domain.Foods;
+using KungFood.Domain.Pantry;
 using KungFood.Kitchen;
 
 namespace KungFood.Domain.Recipes;
@@ -84,10 +85,11 @@ public static class RecipeFoods
                 .Select(l => new LineFood(l.LineId, l.Known!)),
         ];
 
-    /// <summary>How many lines of each recipe have text and a food the catalogue does not know.</summary>
+    /// <summary>How many lines of each recipe have text, a food the catalogue does not know and no own item on hand for it.</summary>
     public static Dictionary<Guid, int> CountUnrecognisedLines(
         IEnumerable<RecipeLineText> lines,
-        FoodCatalogue catalogue
+        FoodCatalogue catalogue,
+        IReadOnlySet<string>? ownOnHand = null
     ) =>
         lines
             .GroupBy(l => l.RecipeId)
@@ -97,6 +99,10 @@ public static class RecipeFoods
                     g.Count(l =>
                         !string.IsNullOrWhiteSpace(l.Text)
                         && catalogue.Match(l.Text, l.Food) is null
+                        && !(
+                            ownOnHand is not null
+                            && PantryRules.IsCoveredByOwnItem(l.Text, l.Food, ownOnHand)
+                        )
                     )
             );
 }

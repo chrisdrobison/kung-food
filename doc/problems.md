@@ -132,7 +132,8 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 | `urn:kungfood:problem:pantry-barcode-invalid` | 400 | A barcode (`GET .../pantry/barcodes/{code}`, or the `barcode` of an entry of `POST .../pantry/stock`) is not 8, 12 or 13 digits with a GS1 check digit that holds. Nothing is looked up and nothing is changed. |
 | `urn:kungfood:problem:pantry-entries-invalid` | 400 | The entries of a request to put foods in the pantry are fewer than 1 or more than 100, or name a food more than once for the same location. Nothing is changed. |
 | `urn:kungfood:problem:pantry-food-already-stocked` | 409 | The location already holds stock of that food; change its state or amount instead. Nothing is added. |
-| `urn:kungfood:problem:pantry-food-unknown` | 400 | The `foodId` of a food to put in a pantry location is missing, or the catalogue has no food with that id. Nothing is added. |
+| `urn:kungfood:problem:pantry-food-unknown` | 400 | The catalogue has no food with the `foodId` given to put in a pantry location or to link an own item to. Nothing is changed. |
+| `urn:kungfood:problem:pantry-item-name-invalid` | 400 | What to put in a pantry location is named by both a `foodId` and a `name`, or by neither, or its `name` is blank, has no letter or digit or is over 100 characters once trimmed and runs of spaces made one. Words in parentheses do not count. Nothing is added. |
 | `urn:kungfood:problem:pantry-name-invalid` | 400 | The name of a pantry location to add or rename to is missing or blank (`reason` is `missing`) or over 40 characters once trimmed (`too-long`). Nothing is changed. |
 | `urn:kungfood:problem:pantry-name-taken` | 409 | Another location of the household's pantry has that name, ignoring case. Nothing is changed. |
 | `urn:kungfood:problem:pantry-order-invalid` | 400 | The ids given to put the pantry's locations in order do not name each location of the household exactly once. Nothing is changed. |

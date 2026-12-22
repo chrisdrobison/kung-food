@@ -35,9 +35,10 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Device copy | The shopping list as the device last had it from the server, shown when offline ([ADR 0050](decisions/0050-offline-shopping-list.md)). |
 | Change queue | The shopping list changes a device made while offline, kept in order and sent when the connection returns ([ADR 0050](decisions/0050-offline-shopping-list.md)). |
 | Live notice | What the server sends connected devices when something changed: the entity and its new version, no data ([ADR 0049](decisions/0049-live-shopping-list.md)). |
-| Pantry | What a household has in the house: its locations and the foods stocked in each ([ADR 0079](decisions/0079-pantry-by-hand.md)). Type: `HouseholdPantry`. |
+| Pantry | What a household has in the house: its locations and the foods and own items stocked in each ([ADR 0079](decisions/0079-pantry-by-hand.md)). Type: `HouseholdPantry`. |
 | Location (pantry) | A place the household names itself, such as Freezer. Its name is 1 to 40 characters and unique in the household ignoring case. Type: `PantryLocation`. |
-| Stock | A catalogue food in one location with a state (have, low or out) and an optional exact amount. A food is in a location once. Type: `PantryStock`. |
+| Stock | A catalogue food or an own item in one location with a state (have, low or out) and an optional exact amount. Each is in a location once. Type: `PantryStock`. |
+| Own item | Something stocked in the pantry in the member's own words, because no catalogue food is it ([ADR 0166](decisions/0166-own-items-in-the-pantry.md)). |
 | Contribution | What one ingredient line adds to a shopping item: its recipe, text, exact amount and scale. |
 | Cook mode | A full-screen layout for cooking, one step at a time ([ADR 0039](decisions/0039-cook-mode.md)). |
 | Copy (of a shared recipe) | A copy of a shared recipe saved into your household, with the other household's name and a link to the original. The two are separate afterwards ([ADR 0096](decisions/0096-saving-a-copy-of-a-shared-recipe.md)). |
@@ -142,7 +143,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Term | Meaning |
 |---|---|
 | Pantry fit | For each ingredient line of a recipe, whether it is on hand, to buy, a staple the pantry does not list, or unrecognised by the food list; a to-buy line with a usable substitute is a substitute line; the recipe's missing foods are the rest of those to buy ([ADR 0090](decisions/0090-pantry-fit-on-recipes.md), [ADR 0092](decisions/0092-curated-substitutes.md)). |
-| Pantry item | A food in a location with a stock level and an optional amount and use-by date. |
+| Pantry item | A food or own item in a location with a stock level and an optional amount and use-by date. |
 | Use-by date | The day a pantry item should be used by: a calendar day on one stock, set only while it is have or low and cleared when it is out ([ADR 0091](decisions/0091-use-by-dates.md)). Suggest meals prefers a meal that uses a food before its date. |
 | Shopping list | The household's single list and source of truth ([ADR 0048](decisions/0048-shopping-list.md)). |
 | Shopping list item | One entry on the shopping list: a food, quantity, unit, source recipes, store and aisle. |

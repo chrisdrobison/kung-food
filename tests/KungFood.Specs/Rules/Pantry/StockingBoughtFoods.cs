@@ -45,7 +45,7 @@ public class StockingBoughtFoods
         var change = PantryRules.StockFoods(CreatePantry(), [new(Cupboard, "rice")], Guid.NewGuid);
 
         var cupboard = GetChangedPantry(change).Locations.Single(l => l.Id == Cupboard);
-        await Assert.That(cupboard.Stock.Select(s => s.FoodId)).IsEquivalentTo(["flour", "rice"]);
+        await Assert.That(cupboard.Stock.Select(s => s.FoodId!)).IsEquivalentTo(["flour", "rice"]);
         await Assert
             .That(FindStock(GetChangedPantry(change), Cupboard, "rice").State)
             .IsEqualTo(StockState.Have);

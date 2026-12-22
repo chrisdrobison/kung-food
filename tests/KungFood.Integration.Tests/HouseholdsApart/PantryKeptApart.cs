@@ -1,6 +1,7 @@
 using KungFood.Domain.Pantry;
 using KungFood.Repositories;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace KungFood.Integration.Tests.HouseholdsApart;
 
@@ -8,6 +9,36 @@ public class PantryKeptApart
 {
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]
     public required RunningSystem System { get; init; }
+
+    [Test]
+    [Arguments("NULL")]
+    [Arguments("'green-pea'")]
+    public async Task A_stock_is_stored_only_as_a_food_or_an_own_item_and_never_both_or_neither(
+        string food
+    )
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var pantry = scope.ServiceProvider.GetRequiredService<IPantryRepository>();
+        var location = Guid.NewGuid();
+        await pantry.UpdateAsync(seeded.HouseholdA, current =>
+            PantryRules.AddLocation(current, location, "Freezer").Changed
+        );
+        await using var admin = await Databases.Open(System, Databases.AdminResource);
+        var name = food == "NULL" ? "NULL" : "'Peas'";
+
+        var insert = () =>
+            Databases.Run(
+                admin,
+                $"INSERT INTO \"PantryStocks\" (\"HouseholdId\", \"Id\", \"LocationId\", \"FoodId\", \"OwnName\", \"State\") VALUES (@household, gen_random_uuid(), @location, {food}, {name}, 'Have')",
+                ("household", seeded.HouseholdA),
+                ("location", location)
+            );
+
+        var refused = await Assert.That(insert).Throws<PostgresException>();
+        await Assert.That(refused!.SqlState).IsEqualTo(PostgresErrorCodes.CheckViolation);
+    }
 
     [Test]
     public async Task Two_households_may_name_a_location_alike_and_removing_one_removes_only_its_rows()

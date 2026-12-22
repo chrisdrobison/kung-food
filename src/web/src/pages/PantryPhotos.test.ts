@@ -83,6 +83,7 @@ const offered = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-p
 const receiptOffered = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-pantry-receipt]')
 const rowOf = (foodId: string) => findDialog()!.querySelector<HTMLElement>(`[data-pantry-put][data-food-id="${foodId}"]`)!
 const selectOf = (foodId: string) => rowOf(foodId).querySelector<HTMLSelectElement>('select')!
+const ownRows = () => [...findDialog()!.querySelectorAll<HTMLElement>('[data-pantry-put][data-own-item]')]
 const tickOf = (foodId: string) => rowOf(foodId).querySelector<HTMLElement>('[role="checkbox"]')!
 
 function pick(...names: string[]) {
@@ -177,7 +178,8 @@ describe('Pantry: add from a photo', () => {
     expect(selectOf('peas').value).toBe(freezerId)
     expect(selectOf('flour').value).toBe(cupboardId)
     expect(tickOf('peas').getAttribute('aria-checked')).toBe('true')
-    expect(readText(findDialog()!.querySelector('[data-pantry-photo-not-matched]'))).toContain('mystery jar')
+    expect(readText(ownRows()[0])).toContain('mystery jar')
+    expect(ownRows()[0]!.querySelector('[role="checkbox"]')!.getAttribute('aria-checked')).toBe('false')
 
     tickOf('flour').click()
     await vi.waitFor(() => expect(tickOf('flour').getAttribute('aria-checked')).toBe('false'))
@@ -211,7 +213,7 @@ describe('Pantry: add from a photo', () => {
     await vi.waitFor(() => expect(findAllResults(rowOf('peas')).map((r) => r.getAttribute('data-food-id'))).toEqual(['rice']), { timeout: 2000 })
     useRice(rowOf('peas'))
 
-    await vi.waitFor(() => expect(proposed()).toEqual(['rice', 'flour']))
+    await vi.waitFor(() => expect(proposed()).toEqual(['rice', 'flour', null]))
     expect(tickOf('flour').getAttribute('aria-checked')).toBe('false')
     expect(selectOf('rice').value).toBe(cupboardId)
     expect(findDialog()!.querySelector('input[type="search"]')).toBeNull()
@@ -219,21 +221,36 @@ describe('Pantry: add from a photo', () => {
     await vi.waitFor(() => expect(stocked).toEqual({ entries: [{ foodId: 'rice', locationId: cupboardId }] }))
   })
 
-  it('finds a food for a name that matched none, starting from that name, and offers it with the rest', async () => {
+  it('lists a name that matched no food unticked after the foods, and puts it in under that name once ticked', async () => {
     const app = await open()
     mounted = app
     await openSheet(app)
     await readPhotos('a.jpg')
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-pantry-photo-not-matched]')).not.toBeNull())
-    const missing = findDialog()!.querySelector('[data-pantry-photo-not-matched]')!
+    await vi.waitFor(() => expect(ownRows()).toHaveLength(1))
+    expect(proposed()).toEqual(['peas', 'flour', null])
+    expect(readText(ownRows()[0]!.querySelector('[data-pantry-food-note]'))).toBe('Your own item')
 
-    missing.querySelector<HTMLButtonElement>('[data-pantry-choose-food]')!.click()
-    await vi.waitFor(() => expect(findAllResults(missing)).toHaveLength(1), { timeout: 2000 })
+    ownRows()[0]!.querySelector<HTMLElement>('[role="checkbox"]')!.click()
+    await vi.waitFor(() => expect(ownRows()[0]!.querySelector('[role="checkbox"]')!.getAttribute('aria-checked')).toBe('true'))
+    confirm()
+
+    await vi.waitFor(() => expect(stocked).toEqual({ entries: expect.arrayContaining([{ name: 'mystery jar', locationId: freezerId }]) }))
+  })
+
+  it('changes a name that matched no food to a food, searching from that name, and ticks it', async () => {
+    const app = await open()
+    mounted = app
+    await openSheet(app)
+    await readPhotos('a.jpg')
+    await vi.waitFor(() => expect(ownRows()).toHaveLength(1))
+
+    ownRows()[0]!.querySelector<HTMLButtonElement>('[data-pantry-change-food]')!.click()
+    await vi.waitFor(() => expect(findAllResults(ownRows()[0]!)).toHaveLength(1), { timeout: 2000 })
     expect(searched).toEqual(['mystery jar'])
-    useRice(missing)
+    useRice(ownRows()[0]!)
 
     await vi.waitFor(() => expect(proposed()).toEqual(['peas', 'flour', 'rice']))
-    expect(findDialog()!.querySelector('[data-pantry-photo-not-matched]')).toBeNull()
+    expect(tickOf('rice').getAttribute('aria-checked')).toBe('true')
     confirm()
     await vi.waitFor(() => expect(stocked).toEqual({ entries: expect.arrayContaining([{ foodId: 'rice', locationId: freezerId }]) }))
   })

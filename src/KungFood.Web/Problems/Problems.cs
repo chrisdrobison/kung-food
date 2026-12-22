@@ -421,7 +421,14 @@ internal static class Problems
         "urn:kungfood:problem:pantry-food-unknown",
         "The catalogue has no such food",
         StatusCodes.Status400BadRequest,
-        "The `foodId` of a food to put in a pantry location is missing, or the catalogue has no food with that id. Nothing is added."
+        "The catalogue has no food with the `foodId` given to put in a pantry location or to link an own item to. Nothing is changed."
+    );
+
+    internal static readonly Problem PantryItemNameInvalid = new(
+        "urn:kungfood:problem:pantry-item-name-invalid",
+        "The name of the pantry item is not valid",
+        StatusCodes.Status400BadRequest,
+        "What to put in a pantry location is named by both a `foodId` and a `name`, or by neither, or its `name` is blank, has no letter or digit or is over 100 characters once trimmed and runs of spaces made one. Words in parentheses do not count. Nothing is added."
     );
 
     internal static readonly Problem PantryFoodAlreadyStocked = new(

@@ -90,6 +90,12 @@ function server(): Answers {
       pantry.locations.forEach((l) => (l.stock = l.stock.filter((s) => s.id !== sid(n))))
       return bump()
     }
+    routes[`PUT ${pantryPath}/stock/${sid(n)}/food`] = async (request) => {
+      const body = (await request.json()) as { foodId: string }
+      sent.link = body
+      Object.assign(stockOf(sid(n)), { foodId: body.foodId, name: 'Flour' })
+      return bump()
+    }
     routes[`PUT ${pantryPath}/stock/${sid(n)}/use-by`] = async (request) => {
       sent.useBy = await request.json()
       stockOf(sid(n)).useBy = (sent.useBy as { useBy: string | null }).useBy ?? undefined
@@ -760,5 +766,88 @@ describe('the pantry page', () => {
       await vi.waitFor(() => expect(row(app, 'peas')).toBeNull())
       expect(reads(app)).toBe(before + 1)
     })
+  })
+})
+
+describe('an own item', () => {
+  const mix = () => ({ id: sid(1), name: 'Frozen peas mix', state: 'Low' as const })
+  const ownRow = (app: App) => app.root.querySelector<HTMLElement>('[data-pantry-stock][data-own-item]')
+
+  async function openChooseDialog(app: App) {
+    await chooseFromMenu(rowMenu(app, 'Frozen peas mix'), 'Choose a food')
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+  }
+
+  const useFlour = async () => {
+    const field = findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!
+    type(field, 'flour')
+    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-food-id="flour"]')).not.toBeNull(), { timeout: 2000 })
+    findDialog()!.querySelector<HTMLButtonElement>('[data-food-id="flour"] [data-pantry-add-food]')!.click()
+  }
+
+  beforeEach(() => {
+    pantry = { locations: [makeFreezer([mix()]), makeCupboard()], version: 3 }
+  })
+
+  it('is a row like any other, with Choose a food first in its menu', async () => {
+    const app = await open()
+    await vi.waitFor(() => expect(ownRow(app)).not.toBeNull())
+    expect(ownRow(app)!.hasAttribute('data-food-id')).toBe(false)
+    expect(readText(ownRow(app)!.querySelector('[data-pantry-stock-name]'))).toBe('Frozen peas mix')
+
+    await openMenu(rowMenu(app, 'Frozen peas mix'))
+
+    expect(findMenuEntries()[0]!.textContent?.trim()).toBe('Choose a food')
+  })
+
+  it('has no Choose a food on a food', async () => {
+    pantry = { locations: [makeFreezer([makePeas()])], version: 3 }
+    const app = await open()
+    await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+    await openMenu(rowMenu(app, 'Peas'))
+
+    expect(findMenuEntries().map((entry) => entry.textContent?.trim())).not.toContain('Choose a food')
+  })
+
+  it('is offered a move to a location that does not hold the same words', async () => {
+    pantry = {
+      locations: [makeFreezer([mix()]), { ...makeCupboard(), stock: [{ id: sid(2), name: 'frozen  peas mix', state: 'Have' }] }, { id: lid(3), name: 'Shelf', stock: [{ id: sid(3), name: 'Dog food', state: 'Have' }] }],
+      version: 3,
+    }
+    const app = await open()
+    await vi.waitFor(() => expect(ownRow(app)).not.toBeNull())
+
+    await openMenu(rowMenu(app, 'Frozen peas mix'))
+
+    expect(findMenuEntries().map((entry) => entry.textContent?.trim()).filter((entry) => entry?.startsWith('Move'))).toEqual(['Move to Shelf'])
+  })
+
+  it('becomes the food chosen for it, searching from its words, and focus goes back to the row menu', async () => {
+    const app = await open()
+    await vi.waitFor(() => expect(ownRow(app)).not.toBeNull())
+    await openChooseDialog(app)
+    expect(readText(findDialog())).toContain('Food for “Frozen peas mix”')
+    expect(findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('Frozen peas mix')
+
+    await useFlour()
+
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    expect(sent.link).toEqual({ foodId: 'flour' })
+    await vi.waitFor(() => expect(row(app, 'flour')).not.toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(rowMenu(app, 'Flour')))
+  })
+
+  it('keeps the dialog open when the food is refused', async () => {
+    const app = await open({
+      [`PUT ${pantryPath}/stock/${sid(1)}/food`]: () => makeProblemResponse(409, 'pantry-food-already-stocked', 'Already there.'),
+    })
+    await vi.waitFor(() => expect(ownRow(app)).not.toBeNull())
+    await openChooseDialog(app)
+
+    await useFlour()
+
+    await expectToast('already in the location')
+    expect(findDialog()).not.toBeNull()
   })
 })

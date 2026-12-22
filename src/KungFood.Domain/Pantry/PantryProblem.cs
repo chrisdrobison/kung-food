@@ -12,4 +12,6 @@ public enum PantryProblem
     OrderInvalid,
     EntriesInvalid,
     UseByInvalid,
+    ItemNameInvalid,
+    FoodUnknown,
 }

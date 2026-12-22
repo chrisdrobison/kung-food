@@ -106,7 +106,7 @@ public class StockingBoughtFoodsInThePantry
 
         await Assert.That(foreign.HasError<NoSuchPantryLocation>()).IsTrue();
         await Assert.That(unknown.HasError<PantryFoodUnknown>()).IsTrue();
-        await Assert.That(noFood.HasError<PantryFoodUnknown>()).IsTrue();
+        await Assert.That(noFood.HasError<PantryItemNameInvalid>()).IsTrue();
         await Assert.That(none.HasError<PantryEntriesInvalid>()).IsTrue();
         await Assert.That(twice.HasError<PantryEntriesInvalid>()).IsTrue();
         await Assert.That((await App.GetPantryAsync(sam)).FindLocation("Freezer").Stock).IsEmpty();

@@ -2564,18 +2564,22 @@ export type NewPantryLocation = {
 };
 
 /**
- * A food to put in a location.
+ * A food or an own item to put in a location. Exactly one of `foodId` and `name` is given.
  */
 export type NewPantryStock = {
-    /**
-     * The catalogue food's id, as the foods search gives it.
-     */
-    foodId: null | string;
     /**
      * Have, low or out. Required.
      */
     state: StockState;
+    /**
+     * The catalogue food's id, as the foods search gives it.
+     */
+    foodId?: null | string;
     amount?: null | PantryAmount;
+    /**
+     * An own item's name, 1 to 100 characters. A name that is exactly a catalogue food's is that food.
+     */
+    name?: null | string;
 };
 
 /**
@@ -2984,21 +2988,25 @@ export type PantryPhotoProposalDetail = {
 };
 
 /**
- * A catalogue food to have in a location.
+ * A catalogue food or an own item to have in a location. Exactly one of `foodId` and `name` is given.
  */
 export type PantryPlacement = {
-    /**
-     * The catalogue food's id, as the foods search gives it.
-     */
-    foodId: null | string;
     /**
      * The location's id.
      */
     locationId: string;
     /**
-     * The barcode of the product the food was put in by, as scanned. When given and valid, the household remembers it as this food; an invalid one refuses the whole request.
+     * The catalogue food's id, as the foods search gives it.
+     */
+    foodId?: null | string;
+    /**
+     * The barcode of the product the food was put in by, as scanned. When given and valid, the household remembers it as this food, or not at all for an own item; an invalid one refuses the whole request.
      */
     barcode?: null | string;
+    /**
+     * An own item's name, 1 to 100 characters. A name that is exactly a catalogue food's is that food.
+     */
+    name?: null | string;
 };
 
 /**
@@ -3019,7 +3027,7 @@ export type PantryStockAmountChange = {
 };
 
 /**
- * A food in a location.
+ * A food or an own item in a location.
  */
 export type PantryStockDetail = {
     /**
@@ -3027,22 +3035,32 @@ export type PantryStockDetail = {
      */
     id: string;
     /**
-     * The catalogue food's id, such as `peas`.
-     */
-    foodId: string;
-    /**
-     * The food's name in the catalogue, or its id when the catalogue no longer has it.
+     * An own item's name, or the food's name in the catalogue, or its id when the catalogue no longer has it.
      */
     name: string;
     /**
      * Have, low or out.
      */
     state: StockState;
+    /**
+     * The catalogue food's id, such as `peas`; left out for an own item.
+     */
+    foodId?: null | string;
     amount?: null | PantryAmount;
     /**
      * The day it should be used by, left out when there is none. Only a stock that is have or low has one.
      */
     useBy?: null | string;
+};
+
+/**
+ * The catalogue food an own item is.
+ */
+export type PantryStockFoodLink = {
+    /**
+     * The catalogue food's id, as the foods search gives it.
+     */
+    foodId: null | string;
 };
 
 /**
@@ -10544,7 +10562,7 @@ export type StockPantryFoodData = {
 
 export type StockPantryFoodErrors = {
     /**
-     * The food is missing or not in the catalogue (`pantry-food-unknown`), or the amount is not valid (`pantry-amount-invalid`). Or the request header is missing.
+     * The food is not in the catalogue (`pantry-food-unknown`), the food and name are not one valid thing (`pantry-item-name-invalid`), or the amount is not valid (`pantry-amount-invalid`). Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -10589,7 +10607,7 @@ export type StockPantryFoodsData = {
 
 export type StockPantryFoodsErrors = {
     /**
-     * There are no entries, more than 100, or a food twice for one location (`pantry-entries-invalid`); a food is missing or not in the catalogue (`pantry-food-unknown`); a barcode is not valid (`pantry-barcode-invalid`). Or the request header is missing.
+     * There are no entries, more than 100, or a food twice for one location (`pantry-entries-invalid`); a food is not in the catalogue (`pantry-food-unknown`); an entry's food and name are not one valid thing (`pantry-item-name-invalid`); a barcode is not valid (`pantry-barcode-invalid`). Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -11001,6 +11019,55 @@ export type MovePantryStockResponses = {
 };
 
 export type MovePantryStockResponse = MovePantryStockResponses[keyof MovePantryStockResponses];
+
+export type LinkPantryStockData = {
+    /**
+     * The catalogue food.
+     */
+    body: PantryStockFoodLink;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The id of an own item's stock.
+         */
+        stockId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/stock/{stockId}/food';
+};
+
+export type LinkPantryStockErrors = {
+    /**
+     * The food is missing or not in the catalogue (`pantry-food-unknown`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no own item with that id in its pantry (`no-such-pantry-stock`).
+     */
+    404: ProblemDetails;
+    /**
+     * The location already holds that food (`pantry-food-already-stocked`).
+     */
+    409: ProblemDetails;
+};
+
+export type LinkPantryStockError = LinkPantryStockErrors[keyof LinkPantryStockErrors];
+
+export type LinkPantryStockResponses = {
+    /**
+     * The pantry as it is now.
+     */
+    200: PantryDetail;
+};
+
+export type LinkPantryStockResponse = LinkPantryStockResponses[keyof LinkPantryStockResponses];
 
 export type RemovePantryStockData = {
     body?: never;

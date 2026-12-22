@@ -2,14 +2,15 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PantryPlacement } from '@/api'
-import PantryFoodChoices, { type PantryFood } from '@/features/pantry/PantryFoodChoices.vue'
+import PantryFoodChoices from '@/features/pantry/PantryFoodChoices.vue'
+import type { PantryFood } from '@/features/pantry/pantryFoods'
 import { usePantry } from '@/features/pantry/usePantry'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 
-defineProps<{ foods: PantryFood[]; notFoods: number }>()
+defineProps<{ foods: PantryFood[]; tooLong: number }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ done: [count: number] }>()
 
@@ -58,8 +59,8 @@ async function confirm() {
     </p>
     <form v-else class="space-y-3" novalidate @submit.prevent="confirm">
       <PantryFoodChoices v-model:entries="entries" :foods="foods" :locations="locations" :fallback="lastChosen" @choose="lastChosen = $event" />
-      <p v-if="notFoods > 0" class="text-ink-muted" data-pantry-put-not-foods>
-        {{ notFoods === 1 ? '1 checked item is not a food and is not offered.' : `${notFoods} checked items are not foods and are not offered.` }}
+      <p v-if="tooLong > 0" class="text-ink-muted" data-pantry-put-too-long>
+        {{ tooLong === 1 ? '1 checked item has too long a name and is not offered.' : `${tooLong} checked items have too long a name and are not offered.` }}
       </p>
       <div class="flex justify-end gap-2">
         <AppButton variant="secondary" label="Cancel" data-pantry-put-cancel @click="open = false" />

@@ -5,11 +5,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import PantryFoodSearch from './PantryFoodSearch.vue'
-
-export interface PantryFood {
-  id: string
-  name: string
-}
+import { getFoodKey, isSameStock, type PantryFood } from './pantryFoods'
 
 const props = defineProps<{
   foods: PantryFood[]
@@ -20,11 +16,11 @@ const props = defineProps<{
   changeable?: boolean
   /** The foods are not ticked: each is put in, so its name is plain text. */
   plain?: boolean
-  /** A muted line under a food's name, by food id. */
+  /** A muted line under a food's name, by food id; an own item says it is one. */
   notes?: Record<string, string | null | undefined>
 }>()
 const entries = defineModel<PantryPlacement[]>('entries', { default: () => [] })
-const emit = defineEmits<{ choose: [locationId: string]; change: [foodId: string, to: KnownFoodDetail] }>()
+const emit = defineEmits<{ choose: [locationId: string]; change: [key: string, to: KnownFoodDetail] }>()
 
 const ticked = ref<Record<string, boolean>>({})
 const where = ref<Record<string, string>>({})
@@ -32,37 +28,46 @@ const changing = ref<string | null>(null)
 
 const options = computed(() => props.locations.map((location) => ({ label: location.name, value: location.id })))
 
-const findStockedLocationId = (foodId: string) => props.locations.find((location) => location.stock.some((stock) => stock.foodId === foodId))?.id
+const findStockedLocationId = (food: PantryFood) =>
+  props.locations.find((location) => location.stock.some((stock) => isSameStock(stock, { foodId: food.id, name: food.name })))?.id
 
-function getStartingPlace(foodId: string) {
-  const stocked = findStockedLocationId(foodId)
+function getStartingPlace(food: PantryFood) {
+  const stocked = findStockedLocationId(food)
   if (stocked) return stocked
   const chosen = props.locations.find((location) => location.id === props.fallback)
   return (chosen ?? props.locations[0])?.id ?? ''
 }
 
 function arrange() {
-  ticked.value = Object.fromEntries(props.foods.map((food) => [food.id, ticked.value[food.id] ?? true]))
-  where.value = Object.fromEntries(props.foods.map((food) => [food.id, where.value[food.id] ?? getStartingPlace(food.id)]))
+  ticked.value = Object.fromEntries(props.foods.map((food) => [getFoodKey(food), ticked.value[getFoodKey(food)] ?? !food.unticked]))
+  where.value = Object.fromEntries(props.foods.map((food) => [getFoodKey(food), where.value[getFoodKey(food)] ?? getStartingPlace(food)]))
 }
 
-function choose(foodId: string, locationId: string) {
-  where.value[foodId] = locationId
+function choose(key: string, locationId: string) {
+  where.value[key] = locationId
   emit('choose', locationId)
 }
 
-function change(foodId: string, to: KnownFoodDetail) {
-  where.value[to.id] = findStockedLocationId(to.id) ?? where.value[foodId] ?? getStartingPlace(to.id)
+function change(food: PantryFood, to: KnownFoodDetail) {
+  const key = getFoodKey(food)
+  where.value[to.id] = findStockedLocationId(to) ?? where.value[key] ?? getStartingPlace(to)
   ticked.value[to.id] = true
   changing.value = null
-  emit('change', foodId, to)
+  emit('change', key, to)
 }
+
+function toPlacement(food: PantryFood): PantryPlacement {
+  const locationId = where.value[getFoodKey(food)] ?? ''
+  return food.id ? { foodId: food.id, locationId } : { name: food.name, locationId }
+}
+
+const getNote = (food: PantryFood) => (food.id ? props.notes?.[food.id] : 'Your own item')
 
 watch(() => props.foods, arrange, { immediate: true })
 watch(
   [ticked, where, () => props.foods],
   () => {
-    entries.value = props.foods.filter((food) => ticked.value[food.id]).map((food) => ({ foodId: food.id, locationId: where.value[food.id] ?? '' }))
+    entries.value = props.foods.filter((food) => ticked.value[getFoodKey(food)]).map(toPlacement)
   },
   { deep: true, immediate: true },
 )
@@ -70,36 +75,37 @@ watch(
 
 <template>
   <ul class="divide-y divide-line">
-    <li v-for="food in foods" :key="food.id" class="space-y-2 py-2" data-pantry-put :data-food-id="food.id">
+    <li v-for="food in foods" :key="getFoodKey(food)" class="space-y-2 py-2" data-pantry-put :data-food-id="food.id" :data-own-item="food.id ? undefined : ''">
       <div class="flex items-center justify-between gap-2">
-        <div v-if="plain" class="min-w-0">
-          <p class="break-words" data-pantry-food-name>{{ food.name }}</p>
-          <p v-if="notes?.[food.id]" class="text-sm break-words text-ink-muted" data-pantry-food-note>{{ notes[food.id] }}</p>
+        <div class="min-w-0">
+          <p v-if="plain" class="break-words" data-pantry-food-name>{{ food.name }}</p>
+          <AppCheckbox v-else v-model="ticked[getFoodKey(food)]" :label="food.name" />
+          <p v-if="getNote(food)" :class="['text-sm break-words text-ink-muted', plain ? '' : 'pl-[calc(var(--kf-check)+0.5rem)]']" data-pantry-food-note>{{ getNote(food) }}</p>
         </div>
-        <AppCheckbox v-else v-model="ticked[food.id]" :label="food.name" />
         <AppButton
           v-if="changeable"
           variant="quiet"
-          :label="changing === food.id ? 'Keep' : 'Change'"
-          :aria-label="changing === food.id ? `Keep ${food.name}` : `Change ${food.name}`"
+          :label="changing === getFoodKey(food) ? 'Keep' : 'Change'"
+          :aria-label="changing === getFoodKey(food) ? `Keep ${food.name}` : `Change ${food.name}`"
           data-pantry-change-food
-          @click="changing = changing === food.id ? null : food.id"
+          @click="changing = changing === getFoodKey(food) ? null : getFoodKey(food)"
         />
       </div>
       <PantryFoodSearch
-        v-if="changing === food.id"
+        v-if="changing === getFoodKey(food)"
         :label="`Change ${food.name} to`"
         action="Use"
         :action-for="(name) => `Use ${name} instead of ${food.name}`"
-        :held="foods.map((held) => held.id)"
-        @choose="change(food.id, $event)"
+        :held="foods.flatMap((held) => held.id ?? [])"
+        :start="food.id ? '' : food.name"
+        @choose="change(food, $event)"
       />
       <AppSelect
-        :model-value="where[food.id]"
+        :model-value="where[getFoodKey(food)]"
         :label="`Location for ${food.name}`"
         :options="options"
-        :disabled="!ticked[food.id]"
-        @update:model-value="choose(food.id, $event)"
+        :disabled="!ticked[getFoodKey(food)]"
+        @update:model-value="choose(getFoodKey(food), $event)"
       />
     </li>
   </ul>

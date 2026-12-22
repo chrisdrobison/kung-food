@@ -78,3 +78,5 @@ Every offered food starts ticked, so a wrong one is stocked unless the member un
 | Foods offered and not right, or not supported by the photo | 6 of 23 | 4 of 24 | 4 of 27 |
 
 Dried onion, canned tuna and the vanilla flavour came out right. Still wrong: plain vinegar guessed twice; a lemon and ricotta pasta sauce now named "pasta sauce", which the catalogue takes for marinara sauce; and "canned chickpea", not on the shelf and one of the instructions' own examples, so the example may have leaked into the answer. With one run per photo, on the photos the changes were made for, the gain is an indication, not a measure. The member's confirmation stays the safeguard.
+
+Added later: see [ADR 0166](0166-own-items-in-the-pantry.md): a name that matched nothing is listed unticked and can be put in as an own item.

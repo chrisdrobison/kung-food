@@ -9840,7 +9840,7 @@
             }
           },
           "400": {
-            "description": "The food is missing or not in the catalogue (\u0060pantry-food-unknown\u0060), or the amount is not valid (\u0060pantry-amount-invalid\u0060). Or the request header is missing.",
+            "description": "The food is not in the catalogue (\u0060pantry-food-unknown\u0060), the food and name are not one valid thing (\u0060pantry-item-name-invalid\u0060), or the amount is not valid (\u0060pantry-amount-invalid\u0060). Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -9887,7 +9887,7 @@
         "tags": [
           "Pantry"
         ],
-        "summary": "Puts catalogue foods in locations as have, in one change.",
+        "summary": "Puts catalogue foods and own items in locations as have, in one change.",
         "description": "Each food is added to its location when absent, or turned to have when low or out; an exact amount already on a stock is left as it is. An entry\u0027s \u0060barcode\u0060, when given, is remembered for the household as that entry\u0027s food in the same change, replacing the food an earlier one remembered. All or nothing: one refused entry changes none. A request that changes nothing answers the pantry as it is, with no new version.",
         "operationId": "StockPantryFoods",
         "parameters": [
@@ -9935,7 +9935,7 @@
             }
           },
           "400": {
-            "description": "There are no entries, more than 100, or a food twice for one location (\u0060pantry-entries-invalid\u0060); a food is missing or not in the catalogue (\u0060pantry-food-unknown\u0060); a barcode is not valid (\u0060pantry-barcode-invalid\u0060). Or the request header is missing.",
+            "description": "There are no entries, more than 100, or a food twice for one location (\u0060pantry-entries-invalid\u0060); a food is not in the catalogue (\u0060pantry-food-unknown\u0060); an entry\u0027s food and name are not one valid thing (\u0060pantry-item-name-invalid\u0060); a barcode is not valid (\u0060pantry-barcode-invalid\u0060). Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -10739,6 +10739,111 @@
           },
           "404": {
             "description": "There is no such household, no such stock in its pantry, or no such location (\u0060no-such-pantry-location\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The location already holds that food (\u0060pantry-food-already-stocked\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/pantry/stock/{stockId}/food": {
+      "put": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Turns an own item into a catalogue food.",
+        "description": "The stock keeps its id, state, amount and use-by day.",
+        "operationId": "LinkPantryStock",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "stockId",
+            "in": "path",
+            "description": "The id of an own item\u0027s stock.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The catalogue food.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockFoodLink"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockFoodLink"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PantryStockFoodLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The pantry as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantryDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The food is missing or not in the catalogue (\u0060pantry-food-unknown\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no own item with that id in its pantry (\u0060no-such-pantry-stock\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -19967,21 +20072,20 @@
       },
       "NewPantryStock": {
         "required": [
-          "foodId",
           "state"
         ],
         "type": "object",
         "properties": {
+          "state": {
+            "description": "Have, low or out. Required.",
+            "$ref": "#/components/schemas/StockState"
+          },
           "foodId": {
             "type": [
               "null",
               "string"
             ],
             "description": "The catalogue food\u0027s id, as the foods search gives it."
-          },
-          "state": {
-            "description": "Have, low or out. Required.",
-            "$ref": "#/components/schemas/StockState"
           },
           "amount": {
             "oneOf": [
@@ -19993,9 +20097,16 @@
                 "$ref": "#/components/schemas/PantryAmount"
               }
             ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An own item\u0027s name, 1 to 100 characters. A name that is exactly a catalogue food\u0027s is that food."
           }
         },
-        "description": "A food to put in a location."
+        "description": "A food or an own item to put in a location. Exactly one of \u0060foodId\u0060 and \u0060name\u0060 is given."
       },
       "NewPlannedMeal": {
         "required": [
@@ -20755,11 +20866,15 @@
       },
       "PantryPlacement": {
         "required": [
-          "foodId",
           "locationId"
         ],
         "type": "object",
         "properties": {
+          "locationId": {
+            "type": "string",
+            "description": "The location\u0027s id.",
+            "format": "uuid"
+          },
           "foodId": {
             "type": [
               "null",
@@ -20767,20 +20882,22 @@
             ],
             "description": "The catalogue food\u0027s id, as the foods search gives it."
           },
-          "locationId": {
-            "type": "string",
-            "description": "The location\u0027s id.",
-            "format": "uuid"
-          },
           "barcode": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The barcode of the product the food was put in by, as scanned. When given and valid, the household remembers it as this food; an invalid one refuses the whole request."
+            "description": "The barcode of the product the food was put in by, as scanned. When given and valid, the household remembers it as this food, or not at all for an own item; an invalid one refuses the whole request."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An own item\u0027s name, 1 to 100 characters. A name that is exactly a catalogue food\u0027s is that food."
           }
         },
-        "description": "A catalogue food to have in a location."
+        "description": "A catalogue food or an own item to have in a location. Exactly one of \u0060foodId\u0060 and \u0060name\u0060 is given."
       },
       "PantryPlacements": {
         "required": [
@@ -20824,7 +20941,6 @@
       "PantryStockDetail": {
         "required": [
           "id",
-          "foodId",
           "name",
           "state"
         ],
@@ -20835,17 +20951,20 @@
             "description": "The stock\u0027s id.",
             "format": "uuid"
           },
-          "foodId": {
-            "type": "string",
-            "description": "The catalogue food\u0027s id, such as \u0060peas\u0060."
-          },
           "name": {
             "type": "string",
-            "description": "The food\u0027s name in the catalogue, or its id when the catalogue no longer has it."
+            "description": "An own item\u0027s name, or the food\u0027s name in the catalogue, or its id when the catalogue no longer has it."
           },
           "state": {
             "description": "Have, low or out.",
             "$ref": "#/components/schemas/StockState"
+          },
+          "foodId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The catalogue food\u0027s id, such as \u0060peas\u0060; left out for an own item."
           },
           "amount": {
             "oneOf": [
@@ -20867,7 +20986,23 @@
             "format": "date"
           }
         },
-        "description": "A food in a location."
+        "description": "A food or an own item in a location."
+      },
+      "PantryStockFoodLink": {
+        "required": [
+          "foodId"
+        ],
+        "type": "object",
+        "properties": {
+          "foodId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The catalogue food\u0027s id, as the foods search gives it."
+          }
+        },
+        "description": "The catalogue food an own item is."
       },
       "PantryStockMove": {
         "required": [

@@ -2,12 +2,14 @@
 import { computed, nextTick, ref } from 'vue'
 import type { PantryAmount, PantryStockDetail, StockState } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
+import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppStateButton from '@/ui/AppStateButton.vue'
 import { getTodayDate } from '@/features/planning/weekDates'
+import PantryFoodSearch from './PantryFoodSearch.vue'
 import { toAmountDraft, amountHelp, formatAmountText, parseAmount, unitChoices } from './pantryAmount'
 import { formatUseByWords } from './pantryUseBy'
 
@@ -16,11 +18,13 @@ const props = defineProps<{
   locationName: string
   /** The locations that do not hold this food. */
   moveTargets: { id: string; name: string }[]
+  /** The foods this location holds, which an own item cannot be. */
+  held: string[]
   /** Items are off while a change is on its way or the connection is down; the buttons stay on while one is on its way. */
   locked: boolean
   offline: boolean
 }>()
-const emit = defineEmits<{ state: [state: StockState]; amount: [amount: PantryAmount | null]; useBy: [useBy: string | null]; move: [locationId: string]; remove: [] }>()
+const emit = defineEmits<{ state: [state: StockState]; amount: [amount: PantryAmount | null]; useBy: [useBy: string | null]; move: [locationId: string]; link: [foodId: string, done: () => void]; remove: [] }>()
 
 const states: { state: StockState; tone: 'neutral' | 'caution' | 'bad' }[] = [
   { state: 'Have', tone: 'neutral' },
@@ -39,6 +43,9 @@ const text = ref('')
 const unit = ref('')
 const unreadable = ref(false)
 const row = ref<HTMLElement | null>(null)
+const linking = ref(false)
+// The dialog stays once opened: a linked row is no longer an own item, and the dialog must still close and give focus back.
+const linkOffered = ref(false)
 
 const stateItems = computed<MenuItem[]>(() =>
   states.map(({ state }) => ({
@@ -50,6 +57,7 @@ const stateItems = computed<MenuItem[]>(() =>
 )
 
 const items = computed((): MenuItem[] => [
+  ...(props.stock.foodId ? [] : [{ label: 'Choose a food', disabled: props.locked, data: { 'data-pantry-link': '' }, onSelect: openLinking }]),
   { label: shown.value ? 'Change amount' : 'Set amount', disabled: props.locked, data: { 'data-pantry-amount-edit': '' }, onSelect: edit },
   ...(props.stock.state === 'Out'
     ? []
@@ -62,6 +70,13 @@ const items = computed((): MenuItem[] => [
   })),
   { label: `Remove from ${props.locationName}`, danger: true, disabled: props.locked, data: { 'data-pantry-remove': '' }, onSelect: () => emit('remove') },
 ])
+
+function openLinking() {
+  linkOffered.value = true
+  linking.value = true
+}
+
+const findMenuTrigger = () => row.value?.querySelector<HTMLElement>('[data-pantry-menu]')
 
 async function edit() {
   const draft = toAmountDraft(props.stock.amount)
@@ -108,12 +123,12 @@ function clear() {
 function close() {
   editing.value = false
   editingUseBy.value = false
-  row.value?.querySelector<HTMLElement>('[data-pantry-menu]')?.focus()
+  findMenuTrigger()?.focus()
 }
 </script>
 
 <template>
-  <li ref="row" data-pantry-stock :data-stock-id="stock.id" :data-food-id="stock.foodId" :data-state="stock.state">
+  <li ref="row" data-pantry-stock :data-stock-id="stock.id" :data-food-id="stock.foodId ?? undefined" :data-own-item="stock.foodId ? undefined : ''" :data-state="stock.state">
     <div class="flex min-h-(--kf-row) items-center gap-2">
       <div class="min-w-0 flex-1">
         <span class="block text-sm [overflow-wrap:anywhere] pointer-coarse:text-base" data-pantry-stock-name>{{ stock.name }}</span>
@@ -153,5 +168,20 @@ function close() {
         <AppButton variant="quiet" label="Cancel" @click="close" />
       </div>
     </form>
+    <AppDialog v-if="linkOffered" v-model:open="linking" :title="`Food for “${stock.name}”`" :focus-after-close="findMenuTrigger">
+      <PantryFoodSearch
+        label="Food"
+        action="Use"
+        :action-for="(food) => `Use ${food} for ${stock.name}`"
+        :held="held"
+        :held-note="`Already in ${locationName}.`"
+        :locked="locked"
+        :start="stock.name"
+        @choose="(food) => emit('link', food.id, () => (linking = false))"
+      />
+      <template #actions>
+        <AppButton variant="secondary" label="Cancel" @click="linking = false" />
+      </template>
+    </AppDialog>
   </li>
 </template>

@@ -150,6 +150,7 @@ export function usePantry() {
     setUseBy: (stockId: string, useBy: string | null) => change(() => source.setUseBy(stockId, useBy)),
     setStocks: (entries: PantryStockUpdate[]) => change(() => source.setStocks(entries)),
     moveStock: (stockId: string, locationId: string) => change(() => source.moveStock(stockId, locationId)),
+    linkStock: (stockId: string, foodId: string) => change(() => source.linkStock(stockId, foodId)),
     removeStock: (stockId: string) => change(() => source.removeStock(stockId)),
   }
 }

@@ -728,7 +728,13 @@ public static class PlanningHandlers
                     resolved.Value,
                     query.PantryFirst,
                     onHand,
-                    onHand is null ? null : RecipeFoods.CountUnrecognisedLines(lines, catalogue),
+                    stocked is null
+                        ? null
+                        : RecipeFoods.CountUnrecognisedLines(
+                            lines,
+                            catalogue,
+                            PantryRules.FindOnHandOwnKeys(stocked)
+                        ),
                     stocked is null ? null : PantryRules.FindOutOfStockFoods(stocked),
                     stocked is null ? null : PantryRules.FindUseByDates(stocked, query.Today)
                 )

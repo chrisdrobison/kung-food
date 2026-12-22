@@ -846,13 +846,19 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
         modelBuilder.Entity<PantryStock>(stock =>
         {
             stock.ToTable("PantryStocks", table =>
+            {
                 table.HasCheckConstraint(
                     "CK_PantryStocks_Amount",
                     "(\"AmountNumerator\" IS NULL AND \"AmountDenominator\" IS NULL AND \"AmountUnit\" IS NULL) OR (\"AmountNumerator\" > 0 AND \"AmountDenominator\" > 0)"
-                )
-            );
+                );
+                table.HasCheckConstraint(
+                    "CK_PantryStocks_FoodOrOwnName",
+                    "(\"FoodId\" IS NULL) <> (\"OwnName\" IS NULL)"
+                );
+            });
             stock.HasKey(s => new { s.HouseholdId, s.Id });
             stock.Property(s => s.FoodId).HasMaxLength(100);
+            stock.Property(s => s.OwnName).HasMaxLength(100);
             stock.Property(s => s.State).HasConversion<string>().HasMaxLength(10);
             stock.Property(s => s.AmountNumerator).HasColumnType("numeric");
             stock.Property(s => s.AmountDenominator).HasColumnType("numeric");

@@ -8,6 +8,7 @@ import { formatAisleTitle } from '@/features/shopping/shoppingAmount'
 import { needsConnection } from '@/features/shopping/shoppingSource'
 import ShoppingItemRow from '@/features/shopping/ShoppingItemRow.vue'
 import PutInPantrySheet from '@/features/shopping/PutInPantrySheet.vue'
+import { listCheckedForPantry } from '@/features/shopping/checkedForPantry'
 import { useShoppingList } from '@/features/shopping/useShoppingList'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
@@ -67,12 +68,7 @@ const lastInStep = computed(() =>
 
 const items = computed(() => (list.value?.aisles ?? []).flatMap((aisle) => aisle.items))
 const checkedCount = computed(() => items.value.filter((item) => item.checked).length)
-const checkedFoods = computed(() => {
-  const seen = new Map<string, { id: string; name: string }>()
-  for (const item of items.value) if (item.checked && item.foodId && !seen.has(item.foodId)) seen.set(item.foodId, { id: item.foodId, name: item.text })
-  return [...seen.values()]
-})
-const checkedNotFoods = computed(() => items.value.filter((item) => item.checked && !item.foodId).length)
+const checkedFoods = computed(() => listCheckedForPantry(items.value))
 const putting = ref(false)
 const toast = useAppToast()
 const hasEstimate = computed(() => items.value.some((item) => item.amount.estimate))
@@ -82,7 +78,7 @@ const listMenu = computed((): MenuItem[] => [
     label: system.value === 'us' ? 'Show metric units' : 'Show US units',
     onSelect: () => (system.value = system.value === 'us' ? 'metric' : 'us'),
   },
-  ...(checkedFoods.value.length > 0
+  ...(checkedCount.value > 0
     ? [{ label: 'Put checked in pantry', disabled: working.value || !online.value, data: { 'data-shopping-put-in-pantry': '' }, onSelect: () => (putting.value = true) }]
     : []),
   ...(checkedCount.value > 0
@@ -200,6 +196,6 @@ watch(online, (now) => {
         <AppButton variant="secondary" label="Try again" @click="load" />
       </div>
     </template>
-    <PutInPantrySheet v-model:open="putting" :foods="checkedFoods" :not-foods="checkedNotFoods" @done="(count) => toast.say(`Put ${count === 1 ? '1 food' : `${count} foods`} in the pantry.`)" />
+    <PutInPantrySheet v-model:open="putting" :foods="checkedFoods.foods" :too-long="checkedFoods.tooLong" @done="(count) => toast.say(`Put ${count === 1 ? '1 food' : `${count} foods`} in the pantry.`)" />
   </div>
 </template>

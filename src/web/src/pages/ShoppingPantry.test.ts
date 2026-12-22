@@ -65,6 +65,7 @@ async function open(extra: Record<string, (request: Request) => Response | Promi
 }
 
 const findRows = () => [...findDialog()!.querySelectorAll<HTMLElement>('[data-pantry-put]')]
+const ownRows = () => [...findDialog()!.querySelectorAll<HTMLElement>('[data-pantry-put][data-own-item]')]
 const rowOf = (foodId: string) => findDialog()!.querySelector<HTMLElement>(`[data-pantry-put][data-food-id="${foodId}"]`)!
 const selectOf = (foodId: string) => rowOf(foodId).querySelector<HTMLSelectElement>('select')!
 const ticked = (foodId: string) => rowOf(foodId).querySelector('[role="checkbox"]')!.getAttribute('aria-checked') === 'true'
@@ -106,44 +107,53 @@ afterEach(() => {
 })
 
 describe('putting checked items in the pantry', () => {
-  it('is offered only when a checked item is a catalogue food', async () => {
-    seedListItems(makeItem(3, 'unicorn glitter', null), makeItem(4, 'Lemon', 'lemon', false))
-    const app = await open()
-
-    await openMenu(listMenu(app))
-    expect(findMenuEntries().map((entry) => entry.textContent?.trim())).toEqual(['Show metric units', 'Clear checked'])
-  })
-
-  it('lists each checked food once, ticked, in the location it is stocked in else the first, and says how many are not foods', async () => {
-    seedListItems(makeItem(1, 'Green pea', 'green-pea'), makeItem(5, 'Green pea', 'green-pea'), makeItem(2, 'Rice', 'rice'), makeItem(3, 'glitter', null), makeItem(6, 'tape', null))
+  it('lists each checked food once, ticked, in the location it is stocked in else the first, then each other checked text once as an own item', async () => {
+    seedListItems(makeItem(3, 'Dog  food', null), makeItem(1, 'Green pea', 'green-pea'), makeItem(5, 'Green pea', 'green-pea'), makeItem(2, 'Rice', 'rice'), makeItem(6, 'dog food', null), makeItem(7, '!!!', null), makeItem(8, 'Foil', null, false))
     const app = await open()
 
     await openSheet(app)
 
-    await vi.waitFor(() => expect(findRows()).toHaveLength(2))
-    expect(findRows().map((row) => row.getAttribute('data-food-id'))).toEqual(['green-pea', 'rice'])
+    await vi.waitFor(() => expect(findRows()).toHaveLength(3))
+    expect(findRows().map((row) => row.getAttribute('data-food-id'))).toEqual(['green-pea', 'rice', null])
     expect(ticked('green-pea')).toBe(true)
-    expect(ticked('rice')).toBe(true)
     expect(selectOf('green-pea').value).toBe(freezerId)
     expect(selectOf('rice').value).toBe(cupboardId)
-    expect(readText(findDialog()!.querySelector('[data-pantry-put-not-foods]'))).toContain('2 checked items are not foods')
+    expect(readText(ownRows()[0])).toContain('Dog food')
+    expect(readText(ownRows()[0]!.querySelector('[data-pantry-food-note]'))).toBe('Your own item')
+    expect(ownRows()[0]!.querySelector('[role="checkbox"]')!.getAttribute('aria-checked')).toBe('true')
+    expect(findDialog()!.querySelector('[data-pantry-put-too-long]')).toBeNull()
   })
 
-  it('names no count when every checked item is a food', async () => {
-    seedListItems(makeItem(2, 'Rice', 'rice'))
+  it.each([
+    [1, '1 checked item has too long a name and is not offered.'],
+    [2, '2 checked items have too long a name and are not offered.'],
+  ])('says how many checked items over 100 characters are left out: %i', async (count, sentence) => {
+    seedListItems(makeItem(2, 'Rice', 'rice'), ...Array.from({ length: count }, (_, n) => makeItem(5 + n, `${'a'.repeat(100)}${n}`, null)))
     const app = await open()
 
     await openSheet(app)
 
     await vi.waitFor(() => expect(findRows()).toHaveLength(1))
-    expect(findDialog()!.querySelector('[data-pantry-put-not-foods]')).toBeNull()
+    expect(readText(findDialog()!.querySelector('[data-pantry-put-too-long]'))).toBe(sentence)
+  })
+
+  it('puts a checked item that is not a food in as an own item under its words', async () => {
+    seedListItems(makeItem(3, 'Dog food', null))
+    const app = await open()
+    await openSheet(app)
+    await vi.waitFor(() => expect(findRows()).toHaveLength(1))
+
+    findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-put-confirm]')!.click()
+
+    await vi.waitFor(() => expect(sent).toEqual({ entries: [{ name: 'Dog food', locationId: cupboardId }] }))
   })
 
   it('sends the ticked foods with their locations, closes with a notice and leaves the list as it is', async () => {
     const app = await open()
     await openSheet(app)
-    await vi.waitFor(() => expect(findRows()).toHaveLength(2))
+    await vi.waitFor(() => expect(findRows()).toHaveLength(3))
     await choose('rice', freezerId)
+    ownRows()[0]!.querySelector<HTMLElement>('[role="checkbox"]')!.click()
     rowOf('rice').querySelector<HTMLElement>('[role="checkbox"]')!.click()
     await vi.waitFor(() => expect(ticked('rice')).toBe(false))
     findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-put-confirm]')!.click()
@@ -158,8 +168,9 @@ describe('putting checked items in the pantry', () => {
   it('sends nothing until confirmed and has nothing to confirm when all are unticked', async () => {
     const app = await open()
     await openSheet(app)
-    await vi.waitFor(() => expect(findRows()).toHaveLength(2))
+    await vi.waitFor(() => expect(findRows()).toHaveLength(3))
 
+    ownRows()[0]!.querySelector<HTMLElement>('[role="checkbox"]')!.click()
     rowOf('green-pea').querySelector<HTMLElement>('[role="checkbox"]')!.click()
     rowOf('rice').querySelector<HTMLElement>('[role="checkbox"]')!.click()
 
@@ -199,7 +210,7 @@ describe('putting checked items in the pantry', () => {
       [`POST ${pantryPath}/stock`]: () => makeProblemResponse(404, 'no-such-pantry-location', 'There is no such location.'),
     })
     await openSheet(app)
-    await vi.waitFor(() => expect(findRows()).toHaveLength(2))
+    await vi.waitFor(() => expect(findRows()).toHaveLength(3))
 
     findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-put-confirm]')!.click()
 

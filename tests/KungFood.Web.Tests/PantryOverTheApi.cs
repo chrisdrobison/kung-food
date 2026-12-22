@@ -94,7 +94,7 @@ public class PantryOverTheApi
         await Assert
             .That(freezer.GetProperty("stock")[0].GetRawText())
             .IsEqualTo(
-                $$"""{"id":"{{StockId}}","foodId":"green-pea","name":"Green pea","state":"Low","useBy":"2026-12-18"}"""
+                $$"""{"id":"{{StockId}}","name":"Green pea","state":"Low","foodId":"green-pea","useBy":"2026-12-18"}"""
             );
         await Assert
             .That(
@@ -604,6 +604,84 @@ public class PantryOverTheApi
     }
 
     [Test]
+    public async Task Stocking_by_name_sends_the_name_on_and_an_own_item_is_answered_without_a_food_id()
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var own = new PantryView(
+            [
+                new PantryLocationView(
+                    LocationId,
+                    "Cupboard",
+                    [
+                        new PantryStockView(
+                            new PantryStock(
+                                StockId,
+                                null,
+                                StockState.Have,
+                                null,
+                                OwnName: "Chili crisp"
+                            ),
+                            "Chili crisp"
+                        ),
+                    ]
+                ),
+            ],
+            5
+        );
+        site.Bus.WhenInvokedMessageOf<StockPantryFood>(c =>
+                c.FoodId is null && c.Name == "Chili crisp"
+            )
+            .RespondWith(Result.Ok(own));
+
+        var response = await site.CreateClient(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/locations/{LocationId}/stock",
+                new { name = "Chili crisp", state = "Have" }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var pantry = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(pantry.GetProperty("locations")[0].GetProperty("stock")[0].GetRawText())
+            .IsEqualTo($$"""{"id":"{{StockId}}","name":"Chili crisp","state":"Have"}""");
+    }
+
+    [Test]
+    public async Task Stocking_an_own_item_with_others_sends_its_name_and_location_on()
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        site.Bus.WhenInvokedMessageOf<MarkPantryFoodsOnHand>(c =>
+                c.Entries.SequenceEqual(
+                    new[] { new PantryPlacement(LocationId, null, Name: "Dog food") }
+                )
+            )
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.CreateClient(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/stock",
+                new { entries = new[] { new { name = "Dog food", locationId = LocationId } } }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Linking_an_own_item_sends_the_stock_and_the_food_on()
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        site.Bus.WhenInvokedMessageOf<LinkPantryStock>(c =>
+                c.Caller.HouseholdId == Household && c.StockId == StockId && c.FoodId == "green-pea"
+            )
+            .RespondWith(Result.Ok(Listed));
+
+        var response = await site.CreateClient(Sam)
+            .PutAsJsonAsync($"{Root}/stock/{StockId}/food", new { foodId = "green-pea" });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
     public async Task Stocking_foods_sends_each_food_and_location_on_and_no_entries_as_none()
     {
         using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
@@ -745,6 +823,11 @@ public class PantryOverTheApi
     [Arguments("StockFood", "pantry-food-already-stocked", 409, null)]
     [Arguments("StockFood", "pantry-amount-invalid", 400, null)]
     [Arguments("StockFood", "no-such-pantry-location", 404, null)]
+    [Arguments("StockFood", "pantry-item-name-invalid", 400, null)]
+    [Arguments("StockFoods", "pantry-item-name-invalid", 400, null)]
+    [Arguments("LinkStock", "pantry-food-unknown", 400, null)]
+    [Arguments("LinkStock", "pantry-food-already-stocked", 409, null)]
+    [Arguments("LinkStock", "no-such-pantry-stock", 404, null)]
     [Arguments("StockFoods", "pantry-entries-invalid", 400, null)]
     [Arguments("StockFoods", "pantry-food-unknown", 400, null)]
     [Arguments("StockFoods", "no-such-pantry-location", 404, null)]
@@ -845,6 +928,7 @@ public class PantryOverTheApi
             "SetAmount",
             "SetUseBy",
             "MoveStock",
+            "LinkStock",
             "RemoveStock",
             "Photos",
             "Suggestions",
@@ -894,6 +978,11 @@ public class PantryOverTheApi
                 HttpMethod.Post,
                 $"{Root}/stock",
                 new { entries = new[] { new { foodId = "rice", locationId = LocationId } } }
+            ),
+            "LinkStock" => (
+                HttpMethod.Put,
+                $"{Root}/stock/{StockId}/food",
+                new { foodId = "green-pea" }
             ),
             "SetState" => (HttpMethod.Put, $"{Root}/stock/{StockId}/state", new { state = "Low" }),
             "SetAmount" => (HttpMethod.Put, $"{Root}/stock/{StockId}/amount", new { }),
@@ -1007,6 +1096,9 @@ public class PantryOverTheApi
             case "MoveStock":
                 site.Bus.WhenInvokedMessageOf<MovePantryStock>().RespondWith(answer);
                 break;
+            case "LinkStock":
+                site.Bus.WhenInvokedMessageOf<LinkPantryStock>().RespondWith(answer);
+                break;
             case "RemoveStock":
                 site.Bus.WhenInvokedMessageOf<RemovePantryStock>(c => c.StockId == StockId)
                     .RespondWith(answer);
@@ -1026,6 +1118,7 @@ public class PantryOverTheApi
             "no-such-pantry-location" => new NoSuchPantryLocation(),
             "no-such-pantry-stock" => new NoSuchPantryStock(),
             "pantry-food-unknown" => new PantryFoodUnknown(),
+            "pantry-item-name-invalid" => new PantryItemNameInvalid(),
             "pantry-food-already-stocked" => new PantryFoodAlreadyStocked(),
             "pantry-amount-invalid" => new PantryAmountInvalid(),
             "pantry-use-by-invalid" => new PantryUseByInvalid(),

@@ -1,4 +1,5 @@
 using KungFood.Domain.Foods;
+using KungFood.Domain.Recipes;
 using KungFood.Kitchen;
 
 namespace KungFood.Domain.Pantry;
@@ -11,6 +12,8 @@ public static class PantryRules
 {
     public const int NameMaxLength = 40;
 
+    public const int ItemNameMaxLength = 100;
+
     /// <summary>The most an amount's numerator or denominator may be.</summary>
     public const long AmountPartMax = 1_000_000_000;
 
@@ -20,13 +23,15 @@ public static class PantryRules
             .Locations.SelectMany(l => l.Stock)
             .Where(s => s.State != StockState.Out)
             .Select(s => s.FoodId)
+            .OfType<string>()
             .ToHashSet();
 
     /// <summary>The catalogue foods the pantry lists and has none of anywhere: every stock of each is out.</summary>
     public static IReadOnlySet<string> FindOutOfStockFoods(HouseholdPantry pantry) =>
         pantry
             .Locations.SelectMany(l => l.Stock)
-            .GroupBy(s => s.FoodId)
+            .Where(s => s.FoodId is not null)
+            .GroupBy(s => s.FoodId!)
             .Where(g => g.All(s => s.State == StockState.Out))
             .Select(g => g.Key)
             .ToHashSet();
@@ -39,13 +44,25 @@ public static class PantryRules
         FoodCategory.BakingStaple,
     };
 
+    /// <summary>
+    /// Whether an own item on hand is what a line the catalogue does not know asks for: the line's food has the item's words.
+    /// </summary>
+    public static bool IsCoveredByOwnItem(
+        string text,
+        string? food,
+        IReadOnlySet<string> ownOnHand
+    ) =>
+        ownOnHand.Count > 0
+        && ownOnHand.Contains(FoodCatalogue.BuildHeadKey(RecipeFoods.ReadFoodText(text, food)));
+
     /// <summary>What the pantry says of a line whose catalogue food is <paramref name="food"/>, or null when the catalogue does not know it.</summary>
     public static LineFit JudgeLineFit(
         Food? food,
         IReadOnlySet<string> onHand,
-        IReadOnlySet<string> outOfStock
+        IReadOnlySet<string> outOfStock,
+        bool coveredByOwnItem = false
     ) =>
-        food is null ? LineFit.Unrecognised
+        food is null ? (coveredByOwnItem ? LineFit.OnHand : LineFit.Unrecognised)
         : onHand.Contains(food.Id) ? LineFit.OnHand
         : !NeverToBuy.Contains(food.Category) || outOfStock.Contains(food.Id) ? LineFit.ToBuy
         : LineFit.Staple;
@@ -89,6 +106,65 @@ public static class PantryRules
             return false;
         amount = Quantity.Exact(new Rational(numerator.Value, denominator.Value), known);
         return true;
+    }
+
+    /// <summary>
+    /// What a request names to stock: a catalogue food by id, or the member's words. Words that are exactly a name of a catalogue food
+    /// are that food.
+    /// </summary>
+    public static (PantryItem? Item, PantryProblem? Problem) ResolveItem(
+        string? foodId,
+        string? name,
+        FoodCatalogue catalogue
+    )
+    {
+        if ((foodId is null) == (name is null))
+            return (null, PantryProblem.ItemNameInvalid);
+        if (foodId is not null)
+            return catalogue.Find(foodId) is null
+                ? (null, PantryProblem.FoodUnknown)
+                : (new PantryItem(foodId, null), null);
+        if (CleanItemName(name!) is not { } clean)
+            return (null, PantryProblem.ItemNameInvalid);
+        return catalogue.FindByName(clean) is { } food
+            ? (new PantryItem(food.Id, null), null)
+            : (new PantryItem(null, clean), null);
+    }
+
+    /// <summary>The words of an own item as they are kept, or null when they cannot name one.</summary>
+    private static string? CleanItemName(string typed)
+    {
+        var clean = string.Join(
+            ' ',
+            typed.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+        );
+        return
+            clean.Length <= ItemNameMaxLength
+            && !clean.Any(char.IsControl)
+            && FoodKey.BuildFoodKey(clean).Length > 0
+            ? clean
+            : null;
+    }
+
+    /// <summary>The words of the own items that are have or low somewhere, each as its <see cref="FoodKey"/>.</summary>
+    public static IReadOnlySet<string> FindOnHandOwnKeys(HouseholdPantry pantry) =>
+        pantry
+            .Locations.SelectMany(l => l.Stock)
+            .Where(s => s.State != StockState.Out && s.OwnName is not null)
+            .Select(s => FoodKey.BuildFoodKey(s.OwnName!))
+            .ToHashSet();
+
+    /// <summary>Turns an own item into a catalogue food, keeping its state, amount and use-by day.</summary>
+    public static PantryChange LinkStock(HouseholdPantry pantry, Guid stockId, string foodId)
+    {
+        if (
+            FindStockLocation(pantry, stockId) is not { } location
+            || location.Stock.Single(s => s.Id == stockId).OwnName is null
+        )
+            return PantryChange.Refused(PantryProblem.NoSuchStock);
+        return location.Stock.Any(s => s.FoodId == foodId)
+            ? PantryChange.Refused(PantryProblem.FoodAlreadyStocked)
+            : ChangeStock(pantry, stockId, s => s with { FoodId = foodId, OwnName = null });
     }
 
     public static PantryChange AddLocation(HouseholdPantry pantry, Guid id, string? name)
@@ -154,34 +230,27 @@ public static class PantryRules
         HouseholdPantry pantry,
         Guid locationId,
         Guid stockId,
-        string foodId,
+        string? foodId,
         StockState state,
-        Quantity? amount
+        Quantity? amount,
+        string? ownName = null
     )
     {
         if (FindLocation(pantry, locationId) is not { } location)
             return PantryChange.Refused(PantryProblem.NoSuchLocation);
-        return location.Stock.Any(s => s.FoodId == foodId)
+        var added = new PantryStock(stockId, foodId, state, amount, OwnName: ownName);
+        return location.Stock.Any(s => IsSameThing(s, added))
             ? PantryChange.Refused(PantryProblem.FoodAlreadyStocked)
             : PantryChange.Kept(
-                ReplaceLocation(
-                    pantry,
-                    location with
-                    {
-                        Stock =
-                        [
-                            .. location.Stock,
-                            new PantryStock(stockId, foodId, state, amount),
-                        ],
-                    }
-                )
+                ReplaceLocation(pantry, location with { Stock = [.. location.Stock, added] })
             );
     }
 
     public const int PlacementsMax = 100;
 
     /// <summary>
-    /// Each food in its location as have: added last when absent, low or out turned to have, an amount left as it is. All or nothing.
+    /// Each food or own item in its location as have: added last when absent, low or out turned to have, an amount left as it is. All or
+    /// nothing. A food twice for a location is refused; own items of the same words are one.
     /// </summary>
     public static PantryChange StockFoods(
         HouseholdPantry pantry,
@@ -191,7 +260,10 @@ public static class PantryRules
     {
         if (
             placements.Count is 0 or > PlacementsMax
-            || placements.DistinctBy(p => (p.LocationId, p.FoodId)).Count() != placements.Count
+            || placements
+                .Where(p => p.FoodId is not null)
+                .GroupBy(p => (p.LocationId, p.FoodId))
+                .Any(g => g.Count() > 1)
         )
             return PantryChange.Refused(PantryProblem.EntriesInvalid);
         if (placements.Any(p => FindLocation(pantry, p.LocationId) is null))
@@ -199,13 +271,19 @@ public static class PantryRules
 
         var locations = pantry.Locations.Select(location =>
         {
-            var wanted = placements.Where(p => p.LocationId == location.Id).Select(p => p.FoodId);
             var stock = location.Stock.ToList();
-            foreach (var food in wanted)
+            foreach (var placement in placements.Where(p => p.LocationId == location.Id))
             {
-                var at = stock.FindIndex(s => s.FoodId == food);
+                var wanted = new PantryStock(
+                    Guid.Empty,
+                    placement.FoodId,
+                    StockState.Have,
+                    null,
+                    OwnName: placement.Name
+                );
+                var at = stock.FindIndex(s => IsSameThing(s, wanted));
                 if (at < 0)
-                    stock.Add(new PantryStock(newId(), food, StockState.Have, null));
+                    stock.Add(wanted with { Id = newId() });
                 else
                     stock[at] = stock[at] with { State = StockState.Have };
             }
@@ -257,8 +335,8 @@ public static class PantryRules
     ) =>
         pantry
             .Locations.SelectMany(l => l.Stock)
-            .Where(s => s.State != StockState.Out)
-            .GroupBy(s => s.FoodId)
+            .Where(s => s.State != StockState.Out && s.FoodId is not null)
+            .GroupBy(s => s.FoodId!)
             .ToDictionary(
                 g => g.Key,
                 g => new FoodUseBy(
@@ -353,7 +431,7 @@ public static class PantryRules
             return PantryChange.Unchanged;
 
         var stock = from.Stock.Single(s => s.Id == stockId);
-        if (to.Stock.Any(s => s.FoodId == stock.FoodId))
+        if (to.Stock.Any(s => IsSameThing(s, stock)))
             return PantryChange.Refused(PantryProblem.FoodAlreadyStocked);
         return PantryChange.Kept(
             pantry with
@@ -398,7 +476,9 @@ public static class PantryRules
                         .. location
                             .Stock.Select(stock => new PantryStockView(
                                 stock,
-                                catalogue.Find(stock.FoodId)?.Name ?? stock.FoodId
+                                stock.OwnName
+                                    ?? catalogue.Find(stock.FoodId!)?.Name
+                                    ?? stock.FoodId!
                             ))
                             .OrderBy(s => s.Name, StringComparer.InvariantCultureIgnoreCase)
                             .ThenBy(s => s.Stock.Id),
@@ -407,6 +487,12 @@ public static class PantryRules
             ],
             pantry.Version
         );
+
+    /// <summary>Whether two stocks are the same food, or own items of the same words.</summary>
+    private static bool IsSameThing(PantryStock one, PantryStock other) =>
+        one.OwnName is null || other.OwnName is null
+            ? one.FoodId is not null && one.FoodId == other.FoodId
+            : FoodKey.BuildFoodKey(one.OwnName) == FoodKey.BuildFoodKey(other.OwnName);
 
     private static PantryChange ChangeStock(
         HouseholdPantry pantry,

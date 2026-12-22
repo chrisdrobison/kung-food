@@ -36,3 +36,5 @@ Epic 340, issue 344. After [0086](0086-ingredients-first-and-one-line-editor.md)
 1. **A food field in every location.** A column of fields repeats the same control and gives a household with five locations five places to type.
 2. **The amount and the recipes on a second line.** It doubles the height of every row with a recipe or an amount.
 3. **Removing and adding again instead of a move.** It lost the state and the amount, and two commands left a food in no place if the second failed.
+
+Added later: see [ADR 0166](0166-own-items-in-the-pantry.md): Put checked in pantry is offered whenever something is checked.
