@@ -36,7 +36,8 @@ These belong to libraries Kung Food uses and aren't in the reference:
 
 - **AWS SDK** (S3 blob store): the `AWS` section (`AWS__Region`, or `AWS__ServiceURL` for S3-compatible stores) and standard AWS credentials such as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. See the [AWS SDK for .NET configuration guide](https://docs.aws.amazon.com/sdk-for-net/v4/developer-guide/net-dg-config-netcore.html).
 - **OpenTelemetry**: set `OTEL_EXPORTER_OTLP_ENDPOINT` to export telemetry. See the [exporter settings](https://opentelemetry.io/docs/specs/otel/protocol/exporter/).
-- **ASP.NET Core**: `ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT`, `Kestrel` and `Logging`. See [Configuration in ASP.NET Core](https://learn.microsoft.com/aspnet/core/fundamentals/configuration/).
+- **ASP.NET Core**: `ASPNETCORE_URLS`, `ASPNETCORE_ENVIRONMENT` and `Kestrel`. See [Configuration in ASP.NET Core](https://learn.microsoft.com/aspnet/core/fundamentals/configuration/).
+- **Serilog**: log levels. `Serilog__MinimumLevel__Default=Warning` sets the level for everything, and `Serilog__MinimumLevel__Override__Wolverine=Warning` for one source. The `Logging` section is not read. See [Serilog.Settings.Configuration](https://github.com/serilog/serilog-settings-configuration).
 
 ## Example: choose a model provider
 

@@ -83,6 +83,7 @@ builder.AddStorageChecks();
 
 var app = builder.Build();
 
+app.UseRequestLogging();
 app.UseApi();
 app.UseWebApp();
 app.UseAuth();

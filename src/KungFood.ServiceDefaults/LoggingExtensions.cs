@@ -1,0 +1,63 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using OpenTelemetry;
+using Serilog;
+using Serilog.Events;
+
+namespace KungFood.ServiceDefaults;
+
+public static class LoggingExtensions
+{
+    private const string ConsoleTemplate =
+        "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}";
+
+    public static TBuilder ConfigureLogging<TBuilder>(this TBuilder builder)
+        where TBuilder : IHostApplicationBuilder
+    {
+        var configuration = builder.Configuration;
+        // The static logger is left alone because the tests run several hosts in one process.
+        builder.Services.AddSerilog(
+            logger =>
+            {
+                logger
+                    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+                    .ReadFrom.Configuration(configuration)
+                    .Enrich.FromLogContext()
+                    .WriteTo.Console(outputTemplate: ConsoleTemplate);
+
+                if (Extensions.ExportsTelemetry(configuration))
+                    logger.WriteTo.OpenTelemetry(
+                        options =>
+                            options.OnBeginSuppressInstrumentation =
+                                SuppressInstrumentationScope.Begin,
+                        name => configuration[name]
+                    );
+            },
+            preserveStaticLogger: true
+        );
+
+        return builder;
+    }
+
+    // One line when a request ends, in place of ASP.NET Core's several.
+    public static WebApplication UseRequestLogging(this WebApplication app)
+    {
+        app.UseSerilogRequestLogging(options =>
+        {
+            options.Logger = app.Services.GetRequiredService<ILogger>();
+            var usualLevel = options.GetLevel;
+            options.GetLevel = (context, elapsed, failure) =>
+                IsPassingProbe(context, failure)
+                    ? LogEventLevel.Debug
+                    : usualLevel(context, elapsed, failure);
+        });
+        return app;
+    }
+
+    private static bool IsPassingProbe(HttpContext context, Exception? failure) =>
+        failure is null
+        && context.Response.StatusCode < StatusCodes.Status500InternalServerError
+        && Extensions.IsHealthProbe(context.Request);
+}
