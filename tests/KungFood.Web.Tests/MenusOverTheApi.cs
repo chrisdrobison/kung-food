@@ -24,7 +24,7 @@ public class MenusOverTheApi
     private static readonly DateOnly Christmas = new(2026, 12, 25);
     private static readonly string Root = $"/api/households/{Household}/menus";
 
-    private static MenuView View()
+    private static MenuView CreateView()
     {
         var turkey = new MenuDish(DishId, RecipeId, "Roast turkey", new Rational(3, 2));
         var menu = new Menu(MenuId, "Christmas dinner", Christmas, new TimeOnly(17, 0), [turkey]);
@@ -43,23 +43,23 @@ public class MenusOverTheApi
         );
     }
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
         return site;
     }
 
     [Test]
     public async Task Listing_menus_is_a_200_of_summaries_with_the_time_as_HH_mm()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ListMenus>(q => q.Caller.HouseholdId == Household)
             .RespondWith<IReadOnlyList<MenuSummary>>([
                 new MenuSummary(MenuId, "Christmas dinner", Christmas, new TimeOnly(17, 0), 1),
             ]);
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -72,16 +72,16 @@ public class MenusOverTheApi
     [Test]
     public async Task Making_a_menu_sends_the_name_day_and_time_and_is_a_201_of_the_menu_with_its_address()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<CreateMenu>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Name == " Christmas dinner "
                 && c.Date == Christmas
                 && c.ServeTime == new TimeOnly(17, 0)
             )
-            .RespondWith(Result.Ok(View()));
+            .RespondWith(Result.Ok(CreateView()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 Root,
                 new
@@ -104,9 +104,9 @@ public class MenusOverTheApi
     [Arguments("25:00")]
     public async Task A_serving_time_that_is_not_HH_mm_is_a_400_and_asks_nothing(string time)
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 Root,
                 new
@@ -124,11 +124,11 @@ public class MenusOverTheApi
     [Test]
     public async Task Reading_a_menu_is_a_200_with_its_dishes_a_timeline_in_local_time_and_the_untimed_ids()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetMenu>(q => q.MenuId == MenuId)
-            .RespondWith(Result.Ok(View()));
+            .RespondWith(Result.Ok(CreateView()));
 
-        var response = await site.Client(Sam).GetAsync($"{Root}/{MenuId}");
+        var response = await site.CreateClient(Sam).GetAsync($"{Root}/{MenuId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var menu = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -154,16 +154,16 @@ public class MenusOverTheApi
     [Test]
     public async Task Changing_a_menu_sends_the_name_day_and_time_and_is_a_200_of_the_menu()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<UpdateMenu>(c =>
                 c.MenuId == MenuId
                 && c.Name == "Boxing day"
                 && c.Date == Christmas.AddDays(1)
                 && c.ServeTime == new TimeOnly(9, 30)
             )
-            .RespondWith(Result.Ok(View()));
+            .RespondWith(Result.Ok(CreateView()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync(
                 $"{Root}/{MenuId}",
                 new
@@ -180,10 +180,10 @@ public class MenusOverTheApi
     [Test]
     public async Task Deleting_a_menu_is_a_204()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<DeleteMenu>(c => c.MenuId == MenuId).RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync($"{Root}/{MenuId}");
+        var response = await site.CreateClient(Sam).DeleteAsync($"{Root}/{MenuId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -191,16 +191,16 @@ public class MenusOverTheApi
     [Test]
     public async Task Adding_a_dish_sends_the_recipe_and_the_scale_parts_and_is_a_200_of_the_menu()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AddMenuDish>(c =>
                 c.MenuId == MenuId
                 && c.RecipeId == RecipeId
                 && c.ScaleNumerator == 3
                 && c.ScaleDenominator == 2
             )
-            .RespondWith(Result.Ok(View()));
+            .RespondWith(Result.Ok(CreateView()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 $"{Root}/{MenuId}/dishes",
                 new { recipeId = RecipeId, scale = new { numerator = 3, denominator = 2 } }
@@ -212,16 +212,16 @@ public class MenusOverTheApi
     [Test]
     public async Task Changing_a_dishs_scale_is_a_200_of_the_menu()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<UpdateMenuDish>(c =>
                 c.MenuId == MenuId
                 && c.DishId == DishId
                 && c.ScaleNumerator == 2
                 && c.ScaleDenominator == 1
             )
-            .RespondWith(Result.Ok(View()));
+            .RespondWith(Result.Ok(CreateView()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync(
                 $"{Root}/{MenuId}/dishes/{DishId}",
                 new { scale = new { numerator = 2, denominator = 1 } }
@@ -233,11 +233,11 @@ public class MenusOverTheApi
     [Test]
     public async Task Removing_a_dish_is_a_200_of_the_menu()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<RemoveMenuDish>(c => c.MenuId == MenuId && c.DishId == DishId)
-            .RespondWith(Result.Ok(View()));
+            .RespondWith(Result.Ok(CreateView()));
 
-        var response = await site.Client(Sam).DeleteAsync($"{Root}/{MenuId}/dishes/{DishId}");
+        var response = await site.CreateClient(Sam).DeleteAsync($"{Root}/{MenuId}/dishes/{DishId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
@@ -253,7 +253,7 @@ public class MenusOverTheApi
     [Arguments("no-such-recipe", 404)]
     public async Task A_refusal_is_its_problem_with_its_status(string slug, int status)
     {
-        using var site = Site();
+        using var site = CreateSite();
         IError refusal = slug switch
         {
             "menu-name-invalid" => new MenuNameInvalid(80),
@@ -267,7 +267,7 @@ public class MenusOverTheApi
         };
         site.Bus.WhenInvokedMessageOf<AddMenuDish>().RespondWith(Result.Fail<MenuView>(refusal));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync($"{Root}/{MenuId}/dishes", new { recipeId = RecipeId });
 
         await Assert.That((int)response.StatusCode).IsEqualTo(status);
@@ -280,10 +280,10 @@ public class MenusOverTheApi
             .IsEqualTo($"urn:kungfood:problem:{slug}");
     }
 
-    public static IEnumerable<string> Endpoints() =>
+    public static IEnumerable<string> ListEndpoints() =>
         ["List", "Create", "Get", "Change", "Delete", "AddDish", "ChangeDish", "RemoveDish"];
 
-    private static HttpRequestMessage Request(string endpoint)
+    private static HttpRequestMessage BuildRequest(string endpoint)
     {
         var menu = new
         {
@@ -310,26 +310,26 @@ public class MenusOverTheApi
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_menu_endpoint_refuses_a_request_nobody_signed_in_for(string endpoint)
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().SendAsync(Request(endpoint));
+        var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_menu_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert

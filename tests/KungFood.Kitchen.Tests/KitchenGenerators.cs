@@ -72,7 +72,10 @@ internal static class KitchenGenerators
         (1, Gen.Const(QuantityKind.ToTaste))
     );
 
-    public static Gen<Quantity> Quantities(Func<Unit?, bool>? unit = null, bool toTaste = true) =>
+    public static Gen<Quantity> GenerateQuantities(
+        Func<Unit?, bool>? unit = null,
+        bool toTaste = true
+    ) =>
         Gen.Select(
                 Gen.OneOf([.. UnitsAndCount.Where(u => unit?.Invoke(u) ?? true)]),
                 Kinds,
@@ -83,24 +86,24 @@ internal static class KitchenGenerators
             )
             .Where(q => toTaste || q.Kind != QuantityKind.ToTaste);
 
-    public static Gen<Scenario> Scenarios(
+    public static Gen<DisplayCase> GenerateScenarios(
         Func<Unit?, bool>? unit = null,
         UnitSystem? view = null,
         bool toTaste = false
     ) =>
         Gen.Select(
-            Quantities(unit, toTaste),
+            GenerateQuantities(unit, toTaste),
             Factors,
             view is { } fixedView ? Gen.Const(fixedView) : Views,
             Tolerances,
-            (q, f, v, t) => new Scenario(q, f, v, t)
+            (q, f, v, t) => new DisplayCase(q, f, v, t)
         );
 
-    public static Gen<Quantity> Exacts(Func<Unit?, bool>? unit = null) =>
-        Quantities(unit, toTaste: false).Where(q => q.Kind == QuantityKind.Exact);
+    public static Gen<Quantity> GenerateExactQuantities(Func<Unit?, bool>? unit = null) =>
+        GenerateQuantities(unit, toTaste: false).Where(q => q.Kind == QuantityKind.Exact);
 
     /// <summary>Two exact amounts of one unit, the first no larger than the second, often only a hair apart.</summary>
-    public static Gen<OrderedPair> OrderedPairs(Func<Unit?, bool>? unit = null) =>
+    public static Gen<OrderedAmountPair> GenerateOrderedPairs(Func<Unit?, bool>? unit = null) =>
         Gen.Select(
             Gen.OneOf([.. UnitsAndCount.Where(u => unit?.Invoke(u) ?? true)]),
             Fractions,
@@ -114,8 +117,8 @@ internal static class KitchenGenerators
                 var high = nudge == 0 ? (a < b ? b : a) : low + new Rational(1, nudge);
                 var carry = u is null
                     ? Rational.One
-                    : DisplayReading.ViewUnit(u.Dimension, view).ToBase / u.ToBase;
-                return new OrderedPair(
+                    : DisplayReading.GetViewUnit(u.Dimension, view).ToBase / u.ToBase;
+                return new OrderedAmountPair(
                     Quantity.Exact(low * carry, u),
                     Quantity.Exact(high * carry, u),
                     view,
@@ -124,9 +127,9 @@ internal static class KitchenGenerators
             }
         );
 
-    public static Gen<ConversionCase> Conversions() =>
+    public static Gen<ConversionCase> GenerateConversionCases() =>
         Gen.Select(
-                Quantities(u => u is not null, toTaste: false),
+                GenerateQuantities(u => u is not null, toTaste: false),
                 Gen.OneOf([.. Unit.All]),
                 (q, target) => new ConversionCase(q, target)
             )
@@ -151,7 +154,7 @@ internal static class KitchenGenerators
         var carry =
             unit is null || reference == 0
                 ? Rational.One
-                : ReferenceUnit(unit, reference).ToBase / unit.ToBase;
+                : GetReferenceUnit(unit, reference).ToBase / unit.ToBase;
         var lo = first * carry;
         return kind switch
         {
@@ -161,7 +164,7 @@ internal static class KitchenGenerators
         };
     }
 
-    private static Unit ReferenceUnit(Unit unit, int reference) =>
+    private static Unit GetReferenceUnit(Unit unit, int reference) =>
         unit.Dimension == Dimension.Volume
             ? (reference == 1 ? Unit.Teaspoon : Unit.Milliliter)
             : (reference == 1 ? Unit.Ounce : Unit.Gram);

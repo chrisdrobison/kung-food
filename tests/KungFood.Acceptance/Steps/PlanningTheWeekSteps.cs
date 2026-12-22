@@ -55,7 +55,7 @@ public sealed class PlanningTheWeekSteps(AppScreens screens)
     [Then("the cook form shows today's date and a row for {string} and for {string}")]
     public async Task ThenTheCookFormIsFilledIn(string first, string second) =>
         await screens.CookLog.ShouldShowTheFormFilledInAsync(
-            await screens.Plan.TodayAsync(),
+            await screens.Plan.ReadTodayDateAsync(),
             first,
             second
         );

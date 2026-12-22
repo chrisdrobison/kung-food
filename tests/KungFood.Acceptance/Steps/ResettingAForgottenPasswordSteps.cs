@@ -23,11 +23,12 @@ public sealed class ResettingAForgottenPasswordSteps(AppScreens screens, Visitor
     {
         using var inbox = new MailpitInbox(AcceptanceRun.MailAddress);
         var mail = (await inbox.WaitForMailTo(visitor.Email)).Single();
-        await screens.ResetPassword.OpenAsync(mail.FirstLink());
+        await screens.ResetPassword.OpenAsync(mail.FindFirstLink());
     }
 
     [When("I choose a new password")]
-    public Task WhenIChooseANewPassword() => screens.ResetPassword.ChooseAsync(visitor.NewPassword);
+    public Task WhenIChooseANewPassword() =>
+        screens.ResetPassword.ChooseNewPasswordAsync(visitor.NewPassword);
 
     [Then("I am told my password changed")]
     public Task ThenIAmToldMyPasswordChanged() => screens.SignIn.ShouldSayPasswordChangedAsync();

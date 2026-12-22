@@ -3,7 +3,7 @@ using KungFood.Application.Recipes;
 using KungFood.Domain.Households;
 using KungFood.Domain.Recipes;
 using KungFood.Integration.Tests.UseCases;
-using static KungFood.Integration.Tests.Recipes.RecipeHistoryFixtures;
+using static KungFood.Integration.Tests.Recipes.RecipeHistoryScenes;
 
 namespace KungFood.Integration.Tests.Recipes;
 
@@ -17,7 +17,7 @@ public class LinkingIngredientsInSteps
     [Test]
     public async Task A_step_sent_with_no_links_has_none_and_keeps_its_text()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = await CreatePancakes(sam);
         var linked = (
             await SaveStep(
@@ -36,7 +36,7 @@ public class LinkingIngredientsInSteps
     [Test]
     public async Task A_link_to_a_line_of_another_household_is_refused()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
         var made = await CreatePancakes(sam);
         var theirs = await CreateWaffles(alex);
 
@@ -54,7 +54,7 @@ public class LinkingIngredientsInSteps
     [Test]
     public async Task An_update_that_removes_a_line_but_still_links_it_is_refused_not_silently_trimmed()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = await CreatePancakes(sam);
         var batter = made.IngredientGroups[0];
         var linked = (
@@ -66,7 +66,7 @@ public class LinkingIngredientsInSteps
             sam,
             linked,
             "Pancakes",
-            [new IngredientGroupInput("Batter", [Keep(batter.Lines[1])], batter.Id)]
+            [new IngredientGroupInput("Batter", [ToDraft(batter.Lines[1])], batter.Id)]
         );
 
         await Assert
@@ -77,7 +77,7 @@ public class LinkingIngredientsInSteps
     [Test]
     public async Task Removing_a_line_and_its_link_together_keeps_the_step_text()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = await CreatePancakes(sam);
         var batter = made.IngredientGroups[0];
         var linked = (
@@ -89,7 +89,7 @@ public class LinkingIngredientsInSteps
             sam,
             linked,
             "Pancakes",
-            [new IngredientGroupInput("Batter", [Keep(batter.Lines[1])], batter.Id)],
+            [new IngredientGroupInput("Batter", [ToDraft(batter.Lines[1])], batter.Id)],
             [
                 new StepGroupInput(
                     null,
@@ -120,7 +120,7 @@ public class LinkingIngredientsInSteps
         string field
     )
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = await CreatePancakes(sam);
         var eggs = made.IngredientGroups[0].Lines[0].Id;
         var flour = made.IngredientGroups[0].Lines[1].Id;
@@ -146,13 +146,18 @@ public class LinkingIngredientsInSteps
     [Test]
     public async Task A_ref_used_by_two_lines_is_refused()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var refused = await App.Send<Result<Recipe>>(
             new CreateRecipe(
                 sam,
                 "Pancakes",
-                [new IngredientGroupInput(null, [Line("2 eggs", "x"), Line("flour", "x")])],
+                [
+                    new IngredientGroupInput(
+                        null,
+                        [CreateLine("2 eggs", "x"), CreateLine("flour", "x")]
+                    ),
+                ],
                 []
             )
         );
@@ -165,7 +170,7 @@ public class LinkingIngredientsInSteps
     [Test]
     public async Task Restoring_a_version_restores_its_links()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = await CreatePancakes(sam);
         var eggs = made.IngredientGroups[0].Lines[0].Id;
         var linked = (await SaveStep(sam, made, [new StepLinkInput(eggs, null, 10, 4)])).Value;
@@ -183,7 +188,7 @@ public class LinkingIngredientsInSteps
     [Test]
     public async Task Two_links_sent_out_of_order_are_both_kept_in_the_order_of_their_text()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = await CreatePancakes(sam);
         var eggs = made.IngredientGroups[0].Lines[0].Id;
         var flour = made.IngredientGroups[0].Lines[1].Id;
@@ -228,7 +233,12 @@ public class LinkingIngredientsInSteps
                 new CreateRecipe(
                     account,
                     "Pancakes",
-                    [new IngredientGroupInput("Batter", [Line("2 eggs"), Line("1 cup flour")])],
+                    [
+                        new IngredientGroupInput(
+                            "Batter",
+                            [CreateLine("2 eggs"), CreateLine("1 cup flour")]
+                        ),
+                    ],
                     [new StepGroupInput(null, [new(Whisk)])]
                 )
             )
@@ -240,15 +250,15 @@ public class LinkingIngredientsInSteps
                 new CreateRecipe(
                     account,
                     "Waffles",
-                    [new IngredientGroupInput(null, [Line("1 cup batter")])],
+                    [new IngredientGroupInput(null, [CreateLine("1 cup batter")])],
                     [new StepGroupInput(null, [new("Cook the batter.")])]
                 )
             )
         ).Value;
 
-    private StepLinkInput ByRef(string reference, int start, int length) =>
+    private StepLinkInput CreateStepLink(string reference, int start, int length) =>
         new(null, reference, start, length);
 
-    private IngredientLineInput Line(string text, string? reference = null) =>
+    private IngredientLineInput CreateLine(string text, string? reference = null) =>
         new(text, null, null, null, null, null, Ref: reference);
 }

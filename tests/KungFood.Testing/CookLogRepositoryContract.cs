@@ -19,7 +19,7 @@ public abstract class CookLogRepositoryContract
     protected abstract Task<ICookLogRepository> CreateRepositoryAsync();
 
     /// <summary>A household the repository can keep entries for.</summary>
-    protected abstract Task<Guid> NewHouseholdAsync();
+    protected abstract Task<Guid> CreateHouseholdAsync();
 
     /// <summary>Makes a recipe with this id in the household.</summary>
     protected abstract Task AddRecipeAsync(Guid householdId, Guid recipeId);
@@ -31,8 +31,8 @@ public abstract class CookLogRepositoryContract
     public async Task A_household_with_no_entries_reads_none_of_every_kind()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var recipe = await RecipeAsync(household);
+        var household = await CreateHouseholdAsync();
+        var recipe = await CreateRecipeAsync(household);
 
         await Assert.That(await repository.ListAsync(household, recipe)).IsEmpty();
         await Assert.That(await repository.ListAsync(household, Guid.NewGuid())).IsEmpty();
@@ -49,8 +49,8 @@ public abstract class CookLogRepositoryContract
     public async Task An_entry_is_read_back_with_every_field_and_each_verdict()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var recipe = await RecipeAsync(household);
+        var household = await CreateHouseholdAsync();
+        var recipe = await CreateRecipeAsync(household);
         var (robin, ada, sam, kit) = (
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -58,7 +58,7 @@ public abstract class CookLogRepositoryContract
             Guid.NewGuid()
         );
         var meal = Guid.NewGuid();
-        var entry = Entry(
+        var entry = CreateEntry(
             recipe,
             new DateOnly(2026, 12, 8),
             new Rational(3, 2),
@@ -87,10 +87,10 @@ public abstract class CookLogRepositoryContract
     public async Task Exact_values_and_awkward_text_come_back_unchanged()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var recipe = await RecipeAsync(household);
+        var household = await CreateHouseholdAsync();
+        var recipe = await CreateRecipeAsync(household);
         var eater = Guid.NewGuid();
-        var awkward = Entry(
+        var awkward = CreateEntry(
             recipe,
             CookLogRules.EarliestDate,
             new Rational(CookLogRules.ScalePartMax, CookLogRules.ScalePartMax - 17),
@@ -102,15 +102,15 @@ public abstract class CookLogRepositoryContract
                 new string('ü', CookLogRules.VerdictNoteMaxLength)
             )
         );
-        var smallest = Entry(
+        var smallest = CreateEntry(
             recipe,
             new DateOnly(2026, 12, 31),
             new Rational(1, CookLogRules.ScalePartMax),
             "Crème brûlée, \"quoted\", 'single', 100% of _ and \\",
             new EaterVerdict(eater, "Zoë", Verdict.Refused, "")
         );
-        var blank = Entry(recipe, new DateOnly(2026, 1, 1), Rational.One, "");
-        var none = Entry(recipe, new DateOnly(2026, 1, 2), Rational.One, null);
+        var blank = CreateEntry(recipe, new DateOnly(2026, 1, 1), Rational.One, "");
+        var none = CreateEntry(recipe, new DateOnly(2026, 1, 2), Rational.One, null);
         foreach (var entry in new[] { awkward, smallest, blank, none })
             await repository.AddAsync(household, entry);
 
@@ -122,11 +122,11 @@ public abstract class CookLogRepositoryContract
     public async Task A_recipes_entries_are_its_own_and_an_entry_is_found_only_through_its_recipe()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var (stew, soup) = (await RecipeAsync(household), await RecipeAsync(household));
-        var ofStew = Entry(stew, new DateOnly(2026, 12, 1), Rational.One, null);
-        var alsoOfStew = Entry(stew, new DateOnly(2026, 12, 2), Rational.One, null);
-        var ofSoup = Entry(soup, new DateOnly(2026, 12, 3), Rational.One, null);
+        var household = await CreateHouseholdAsync();
+        var (stew, soup) = (await CreateRecipeAsync(household), await CreateRecipeAsync(household));
+        var ofStew = CreateEntry(stew, new DateOnly(2026, 12, 1), Rational.One, null);
+        var alsoOfStew = CreateEntry(stew, new DateOnly(2026, 12, 2), Rational.One, null);
+        var ofSoup = CreateEntry(soup, new DateOnly(2026, 12, 3), Rational.One, null);
         foreach (var entry in new[] { ofStew, alsoOfStew, ofSoup })
             await repository.AddAsync(household, entry);
 
@@ -141,11 +141,11 @@ public abstract class CookLogRepositoryContract
     public async Task An_entry_for_a_recipe_the_household_lacks_is_not_kept()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var other = await NewHouseholdAsync();
-        var theirs = await RecipeAsync(other);
-        var unknown = Entry(Guid.NewGuid(), new DateOnly(2026, 12, 1), Rational.One, null);
-        var crossed = Entry(theirs, new DateOnly(2026, 12, 1), Rational.One, null);
+        var household = await CreateHouseholdAsync();
+        var other = await CreateHouseholdAsync();
+        var theirs = await CreateRecipeAsync(other);
+        var unknown = CreateEntry(Guid.NewGuid(), new DateOnly(2026, 12, 1), Rational.One, null);
+        var crossed = CreateEntry(theirs, new DateOnly(2026, 12, 1), Rational.One, null);
 
         await repository.AddAsync(household, unknown);
         await repository.AddAsync(household, crossed);
@@ -162,19 +162,19 @@ public abstract class CookLogRepositoryContract
     public async Task A_planned_meal_is_answered_by_one_entry_of_a_household_and_a_second_fails()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var other = await NewHouseholdAsync();
-        var (soup, theirs) = (await RecipeAsync(household), await RecipeAsync(other));
+        var household = await CreateHouseholdAsync();
+        var other = await CreateHouseholdAsync();
+        var (soup, theirs) = (await CreateRecipeAsync(household), await CreateRecipeAsync(other));
         var meal = Guid.NewGuid();
-        var first = Entry(soup, new DateOnly(2026, 12, 1), Rational.One, "first") with
+        var first = CreateEntry(soup, new DateOnly(2026, 12, 1), Rational.One, "first") with
         {
             PlannedMealId = meal,
         };
-        var second = Entry(soup, new DateOnly(2026, 12, 2), Rational.One, "second") with
+        var second = CreateEntry(soup, new DateOnly(2026, 12, 2), Rational.One, "second") with
         {
             PlannedMealId = meal,
         };
-        var elsewhere = Entry(theirs, new DateOnly(2026, 12, 2), Rational.One, "theirs") with
+        var elsewhere = CreateEntry(theirs, new DateOnly(2026, 12, 2), Rational.One, "theirs") with
         {
             PlannedMealId = meal,
         };
@@ -198,19 +198,19 @@ public abstract class CookLogRepositoryContract
     public async Task Entries_that_answer_no_planned_meal_can_be_many_and_the_asked_meals_find_only_their_entries()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var soup = await RecipeAsync(household);
+        var household = await CreateHouseholdAsync();
+        var soup = await CreateRecipeAsync(household);
         var (mealA, mealB, mealC) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        var answeringA = Entry(soup, new DateOnly(2026, 12, 1), Rational.One, null) with
+        var answeringA = CreateEntry(soup, new DateOnly(2026, 12, 1), Rational.One, null) with
         {
             PlannedMealId = mealA,
         };
-        var answeringB = Entry(soup, new DateOnly(2026, 12, 2), Rational.One, null) with
+        var answeringB = CreateEntry(soup, new DateOnly(2026, 12, 2), Rational.One, null) with
         {
             PlannedMealId = mealB,
         };
-        var free = Entry(soup, new DateOnly(2026, 12, 3), Rational.One, null);
-        var alsoFree = Entry(soup, new DateOnly(2026, 12, 4), Rational.One, null);
+        var free = CreateEntry(soup, new DateOnly(2026, 12, 3), Rational.One, null);
+        var alsoFree = CreateEntry(soup, new DateOnly(2026, 12, 4), Rational.One, null);
         foreach (var entry in new[] { answeringA, answeringB, free, alsoFree })
             await repository.AddAsync(household, entry);
 
@@ -226,11 +226,11 @@ public abstract class CookLogRepositoryContract
     public async Task Replacing_changes_the_date_scale_note_and_verdicts_and_keeps_who_recorded_it_and_when()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var recipe = await RecipeAsync(household);
+        var household = await CreateHouseholdAsync();
+        var recipe = await CreateRecipeAsync(household);
         var (robin, ada) = (Guid.NewGuid(), Guid.NewGuid());
         var meal = Guid.NewGuid();
-        var entry = Entry(
+        var entry = CreateEntry(
             recipe,
             new DateOnly(2026, 12, 8),
             new Rational(3, 2),
@@ -272,10 +272,10 @@ public abstract class CookLogRepositoryContract
     public async Task Replacing_again_and_again_keeps_only_the_latest_verdicts_and_none_when_there_are_none()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var recipe = await RecipeAsync(household);
+        var household = await CreateHouseholdAsync();
+        var recipe = await CreateRecipeAsync(household);
         var (robin, ada) = (Guid.NewGuid(), Guid.NewGuid());
-        var entry = Entry(
+        var entry = CreateEntry(
             recipe,
             new DateOnly(2026, 12, 8),
             Rational.One,
@@ -321,9 +321,9 @@ public abstract class CookLogRepositoryContract
     public async Task Replacing_an_entry_that_is_not_there_or_on_another_recipe_says_so_and_changes_nothing()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var (stew, soup) = (await RecipeAsync(household), await RecipeAsync(household));
-        var entry = Entry(stew, new DateOnly(2026, 12, 8), Rational.One, "Kept");
+        var household = await CreateHouseholdAsync();
+        var (stew, soup) = (await CreateRecipeAsync(household), await CreateRecipeAsync(household));
+        var entry = CreateEntry(stew, new DateOnly(2026, 12, 8), Rational.One, "Kept");
         await repository.AddAsync(household, entry);
 
         var unknown = await repository.ReplaceAsync(household, entry with { Id = Guid.NewGuid() });
@@ -348,22 +348,22 @@ public abstract class CookLogRepositoryContract
     public async Task Removing_an_entry_takes_its_verdicts_and_frees_its_planned_meal()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var (stew, soup) = (await RecipeAsync(household), await RecipeAsync(household));
+        var household = await CreateHouseholdAsync();
+        var (stew, soup) = (await CreateRecipeAsync(household), await CreateRecipeAsync(household));
         var meal = Guid.NewGuid();
         var verdict = new EaterVerdict(Guid.NewGuid(), "Robin", Verdict.Loved, null);
-        var entry = Entry(stew, new DateOnly(2026, 12, 8), Rational.One, null, verdict) with
+        var entry = CreateEntry(stew, new DateOnly(2026, 12, 8), Rational.One, null, verdict) with
         {
             PlannedMealId = meal,
         };
-        var kept = Entry(soup, new DateOnly(2026, 12, 9), Rational.One, null, verdict);
+        var kept = CreateEntry(soup, new DateOnly(2026, 12, 9), Rational.One, null, verdict);
         await repository.AddAsync(household, entry);
         await repository.AddAsync(household, kept);
 
         var wrongRecipe = await repository.RemoveAsync(household, soup, entry.Id);
         var removed = await repository.RemoveAsync(household, stew, entry.Id);
         var again = await repository.RemoveAsync(household, stew, entry.Id);
-        var answeredAgain = Entry(stew, new DateOnly(2026, 12, 10), Rational.One, null) with
+        var answeredAgain = CreateEntry(stew, new DateOnly(2026, 12, 10), Rational.One, null) with
         {
             PlannedMealId = meal,
         };
@@ -386,16 +386,16 @@ public abstract class CookLogRepositoryContract
     public async Task The_last_cooked_date_of_each_recipe_is_its_newest_and_a_recipe_with_no_entry_has_none()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var (stew, soup, bread) = (
-            await RecipeAsync(household),
-            await RecipeAsync(household),
-            await RecipeAsync(household)
+            await CreateRecipeAsync(household),
+            await CreateRecipeAsync(household),
+            await CreateRecipeAsync(household)
         );
-        var oldest = Entry(stew, new DateOnly(2026, 11, 1), Rational.One, null);
-        var newest = Entry(stew, new DateOnly(2026, 12, 3), Rational.One, null);
-        var middle = Entry(stew, new DateOnly(2026, 11, 20), Rational.One, null);
-        var other = Entry(soup, new DateOnly(2026, 12, 5), Rational.One, null);
+        var oldest = CreateEntry(stew, new DateOnly(2026, 11, 1), Rational.One, null);
+        var newest = CreateEntry(stew, new DateOnly(2026, 12, 3), Rational.One, null);
+        var middle = CreateEntry(stew, new DateOnly(2026, 11, 20), Rational.One, null);
+        var other = CreateEntry(soup, new DateOnly(2026, 12, 5), Rational.One, null);
         foreach (var entry in new[] { oldest, newest, middle, other })
             await repository.AddAsync(household, entry);
 
@@ -419,12 +419,12 @@ public abstract class CookLogRepositoryContract
     public async Task Each_eaters_two_newest_verdicts_on_each_recipe_come_newest_first()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var (stew, soup) = (await RecipeAsync(household), await RecipeAsync(household));
+        var household = await CreateHouseholdAsync();
+        var (stew, soup) = (await CreateRecipeAsync(household), await CreateRecipeAsync(household));
         var (robin, ada) = (Guid.NewGuid(), Guid.NewGuid());
         await repository.AddAsync(
             household,
-            Entry(
+            CreateEntry(
                 stew,
                 new DateOnly(2026, 11, 1),
                 Rational.One,
@@ -435,7 +435,7 @@ public abstract class CookLogRepositoryContract
         );
         await repository.AddAsync(
             household,
-            Entry(
+            CreateEntry(
                 stew,
                 new DateOnly(2026, 12, 3),
                 Rational.One,
@@ -445,7 +445,7 @@ public abstract class CookLogRepositoryContract
         );
         await repository.AddAsync(
             household,
-            Entry(
+            CreateEntry(
                 stew,
                 new DateOnly(2026, 11, 20),
                 Rational.One,
@@ -455,7 +455,7 @@ public abstract class CookLogRepositoryContract
         );
         await repository.AddAsync(
             household,
-            Entry(
+            CreateEntry(
                 soup,
                 new DateOnly(2026, 12, 5),
                 Rational.One,
@@ -465,7 +465,7 @@ public abstract class CookLogRepositoryContract
         );
         await repository.AddAsync(
             household,
-            Entry(soup, new DateOnly(2026, 12, 6), Rational.One, null)
+            CreateEntry(soup, new DateOnly(2026, 12, 6), Rational.One, null)
         );
 
         var latest = await repository.ListRecentVerdictsAsync(household);
@@ -489,12 +489,12 @@ public abstract class CookLogRepositoryContract
     public async Task Entries_of_one_date_are_told_apart_by_when_they_were_recorded_and_then_by_id()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var (stew, soup) = (await RecipeAsync(household), await RecipeAsync(household));
+        var household = await CreateHouseholdAsync();
+        var (stew, soup) = (await CreateRecipeAsync(household), await CreateRecipeAsync(household));
         var eater = Guid.NewGuid();
         var day = new DateOnly(2026, 12, 3);
-        CookLogEntry Cooked(Guid recipe, Guid id, int minutes, Verdict verdict) =>
-            Entry(
+        CookLogEntry CreateVerdictEntry(Guid recipe, Guid id, int minutes, Verdict verdict) =>
+            CreateEntry(
                 recipe,
                 day,
                 Rational.One,
@@ -505,10 +505,16 @@ public abstract class CookLogRepositoryContract
                 Id = id,
                 RecordedAt = Recorded.AddMinutes(minutes),
             };
-        await repository.AddAsync(household, Cooked(stew, HighestId, 1, Verdict.Loved));
-        await repository.AddAsync(household, Cooked(stew, LowestId, 2, Verdict.Refused));
-        await repository.AddAsync(household, Cooked(soup, LowerId, 5, Verdict.Liked));
-        await repository.AddAsync(household, Cooked(soup, HigherId, 5, Verdict.Tolerated));
+        await repository.AddAsync(household, CreateVerdictEntry(stew, HighestId, 1, Verdict.Loved));
+        await repository.AddAsync(
+            household,
+            CreateVerdictEntry(stew, LowestId, 2, Verdict.Refused)
+        );
+        await repository.AddAsync(household, CreateVerdictEntry(soup, LowerId, 5, Verdict.Liked));
+        await repository.AddAsync(
+            household,
+            CreateVerdictEntry(soup, HigherId, 5, Verdict.Tolerated)
+        );
 
         var latest = await repository.ListRecentVerdictsAsync(household);
 
@@ -529,11 +535,11 @@ public abstract class CookLogRepositoryContract
     public async Task Another_household_sees_none_of_it_and_cannot_change_it()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var other = await NewHouseholdAsync();
-        var soup = await RecipeAsync(household);
+        var household = await CreateHouseholdAsync();
+        var other = await CreateHouseholdAsync();
+        var soup = await CreateRecipeAsync(household);
         var meal = Guid.NewGuid();
-        var entry = Entry(
+        var entry = CreateEntry(
             soup,
             new DateOnly(2026, 12, 8),
             Rational.One,
@@ -562,15 +568,21 @@ public abstract class CookLogRepositoryContract
     public async Task Removing_a_recipe_from_the_household_removes_its_entries_and_leaves_other_recipes_alone()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var (gone, kept) = (await RecipeAsync(household), await RecipeAsync(household));
+        var household = await CreateHouseholdAsync();
+        var (gone, kept) = (await CreateRecipeAsync(household), await CreateRecipeAsync(household));
         var meal = Guid.NewGuid();
         var verdict = new EaterVerdict(Guid.NewGuid(), "Robin", Verdict.Tolerated, null);
-        var goneEntry = Entry(gone, new DateOnly(2026, 12, 1), Rational.One, null, verdict) with
+        var goneEntry = CreateEntry(
+            gone,
+            new DateOnly(2026, 12, 1),
+            Rational.One,
+            null,
+            verdict
+        ) with
         {
             PlannedMealId = meal,
         };
-        var keptEntry = Entry(kept, new DateOnly(2026, 12, 2), Rational.One, null, verdict);
+        var keptEntry = CreateEntry(kept, new DateOnly(2026, 12, 2), Rational.One, null, verdict);
         await repository.AddAsync(household, goneEntry);
         await repository.AddAsync(household, keptEntry);
 
@@ -590,14 +602,14 @@ public abstract class CookLogRepositoryContract
             .IsEquivalentTo([keptEntry.Id]);
     }
 
-    private async Task<Guid> RecipeAsync(Guid household)
+    private async Task<Guid> CreateRecipeAsync(Guid household)
     {
         var recipe = Guid.NewGuid();
         await AddRecipeAsync(household, recipe);
         return recipe;
     }
 
-    private static CookLogEntry Entry(
+    private static CookLogEntry CreateEntry(
         Guid recipe,
         DateOnly cookedOn,
         Rational scale,

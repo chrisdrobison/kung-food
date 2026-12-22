@@ -15,13 +15,13 @@ public abstract class ShoppingListRepositoryContract
     protected abstract Task<IShoppingListRepository> CreateRepositoryAsync();
 
     /// <summary>A household the repository can keep a list for.</summary>
-    protected abstract Task<Guid> NewHouseholdAsync();
+    protected abstract Task<Guid> CreateHouseholdAsync();
 
     [Test]
     public async Task A_household_with_no_list_reads_the_empty_list_at_version_zero()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
 
         var list = await repository.GetAsync(household);
 
@@ -33,14 +33,14 @@ public abstract class ShoppingListRepositoryContract
     public async Task A_change_is_given_the_list_as_kept_and_the_empty_list_when_there_is_none()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         ShoppingList? first = null;
         ShoppingList? second = null;
 
         await repository.UpdateAsync(household, list =>
         {
             first = list;
-            return list with { Items = [Item("flour", "Flour")] };
+            return list with { Items = [CreateShoppingItem("flour", "Flour")] };
         });
         await repository.UpdateAsync(household, list =>
         {
@@ -58,12 +58,12 @@ public abstract class ShoppingListRepositoryContract
     public async Task Each_kept_change_raises_the_version_by_one_and_the_list_returned_is_the_list_kept()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
 
         var added = await repository.UpdateAsync(household, list =>
             list with
             {
-                Items = [Item("flour", "Flour")],
+                Items = [CreateShoppingItem("flour", "Flour")],
             }
         );
         var unchanged = await repository.UpdateAsync(household, list => list);
@@ -82,14 +82,14 @@ public abstract class ShoppingListRepositoryContract
     public async Task A_change_that_returns_nothing_keeps_nothing_and_leaves_the_version_alone()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
 
         var nothingOnNothing = await repository.UpdateAsync(household, _ => null);
         var afterwards = await repository.GetAsync(household);
         var added = await repository.UpdateAsync(household, list =>
             list with
             {
-                Items = [Item("flour", "Flour")],
+                Items = [CreateShoppingItem("flour", "Flour")],
             }
         );
         var nothingOnSomething = await repository.UpdateAsync(household, _ => null);
@@ -105,11 +105,11 @@ public abstract class ShoppingListRepositoryContract
     public async Task A_change_that_throws_keeps_nothing_and_lets_the_failure_through()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var added = await repository.UpdateAsync(household, list =>
             list with
             {
-                Items = [Item("flour", "Flour")],
+                Items = [CreateShoppingItem("flour", "Flour")],
             }
         );
 
@@ -128,11 +128,17 @@ public abstract class ShoppingListRepositoryContract
     public async Task Items_stay_in_the_order_the_change_gave_them_and_so_do_their_contributions()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var items = Enumerable
             .Range(0, 40)
             .Select(i =>
-                Item(null, $"Item {40 - i}", Line(null, "a"), Line(null, "b"), Line(null, "c")) with
+                CreateShoppingItem(
+                    null,
+                    $"Item {40 - i}",
+                    CreateContribution(null, "a"),
+                    CreateContribution(null, "b"),
+                    CreateContribution(null, "c")
+                ) with
                 {
                     AddedAt = Added.AddSeconds(i % 3),
                 }
@@ -165,11 +171,11 @@ public abstract class ShoppingListRepositoryContract
     public async Task A_change_replaces_the_whole_list_dropping_moving_and_editing_items_and_contributions()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var (flour, sugar, salt) = (
-            Item("flour", "Flour", Line(Grams(200))),
-            Item("sugar", "Sugar", Line(Grams(50))),
-            Item(null, "Salt", Line(null))
+            CreateShoppingItem("flour", "Flour", CreateContribution(CreateGrams(200))),
+            CreateShoppingItem("sugar", "Sugar", CreateContribution(CreateGrams(50))),
+            CreateShoppingItem(null, "Salt", CreateContribution(null))
         );
         await repository.UpdateAsync(household, list => list with { Items = [flour, sugar, salt] });
 
@@ -184,7 +190,11 @@ public abstract class ShoppingListRepositoryContract
                     },
                     flour with
                     {
-                        Contributions = [.. flour.Contributions, Line(Grams(100))],
+                        Contributions =
+                        [
+                            .. flour.Contributions,
+                            CreateContribution(CreateGrams(100)),
+                        ],
                     },
                 ],
             }
@@ -200,46 +210,52 @@ public abstract class ShoppingListRepositoryContract
     public async Task Amounts_scales_and_text_come_back_exactly_as_kept()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var recipe = Guid.NewGuid();
         var huge = new Rational(BigInteger.Pow(10, 30) + 1, 7);
         var items = new[]
         {
-            Item(
+            CreateShoppingItem(
                 "flour",
                 "Flour",
-                Line(Grams(200), "200 g flour", recipe, "Bread", new Rational(3, 2)),
-                Line(
+                CreateContribution(
+                    CreateGrams(200),
+                    "200 g flour",
+                    recipe,
+                    "Bread",
+                    new Rational(3, 2)
+                ),
+                CreateContribution(
                     Quantity.Range(new Rational(1, 2), new Rational(3, 4), Unit.Cup),
                     "½ to ¾ cup flour",
                     recipe,
                     "Bread",
                     new Rational(1, 3)
                 ),
-                Line(Quantity.Exact(new Rational(7, 3)), "7/3 flour"),
-                Line(
+                CreateContribution(Quantity.Exact(new Rational(7, 3)), "7/3 flour"),
+                CreateContribution(
                     Quantity.Exact(huge, Unit.Gram),
                     "a great deal of flour",
                     recipe,
                     "Bread",
                     huge
                 ),
-                Line(Quantity.Exact(0, Unit.Gram), "no flour"),
-                Line(Quantity.Range(2, 2, Unit.Pound), "2 lb flour")
+                CreateContribution(Quantity.Exact(0, Unit.Gram), "no flour"),
+                CreateContribution(Quantity.Range(2, 2, Unit.Pound), "2 lb flour")
             ) with
             {
                 Checked = true,
                 AddedAt = Added.AddSeconds(30),
             },
-            Item(
+            CreateShoppingItem(
                 null,
                 "  spaced out ",
-                Line(null, "Crème fraîche, \"quoted\", 'single', 100% of _ and \\")
+                CreateContribution(null, "Crème fraîche, \"quoted\", 'single', 100% of _ and \\")
             ),
-            Item(
+            CreateShoppingItem(
                 null,
                 new string('é', ShoppingListRules.TextMaxLength),
-                Line(
+                CreateContribution(
                     null,
                     new string('日', ShoppingListRules.TextMaxLength),
                     Guid.NewGuid(),
@@ -258,18 +274,25 @@ public abstract class ShoppingListRepositoryContract
     public async Task Another_household_has_a_list_of_its_own_with_its_own_version()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        var other = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
+        var other = await CreateHouseholdAsync();
         await repository.UpdateAsync(household, list =>
             list with
             {
-                Items = [Item("flour", "Flour", Line(Grams(200)))],
+                Items =
+                [
+                    CreateShoppingItem("flour", "Flour", CreateContribution(CreateGrams(200))),
+                ],
             }
         );
         await repository.UpdateAsync(household, list =>
             list with
             {
-                Items = [.. list.Items, Item("sugar", "Sugar", Line(Grams(50)))],
+                Items =
+                [
+                    .. list.Items,
+                    CreateShoppingItem("sugar", "Sugar", CreateContribution(CreateGrams(50))),
+                ],
             }
         );
 
@@ -277,7 +300,7 @@ public abstract class ShoppingListRepositoryContract
         await repository.UpdateAsync(other, list =>
             list with
             {
-                Items = [Item("salt", "Salt", Line(Grams(5)))],
+                Items = [CreateShoppingItem("salt", "Salt", CreateContribution(CreateGrams(5)))],
             }
         );
         await repository.UpdateAsync(other, list => list with { Items = [] });
@@ -294,9 +317,9 @@ public abstract class ShoppingListRepositoryContract
         await Assert.That(theirs.Version).IsEqualTo(2L);
     }
 
-    private static Quantity Grams(long amount) => Quantity.Exact(amount, Unit.Gram);
+    private static Quantity CreateGrams(long amount) => Quantity.Exact(amount, Unit.Gram);
 
-    private static ShoppingContribution Line(
+    private static ShoppingContribution CreateContribution(
         Quantity? quantity,
         string text = "a line",
         Guid? recipe = null,
@@ -304,7 +327,7 @@ public abstract class ShoppingListRepositoryContract
         Rational? scale = null
     ) => new(Guid.NewGuid(), recipe, title, text, quantity, scale ?? Rational.One);
 
-    private static ShoppingItem Item(
+    private static ShoppingItem CreateShoppingItem(
         string? food,
         string text,
         params ShoppingContribution[] lines

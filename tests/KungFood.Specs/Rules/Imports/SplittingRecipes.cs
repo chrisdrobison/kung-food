@@ -20,7 +20,7 @@ public class SplittingRecipes
         "Barley Stew",
     ];
 
-    private static string Recipe(
+    private static string BuildRecipeText(
         string title,
         string separator = "\n",
         string? description = null
@@ -40,19 +40,19 @@ public class SplittingRecipes
             ]
         );
 
-    private static string Cookbook(int count, string join = "\n") =>
+    private static string BuildCookbookText(int count, string join = "\n") =>
         string.Join(
             join,
             Dishes
                 .Concat(Enumerable.Range(13, 60).Select(n => $"Dish Number {n}"))
                 .Take(count)
-                .Select(t => Recipe(t))
+                .Select(t => BuildRecipeText(t))
         );
 
     [Test]
     public async Task A_document_of_twelve_recipes_is_split_into_twelve_with_their_own_counts_and_previews()
     {
-        var found = RecipeSplitter.FindSeveral(Cookbook(12));
+        var found = RecipeSplitter.FindSeveral(BuildCookbookText(12));
 
         await Assert.That(found.Count).IsEqualTo(12);
         await Assert.That(found.Select(f => f.Title)).IsEquivalentTo(Dishes);
@@ -69,7 +69,8 @@ public class SplittingRecipes
     [Test]
     public async Task Two_recipes_with_blank_lines_and_other_line_endings_are_split()
     {
-        var text = $"{Recipe("Lentil Soup", "\r\n")}\r\n\r\n\r\n{Recipe("Pear Tart", "\r\n")}\r\n";
+        var text =
+            $"{BuildRecipeText("Lentil Soup", "\r\n")}\r\n\r\n\r\n{BuildRecipeText("Pear Tart", "\r\n")}\r\n";
 
         var found = RecipeSplitter.FindSeveral(text);
 
@@ -81,9 +82,9 @@ public class SplittingRecipes
     public async Task A_description_between_the_title_and_the_ingredients_stays_with_its_recipe()
     {
         var text =
-            Recipe("Lentil Soup", description: "A warming bowl for cold nights.")
+            BuildRecipeText("Lentil Soup", description: "A warming bowl for cold nights.")
             + "\n"
-            + Recipe("Pear Tart", description: "Serves 6");
+            + BuildRecipeText("Pear Tart", description: "Serves 6");
 
         var found = RecipeSplitter.FindSeveral(text);
 
@@ -128,7 +129,7 @@ public class SplittingRecipes
     public async Task Titles_in_capitals_or_with_numbering_are_found_and_the_numbering_is_dropped()
     {
         var text =
-            $"{Recipe("3. LENTIL SOUP")}\n{Recipe("4) Pear Tart")}\n{Recipe("Recipe 5: Beet Salad")}\n{Recipe("## Leek Pie")}";
+            $"{BuildRecipeText("3. LENTIL SOUP")}\n{BuildRecipeText("4) Pear Tart")}\n{BuildRecipeText("Recipe 5: Beet Salad")}\n{BuildRecipeText("## Leek Pie")}";
 
         var found = RecipeSplitter.FindSeveral(text);
 
@@ -143,7 +144,7 @@ public class SplittingRecipes
     {
         var text =
             "Weeknight Dinners\nContents\nLentil Soup .... 3\nPear Tart .... 7\nBeet Salad\t9\n"
-            + $"{Recipe("Lentil Soup")}\n{Recipe("Pear Tart")}";
+            + $"{BuildRecipeText("Lentil Soup")}\n{BuildRecipeText("Pear Tart")}";
 
         var found = RecipeSplitter.FindSeveral(text);
 
@@ -156,7 +157,7 @@ public class SplittingRecipes
     public async Task Recipes_separated_only_by_page_breaks_or_page_numbers_are_split()
     {
         var text =
-            $"{Recipe("Lentil Soup")}\n\f\nPage 2\n{Recipe("Pear Tart")}\n12\n{Recipe("Beet Salad")}";
+            $"{BuildRecipeText("Lentil Soup")}\n\f\nPage 2\n{BuildRecipeText("Pear Tart")}\n12\n{BuildRecipeText("Beet Salad")}";
 
         var found = RecipeSplitter.FindSeveral(text);
 
@@ -178,7 +179,8 @@ public class SplittingRecipes
     public async Task Text_that_starts_with_an_ingredients_heading_and_no_title_is_not_split()
     {
         var text =
-            "Ingredients\n1 cup lentils\nMethod\n1. Cook the lentils.\n" + Recipe("Pear Tart");
+            "Ingredients\n1 cup lentils\nMethod\n1. Cook the lentils.\n"
+            + BuildRecipeText("Pear Tart");
 
         await Assert.That(RecipeSplitter.FindSeveral(text)).IsEmpty();
     }
@@ -186,7 +188,7 @@ public class SplittingRecipes
     [Test]
     public async Task More_than_the_limit_are_still_found_so_that_the_import_can_refuse_them()
     {
-        var found = RecipeSplitter.FindSeveral(Cookbook(ImportRules.MaxFoundRecipes + 1));
+        var found = RecipeSplitter.FindSeveral(BuildCookbookText(ImportRules.MaxFoundRecipes + 1));
 
         await Assert.That(found.Count).IsEqualTo(ImportRules.MaxFoundRecipes + 1);
     }
@@ -194,7 +196,7 @@ public class SplittingRecipes
     [Test]
     public async Task The_parts_together_hold_every_line_from_the_first_title_on()
     {
-        var text = Cookbook(4);
+        var text = BuildCookbookText(4);
 
         var found = RecipeSplitter.FindSeveral(text);
 
@@ -205,7 +207,7 @@ public class SplittingRecipes
     public async Task A_title_that_starts_with_a_number_is_a_title_but_a_line_that_reads_as_an_ingredient_is_not()
     {
         var text =
-            $"{Recipe("7 Layer Dip")}\n{Recipe("5-Minute Salsa")}\n{Recipe("2 cups of Joy")}";
+            $"{BuildRecipeText("7 Layer Dip")}\n{BuildRecipeText("5-Minute Salsa")}\n{BuildRecipeText("2 cups of Joy")}";
 
         var found = RecipeSplitter.FindSeveral(text);
 

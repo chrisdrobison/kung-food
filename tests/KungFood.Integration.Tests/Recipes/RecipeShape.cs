@@ -5,7 +5,7 @@ namespace KungFood.Integration.Tests.Recipes;
 /// <summary>A recipe reduced to what a read must keep, so two reads compare by content and not by list instances.</summary>
 internal static class RecipeShape
 {
-    public static string Of(Recipe recipe) =>
+    public static string DescribeRecipeContent(Recipe recipe) =>
         string.Join(
             "|",
             recipe.Id,

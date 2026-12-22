@@ -20,7 +20,7 @@ public class FoodDueSoonInThePantry
 
     private static readonly Guid Recipe = Guid.NewGuid();
 
-    private static HouseholdPantry Pantry(
+    private static HouseholdPantry CreatePantry(
         params (string Food, StockState State, int? InDays)[] stock
     ) =>
         new([
@@ -39,7 +39,7 @@ public class FoodDueSoonInThePantry
             ),
         ]);
 
-    private static RecipePantryFit FitOf(HouseholdPantry pantry, params string[] lines) =>
+    private static RecipePantryFit ComputeFit(HouseholdPantry pantry, params string[] lines) =>
         RecipePantryFit.AssessRecipe(
             [.. lines.Select(t => new RecipeLineText(Recipe, Guid.NewGuid(), t, null))],
             Catalogue,
@@ -53,7 +53,7 @@ public class FoodDueSoonInThePantry
     [Test]
     public async Task A_food_is_due_soon_today_and_on_each_of_the_next_6_days_and_not_after()
     {
-        var pantry = Pantry(
+        var pantry = CreatePantry(
             ("yogurt", StockState.Have, 0),
             ("milk", StockState.Have, 6),
             ("spinach", StockState.Have, 7),
@@ -70,7 +70,7 @@ public class FoodDueSoonInThePantry
     [Test]
     public async Task A_food_that_is_low_is_due_soon_and_one_that_is_out_is_not()
     {
-        var pantry = Pantry(("yogurt", StockState.Low, 1), ("milk", StockState.Out, 1));
+        var pantry = CreatePantry(("yogurt", StockState.Low, 1), ("milk", StockState.Out, 1));
 
         await Assert
             .That(PantryRules.FindDueSoonFoods(pantry, Today).Keys)
@@ -101,7 +101,7 @@ public class FoodDueSoonInThePantry
     [Test]
     public async Task A_food_with_only_past_dates_or_none_is_not_due_soon()
     {
-        var pantry = Pantry(("milk", StockState.Have, -1), ("yogurt", StockState.Have, null));
+        var pantry = CreatePantry(("milk", StockState.Have, -1), ("yogurt", StockState.Have, null));
 
         await Assert.That(PantryRules.FindDueSoonFoods(pantry, Today)).IsEmpty();
     }
@@ -124,14 +124,14 @@ public class FoodDueSoonInThePantry
     [Test]
     public async Task A_recipe_lists_the_foods_of_its_lines_that_are_due_soon_once_each_soonest_first_then_by_name()
     {
-        var pantry = Pantry(
+        var pantry = CreatePantry(
             ("yogurt", StockState.Have, 4),
             ("spinach", StockState.Have, 2),
             ("milk", StockState.Have, 2),
             ("lemon", StockState.Have, 30)
         );
 
-        var fit = FitOf(
+        var fit = ComputeFit(
             pantry,
             "1 cup yogurt",
             "2 cups spinach",
@@ -155,10 +155,10 @@ public class FoodDueSoonInThePantry
     [Test]
     public async Task A_staple_with_a_date_counts()
     {
-        var pantry = Pantry(("salt", StockState.Have, 3));
+        var pantry = CreatePantry(("salt", StockState.Have, 3));
 
         await Assert
-            .That(FitOf(pantry, "1 tsp salt").UseSoon)
+            .That(ComputeFit(pantry, "1 tsp salt").UseSoon)
             .IsEquivalentTo(
                 [new FoodDueSoon("Salt", Today.AddDays(3))],
                 CollectionOrdering.Matching
@@ -171,7 +171,7 @@ public class FoodDueSoonInThePantry
         var table = new Substitutes([
             new Substitute("buttermilk", ["milk", "lemon"], "Use milk with lemon juice."),
         ]);
-        var pantry = Pantry(("milk", StockState.Have, 2), ("lemon", StockState.Have, 2));
+        var pantry = CreatePantry(("milk", StockState.Have, 2), ("lemon", StockState.Have, 2));
 
         var fit = RecipePantryFit.AssessRecipe(
             [new RecipeLineText(Recipe, Guid.NewGuid(), "1 cup buttermilk", null)],
@@ -191,7 +191,7 @@ public class FoodDueSoonInThePantry
     public async Task A_recipe_with_no_food_due_soon_lists_none_and_each_recipe_in_the_list_has_its_own()
     {
         var other = Guid.NewGuid();
-        var pantry = Pantry(("yogurt", StockState.Have, 1), ("milk", StockState.Have, 40));
+        var pantry = CreatePantry(("yogurt", StockState.Have, 1), ("milk", StockState.Have, 40));
 
         var fits = PantryRecipeFits.AssessRecipes(
             [

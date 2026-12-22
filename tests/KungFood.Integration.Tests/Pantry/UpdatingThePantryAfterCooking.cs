@@ -19,7 +19,10 @@ public class UpdatingThePantryAfterCooking
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static PantryStockInput Setting(PantryUseRow row, PantryStockValues values) =>
+    private static PantryStockInput CreateStockSetting(
+        PantryUseRow row,
+        PantryStockValues values
+    ) =>
         new(
             row.StockId,
             values.State,
@@ -32,12 +35,12 @@ public class UpdatingThePantryAfterCooking
     [Test]
     public async Task A_proposal_changes_nothing_until_it_is_set_and_undo_sets_the_earlier_values_back()
     {
-        var sam = await App.NewHouseholdAsync();
-        var fridge = (await App.AddLocation(sam, "Fridge")).Value.Location("Fridge");
-        var cupboard = (await App.AddLocation(sam, "Cupboard")).Value.Location("Cupboard");
+        var sam = await App.CreateHouseholdAsync();
+        var fridge = (await App.AddLocation(sam, "Fridge")).Value.FindLocation("Fridge");
+        var cupboard = (await App.AddLocation(sam, "Cupboard")).Value.FindLocation("Cupboard");
         await App.Stock(sam, fridge.Id, "egg", StockState.Have, 12, 1, null);
         var thighs = (await App.Stock(sam, fridge.Id, "chicken-thigh"))
-            .Value.Stocked("Fridge", "chicken-thigh")
+            .Value.FindStock("Fridge", "chicken-thigh")
             .Stock;
         await App.Stock(sam, cupboard.Id, "rice");
         await App.Send<Result<PantryView>>(new SetPantryStockUseBy(sam, thighs.Id, Friday));
@@ -67,7 +70,7 @@ public class UpdatingThePantryAfterCooking
                 )
             )
         ).Value;
-        var before = await App.Pantry(sam);
+        var before = await App.GetPantryAsync(sam);
 
         var proposal = (
             await App.Send<Result<PantryUseProposal>>(new GetRecipePantryUse(sam, recipe.Id, 2, 1))
@@ -81,28 +84,34 @@ public class UpdatingThePantryAfterCooking
             .That(proposal.Rows[1].After)
             .IsEqualTo(new PantryStockValues(StockState.Low, null, Friday));
         await Assert.That(proposal.Rows[2].After).IsEqualTo(proposal.Rows[2].Before);
-        await Assert.That((await App.Pantry(sam)).Version).IsEqualTo(before.Version);
+        await Assert.That((await App.GetPantryAsync(sam)).Version).IsEqualTo(before.Version);
 
         var set = await App.Send<Result<PantryView>>(
-            new SetPantryStocks(sam, [.. proposal.Rows.Take(2).Select(r => Setting(r, r.After))])
+            new SetPantryStocks(
+                sam,
+                [.. proposal.Rows.Take(2).Select(r => CreateStockSetting(r, r.After))]
+            )
         );
 
         await Assert.That(set.IsSuccess).IsTrue();
         await Assert.That(set.Value.Version).IsEqualTo(before.Version + 1);
         await Assert
-            .That(set.Value.Stocked("Fridge", "egg").Stock.Amount)
+            .That(set.Value.FindStock("Fridge", "egg").Stock.Amount)
             .IsEqualTo(Quantity.Exact(8));
         await Assert
-            .That(set.Value.Stocked("Fridge", "chicken-thigh").Stock.State)
+            .That(set.Value.FindStock("Fridge", "chicken-thigh").Stock.State)
             .IsEqualTo(StockState.Low);
 
         var undone = await App.Send<Result<PantryView>>(
-            new SetPantryStocks(sam, [.. proposal.Rows.Take(2).Select(r => Setting(r, r.Before))])
+            new SetPantryStocks(
+                sam,
+                [.. proposal.Rows.Take(2).Select(r => CreateStockSetting(r, r.Before))]
+            )
         );
 
         await Assert.That(undone.Value.Version).IsEqualTo(before.Version + 2);
-        var eggs = undone.Value.Stocked("Fridge", "egg").Stock;
-        var back = undone.Value.Stocked("Fridge", "chicken-thigh").Stock;
+        var eggs = undone.Value.FindStock("Fridge", "egg").Stock;
+        var back = undone.Value.FindStock("Fridge", "chicken-thigh").Stock;
         await Assert.That(eggs.Amount).IsEqualTo(Quantity.Exact(12));
         await Assert.That(back.State).IsEqualTo(StockState.Have);
         await Assert.That(back.UseBy).IsEqualTo(Friday);
@@ -111,13 +120,13 @@ public class UpdatingThePantryAfterCooking
     [Test]
     public async Task Another_households_stock_or_recipe_is_refused_and_nothing_changes()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        var shelf = (await App.AddLocation(sam, "Shelf")).Value.Location("Shelf");
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        var shelf = (await App.AddLocation(sam, "Shelf")).Value.FindLocation("Shelf");
         var peas = (await App.Stock(sam, shelf.Id, "green-pea"))
-            .Value.Stocked("Shelf", "green-pea")
+            .Value.FindStock("Shelf", "green-pea")
             .Stock;
-        var theirs = await App.Recipe(alex, "Peas", "1 cup green peas");
-        var version = (await App.Pantry(sam)).Version;
+        var theirs = await App.CreateRecipeAsync(alex, "Peas", "1 cup green peas");
+        var version = (await App.GetPantryAsync(sam)).Version;
 
         var set = await App.Send<Result<PantryView>>(
             new SetPantryStocks(alex, [new(peas.Id, StockState.Out, null, null, null, null)])
@@ -128,21 +137,21 @@ public class UpdatingThePantryAfterCooking
 
         await Assert.That(set.HasError<NoSuchPantryStock>()).IsTrue();
         await Assert.That(read.HasError<NoSuchRecipe>()).IsTrue();
-        var ours = await App.Pantry(sam);
+        var ours = await App.GetPantryAsync(sam);
         await Assert.That(ours.Version).IsEqualTo(version);
         await Assert
-            .That(ours.Stocked("Shelf", "green-pea").Stock.State)
+            .That(ours.FindStock("Shelf", "green-pea").Stock.State)
             .IsEqualTo(StockState.Have);
     }
 
     [Test]
     public async Task A_scale_that_is_not_above_zero_is_refused_and_a_bad_amount_changes_nothing()
     {
-        var sam = await App.NewHouseholdAsync();
-        var shelf = (await App.AddLocation(sam, "Shelf")).Value.Location("Shelf");
-        var rice = (await App.Stock(sam, shelf.Id, "rice")).Value.Stocked("Shelf", "rice").Stock;
-        var recipe = await App.Recipe(sam, "Rice", "1 cup rice");
-        var version = (await App.Pantry(sam)).Version;
+        var sam = await App.CreateHouseholdAsync();
+        var shelf = (await App.AddLocation(sam, "Shelf")).Value.FindLocation("Shelf");
+        var rice = (await App.Stock(sam, shelf.Id, "rice")).Value.FindStock("Shelf", "rice").Stock;
+        var recipe = await App.CreateRecipeAsync(sam, "Rice", "1 cup rice");
+        var version = (await App.GetPantryAsync(sam)).Version;
 
         var scale = await App.Send<Result<PantryUseProposal>>(
             new GetRecipePantryUse(sam, recipe.Id, 0, 1)
@@ -153,6 +162,6 @@ public class UpdatingThePantryAfterCooking
 
         await Assert.That(scale.HasError<CookLogScaleInvalid>()).IsTrue();
         await Assert.That(amount.HasError<PantryAmountInvalid>()).IsTrue();
-        await Assert.That((await App.Pantry(sam)).Version).IsEqualTo(version);
+        await Assert.That((await App.GetPantryAsync(sam)).Version).IsEqualTo(version);
     }
 }

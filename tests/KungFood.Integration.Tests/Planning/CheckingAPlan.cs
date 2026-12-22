@@ -17,8 +17,12 @@ public class CheckingAPlan
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private Task Keeps(Caller who, Guid eaterId, string food, FoodExclusionKind kind) =>
-        App.Send<Result<Eater>>(new SetEaterFoods(who, eaterId, [new(food, kind)]));
+    private Task SetExcludedFoodAsync(
+        Caller who,
+        Guid eaterId,
+        string food,
+        FoodExclusionKind kind
+    ) => App.Send<Result<Eater>>(new SetEaterFoods(who, eaterId, [new(food, kind)]));
 
     private Task<Result<WeekPlanView>> Accept(Caller who, params ProposalPick[] picks) =>
         App.Send<Result<WeekPlanView>>(new AcceptWeekProposal(who, Week, picks));
@@ -32,18 +36,23 @@ public class CheckingAPlan
     [Test]
     public async Task Accepting_picks_with_an_allergy_for_an_eater_of_the_meal_is_refused_naming_each_meal_and_adds_nothing()
     {
-        var sam = await App.NewHouseholdAsync();
-        var robin = await App.Eater(sam, "Robin");
-        await Keeps(sam, robin.Id, "peanut", FoodExclusionKind.Allergy);
-        var satay = await App.Recipe(sam, "Satay", "1/2 cup peanuts");
-        var noodles = await App.Recipe(sam, "Noodles", "1 lb noodles", "1/4 cup peanuts");
-        var dal = await App.Recipe(sam, "Dal", "1 cup lentils");
+        var sam = await App.CreateHouseholdAsync();
+        var robin = await App.AddEaterAsync(sam, "Robin");
+        await SetExcludedFoodAsync(sam, robin.Id, "peanut", FoodExclusionKind.Allergy);
+        var satay = await App.CreateRecipeAsync(sam, "Satay", "1/2 cup peanuts");
+        var noodles = await App.CreateRecipeAsync(
+            sam,
+            "Noodles",
+            "1 lb noodles",
+            "1/4 cup peanuts"
+        );
+        var dal = await App.CreateRecipeAsync(sam, "Dal", "1 cup lentils");
 
         var accepted = await Accept(
             sam,
-            new ProposalPick(Day(1), satay.Id),
-            new ProposalPick(Day(2), dal.Id),
-            new ProposalPick(Day(3), noodles.Id, null, [sam.AccountId, robin.Id])
+            new ProposalPick(GetDay(1), satay.Id),
+            new ProposalPick(GetDay(2), dal.Id),
+            new ProposalPick(GetDay(3), noodles.Id, null, [sam.AccountId, robin.Id])
         );
 
         await Assert.That(accepted.IsFailed).IsTrue();
@@ -61,40 +70,49 @@ public class CheckingAPlan
     [Test]
     public async Task The_same_recipe_for_other_eaters_is_added()
     {
-        var sam = await App.NewHouseholdAsync();
-        var robin = await App.Eater(sam, "Robin");
-        await Keeps(sam, robin.Id, "peanut", FoodExclusionKind.Allergy);
-        var satay = await App.Recipe(sam, "Satay", "1/2 cup peanuts");
+        var sam = await App.CreateHouseholdAsync();
+        var robin = await App.AddEaterAsync(sam, "Robin");
+        await SetExcludedFoodAsync(sam, robin.Id, "peanut", FoodExclusionKind.Allergy);
+        var satay = await App.CreateRecipeAsync(sam, "Satay", "1/2 cup peanuts");
 
-        var accepted = await Accept(sam, new ProposalPick(Day(1), satay.Id, null, [sam.AccountId]));
+        var accepted = await Accept(
+            sam,
+            new ProposalPick(GetDay(1), satay.Id, null, [sam.AccountId])
+        );
 
         await Assert.That(accepted.IsSuccess).IsTrue();
-        await Assert.That(accepted.Value.TitlesOn(Day(1))).IsEquivalentTo(["Satay"]);
+        await Assert.That(accepted.Value.GetTitlesOn(GetDay(1))).IsEquivalentTo(["Satay"]);
     }
 
     [Test]
     public async Task A_plan_with_only_warnings_is_added()
     {
-        var sam = await App.NewHouseholdAsync();
-        var robin = await App.Eater(sam, "Robin");
-        await Keeps(sam, robin.Id, "mushroom", FoodExclusionKind.Avoids);
-        var risotto = await App.Recipe(sam, "Risotto", "1 lb mushrooms");
-        var stew = await App.Recipe(sam, "Stew");
-        await App.Recorded(
+        var sam = await App.CreateHouseholdAsync();
+        var robin = await App.AddEaterAsync(sam, "Robin");
+        await SetExcludedFoodAsync(sam, robin.Id, "mushroom", FoodExclusionKind.Avoids);
+        var risotto = await App.CreateRecipeAsync(sam, "Risotto", "1 lb mushrooms");
+        var stew = await App.CreateRecipeAsync(sam, "Stew");
+        await App.RecordSuccessfullyAsync(
             sam,
             stew,
-            Draft(new DateOnly(2026, 11, 1), verdicts: Says(robin.Id, Verdict.Refused))
+            CreateCookLogDraft(
+                new DateOnly(2026, 11, 1),
+                verdicts: CreateVerdictDraft(robin.Id, Verdict.Refused)
+            )
         );
-        await App.Recorded(
+        await App.RecordSuccessfullyAsync(
             sam,
             stew,
-            Draft(new DateOnly(2026, 12, 5), verdicts: Says(robin.Id, Verdict.Refused))
+            CreateCookLogDraft(
+                new DateOnly(2026, 12, 5),
+                verdicts: CreateVerdictDraft(robin.Id, Verdict.Refused)
+            )
         );
 
         var accepted = await Accept(
             sam,
-            new ProposalPick(Day(1), risotto.Id),
-            new ProposalPick(Day(2), stew.Id)
+            new ProposalPick(GetDay(1), risotto.Id),
+            new ProposalPick(GetDay(2), stew.Id)
         );
 
         await Assert.That(accepted.IsSuccess).IsTrue();
@@ -104,33 +122,39 @@ public class CheckingAPlan
     [Test]
     public async Task Checking_a_plan_answers_every_fault_of_every_meal_in_order_and_saves_nothing()
     {
-        var sam = await App.NewHouseholdAsync();
-        var robin = await App.Eater(sam, "Robin");
-        await Keeps(sam, robin.Id, "peanut", FoodExclusionKind.Allergy);
-        await Keeps(sam, sam.AccountId, "mushroom", FoodExclusionKind.Avoids);
-        var satay = await App.RecipeTaking(sam, "Satay", 90, "1/2 cup peanuts");
-        var risotto = await App.RecipeTaking(sam, "Risotto", 40, "1 lb mushrooms");
-        var stew = await App.RecipeTaking(sam, "Stew", 20);
-        await App.Recorded(
+        var sam = await App.CreateHouseholdAsync();
+        var robin = await App.AddEaterAsync(sam, "Robin");
+        await SetExcludedFoodAsync(sam, robin.Id, "peanut", FoodExclusionKind.Allergy);
+        await SetExcludedFoodAsync(sam, sam.AccountId, "mushroom", FoodExclusionKind.Avoids);
+        var satay = await App.CreateTimedRecipeAsync(sam, "Satay", 90, "1/2 cup peanuts");
+        var risotto = await App.CreateTimedRecipeAsync(sam, "Risotto", 40, "1 lb mushrooms");
+        var stew = await App.CreateTimedRecipeAsync(sam, "Stew", 20);
+        await App.RecordSuccessfullyAsync(
             sam,
             stew,
-            Draft(new DateOnly(2026, 11, 1), verdicts: Says(robin.Id, Verdict.Refused))
+            CreateCookLogDraft(
+                new DateOnly(2026, 11, 1),
+                verdicts: CreateVerdictDraft(robin.Id, Verdict.Refused)
+            )
         );
-        await App.Recorded(
+        await App.RecordSuccessfullyAsync(
             sam,
             stew,
-            Draft(new DateOnly(2026, 12, 5), verdicts: Says(robin.Id, Verdict.Refused))
+            CreateCookLogDraft(
+                new DateOnly(2026, 12, 5),
+                verdicts: CreateVerdictDraft(robin.Id, Verdict.Refused)
+            )
         );
 
         var checkedPlan = (
             await Check(
                 sam,
                 [
-                    new ProposalPick(Day(1), satay.Id),
-                    new ProposalPick(Day(2), risotto.Id, null, [sam.AccountId]),
-                    new ProposalPick(Day(3), stew.Id),
+                    new ProposalPick(GetDay(1), satay.Id),
+                    new ProposalPick(GetDay(2), risotto.Id, null, [sam.AccountId]),
+                    new ProposalPick(GetDay(3), stew.Id),
                 ],
-                new PlanDayBudget(Day(1), 60)
+                new PlanDayBudget(GetDay(1), 60)
             )
         ).Value;
 
@@ -150,14 +174,14 @@ public class CheckingAPlan
     [Test]
     public async Task Checking_a_plan_with_a_recipe_the_household_lacks_or_a_limit_out_of_range_is_refused()
     {
-        var sam = await App.NewHouseholdAsync();
-        var dal = await App.Recipe(sam, "Dal");
+        var sam = await App.CreateHouseholdAsync();
+        var dal = await App.CreateRecipeAsync(sam, "Dal");
 
-        var unknown = await Check(sam, [new ProposalPick(Day(1), Guid.NewGuid())]);
+        var unknown = await Check(sam, [new ProposalPick(GetDay(1), Guid.NewGuid())]);
         var limit = await Check(
             sam,
-            [new ProposalPick(Day(1), dal.Id)],
-            new PlanDayBudget(Day(1), 4)
+            [new ProposalPick(GetDay(1), dal.Id)],
+            new PlanDayBudget(GetDay(1), 4)
         );
 
         await Assert.That(unknown.HasError<NoSuchRecipe>()).IsTrue();
@@ -167,19 +191,19 @@ public class CheckingAPlan
     [Test]
     public async Task Adding_or_changing_a_meal_by_hand_for_an_allergic_eater_is_still_allowed_and_shows_its_warning()
     {
-        var sam = await App.NewHouseholdAsync();
-        var robin = await App.Eater(sam, "Robin");
-        await Keeps(sam, robin.Id, "peanut", FoodExclusionKind.Allergy);
-        var satay = await App.Recipe(sam, "Satay", "1/2 cup peanuts");
-        var added = await App.Plan(sam, satay, Day(1), eaters: [sam.AccountId]);
-        var mealId = added.Value.MealOn(Day(1), 0).Meal.Id;
+        var sam = await App.CreateHouseholdAsync();
+        var robin = await App.AddEaterAsync(sam, "Robin");
+        await SetExcludedFoodAsync(sam, robin.Id, "peanut", FoodExclusionKind.Allergy);
+        var satay = await App.CreateRecipeAsync(sam, "Satay", "1/2 cup peanuts");
+        var added = await App.Plan(sam, satay, GetDay(1), eaters: [sam.AccountId]);
+        var mealId = added.Value.GetMealOn(GetDay(1), 0).Meal.Id;
 
         var changed = await App.Change(sam, mealId, null, null, [sam.AccountId, robin.Id], null);
-        var other = await App.Plan(sam, satay, Day(2), eaters: [robin.Id]);
+        var other = await App.Plan(sam, satay, GetDay(2), eaters: [robin.Id]);
 
         await Assert.That(changed.IsSuccess).IsTrue();
         await Assert
-            .That(changed.Value.MealOn(Day(1), 0).FoodConflicts.Single().Kind)
+            .That(changed.Value.GetMealOn(GetDay(1), 0).FoodConflicts.Single().Kind)
             .IsEqualTo(FoodExclusionKind.Allergy);
         await Assert.That(other.IsSuccess).IsTrue();
         await Assert.That(other.Value.Meals.Count).IsEqualTo(2);

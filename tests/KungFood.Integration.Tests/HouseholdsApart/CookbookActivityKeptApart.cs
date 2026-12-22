@@ -14,7 +14,7 @@ public class CookbookActivityKeptApart
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]
     public required RunningSystem System { get; init; }
 
-    private sealed class Held(
+    private sealed class SeededCookbook(
         ServiceProvider services,
         AsyncServiceScope scope,
         TwoHouseholds seeded,
@@ -40,7 +40,7 @@ public class CookbookActivityKeptApart
         }
     }
 
-    private async Task<Held> SetUpAsync()
+    private async Task<SeededCookbook> SetUpAsync()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
         var services = await ApplicationHost.Build(System);
@@ -48,12 +48,12 @@ public class CookbookActivityKeptApart
         var recipe = Guid.NewGuid();
         await scope
             .ServiceProvider.GetRequiredService<IRecipeRepository>()
-            .AddAsync(seeded.HouseholdA, ContractRecipes.Soup(recipe), seeded.AccountA);
+            .AddAsync(seeded.HouseholdA, ContractRecipes.CreateSoup(recipe), seeded.AccountA);
         var cookbook = new Cookbook(Guid.NewGuid(), "Weeknights", null, At, At, []);
         var cookbooks = scope.ServiceProvider.GetRequiredService<ICookbookRepository>();
         await cookbooks.AddAsync(seeded.HouseholdA, cookbook);
         await cookbooks.AddRecipeAsync(seeded.HouseholdA, cookbook.Id, recipe, At, seeded.AccountA);
-        return new Held(services, scope, seeded, cookbook.Id, recipe);
+        return new SeededCookbook(services, scope, seeded, cookbook.Id, recipe);
     }
 
     [Test]
@@ -86,7 +86,11 @@ public class CookbookActivityKeptApart
         var cookbooks = set.Get<ICookbookRepository>();
         var activity = set.Get<ICookbookActivityRepository>();
         var second = Guid.NewGuid();
-        await recipes.AddAsync(seeded.HouseholdA, ContractRecipes.Soup(second), seeded.AccountA);
+        await recipes.AddAsync(
+            seeded.HouseholdA,
+            ContractRecipes.CreateSoup(second),
+            seeded.AccountA
+        );
         await cookbooks.AddRecipeAsync(
             seeded.HouseholdA,
             cookbook,

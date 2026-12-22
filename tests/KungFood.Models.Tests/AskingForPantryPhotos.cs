@@ -33,9 +33,9 @@ public class AskingForPantryPhotos
     [Test]
     public async Task The_photos_are_sent_in_order_and_the_answer_is_asked_for_by_a_flat_schema_read_strictly()
     {
-        var client = ScriptedChatClient.Replying(Answer);
+        var client = ScriptedChatClient.CreateReplying(Answer);
 
-        var outcome = await AskAsync(GatewayHost.Gateway(client, Bedrock));
+        var outcome = await AskAsync(GatewayHost.CreateGateway(client, Bedrock));
 
         await Assert.That(outcome.Kind).IsEqualTo(ModelOutcomeKind.Answered);
         await Assert
@@ -63,9 +63,9 @@ public class AskingForPantryPhotos
     [Test]
     public async Task An_answer_with_a_number_where_text_belongs_is_not_in_the_schema()
     {
-        var client = ScriptedChatClient.Replying("""{"items":[{"name":3}]}""");
+        var client = ScriptedChatClient.CreateReplying("""{"items":[{"name":3}]}""");
 
-        var outcome = await AskAsync(GatewayHost.Gateway(client, Bedrock));
+        var outcome = await AskAsync(GatewayHost.CreateGateway(client, Bedrock));
 
         await Assert.That(outcome.Kind).IsEqualTo(ModelOutcomeKind.NonConforming);
     }
@@ -73,9 +73,11 @@ public class AskingForPantryPhotos
     [Test]
     public async Task An_item_with_a_property_the_schema_does_not_have_is_not_in_the_schema()
     {
-        var client = ScriptedChatClient.Replying("""{"items":[{"name":"flour","count":2}]}""");
+        var client = ScriptedChatClient.CreateReplying(
+            """{"items":[{"name":"flour","count":2}]}"""
+        );
 
-        var outcome = await AskAsync(GatewayHost.Gateway(client, Bedrock));
+        var outcome = await AskAsync(GatewayHost.CreateGateway(client, Bedrock));
 
         await Assert.That(outcome.Kind).IsEqualTo(ModelOutcomeKind.NonConforming);
     }
@@ -88,14 +90,14 @@ public class AskingForPantryPhotos
         string model
     )
     {
-        var client = ScriptedChatClient.Replying(
+        var client = ScriptedChatClient.CreateReplying(
             """{"items":[]}""",
             inputTokens: 1_000_000,
             outputTokens: 1_000_000
         );
 
         var outcome = await AskAsync(
-            GatewayHost.Gateway(client, ("Models:Provider", provider), Key)
+            GatewayHost.CreateGateway(client, ("Models:Provider", provider), Key)
         );
 
         await Assert.That(outcome.Kind).IsEqualTo(ModelOutcomeKind.Answered);
@@ -107,10 +109,10 @@ public class AskingForPantryPhotos
     [Test]
     public async Task With_no_route_on_a_provider_the_photo_job_is_unavailable_and_sends_nothing()
     {
-        var client = ScriptedChatClient.Replying("""{"items":[]}""");
+        var client = ScriptedChatClient.CreateReplying("""{"items":[]}""");
 
         var outcome = await AskAsync(
-            GatewayHost.Gateway(
+            GatewayHost.CreateGateway(
                 client,
                 ("Models:Provider", "OpenAI"),
                 ("Models:OpenAI:ApiKey", "sk-stand-in")

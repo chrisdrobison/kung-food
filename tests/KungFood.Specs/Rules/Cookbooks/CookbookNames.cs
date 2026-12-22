@@ -5,7 +5,7 @@ namespace KungFood.Specs.Rules.Cookbooks;
 
 public class CookbookNames
 {
-    private static Cookbook Named(string name) =>
+    private static Cookbook CreateCookbook(string name) =>
         new(Guid.NewGuid(), name, null, default, default, []);
 
     [Test]
@@ -48,22 +48,24 @@ public class CookbookNames
     [Arguments("  crème   brûlée ")]
     public async Task Names_that_differ_only_in_case_accents_or_spacing_have_one_key(string other)
     {
-        await Assert.That(Named(other).NameKey).IsEqualTo(Named("Crème brûlée").NameKey);
+        await Assert
+            .That(CreateCookbook(other).NameKey)
+            .IsEqualTo(CreateCookbook("Crème brûlée").NameKey);
     }
 
     [Test]
     public async Task A_name_with_another_word_has_another_key()
     {
         await Assert
-            .That(Named("creme brulees").NameKey)
-            .IsNotEqualTo(Named("creme brulee").NameKey);
+            .That(CreateCookbook("creme brulees").NameKey)
+            .IsNotEqualTo(CreateCookbook("creme brulee").NameKey);
     }
 
     [Test]
     public async Task The_name_key_is_the_one_tags_use()
     {
         await Assert
-            .That(Named("  Crème   Brûlée ").NameKey)
+            .That(CreateCookbook("  Crème   Brûlée ").NameKey)
             .IsEqualTo(TagKey.BuildTagKey("creme brulee"));
     }
 
@@ -72,6 +74,6 @@ public class CookbookNames
     {
         var section = new CookbookSection(Guid.NewGuid(), "  Crème   Brûlée ", []);
 
-        await Assert.That(section.NameKey).IsEqualTo(Named("creme brulee").NameKey);
+        await Assert.That(section.NameKey).IsEqualTo(CreateCookbook("creme brulee").NameKey);
     }
 }

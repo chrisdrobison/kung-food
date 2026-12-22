@@ -27,7 +27,7 @@ public class OAuthOverTheApi
     private static string ConsentUrl =>
         $"/api/oauth/consent?clientId={Uri.EscapeDataString(ClientId)}&redirectUri={Uri.EscapeDataString(Redirect)}&scope=plan%3Awrite";
 
-    private static EdgeOnlySite Site() => new();
+    private static EdgeOnlySite CreateSite() => new();
 
     private static async Task ExpectProblem(HttpResponseMessage response, int status, string slug)
     {
@@ -44,7 +44,7 @@ public class OAuthOverTheApi
     [Test]
     public async Task The_consent_details_name_who_asks_where_the_answer_goes_what_was_asked_for_and_the_households()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetOAuthConsent>(q =>
                 q.AccountId == Sam
                 && q.ClientId == ClientId
@@ -65,7 +65,7 @@ public class OAuthOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam).GetAsync(ConsentUrl);
+        var response = await site.CreateClient(Sam).GetAsync(ConsentUrl);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -84,12 +84,12 @@ public class OAuthOverTheApi
     [Test]
     public async Task A_client_the_server_does_not_accept_is_a_400_with_the_oauth_client_not_accepted_problem()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetOAuthConsent>(_ => true)
             .RespondWith(Result.Fail<OAuthConsent>(new OAuthClientNotAccepted("gone")));
 
         await ExpectProblem(
-            await site.Client(Sam).GetAsync(ConsentUrl),
+            await site.CreateClient(Sam).GetAsync(ConsentUrl),
             400,
             "oauth-client-not-accepted"
         );
@@ -98,7 +98,7 @@ public class OAuthOverTheApi
     [Test]
     public async Task Allowing_is_a_204_that_sets_a_short_lived_cookie_only_the_authorization_endpoint_receives()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<DecideOAuthConsent>(c =>
                 c.AccountId == Sam
                 && c.ClientId == ClientId
@@ -122,7 +122,7 @@ public class OAuthOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 "/api/oauth/consent",
                 new
@@ -148,11 +148,11 @@ public class OAuthOverTheApi
     [Test]
     public async Task Denying_is_a_204_with_the_same_kind_of_cookie()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<DecideOAuthConsent>(c => !c.Allow)
             .RespondWith(Result.Ok(OAuthDecision.Denied));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync("/api/oauth/consent", new { query = Query, allow = false });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
@@ -166,11 +166,11 @@ public class OAuthOverTheApi
     [Test]
     public async Task A_household_the_member_is_not_in_is_a_404_and_no_cookie_is_set()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<DecideOAuthConsent>(_ => true)
             .RespondWith(Result.Fail<OAuthDecision>(new NoSuchHousehold()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 "/api/oauth/consent",
                 new
@@ -188,11 +188,11 @@ public class OAuthOverTheApi
     [Test]
     public async Task A_permission_that_is_not_one_of_the_four_is_refused_with_the_permission_invalid_problem()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<DecideOAuthConsent>(c => (int)c.Permissions == -1)
             .RespondWith(Result.Fail<OAuthDecision>(new AccessTokenPermissionInvalid()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 "/api/oauth/consent",
                 new
@@ -211,9 +211,9 @@ public class OAuthOverTheApi
     [Test]
     public async Task A_query_that_names_no_client_or_redirect_is_a_400_and_reaches_no_handler()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 "/api/oauth/consent",
                 new
@@ -231,12 +231,12 @@ public class OAuthOverTheApi
     [Test]
     public async Task Both_consent_endpoints_refuse_a_signed_out_request_and_the_answer_needs_the_request_header()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var get = await site.Client().GetAsync(ConsentUrl);
-        var post = await site.Client()
+        var get = await site.CreateClient().GetAsync(ConsentUrl);
+        var post = await site.CreateClient()
             .PostAsJsonAsync("/api/oauth/consent", new { query = Query, allow = false });
-        var noHeader = site.Client(Sam);
+        var noHeader = site.CreateClient(Sam);
         noHeader.DefaultRequestHeaders.Remove("X-KF-Request");
         var forged = await noHeader.PostAsJsonAsync(
             "/api/oauth/consent",
@@ -252,19 +252,22 @@ public class OAuthOverTheApi
     [Test]
     public async Task The_server_metadata_says_clients_are_known_by_a_document_use_no_secret_and_prove_possession_with_s256()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().GetAsync("/.well-known/oauth-authorization-server");
+        var response = await site.CreateClient()
+            .GetAsync("/.well-known/oauth-authorization-server");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var meta = await response.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert.That(meta.GetProperty("issuer").GetString()).IsEqualTo(BuiltSite.Origin + "/");
+        await Assert
+            .That(meta.GetProperty("issuer").GetString())
+            .IsEqualTo(StubbedWebRootSite.Origin + "/");
         await Assert
             .That(meta.GetProperty("authorization_endpoint").GetString())
-            .IsEqualTo($"{BuiltSite.Origin}/oauth/authorize");
+            .IsEqualTo($"{StubbedWebRootSite.Origin}/oauth/authorize");
         await Assert
             .That(meta.GetProperty("token_endpoint").GetString())
-            .IsEqualTo($"{BuiltSite.Origin}/oauth/token");
+            .IsEqualTo($"{StubbedWebRootSite.Origin}/oauth/token");
         await Assert
             .That(meta.GetProperty("client_id_metadata_document_supported").GetBoolean())
             .IsTrue();
@@ -310,8 +313,8 @@ public class OAuthOverTheApi
         string path
     )
     {
-        using var site = Site();
-        var client = site.Client();
+        using var site = CreateSite();
+        var client = site.CreateClient();
 
         var response = await client.GetAsync(path);
         var server = await (
@@ -323,10 +326,12 @@ public class OAuthOverTheApi
             .That(response.Content.Headers.ContentType?.MediaType)
             .IsEqualTo("application/json");
         var meta = await response.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert.That(client.BaseAddress!.Host).IsNotEqualTo(new Uri(BuiltSite.Origin).Host);
+        await Assert
+            .That(client.BaseAddress!.Host)
+            .IsNotEqualTo(new Uri(StubbedWebRootSite.Origin).Host);
         await Assert
             .That(meta.GetProperty("resource").GetString())
-            .IsEqualTo(BuiltSite.Origin + "/mcp");
+            .IsEqualTo(StubbedWebRootSite.Origin + "/mcp");
         await Assert
             .That(
                 meta.GetProperty("authorization_servers")
@@ -349,7 +354,7 @@ public class OAuthOverTheApi
     [Test]
     public async Task The_connections_are_the_members_own_with_the_client_host_what_it_may_do_and_the_household()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var id = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ListOAuthConnections>(q => q.AccountId == Sam)
             .RespondWith(
@@ -380,7 +385,7 @@ public class OAuthOverTheApi
                 ])
             );
 
-        var response = await site.Client(Sam).GetAsync("/api/oauth/connections");
+        var response = await site.CreateClient(Sam).GetAsync("/api/oauth/connections");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var rows = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -405,7 +410,7 @@ public class OAuthOverTheApi
     [Test]
     public async Task Ending_a_connection_is_a_204_and_one_the_member_does_not_have_is_a_404_problem()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var mine = Guid.NewGuid();
         var theirs = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<EndOAuthConnection>(c =>
@@ -415,8 +420,8 @@ public class OAuthOverTheApi
         site.Bus.WhenInvokedMessageOf<EndOAuthConnection>(c => c.ConnectionId == theirs)
             .RespondWith(Result.Fail(new NoSuchOAuthConnection()));
 
-        var ended = await site.Client(Sam).DeleteAsync($"/api/oauth/connections/{mine}");
-        var missing = await site.Client(Sam).DeleteAsync($"/api/oauth/connections/{theirs}");
+        var ended = await site.CreateClient(Sam).DeleteAsync($"/api/oauth/connections/{mine}");
+        var missing = await site.CreateClient(Sam).DeleteAsync($"/api/oauth/connections/{theirs}");
 
         await Assert.That(ended.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await ExpectProblem(missing, 404, "no-such-oauth-connection");
@@ -425,13 +430,13 @@ public class OAuthOverTheApi
     [Test]
     public async Task The_connections_need_a_signed_in_member_and_a_write_needs_the_request_header()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var id = Guid.NewGuid();
-        var noHeader = site.Client(Sam);
+        var noHeader = site.CreateClient(Sam);
         noHeader.DefaultRequestHeaders.Remove("X-KF-Request");
 
-        var list = await site.Client().GetAsync("/api/oauth/connections");
-        var end = await site.Client().DeleteAsync($"/api/oauth/connections/{id}");
+        var list = await site.CreateClient().GetAsync("/api/oauth/connections");
+        var end = await site.CreateClient().DeleteAsync($"/api/oauth/connections/{id}");
         var forged = await noHeader.DeleteAsync($"/api/oauth/connections/{id}");
 
         await Assert.That(list.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);

@@ -40,7 +40,7 @@ public sealed class ShoppingScreen(Device device)
     )
     {
         await Expect(Page.Locator("[data-shopping-item]")).ToHaveCountAsync(1);
-        var item = ItemOf(foodId);
+        var item = FindItem(foodId);
         await Expect(item.Locator("[data-shopping-amount]")).ToHaveTextAsync(amount);
         await Expect(item.Locator("[data-shopping-recipes]")).ToContainTextAsync(firstRecipe);
         await Expect(item.Locator("[data-shopping-recipes]")).ToContainTextAsync(secondRecipe);
@@ -48,13 +48,13 @@ public sealed class ShoppingScreen(Device device)
 
     public async Task ShouldHaveOnlyAsync(string foodId)
     {
-        await Expect(ItemOf(foodId)).ToBeVisibleAsync();
+        await Expect(FindItem(foodId)).ToBeVisibleAsync();
         await Expect(Page.Locator("[data-shopping-item]")).ToHaveCountAsync(1);
     }
 
     public async Task TickAsync(string foodId)
     {
-        var box = ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]");
+        var box = FindItem(foodId).Locator("[data-shopping-check] [role=checkbox]");
         await device.Page.RunAndWaitForResponseAsync(
             () => box.CheckAsync(),
             response => response.Url.EndsWith("/checked", StringComparison.Ordinal)
@@ -84,7 +84,7 @@ public sealed class ShoppingScreen(Device device)
     /// <summary>Taps the row by screen position, as a finger does.</summary>
     public async Task TapAsync(string foodId, string part)
     {
-        var item = ItemOf(foodId);
+        var item = FindItem(foodId);
         var box = item.Locator("[data-shopping-check] [role=checkbox]");
         var checkedNow = await box.IsCheckedAsync();
         var area = part == "amount" ? item.Locator("[data-shopping-amount]") : item;
@@ -102,17 +102,17 @@ public sealed class ShoppingScreen(Device device)
     }
 
     public async Task ShouldBeUncheckedAsync(string foodId) =>
-        await Expect(ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]"))
+        await Expect(FindItem(foodId).Locator("[data-shopping-check] [role=checkbox]"))
             .Not.ToBeCheckedAsync();
 
     public async Task RowShouldBeAtMostAsync(string foodId, int height) =>
-        Within(await HeightAsync(ItemOf(foodId)), max: height);
+        AssertWithin(await MeasureHeightAsync(FindItem(foodId)), max: height);
 
     public async Task RowShouldBeAtLeastAsync(string foodId, int height) =>
-        Within(await HeightAsync(ItemOf(foodId)), min: height);
+        AssertWithin(await MeasureHeightAsync(FindItem(foodId)), min: height);
 
     public async Task ShouldBeTickedAsync(string foodId) =>
-        await Expect(ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]"))
+        await Expect(FindItem(foodId).Locator("[data-shopping-check] [role=checkbox]"))
             .ToBeCheckedAsync();
 
     public async Task AddItemAsync(string text)
@@ -137,7 +137,7 @@ public sealed class ShoppingScreen(Device device)
 
     public async Task TickWithoutAConnectionAsync(string foodId)
     {
-        var box = ItemOf(foodId).Locator("[data-shopping-check] [role=checkbox]");
+        var box = FindItem(foodId).Locator("[data-shopping-check] [role=checkbox]");
         await box.CheckAsync();
         await Expect(box).ToBeCheckedAsync();
     }
@@ -166,15 +166,15 @@ public sealed class ShoppingScreen(Device device)
     public async Task ShouldNotHaveReloadedAsync() =>
         await Expect(device.Page.Locator("html")).ToHaveJSPropertyAsync("keptOpen", true);
 
-    private static async Task<double> HeightAsync(ILocator row) =>
+    private static async Task<double> MeasureHeightAsync(ILocator row) =>
         (await row.BoundingBoxAsync())!.Height;
 
-    private static void Within(double height, int? min = null, int? max = null)
+    private static void AssertWithin(double height, int? min = null, int? max = null)
     {
         if (height < (min ?? 0) || height > (max ?? double.MaxValue))
             throw new Exception($"Expected a height of {min}..{max} px but it is {height} px");
     }
 
-    private ILocator ItemOf(string foodId) =>
+    private ILocator FindItem(string foodId) =>
         Page.Locator($"[data-shopping-item][data-food-id='{foodId}']");
 }

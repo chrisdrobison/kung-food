@@ -22,17 +22,17 @@ public sealed class ImportBookmarkScreen(Device device)
 
     public async Task OpenThePageAsync(Uri address)
     {
-        _recipePage = await device.NewPageAsync();
+        _recipePage = await device.OpenNewPageAsync();
         await _recipePage.GotoAsync(address.AbsoluteUri);
     }
 
     /// <summary>Runs the saved bookmark and switches to the tab it opens.</summary>
-    public async Task PressAsync()
+    public async Task PressBookmarkAsync()
     {
         var opened = await _recipePage!.RunAndWaitForPopupAsync(() =>
             _recipePage.EvaluateAsync(_script!)
         );
-        device.Use(opened);
+        device.SwitchToPage(opened);
     }
 
     public Task ShouldAskToImportAsync() =>

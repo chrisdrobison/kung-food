@@ -20,26 +20,28 @@ public class ReadingThePlanningContext
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private async Task<PlanningContext> ContextOf(Caller who) =>
-        (await App.Send<Result<PlanningContext>>(new GetPlanningContext(who, Week, Day(2)))).Value;
+    private async Task<PlanningContext> GetPlanningContextAsync(Caller who) =>
+        (
+            await App.Send<Result<PlanningContext>>(new GetPlanningContext(who, Week, GetDay(2)))
+        ).Value;
 
     private async Task StockWithUseBy(Caller who, string food, DateOnly? useBy)
     {
-        var pantry = await App.Pantry(who);
+        var pantry = await App.GetPantryAsync(who);
         var place = pantry.Locations.FirstOrDefault(l => l.Name == "Fridge")
-            ?? (await App.AddLocation(who, "Fridge")).Value.Location("Fridge");
+            ?? (await App.AddLocation(who, "Fridge")).Value.FindLocation("Fridge");
         var stocked = await App.Stock(who, place.Id, food);
         if (useBy is { } day)
             await App.Send<Result<PantryView>>(
-                new SetPantryStockUseBy(who, stocked.Value.Stocked("Fridge", food).Stock.Id, day)
+                new SetPantryStockUseBy(who, stocked.Value.FindStock("Fridge", food).Stock.Id, day)
             );
     }
 
     [Test]
     public async Task The_context_holds_the_eaters_foods_cook_log_verdicts_pantry_and_open_days_of_the_week()
     {
-        var sam = await App.NewHouseholdAsync();
-        var robin = await App.Eater(sam, "Robin");
+        var sam = await App.CreateHouseholdAsync();
+        var robin = await App.AddEaterAsync(sam, "Robin");
         await App.Send<Result<Eater>>(
             new SetEaterFoods(
                 sam,
@@ -50,19 +52,26 @@ public class ReadingThePlanningContext
                 ]
             )
         );
-        var dal = await App.Recipe(sam, "Dal");
-        await App.Recipe(sam, "Never cooked");
-        await App.Recorded(
+        var dal = await App.CreateRecipeAsync(sam, "Dal");
+        await App.CreateRecipeAsync(sam, "Never cooked");
+        await App.RecordSuccessfullyAsync(
             sam,
             dal,
-            Draft(Today.AddDays(-6), verdicts: [Says(sam.AccountId, Verdict.Loved)])
+            CreateCookLogDraft(
+                Today.AddDays(-6),
+                verdicts: [CreateVerdictDraft(sam.AccountId, Verdict.Loved)]
+            )
         );
-        await App.Recorded(sam, dal, Draft(Today, verdicts: [Says(robin.Id, Verdict.Refused)]));
-        await StockWithUseBy(sam, "spinach", Day(3));
+        await App.RecordSuccessfullyAsync(
+            sam,
+            dal,
+            CreateCookLogDraft(Today, verdicts: [CreateVerdictDraft(robin.Id, Verdict.Refused)])
+        );
+        await StockWithUseBy(sam, "spinach", GetDay(3));
         await StockWithUseBy(sam, "rice", null);
-        await App.Plan(sam, await App.Recipe(sam, "Stew"), Day(3));
+        await App.Plan(sam, await App.CreateRecipeAsync(sam, "Stew"), GetDay(3));
 
-        var context = await ContextOf(sam);
+        var context = await GetPlanningContextAsync(sam);
 
         var eater = context.Eaters.Single(e => e.Id == robin.Id);
         await Assert.That(eater.IsMember).IsFalse();
@@ -82,27 +91,29 @@ public class ReadingThePlanningContext
         await Assert
             .That(context.Pantry.Select(f => (f.Name, f.UseBy)))
             .IsEquivalentTo(
-                [("Spinach", (DateOnly?)Day(3)), ("Rice", null)],
+                [("Spinach", (DateOnly?)GetDay(3)), ("Rice", null)],
                 TUnit.Assertions.Enums.CollectionOrdering.Matching
             );
-        await Assert.That(context.OpenDays).IsEquivalentTo([Day(2), Day(4), Day(5), Day(6)]);
+        await Assert
+            .That(context.OpenDays)
+            .IsEquivalentTo([GetDay(2), GetDay(4), GetDay(5), GetDay(6)]);
     }
 
     [Test]
     public async Task Another_households_eaters_cook_log_pantry_and_meals_are_not_in_it()
     {
-        var (sam, other) = await App.TwoHouseholdsAsync();
-        var stranger = await App.Eater(other, "Stranger");
-        var secret = await App.Recipe(other, "Secret stew");
-        await App.Recorded(
+        var (sam, other) = await App.CreateTwoHouseholdsAsync();
+        var stranger = await App.AddEaterAsync(other, "Stranger");
+        var secret = await App.CreateRecipeAsync(other, "Secret stew");
+        await App.RecordSuccessfullyAsync(
             other,
             secret,
-            Draft(Today, verdicts: [Says(stranger.Id, Verdict.Loved)])
+            CreateCookLogDraft(Today, verdicts: [CreateVerdictDraft(stranger.Id, Verdict.Loved)])
         );
-        await StockWithUseBy(other, "salmon", Day(3));
-        await App.Plan(other, secret, Day(4));
+        await StockWithUseBy(other, "salmon", GetDay(3));
+        await App.Plan(other, secret, GetDay(4));
 
-        var context = await ContextOf(sam);
+        var context = await GetPlanningContextAsync(sam);
 
         await Assert.That(context.Eaters.Select(e => e.Id)).DoesNotContain(stranger.Id);
         await Assert.That(context.Recipes).IsEmpty();

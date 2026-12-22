@@ -2,13 +2,15 @@ namespace KungFood.Kitchen.Tests;
 
 public class NutritionTests
 {
-    public static IEnumerable<LabelRoundingRow> Rounding() => NutritionFixtures.Rounding;
+    public static IEnumerable<LabelRoundingFixtureRow> GetRoundingRows() =>
+        NutritionFixtures.Rounding;
 
-    public static IEnumerable<NutritionTotalsRow> Totals() => NutritionFixtures.Totals;
+    public static IEnumerable<NutritionTotalsFixtureRow> GetTotalsRows() =>
+        NutritionFixtures.Totals;
 
     [Test]
-    [MethodDataSource(nameof(Rounding))]
-    public async Task Every_label_row_rounds_as_the_golden_table_says(LabelRoundingRow row)
+    [MethodDataSource(nameof(GetRoundingRows))]
+    public async Task Every_label_row_rounds_as_the_golden_table_says(LabelRoundingFixtureRow row)
     {
         await Assert
             .That(NutritionLabel.FormatAmount(row.Nutrient, row.Amount))
@@ -17,8 +19,10 @@ public class NutritionTests
     }
 
     [Test]
-    [MethodDataSource(nameof(Totals))]
-    public async Task Every_totals_row_adds_up_as_the_golden_table_says(NutritionTotalsRow row)
+    [MethodDataSource(nameof(GetTotalsRows))]
+    public async Task Every_totals_row_adds_up_as_the_golden_table_says(
+        NutritionTotalsFixtureRow row
+    )
     {
         var total = NutritionCalculator.Total(row.Lines, row.Servings);
 
@@ -34,9 +38,9 @@ public class NutritionTests
     {
         foreach (var nutrient in Enum.GetValues<Nutrient>())
             await Assert
-                .That(Rounding().Count(r => r.Nutrient == nutrient))
+                .That(GetRoundingRows().Count(r => r.Nutrient == nutrient))
                 .IsGreaterThanOrEqualTo(2)
                 .Because($"rows for {nutrient}");
-        await Assert.That(Rounding().Count()).IsGreaterThanOrEqualTo(50);
+        await Assert.That(GetRoundingRows().Count()).IsGreaterThanOrEqualTo(50);
     }
 }

@@ -6,12 +6,12 @@ public class SearchingFoods
 {
     private static readonly FoodCatalogue Catalogue = FoodSeed.BuildCatalogue();
 
-    private static IReadOnlyList<Food> Found(string text) => Catalogue.Search(text);
+    private static IReadOnlyList<Food> SearchCatalogue(string text) => Catalogue.Search(text);
 
     [Test]
     public async Task A_food_is_found_by_any_of_its_names_with_the_name_it_goes_by_in_the_catalogue()
     {
-        var found = Found("scallion");
+        var found = SearchCatalogue("scallion");
 
         await Assert.That(found.Select(f => f.Id)).Contains("green-onion");
         await Assert.That(found.First(f => f.Id == "green-onion").Name).IsEqualTo("Green onion");
@@ -20,8 +20,8 @@ public class SearchingFoods
     [Test]
     public async Task The_start_of_a_name_finds_it_and_case_and_accents_do_not_matter()
     {
-        var byStart = Found("PEAN");
-        var byAccent = Found("jalapeño");
+        var byStart = SearchCatalogue("PEAN");
+        var byAccent = SearchCatalogue("jalapeño");
 
         await Assert.That(byStart.Select(f => f.Id)).Contains("peanut");
         await Assert.That(byStart.Select(f => f.Id)).Contains("peanut-butter");
@@ -31,7 +31,7 @@ public class SearchingFoods
     [Test]
     public async Task A_name_that_is_exact_comes_before_names_that_only_start_or_contain_the_words()
     {
-        var found = Found("peanut");
+        var found = SearchCatalogue("peanut");
 
         await Assert.That(found[0].Id).IsEqualTo("peanut");
     }
@@ -39,8 +39,8 @@ public class SearchingFoods
     [Test]
     public async Task At_most_twenty_foods_come_back_and_nothing_found_is_empty()
     {
-        var many = Found("a");
-        var none = Found("zzzzqqqq");
+        var many = SearchCatalogue("a");
+        var none = SearchCatalogue("zzzzqqqq");
 
         await Assert.That(many.Count).IsEqualTo(FoodCatalogue.SearchLimit);
         await Assert.That(none).IsEmpty();
@@ -49,6 +49,6 @@ public class SearchingFoods
     [Test]
     public async Task A_blank_search_finds_nothing()
     {
-        await Assert.That(Found("   ")).IsEmpty();
+        await Assert.That(SearchCatalogue("   ")).IsEmpty();
     }
 }

@@ -21,21 +21,21 @@ public class CalendarFeedOverTheApi
     private static readonly string Secret = new('a', 43);
     private static readonly string Root = $"/api/households/{Household}/calendar-feed";
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
         return site;
     }
 
     [Test]
     public async Task A_feed_that_is_off_reads_as_a_200_of_off_with_no_time()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetCalendarFeedStatus>(q => q.Caller.HouseholdId == Household)
             .RespondWith(Result.Ok<CalendarFeed?>(null));
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -46,11 +46,11 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task A_feed_that_is_on_reads_as_a_200_of_on_with_the_time_and_never_the_secret()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetCalendarFeedStatus>(q => q.Caller.HouseholdId == Household)
             .RespondWith(Result.Ok<CalendarFeed?>(new CalendarFeed(Household, TurnedOn)));
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -61,13 +61,13 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task Turning_it_on_is_a_201_with_the_secret_the_path_to_subscribe_to_and_the_time()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<TurnOnCalendarFeed>(c => c.Caller.HouseholdId == Household)
             .RespondWith(
                 Result.Ok(new IssuedCalendarFeed(new CalendarFeed(Household, TurnedOn), Secret))
             );
 
-        var response = await site.Client(Sam).PostAsync(Root, null);
+        var response = await site.CreateClient(Sam).PostAsync(Root, null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
         var address = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -86,11 +86,11 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task Turning_it_on_when_it_is_on_is_a_409_with_the_already_on_problem()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<TurnOnCalendarFeed>(c => c.Caller.HouseholdId == Household)
             .RespondWith(Result.Fail<IssuedCalendarFeed>(new CalendarFeedAlreadyOn()));
 
-        var response = await site.Client(Sam).PostAsync(Root, null);
+        var response = await site.CreateClient(Sam).PostAsync(Root, null);
 
         await ExpectProblem(response, 409, "calendar-feed-already-on");
     }
@@ -98,13 +98,13 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task A_new_address_is_a_200_with_the_secret_the_path_and_the_time_it_was_first_turned_on()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ReplaceCalendarFeed>(c => c.Caller.HouseholdId == Household)
             .RespondWith(
                 Result.Ok(new IssuedCalendarFeed(new CalendarFeed(Household, TurnedOn), Secret))
             );
 
-        var response = await site.Client(Sam).PostAsync($"{Root}/replacement", null);
+        var response = await site.CreateClient(Sam).PostAsync($"{Root}/replacement", null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var address = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -120,11 +120,11 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task A_new_address_for_a_feed_that_is_off_is_a_409_with_the_off_problem()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ReplaceCalendarFeed>(c => c.Caller.HouseholdId == Household)
             .RespondWith(Result.Fail<IssuedCalendarFeed>(new CalendarFeedOff()));
 
-        var response = await site.Client(Sam).PostAsync($"{Root}/replacement", null);
+        var response = await site.CreateClient(Sam).PostAsync($"{Root}/replacement", null);
 
         await ExpectProblem(response, 409, "calendar-feed-off");
     }
@@ -132,11 +132,11 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task Turning_it_off_is_a_204_with_no_body()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<TurnOffCalendarFeed>(c => c.Caller.HouseholdId == Household)
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync(Root);
+        var response = await site.CreateClient(Sam).DeleteAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("");
@@ -145,11 +145,11 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task The_address_is_open_to_a_request_that_is_not_signed_in_and_answers_the_text_as_a_calendar_that_stays_private()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ReadCalendarFeed>(q => q.Secret == Secret)
             .RespondWith(Result.Ok("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"));
 
-        var response = await site.Client().GetAsync($"/api/calendar/{Secret}.ics");
+        var response = await site.CreateClient().GetAsync($"/api/calendar/{Secret}.ics");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -170,11 +170,11 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task An_address_with_no_such_feed_is_a_404_problem_that_is_not_stored_does_not_repeat_the_secret_and_sends_no_referrer()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ReadCalendarFeed>(q => q.Secret == Secret)
             .RespondWith(Result.Fail<string>(new NoSuchCalendarFeed()));
 
-        var response = await site.Client().GetAsync($"/api/calendar/{Secret}.ics");
+        var response = await site.CreateClient().GetAsync($"/api/calendar/{Secret}.ics");
 
         await ExpectProblem(response, 404, "no-such-calendar-feed");
         await Assert.That(response.Headers.CacheControl?.NoStore).IsTrue();
@@ -195,43 +195,43 @@ public class CalendarFeedOverTheApi
         string extension
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().GetAsync($"/api/calendar/{Secret}{extension}");
+        var response = await site.CreateClient().GetAsync($"/api/calendar/{Secret}{extension}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_owner_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().SendAsync(Request(endpoint));
+        var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_owner_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_feed(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
         await ExpectProblem(response, 404, "no-such-household");
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
     }
 
-    public static IEnumerable<string> Endpoints() => ["Get", "TurnOn", "Replace", "TurnOff"];
+    public static IEnumerable<string> ListEndpoints() => ["Get", "TurnOn", "Replace", "TurnOff"];
 
-    private static HttpRequestMessage Request(string endpoint) =>
+    private static HttpRequestMessage BuildRequest(string endpoint) =>
         endpoint switch
         {
             "Get" => new HttpRequestMessage(HttpMethod.Get, Root),

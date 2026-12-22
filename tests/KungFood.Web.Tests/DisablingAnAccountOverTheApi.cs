@@ -26,15 +26,15 @@ public class DisablingAnAccountOverTheApi
     public async Task Disabling_sends_who_asked_and_who_it_is_for_and_answers_204()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<DisableAccount>().RespondWith(Result.Ok());
 
-        var response = await site.Client(Ana)
+        var response = await site.CreateClient(Ana)
             .PostAsync($"/api/admin/accounts/{Ben}/disabled", null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(Sent<DisableAccount>(site))
+            .That(FindSent<DisableAccount>(site))
             .IsEquivalentTo([new DisableAccount(Ana, Ben)]);
     }
 
@@ -42,13 +42,16 @@ public class DisablingAnAccountOverTheApi
     public async Task Enabling_sends_who_asked_and_who_it_is_for_and_answers_204()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<EnableAccount>().RespondWith(Result.Ok());
 
-        var response = await site.Client(Ana).DeleteAsync($"/api/admin/accounts/{Ben}/disabled");
+        var response = await site.CreateClient(Ana)
+            .DeleteAsync($"/api/admin/accounts/{Ben}/disabled");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
-        await Assert.That(Sent<EnableAccount>(site)).IsEquivalentTo([new EnableAccount(Ana, Ben)]);
+        await Assert
+            .That(FindSent<EnableAccount>(site))
+            .IsEquivalentTo([new EnableAccount(Ana, Ben)]);
     }
 
     [Test]
@@ -89,11 +92,11 @@ public class DisablingAnAccountOverTheApi
     )
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         var failed = Result.Fail((IError)Activator.CreateInstance(error)!);
         site.Bus.WhenInvokedMessageOf<DisableAccount>().RespondWith(failed);
         site.Bus.WhenInvokedMessageOf<EnableAccount>().RespondWith(failed);
-        var client = site.Client(Ana);
+        var client = site.CreateClient(Ana);
 
         var response =
             verb == "disable"
@@ -115,25 +118,25 @@ public class DisablingAnAccountOverTheApi
     public async Task An_account_that_is_not_an_admin_gets_404_from_both_and_nothing_is_asked()
     {
         using var site = new EdgeOnlySite();
-        var client = site.Client(Ben);
+        var client = site.CreateClient(Ben);
 
         var disable = await client.PostAsync($"/api/admin/accounts/{Ana}/disabled", null);
         var enable = await client.DeleteAsync($"/api/admin/accounts/{Ana}/disabled");
 
         await Assert.That(disable.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(enable.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(Sent<DisableAccount>(site)).IsEmpty();
-        await Assert.That(Sent<EnableAccount>(site)).IsEmpty();
+        await Assert.That(FindSent<DisableAccount>(site)).IsEmpty();
+        await Assert.That(FindSent<EnableAccount>(site)).IsEmpty();
     }
 
     [Test]
     public async Task Signing_in_with_the_right_password_to_a_disabled_account_is_a_403_with_its_problem_and_no_session()
     {
         using var site = new EdgeOnlySite();
-        site.Disabled(Ben);
-        Stored(site);
+        site.DisableAccount(Ben);
+        StubStoredPassword(site);
 
-        var response = await SignIn(site, Password);
+        var response = await SignInAsync(site, Password);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -152,16 +155,16 @@ public class DisablingAnAccountOverTheApi
     public async Task A_wrong_password_for_a_disabled_account_is_the_ordinary_refusal_and_is_counted()
     {
         using var site = new EdgeOnlySite();
-        site.Disabled(Ben);
-        Stored(site);
+        site.DisableAccount(Ben);
+        StubStoredPassword(site);
 
-        var response = await SignIn(site, "not the password");
+        var response = await SignInAsync(site, "not the password");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert
-            .That(Sent<RecordPasswordAttempt>(site))
+            .That(FindSent<RecordPasswordAttempt>(site))
             .IsEquivalentTo([new RecordPasswordAttempt(Ben, false)]);
-        await Assert.That(Sent<CheckSignIn>(site)).IsEmpty();
+        await Assert.That(FindSent<CheckSignIn>(site)).IsEmpty();
     }
 
     [Test]
@@ -171,10 +174,10 @@ public class DisablingAnAccountOverTheApi
         site.Bus.WhenInvokedMessageOf<GetAccount>()
             .RespondWith(Result.Ok(new Account(Ben, "ben@example.com", "Ben")));
         var cookie = await RegisterAsync(site);
-        var before = await Me(site, cookie);
+        var before = await GetMeAsync(site, cookie);
 
-        site.Disabled(Ben);
-        var after = await Me(site, cookie);
+        site.DisableAccount(Ben);
+        var after = await GetMeAsync(site, cookie);
 
         await Assert.That(before.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(after.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
@@ -189,7 +192,7 @@ public class DisablingAnAccountOverTheApi
             .RespondWith(Result.Ok(new Account(Ben, "ben@example.com", "Ben")));
         site.Bus.WhenInvokedMessageOf<RegisterAccountWithPassword>(_ => true)
             .RespondWith(Result.Ok());
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/register/password",
                 new PasswordRegistration("ben@example.com", "Ben", Password)
@@ -200,14 +203,14 @@ public class DisablingAnAccountOverTheApi
             .Split(';')[0]["kf.session=".Length..];
     }
 
-    private static Task<HttpResponseMessage> Me(EdgeOnlySite site, string cookie)
+    private static Task<HttpResponseMessage> GetMeAsync(EdgeOnlySite site, string cookie)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
         request.Headers.Add("Cookie", $"kf.session={cookie}");
-        return site.Client().SendAsync(request);
+        return site.CreateClient().SendAsync(request);
     }
 
-    private static void Stored(EdgeOnlySite site)
+    private static void StubStoredPassword(EdgeOnlySite site)
     {
         site.Bus.WhenInvokedMessageOf<FindPasswordHashByEmail>(_ => true)
             .RespondWith(
@@ -223,13 +226,13 @@ public class DisablingAnAccountOverTheApi
             .RespondWith(Result.Ok(new Account(Ben, "ben@example.com", "Ben")));
     }
 
-    private static Task<HttpResponseMessage> SignIn(EdgeOnlySite site, string password) =>
-        site.Client()
+    private static Task<HttpResponseMessage> SignInAsync(EdgeOnlySite site, string password) =>
+        site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/sign-in/password",
                 new PasswordCredentials("ben@example.com", password)
             );
 
-    private static List<T> Sent<T>(EdgeOnlySite site) =>
+    private static List<T> FindSent<T>(EdgeOnlySite site) =>
         [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

@@ -10,7 +10,7 @@ public class RecognisingAPaprikaFile
     [Test]
     public async Task A_zip_with_a_paprikarecipe_entry_is_a_paprika_file_whatever_the_entry_holds()
     {
-        var file = PaprikaFixtures.LibraryOf(("lentil soup.paprikarecipe", Gz));
+        var file = PaprikaFixtures.CreateLibraryFromEntries(("lentil soup.paprikarecipe", Gz));
 
         await Assert.That(ImportFileTypes.Detect(file)).IsEqualTo(ImportFileKind.Paprika);
     }
@@ -18,7 +18,7 @@ public class RecognisingAPaprikaFile
     [Test]
     public async Task The_entry_suffix_is_matched_in_any_case_and_inside_folders()
     {
-        var file = PaprikaFixtures.LibraryOf(("Export/LENTIL.PaprikaRecipe", Gz));
+        var file = PaprikaFixtures.CreateLibraryFromEntries(("Export/LENTIL.PaprikaRecipe", Gz));
 
         await Assert.That(ImportFileTypes.Detect(file)).IsEqualTo(ImportFileKind.Paprika);
     }
@@ -26,9 +26,13 @@ public class RecognisingAPaprikaFile
     [Test]
     public async Task A_zip_with_no_such_entry_is_not_a_paprika_file()
     {
-        await Assert.That(ImportFileTypes.Detect(DocumentFixtures.PlainZip())).IsNull();
+        await Assert.That(ImportFileTypes.Detect(DocumentFixtures.CreatePlainZip())).IsNull();
         await Assert
-            .That(ImportFileTypes.Detect(PaprikaFixtures.LibraryOf(("recipes.json", Gz))))
+            .That(
+                ImportFileTypes.Detect(
+                    PaprikaFixtures.CreateLibraryFromEntries(("recipes.json", Gz))
+                )
+            )
             .IsNull();
     }
 
@@ -36,7 +40,7 @@ public class RecognisingAPaprikaFile
     public async Task A_word_file_stays_a_word_file()
     {
         await Assert
-            .That(ImportFileTypes.Detect(DocumentFixtures.StewDocx()))
+            .That(ImportFileTypes.Detect(DocumentFixtures.CreateStewDocx()))
             .IsEqualTo(ImportFileKind.Docx);
     }
 
@@ -51,7 +55,7 @@ public class RecognisingAPaprikaFile
     public async Task A_gzip_of_one_recipes_json_is_a_paprika_file_whatever_it_is_called()
     {
         var lone = PaprikaFixtures.Gzip(
-            PaprikaFixtures.Json(PaprikaFixtures.Recipe("Lentil Soup"))
+            PaprikaFixtures.SerializeToJson(PaprikaFixtures.CreateRecipeFields("Lentil Soup"))
         );
 
         await Assert.That(ImportFileTypes.Detect(lone)).IsEqualTo(ImportFileKind.Paprika);
@@ -68,7 +72,7 @@ public class RecognisingAPaprikaFile
             PaprikaFixtures.Gzip("{\"name\":3}"),
             PaprikaFixtures.Gzip(new string('[', PaprikaRules.JsonMaxDepth + 1)),
             [.. PaprikaFixtures.Gzip("{\"name\":\"Broken\"}").Take(12), 1, 2, 3, 4, 5],
-            PaprikaFixtures.BombEntry("bomb", 40L * 1024 * 1024).Content,
+            PaprikaFixtures.CreateBombEntry("bomb", 40L * 1024 * 1024).Content,
         ];
 
         foreach (var file in files)
@@ -85,9 +89,11 @@ public class RecognisingAPaprikaFile
         var over = entries.Append(("one-too-many.paprikarecipe", Gz)).ToArray();
 
         await Assert
-            .That(ImportFileTypes.Detect(PaprikaFixtures.LibraryOf(entries)))
+            .That(ImportFileTypes.Detect(PaprikaFixtures.CreateLibraryFromEntries(entries)))
             .IsEqualTo(ImportFileKind.Paprika);
-        await Assert.That(ImportFileTypes.Detect(PaprikaFixtures.LibraryOf(over))).IsNull();
+        await Assert
+            .That(ImportFileTypes.Detect(PaprikaFixtures.CreateLibraryFromEntries(over)))
+            .IsNull();
     }
 
     [Test]

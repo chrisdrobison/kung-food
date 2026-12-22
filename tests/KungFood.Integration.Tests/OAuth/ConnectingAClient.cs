@@ -11,9 +11,12 @@ public class ConnectingAClient
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]
     public required RunningSystem System { get; init; }
 
-    private OAuthRequest NewRequest(Browser browser, string redirect = OAuthRequest.Redirect) =>
+    private OAuthRequest CreateRequest(Browser browser, string redirect = OAuthRequest.Redirect) =>
         new(
-            System.Clients.Serve(Guid.NewGuid().ToString("N"), [redirect, "http://127.0.0.1/cb"]),
+            System.Clients.ServeDocument(
+                Guid.NewGuid().ToString("N"),
+                [redirect, "http://127.0.0.1/cb"]
+            ),
             browser.Origin,
             redirect
         );
@@ -22,18 +25,18 @@ public class ConnectingAClient
     public async Task A_member_who_allows_it_gives_the_client_a_code_that_gets_tokens_for_the_scopes_chosen()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var request = NewRequest(person.Browser);
+        var request = CreateRequest(person.Browser);
         request.Scope = "shopping:write plan:write offline_access";
 
-        var code = await OAuthFlow.CodeAsync(person, request);
+        var code = await OAuthFlow.GetAuthorizationCodeAsync(person, request);
         var response = await person.Browser.Post(
             "/oauth/token",
-            request.CodeForm(code),
+            request.CreateCodeExchangeForm(code),
             withRequestHeader: false
         );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var json = await OAuthRequest.JsonOf(response);
+        var json = await OAuthRequest.ReadJsonAsync(response);
         await Assert.That(json.GetProperty("token_type").GetString()).IsEqualTo("Bearer");
         await Assert.That(json.GetProperty("expires_in").GetInt32()).IsBetween(3590, 3600);
         await Assert.That(json.GetProperty("access_token").GetString()).IsNotEmpty();
@@ -47,30 +50,32 @@ public class ConnectingAClient
     public async Task A_member_who_denies_it_sends_the_client_back_with_access_denied_and_the_issuer()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var request = NewRequest(person.Browser);
+        var request = CreateRequest(person.Browser);
         await person.Browser.Get(request.AuthorizePath);
         await person.Browser.Post(
             "/api/oauth/consent",
-            new { query = request.Query(), allow = false }
+            new { query = request.BuildAuthorizeQuery(), allow = false }
         );
 
         var response = await person.Browser.Get(request.AuthorizePath);
 
         var back = OAuthRequest.Parse(response);
         await Assert.That(back.GetLeftPart(UriPartial.Path)).IsEqualTo(OAuthRequest.Redirect);
-        await Assert.That(OAuthRequest.Param(back, "error")).IsEqualTo("access_denied");
-        await Assert.That(OAuthRequest.Param(back, "iss")).IsEqualTo(person.Browser.Origin + "/");
-        await Assert.That(OAuthRequest.Param(back, "code")).IsNull();
+        await Assert.That(OAuthRequest.GetParameter(back, "error")).IsEqualTo("access_denied");
+        await Assert
+            .That(OAuthRequest.GetParameter(back, "iss"))
+            .IsEqualTo(person.Browser.Origin + "/");
+        await Assert.That(OAuthRequest.GetParameter(back, "code")).IsNull();
     }
 
     [Test]
     public async Task A_request_without_a_challenge_or_with_a_plain_one_is_refused_and_not_sent_to_the_client()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var missing = NewRequest(person.Browser);
+        var missing = CreateRequest(person.Browser);
         missing.ChallengeMethod = null;
         missing.Challenge = "";
-        var plain = NewRequest(person.Browser);
+        var plain = CreateRequest(person.Browser);
         plain.ChallengeMethod = "plain";
 
         foreach (var request in new[] { missing, plain })
@@ -89,9 +94,9 @@ public class ConnectingAClient
     public async Task A_request_without_the_resource_or_for_another_one_is_refused_at_the_authorization_endpoint()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var none = NewRequest(person.Browser);
+        var none = CreateRequest(person.Browser);
         none.OmitResource = true;
-        var other = NewRequest(person.Browser);
+        var other = CreateRequest(person.Browser);
         other.ResourceInQuery = "https://elsewhere.example/mcp";
 
         foreach (var request in new[] { none, other })
@@ -109,27 +114,27 @@ public class ConnectingAClient
     public async Task A_token_request_without_the_resource_or_for_another_one_is_refused_and_the_code_is_not_spent_on_it()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var request = NewRequest(person.Browser);
-        var code = await OAuthFlow.CodeAsync(person, request);
+        var request = CreateRequest(person.Browser);
+        var code = await OAuthFlow.GetAuthorizationCodeAsync(person, request);
 
         var none = await person.Browser.Post(
             "/oauth/token",
-            request.CodeForm(code, omitResource: true),
+            request.CreateCodeExchangeForm(code, omitResource: true),
             withRequestHeader: false
         );
         var other = await person.Browser.Post(
             "/oauth/token",
-            request.CodeForm(code, "https://elsewhere.example/mcp"),
+            request.CreateCodeExchangeForm(code, "https://elsewhere.example/mcp"),
             withRequestHeader: false
         );
 
         await Assert.That(none.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
-            .That((await OAuthRequest.JsonOf(none)).GetProperty("error").GetString())
+            .That((await OAuthRequest.ReadJsonAsync(none)).GetProperty("error").GetString())
             .IsEqualTo("invalid_target");
         await Assert.That(other.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
-            .That((await OAuthRequest.JsonOf(other)).GetProperty("error").GetString())
+            .That((await OAuthRequest.ReadJsonAsync(other)).GetProperty("error").GetString())
             .IsEqualTo("invalid_target");
     }
 
@@ -137,7 +142,10 @@ public class ConnectingAClient
     public async Task A_redirect_address_the_document_does_not_list_is_never_redirected_to()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var clientId = System.Clients.Serve(Guid.NewGuid().ToString("N"), [OAuthRequest.Redirect]);
+        var clientId = System.Clients.ServeDocument(
+            Guid.NewGuid().ToString("N"),
+            [OAuthRequest.Redirect]
+        );
         var listed = new OAuthRequest(clientId, person.Browser.Origin);
         var unlisted = new OAuthRequest(
             clientId,
@@ -157,17 +165,20 @@ public class ConnectingAClient
     public async Task A_loopback_redirect_on_a_port_the_document_did_not_list_is_accepted()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var clientId = System.Clients.Serve(Guid.NewGuid().ToString("N"), ["http://127.0.0.1/cb"]);
+        var clientId = System.Clients.ServeDocument(
+            Guid.NewGuid().ToString("N"),
+            ["http://127.0.0.1/cb"]
+        );
         var request = new OAuthRequest(
             clientId,
             person.Browser.Origin,
             "http://127.0.0.1:53124/cb"
         );
 
-        var code = await OAuthFlow.CodeAsync(person, request);
+        var code = await OAuthFlow.GetAuthorizationCodeAsync(person, request);
         var tokens = await person.Browser.Post(
             "/oauth/token",
-            request.CodeForm(code),
+            request.CreateCodeExchangeForm(code),
             withRequestHeader: false
         );
 
@@ -178,34 +189,34 @@ public class ConnectingAClient
     public async Task A_code_used_twice_is_refused_and_the_tokens_it_gave_stop_working()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var request = NewRequest(person.Browser);
-        var code = await OAuthFlow.CodeAsync(person, request);
-        var (_, refresh) = await OAuthFlow.TokensAsync(
+        var request = CreateRequest(person.Browser);
+        var code = await OAuthFlow.GetAuthorizationCodeAsync(person, request);
+        var (_, refresh) = await OAuthFlow.ReadTokensAsync(
             await person.Browser.Post(
                 "/oauth/token",
-                request.CodeForm(code),
+                request.CreateCodeExchangeForm(code),
                 withRequestHeader: false
             )
         );
 
         var again = await person.Browser.Post(
             "/oauth/token",
-            request.CodeForm(code),
+            request.CreateCodeExchangeForm(code),
             withRequestHeader: false
         );
         var refreshed = await person.Browser.Post(
             "/oauth/token",
-            request.RefreshForm(refresh),
+            request.CreateRefreshForm(refresh),
             withRequestHeader: false
         );
 
         await Assert.That(again.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
-            .That((await OAuthRequest.JsonOf(again)).GetProperty("error").GetString())
+            .That((await OAuthRequest.ReadJsonAsync(again)).GetProperty("error").GetString())
             .IsEqualTo("invalid_grant");
         await Assert.That(refreshed.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
-            .That((await OAuthRequest.JsonOf(refreshed)).GetProperty("error").GetString())
+            .That((await OAuthRequest.ReadJsonAsync(refreshed)).GetProperty("error").GetString())
             .IsEqualTo("invalid_grant");
     }
 
@@ -213,37 +224,37 @@ public class ConnectingAClient
     public async Task A_refresh_token_gives_a_new_pair_and_the_old_one_replayed_after_the_leeway_ends_the_whole_grant()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var request = NewRequest(person.Browser);
-        var code = await OAuthFlow.CodeAsync(person, request);
-        var (_, first) = await OAuthFlow.TokensAsync(
+        var request = CreateRequest(person.Browser);
+        var code = await OAuthFlow.GetAuthorizationCodeAsync(person, request);
+        var (_, first) = await OAuthFlow.ReadTokensAsync(
             await person.Browser.Post(
                 "/oauth/token",
-                request.CodeForm(code),
+                request.CreateCodeExchangeForm(code),
                 withRequestHeader: false
             )
         );
 
-        var (_, second) = await OAuthFlow.TokensAsync(
+        var (_, second) = await OAuthFlow.ReadTokensAsync(
             await person.Browser.Post(
                 "/oauth/token",
-                request.RefreshForm(first),
+                request.CreateRefreshForm(first),
                 withRequestHeader: false
             )
         );
         var withinLeeway = await person.Browser.Post(
             "/oauth/token",
-            request.RefreshForm(first),
+            request.CreateRefreshForm(first),
             withRequestHeader: false
         );
         await Task.Delay(TimeSpan.FromSeconds(31));
         var afterLeeway = await person.Browser.Post(
             "/oauth/token",
-            request.RefreshForm(first),
+            request.CreateRefreshForm(first),
             withRequestHeader: false
         );
         var newest = await person.Browser.Post(
             "/oauth/token",
-            request.RefreshForm(second),
+            request.CreateRefreshForm(second),
             withRequestHeader: false
         );
 
@@ -251,7 +262,7 @@ public class ConnectingAClient
         await Assert.That(withinLeeway.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(afterLeeway.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
-            .That((await OAuthRequest.JsonOf(afterLeeway)).GetProperty("error").GetString())
+            .That((await OAuthRequest.ReadJsonAsync(afterLeeway)).GetProperty("error").GetString())
             .IsEqualTo("invalid_grant");
         await Assert.That(newest.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
     }
@@ -259,7 +270,10 @@ public class ConnectingAClient
     [Test]
     public async Task Many_first_requests_for_a_client_the_server_has_not_met_all_reach_the_consent_page()
     {
-        var clientId = System.Clients.Serve(Guid.NewGuid().ToString("N"), [OAuthRequest.Redirect]);
+        var clientId = System.Clients.ServeDocument(
+            Guid.NewGuid().ToString("N"),
+            [OAuthRequest.Redirect]
+        );
         var origin = System.App.GetEndpoint("web", "http");
 
         var responses = await Task.WhenAll(
@@ -287,13 +301,13 @@ public class ConnectingAClient
     {
         using var sam = await OAuthPerson.RegisterAsync(System, "Sam");
         using var robin = await OAuthPerson.RegisterAsync(System, "Robin");
-        var request = NewRequest(sam.Browser);
+        var request = CreateRequest(sam.Browser);
         await sam.Browser.Get(request.AuthorizePath);
         await sam.Browser.Post(
             "/api/oauth/consent",
             new
             {
-                query = request.Query(),
+                query = request.BuildAuthorizeQuery(),
                 allow = true,
                 householdId = sam.Household,
             }
@@ -318,14 +332,14 @@ public class ConnectingAClient
     {
         using var sam = await OAuthPerson.RegisterAsync(System, "Sam");
         using var robin = await OAuthPerson.RegisterAsync(System, "Robin");
-        var request = NewRequest(sam.Browser);
+        var request = CreateRequest(sam.Browser);
         await sam.Browser.Get(request.AuthorizePath);
 
         var decided = await sam.Browser.Post(
             "/api/oauth/consent",
             new
             {
-                query = request.Query(),
+                query = request.BuildAuthorizeQuery(),
                 allow = true,
                 householdId = robin.Household,
             }
@@ -342,23 +356,23 @@ public class ConnectingAClient
     public async Task A_request_with_no_scope_ends_with_an_access_token_and_a_refresh_token_that_works()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var request = NewRequest(person.Browser);
+        var request = CreateRequest(person.Browser);
         request.Scope = null;
-        var code = await OAuthFlow.CodeAsync(person, request);
+        var code = await OAuthFlow.GetAuthorizationCodeAsync(person, request);
 
         var response = await person.Browser.Post(
             "/oauth/token",
-            request.CodeForm(code),
+            request.CreateCodeExchangeForm(code),
             withRequestHeader: false
         );
 
-        var json = await OAuthRequest.JsonOf(response);
+        var json = await OAuthRequest.ReadJsonAsync(response);
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(json.TryGetProperty("access_token", out _)).IsTrue();
         await Assert.That(json.TryGetProperty("refresh_token", out var refresh)).IsTrue();
         var refreshed = await person.Browser.Post(
             "/oauth/token",
-            request.RefreshForm(refresh.GetString()!),
+            request.CreateRefreshForm(refresh.GetString()!),
             withRequestHeader: false
         );
         await Assert.That(refreshed.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -368,29 +382,29 @@ public class ConnectingAClient
     public async Task A_client_whose_document_cannot_be_fetched_for_a_moment_can_still_refresh_but_cannot_start_a_new_connection()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var request = NewRequest(person.Browser);
-        var code = await OAuthFlow.CodeAsync(person, request);
-        var (_, refresh) = await OAuthFlow.TokensAsync(
+        var request = CreateRequest(person.Browser);
+        var code = await OAuthFlow.GetAuthorizationCodeAsync(person, request);
+        var (_, refresh) = await OAuthFlow.ReadTokensAsync(
             await person.Browser.Post(
                 "/oauth/token",
-                request.CodeForm(code),
+                request.CreateCodeExchangeForm(code),
                 withRequestHeader: false
             )
         );
         try
         {
-            System.Clients.Behave(request.ClientId, ClientSiteMode.ServerError);
-            var (_, next) = await OAuthFlow.TokensAsync(
+            System.Clients.SetBehaviour(request.ClientId, ClientSiteMode.ServerError);
+            var (_, next) = await OAuthFlow.ReadTokensAsync(
                 await person.Browser.Post(
                     "/oauth/token",
-                    request.RefreshForm(refresh),
+                    request.CreateRefreshForm(refresh),
                     withRequestHeader: false
                 )
             );
-            System.Clients.Behave(request.ClientId, ClientSiteMode.Down);
+            System.Clients.SetBehaviour(request.ClientId, ClientSiteMode.Down);
             var again = await person.Browser.Post(
                 "/oauth/token",
-                request.RefreshForm(next),
+                request.CreateRefreshForm(next),
                 withRequestHeader: false
             );
             var fresh = await person.Browser.Get(request.AuthorizePath);
@@ -403,7 +417,7 @@ public class ConnectingAClient
         }
         finally
         {
-            System.Clients.Behave(request.ClientId, ClientSiteMode.Serving);
+            System.Clients.SetBehaviour(request.ClientId, ClientSiteMode.Serving);
         }
     }
 
@@ -411,29 +425,29 @@ public class ConnectingAClient
     public async Task A_client_whose_document_is_now_refused_cannot_refresh()
     {
         using var person = await OAuthPerson.RegisterAsync(System);
-        var request = NewRequest(person.Browser);
-        var code = await OAuthFlow.CodeAsync(person, request);
-        var (_, refresh) = await OAuthFlow.TokensAsync(
+        var request = CreateRequest(person.Browser);
+        var code = await OAuthFlow.GetAuthorizationCodeAsync(person, request);
+        var (_, refresh) = await OAuthFlow.ReadTokensAsync(
             await person.Browser.Post(
                 "/oauth/token",
-                request.CodeForm(code),
+                request.CreateCodeExchangeForm(code),
                 withRequestHeader: false
             )
         );
-        System.Clients.Replace(
+        System.Clients.ReplaceDocument(
             request.ClientId,
             $$"""{"client_id":"{{request.ClientId}}","client_name":"X","redirect_uris":["{{OAuthRequest.Redirect}}"],"client_secret":"s"}"""
         );
 
         var refreshed = await person.Browser.Post(
             "/oauth/token",
-            request.RefreshForm(refresh),
+            request.CreateRefreshForm(refresh),
             withRequestHeader: false
         );
 
         await Assert.That(refreshed.StatusCode).IsNotEqualTo(HttpStatusCode.OK);
         await Assert
-            .That((await OAuthRequest.JsonOf(refreshed)).GetProperty("error").GetString())
+            .That((await OAuthRequest.ReadJsonAsync(refreshed)).GetProperty("error").GetString())
             .IsEqualTo("invalid_client");
     }
 }

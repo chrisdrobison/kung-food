@@ -25,7 +25,7 @@ public class AccountsOverTheApi
                 Result.Fail<KungFood.Domain.Accounts.Account>(new DisplayNameTooLong(100))
             );
 
-        var response = await site.Client()
+        var response = await site.CreateClient()
             .PostAsJsonAsync(
                 "/api/auth/register/begin",
                 new PasskeyRegistration("sam@example.com", "S")
@@ -50,7 +50,7 @@ public class AccountsOverTheApi
         site.Bus.WhenInvokedMessageOf<GetAccount>(c => c.Id == Sam)
             .RespondWith(Result.Fail<KungFood.Domain.Accounts.Account>(new NoSuchAccount()));
 
-        var response = await site.Client(Sam).GetAsync(path);
+        var response = await site.CreateClient(Sam).GetAsync(path);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
@@ -64,9 +64,9 @@ public class AccountsOverTheApi
             .RespondWith(
                 Result.Ok(new KungFood.Domain.Accounts.Account(Sam, "sam@example.com", "Sam"))
             );
-        site.InstanceAdmin(Sam);
+        site.MakeInstanceAdmin(Sam);
 
-        var response = await site.Client(Sam).GetAsync("/api/auth/me");
+        var response = await site.CreateClient(Sam).GetAsync("/api/auth/me");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -82,7 +82,8 @@ public class AccountsOverTheApi
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync("/api/auth/external-logins/google/sub-1");
+        var response = await site.CreateClient(Sam)
+            .DeleteAsync("/api/auth/external-logins/google/sub-1");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -92,7 +93,8 @@ public class AccountsOverTheApi
     {
         using var site = new EdgeOnlySite();
 
-        var response = await site.Client().DeleteAsync("/api/auth/external-logins/google/sub-1");
+        var response = await site.CreateClient()
+            .DeleteAsync("/api/auth/external-logins/google/sub-1");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(0);
@@ -105,7 +107,8 @@ public class AccountsOverTheApi
         site.Bus.WhenInvokedMessageOf<UnlinkExternalLogin>(_ => true)
             .RespondWith(Result.Fail(new NoSuchExternalLogin()));
 
-        var response = await site.Client(Sam).DeleteAsync("/api/auth/external-logins/google/sub-1");
+        var response = await site.CreateClient(Sam)
+            .DeleteAsync("/api/auth/external-logins/google/sub-1");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -121,7 +124,8 @@ public class AccountsOverTheApi
         site.Bus.WhenInvokedMessageOf<UnlinkExternalLogin>(_ => true)
             .RespondWith(Result.Fail(new LastSignInMethod()));
 
-        var response = await site.Client(Sam).DeleteAsync("/api/auth/external-logins/google/sub-1");
+        var response = await site.CreateClient(Sam)
+            .DeleteAsync("/api/auth/external-logins/google/sub-1");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();

@@ -16,15 +16,15 @@ public class EatersOverTheApi
     public async Task A_child_added_to_the_household_appears_without_an_account()
     {
         var child = $"Robin {Guid.NewGuid():N}";
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam Cook");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
 
         var added = await browser.Post(
             $"/api/households/{household}/eaters",
             new { name = child, dietaryFlags = new[] { "NutFree", "Vegetarian" } }
         );
-        var listed = await Eaters(browser, household);
+        var listed = await GetEatersAsync(browser, household);
 
         await Assert.That(added.StatusCode).IsEqualTo(HttpStatusCode.Created);
         var robin = (await added.Content.ReadFromJsonAsync<EaterBody>())!;
@@ -39,13 +39,13 @@ public class EatersOverTheApi
             .IsEqualTo(0);
     }
 
-    private static async Task<Guid> HouseholdOf(Browser browser)
+    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
     {
         var response = await browser.Get("/api/households");
         return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
     }
 
-    private static async Task<List<EaterBody>> Eaters(Browser browser, Guid household)
+    private static async Task<List<EaterBody>> GetEatersAsync(Browser browser, Guid household)
     {
         var response = await browser.Get($"/api/households/{household}/eaters");
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -62,7 +62,7 @@ public class EatersOverTheApi
         return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
 
-    private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
+    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task<AccountBody> Register(Browser browser, string displayName)
     {

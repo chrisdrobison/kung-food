@@ -23,7 +23,7 @@ public class SavingACopyOfASharedRecipe
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private async Task<(Cookbook Cookbook, Recipe Pie)> SharedAsync(
+    private async Task<(Cookbook Cookbook, Recipe Pie)> ShareCookbookAsync(
         Caller a,
         Caller b,
         CookbookShareRole role = CookbookShareRole.Viewer
@@ -96,7 +96,7 @@ public class SavingACopyOfASharedRecipe
     private async Task<Recipe> WithPhotoAsync(Caller owner, Recipe recipe, byte[] picture)
     {
         await App.Send<Result<RecipePhoto>>(new AddRecipePhoto(owner, recipe.Id, picture));
-        await Eventually.Must(
+        await Eventually.MustHoldAsync(
             async () =>
                 (await ReadAsync(owner, recipe.Id)).Photo
                     is { State: not RecipePhotoState.Processing },
@@ -108,8 +108,8 @@ public class SavingACopyOfASharedRecipe
     [Test]
     public async Task One_B_saves_a_copy_with_the_same_content_at_version_one_saved_by_the_person_in_B()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var (cookbook, pie) = await SharedAsync(a, b);
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, pie) = await ShareCookbookAsync(a, b);
 
         var saved = await CopyAsync(b, cookbook, pie.Id);
         var copy = await ReadAsync(b, saved.Value.Id);
@@ -142,8 +142,8 @@ public class SavingACopyOfASharedRecipe
     [Test]
     public async Task Three_Changing_the_original_leaves_the_copy_and_changing_the_copy_leaves_the_original()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var (cookbook, pie) = await SharedAsync(a, b);
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, pie) = await ShareCookbookAsync(a, b);
         var copy = (await CopyAsync(b, cookbook, pie.Id)).Value;
 
         await App.Send<Result<Recipe>>(
@@ -162,9 +162,9 @@ public class SavingACopyOfASharedRecipe
     [Test]
     public async Task Six_The_copy_gets_a_photo_of_its_own_made_from_the_largest_webp_size_and_keeps_it()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var (cookbook, pie) = await SharedAsync(a, b);
-        var uploaded = Pictures.Png(700, 500);
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, pie) = await ShareCookbookAsync(a, b);
+        var uploaded = GeneratedPictures.CreatePng(700, 500);
         var original = await WithPhotoAsync(a, pie, uploaded);
         var largest = original
             .Photo!.Variants.Where(v => v.Format == PhotoVariantFormat.WebP)
@@ -178,7 +178,7 @@ public class SavingACopyOfASharedRecipe
             .Content;
 
         var copy = (await CopyAsync(b, cookbook, pie.Id)).Value;
-        await Eventually.Must(
+        await Eventually.MustHoldAsync(
             async () => (await ReadAsync(b, copy.Id)).Photo is { State: RecipePhotoState.Ready },
             "the copy's photo to be made"
         );
@@ -209,25 +209,25 @@ public class SavingACopyOfASharedRecipe
     [Test]
     public async Task Seven_A_photo_that_failed_is_not_copied()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var (cookbook, pie) = await SharedAsync(a, b);
-        var picture = Pictures.Png(700, 500);
-        App.Images.Of(picture).VariantRefusal = ImageRefusal.Damaged;
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, pie) = await ShareCookbookAsync(a, b);
+        var picture = GeneratedPictures.CreatePng(700, 500);
+        App.Images.GetScript(picture).VariantRefusal = ImageRefusal.Damaged;
         var failed = await WithPhotoAsync(a, pie, picture);
 
         var copy = (await CopyAsync(b, cookbook, pie.Id)).Value;
 
         await Assert.That(failed.Photo!.State).IsEqualTo(RecipePhotoState.Failed);
         await Assert.That((await ReadAsync(b, copy.Id)).Photo).IsNull();
-        await Assert.That(App.Blobs.StoresOf(b.HouseholdId)).IsEqualTo(0);
+        await Assert.That(App.Blobs.CountStores(b.HouseholdId)).IsEqualTo(0);
     }
 
     [Test]
     public async Task A_blob_store_that_fails_leaves_no_recipe_behind()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var (cookbook, pie) = await SharedAsync(a, b);
-        await WithPhotoAsync(a, pie, Pictures.Png(700, 500));
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, pie) = await ShareCookbookAsync(a, b);
+        await WithPhotoAsync(a, pie, GeneratedPictures.CreatePng(700, 500));
         App.Blobs.FailStoresAfter(b.HouseholdId, 0);
 
         Func<Task> save = async () => await CopyAsync(b, cookbook, pie.Id);
@@ -245,15 +245,15 @@ public class SavingACopyOfASharedRecipe
         bool originalDeleted
     )
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var (cookbook, pie) = await SharedAsync(a, b);
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, pie) = await ShareCookbookAsync(a, b);
         var copy = (await CopyAsync(b, cookbook, pie.Id)).Value;
 
         if (originalDeleted)
             await App.Send<Result>(new DeleteRecipe(a, pie.Id));
         else
         {
-            var share = (await App.SharesAsync(a, cookbook)).Single();
+            var share = (await App.ListSharesAsync(a, cookbook)).Single();
             await App.Send<Result>(new EndCookbookShare(a, cookbook.Id, share.Id));
         }
 
@@ -267,8 +267,8 @@ public class SavingACopyOfASharedRecipe
     [Test]
     public async Task Nine_Editing_the_copy_restoring_a_version_or_renaming_a_tag_leaves_its_attribution()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var (cookbook, pie) = await SharedAsync(a, b);
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, pie) = await ShareCookbookAsync(a, b);
         var copy = (await CopyAsync(b, cookbook, pie.Id)).Value;
         var expected = copy.CopiedFrom;
 
@@ -303,9 +303,9 @@ public class SavingACopyOfASharedRecipe
     [Test]
     public async Task Ten_A_cookbook_not_shared_or_a_recipe_not_in_it_is_not_found_and_nothing_is_saved()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var c = await App.NewHouseholdAsync();
-        var (cookbook, pie) = await SharedAsync(a, b);
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var c = await App.CreateHouseholdAsync();
+        var (cookbook, pie) = await ShareCookbookAsync(a, b);
         var outside = await App.MakeRecipe(a, "Soup");
 
         var notShared = await CopyAsync(c, cookbook, pie.Id);
@@ -328,8 +328,8 @@ public class SavingACopyOfASharedRecipe
     [Test]
     public async Task Thirteen_A_household_that_may_edit_the_cookbook_can_save_a_copy_as_one_that_may_only_read()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var (cookbook, pie) = await SharedAsync(a, b, CookbookShareRole.Editor);
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, pie) = await ShareCookbookAsync(a, b, CookbookShareRole.Editor);
 
         var saved = await CopyAsync(b, cookbook, pie.Id);
 

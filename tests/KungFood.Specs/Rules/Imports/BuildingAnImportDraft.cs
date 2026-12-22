@@ -6,7 +6,7 @@ namespace KungFood.Specs.Rules.Imports;
 
 public class BuildingAnImportDraft
 {
-    private static ExtractedRecipe Recipe(params string[] ingredients) =>
+    private static ExtractedRecipe CreateRecipe(params string[] ingredients) =>
         new()
         {
             Title = "Lentil Stew",
@@ -15,15 +15,15 @@ public class BuildingAnImportDraft
             Method = ExtractionSource.JsonLd,
         };
 
-    private static ImportDraftLine OnlyLine(ImportDraft draft) =>
+    private static ImportDraftLine GetOnlyLine(ImportDraft draft) =>
         draft.IngredientGroups.Single().Lines.Single();
 
     [Test]
     public async Task A_line_the_parser_reads_keeps_its_text_and_gains_an_exact_quantity_unit_food_and_note()
     {
-        var draft = ImportDraft.From(Recipe("1½ cups (300 g) brown lentils, rinsed"))!;
+        var draft = ImportDraft.From(CreateRecipe("1½ cups (300 g) brown lentils, rinsed"))!;
 
-        var line = OnlyLine(draft);
+        var line = GetOnlyLine(draft);
 
         await Assert.That(line.Text).IsEqualTo("1½ cups (300 g) brown lentils, rinsed");
         await Assert.That(line.Unsure).IsFalse();
@@ -37,7 +37,7 @@ public class BuildingAnImportDraft
     [Test]
     public async Task A_range_stays_an_exact_range_and_a_third_stays_a_third()
     {
-        var draft = ImportDraft.From(Recipe("2-3 tbsp olive oil", "1/3 cup sugar"))!;
+        var draft = ImportDraft.From(CreateRecipe("2-3 tbsp olive oil", "1/3 cup sugar"))!;
 
         var lines = draft.IngredientGroups.Single().Lines;
 
@@ -50,9 +50,9 @@ public class BuildingAnImportDraft
     [Test]
     public async Task A_line_with_a_food_and_no_amount_is_read_without_a_quantity_and_is_not_unsure()
     {
-        var draft = ImportDraft.From(Recipe("Salt, to taste"))!;
+        var draft = ImportDraft.From(CreateRecipe("Salt, to taste"))!;
 
-        var line = OnlyLine(draft);
+        var line = GetOnlyLine(draft);
 
         await Assert.That(line.Unsure).IsFalse();
         await Assert.That(line.Quantity).IsNull();
@@ -67,9 +67,9 @@ public class BuildingAnImportDraft
         string text
     )
     {
-        var draft = ImportDraft.From(Recipe(text))!;
+        var draft = ImportDraft.From(CreateRecipe(text))!;
 
-        var line = OnlyLine(draft);
+        var line = GetOnlyLine(draft);
 
         await Assert.That(line.Text).IsEqualTo(text);
         await Assert.That(line.Unsure).IsTrue();
@@ -83,7 +83,7 @@ public class BuildingAnImportDraft
     {
         var text = "99999999999999999999999 cups flour";
 
-        var line = OnlyLine(ImportDraft.From(Recipe(text))!);
+        var line = GetOnlyLine(ImportDraft.From(CreateRecipe(text))!);
 
         await Assert.That(line.Text).IsEqualTo(text);
         await Assert.That(line.Unsure).IsTrue();
@@ -95,7 +95,7 @@ public class BuildingAnImportDraft
     {
         var lines = new[] { "2 eggs", "2 eggs", "  a pinch of  salt ", "1 cup milk" };
 
-        var draft = ImportDraft.From(Recipe(lines))!;
+        var draft = ImportDraft.From(CreateRecipe(lines))!;
 
         await Assert
             .That(draft.IngredientGroups.Single().Lines.Select(l => l.Text))
@@ -105,7 +105,7 @@ public class BuildingAnImportDraft
     [Test]
     public async Task The_ingredients_are_one_unnamed_group()
     {
-        var draft = ImportDraft.From(Recipe("2 eggs", "1 cup milk"))!;
+        var draft = ImportDraft.From(CreateRecipe("2 eggs", "1 cup milk"))!;
 
         await Assert.That(draft.IngredientGroups.Count).IsEqualTo(1);
         await Assert.That(draft.IngredientGroups[0].Name).IsNull();
@@ -114,7 +114,7 @@ public class BuildingAnImportDraft
     [Test]
     public async Task Recovered_groups_become_ingredient_groups_with_their_names_and_each_line_read()
     {
-        var recipe = Recipe("1 cup milk", "2 eggs", "salt") with
+        var recipe = CreateRecipe("1 cup milk", "2 eggs", "salt") with
         {
             IngredientGroups = [new("Batter", ["1 cup milk", "2 eggs"]), new(null, ["salt"])],
         };
@@ -135,7 +135,7 @@ public class BuildingAnImportDraft
     [Test]
     public async Task Step_sections_become_step_groups_with_their_names_and_order()
     {
-        var recipe = Recipe("2 eggs") with
+        var recipe = CreateRecipe("2 eggs") with
         {
             StepSections =
             [
@@ -158,7 +158,7 @@ public class BuildingAnImportDraft
     [Test]
     public async Task Notes_yield_times_image_author_source_and_method_are_carried_over()
     {
-        var recipe = Recipe("2 eggs") with
+        var recipe = CreateRecipe("2 eggs") with
         {
             Notes = ["Keeps three days.", "Freezes well."],
             Yield = "6 servings",
@@ -201,7 +201,7 @@ public class BuildingAnImportDraft
     [Test]
     public async Task The_same_extracted_recipe_always_gives_the_same_draft()
     {
-        var recipe = Recipe("1½ cups flour", "???", "2-3 eggs");
+        var recipe = CreateRecipe("1½ cups flour", "???", "2-3 eggs");
 
         var first = ImportDraft.From(recipe)!;
         var second = ImportDraft.From(recipe)!;

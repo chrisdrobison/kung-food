@@ -13,7 +13,7 @@ public sealed class ScriptedNotices(ILiveNotices inner) : ILiveNotices
 {
     private readonly ConcurrentDictionary<Guid, ConcurrentQueue<HouseholdNotice>> _sent = new();
 
-    public IReadOnlyList<HouseholdNotice> SentTo(Guid householdId) =>
+    public IReadOnlyList<HouseholdNotice> GetNoticesSentTo(Guid householdId) =>
         _sent.TryGetValue(householdId, out var notices) ? [.. notices] : [];
 
     public async Task NotifyChangedAsync(

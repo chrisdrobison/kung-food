@@ -24,33 +24,33 @@ public class SettingStorageQuotas
     [After(Test)]
     public async Task ForgetTheSavedDefaults()
     {
-        await App.NoSavedStorageQuotaAsync();
-        await App.NoSavedModelBudgetAsync();
+        await App.ClearSavedStorageQuotaAsync();
+        await App.ClearSavedModelBudgetAsync();
     }
 
     [Test]
     public async Task With_nothing_saved_each_household_has_the_configured_gigabyte()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
-        await Assert.That((await StorageOfAsync(sam)).QuotaBytes).IsEqualTo(1024 * Mb);
-        await Assert.That((await SettingsAsync()).StorageQuotaMb).IsEqualTo(1024);
+        await Assert.That((await GetStorageUsedAsync(sam)).QuotaBytes).IsEqualTo(1024 * Mb);
+        await Assert.That((await GetServerSettingsAsync()).StorageQuotaMb).IsEqualTo(1024);
     }
 
     [Test]
     public async Task A_saved_default_is_every_quota_without_its_own_on_the_next_ask_and_is_recorded()
     {
-        var admin = await AdminAsync();
-        var plain = await App.NewHouseholdAsync();
-        var own = await App.NewHouseholdAsync();
+        var admin = await RegisterAdminAsync();
+        var plain = await App.CreateHouseholdAsync();
+        var own = await App.CreateHouseholdAsync();
         await SetHouseholdAsync(admin.Id, own, 5);
 
         await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 512, null));
 
-        await Assert.That((await SettingsAsync()).StorageQuotaMb).IsEqualTo(512);
-        await Assert.That((await StorageOfAsync(plain)).QuotaBytes).IsEqualTo(512 * Mb);
-        await Assert.That((await StorageOfAsync(own)).QuotaBytes).IsEqualTo(5 * Mb);
-        var entry = (await ActionsOfAsync(admin.Id)).Single(e =>
+        await Assert.That((await GetServerSettingsAsync()).StorageQuotaMb).IsEqualTo(512);
+        await Assert.That((await GetStorageUsedAsync(plain)).QuotaBytes).IsEqualTo(512 * Mb);
+        await Assert.That((await GetStorageUsedAsync(own)).QuotaBytes).IsEqualTo(5 * Mb);
+        var entry = (await ListAdminActionsAsync(admin.Id)).Single(e =>
             e.Action == AdminActionKind.StorageQuotaDefaultSet
         );
         await Assert.That(entry.TargetKind).IsEqualTo(AdminTargetKind.Server);
@@ -62,14 +62,14 @@ public class SettingStorageQuotas
     [Test]
     public async Task A_default_of_no_limit_is_saved_and_recorded_and_leaves_households_without_a_limit()
     {
-        var admin = await AdminAsync();
-        var sam = await App.NewHouseholdAsync();
+        var admin = await RegisterAdminAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         await App.Send<Result>(new SetServerSettings(admin.Id, 1m, null, null));
 
-        await Assert.That((await SettingsAsync()).StorageQuotaMb).IsNull();
-        await Assert.That((await StorageOfAsync(sam)).QuotaBytes).IsNull();
-        var entry = (await ActionsOfAsync(admin.Id)).Single();
+        await Assert.That((await GetServerSettingsAsync()).StorageQuotaMb).IsNull();
+        await Assert.That((await GetStorageUsedAsync(sam)).QuotaBytes).IsNull();
+        var entry = (await ListAdminActionsAsync(admin.Id)).Single();
         await Assert.That(entry.Action).IsEqualTo(AdminActionKind.StorageQuotaDefaultSet);
         await Assert.That(entry.Details).IsEqualTo("No limit");
     }
@@ -77,30 +77,30 @@ public class SettingStorageQuotas
     [Test]
     public async Task Saving_the_default_already_saved_succeeds_and_records_nothing()
     {
-        var admin = await AdminAsync();
+        var admin = await RegisterAdminAsync();
 
         await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 512, null));
         await App.Send<Result>(new SetServerSettings(admin.Id, 1m, 512, null));
         await App.Send<Result>(new SetServerSettings(admin.Id, 1m, null, null));
         await App.Send<Result>(new SetServerSettings(admin.Id, 1m, null, null));
 
-        await Assert.That((await ActionsOfAsync(admin.Id)).Count).IsEqualTo(2);
+        await Assert.That((await ListAdminActionsAsync(admin.Id)).Count).IsEqualTo(2);
     }
 
     [Test]
     public async Task A_household_has_its_own_quota_or_no_limit_and_each_is_recorded_with_the_household_and_the_amount()
     {
-        var admin = await AdminAsync();
-        var sam = await App.NewHouseholdAsync();
+        var admin = await RegisterAdminAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         await SetHouseholdAsync(admin.Id, sam, 2048);
-        var set = await StorageOfAsync(sam);
+        var set = await GetStorageUsedAsync(sam);
         await App.Send<Result>(new SetHouseholdStorageQuota(admin.Id, sam.HouseholdId, null));
-        var unlimited = await StorageOfAsync(sam);
+        var unlimited = await GetStorageUsedAsync(sam);
 
         await Assert.That(set.QuotaBytes).IsEqualTo(2048 * Mb);
         await Assert.That(unlimited.QuotaBytes).IsNull();
-        var entries = (await ActionsOfAsync(admin.Id))
+        var entries = (await ListAdminActionsAsync(admin.Id))
             .Where(e => e.Action == AdminActionKind.HouseholdStorageQuotaSet)
             .ToList();
         await Assert
@@ -114,14 +114,14 @@ public class SettingStorageQuotas
     [Test]
     public async Task Clearing_a_household_quota_returns_it_to_the_default_and_is_recorded_with_no_details()
     {
-        var admin = await AdminAsync();
-        var sam = await App.NewHouseholdAsync();
+        var admin = await RegisterAdminAsync();
+        var sam = await App.CreateHouseholdAsync();
         await SetHouseholdAsync(admin.Id, sam, 5);
 
         await App.Send<Result>(new ClearHouseholdStorageQuota(admin.Id, sam.HouseholdId));
 
-        await Assert.That((await StorageOfAsync(sam)).QuotaBytes).IsEqualTo(1024 * Mb);
-        var cleared = (await ActionsOfAsync(admin.Id)).Single(e =>
+        await Assert.That((await GetStorageUsedAsync(sam)).QuotaBytes).IsEqualTo(1024 * Mb);
+        var cleared = (await ListAdminActionsAsync(admin.Id)).Single(e =>
             e.Action == AdminActionKind.HouseholdStorageQuotaCleared
         );
         await Assert.That(cleared.TargetId).IsEqualTo(sam.HouseholdId);
@@ -131,8 +131,8 @@ public class SettingStorageQuotas
     [Test]
     public async Task Saving_what_a_household_already_has_or_clearing_what_it_does_not_have_succeeds_and_records_nothing()
     {
-        var admin = await AdminAsync();
-        var sam = await App.NewHouseholdAsync();
+        var admin = await RegisterAdminAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var cleared = await App.Send<Result>(
             new ClearHouseholdStorageQuota(admin.Id, sam.HouseholdId)
@@ -144,13 +144,13 @@ public class SettingStorageQuotas
 
         await Assert.That(cleared.IsSuccess).IsTrue();
         await Assert.That(same.IsSuccess).IsTrue();
-        await Assert.That((await ActionsOfAsync(admin.Id)).Count).IsEqualTo(1);
+        await Assert.That((await ListAdminActionsAsync(admin.Id)).Count).IsEqualTo(1);
     }
 
     [Test]
     public async Task An_unknown_household_is_refused_and_nothing_is_recorded()
     {
-        var admin = await AdminAsync();
+        var admin = await RegisterAdminAsync();
 
         var set = await App.Send<Result>(new SetHouseholdStorageQuota(admin.Id, Guid.NewGuid(), 5));
         var cleared = await App.Send<Result>(
@@ -159,7 +159,7 @@ public class SettingStorageQuotas
 
         await Assert.That(set.Errors.Single()).IsTypeOf<NoSuchHousehold>();
         await Assert.That(cleared.Errors.Single()).IsTypeOf<NoSuchHousehold>();
-        await Assert.That(await ActionsOfAsync(admin.Id)).IsEmpty();
+        await Assert.That(await ListAdminActionsAsync(admin.Id)).IsEmpty();
     }
 
     [Test]
@@ -170,8 +170,8 @@ public class SettingStorageQuotas
         int mb
     )
     {
-        var admin = await AdminAsync();
-        var sam = await App.NewHouseholdAsync();
+        var admin = await RegisterAdminAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var asDefault = await App.Send<Result>(new SetServerSettings(admin.Id, 1m, mb, null));
         var asOwn = await App.Send<Result>(
@@ -180,14 +180,14 @@ public class SettingStorageQuotas
 
         await Assert.That(asDefault.Errors.Single()).IsTypeOf<StorageQuotaInvalid>();
         await Assert.That(asOwn.Errors.Single()).IsTypeOf<StorageQuotaInvalid>();
-        await Assert.That(await ActionsOfAsync(admin.Id)).IsEmpty();
-        await Assert.That((await StorageOfAsync(sam)).QuotaBytes).IsEqualTo(1024 * Mb);
+        await Assert.That(await ListAdminActionsAsync(admin.Id)).IsEmpty();
+        await Assert.That((await GetStorageUsedAsync(sam)).QuotaBytes).IsEqualTo(1024 * Mb);
     }
 
     [Test]
     public async Task The_whole_page_is_checked_before_anything_is_saved_and_each_setting_is_recorded_only_when_it_changed()
     {
-        var admin = await AdminAsync();
+        var admin = await RegisterAdminAsync();
 
         var refused = await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 0, null));
         var saved = await App.Send<Result>(new SetServerSettings(admin.Id, 2m, 512, null));
@@ -197,30 +197,30 @@ public class SettingStorageQuotas
         await Assert.That(saved.IsSuccess).IsTrue();
         await Assert.That(again.IsSuccess).IsTrue();
         await Assert
-            .That((await ActionsOfAsync(admin.Id)).Select(e => e.Action))
+            .That((await ListAdminActionsAsync(admin.Id)).Select(e => e.Action))
             .IsEquivalentTo(
                 [AdminActionKind.StorageQuotaDefaultSet, AdminActionKind.StorageQuotaDefaultSet],
                 CollectionOrdering.Any
             );
-        await Assert.That((await SettingsAsync()).StorageQuotaMb).IsEqualTo(256);
+        await Assert.That((await GetServerSettingsAsync()).StorageQuotaMb).IsEqualTo(256);
     }
 
-    private async Task<(Guid Id, string Email)> AdminAsync()
+    private async Task<(Guid Id, string Email)> RegisterAdminAsync()
     {
-        var email = AccountScenes.NewEmail("ana");
-        return (await App.Registered(email, "Ana"), email);
+        var email = AccountScenes.CreateEmail("ana");
+        return (await App.RegisterAccountAsync(email, "Ana"), email);
     }
 
     private Task SetHouseholdAsync(Guid admin, Caller household, int mb) =>
         App.Send<Result>(new SetHouseholdStorageQuota(admin, household.HouseholdId, mb));
 
-    private Task<StorageUsedSummary> StorageOfAsync(Caller caller) =>
+    private Task<StorageUsedSummary> GetStorageUsedAsync(Caller caller) =>
         App.Send<StorageUsedSummary>(new GetStorageUsed(caller));
 
-    private async Task<ServerSettingsSummary> SettingsAsync() =>
+    private async Task<ServerSettingsSummary> GetServerSettingsAsync() =>
         (await App.Send<Result<ServerSettingsSummary>>(new GetServerSettings())).Value;
 
-    private async Task<IReadOnlyList<AdminActionEntry>> ActionsOfAsync(Guid admin) =>
+    private async Task<IReadOnlyList<AdminActionEntry>> ListAdminActionsAsync(Guid admin) =>
         (await App.Send<Result<AdminActionPage>>(new ListAdminActions(admin, null, 1)))
             .Value.Entries.Where(e => e.Action != AdminActionKind.ModelBudgetDefaultSet)
             .ToList();

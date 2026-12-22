@@ -21,7 +21,7 @@ public class SettingSeveralStocksAtOnce
         ),
     ]);
 
-    private static PantryStock StockOf(HouseholdPantry pantry, Guid id) =>
+    private static PantryStock FindStock(HouseholdPantry pantry, Guid id) =>
         pantry.Locations.SelectMany(l => l.Stock).Single(s => s.Id == id);
 
     [Test]
@@ -37,9 +37,9 @@ public class SettingSeveralStocksAtOnce
 
         await Assert.That(change.Problem).IsNull();
         await Assert
-            .That(StockOf(change.Changed!, Eggs))
+            .That(FindStock(change.Changed!, Eggs))
             .IsEqualTo(new PantryStock(Eggs, "egg", StockState.Low, Quantity.Exact(8), null));
-        await Assert.That(StockOf(change.Changed!, Milk).State).IsEqualTo(StockState.Out);
+        await Assert.That(FindStock(change.Changed!, Milk).State).IsEqualTo(StockState.Out);
     }
 
     [Test]

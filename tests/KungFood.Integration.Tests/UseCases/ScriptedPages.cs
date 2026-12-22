@@ -6,7 +6,7 @@ namespace KungFood.Integration.Tests.UseCases;
 
 /// <summary>
 /// The page fetcher of the use-case system: no network. Every script is keyed by the address, and a test gets addresses nobody else has
-/// (<see cref="NewUrl"/>), so tests that share the system never see each other's pages, however late a cascaded message fetches them.
+/// (<see cref="CreateUrl"/>), so tests that share the system never see each other's pages, however late a cascaded message fetches them.
 /// </summary>
 public sealed class ScriptedPages : IPageFetcher
 {
@@ -17,7 +17,7 @@ public sealed class ScriptedPages : IPageFetcher
     private readonly ConcurrentDictionary<Uri, int> _pageRequests = new();
     private readonly ConcurrentDictionary<Uri, int> _imageRequests = new();
 
-    public Uri NewUrl(string name = "pancakes") =>
+    public Uri CreateUrl(string name = "pancakes") =>
         new($"https://recipes.example/{Guid.NewGuid():N}/{name}");
 
     public void Serve(Uri url, FetchedPage page) => _pages[url] = PageFetchOutcome.Fetched(page);
@@ -39,9 +39,9 @@ public sealed class ScriptedPages : IPageFetcher
 
     public Action HoldImage(Uri url) => HoldIn(_imageHolds, url);
 
-    public int PageRequests(Uri url) => _pageRequests.GetValueOrDefault(url);
+    public int CountPageRequests(Uri url) => _pageRequests.GetValueOrDefault(url);
 
-    public int ImageRequests(Uri url) => _imageRequests.GetValueOrDefault(url);
+    public int CountImageRequests(Uri url) => _imageRequests.GetValueOrDefault(url);
 
     public async Task<PageFetchOutcome> FetchAsync(
         Uri url,

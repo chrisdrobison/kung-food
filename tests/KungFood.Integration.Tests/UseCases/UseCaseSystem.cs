@@ -106,7 +106,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
     }
 
     /// <summary>Runs a call against a port, bypassing the handlers.</summary>
-    public async Task<TResult> Through<TPort, TResult>(Func<TPort, Task<TResult>> use)
+    public async Task<TResult> UsePortAsync<TPort, TResult>(Func<TPort, Task<TResult>> use)
         where TPort : notnull
     {
         await using var scope = Host.Services.CreateAsyncScope();
@@ -114,9 +114,9 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
     }
 
     /// <summary>A member of a household nobody else uses.</summary>
-    public async Task<Caller> NewHouseholdAsync() => (await TwoHouseholdsAsync()).First;
+    public async Task<Caller> CreateHouseholdAsync() => (await CreateTwoHouseholdsAsync()).First;
 
-    public async Task<(Caller First, Caller Second)> TwoHouseholdsAsync()
+    public async Task<(Caller First, Caller Second)> CreateTwoHouseholdsAsync()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
         return (

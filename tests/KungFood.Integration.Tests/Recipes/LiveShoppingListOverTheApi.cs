@@ -19,11 +19,11 @@ public class LiveShoppingListOverTheApi
     [Test]
     public async Task A_change_by_one_member_reaches_another_member_of_the_household_who_reads_the_same_version()
     {
-        using var samsBrowser = NewBrowser();
-        using var alexsBrowser = NewBrowser();
+        using var samsBrowser = CreateBrowser();
+        using var alexsBrowser = CreateBrowser();
         await Register(samsBrowser, "Sam");
         await Register(alexsBrowser, "Alex");
-        var household = await HouseholdOf(samsBrowser);
+        var household = await GetHouseholdIdAsync(samsBrowser);
         var invitation = await samsBrowser.Post($"/api/households/{household}/invitations");
         var token = (await invitation.Content.ReadFromJsonAsync<InvitationBody>())!.Token;
         var accepted = await alexsBrowser.Post("/api/invitations/accept", new { token });
@@ -64,13 +64,13 @@ public class LiveShoppingListOverTheApi
         return connection;
     }
 
-    private static async Task<Guid> HouseholdOf(Browser browser)
+    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
     {
         var response = await browser.Get("/api/households");
         return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
     }
 
-    private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
+    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task Register(Browser browser, string displayName)
     {

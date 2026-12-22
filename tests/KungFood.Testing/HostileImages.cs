@@ -9,7 +9,7 @@ public static class HostileImages
     private static readonly uint[] CrcTable = BuildCrcTable();
 
     /// <summary>A PNG header that declares the size and carries no pixel data at all, a few dozen bytes long.</summary>
-    public static byte[] PngDeclaring(int width, int height)
+    public static byte[] CreateHeaderOnlyPng(int width, int height)
     {
         using var png = new MemoryStream();
         WriteSignatureAndHeader(png, width, height);
@@ -21,7 +21,7 @@ public static class HostileImages
     /// A valid 8-bit gray PNG of all zeros. It deflates about a thousand to one, so a few hundred kilobytes decode to hundreds
     /// of megabytes.
     /// </summary>
-    public static byte[] CompressiblePng(int width, int height)
+    public static byte[] CreateCompressiblePng(int width, int height)
     {
         using var png = new MemoryStream();
         WriteSignatureAndHeader(png, width, height);
@@ -40,7 +40,7 @@ public static class HostileImages
     }
 
     /// <summary>A 2 by 2 Windows bitmap: a real picture in a format the processor does not handle.</summary>
-    public static byte[] Bitmap2By2()
+    public static byte[] CreateTinyBitmap()
     {
         using var bmp = new MemoryStream();
         using var writer = new BinaryWriter(bmp);

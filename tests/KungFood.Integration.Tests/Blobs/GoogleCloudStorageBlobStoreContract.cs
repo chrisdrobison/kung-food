@@ -11,5 +11,7 @@ public sealed class GoogleCloudStorageBlobStoreContract : BlobStoreContract
     public required RunningSystem System { get; init; }
 
     protected override IBlobStore CreateStore() =>
-        RunningGoogleCloudBlobStore.Host(System, "blobs").Services.GetRequiredService<IBlobStore>();
+        GoogleCloudBlobStoreHosts
+            .CreateHost(System, "blobs")
+            .Services.GetRequiredService<IBlobStore>();
 }

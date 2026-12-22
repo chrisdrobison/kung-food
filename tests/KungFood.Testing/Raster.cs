@@ -4,14 +4,14 @@ namespace KungFood.Testing;
 
 /// <summary>
 /// Decoded pixels as 8-bit RGB, rows from the top, exactly as stored (no orientation applied). A contract compares pictures
-/// through <see cref="Grid"/> so that a variant at another size, or after lossy coding, still matches its source.
+/// through <see cref="ComputeColourGrid"/> so that a variant at another size, or after lossy coding, still matches its source.
 /// </summary>
 public sealed record Raster(int Width, int Height, byte[] Rgb, bool CarriesColourProfile = false)
 {
     private const int GridSize = 4;
 
     /// <summary>The mean colour of each cell of a 4 by 4 grid over the picture: 48 numbers, row by row, red green blue.</summary>
-    public double[] Grid()
+    public double[] ComputeColourGrid()
     {
         var sums = new double[GridSize * GridSize * 3];
         var counts = new long[GridSize * GridSize];
@@ -36,7 +36,7 @@ public sealed record Raster(int Width, int Height, byte[] Rgb, bool CarriesColou
     }
 
     /// <summary>A coarse copy no larger than <paramref name="maxEdge"/>, taking every n-th pixel. Enough to compare grids of a large picture quickly.</summary>
-    public Raster Thumbnail(int maxEdge)
+    public Raster CreateThumbnail(int maxEdge)
     {
         var step = Math.Max(1, (Math.Max(Width, Height) + maxEdge - 1) / maxEdge);
         var width = Width / step;
@@ -52,7 +52,7 @@ public sealed record Raster(int Width, int Height, byte[] Rgb, bool CarriesColou
     }
 
     /// <summary>The picture as a person sees it once <paramref name="orientation"/> is applied.</summary>
-    public Raster Upright(ImageOrientation orientation)
+    public Raster ApplyOrientation(ImageOrientation orientation)
     {
         var transposes =
             orientation
@@ -87,6 +87,6 @@ public sealed record Raster(int Width, int Height, byte[] Rgb, bool CarriesColou
     }
 
     /// <summary>The largest difference, in levels of any one channel, between the two grids.</summary>
-    public static double Distance(double[] left, double[] right) =>
+    public static double MeasureDistance(double[] left, double[] right) =>
         left.Zip(right, (a, b) => Math.Abs(a - b)).Max();
 }

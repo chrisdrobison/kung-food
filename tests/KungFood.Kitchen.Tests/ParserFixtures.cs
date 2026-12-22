@@ -59,12 +59,12 @@ public static class ParserFixtures
     private static string DescribeQuantity(JsonElement quantity)
     {
         var kind = Enum.Parse<QuantityKind>(quantity.GetProperty("kind").GetString()!, true);
-        var high = quantity.TryGetProperty("to", out var to) ? $"..{Fraction(to)}" : "";
+        var high = quantity.TryGetProperty("to", out var to) ? $"..{ParseFraction(to)}" : "";
         var unit = quantity.TryGetProperty("unit", out var code) ? code.GetString() : "-";
-        return $"{kind} {Fraction(quantity.GetProperty("amount"))}{high} {unit}";
+        return $"{kind} {ParseFraction(quantity.GetProperty("amount"))}{high} {unit}";
     }
 
-    private static Rational Fraction(JsonElement fraction) =>
+    private static Rational ParseFraction(JsonElement fraction) =>
         new(
             BigInteger.Parse(fraction.GetProperty("n").GetString()!),
             BigInteger.Parse(fraction.GetProperty("d").GetString()!)

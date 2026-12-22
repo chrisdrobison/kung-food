@@ -9,7 +9,7 @@ public class RecipeDiffOfSubRecipes
     private static readonly Guid Starter = Guid.NewGuid();
     private static readonly DateTimeOffset At = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
 
-    private static Recipe Pizza(Guid? uses) =>
+    private static Recipe CreatePizzaRecipe(Guid? uses) =>
         new(
             Guid.NewGuid(),
             "Pizza Margherita",
@@ -33,7 +33,7 @@ public class RecipeDiffOfSubRecipes
 
     private static IReadOnlyList<RecipeChange> Changes(Guid? before, Guid? after)
     {
-        var old = Pizza(before);
+        var old = CreatePizzaRecipe(before);
         var now = old with
         {
             IngredientGroups =

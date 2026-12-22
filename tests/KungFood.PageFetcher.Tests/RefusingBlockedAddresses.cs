@@ -27,7 +27,7 @@ public class RefusingBlockedAddresses
     {
         await using var services = FetcherHost.Build(allowLoopback: false);
 
-        var outcome = await services.Fetcher().FetchAsync(new Uri(url));
+        var outcome = await services.GetFetcher().FetchAsync(new Uri(url));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BlockedAddress);
     }
@@ -37,7 +37,7 @@ public class RefusingBlockedAddresses
     {
         await using var services = FetcherHost.Build(allowLoopback: false);
 
-        var outcome = await services.Fetcher().FetchAsync(new Uri("http://localhost/recipe"));
+        var outcome = await services.GetFetcher().FetchAsync(new Uri("http://localhost/recipe"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BlockedAddress);
     }
@@ -48,7 +48,7 @@ public class RefusingBlockedAddresses
         await using var site = await LocalSite.StartAsync(_ => Task.CompletedTask);
         await using var services = FetcherHost.Build(allowLoopback: false);
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/recipe"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/recipe"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BlockedAddress);
         await Assert.That(site.Requests).IsEmpty();
@@ -71,7 +71,7 @@ public class RefusingBlockedAddresses
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/recipe"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/recipe"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BlockedAddress);
     }
@@ -84,7 +84,7 @@ public class RefusingBlockedAddresses
     {
         await using var services = FetcherHost.Build(allowLoopback: false);
 
-        var outcome = await services.Fetcher().FetchAsync(new Uri(url));
+        var outcome = await services.GetFetcher().FetchAsync(new Uri(url));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BlockedAddress);
     }
@@ -97,7 +97,7 @@ public class RefusingBlockedAddresses
     {
         await using var services = FetcherHost.Build(allowLoopback: false);
 
-        var outcome = await services.Fetcher().FetchAsync(new Uri(url));
+        var outcome = await services.GetFetcher().FetchAsync(new Uri(url));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BlockedAddress);
     }

@@ -30,7 +30,7 @@ internal static class SharingScenes
         string token
     ) => app.Send<Result<SharedCookbookListing>>(new AcceptCookbookShare(reader, token));
 
-    public static async Task<Cookbook> SharedAsync(
+    public static async Task<Cookbook> ShareCookbookAsync(
         this UseCaseSystem app,
         Caller owner,
         Caller reader,
@@ -56,7 +56,7 @@ internal static class SharingScenes
             )
         ).Value;
 
-    public static Task<IReadOnlyList<CookbookShareListing>> SharesAsync(
+    public static Task<IReadOnlyList<CookbookShareListing>> ListSharesAsync(
         this UseCaseSystem app,
         Caller owner,
         Cookbook cookbook

@@ -23,10 +23,10 @@ public class KeepingPreferencesInAProposal
         LockedPick[]? locked = null
     ) =>
         App.Send<Result<WeekProposal>>(
-            new ProposeWeek(who, Week, days, Day(0), without ?? [], null, locked, 0, preferences)
+            new ProposeWeek(who, Week, days, GetDay(0), without ?? [], null, locked, 0, preferences)
         );
 
-    private async Task<Recipe> Tagged(
+    private async Task<Recipe> CreateTaggedRecipeAsync(
         Caller who,
         string title,
         string tag,
@@ -58,26 +58,36 @@ public class KeepingPreferencesInAProposal
             )
         ).Value;
 
-    private static WeekPreference Soups(int min, int? max = null) =>
+    private static WeekPreference CreateSoupPreference(int min, int? max = null) =>
         new(PreferenceKind.Nights, MealKind.FromTag("soup"), min, max);
 
     [Test]
     public async Task A_week_is_proposed_with_a_tag_a_protein_group_a_food_to_use_and_a_food_to_avoid()
     {
-        var sam = await App.NewHouseholdAsync();
-        var soup = await Tagged(sam, "Lentil soup", "Soup", "1 cup lentils", "2 cups spinach");
-        var salmon = await App.Recipe(sam, "Baked salmon", "1 lb salmon");
-        var mushrooms = await App.Recipe(sam, "Mushroom stew", "2 cups mushrooms");
+        var sam = await App.CreateHouseholdAsync();
+        var soup = await CreateTaggedRecipeAsync(
+            sam,
+            "Lentil soup",
+            "Soup",
+            "1 cup lentils",
+            "2 cups spinach"
+        );
+        var salmon = await App.CreateRecipeAsync(sam, "Baked salmon", "1 lb salmon");
+        var mushrooms = await App.CreateRecipeAsync(sam, "Mushroom stew", "2 cups mushrooms");
         foreach (var title in new[] { "Pie", "Rice", "Chili", "Bread" })
-            await App.Recipe(sam, title, "1 cup flour");
+            await App.CreateRecipeAsync(sam, title, "1 cup flour");
 
         var proposal = (
             await Propose(
                 sam,
-                [Day(1), Day(2), Day(3)],
+                [GetDay(1), GetDay(2), GetDay(3)],
                 [
-                    Soups(1),
-                    new(PreferenceKind.Day, MealKind.FromGroup(FoodCategory.Seafood), Day: Day(2)),
+                    CreateSoupPreference(1),
+                    new(
+                        PreferenceKind.Day,
+                        MealKind.FromGroup(FoodCategory.Seafood),
+                        Day: GetDay(2)
+                    ),
                     new(PreferenceKind.UseFood, FoodId: "spinach"),
                     new(PreferenceKind.AvoidFood, FoodId: "mushroom"),
                 ]
@@ -103,14 +113,14 @@ public class KeepingPreferencesInAProposal
     [Test]
     public async Task A_tag_is_found_by_its_key_and_comes_back_in_the_households_spelling()
     {
-        var sam = await App.NewHouseholdAsync();
-        await Tagged(sam, "Lentil soup", "Slow Cooker", "1 cup lentils");
-        await App.Recipe(sam, "Pie", "1 cup flour");
+        var sam = await App.CreateHouseholdAsync();
+        await CreateTaggedRecipeAsync(sam, "Lentil soup", "Slow Cooker", "1 cup lentils");
+        await App.CreateRecipeAsync(sam, "Pie", "1 cup flour");
 
         var proposal = (
             await Propose(
                 sam,
-                [Day(1)],
+                [GetDay(1)],
                 [new(PreferenceKind.Nights, MealKind.FromTag("slow cooker"), 1)]
             )
         ).Value;
@@ -122,44 +132,52 @@ public class KeepingPreferencesInAProposal
     [Test]
     public async Task A_preference_that_is_not_valid_is_refused_with_why()
     {
-        var sam = await App.NewHouseholdAsync();
-        var kept = await App.Recipe(sam, "Kept", "1 cup flour");
-        await Tagged(sam, "Lentil soup", "Soup", "1 cup lentils");
+        var sam = await App.CreateHouseholdAsync();
+        var kept = await App.CreateRecipeAsync(sam, "Kept", "1 cup flour");
+        await CreateTaggedRecipeAsync(sam, "Lentil soup", "Soup", "1 cup lentils");
 
-        async Task<PreferenceProblem> Refused(params WeekPreference[] preferences) =>
+        async Task<PreferenceProblem> ProposeRefusedAsync(params WeekPreference[] preferences) =>
             (
                 (ProposalPreferenceInvalid)
-                    (await Propose(sam, [Day(1), Day(2)], preferences)).Errors[0]
+                    (await Propose(sam, [GetDay(1), GetDay(2)], preferences)).Errors[0]
             ).Problem;
 
         await Assert
             .That(
-                await Refused(
+                await ProposeRefusedAsync(
                     new WeekPreference(PreferenceKind.Nights, MealKind.FromTag("stew"), 1)
                 )
             )
             .IsEqualTo(PreferenceProblem.UnknownTag);
         await Assert
-            .That(await Refused(new WeekPreference(PreferenceKind.UseFood, FoodId: "unobtainium")))
+            .That(
+                await ProposeRefusedAsync(
+                    new WeekPreference(PreferenceKind.UseFood, FoodId: "unobtainium")
+                )
+            )
             .IsEqualTo(PreferenceProblem.UnknownFood);
-        await Assert.That(await Refused(Soups(8))).IsEqualTo(PreferenceProblem.Counts);
-        await Assert.That(await Refused(Soups(2, 1))).IsEqualTo(PreferenceProblem.Counts);
         await Assert
-            .That(await Refused([.. Enumerable.Repeat(Soups(1), 13)]))
+            .That(await ProposeRefusedAsync(CreateSoupPreference(8)))
+            .IsEqualTo(PreferenceProblem.Counts);
+        await Assert
+            .That(await ProposeRefusedAsync(CreateSoupPreference(2, 1)))
+            .IsEqualTo(PreferenceProblem.Counts);
+        await Assert
+            .That(await ProposeRefusedAsync([.. Enumerable.Repeat(CreateSoupPreference(1), 13)]))
             .IsEqualTo(PreferenceProblem.TooMany);
         await Assert
             .That(
-                await Refused(
-                    new WeekPreference(PreferenceKind.Day, MealKind.Meatless, Day: Day(5))
+                await ProposeRefusedAsync(
+                    new WeekPreference(PreferenceKind.Day, MealKind.Meatless, Day: GetDay(5))
                 )
             )
             .IsEqualTo(PreferenceProblem.DayNotProposed);
 
         var onKeptDay = await Propose(
             sam,
-            [Day(1), Day(2)],
-            [new(PreferenceKind.Day, MealKind.Meatless, Day: Day(1))],
-            locked: [new LockedPick(Day(1), kept.Id)]
+            [GetDay(1), GetDay(2)],
+            [new(PreferenceKind.Day, MealKind.Meatless, Day: GetDay(1))],
+            locked: [new LockedPick(GetDay(1), kept.Id)]
         );
         await Assert
             .That(((ProposalPreferenceInvalid)onKeptDay.Errors[0]).Problem)
@@ -169,32 +187,39 @@ public class KeepingPreferencesInAProposal
     [Test]
     public async Task Preferences_hold_when_others_are_asked_for_with_recipes_left_out_and_picks_kept()
     {
-        var sam = await App.NewHouseholdAsync();
-        var first = await Tagged(sam, "Lentil soup", "Soup", "1 cup lentils");
-        var second = await Tagged(sam, "Tomato soup", "Soup", "2 tomatoes");
-        var plain = await App.Recipe(sam, "Pie", "1 cup flour");
+        var sam = await App.CreateHouseholdAsync();
+        var first = await CreateTaggedRecipeAsync(sam, "Lentil soup", "Soup", "1 cup lentils");
+        var second = await CreateTaggedRecipeAsync(sam, "Tomato soup", "Soup", "2 tomatoes");
+        var plain = await App.CreateRecipeAsync(sam, "Pie", "1 cup flour");
         foreach (var title in new[] { "Rice", "Chili", "Bread", "Stew" })
-            await App.Recipe(sam, title, "1 cup flour");
+            await App.CreateRecipeAsync(sam, title, "1 cup flour");
 
         var one = (
             await Propose(
                 sam,
-                [Day(1), Day(2)],
-                [Soups(1)],
-                locked: [new LockedPick(Day(1), plain.Id)]
+                [GetDay(1), GetDay(2)],
+                [CreateSoupPreference(1)],
+                locked: [new LockedPick(GetDay(1), plain.Id)]
             )
         ).Value;
         var soup = one.Days[1].Pick!.RecipeId;
         var other = (
             await Propose(
                 sam,
-                [Day(1), Day(2)],
-                [Soups(1)],
+                [GetDay(1), GetDay(2)],
+                [CreateSoupPreference(1)],
                 [soup],
-                [new LockedPick(Day(1), plain.Id)]
+                [new LockedPick(GetDay(1), plain.Id)]
             )
         ).Value;
-        var none = (await Propose(sam, [Day(1), Day(2)], [Soups(1)], [first.Id, second.Id])).Value;
+        var none = (
+            await Propose(
+                sam,
+                [GetDay(1), GetDay(2)],
+                [CreateSoupPreference(1)],
+                [first.Id, second.Id]
+            )
+        ).Value;
 
         await Assert.That(new[] { first.Id, second.Id }).Contains(soup);
         await Assert.That(other.Days[1].Pick!.RecipeId).IsNotEqualTo(soup);

@@ -5,7 +5,7 @@ namespace KungFood.Specs.Rules.Imports;
 
 public class CheckingSuggestedLines
 {
-    private static IngredientLineAnswer Answer(
+    private static IngredientLineAnswer CreateLineAnswer(
         string? amount = null,
         string? amountTo = null,
         string? unit = null,
@@ -21,7 +21,7 @@ public class CheckingSuggestedLines
 
         var line = LineSuggestions.Check(
             source,
-            Answer(amount: "2", unit: "cups", food: "flour", note: "sifted")
+            CreateLineAnswer(amount: "2", unit: "cups", food: "flour", note: "sifted")
         );
 
         await Assert.That(line).IsNotNull();
@@ -36,10 +36,16 @@ public class CheckingSuggestedLines
     [Test]
     public async Task A_mixed_number_a_glyph_a_decimal_and_a_range_are_read_by_the_kitchen_engine_not_by_the_model()
     {
-        var mixed = LineSuggestions.Check("– 1 1/2 cups flour", Answer("1 1/2", null, "cups"));
-        var glyph = LineSuggestions.Check("– ½ cup flour", Answer("½", null, "cup"));
-        var decimalAmount = LineSuggestions.Check("– 2.5 kg flour", Answer("2.5", null, "kg"));
-        var range = LineSuggestions.Check("– 2-3 cups flour", Answer("2", "3", "cups"));
+        var mixed = LineSuggestions.Check(
+            "– 1 1/2 cups flour",
+            CreateLineAnswer("1 1/2", null, "cups")
+        );
+        var glyph = LineSuggestions.Check("– ½ cup flour", CreateLineAnswer("½", null, "cup"));
+        var decimalAmount = LineSuggestions.Check(
+            "– 2.5 kg flour",
+            CreateLineAnswer("2.5", null, "kg")
+        );
+        var range = LineSuggestions.Check("– 2-3 cups flour", CreateLineAnswer("2", "3", "cups"));
 
         await Assert.That(mixed!.Quantity!.Lo).IsEqualTo(new Rational(3, 2));
         await Assert.That(glyph!.Quantity!.Lo).IsEqualTo(new Rational(1, 2));
@@ -52,7 +58,10 @@ public class CheckingSuggestedLines
     [Test]
     public async Task A_line_with_no_amount_is_read_with_no_quantity()
     {
-        var line = LineSuggestions.Check("– salt to taste", Answer(food: "salt", note: "to taste"));
+        var line = LineSuggestions.Check(
+            "– salt to taste",
+            CreateLineAnswer(food: "salt", note: "to taste")
+        );
 
         await Assert.That(line!.Quantity).IsNull();
         await Assert.That(line.Food).IsEqualTo("salt");
@@ -64,7 +73,7 @@ public class CheckingSuggestedLines
     {
         var line = LineSuggestions.Check(
             "– 2 cups “00”  FLOUR",
-            Answer("2", null, "cups", "\"00\" flour")
+            CreateLineAnswer("2", null, "cups", "\"00\" flour")
         );
 
         await Assert.That(line).IsNotNull();
@@ -90,7 +99,7 @@ public class CheckingSuggestedLines
     {
         var line = LineSuggestions.Check(
             source,
-            Answer(amount, null, null, source.Contains("milk") ? "milk" : "flour")
+            CreateLineAnswer(amount, null, null, source.Contains("milk") ? "milk" : "flour")
         );
 
         await Assert.That(line).IsNull().Because(because);
@@ -99,7 +108,7 @@ public class CheckingSuggestedLines
     [Test]
     public async Task A_number_from_another_line_is_rejected()
     {
-        var line = LineSuggestions.Check("– cups of flour", Answer("4", null, "cups"));
+        var line = LineSuggestions.Check("– cups of flour", CreateLineAnswer("4", null, "cups"));
 
         await Assert.That(line).IsNull();
     }
@@ -109,7 +118,10 @@ public class CheckingSuggestedLines
     {
         const string huge = "99999999999999999999";
 
-        var line = LineSuggestions.Check($"– {huge} cups flour", Answer(huge, null, "cups"));
+        var line = LineSuggestions.Check(
+            $"– {huge} cups flour",
+            CreateLineAnswer(huge, null, "cups")
+        );
 
         await Assert.That(line).IsNull();
     }
@@ -126,7 +138,7 @@ public class CheckingSuggestedLines
         string because
     )
     {
-        var line = LineSuggestions.Check(source, Answer("2", null, "cups", food));
+        var line = LineSuggestions.Check(source, CreateLineAnswer("2", null, "cups", food));
 
         await Assert.That(line).IsNull().Because(because);
     }
@@ -136,7 +148,7 @@ public class CheckingSuggestedLines
     {
         var line = LineSuggestions.Check(
             "– 2 cups flour",
-            Answer("2", null, "cups", "flour", "sifted")
+            CreateLineAnswer("2", null, "cups", "flour", "sifted")
         );
 
         await Assert.That(line).IsNull();
@@ -147,12 +159,12 @@ public class CheckingSuggestedLines
     {
         var unknown = LineSuggestions.Check(
             "– 2 pinches salt",
-            Answer("2", null, "pinches", "salt")
+            CreateLineAnswer("2", null, "pinches", "salt")
         );
-        var absent = LineSuggestions.Check("– 2 eggs", Answer("2", null, "cups", "eggs"));
+        var absent = LineSuggestions.Check("– 2 eggs", CreateLineAnswer("2", null, "cups", "eggs"));
         var spelledDifferently = LineSuggestions.Check(
             "– 2 tbsp flour",
-            Answer("2", null, "tablespoons", "flour")
+            CreateLineAnswer("2", null, "tablespoons", "flour")
         );
 
         await Assert.That(unknown).IsNull();
@@ -163,8 +175,14 @@ public class CheckingSuggestedLines
     [Test]
     public async Task A_one_letter_unit_keeps_its_case_so_a_teaspoon_is_not_read_as_a_tablespoon()
     {
-        var teaspoon = LineSuggestions.Check("– 1 t salt", Answer("1", null, "t", "salt"));
-        var wrongCase = LineSuggestions.Check("– 1 t salt", Answer("1", null, "T", "salt"));
+        var teaspoon = LineSuggestions.Check(
+            "– 1 t salt",
+            CreateLineAnswer("1", null, "t", "salt")
+        );
+        var wrongCase = LineSuggestions.Check(
+            "– 1 t salt",
+            CreateLineAnswer("1", null, "T", "salt")
+        );
 
         await Assert.That(teaspoon!.Quantity!.Unit).IsEqualTo(Unit.Teaspoon);
         await Assert.That(wrongCase).IsNull();
@@ -182,12 +200,15 @@ public class CheckingSuggestedLines
         string because
     )
     {
-        var line = LineSuggestions.Check("– 2-3 cups flour", Answer(amount, amountTo, unit));
+        var line = LineSuggestions.Check(
+            "– 2-3 cups flour",
+            CreateLineAnswer(amount, amountTo, unit)
+        );
 
         await Assert.That(line).IsNull().Because(because);
     }
 
-    private static ImportDraft DraftOf(params string[][] groups) =>
+    private static ImportDraft CreateDraft(params string[][] groups) =>
         new()
         {
             IngredientGroups =
@@ -201,13 +222,17 @@ public class CheckingSuggestedLines
             Completeness = new CompletenessScore(true, true, true, false),
         };
 
-    private static IEnumerable<ImportDraftLine> Lines(ImportDraft draft) =>
+    private static IEnumerable<ImportDraftLine> GetDraftLines(ImportDraft draft) =>
         draft.IngredientGroups.SelectMany(group => group.Lines);
 
     [Test]
     public async Task A_doubtful_line_is_asked_beside_the_unsure_ones_and_a_plain_one_is_not()
     {
-        var draft = DraftOf(["juice of ½ lemon", "a good handful of parsley", "– 2 cups flour"]);
+        var draft = CreateDraft([
+            "juice of ½ lemon",
+            "a good handful of parsley",
+            "– 2 cups flour",
+        ]);
 
         var asked = LineSuggestions.SelectLinesToAsk(draft);
 
@@ -217,15 +242,15 @@ public class CheckingSuggestedLines
     [Test]
     public async Task A_passing_answer_replaces_a_doubtful_line_which_is_then_suggested_and_no_longer_doubtful()
     {
-        var draft = DraftOf(["juice of ½ lemon"]);
+        var draft = CreateDraft(["juice of ½ lemon"]);
         var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
-            Answer("½", null, null, "lemon", "juice of", index: 0),
+            CreateLineAnswer("½", null, null, "lemon", "juice of", index: 0),
         ]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
 
-        var line = Lines(applied).Single();
+        var line = GetDraftLines(applied).Single();
         await Assert.That(line.SuggestedByAi).IsTrue();
         await Assert.That(line.Doubtful).IsFalse();
         await Assert.That(line.Quantity).IsEqualTo(Quantity.Exact(new Rational(1, 2)));
@@ -236,16 +261,16 @@ public class CheckingSuggestedLines
     [Test]
     public async Task A_failing_answer_leaves_a_doubtful_line_as_the_parser_read_it_and_still_doubtful()
     {
-        var draft = DraftOf(["juice of ½ lemon"]);
+        var draft = CreateDraft(["juice of ½ lemon"]);
         var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
-            Answer("1", null, null, "lemon", "juice of", index: 0),
+            CreateLineAnswer("1", null, null, "lemon", "juice of", index: 0),
         ]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
 
         await Assert.That(applied).IsEqualTo(draft);
-        await Assert.That(Lines(applied).Single().Doubtful).IsTrue();
+        await Assert.That(GetDraftLines(applied).Single().Doubtful).IsTrue();
     }
 
     [Test]
@@ -257,9 +282,11 @@ public class CheckingSuggestedLines
         string food
     )
     {
-        var draft = DraftOf([text]);
+        var draft = CreateDraft([text]);
         var asked = LineSuggestions.SelectLinesToAsk(draft);
-        var answer = new IngredientLinesAnswer([Answer(amount, null, null, food, null, index: 0)]);
+        var answer = new IngredientLinesAnswer([
+            CreateLineAnswer(amount, null, null, food, null, index: 0),
+        ]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
 
@@ -277,9 +304,11 @@ public class CheckingSuggestedLines
         string? note
     )
     {
-        var draft = DraftOf([text]);
+        var draft = CreateDraft([text]);
         var asked = LineSuggestions.SelectLinesToAsk(draft);
-        var answer = new IngredientLinesAnswer([Answer(amount, null, unit, food, note, index: 0)]);
+        var answer = new IngredientLinesAnswer([
+            CreateLineAnswer(amount, null, unit, food, note, index: 0),
+        ]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
 
@@ -290,7 +319,7 @@ public class CheckingSuggestedLines
     [Test]
     public async Task Only_the_unsure_lines_are_asked_numbered_by_their_place_among_all_the_lines_across_groups()
     {
-        var draft = DraftOf(["2 eggs", "– 2 cups flour"], ["1 cup milk", "– 3 tbsp butter"]);
+        var draft = CreateDraft(["2 eggs", "– 2 cups flour"], ["1 cup milk", "– 3 tbsp butter"]);
 
         var asked = LineSuggestions.SelectLinesToAsk(draft);
 
@@ -304,7 +333,7 @@ public class CheckingSuggestedLines
     public async Task No_more_than_the_limit_is_asked_and_a_very_long_line_is_never_sent()
     {
         var many = Enumerable.Range(0, 80).Select(n => $"– {n + 1} cups flour").ToArray();
-        var draft = DraftOf([.. many, "– " + new string('x', LineSuggestions.MaxLineLength)]);
+        var draft = CreateDraft([.. many, "– " + new string('x', LineSuggestions.MaxLineLength)]);
 
         var asked = LineSuggestions.SelectLinesToAsk(draft);
 
@@ -317,17 +346,17 @@ public class CheckingSuggestedLines
     [Test]
     public async Task Answers_that_pass_replace_their_lines_in_place_and_name_the_model()
     {
-        var draft = DraftOf(["2 eggs"], ["– 2 cups flour", "– 1 stick butter"]);
+        var draft = CreateDraft(["2 eggs"], ["– 2 cups flour", "– 1 stick butter"]);
         var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
-            Answer("2", null, "cups", "flour", index: 1),
-            Answer("1", null, null, "butter", index: 2),
+            CreateLineAnswer("2", null, "cups", "flour", index: 1),
+            CreateLineAnswer("1", null, null, "butter", index: 2),
         ]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
 
-        var lines = Lines(applied).ToList();
-        await Assert.That(lines[0]).IsEqualTo(Lines(draft).First());
+        var lines = GetDraftLines(applied).ToList();
+        await Assert.That(lines[0]).IsEqualTo(GetDraftLines(draft).First());
         await Assert.That(lines[1].SuggestedByAi).IsTrue();
         await Assert.That(lines[1].Quantity).IsEqualTo(Quantity.Exact(new Rational(2), Unit.Cup));
         await Assert.That(lines[2].SuggestedByAi).IsTrue();
@@ -339,27 +368,29 @@ public class CheckingSuggestedLines
     [Test]
     public async Task A_failing_answer_leaves_its_line_exactly_as_it_was_beside_a_passing_one()
     {
-        var draft = DraftOf(["– 2 cups flour", "– 3 tbsp butter"]);
+        var draft = CreateDraft(["– 2 cups flour", "– 3 tbsp butter"]);
         var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
-            Answer("2", null, "cups", "flour", index: 0),
-            Answer("30", null, "tbsp", "butter", index: 1),
+            CreateLineAnswer("2", null, "cups", "flour", index: 0),
+            CreateLineAnswer("30", null, "tbsp", "butter", index: 1),
         ]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
 
-        var lines = Lines(applied).ToList();
+        var lines = GetDraftLines(applied).ToList();
         await Assert.That(lines[0].SuggestedByAi).IsTrue();
-        await Assert.That(lines[1]).IsEqualTo(Lines(draft).Last());
+        await Assert.That(lines[1]).IsEqualTo(GetDraftLines(draft).Last());
         await Assert.That(lines[1].Unsure).IsTrue();
     }
 
     [Test]
     public async Task An_answer_for_a_line_that_was_not_asked_changes_nothing_even_when_it_would_pass()
     {
-        var draft = DraftOf(["2 eggs", "– 2 cups flour"]);
+        var draft = CreateDraft(["2 eggs", "– 2 cups flour"]);
         var asked = LineSuggestions.SelectLinesToAsk(draft);
-        var answer = new IngredientLinesAnswer([Answer("2", null, null, "eggs", index: 0)]);
+        var answer = new IngredientLinesAnswer([
+            CreateLineAnswer("2", null, null, "eggs", index: 0),
+        ]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
 
@@ -370,11 +401,11 @@ public class CheckingSuggestedLines
     [Test]
     public async Task An_index_answered_twice_is_not_trusted_either_time()
     {
-        var draft = DraftOf(["– 2 cups flour"]);
+        var draft = CreateDraft(["– 2 cups flour"]);
         var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
-            Answer("2", null, "cups", "flour", index: 0),
-            Answer("2", null, "cups", "flour", index: 0),
+            CreateLineAnswer("2", null, "cups", "flour", index: 0),
+            CreateLineAnswer("2", null, "cups", "flour", index: 0),
         ]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
@@ -385,27 +416,29 @@ public class CheckingSuggestedLines
     [Test]
     public async Task More_answers_than_lines_and_indexes_out_of_range_are_ignored()
     {
-        var draft = DraftOf(["– 2 cups flour"]);
+        var draft = CreateDraft(["– 2 cups flour"]);
         var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
-            Answer("2", null, "cups", "flour", index: 7),
-            Answer("2", null, "cups", "flour", index: -1),
-            Answer("2", null, "cups", "flour", index: 0),
-            Answer("2", null, "cups", "flour", index: int.MaxValue),
+            CreateLineAnswer("2", null, "cups", "flour", index: 7),
+            CreateLineAnswer("2", null, "cups", "flour", index: -1),
+            CreateLineAnswer("2", null, "cups", "flour", index: 0),
+            CreateLineAnswer("2", null, "cups", "flour", index: int.MaxValue),
         ]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
 
-        await Assert.That(Lines(applied).Single().SuggestedByAi).IsTrue();
-        await Assert.That(Lines(applied).Count()).IsEqualTo(1);
+        await Assert.That(GetDraftLines(applied).Single().SuggestedByAi).IsTrue();
+        await Assert.That(GetDraftLines(applied).Count()).IsEqualTo(1);
     }
 
     [Test]
     public async Task An_answer_that_only_passes_by_borrowing_from_another_line_is_rejected()
     {
-        var draft = DraftOf(["– cups of flour", "– 4 eggs"]);
+        var draft = CreateDraft(["– cups of flour", "– 4 eggs"]);
         var asked = LineSuggestions.SelectLinesToAsk(draft);
-        var answer = new IngredientLinesAnswer([Answer("4", null, "cups", "flour", index: 0)]);
+        var answer = new IngredientLinesAnswer([
+            CreateLineAnswer("4", null, "cups", "flour", index: 0),
+        ]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
 
@@ -415,7 +448,7 @@ public class CheckingSuggestedLines
     [Test]
     public async Task An_answer_with_no_lines_changes_nothing()
     {
-        var draft = DraftOf(["– 2 cups flour"]);
+        var draft = CreateDraft(["– 2 cups flour"]);
 
         var applied = LineSuggestions.Apply(
             draft,

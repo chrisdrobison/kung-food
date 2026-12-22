@@ -11,10 +11,12 @@ public sealed class GoogleCloudStorageBlobInventoryContract : BlobInventoryContr
     public required RunningSystem System { get; init; }
 
     protected override IBlobStore CreateStore() =>
-        RunningGoogleCloudBlobStore.Host(System, "blobs").Services.GetRequiredService<IBlobStore>();
+        GoogleCloudBlobStoreHosts
+            .CreateHost(System, "blobs")
+            .Services.GetRequiredService<IBlobStore>();
 
     protected override IBlobInventory CreateInventory() =>
-        RunningGoogleCloudBlobStore
-            .Host(System, "blobs")
+        GoogleCloudBlobStoreHosts
+            .CreateHost(System, "blobs")
             .Services.GetRequiredService<IBlobInventory>();
 }

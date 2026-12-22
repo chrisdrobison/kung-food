@@ -37,25 +37,25 @@ public class ImportingAYouTubeVideo
 
     private async Task<Import> ImportAsync(Caller sam, string address)
     {
-        var started = await ImportFlows.StartedAsync(App, sam, new Uri(address));
-        return await ImportFlows.SettledAsync(App, sam, started.Id);
+        var started = await ImportScenes.StartImportAsync(App, sam, new Uri(address));
+        return await ImportScenes.WaitUntilSettledAsync(App, sam, started.Id);
     }
 
     [Test]
     public async Task A_video_becomes_a_draft_with_its_title_channel_address_and_picture()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var picture = new Uri($"https://images.example/{Guid.NewGuid():N}.jpg");
         var video = CreateVideo(picture.AbsoluteUri);
         App.Videos.Serve(video);
-        App.Pages.ServeImage(picture, Pictures.Png(1200, 800));
+        App.Pages.ServeImage(picture, GeneratedPictures.CreatePng(1200, 800));
         App.Models.Answer(ModelAsk.Mentioning(video.Id), CreateNoodlesAnswer(), CreateUsage());
         var shared = $"https://youtu.be/{video.Id}?t=42";
 
         var import = await ImportAsync(sam, shared);
-        await Eventually.Must(
+        await Eventually.MustHoldAsync(
             async () =>
-                (await ImportFlows.ReadAsync(App, sam, import.Id)).Image?.State
+                (await ImportScenes.ReadAsync(App, sam, import.Id)).Image?.State
                 == ImportImageState.Kept,
             "the video's picture to be kept"
         );
@@ -68,16 +68,16 @@ public class ImportingAYouTubeVideo
             .That(draft.IngredientGroups.Single().Lines.Select(line => line.Text))
             .IsEquivalentTo(["200 g dried noodles", "2 tbsp lime juice"]);
         await Assert.That(draft.StepGroups.Single().Steps.Count).IsEqualTo(2);
-        await Assert.That(App.Pages.PageRequests(new Uri(shared))).IsEqualTo(0);
+        await Assert.That(App.Pages.CountPageRequests(new Uri(shared))).IsEqualTo(0);
     }
 
     [Test]
     public async Task A_video_that_cannot_be_read_is_imported_from_its_page()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var id = App.Videos.CreateId();
         var address = new Uri($"https://www.youtube.com/watch?v={id}");
-        App.Pages.ServeHtml(address, ImportFlows.PancakesHtml());
+        App.Pages.ServeHtml(address, ImportScenes.CreatePancakesHtml());
 
         var import = await ImportAsync(sam, address.AbsoluteUri);
 
@@ -88,7 +88,7 @@ public class ImportingAYouTubeVideo
     [Test]
     public async Task A_video_with_no_ingredients_and_no_steps_to_be_found_fails_as_nothing_readable()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var video = CreateVideo();
         App.Videos.Serve(video);
 
@@ -102,11 +102,11 @@ public class ImportingAYouTubeVideo
     [Test]
     public async Task An_address_that_only_looks_like_a_videos_is_never_read_as_one()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var video = CreateVideo();
         App.Videos.Serve(video);
         var address = new Uri($"https://youtube.com.example/watch?v={video.Id}");
-        App.Pages.ServeHtml(address, ImportFlows.PancakesHtml());
+        App.Pages.ServeHtml(address, ImportScenes.CreatePancakesHtml());
 
         var import = await ImportAsync(sam, address.AbsoluteUri);
 
@@ -117,7 +117,7 @@ public class ImportingAYouTubeVideo
     [Test]
     public async Task Retrying_with_the_model_reads_the_videos_text_again()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var video = CreateVideo();
         App.Videos.Serve(video);
         App.Models.Answer(ModelAsk.Mentioning(video.Id), CreateNoodlesAnswer(), CreateUsage());
@@ -135,11 +135,11 @@ public class ImportingAYouTubeVideo
         var read = await App.Send<Result>(new ReadImportWithAi(sam, import.Id));
 
         await Assert.That(read.IsSuccess).IsTrue();
-        var draft = (await ImportFlows.ReadAsync(App, sam, import.Id)).Draft!;
+        var draft = (await ImportScenes.ReadAsync(App, sam, import.Id)).Draft!;
         await Assert.That(draft.Title).IsEqualTo(video.Title);
         await Assert.That(draft.IngredientGroups.Single().Lines.Count).IsEqualTo(1);
         await Assert
-            .That(App.Models.Asked(ModelAsk.Mentioning(video.Id))[^1].Input)
+            .That(App.Models.GetAsks(ModelAsk.Mentioning(video.Id))[^1].Input)
             .Contains(video.Transcript!);
     }
 }

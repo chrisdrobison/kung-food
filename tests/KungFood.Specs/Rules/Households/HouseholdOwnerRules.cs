@@ -7,7 +7,7 @@ public class HouseholdOwnerRules
     private static readonly Guid Ana = Guid.NewGuid();
     private static readonly Guid Ben = Guid.NewGuid();
 
-    private static Household Home(HouseholdRole benRole) =>
+    private static Household CreateHousehold(HouseholdRole benRole) =>
         new(
             Guid.NewGuid(),
             "Home",
@@ -17,7 +17,7 @@ public class HouseholdOwnerRules
     [Test]
     public async Task Making_a_member_an_owner_changes_only_that_role()
     {
-        var household = Home(HouseholdRole.Member);
+        var household = CreateHousehold(HouseholdRole.Member);
 
         var made = household.WithOwner(Ben);
 
@@ -30,7 +30,7 @@ public class HouseholdOwnerRules
     [Test]
     public async Task Stepping_down_makes_the_owner_a_member_and_leaves_the_others()
     {
-        var household = Home(HouseholdRole.Owner);
+        var household = CreateHousehold(HouseholdRole.Owner);
 
         var stepped = household.WithOwnerSteppedDown(Ana);
 

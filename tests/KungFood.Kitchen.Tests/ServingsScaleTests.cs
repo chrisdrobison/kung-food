@@ -2,7 +2,7 @@ namespace KungFood.Kitchen.Tests;
 
 public class ServingsScaleTests
 {
-    public static IEnumerable<ServingsFixtureRow> Rows() => ServingsFixtures.Rows;
+    public static IEnumerable<ServingsFixtureRow> GetRows() => ServingsFixtures.Rows;
 
     private static ScaledYield Run(ServingsFixtureRow row, out Rational factor)
     {
@@ -13,7 +13,7 @@ public class ServingsScaleTests
     }
 
     [Test]
-    [MethodDataSource(nameof(Rows))]
+    [MethodDataSource(nameof(GetRows))]
     public async Task Every_row_scales_as_the_golden_table_says(ServingsFixtureRow row)
     {
         if (row.Refused)
@@ -45,7 +45,7 @@ public class ServingsScaleTests
     [Test]
     public async Task The_golden_table_has_its_rows()
     {
-        await Assert.That(Rows().Count()).IsGreaterThanOrEqualTo(15);
+        await Assert.That(GetRows().Count()).IsGreaterThanOrEqualTo(15);
     }
 
     [Test]

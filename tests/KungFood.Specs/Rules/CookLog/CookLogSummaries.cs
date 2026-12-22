@@ -12,7 +12,7 @@ public class CookLogSummaries
     private static readonly Guid Sam = Guid.NewGuid();
     private static readonly Guid Robin = Guid.NewGuid();
 
-    private static CookLogEntry Cooked(
+    private static CookLogEntry CreateCookedEntry(
         DateOnly on,
         TimeSpan? recordedLater = null,
         params EaterVerdict[] verdicts
@@ -28,7 +28,7 @@ public class CookLogSummaries
             verdicts
         );
 
-    private static EaterVerdict Says(
+    private static EaterVerdict CreateEaterVerdict(
         Guid eater,
         string name,
         Verdict verdict,
@@ -44,16 +44,16 @@ public class CookLogSummaries
     [Test]
     public async Task Two_entries_on_different_days_make_the_newer_the_last_cooked_the_count_two_and_the_latest_verdicts_by_name()
     {
-        var older = Cooked(
+        var older = CreateCookedEntry(
             Today.AddDays(-10),
             null,
-            Says(Sam, "Sam", Verdict.Tolerated),
-            Says(Robin, "Robin", Verdict.Loved)
+            CreateEaterVerdict(Sam, "Sam", Verdict.Tolerated),
+            CreateEaterVerdict(Robin, "Robin", Verdict.Loved)
         );
-        var newer = Cooked(
+        var newer = CreateCookedEntry(
             Today.AddDays(-2),
             null,
-            Says(Robin, "Robin", Verdict.Refused, "Changed his mind")
+            CreateEaterVerdict(Robin, "Robin", Verdict.Refused, "Changed his mind")
         );
 
         var summary = CookLogRules.Summarise([older, newer])!;
@@ -74,11 +74,15 @@ public class CookLogSummaries
     [Test]
     public async Task The_latest_verdict_is_by_date_cooked_not_by_the_order_recorded()
     {
-        var cookedLater = Cooked(Today.AddDays(-1), null, Says(Sam, "Sam", Verdict.Loved));
-        var recordedLater = Cooked(
+        var cookedLater = CreateCookedEntry(
+            Today.AddDays(-1),
+            null,
+            CreateEaterVerdict(Sam, "Sam", Verdict.Loved)
+        );
+        var recordedLater = CreateCookedEntry(
             Today.AddDays(-30),
             TimeSpan.FromMinutes(5),
-            Says(Sam, "Sam", Verdict.Refused)
+            CreateEaterVerdict(Sam, "Sam", Verdict.Refused)
         );
 
         var summary = CookLogRules.Summarise([recordedLater, cookedLater])!;
@@ -90,8 +94,12 @@ public class CookLogSummaries
     [Test]
     public async Task On_one_day_the_verdict_recorded_later_is_the_latest()
     {
-        var first = Cooked(Today, null, Says(Sam, "Sam", Verdict.Liked));
-        var second = Cooked(Today, TimeSpan.FromHours(2), Says(Sam, "Sam", Verdict.Refused));
+        var first = CreateCookedEntry(Today, null, CreateEaterVerdict(Sam, "Sam", Verdict.Liked));
+        var second = CreateCookedEntry(
+            Today,
+            TimeSpan.FromHours(2),
+            CreateEaterVerdict(Sam, "Sam", Verdict.Refused)
+        );
 
         var summary = CookLogRules.Summarise([second, first])!;
 
@@ -101,8 +109,12 @@ public class CookLogSummaries
     [Test]
     public async Task An_eater_with_no_verdict_on_the_newest_entry_keeps_the_one_before()
     {
-        var before = Cooked(Today.AddDays(-5), null, Says(Robin, "Robin", Verdict.Liked));
-        var newest = Cooked(Today);
+        var before = CreateCookedEntry(
+            Today.AddDays(-5),
+            null,
+            CreateEaterVerdict(Robin, "Robin", Verdict.Liked)
+        );
+        var newest = CreateCookedEntry(Today);
 
         var summary = CookLogRules.Summarise([newest, before])!;
 
@@ -113,11 +125,15 @@ public class CookLogSummaries
     [Test]
     public async Task Entries_are_newest_first_by_date_cooked_then_by_when_recorded_then_by_id()
     {
-        var oldest = Cooked(Today.AddDays(-9));
-        var sameDayEarlier = Cooked(Today);
-        var sameDayLater = Cooked(Today, TimeSpan.FromMinutes(1));
-        var middle = Cooked(Today.AddDays(-3));
-        var tied = new[] { Cooked(Today.AddDays(-3)), Cooked(Today.AddDays(-3)) }
+        var oldest = CreateCookedEntry(Today.AddDays(-9));
+        var sameDayEarlier = CreateCookedEntry(Today);
+        var sameDayLater = CreateCookedEntry(Today, TimeSpan.FromMinutes(1));
+        var middle = CreateCookedEntry(Today.AddDays(-3));
+        var tied = new[]
+        {
+            CreateCookedEntry(Today.AddDays(-3)),
+            CreateCookedEntry(Today.AddDays(-3)),
+        }
             .OrderBy(e => e.Id)
             .ToArray();
 

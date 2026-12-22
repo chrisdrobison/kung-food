@@ -24,7 +24,7 @@ public class CreatingAnAccountByInvitation
     public required UseCaseSystem App { get; init; }
 
     [After(Test)]
-    public Task OpenAgain() => App.SetAsync(SignUpMode.Open);
+    public Task ReopenSignUpsAsync() => App.SetSignUpModeAsync(SignUpMode.Open);
 
     [Test]
     [Arguments(Way.Password)]
@@ -34,13 +34,13 @@ public class CreatingAnAccountByInvitation
         Way way
     )
     {
-        await App.SetAsync(SignUpMode.InviteOnly);
-        var email = NewEmail();
+        await App.SetSignUpModeAsync(SignUpMode.InviteOnly);
+        var email = CreateEmail();
 
         var created = await CreateAsync(way, email, null);
 
         await Assert.That(created.Result.HasError<SignUpsClosed>()).IsTrue();
-        await Assert.That(await EmailInUseAsync(email)).IsFalse();
+        await Assert.That(await IsEmailInUseAsync(email)).IsFalse();
     }
 
     [Test]
@@ -55,12 +55,12 @@ public class CreatingAnAccountByInvitation
         SignUpMode mode
     )
     {
-        var owner = await SignedUp.RegisterAsync(App, "Ana");
+        var owner = await RegisteredAccount.RegisterAsync(App, "Ana");
         var invitation = await owner.InviteAsync(App);
-        var second = await SignedUp.RegisterAsync(App, "Ben");
-        await App.SetAsync(mode);
+        var second = await RegisteredAccount.RegisterAsync(App, "Ben");
+        await App.SetSignUpModeAsync(mode);
 
-        var created = await CreateAsync(way, NewEmail(), invitation.Token);
+        var created = await CreateAsync(way, CreateEmail(), invitation.Token);
 
         var households = (
             await App.Send<Result<IReadOnlyList<Household>>>(new ListHouseholds(created.Id))
@@ -93,33 +93,33 @@ public class CreatingAnAccountByInvitation
         SignUpMode mode
     )
     {
-        var owner = await SignedUp.RegisterAsync(App, "Ana");
+        var owner = await RegisteredAccount.RegisterAsync(App, "Ana");
         var invitation = await owner.InviteAsync(App);
         var token = await MakeUnusableAsync(why, owner, invitation);
         if (why == Unusable.Expired)
             App.Clock.Advance(InvitationRules.Lifetime + TimeSpan.FromMinutes(1));
-        await App.SetAsync(mode);
-        var email = NewEmail();
+        await App.SetSignUpModeAsync(mode);
+        var email = CreateEmail();
 
         var created = await CreateAsync(way, email, token);
 
         await Assert.That(created.Result.HasError<InvitationNotUsable>()).IsTrue();
-        await Assert.That(await EmailInUseAsync(email)).IsFalse();
+        await Assert.That(await IsEmailInUseAsync(email)).IsFalse();
     }
 
     [Test]
     public async Task Starting_a_registration_makes_the_same_check_and_leaves_the_invitation_unused()
     {
-        var owner = await SignedUp.RegisterAsync(App, "Ana");
+        var owner = await RegisteredAccount.RegisterAsync(App, "Ana");
         var invitation = await owner.InviteAsync(App);
-        await App.SetAsync(SignUpMode.InviteOnly);
+        await App.SetSignUpModeAsync(SignUpMode.InviteOnly);
 
-        var without = await App.Send<Result<Account>>(new StartRegistration(NewEmail(), "Sam"));
+        var without = await App.Send<Result<Account>>(new StartRegistration(CreateEmail(), "Sam"));
         var wrong = await App.Send<Result<Account>>(
-            new StartRegistration(NewEmail(), "Sam", "not-a-token")
+            new StartRegistration(CreateEmail(), "Sam", "not-a-token")
         );
         var invited = await App.Send<Result<Account>>(
-            new StartRegistration(NewEmail(), "Sam", invitation.Token)
+            new StartRegistration(CreateEmail(), "Sam", invitation.Token)
         );
 
         var open = (
@@ -135,12 +135,12 @@ public class CreatingAnAccountByInvitation
     [Repeat(3)]
     public async Task One_invitation_creates_one_account_when_two_people_use_it_at_the_same_moment()
     {
-        var owner = await SignedUp.RegisterAsync(App, "Ana");
+        var owner = await RegisteredAccount.RegisterAsync(App, "Ana");
         var invitation = await owner.InviteAsync(App);
 
         var both = await Task.WhenAll(
-            CreateAsync(Way.Password, NewEmail(), invitation.Token),
-            CreateAsync(Way.Password, NewEmail(), invitation.Token)
+            CreateAsync(Way.Password, CreateEmail(), invitation.Token),
+            CreateAsync(Way.Password, CreateEmail(), invitation.Token)
         );
 
         var members = (await App.Send<Result<Household>>(new GetHousehold(owner.Caller)))
@@ -156,10 +156,10 @@ public class CreatingAnAccountByInvitation
     [Arguments(Way.Passkey)]
     public async Task An_email_already_in_use_is_refused_and_leaves_the_invitation_unused(Way way)
     {
-        var owner = await SignedUp.RegisterAsync(App, "Ana");
+        var owner = await RegisteredAccount.RegisterAsync(App, "Ana");
         var invitation = await owner.InviteAsync(App);
-        var email = NewEmail();
-        await App.Registered(email);
+        var email = CreateEmail();
+        await App.RegisterAccountAsync(email);
 
         var created = await CreateAsync(way, email, invitation.Token);
 
@@ -173,10 +173,10 @@ public class CreatingAnAccountByInvitation
     [Test]
     public async Task An_account_that_already_has_a_google_login_signs_in_whatever_the_mode_and_the_token()
     {
-        var email = NewEmail();
-        var subject = NewSubject();
+        var email = CreateEmail();
+        var subject = CreateSubject();
         var first = await SignInAsync(subject, email, null);
-        await App.SetAsync(SignUpMode.InviteOnly);
+        await App.SetSignUpModeAsync(SignUpMode.InviteOnly);
 
         var again = await SignInAsync(subject, email, "not-a-token");
 
@@ -187,10 +187,10 @@ public class CreatingAnAccountByInvitation
     [Test]
     public async Task An_account_made_with_an_invitation_that_accepts_it_again_gets_the_household_and_nobody_else_can()
     {
-        var owner = await SignedUp.RegisterAsync(App, "Ana");
+        var owner = await RegisteredAccount.RegisterAsync(App, "Ana");
         var invitation = await owner.InviteAsync(App);
-        var created = await CreateAsync(Way.Password, NewEmail(), invitation.Token);
-        var stranger = await SignedUp.RegisterAsync(App, "Ben");
+        var created = await CreateAsync(Way.Password, CreateEmail(), invitation.Token);
+        var stranger = await RegisteredAccount.RegisterAsync(App, "Ben");
 
         var again = await App.Send<Result<Household>>(
             new AcceptInvitation(created.Id, invitation.Token)
@@ -208,14 +208,14 @@ public class CreatingAnAccountByInvitation
 
     private async Task<string> MakeUnusableAsync(
         Unusable why,
-        SignedUp owner,
+        RegisteredAccount owner,
         IssuedInvitation invitation
     )
     {
         switch (why)
         {
             case Unusable.Used:
-                var other = await SignedUp.RegisterAsync(App, "Cy");
+                var other = await RegisteredAccount.RegisterAsync(App, "Cy");
                 await App.Send<Result<Household>>(
                     new AcceptInvitation(other.AccountId, invitation.Token)
                 );
@@ -234,7 +234,7 @@ public class CreatingAnAccountByInvitation
         return invitation.Token;
     }
 
-    private async Task<Created> CreateAsync(Way way, string email, string? token)
+    private async Task<CreationAttempt> CreateAsync(Way way, string email, string? token)
     {
         var id = Guid.NewGuid();
         switch (way)
@@ -254,13 +254,13 @@ public class CreatingAnAccountByInvitation
                             id,
                             email,
                             "Sam",
-                            SamplePasskey.With(SamplePasskey.NewCredentialId()),
+                            SamplePasskey.With(SamplePasskey.CreateCredentialId()),
                             token
                         )
                     )
                 );
             default:
-                var signedIn = await SignInAsync(NewSubject(), email, token);
+                var signedIn = await SignInAsync(CreateSubject(), email, token);
                 return new(signedIn.IsSuccess ? signedIn.Value.Id : id, signedIn.ToResult());
         }
     }
@@ -270,8 +270,8 @@ public class CreatingAnAccountByInvitation
             new SignInWithExternalLogin("google", subject, email, true, "Sam", token)
         );
 
-    private Task<bool> EmailInUseAsync(string email) =>
-        App.Through<IAccountRepository, bool>(accounts => accounts.IsEmailInUseAsync(email));
+    private Task<bool> IsEmailInUseAsync(string email) =>
+        App.UsePortAsync<IAccountRepository, bool>(accounts => accounts.IsEmailInUseAsync(email));
 
     public enum Way
     {
@@ -288,5 +288,5 @@ public class CreatingAnAccountByInvitation
         Unknown,
     }
 
-    private sealed record Created(Guid Id, Result Result);
+    private sealed record CreationAttempt(Guid Id, Result Result);
 }

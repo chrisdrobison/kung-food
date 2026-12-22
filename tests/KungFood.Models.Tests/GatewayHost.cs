@@ -10,7 +10,7 @@ namespace KungFood.Models.Tests;
 /// <summary>Builds the gateway as the web host does, with an optional stand-in chat client.</summary>
 internal static class GatewayHost
 {
-    public static IModelGateway Gateway(
+    public static IModelGateway CreateGateway(
         IChatClient? client,
         params (string Key, string Value)[] settings
     ) =>

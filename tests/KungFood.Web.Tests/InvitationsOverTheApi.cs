@@ -28,22 +28,22 @@ public class InvitationsOverTheApi
     private static readonly string Secret = new('t', 43);
     private static readonly string Root = $"/api/households/{Household}/invitations";
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
-        site.Member(Alex, Household);
+        site.AddMember(Sam, Household);
+        site.AddMember(Alex, Household);
         return site;
     }
 
     [Test]
-    [MethodDataSource(nameof(SignedOutRequests))]
+    [MethodDataSource(nameof(ListSignedOutRequests))]
     public async Task Every_invitation_endpoint_refuses_a_signed_out_request(string endpoint)
     {
         using var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
 
-        var response = await site.Client().SendAsync(Request(endpoint));
+        var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
@@ -52,11 +52,11 @@ public class InvitationsOverTheApi
     [Test]
     public async Task Creating_an_invitation_is_a_201_that_shows_the_token_and_sends_the_caller()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<CreateInvitation>()
-            .RespondWith(Result.Ok(new IssuedInvitation(Invite(), Secret)));
+            .RespondWith(Result.Ok(new IssuedInvitation(CreateInvitation(), Secret)));
 
-        var response = await site.Client(Sam).PostAsync(Root, null);
+        var response = await site.CreateClient(Sam).PostAsync(Root, null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
         var text = await response.Content.ReadAsStringAsync();
@@ -68,7 +68,7 @@ public class InvitationsOverTheApi
         await Assert.That(body.GetProperty("token").GetString()).IsEqualTo(Secret);
         await Assert.That(body.GetProperty("expiresAt").GetDateTimeOffset()).IsEqualTo(Expires);
         await Assert.That(text.Split(Secret).Length).IsEqualTo(2);
-        var sent = Sent<CreateInvitation>(site).Single();
+        var sent = FindSent<CreateInvitation>(site).Single();
         await Assert.That(sent.Caller.AccountId).IsEqualTo(Sam);
         await Assert.That(sent.Caller.HouseholdId).IsEqualTo(Household);
     }
@@ -76,11 +76,16 @@ public class InvitationsOverTheApi
     [Test]
     public async Task Listing_invitations_is_a_200_in_the_handlers_order_with_no_token()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ListInvitations>(q => q.Caller.HouseholdId == Household)
-            .RespondWith(Result.Ok<IReadOnlyList<Invitation>>([Invite(), Invite(OtherId)]));
+            .RespondWith(
+                Result.Ok<IReadOnlyList<Invitation>>([
+                    CreateInvitation(),
+                    CreateInvitation(OtherId),
+                ])
+            );
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var listed = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -102,26 +107,26 @@ public class InvitationsOverTheApi
     [Test]
     public async Task Revoking_an_invitation_is_a_204_with_no_body_and_sends_the_route_invitation()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<RevokeInvitation>().RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync($"{Root}/{InvitationId}");
+        var response = await site.CreateClient(Sam).DeleteAsync($"{Root}/{InvitationId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("");
-        var sent = Sent<RevokeInvitation>(site).Single();
+        var sent = FindSent<RevokeInvitation>(site).Single();
         await Assert.That(sent.InvitationId).IsEqualTo(InvitationId);
         await Assert.That(sent.Caller.HouseholdId).IsEqualTo(Household);
     }
 
     [Test]
-    [MethodDataSource(nameof(OwnerEndpoints))]
+    [MethodDataSource(nameof(ListOwnerEndpoints))]
     public async Task A_member_who_is_not_an_owner_is_a_403_with_its_problem(string endpoint)
     {
-        using var site = Site();
+        using var site = CreateSite();
         StubEverything(site, Result.Fail(new NotAnOwner()));
 
-        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
 
         await AssertProblem(response, 403, "owner-only");
     }
@@ -129,11 +134,11 @@ public class InvitationsOverTheApi
     [Test]
     public async Task An_invitation_the_household_does_not_have_open_is_a_404_with_its_problem()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<RevokeInvitation>()
             .RespondWith(Result.Fail(new NoSuchInvitation()));
 
-        var response = await site.Client(Sam).DeleteAsync($"{Root}/{InvitationId}");
+        var response = await site.CreateClient(Sam).DeleteAsync($"{Root}/{InvitationId}");
 
         await AssertProblem(response, 404, "no-such-invitation");
     }
@@ -141,24 +146,24 @@ public class InvitationsOverTheApi
     [Test]
     public async Task A_household_the_handler_cannot_find_is_a_404_with_its_problem()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<CreateInvitation>()
             .RespondWith(Result.Fail<IssuedInvitation>(new NoSuchHousehold()));
 
-        var response = await site.Client(Sam).PostAsync(Root, null);
+        var response = await site.CreateClient(Sam).PostAsync(Root, null);
 
         await AssertProblem(response, 404, "no-such-household");
     }
 
     [Test]
-    [MethodDataSource(nameof(OwnerEndpoints))]
+    [MethodDataSource(nameof(ListOwnerEndpoints))]
     public async Task Every_household_invitation_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_invitations(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
         await AssertProblem(response, 404, "no-such-household");
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
@@ -170,7 +175,7 @@ public class InvitationsOverTheApi
     [Test]
     public async Task Accepting_an_invitation_is_a_200_of_the_household_with_the_accepters_role_and_sends_the_token()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AcceptInvitation>(c => c.AccountId == Alex)
             .RespondWith(
                 Result.Ok(
@@ -185,7 +190,7 @@ public class InvitationsOverTheApi
                 )
             );
 
-        var response = await site.Client(Alex)
+        var response = await site.CreateClient(Alex)
             .PostAsJsonAsync("/api/invitations/accept", new InvitationToken(Secret));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -194,17 +199,17 @@ public class InvitationsOverTheApi
             .IsEqualTo(
                 $$"""{"id":"{{Household}}","name":"Sam's household","role":"Member","members":[{"accountId":"{{Sam}}","displayName":"Sam","role":"Owner"},{"accountId":"{{Alex}}","displayName":"Alex","role":"Member"}],"suspended":false}"""
             );
-        await Assert.That(Sent<AcceptInvitation>(site).Single().Token).IsEqualTo(Secret);
+        await Assert.That(FindSent<AcceptInvitation>(site).Single().Token).IsEqualTo(Secret);
     }
 
     [Test]
     public async Task A_token_the_handler_cannot_use_is_a_404_with_its_problem()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AcceptInvitation>()
             .RespondWith(Result.Fail<Household>(new InvitationNotUsable()));
 
-        var response = await site.Client(Alex)
+        var response = await site.CreateClient(Alex)
             .PostAsJsonAsync("/api/invitations/accept", new InvitationToken("nonsense"));
 
         await AssertProblem(response, 404, "invitation-not-usable");
@@ -213,21 +218,21 @@ public class InvitationsOverTheApi
     [Test]
     public async Task A_request_with_no_token_sends_no_token()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AcceptInvitation>()
             .RespondWith(Result.Fail<Household>(new InvitationNotUsable()));
 
-        var response = await site.Client(Alex)
+        var response = await site.CreateClient(Alex)
             .PostAsJsonAsync("/api/invitations/accept", new InvitationToken(null));
 
         await AssertProblem(response, 404, "invitation-not-usable");
-        await Assert.That(Sent<AcceptInvitation>(site).Single().Token).IsNull();
-        await Assert.That(Sent<AcceptInvitation>(site).Single().AccountId).IsEqualTo(Alex);
+        await Assert.That(FindSent<AcceptInvitation>(site).Single().Token).IsNull();
+        await Assert.That(FindSent<AcceptInvitation>(site).Single().AccountId).IsEqualTo(Alex);
     }
 
-    public static IEnumerable<string> OwnerEndpoints() => ["Create", "List", "Revoke"];
+    public static IEnumerable<string> ListOwnerEndpoints() => ["Create", "List", "Revoke"];
 
-    private static Invitation Invite(Guid? id = null) =>
+    private static Invitation CreateInvitation(Guid? id = null) =>
         new(id ?? InvitationId, Household, Sam, Made, Expires);
 
     private static void StubEverything(EdgeOnlySite site, Result failure)
@@ -239,7 +244,7 @@ public class InvitationsOverTheApi
         site.Bus.WhenInvokedMessageOf<RevokeInvitation>().RespondWith(failure);
     }
 
-    private static IEnumerable<T> Sent<T>(EdgeOnlySite site) =>
+    private static IEnumerable<T> FindSent<T>(EdgeOnlySite site) =>
         site.Bus.Invoked.OfType<Wolverine.Envelope>().Select(e => e.Message).OfType<T>();
 
     private static async Task AssertProblem(HttpResponseMessage response, int status, string slug)
@@ -257,9 +262,10 @@ public class InvitationsOverTheApi
             .IsEqualTo($"urn:kungfood:problem:{slug}");
     }
 
-    public static IEnumerable<string> SignedOutRequests() => ["Create", "List", "Revoke", "Accept"];
+    public static IEnumerable<string> ListSignedOutRequests() =>
+        ["Create", "List", "Revoke", "Accept"];
 
-    private static HttpRequestMessage Request(string endpoint) =>
+    private static HttpRequestMessage BuildRequest(string endpoint) =>
         endpoint switch
         {
             "Create" => new HttpRequestMessage(HttpMethod.Post, Root),

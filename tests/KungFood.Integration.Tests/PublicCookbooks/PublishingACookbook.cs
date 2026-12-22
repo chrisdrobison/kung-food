@@ -19,7 +19,7 @@ public class PublishingACookbook
     [Test]
     public async Task A_cookbook_has_no_public_page_until_a_member_turns_it_on_and_the_same_link_is_shown_again()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
         var cookbook = await App.MakeCookbook(a, "Weeknights");
 
         var before = await App.Send<Result<PublicCookbookLink?>>(
@@ -45,7 +45,7 @@ public class PublishingACookbook
     [Test]
     public async Task Two_members_turning_it_on_at_once_get_the_same_link()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
         var cookbook = await App.MakeCookbook(a, "Weeknights");
 
         var both = await Task.WhenAll(
@@ -64,8 +64,8 @@ public class PublishingACookbook
     [Test]
     public async Task Three_Turning_it_off_ends_the_page_at_once_and_turning_it_on_again_makes_a_different_link()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
-        var cookbook = await App.PublishedAsync(a, "Weeknights", "Pie");
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
+        var cookbook = await App.PublishCookbookAsync(a, "Weeknights", "Pie");
         var first = cookbook.Link.Token;
 
         var off = await App.Send<Result>(new TurnOffPublicCookbookLink(a, cookbook.Cookbook.Id));
@@ -92,8 +92,8 @@ public class PublishingACookbook
     [Test]
     public async Task Four_Deleting_the_cookbook_ends_the_page()
     {
-        var (a, _) = await App.TwoHouseholdsAsync();
-        var cookbook = await App.PublishedAsync(a, "Weeknights", "Pie");
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
+        var cookbook = await App.PublishCookbookAsync(a, "Weeknights", "Pie");
 
         await App.Send<Result>(new DeleteCookbook(a, cookbook.Cookbook.Id));
 
@@ -111,9 +111,9 @@ public class PublishingACookbook
     [Test]
     public async Task Ten_Another_household_cannot_turn_on_see_or_turn_off_the_page_even_when_it_reads_or_edits_the_cookbook()
     {
-        var (a, c) = await App.TwoHouseholdsAsync();
-        var (b, _) = await App.TwoHouseholdsAsync();
-        var published = await App.PublishedAsync(a, "Weeknights", "Pie");
+        var (a, c) = await App.CreateTwoHouseholdsAsync();
+        var (b, _) = await App.CreateTwoHouseholdsAsync();
+        var published = await App.PublishCookbookAsync(a, "Weeknights", "Pie");
         var cookbook = published.Cookbook;
         await App.AcceptAsync(b, await App.LinkAsync(a, cookbook, CookbookShareRole.Editor));
 

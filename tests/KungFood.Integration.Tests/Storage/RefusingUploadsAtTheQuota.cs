@@ -30,11 +30,11 @@ public class RefusingUploadsAtTheQuota
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private async Task<Caller> HouseholdWithQuotaAsync(int mb, int storedBytes)
+    private async Task<Caller> CreateHouseholdWithQuotaAsync(int mb, int storedBytes)
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         await App.Send<Result>(new SetHouseholdStorageQuota(Guid.NewGuid(), sam.HouseholdId, mb));
-        await App.Through<HouseholdFiles, BlobId>(files =>
+        await App.UsePortAsync<HouseholdFiles, BlobId>(files =>
             files.StoreAsync(
                 sam.HouseholdId,
                 new Blob(new byte[storedBytes], "application/octet-stream"),
@@ -44,7 +44,7 @@ public class RefusingUploadsAtTheQuota
         return sam;
     }
 
-    private async Task<long> UsedAsync(Caller who) =>
+    private async Task<long> GetUsedBytesAsync(Caller who) =>
         (await App.Send<StorageUsedSummary>(new GetStorageUsed(who))).Bytes;
 
     private static byte[] Zip() =>
@@ -52,7 +52,7 @@ public class RefusingUploadsAtTheQuota
             ("manifest.json", ArchiveFiles.Manifest),
             (
                 "recipes/toast-1.jsonld",
-                ArchiveFiles.Text(ExportFixtures.Expected("handwritten-toast.jsonld"))
+                ArchiveFiles.EncodeUtf8(ExportFixtures.ReadExpectedFile("handwritten-toast.jsonld"))
             )
         );
 
@@ -62,7 +62,7 @@ public class RefusingUploadsAtTheQuota
         var photos = await PhotoWorld.StartAsync(App);
         var sam = photos.Sam;
         await App.Send<Result>(new SetHouseholdStorageQuota(Guid.NewGuid(), sam.HouseholdId, 1));
-        await App.Through<HouseholdFiles, BlobId>(files =>
+        await App.UsePortAsync<HouseholdFiles, BlobId>(files =>
             files.StoreAsync(
                 sam.HouseholdId,
                 new Blob(new byte[Mb], "application/octet-stream"),
@@ -70,11 +70,11 @@ public class RefusingUploadsAtTheQuota
             )
         );
 
-        var added = await photos.AddAsync(Pictures.Png(64, 64));
+        var added = await photos.AddAsync(GeneratedPictures.CreatePng(64, 64));
 
         await Assert.That(added.Errors.Single()).IsTypeOf<StorageQuotaReached>();
         await Assert.That(photos.Blobs).IsEqualTo(1);
-        await Assert.That(await UsedAsync(sam)).IsEqualTo(Mb);
+        await Assert.That(await GetUsedBytesAsync(sam)).IsEqualTo(Mb);
         await Assert.That((await photos.ReadAsync()).Photo).IsNull();
     }
 
@@ -85,7 +85,7 @@ public class RefusingUploadsAtTheQuota
         await App.Send<Result>(
             new SetHouseholdStorageQuota(Guid.NewGuid(), photos.Sam.HouseholdId, 1)
         );
-        await App.Through<HouseholdFiles, BlobId>(files =>
+        await App.UsePortAsync<HouseholdFiles, BlobId>(files =>
             files.StoreAsync(
                 photos.Sam.HouseholdId,
                 new Blob(new byte[Mb - 10], "application/octet-stream"),
@@ -93,7 +93,7 @@ public class RefusingUploadsAtTheQuota
             )
         );
 
-        var added = await photos.AddAsync(Pictures.Png(64, 64));
+        var added = await photos.AddAsync(GeneratedPictures.CreatePng(64, 64));
 
         await Assert.That(added.IsSuccess).IsTrue();
     }
@@ -104,17 +104,17 @@ public class RefusingUploadsAtTheQuota
         var photos = await PhotoWorld.StartAsync(App);
         var sam = photos.Sam;
         await App.Send<Result>(new SetHouseholdStorageQuota(Guid.NewGuid(), sam.HouseholdId, 1));
-        await App.Through<HouseholdFiles, BlobId>(files =>
+        await App.UsePortAsync<HouseholdFiles, BlobId>(files =>
             files.StoreAsync(
                 sam.HouseholdId,
                 new Blob(new byte[Mb], "application/octet-stream"),
                 BlobKind.Photo
             )
         );
-        var refused = await photos.AddAsync(Pictures.Png(64, 64));
+        var refused = await photos.AddAsync(GeneratedPictures.CreatePng(64, 64));
 
         await App.Send<Result>(new SetHouseholdStorageQuota(Guid.NewGuid(), sam.HouseholdId, 2));
-        var accepted = await photos.AddAsync(Pictures.Png(64, 64));
+        var accepted = await photos.AddAsync(GeneratedPictures.CreatePng(64, 64));
 
         await Assert.That(refused.IsFailed).IsTrue();
         await Assert.That(accepted.IsSuccess).IsTrue();
@@ -123,15 +123,15 @@ public class RefusingUploadsAtTheQuota
     [Test]
     public async Task At_the_quota_a_file_import_is_refused_and_nothing_is_stored_or_started()
     {
-        var sam = await HouseholdWithQuotaAsync(1, Mb);
+        var sam = await CreateHouseholdWithQuotaAsync(1, Mb);
 
         var started = await App.Send<Result<Import>>(
-            new StartFileImport(sam, "stew.pdf", DocumentFixtures.StewPdf())
+            new StartFileImport(sam, "stew.pdf", DocumentFixtures.CreateStewPdf())
         );
 
         await Assert.That(started.Errors.Single()).IsTypeOf<StorageQuotaReached>();
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(1);
-        await Assert.That(await UsedAsync(sam)).IsEqualTo(Mb);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(1);
+        await Assert.That(await GetUsedBytesAsync(sam)).IsEqualTo(Mb);
         await Assert
             .That((await App.Send<IReadOnlyList<Import>>(new ListImports(sam))).Count)
             .IsEqualTo(0);
@@ -140,13 +140,13 @@ public class RefusingUploadsAtTheQuota
     [Test]
     public async Task A_page_the_browser_sent_and_pasted_text_are_kept_at_the_quota()
     {
-        var sam = await HouseholdWithQuotaAsync(1, Mb);
+        var sam = await CreateHouseholdWithQuotaAsync(1, Mb);
 
         var page = await App.Send<Result<Import>>(
             new StartPageImport(
                 sam,
                 "https://example.test/pancakes",
-                Encoding.UTF8.GetBytes(ImportFlows.PancakesHtml())
+                Encoding.UTF8.GetBytes(ImportScenes.CreatePancakesHtml())
             )
         );
         var text = await App.Send<Result<Import>>(
@@ -160,15 +160,15 @@ public class RefusingUploadsAtTheQuota
     [Test]
     public async Task At_the_quota_a_web_pages_photo_is_not_copied_and_the_recipe_is_saved_without_it()
     {
-        var sam = await HouseholdWithQuotaAsync(1, Mb);
-        var picture = App.Pages.NewUrl("p.jpg");
-        App.Pages.ServeImage(picture, Pictures.Png(1200, 800));
-        var address = App.Pages.NewUrl();
+        var sam = await CreateHouseholdWithQuotaAsync(1, Mb);
+        var picture = App.Pages.CreateUrl("p.jpg");
+        App.Pages.ServeImage(picture, GeneratedPictures.CreatePng(1200, 800));
+        var address = App.Pages.CreateUrl();
         App.Pages.Serve(
             address,
             new FetchedPage(
                 Encoding.UTF8.GetBytes(
-                    RecipePageHtml.Of(
+                    RecipePageHtml.BuildRecipePage(
                         "Buttermilk Pancakes",
                         ["1 1/2 cups flour, sifted", "2 eggs"],
                         ["Whisk.", "Fry."],
@@ -180,12 +180,12 @@ public class RefusingUploadsAtTheQuota
             )
         );
 
-        var started = await ImportFlows.StartedAsync(App, sam, address);
+        var started = await ImportScenes.StartImportAsync(App, sam, address);
         Import? import = null;
-        await Eventually.Must(
+        await Eventually.MustHoldAsync(
             async () =>
             {
-                import = await ImportFlows.ReadAsync(App, sam, started.Id);
+                import = await ImportScenes.ReadAsync(App, sam, started.Id);
                 return import.Status is not (ImportStatus.Queued or ImportStatus.Fetched)
                     && import.Image?.State != ImportImageState.Fetching;
             },
@@ -220,12 +220,12 @@ public class RefusingUploadsAtTheQuota
     public async Task An_archive_larger_than_what_is_left_is_refused_before_it_starts()
     {
         var zip = Zip();
-        var sam = await HouseholdWithQuotaAsync(1, Mb - zip.Length + 1);
+        var sam = await CreateHouseholdWithQuotaAsync(1, Mb - zip.Length + 1);
 
-        var started = await App.Start(sam, zip);
+        var started = await App.StartRestoreAsync(sam, zip);
 
         await Assert.That(started.Errors.Single()).IsTypeOf<StorageQuotaReached>();
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(1);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(1);
         await Assert
             .That(await App.Send<IReadOnlyList<ArchiveRestore>>(new ListArchiveRestores(sam)))
             .IsEmpty();
@@ -235,12 +235,12 @@ public class RefusingUploadsAtTheQuota
     public async Task An_archive_no_larger_than_what_is_left_is_restored_to_the_end()
     {
         var zip = Zip();
-        var sam = await HouseholdWithQuotaAsync(1, Mb - zip.Length);
+        var sam = await CreateHouseholdWithQuotaAsync(1, Mb - zip.Length);
 
-        var started = await App.Start(sam, zip);
+        var started = await App.StartRestoreAsync(sam, zip);
 
         await Assert.That(started.IsSuccess).IsTrue();
-        var done = await App.Settled(sam, started.Value.Id);
+        var done = await App.WaitUntilSettledAsync(sam, started.Value.Id);
         await Assert.That(done.Status).IsEqualTo(ArchiveRestoreStatus.Done);
     }
 }

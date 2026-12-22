@@ -24,7 +24,7 @@ public sealed class StandInRecipeSite : IAsyncDisposable
 
     public Uri Address { get; }
 
-    public Uri UrlOf(string path) => new(Address, path);
+    public Uri BuildUrl(string path) => new(Address, path);
 
     /// <param name="pages">The HTML to serve, by absolute path such as <c>/lentil-stew</c>.</param>
     /// <param name="images">The image bytes to serve as JPEG, by absolute path such as <c>/images/lentil-stew.jpg</c>.</param>

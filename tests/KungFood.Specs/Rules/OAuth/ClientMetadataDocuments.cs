@@ -10,7 +10,7 @@ public class ClientMetadataDocuments
     private static ClientMetadataVerdict Read(string json) =>
         ClientMetadataRules.Read(Id, Encoding.UTF8.GetBytes(json));
 
-    private static string Document(
+    private static string BuildDocumentJson(
         string? extra = null,
         string redirects = """["https://claude.ai/api/mcp/auth_callback"]"""
     ) =>
@@ -20,7 +20,7 @@ public class ClientMetadataDocuments
     public async Task A_document_with_its_own_id_a_name_and_redirects_is_accepted_and_the_rest_is_ignored()
     {
         var reading = Read(
-            Document(
+            BuildDocumentJson(
                 "\"client_uri\":\"https://claude.ai\",\"grant_types\":[\"authorization_code\"],\"token_endpoint_auth_method\":\"none\""
             )
         );
@@ -37,7 +37,7 @@ public class ClientMetadataDocuments
     {
         var reading = ClientMetadataRules.Read(
             "https://claude.ai/oauth/other.json",
-            Encoding.UTF8.GetBytes(Document())
+            Encoding.UTF8.GetBytes(BuildDocumentJson())
         );
 
         await Assert.That(reading.Problem).IsEqualTo(ClientMetadataProblem.ClientIdDiffers);
@@ -100,7 +100,7 @@ public class ClientMetadataDocuments
     )
     {
         await Assert
-            .That(Read(Document(redirects: $"[\"{redirect}\"]")).Problem)
+            .That(Read(BuildDocumentJson(redirects: $"[\"{redirect}\"]")).Problem)
             .IsEqualTo(ClientMetadataProblem.RedirectUriNotAllowed);
     }
 
@@ -111,7 +111,9 @@ public class ClientMetadataDocuments
     [Arguments("http://[::1]/callback")]
     public async Task A_loopback_redirect_over_http_is_accepted(string redirect)
     {
-        await Assert.That(Read(Document(redirects: $"[\"{redirect}\"]")).Document).IsNotNull();
+        await Assert
+            .That(Read(BuildDocumentJson(redirects: $"[\"{redirect}\"]")).Document)
+            .IsNotNull();
     }
 
     [Test]
@@ -123,7 +125,7 @@ public class ClientMetadataDocuments
         );
 
         await Assert
-            .That(Read(Document(redirects: $"[{many}]")).Problem)
+            .That(Read(BuildDocumentJson(redirects: $"[{many}]")).Problem)
             .IsEqualTo(ClientMetadataProblem.TooManyRedirectUris);
     }
 
@@ -134,7 +136,7 @@ public class ClientMetadataDocuments
     public async Task A_client_that_wants_to_prove_itself_any_way_but_none_is_refused(string extra)
     {
         await Assert
-            .That(Read(Document(extra)).Problem)
+            .That(Read(BuildDocumentJson(extra)).Problem)
             .IsEqualTo(ClientMetadataProblem.AuthenticationMethodNotSupported);
     }
 
@@ -144,7 +146,7 @@ public class ClientMetadataDocuments
     public async Task A_document_that_carries_a_secret_is_refused(string extra)
     {
         await Assert
-            .That(Read(Document(extra)).Problem)
+            .That(Read(BuildDocumentJson(extra)).Problem)
             .IsEqualTo(ClientMetadataProblem.SecretPresent);
     }
 
@@ -152,12 +154,14 @@ public class ClientMetadataDocuments
     public async Task A_client_is_a_native_app_only_when_every_redirect_is_on_loopback()
     {
         var native = Read(
-            Document(redirects: """["http://localhost/callback","http://127.0.0.1/callback"]""")
+            BuildDocumentJson(
+                redirects: """["http://localhost/callback","http://127.0.0.1/callback"]"""
+            )
         ).Document!;
         var mixed = Read(
-            Document(redirects: """["http://localhost/callback","https://claude.ai/cb"]""")
+            BuildDocumentJson(redirects: """["http://localhost/callback","https://claude.ai/cb"]""")
         ).Document!;
-        var hosted = Read(Document()).Document!;
+        var hosted = Read(BuildDocumentJson()).Document!;
 
         await Assert.That(native.AllRedirectsAreLoopback).IsTrue();
         await Assert.That(mixed.AllRedirectsAreLoopback).IsFalse();

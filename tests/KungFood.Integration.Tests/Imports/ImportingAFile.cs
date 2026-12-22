@@ -17,7 +17,7 @@ public class ImportingAFile
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static string[] StewLines(string tag) =>
+    private static string[] CreateStewLines(string tag) =>
         [
             $"Smoky Lentil Stew {tag}",
             "Ingredients",
@@ -28,13 +28,17 @@ public class ImportingAFile
             "2. Add the lentils and simmer for 25 minutes.",
         ];
 
-    private async Task<Import> UploadedAsync(Caller who, byte[] file, string? fileName = "stew.pdf")
+    private async Task<Import> ImportFileAsync(
+        Caller who,
+        byte[] file,
+        string? fileName = "stew.pdf"
+    )
     {
         var started = await App.Send<Result<Import>>(new StartFileImport(who, fileName, file));
-        return await ImportFlows.SettledAsync(App, who, started.Value.Id);
+        return await ImportScenes.WaitUntilSettledAsync(App, who, started.Value.Id);
     }
 
-    private static CreateRecipe Reviewed(Caller sam, Guid importId) =>
+    private static CreateRecipe CreateReviewedRecipe(Caller sam, Guid importId) =>
         new(
             sam,
             "Smoky Lentil Stew",
@@ -48,14 +52,14 @@ public class ImportingAFile
             importId
         );
 
-    private async Task<int> QueueCountAsync(Caller who) =>
+    private async Task<int> CountQueuedImportsAsync(Caller who) =>
         (await App.Send<IReadOnlyList<Import>>(new ListImports(who))).Count;
 
     [Test]
     public async Task Starting_a_file_import_keeps_the_file_as_its_snapshot_and_queues_it()
     {
-        var sam = await App.NewHouseholdAsync();
-        var content = DocumentFixtures.StewPdf();
+        var sam = await App.CreateHouseholdAsync();
+        var content = DocumentFixtures.CreateStewPdf();
 
         var started = await App.Send<Result<Import>>(
             new StartFileImport(sam, @"C:\Users\sam\Documents\  stew.pdf ", content)
@@ -73,7 +77,7 @@ public class ImportingAFile
         await Assert
             .That(snapshot.Sha256)
             .IsEqualTo(Convert.ToHexStringLower(SHA256.HashData(content)));
-        var stored = await App.Through<IBlobStore, Blob?>(blobs =>
+        var stored = await App.UsePortAsync<IBlobStore, Blob?>(blobs =>
             blobs.ReadAsync(sam.HouseholdId, snapshot.Blob)
         );
         await Assert.That(stored!.Content).IsEquivalentTo(content);
@@ -83,10 +87,10 @@ public class ImportingAFile
     [Test]
     public async Task The_text_taken_from_the_file_is_read_like_pasted_text_and_the_method_is_document_text()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
 
-        var import = await UploadedAsync(sam, DocumentFixtures.Pdf(StewLines(tag)));
+        var import = await ImportFileAsync(sam, DocumentFixtures.CreatePdf(CreateStewLines(tag)));
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         var draft = import.Draft!;
@@ -102,17 +106,17 @@ public class ImportingAFile
                 "Add the lentils and simmer for 25 minutes.",
             ]);
         await Assert.That(draft.Unsplit).IsFalse();
-        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(tag))).IsEmpty();
+        await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(tag))).IsEmpty();
     }
 
     [Test]
     public async Task Text_with_no_headings_is_drafted_unsplit_with_nothing_lost()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         string[] body = ["Stir a cup of lentils into two cups of water.", "Simmer for 25 minutes."];
         string[] lines = ["Smoky Lentil Stew", .. body];
 
-        var import = await UploadedAsync(sam, DocumentFixtures.Pdf(lines));
+        var import = await ImportFileAsync(sam, DocumentFixtures.CreatePdf(lines));
 
         var draft = import.Draft!;
         await Assert.That(draft.Unsplit).IsTrue();
@@ -131,53 +135,53 @@ public class ImportingAFile
         ImportFailure reason
     )
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var file = reason switch
         {
-            ImportFailure.NoTextLayer => DocumentFixtures.ScannedPdf(),
-            ImportFailure.Unreadable => DocumentFixtures.CorruptPdf(),
-            ImportFailure.PasswordProtected => DocumentFixtures.PasswordProtectedPdf(),
-            _ => DocumentFixtures.Pdf([.. Enumerable.Repeat(Array.Empty<string>(), 51)]),
+            ImportFailure.NoTextLayer => DocumentFixtures.CreateScannedPdf(),
+            ImportFailure.Unreadable => DocumentFixtures.CreateCorruptPdf(),
+            ImportFailure.PasswordProtected => DocumentFixtures.CreatePasswordProtectedPdf(),
+            _ => DocumentFixtures.CreatePdf([.. Enumerable.Repeat(Array.Empty<string>(), 51)]),
         };
 
-        var import = await UploadedAsync(sam, file, "bad.pdf");
+        var import = await ImportFileAsync(sam, file, "bad.pdf");
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Failed);
         await Assert.That(import.Failure).IsEqualTo(reason);
         await Assert.That(import.Snapshot).IsNotNull();
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(1);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(1);
         await Assert
-            .That(App.Models.Asked(ModelAsk.Sending(file)).Count)
+            .That(App.Models.GetAsks(ModelAsk.Sending(file)).Count)
             .IsEqualTo(reason == ImportFailure.NoTextLayer ? 1 : 0);
     }
 
     [Test]
     public async Task An_empty_file_is_refused_and_nothing_is_recorded_or_stored()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var started = await App.Send<Result<Import>>(new StartFileImport(sam, "a.pdf", []));
 
         await Assert
             .That(started.HasError<ImportFileInvalid>(e => e.Reason == ImportFileReason.Empty))
             .IsTrue();
-        await Assert.That(await QueueCountAsync(sam)).IsEqualTo(0);
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(0);
+        await Assert.That(await CountQueuedImportsAsync(sam)).IsEqualTo(0);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(0);
     }
 
     [Test]
     public async Task A_file_of_another_type_is_refused_whatever_its_name_says_and_nothing_is_stored()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var notPdf = await App.Send<Result<Import>>(
             new StartFileImport(sam, "stew.pdf", "just some text"u8.ToArray())
         );
         var oldDoc = await App.Send<Result<Import>>(
-            new StartFileImport(sam, "stew.docx", DocumentFixtures.LegacyDoc())
+            new StartFileImport(sam, "stew.docx", DocumentFixtures.CreateLegacyDoc())
         );
         var zip = await App.Send<Result<Import>>(
-            new StartFileImport(sam, "stew.docx", DocumentFixtures.PlainZip())
+            new StartFileImport(sam, "stew.docx", DocumentFixtures.CreatePlainZip())
         );
 
         await Assert
@@ -191,17 +195,17 @@ public class ImportingAFile
         await Assert
             .That(zip.HasError<ImportFileInvalid>(e => e.Reason == ImportFileReason.NotSupported))
             .IsTrue();
-        await Assert.That(await QueueCountAsync(sam)).IsEqualTo(0);
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(0);
+        await Assert.That(await CountQueuedImportsAsync(sam)).IsEqualTo(0);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(0);
     }
 
     [Test]
     public async Task A_docx_is_recognised_by_its_content()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var started = await App.Send<Result<Import>>(
-            new StartFileImport(sam, "stew", DocumentFixtures.StewDocx())
+            new StartFileImport(sam, "stew", DocumentFixtures.CreateStewDocx())
         );
 
         await Assert.That(started.IsSuccess).IsTrue();
@@ -214,7 +218,7 @@ public class ImportingAFile
     [Test]
     public async Task A_file_over_the_limit_is_refused_and_one_at_the_limit_is_taken()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var header = "%PDF-1.7 big"u8.ToArray();
         var over = new byte[ImportRules.FileMaxBytes + 1];
         var at = new byte[ImportRules.FileMaxBytes];
@@ -226,19 +230,19 @@ public class ImportingAFile
 
         await Assert.That(refused.HasError<ImportFileTooLarge>()).IsTrue();
         await Assert.That(taken.IsSuccess).IsTrue();
-        await Assert.That(await QueueCountAsync(sam)).IsEqualTo(1);
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(1);
+        await Assert.That(await CountQueuedImportsAsync(sam)).IsEqualTo(1);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(1);
     }
 
     [Test]
     public async Task The_extracted_text_is_returned_by_the_read_only_while_the_import_is_drafted()
     {
-        var sam = await App.NewHouseholdAsync();
-        var lines = StewLines(ImportFlows.Tag());
-        var drafted = await UploadedAsync(sam, DocumentFixtures.Pdf(lines));
+        var sam = await App.CreateHouseholdAsync();
+        var lines = CreateStewLines(ImportScenes.CreateUniqueWord());
+        var drafted = await ImportFileAsync(sam, DocumentFixtures.CreatePdf(lines));
 
         var whileDrafted = await App.Send<Result<Import>>(new GetImport(sam, drafted.Id));
-        await App.Send<Result<Recipe>>(Reviewed(sam, drafted.Id));
+        await App.Send<Result<Recipe>>(CreateReviewedRecipe(sam, drafted.Id));
         var afterSaving = await App.Send<Result<Import>>(new GetImport(sam, drafted.Id));
 
         await Assert.That(whileDrafted.Value.Text).IsEqualTo(string.Join('\n', lines));
@@ -248,10 +252,10 @@ public class ImportingAFile
     [Test]
     public async Task Saving_the_draft_records_the_file_as_the_source_with_its_name_and_no_address()
     {
-        var sam = await App.NewHouseholdAsync();
-        var import = await UploadedAsync(sam, DocumentFixtures.StewPdf());
+        var sam = await App.CreateHouseholdAsync();
+        var import = await ImportFileAsync(sam, DocumentFixtures.CreateStewPdf());
 
-        var saved = await App.Send<Result<Recipe>>(Reviewed(sam, import.Id));
+        var saved = await App.Send<Result<Recipe>>(CreateReviewedRecipe(sam, import.Id));
 
         var provenance = (await App.Send<Result<Recipe>>(new GetRecipe(sam, saved.Value.Id)))
             .Value
@@ -266,16 +270,18 @@ public class ImportingAFile
     [Test]
     public async Task Deleting_the_recipe_removes_the_stored_file()
     {
-        var sam = await App.NewHouseholdAsync();
-        var import = await UploadedAsync(sam, DocumentFixtures.StewPdf());
-        var saved = await App.Send<Result<Recipe>>(Reviewed(sam, import.Id));
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(1);
+        var sam = await App.CreateHouseholdAsync();
+        var import = await ImportFileAsync(sam, DocumentFixtures.CreateStewPdf());
+        var saved = await App.Send<Result<Recipe>>(CreateReviewedRecipe(sam, import.Id));
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(1);
 
         await App.Send<Result>(new DeleteRecipe(sam, saved.Value.Id));
 
         await Assert
             .That(
-                await Eventually.Is(() => Task.FromResult(App.Blobs.CountOf(sam.HouseholdId) == 0))
+                await Eventually.Is(() =>
+                    Task.FromResult(App.Blobs.CountHeldBlobs(sam.HouseholdId) == 0)
+                )
             )
             .IsTrue();
     }
@@ -283,8 +289,8 @@ public class ImportingAFile
     [Test]
     public async Task Another_household_cannot_read_a_file_import_or_its_text()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        var import = await UploadedAsync(sam, DocumentFixtures.StewPdf());
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        var import = await ImportFileAsync(sam, DocumentFixtures.CreateStewPdf());
 
         var alexReads = await App.Send<Result<Import>>(new GetImport(alex, import.Id));
         await App.Send(new FetchImport(alex, import.Id));

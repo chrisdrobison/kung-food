@@ -12,28 +12,28 @@ public partial class DecisionIndexRules
     );
 
     [GeneratedRegex(@"^\d{4}-.+\.md$")]
-    private static partial Regex DecisionFileName();
+    private static partial Regex MatchDecisionFileName();
 
     [GeneratedRegex(@"\]\((\d{4}-[^)\s]+\.md)\)")]
-    private static partial Regex IndexedFile();
+    private static partial Regex MatchIndexedFile();
 
     [Test]
     public async Task The_detectors_recognise_what_they_look_for()
     {
-        await Assert.That(DecisionFileName().IsMatch("0012-dark-theme.md")).IsTrue();
-        await Assert.That(DecisionFileName().IsMatch("README.md")).IsFalse();
+        await Assert.That(MatchDecisionFileName().IsMatch("0012-dark-theme.md")).IsTrue();
+        await Assert.That(MatchDecisionFileName().IsMatch("README.md")).IsFalse();
         await Assert
-            .That(IndexedFile().Match("| [0012](0012-dark-theme.md) | x |").Groups[1].Value)
+            .That(MatchIndexedFile().Match("| [0012](0012-dark-theme.md) | x |").Groups[1].Value)
             .IsEqualTo("0012-dark-theme.md");
     }
 
     [Test]
     public async Task Every_decision_record_has_a_row_in_the_index()
     {
-        var missing = DecisionFiles().Except(IndexedFiles()).Order().ToList();
+        var missing = ListDecisionFiles().Except(ListIndexedFiles()).Order().ToList();
 
         await Assert
-            .That(DecisionFiles())
+            .That(ListDecisionFiles())
             .IsNotEmpty()
             .Because(
                 "no decision record found in doc/decisions; the rule below would pass vacuously."
@@ -49,7 +49,7 @@ public partial class DecisionIndexRules
     [Test]
     public async Task Every_row_of_the_index_names_a_decision_record_that_exists()
     {
-        var unknown = IndexedFiles().Except(DecisionFiles()).Order().ToList();
+        var unknown = ListIndexedFiles().Except(ListDecisionFiles()).Order().ToList();
 
         await Assert
             .That(unknown)
@@ -59,17 +59,17 @@ public partial class DecisionIndexRules
             );
     }
 
-    private static List<string> DecisionFiles() =>
+    private static List<string> ListDecisionFiles() =>
         [
             .. Directory
                 .EnumerateFiles(DecisionsDirectory, "*.md")
                 .Select(path => Path.GetFileName(path))
-                .Where(name => DecisionFileName().IsMatch(name)),
+                .Where(name => MatchDecisionFileName().IsMatch(name)),
         ];
 
-    private static List<string> IndexedFiles() =>
+    private static List<string> ListIndexedFiles() =>
         [
-            .. IndexedFile()
+            .. MatchIndexedFile()
                 .Matches(File.ReadAllText(Path.Combine(DecisionsDirectory, "README.md")))
                 .Select(m => m.Groups[1].Value)
                 .Distinct(),

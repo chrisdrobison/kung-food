@@ -24,7 +24,8 @@ public sealed class CookModeSteps(AppScreens screens, RecipeSeeder recipes)
     public Task WhenIGoToTheNextStep(int times) => screens.CookMode.GoToNextAsync(times);
 
     [Then("I am at step {int} of {int}")]
-    public Task ThenIAmAtStep(int step, int total) => screens.CookMode.ShouldBeAtAsync(step, total);
+    public Task ThenIAmAtStep(int step, int total) =>
+        screens.CookMode.ShouldBeAtStepAsync(step, total);
 
     [Then("the step lists {string} as {string}")]
     public Task ThenTheStepLists(string ingredient, string amount) =>

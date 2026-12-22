@@ -14,7 +14,10 @@ public class RecipeCopies
     private static readonly Guid FlourId = Guid.NewGuid();
     private static readonly Guid ButterId = Guid.NewGuid();
 
-    private static Recipe Pie(RecipeProvenance? provenance = null, CopiedFrom? copiedFrom = null) =>
+    private static Recipe CreatePieRecipe(
+        RecipeProvenance? provenance = null,
+        CopiedFrom? copiedFrom = null
+    ) =>
         new(
             Guid.NewGuid(),
             "Pie",
@@ -66,7 +69,7 @@ public class RecipeCopies
             CopiedFrom = copiedFrom,
         };
 
-    private static Recipe CopyOf(Recipe original, Guid? id = null) =>
+    private static Recipe CopyRecipe(Recipe original, Guid? id = null) =>
         RecipeCopier.CopyRecipe(
             original,
             id ?? Guid.NewGuid(),
@@ -78,10 +81,10 @@ public class RecipeCopies
     [Test]
     public async Task A_copy_is_a_new_recipe_at_version_one_made_now()
     {
-        var original = Pie();
+        var original = CreatePieRecipe();
         var id = Guid.NewGuid();
 
-        var copy = CopyOf(original, id);
+        var copy = CopyRecipe(original, id);
 
         await Assert.That(copy.Id).IsEqualTo(id);
         await Assert.That(copy.Version).IsEqualTo(1);
@@ -96,9 +99,9 @@ public class RecipeCopies
     [Test]
     public async Task Every_group_line_and_step_gets_a_new_id()
     {
-        var original = Pie();
+        var original = CreatePieRecipe();
 
-        var copy = CopyOf(original);
+        var copy = CopyRecipe(original);
 
         await Assert
             .That(copy.IngredientGroups[0].Id)
@@ -120,7 +123,7 @@ public class RecipeCopies
     [Test]
     public async Task A_steps_links_point_at_the_copys_own_lines_at_the_same_places()
     {
-        var copy = CopyOf(Pie());
+        var copy = CopyRecipe(CreatePieRecipe());
         var lines = copy.IngredientGroups[0].Lines;
 
         var links = copy.StepGroups[0].Steps[0].Links;
@@ -133,7 +136,7 @@ public class RecipeCopies
     [Test]
     public async Task Amounts_are_kept_exactly_a_fraction_and_a_range()
     {
-        var lines = CopyOf(Pie()).IngredientGroups[0].Lines;
+        var lines = CopyRecipe(CreatePieRecipe()).IngredientGroups[0].Lines;
 
         await Assert
             .That(lines[0].Quantity)
@@ -147,7 +150,7 @@ public class RecipeCopies
     [Test]
     public async Task A_copy_has_no_tags_cook_log_photo_or_warnings()
     {
-        var original = Pie() with
+        var original = CreatePieRecipe() with
         {
             Photo = new KungFood.Domain.RecipePhotos.RecipePhoto(
                 Guid.NewGuid(),
@@ -163,7 +166,7 @@ public class RecipeCopies
             FoodConflicts = [],
         };
 
-        var copy = CopyOf(original);
+        var copy = CopyRecipe(original);
 
         await Assert.That(copy.Tags).IsEmpty();
         await Assert.That(copy.CookLog).IsNull();
@@ -184,7 +187,7 @@ public class RecipeCopies
             AssistantTokenName: "My assistant"
         );
 
-        var provenance = CopyOf(Pie(imported)).Provenance!;
+        var provenance = CopyRecipe(CreatePieRecipe(imported)).Provenance!;
 
         await Assert.That(provenance.SourceUrl).IsEqualTo(Page);
         await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.Url);
@@ -196,13 +199,13 @@ public class RecipeCopies
     [Test]
     public async Task A_recipe_without_a_web_address_has_no_source()
     {
-        await Assert.That(CopyOf(Pie()).Provenance).IsNull();
+        await Assert.That(CopyRecipe(CreatePieRecipe()).Provenance).IsNull();
     }
 
     [Test]
     public async Task The_copy_names_the_household_the_cookbook_the_original_and_its_version()
     {
-        var original = Pie();
+        var original = CreatePieRecipe();
         var cookbookId = Guid.NewGuid();
 
         var copy = RecipeCopier.CopyRecipe(
@@ -222,7 +225,7 @@ public class RecipeCopies
     public async Task A_copy_of_a_copy_names_only_the_household_it_was_copied_from()
     {
         var first = new CopiedFrom("Alex's household", Guid.NewGuid(), Guid.NewGuid(), 2, Then);
-        var original = Pie(copiedFrom: first);
+        var original = CreatePieRecipe(copiedFrom: first);
 
         var copy = RecipeCopier.CopyRecipe(
             original,
@@ -239,7 +242,7 @@ public class RecipeCopies
     [Test]
     public async Task A_copy_drops_the_recipe_links_of_its_lines()
     {
-        var original = Pie();
+        var original = CreatePieRecipe();
         var linked = original with
         {
             IngredientGroups =
@@ -259,7 +262,7 @@ public class RecipeCopies
             ],
         };
 
-        var lines = CopyOf(linked).IngredientGroups[0].Lines;
+        var lines = CopyRecipe(linked).IngredientGroups[0].Lines;
 
         await Assert.That(lines.Any(l => l.SubRecipeId is not null)).IsFalse();
         await Assert.That(lines.Any(l => l.SubRecipeTitle is not null)).IsFalse();
@@ -269,7 +272,7 @@ public class RecipeCopies
     [Test]
     public async Task A_shared_recipe_never_says_where_it_was_copied_from()
     {
-        var copied = Pie(
+        var copied = CreatePieRecipe(
             copiedFrom: new CopiedFrom("Alex's household", Guid.NewGuid(), Guid.NewGuid(), 2, Then)
         );
 

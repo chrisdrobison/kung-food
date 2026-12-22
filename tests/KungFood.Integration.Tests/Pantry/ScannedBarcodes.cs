@@ -3,7 +3,7 @@ namespace KungFood.Integration.Tests.Pantry;
 internal static class ScannedBarcodes
 {
     /// <summary>Creates an unused EAN-13 with a valid check digit.</summary>
-    public static string New()
+    public static string CreateUnused()
     {
         var digits =
             "9" + string.Concat(Enumerable.Range(0, 11).Select(_ => Random.Shared.Next(10)));

@@ -64,7 +64,7 @@ public class FindingDuplicatesInACookbook
             )
         ).Value;
 
-    private async Task<Recipe> Added(Caller who, Cookbook cookbook, Recipe recipe)
+    private async Task<Recipe> AddAndReturnAsync(Caller who, Cookbook cookbook, Recipe recipe)
     {
         await App.Add(who, cookbook, recipe);
         return recipe;
@@ -73,24 +73,28 @@ public class FindingDuplicatesInACookbook
     [Test]
     public async Task Recipes_saved_from_one_page_and_recipes_with_matching_names_and_similar_ones_are_found_in_groups_in_the_cookbooks_order()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         string[] foods = ["flour", "sugar", "egg", "butter", "milk"];
         var page = $"https://kitchen.example/{tag}";
-        var first = await Added(sam, cookbook, await Make(sam, $"Pie {tag}", page));
-        var banana = await Added(
+        var first = await AddAndReturnAsync(sam, cookbook, await Make(sam, $"Pie {tag}", page));
+        var banana = await AddAndReturnAsync(
             sam,
             cookbook,
             await Make(sam, $"Banana bread {tag}", null, foods)
         );
-        var alone = await Added(sam, cookbook, await Make(sam, $"Salad {tag}", null, "kale"));
-        var second = await Added(
+        var alone = await AddAndReturnAsync(
+            sam,
+            cookbook,
+            await Make(sam, $"Salad {tag}", null, "kale")
+        );
+        var second = await AddAndReturnAsync(
             sam,
             cookbook,
             await Make(sam, $"Dinner {tag}", $"http://www.kitchen.example/{tag}/?ref=x")
         );
-        var grandma = await Added(
+        var grandma = await AddAndReturnAsync(
             sam,
             cookbook,
             await Make(sam, $"Grandmas banana bread {tag}", null, foods)
@@ -114,11 +118,11 @@ public class FindingDuplicatesInACookbook
     [Test]
     public async Task A_lookalike_in_the_household_but_not_in_the_cookbook_is_not_listed()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
-        await Added(sam, cookbook, await Make(sam, $"Pie {tag}"));
-        await Added(sam, cookbook, await Make(sam, $"Soup {tag}"));
+        await AddAndReturnAsync(sam, cookbook, await Make(sam, $"Pie {tag}"));
+        await AddAndReturnAsync(sam, cookbook, await Make(sam, $"Soup {tag}"));
         await Make(sam, $"Pie {tag}");
 
         var found = await Find(sam, cookbook);
@@ -129,11 +133,11 @@ public class FindingDuplicatesInACookbook
     [Test]
     public async Task Removing_a_recipe_of_a_group_from_the_cookbook_ends_the_group_and_the_recipe_stays_in_the_household()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
-        var one = await Added(sam, cookbook, await Make(sam, $"Pie {tag}"));
-        var two = await Added(sam, cookbook, await Make(sam, $"Pie {tag}"));
+        var one = await AddAndReturnAsync(sam, cookbook, await Make(sam, $"Pie {tag}"));
+        var two = await AddAndReturnAsync(sam, cookbook, await Make(sam, $"Pie {tag}"));
         await Assert.That((await Find(sam, cookbook)).Value).Count().IsEqualTo(1);
 
         var removed = await App.Send<Result>(
@@ -145,16 +149,16 @@ public class FindingDuplicatesInACookbook
         var kept = await App.Send<Result<Recipe>>(new GetRecipe(sam, two.Id));
         await Assert.That(kept.IsSuccess).IsTrue();
         await Assert
-            .That((await App.Opened(sam, cookbook)).Recipes.Select(r => r.Id))
+            .That((await App.OpenCookbookAsync(sam, cookbook)).Recipes.Select(r => r.Id))
             .IsEquivalentTo([one.Id]);
     }
 
     [Test]
     public async Task A_cookbook_of_another_household_or_one_only_shared_with_this_household_is_not_found()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        var tag = ImportFlows.Tag();
-        var cookbook = await App.SharedAsync(
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        var tag = ImportScenes.CreateUniqueWord();
+        var cookbook = await App.ShareCookbookAsync(
             sam,
             alex,
             $"Weeknights {tag}",
@@ -168,17 +172,19 @@ public class FindingDuplicatesInACookbook
         await Assert.That(byOwner.Value).Count().IsEqualTo(1);
         await Assert.That(byReader.HasError<NoSuchCookbook>()).IsTrue();
         await Assert
-            .That((await Find(await App.NewHouseholdAsync(), cookbook)).HasError<NoSuchCookbook>())
+            .That(
+                (await Find(await App.CreateHouseholdAsync(), cookbook)).HasError<NoSuchCookbook>()
+            )
             .IsTrue();
     }
 
     [Test]
     public async Task A_cookbook_with_fewer_than_two_recipes_has_nothing_to_find()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var empty = await Find(sam, cookbook);
-        await Added(sam, cookbook, await Make(sam, "Pie"));
+        await AddAndReturnAsync(sam, cookbook, await Make(sam, "Pie"));
         var one = await Find(sam, cookbook);
 
         await Assert.That(empty.Value).IsEmpty();

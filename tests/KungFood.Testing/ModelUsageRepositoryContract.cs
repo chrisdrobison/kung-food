@@ -11,13 +11,13 @@ public abstract class ModelUsageRepositoryContract
     protected abstract Task<IModelUsageRepository> CreateRepositoryAsync();
 
     /// <summary>A household the repository can keep calls for.</summary>
-    protected abstract Task<Guid> NewHouseholdAsync();
+    protected abstract Task<Guid> CreateHouseholdAsync();
 
     [Test]
     public async Task A_household_with_no_calls_has_spent_nothing()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
 
         var spend = await repository.GetSpendAsync(household, new UsageMonth(December));
 
@@ -28,10 +28,10 @@ public abstract class ModelUsageRepositoryContract
     public async Task Costs_add_up_exactly_with_no_floating_point_drift()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
-        await repository.AddAsync(household, Call(0.1m, December));
-        await repository.AddAsync(household, Call(0.2m, December.AddDays(1)));
-        await repository.AddAsync(household, Call(0.0000001m, December.AddDays(2)));
+        var household = await CreateHouseholdAsync();
+        await repository.AddAsync(household, CreateModelCall(0.1m, December));
+        await repository.AddAsync(household, CreateModelCall(0.2m, December.AddDays(1)));
+        await repository.AddAsync(household, CreateModelCall(0.0000001m, December.AddDays(2)));
 
         var spend = await repository.GetSpendAsync(household, new UsageMonth(December));
 
@@ -43,12 +43,15 @@ public abstract class ModelUsageRepositoryContract
     public async Task A_call_is_counted_in_the_month_it_was_made_and_the_month_is_half_open_in_utc()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var december = new UsageMonth(December);
-        await repository.AddAsync(household, Call(1m, december.Start));
-        await repository.AddAsync(household, Call(2m, december.End.AddMicroseconds(-1)));
-        await repository.AddAsync(household, Call(4m, december.End));
-        await repository.AddAsync(household, Call(8m, december.Start.AddMicroseconds(-1)));
+        await repository.AddAsync(household, CreateModelCall(1m, december.Start));
+        await repository.AddAsync(household, CreateModelCall(2m, december.End.AddMicroseconds(-1)));
+        await repository.AddAsync(household, CreateModelCall(4m, december.End));
+        await repository.AddAsync(
+            household,
+            CreateModelCall(8m, december.Start.AddMicroseconds(-1))
+        );
 
         var inDecember = await repository.GetSpendAsync(household, december);
         var inJanuary = await repository.GetSpendAsync(household, new UsageMonth(december.End));
@@ -62,9 +65,9 @@ public abstract class ModelUsageRepositoryContract
     public async Task A_call_at_an_offset_is_counted_by_its_utc_instant()
     {
         var repository = await CreateRepositoryAsync();
-        var household = await NewHouseholdAsync();
+        var household = await CreateHouseholdAsync();
         var lateDecember = new DateTimeOffset(2026, 12, 31, 20, 0, 0, TimeSpan.FromHours(-5));
-        await repository.AddAsync(household, Call(5m, lateDecember));
+        await repository.AddAsync(household, CreateModelCall(5m, lateDecember));
 
         var december = await repository.GetSpendAsync(household, new UsageMonth(December));
         var january = await repository.GetSpendAsync(
@@ -80,9 +83,9 @@ public abstract class ModelUsageRepositoryContract
     public async Task One_household_never_sees_another_households_calls()
     {
         var repository = await CreateRepositoryAsync();
-        var first = await NewHouseholdAsync();
-        var second = await NewHouseholdAsync();
-        await repository.AddAsync(first, Call(7m, December));
+        var first = await CreateHouseholdAsync();
+        var second = await CreateHouseholdAsync();
+        await repository.AddAsync(first, CreateModelCall(7m, December));
 
         var spendOfSecond = await repository.GetSpendAsync(second, new UsageMonth(December));
         var spendOfFirst = await repository.GetSpendAsync(first, new UsageMonth(December));
@@ -91,7 +94,7 @@ public abstract class ModelUsageRepositoryContract
         await Assert.That(spendOfFirst.CostUsd).IsEqualTo(7m);
     }
 
-    private static ModelCall Call(decimal costUsd, DateTimeOffset at) =>
+    private static ModelCall CreateModelCall(decimal costUsd, DateTimeOffset at) =>
         new(
             Guid.NewGuid(),
             ModelCapability.ExtractRecipe,

@@ -13,10 +13,10 @@ internal static class HandlerSource
     );
 
     /// <summary>Reads every hand-written file that declares a handler.</summary>
-    public static IReadOnlyList<SourceFile> HandlerFiles() =>
+    public static IReadOnlyList<SourceFile> FindHandlerFiles() =>
         [
             .. SourceTree
-                .CSharpFiles("src", "tests")
+                .ReadCSharpFiles("src", "tests")
                 .Where(file =>
                     !file.Path.StartsWith(ArchitectureTestsFolder, StringComparison.Ordinal)
                 )

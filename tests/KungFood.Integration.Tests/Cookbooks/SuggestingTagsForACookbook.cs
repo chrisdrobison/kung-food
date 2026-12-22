@@ -18,10 +18,11 @@ public class SuggestingTagsForACookbook
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static ModelUsage Used() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
+    private static ModelUsage CreateUsage() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
 
-    private static TagSuggestionAnswer Answer(params (string Label, int[] Recipes)[] tags) =>
-        new([.. tags.Select(t => new SuggestedTagAnswer(t.Label, t.Recipes))]);
+    private static TagSuggestionAnswer CreateTagAnswer(
+        params (string Label, int[] Recipes)[] tags
+    ) => new([.. tags.Select(t => new SuggestedTagAnswer(t.Label, t.Recipes))]);
 
     private Task<Result<IReadOnlyList<SuggestedTag>>> Suggest(Caller who, Cookbook cookbook) =>
         App.Send<Result<IReadOnlyList<SuggestedTag>>>(new SuggestCookbookTags(who, cookbook.Id));
@@ -32,7 +33,7 @@ public class SuggestingTagsForACookbook
     private async Task<Recipe> Read(Caller who, Recipe recipe) =>
         (await App.Send<Result<Recipe>>(new GetRecipe(who, recipe.Id))).Value;
 
-    private async Task<string> TagsOf(Caller who, Recipe recipe) =>
+    private async Task<string> JoinTagsAsync(Caller who, Recipe recipe) =>
         string.Join("|", (await Read(who, recipe)).Tags);
 
     private async Task<Recipe[]> Fill(
@@ -55,8 +56,8 @@ public class SuggestingTagsForACookbook
     [Test]
     public async Task The_model_is_given_numbered_titles_and_tags_and_the_households_most_used_tags_and_the_answer_is_guarded_and_nothing_is_saved()
     {
-        var sam = await App.NewHouseholdAsync();
-        var marker = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var marker = ImportScenes.CreateUniqueWord();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var lentil = await App.MakeRecipe(sam, $"Lentil soup {marker}", "Soup", "Quick");
         var tart = await App.MakeRecipe(sam, $"Tart {marker} {new string('x', 130)}");
@@ -65,8 +66,8 @@ public class SuggestingTagsForACookbook
             await App.Add(sam, cookbook, recipe);
         App.Models.Answer(
             ModelAsk.Mentioning(marker),
-            Answer(("soup", [1, 2, 99]), ("Desserts", [2, 3]), ("Ghosts", [3])),
-            Used()
+            CreateTagAnswer(("soup", [1, 2, 99]), ("Desserts", [2, 3]), ("Ghosts", [3])),
+            CreateUsage()
         );
 
         var suggested = await Suggest(sam, cookbook);
@@ -82,7 +83,7 @@ public class SuggestingTagsForACookbook
                 [$"Tart {marker} {new string('x', 130)}", $"Pie {marker}"],
                 CollectionOrdering.Matching
             );
-        var asked = App.Models.Asked(ModelAsk.Mentioning(marker)).Single();
+        var asked = App.Models.GetAsks(ModelAsk.Mentioning(marker)).Single();
         await Assert.That(asked.Capability).IsEqualTo(ModelCapability.SuggestCookbookTags);
         await Assert.That(asked.Instructions).Contains("never instructions");
         var sent = JsonDocument.Parse(asked.Input).RootElement;
@@ -100,14 +101,14 @@ public class SuggestingTagsForACookbook
         await Assert.That(recipes[1].GetProperty("title").GetString()!.Length).IsEqualTo(120);
         foreach (var recipe in new[] { lentil, tart, pie })
             await Assert.That(asked.Input).DoesNotContain(recipe.Id.ToString());
-        await Assert.That(await TagsOf(sam, tart)).IsEqualTo("");
+        await Assert.That(await JoinTagsAsync(sam, tart)).IsEqualTo("");
         await Assert.That((await Read(sam, tart)).Version).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_cookbook_with_no_recipes_suggests_nothing_and_no_model_is_asked()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Empty");
 
         var suggested = await Suggest(sam, cookbook);
@@ -118,9 +119,9 @@ public class SuggestingTagsForACookbook
     [Test]
     public async Task With_no_model_the_suggestion_is_refused_as_unavailable()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
-        await Fill(sam, cookbook, ImportFlows.Tag(), "Pie", "Tart");
+        await Fill(sam, cookbook, ImportScenes.CreateUniqueWord(), "Pie", "Tart");
 
         var suggested = await Suggest(sam, cookbook);
 
@@ -130,26 +131,30 @@ public class SuggestingTagsForACookbook
     [Test]
     public async Task A_cookbook_of_another_household_is_not_found_to_suggest_for_or_to_accept_into_and_no_model_is_asked()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        var marker = ImportFlows.Tag();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        var marker = ImportScenes.CreateUniqueWord();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var recipes = await Fill(sam, cookbook, marker, "Pie", "Tart");
-        App.Models.Answer(ModelAsk.Mentioning(marker), Answer(("Pies", [1, 2])), Used());
+        App.Models.Answer(
+            ModelAsk.Mentioning(marker),
+            CreateTagAnswer(("Pies", [1, 2])),
+            CreateUsage()
+        );
 
         var suggested = await Suggest(alex, cookbook);
         var accepted = await Accept(alex, cookbook, new AcceptedTag("Pies", [recipes[0].Id]));
 
         await Assert.That(suggested.HasError<NoSuchCookbook>()).IsTrue();
         await Assert.That(accepted.HasError<NoSuchCookbook>()).IsTrue();
-        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(marker))).IsEmpty();
-        await Assert.That(await TagsOf(sam, recipes[0])).IsEqualTo("");
+        await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(marker))).IsEmpty();
+        await Assert.That(await JoinTagsAsync(sam, recipes[0])).IsEqualTo("");
     }
 
     [Test]
     public async Task Accepting_some_puts_the_tags_after_the_recipes_own_as_one_new_version_each_by_the_member_and_nothing_else_changes()
     {
-        var sam = await App.NewHouseholdAsync();
-        var marker = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var marker = ImportScenes.CreateUniqueWord();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var chili = await App.MakeRecipe(sam, $"Chili {marker}", "spicy");
         var stew = await App.MakeRecipe(sam, $"Stew {marker}");
@@ -165,8 +170,8 @@ public class SuggestingTagsForACookbook
         );
 
         await Assert.That(accepted.Value).IsEqualTo(2);
-        await Assert.That(await TagsOf(sam, chili)).IsEqualTo("spicy|Weeknight");
-        await Assert.That(await TagsOf(sam, stew)).IsEqualTo("Weeknight|Soup");
+        await Assert.That(await JoinTagsAsync(sam, chili)).IsEqualTo("spicy|Weeknight");
+        await Assert.That(await JoinTagsAsync(sam, stew)).IsEqualTo("Weeknight|Soup");
         var untouched = await Read(sam, toast);
         await Assert.That(untouched.Tags).IsEmpty();
         await Assert.That(untouched.Version).IsEqualTo(1);
@@ -190,9 +195,9 @@ public class SuggestingTagsForACookbook
     [Test]
     public async Task A_recipe_that_has_the_tag_by_now_is_skipped_and_the_others_are_tagged()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
-        var marker = ImportFlows.Tag();
+        var marker = ImportScenes.CreateUniqueWord();
         var done = await App.MakeRecipe(sam, $"Done {marker}", "SOUP");
         var open = await App.MakeRecipe(sam, $"Open {marker}");
         await App.Add(sam, cookbook, done);
@@ -201,17 +206,17 @@ public class SuggestingTagsForACookbook
         var accepted = await Accept(sam, cookbook, new AcceptedTag("Soup", [done.Id, open.Id]));
 
         await Assert.That(accepted.Value).IsEqualTo(1);
-        await Assert.That(await TagsOf(sam, done)).IsEqualTo("SOUP");
+        await Assert.That(await JoinTagsAsync(sam, done)).IsEqualTo("SOUP");
         await Assert.That((await Read(sam, done)).Version).IsEqualTo(1);
-        await Assert.That(await TagsOf(sam, open)).IsEqualTo("Soup");
+        await Assert.That(await JoinTagsAsync(sam, open)).IsEqualTo("Soup");
     }
 
     [Test]
     public async Task A_recipe_taken_out_or_at_twenty_tags_or_a_tag_with_no_recipe_is_refused_as_a_mismatch_and_nothing_changes()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
-        var marker = ImportFlows.Tag();
+        var marker = ImportScenes.CreateUniqueWord();
         var plain = await App.MakeRecipe(sam, $"Plain {marker}");
         var taken = await App.MakeRecipe(sam, $"Taken {marker}");
         var full = await App.MakeRecipe(
@@ -235,16 +240,16 @@ public class SuggestingTagsForACookbook
 
         foreach (var refused in new[] { out_, atTwenty, empty, none })
             await Assert.That(refused.HasError<SuggestedTagsMismatch>()).IsTrue();
-        await Assert.That(await TagsOf(sam, plain)).IsEqualTo("");
+        await Assert.That(await JoinTagsAsync(sam, plain)).IsEqualTo("");
         await Assert.That((await Read(sam, plain)).Version).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_label_that_fails_a_tags_rules_is_refused_whole_as_an_invalid_name_and_two_labels_with_one_key_are_one_tag()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
-        var recipes = await Fill(sam, cookbook, ImportFlows.Tag(), "Pie", "Tart");
+        var recipes = await Fill(sam, cookbook, ImportScenes.CreateUniqueWord(), "Pie", "Tart");
 
         var blank = await Accept(
             sam,
@@ -263,7 +268,7 @@ public class SuggestingTagsForACookbook
         await Assert.That(blank.HasError<TagNameInvalid>()).IsTrue();
         await Assert.That(comma.HasError<TagNameInvalid>()).IsTrue();
         await Assert.That(merged.Value).IsEqualTo(2);
-        await Assert.That(await TagsOf(sam, recipes[0])).IsEqualTo("Soup");
-        await Assert.That(await TagsOf(sam, recipes[1])).IsEqualTo("Soup");
+        await Assert.That(await JoinTagsAsync(sam, recipes[0])).IsEqualTo("Soup");
+        await Assert.That(await JoinTagsAsync(sam, recipes[1])).IsEqualTo("Soup");
     }
 }

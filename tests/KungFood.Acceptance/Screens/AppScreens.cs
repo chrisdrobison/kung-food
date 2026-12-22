@@ -45,7 +45,7 @@ public sealed class AppScreens(Device device)
     public PlanScreen Plan { get; } = new(device);
 
     public CalendarFeedScreen CalendarFeed { get; } = new(device);
-    public ConnectClaudeScreen ConnectClaude { get; } = new(device);
+    public ConnectClaudeJourney ConnectClaude { get; } = new(device);
 
     public RecipeEditorScreen Editor { get; } = new(device);
 
@@ -73,5 +73,5 @@ public sealed class AppScreens(Device device)
 
     public ExportScreen Export { get; } = new(device);
 
-    public ControlSizesScreen ControlSizes { get; } = new(device);
+    public ControlSizeChecks ControlSizes { get; } = new(device);
 }

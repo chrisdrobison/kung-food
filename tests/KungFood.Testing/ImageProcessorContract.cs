@@ -20,14 +20,14 @@ public abstract class ImageProcessorContract
     protected abstract Raster Decode(byte[] encoded);
 
     private static readonly Lazy<byte[]> DeclaredOnly = new(() =>
-        HostileImages.PngDeclaring(100_000, 100_000)
+        HostileImages.CreateHeaderOnlyPng(100_000, 100_000)
     );
 
     private static readonly Lazy<byte[]> Compressible = new(() =>
-        HostileImages.CompressiblePng(16_000, 16_000)
+        HostileImages.CreateCompressiblePng(16_000, 16_000)
     );
 
-    private async Task<(ImageFacts Facts, byte[] Bytes)> Variant(
+    private async Task<(ImageFacts Facts, byte[] Bytes)> CreateVariant(
         string fixture,
         ImageVariantFormat format,
         int maxEdge,
@@ -47,7 +47,7 @@ public abstract class ImageProcessorContract
         return (outcome.Value![0].Facts, outcome.Value[0].Content);
     }
 
-    private static (int Width, int Height) Fit(int width, int height, int maxEdge)
+    private static (int Width, int Height) ComputeFittedSize(int width, int height, int maxEdge)
     {
         var scale = Math.Min(1.0, (double)maxEdge / Math.Max(width, height));
         return ((int)Math.Round(width * scale), (int)Math.Round(height * scale));
@@ -59,8 +59,11 @@ public abstract class ImageProcessorContract
         await Assert.That(Math.Abs(facts.Height - height)).IsLessThanOrEqualTo(1);
     }
 
-    private double[] SourceGrid(string fixture, ImageOrientation orientation) =>
-        Decode(ImageFixtures.Read(fixture)).Thumbnail(256).Upright(orientation).Grid();
+    private double[] ReadSourceGrid(string fixture, ImageOrientation orientation) =>
+        Decode(ImageFixtures.Read(fixture))
+            .CreateThumbnail(256)
+            .ApplyOrientation(orientation)
+            .ComputeColourGrid();
 
     [Test]
     [Arguments("photo-12mp.jpg", ImageFormat.Jpeg, 4032, 3024, ImageOrientation.TopLeft)]
@@ -114,11 +117,11 @@ public abstract class ImageProcessorContract
     public async Task Every_fixture_becomes_an_AVIF_and_a_WebP_at_its_upright_size(string fixture)
     {
         var facts = CreateProcessor().ReadFacts(ImageFixtures.Read(fixture)).Value!;
-        var (width, height) = Fit(facts.DisplayWidth, facts.DisplayHeight, 640);
+        var (width, height) = ComputeFittedSize(facts.DisplayWidth, facts.DisplayHeight, 640);
 
         foreach (var format in Enum.GetValues<ImageVariantFormat>())
         {
-            var (written, _) = await Variant(fixture, format, 640);
+            var (written, _) = await CreateVariant(fixture, format, 640);
             await AssertSize(written, width, height);
         }
     }
@@ -128,7 +131,7 @@ public abstract class ImageProcessorContract
     {
         var grids = Enumerable
             .Range(1, 8)
-            .Select(n => SourceGrid("orientation-1.jpg", (ImageOrientation)n))
+            .Select(n => ReadSourceGrid("orientation-1.jpg", (ImageOrientation)n))
             .ToArray();
 
         for (var a = 0; a < 8; a++)
@@ -136,7 +139,7 @@ public abstract class ImageProcessorContract
             for (var b = a + 1; b < 8; b++)
             {
                 await Assert
-                    .That(Raster.Distance(grids[a], grids[b]))
+                    .That(Raster.MeasureDistance(grids[a], grids[b]))
                     .IsGreaterThan(Tolerance * 2)
                     .Because($"orientations {a + 1} and {b + 1} cannot be told apart");
             }
@@ -155,17 +158,17 @@ public abstract class ImageProcessorContract
     public async Task A_jpeg_with_an_exif_orientation_comes_out_upright(int exif)
     {
         var orientation = (ImageOrientation)exif;
-        var expected = SourceGrid($"orientation-{exif}.jpg", orientation);
+        var expected = ReadSourceGrid($"orientation-{exif}.jpg", orientation);
         var transposes = exif >= 5;
 
         foreach (var format in Enum.GetValues<ImageVariantFormat>())
         {
-            var (facts, bytes) = await Variant($"orientation-{exif}.jpg", format, 480);
+            var (facts, bytes) = await CreateVariant($"orientation-{exif}.jpg", format, 480);
 
             await AssertSize(facts, transposes ? 360 : 480, transposes ? 480 : 360);
             await Assert.That(facts.Orientation).IsEqualTo(ImageOrientation.TopLeft);
             await Assert
-                .That(Raster.Distance(expected, Decode(bytes).Grid()))
+                .That(Raster.MeasureDistance(expected, Decode(bytes).ComputeColourGrid()))
                 .IsLessThan(Tolerance)
                 .Because($"{format} variant of orientation {exif} is not upright");
         }
@@ -174,15 +177,15 @@ public abstract class ImageProcessorContract
     [Test]
     public async Task A_large_jpeg_stored_landscape_with_orientation_6_comes_out_portrait_and_upright()
     {
-        var expected = SourceGrid("rotated-6-12mp.jpg", ImageOrientation.RightTop);
+        var expected = ReadSourceGrid("rotated-6-12mp.jpg", ImageOrientation.RightTop);
 
         foreach (var format in Enum.GetValues<ImageVariantFormat>())
         {
-            var (facts, bytes) = await Variant("rotated-6-12mp.jpg", format, 800);
+            var (facts, bytes) = await CreateVariant("rotated-6-12mp.jpg", format, 800);
 
             await AssertSize(facts, 600, 800);
             await Assert
-                .That(Raster.Distance(expected, Decode(bytes).Grid()))
+                .That(Raster.MeasureDistance(expected, Decode(bytes).ComputeColourGrid()))
                 .IsLessThan(Tolerance)
                 .Because($"{format} variant is not upright");
         }
@@ -199,16 +202,16 @@ public abstract class ImageProcessorContract
     )
     {
         var reference = Decode(ImageFixtures.Read(original));
-        var expected = reference.Thumbnail(256).Grid();
-        var (width, height) = Fit(reference.Width, reference.Height, 800);
+        var expected = reference.CreateThumbnail(256).ComputeColourGrid();
+        var (width, height) = ComputeFittedSize(reference.Width, reference.Height, 800);
 
         foreach (var format in Enum.GetValues<ImageVariantFormat>())
         {
-            var (facts, bytes) = await Variant(heic, format, 800);
+            var (facts, bytes) = await CreateVariant(heic, format, 800);
 
             await AssertSize(facts, width, height);
             await Assert
-                .That(Raster.Distance(expected, Decode(bytes).Grid()))
+                .That(Raster.MeasureDistance(expected, Decode(bytes).ComputeColourGrid()))
                 .IsLessThan(Tolerance)
                 .Because($"{format} variant of {heic} is not upright");
         }
@@ -217,22 +220,22 @@ public abstract class ImageProcessorContract
     [Test]
     public async Task A_display_P3_photo_is_converted_to_srgb_and_carries_no_profile()
     {
-        var srgb = SourceGrid("wide-gamut-srgb.jpg", ImageOrientation.TopLeft);
+        var srgb = ReadSourceGrid("wide-gamut-srgb.jpg", ImageOrientation.TopLeft);
         var stored = Decode(ImageFixtures.Read("wide-gamut-p3.jpg"));
 
         await Assert
-            .That(Raster.Distance(srgb, stored.Thumbnail(256).Grid()))
+            .That(Raster.MeasureDistance(srgb, stored.CreateThumbnail(256).ComputeColourGrid()))
             .IsGreaterThan(Tolerance / 2)
             .Because("the P3 fixture must differ from sRGB as stored, or this test proves nothing");
 
         foreach (var format in Enum.GetValues<ImageVariantFormat>())
         {
-            var (_, bytes) = await Variant("wide-gamut-p3.jpg", format, 600);
+            var (_, bytes) = await CreateVariant("wide-gamut-p3.jpg", format, 600);
             var variant = Decode(bytes);
 
             await Assert.That(variant.CarriesColourProfile).IsFalse();
             await Assert
-                .That(Raster.Distance(srgb, variant.Grid()))
+                .That(Raster.MeasureDistance(srgb, variant.ComputeColourGrid()))
                 .IsLessThan(Tolerance / 2)
                 .Because($"{format} variant was not converted to sRGB");
         }
@@ -249,7 +252,7 @@ public abstract class ImageProcessorContract
     {
         foreach (var format in Enum.GetValues<ImageVariantFormat>())
         {
-            var (facts, _) = await Variant("photo-12mp.jpg", format, maxEdge);
+            var (facts, _) = await CreateVariant("photo-12mp.jpg", format, maxEdge);
 
             await Assert.That(facts.Width).IsEqualTo(maxEdge);
             await Assert
@@ -295,7 +298,7 @@ public abstract class ImageProcessorContract
     {
         foreach (var format in Enum.GetValues<ImageVariantFormat>())
         {
-            var (facts, _) = await Variant("orientation-1.jpg", format, 5000);
+            var (facts, _) = await CreateVariant("orientation-1.jpg", format, 5000);
 
             await Assert.That(facts.Width).IsEqualTo(960);
             await Assert.That(facts.Height).IsEqualTo(720);
@@ -307,8 +310,8 @@ public abstract class ImageProcessorContract
     {
         foreach (var format in Enum.GetValues<ImageVariantFormat>())
         {
-            var (_, low) = await Variant("photo-12mp.jpg", format, 640, 30);
-            var (_, high) = await Variant("photo-12mp.jpg", format, 640, 90);
+            var (_, low) = await CreateVariant("photo-12mp.jpg", format, 640, 30);
+            var (_, high) = await CreateVariant("photo-12mp.jpg", format, 640, 90);
 
             await Assert.That(low.Length).IsLessThan(high.Length);
         }
@@ -326,7 +329,7 @@ public abstract class ImageProcessorContract
 
         foreach (var (variant, format) in expectations)
         {
-            var (written, bytes) = await Variant("photo-12mp.jpg", variant, 640);
+            var (written, bytes) = await CreateVariant("photo-12mp.jpg", variant, 640);
             var read = CreateProcessor().ReadFacts(bytes);
             var decoded = Decode(bytes);
 
@@ -347,7 +350,7 @@ public abstract class ImageProcessorContract
         ImageOrientation referenceOrientation
     )
     {
-        var expected = SourceGrid(reference, referenceOrientation);
+        var expected = ReadSourceGrid(reference, referenceOrientation);
 
         var outcome = CreateProcessor().ReadPreview(ImageFixtures.Read(fixture), 32);
 
@@ -361,9 +364,9 @@ public abstract class ImageProcessorContract
             .IsEqualTo(facts.DisplayWidth < facts.DisplayHeight);
         await Assert
             .That(
-                Raster.Distance(
+                Raster.MeasureDistance(
                     expected,
-                    new Raster(preview.Width, preview.Height, preview.Rgb).Grid()
+                    new Raster(preview.Width, preview.Height, preview.Rgb).ComputeColourGrid()
                 )
             )
             .IsLessThan(Tolerance)
@@ -425,7 +428,7 @@ public abstract class ImageProcessorContract
     [Test]
     public async Task A_picture_in_a_format_we_do_not_handle_is_refused_as_unsupported()
     {
-        var outcome = CreateProcessor().ReadFacts(HostileImages.Bitmap2By2());
+        var outcome = CreateProcessor().ReadFacts(HostileImages.CreateTinyBitmap());
 
         await Assert.That(outcome.Refusal).IsEqualTo(ImageRefusal.Unsupported);
     }

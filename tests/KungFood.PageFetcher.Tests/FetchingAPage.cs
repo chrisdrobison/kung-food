@@ -19,11 +19,11 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/pancakes"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/pancakes"));
 
         await Assert.That(outcome.IsFailed).IsFalse();
         await Assert.That(Encoding.UTF8.GetString(outcome.Page!.Content)).IsEqualTo(Html);
-        await Assert.That(outcome.Page.FinalUrl).IsEqualTo(site.Url("/pancakes"));
+        await Assert.That(outcome.Page.FinalUrl).IsEqualTo(site.BuildUrl("/pancakes"));
         await Assert.That(outcome.Page.ContentType).IsEqualTo("text/html");
     }
 
@@ -43,7 +43,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/pancakes"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/pancakes"));
 
         await Assert.That(outcome.Page!.ContentType).IsEqualTo("text/html");
         await Assert.That(outcome.Page.Charset).IsEqualTo(charset);
@@ -59,7 +59,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/x"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/x"));
 
         await Assert.That(outcome.IsFailed).IsFalse();
         await Assert.That(outcome.Page!.ContentType).IsEqualTo("application/xhtml+xml");
@@ -81,10 +81,10 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/old"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/old"));
 
         await Assert.That(outcome.IsFailed).IsFalse();
-        await Assert.That(outcome.Page!.FinalUrl).IsEqualTo(site.Url("/new"));
+        await Assert.That(outcome.Page!.FinalUrl).IsEqualTo(site.BuildUrl("/new"));
     }
 
     [Test]
@@ -98,7 +98,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/0"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/0"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.Unreachable);
         await Assert.That(site.Requests.Count).IsEqualTo(6);
@@ -121,10 +121,10 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/0"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/0"));
 
         await Assert.That(outcome.IsFailed).IsFalse();
-        await Assert.That(outcome.Page!.FinalUrl).IsEqualTo(site.Url("/5"));
+        await Assert.That(outcome.Page!.FinalUrl).IsEqualTo(site.BuildUrl("/5"));
     }
 
     [Test]
@@ -141,7 +141,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/data"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/data"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.NotAWebPage);
     }
@@ -154,7 +154,7 @@ public class FetchingAPage
         );
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/bare"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/bare"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.NotAWebPage);
     }
@@ -169,7 +169,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build(maxBytes: 1_000);
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/big"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/big"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TooLarge);
     }
@@ -186,7 +186,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build(maxBytes: 10_000);
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/endless"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/endless"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TooLarge);
     }
@@ -206,7 +206,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build(maxBytes: 10_000);
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/bomb"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/bomb"));
 
         await Assert.That(bytes.Length).IsLessThan(10_000);
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TooLarge);
@@ -222,7 +222,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build(maxBytes: 1_000);
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/exact"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/exact"));
 
         await Assert.That(outcome.IsFailed).IsFalse();
         await Assert.That(outcome.Page!.Content.Length).IsEqualTo(1_000);
@@ -237,7 +237,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build(timeout: TimeSpan.FromMilliseconds(600));
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/slow"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/slow"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TimedOut);
     }
@@ -254,7 +254,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build(timeout: TimeSpan.FromMilliseconds(600));
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/stall"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/stall"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.TimedOut);
     }
@@ -269,7 +269,9 @@ public class FetchingAPage
         using var cancelled = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
 
         await Assert
-            .That(async () => await services.Fetcher().FetchAsync(site.Url("/x"), cancelled.Token))
+            .That(async () =>
+                await services.GetFetcher().FetchAsync(site.BuildUrl("/x"), cancelled.Token)
+            )
             .Throws<OperationCanceledException>();
     }
 
@@ -287,7 +289,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/recipe"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/recipe"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BadStatus);
     }
@@ -302,7 +304,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/lost"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/lost"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.BadStatus);
     }
@@ -315,7 +317,7 @@ public class FetchingAPage
             closed = site.Address;
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(new Uri(closed, "/gone"));
+        var outcome = await services.GetFetcher().FetchAsync(new Uri(closed, "/gone"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.Unreachable);
     }
@@ -337,7 +339,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build();
 
-        await services.Fetcher().FetchAsync(site.Url("/start"));
+        await services.GetFetcher().FetchAsync(site.BuildUrl("/start"));
 
         var asked = site.Requests.ToList();
         await Assert.That(asked.Count).IsEqualTo(2);
@@ -362,7 +364,7 @@ public class FetchingAPage
         });
         await using var services = FetcherHost.Build();
 
-        var outcome = await services.Fetcher().FetchAsync(site.Url("/pie"));
+        var outcome = await services.GetFetcher().FetchAsync(site.BuildUrl("/pie"));
 
         await Assert.That(outcome.IsFailed).IsFalse();
         await Assert.That(site.Requests.Select(r => r.Path)).IsEquivalentTo(["/pie"]);

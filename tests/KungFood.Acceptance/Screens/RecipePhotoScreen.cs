@@ -13,7 +13,7 @@ public sealed class RecipePhotoScreen(Device device)
 
     private ILocator Area => Main.GetByRole(AriaRole.Region, new() { Name = "Photo" });
 
-    public Task ChooseAsync(string name) =>
+    public Task ChoosePhotoAsync(string name) =>
         Area.GetByLabel("Add a photo")
             .SetInputFilesAsync(
                 new FilePayload

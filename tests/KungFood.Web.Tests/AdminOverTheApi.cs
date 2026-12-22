@@ -23,7 +23,7 @@ public class AdminOverTheApi
     public async Task An_instance_admin_reads_the_overview()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<GetAdminOverview>()
             .RespondWith(
                 Result.Ok(
@@ -53,7 +53,7 @@ public class AdminOverTheApi
                 )
             );
 
-        var response = await site.Client(Ana).GetAsync("/api/admin/overview");
+        var response = await site.CreateClient(Ana).GetAsync("/api/admin/overview");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -97,7 +97,7 @@ public class AdminOverTheApi
     public async Task An_instance_admin_lists_accounts_by_search_and_page_in_the_wire_shape()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         var household = new AdminAccountHousehold(
             Guid.NewGuid(),
             "Hill house",
@@ -128,8 +128,9 @@ public class AdminOverTheApi
                 )
             );
 
-        var response = await site.Client(Ana).GetAsync("/api/admin/accounts?search=ben&page=2");
-        await site.Client(Ana).GetAsync("/api/admin/accounts");
+        var response = await site.CreateClient(Ana)
+            .GetAsync("/api/admin/accounts?search=ben&page=2");
+        await site.CreateClient(Ana).GetAsync("/api/admin/accounts");
 
         var asked = site
             .Bus.Invoked.OfType<Envelope>()
@@ -180,7 +181,7 @@ public class AdminOverTheApi
     {
         using var site = new EdgeOnlySite();
 
-        var response = await site.Client(Ben).GetAsync("/api/admin/accounts");
+        var response = await site.CreateClient(Ben).GetAsync("/api/admin/accounts");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert
@@ -200,7 +201,7 @@ public class AdminOverTheApi
     {
         using var site = new EdgeOnlySite();
 
-        var response = await site.Client(Ben).GetAsync("/api/admin/overview");
+        var response = await site.CreateClient(Ben).GetAsync("/api/admin/overview");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert
@@ -214,7 +215,7 @@ public class AdminOverTheApi
     {
         using var site = new EdgeOnlySite();
 
-        var response = await site.Client().GetAsync("/api/admin/overview");
+        var response = await site.CreateClient().GetAsync("/api/admin/overview");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert

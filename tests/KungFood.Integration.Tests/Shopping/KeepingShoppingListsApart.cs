@@ -15,12 +15,12 @@ public class KeepingShoppingListsApart
     [Test]
     public async Task Another_household_neither_reads_nor_changes_the_list()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        var cake = await App.MakeRecipe(sam, "Cake", Line("2 cups flour", 2, "cup", "flour"));
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        var cake = await App.MakeRecipe(sam, "Cake", CreateLine("2 cups flour", 2, "cup", "flour"));
         var ours = await App.AddRecipe(sam, cake);
-        var flour = ours.Value.ItemFor("flour");
+        var flour = ours.Value.FindItem("flour");
 
-        var theirList = await App.Listed(alex);
+        var theirList = await App.GetShoppingListAsync(alex);
         var theirAdd = await App.AddRecipe(alex, cake);
         var theirCheck = await App.Check(alex, flour.Item);
         var theirDelete = await App.Send<Result<ShoppingListView>>(
@@ -37,9 +37,11 @@ public class KeepingShoppingListsApart
         await Assert.That(theirCheck.HasError<NoSuchShoppingItem>()).IsTrue();
         await Assert.That(theirDelete.HasError<NoSuchShoppingItem>()).IsTrue();
         await Assert.That(theirRemove.HasError<RecipeNotOnShoppingList>()).IsTrue();
-        var kept = (await App.Listed(sam)).ItemFor("flour");
+        var kept = (await App.GetShoppingListAsync(sam)).FindItem("flour");
         await Assert.That(kept.Item.Checked).IsFalse();
-        await Assert.That((await App.Listed(sam)).Items().Count).IsEqualTo(1);
-        await Assert.That((await App.Listed(alex)).FoodIds()).IsEquivalentTo(["oat-milk"]);
+        await Assert.That((await App.GetShoppingListAsync(sam)).GetItems().Count).IsEqualTo(1);
+        await Assert
+            .That((await App.GetShoppingListAsync(alex)).GetFoodIds())
+            .IsEquivalentTo(["oat-milk"]);
     }
 }

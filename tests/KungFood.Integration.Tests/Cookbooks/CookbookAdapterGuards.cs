@@ -20,13 +20,13 @@ public class CookbookAdapterGuards
     {
         await using var host = new ContractHost(System);
         var cookbooks = await host.GetAsync<ICookbookRepository>();
-        var household = await host.NewHouseholdAsync();
+        var household = await host.CreateHouseholdAsync();
         var (stew, soup, bread) = (
-            await RecipeAsync(host, household),
-            await RecipeAsync(host, household),
-            await RecipeAsync(host, household)
+            await AddRecipeAsync(host, household),
+            await AddRecipeAsync(host, household),
+            await AddRecipeAsync(host, household)
         );
-        var book = Book("Weeknights", "", stew, soup, bread) with
+        var book = CreateCookbook("Weeknights", "", stew, soup, bread) with
         {
             UpdatedAt = Created.AddMinutes(5),
         };
@@ -48,13 +48,13 @@ public class CookbookAdapterGuards
     {
         await using var host = new ContractHost(System);
         var cookbooks = await host.GetAsync<ICookbookRepository>();
-        var household = await host.NewHouseholdAsync();
-        var other = await host.NewHouseholdAsync();
-        var soup = await RecipeAsync(host, household);
-        var first = Book("Café Nights");
-        var sundays = Book("Sundays");
-        var sameKey = Book("cafe  nights", null, soup);
-        var elsewhere = Book("cafe  nights");
+        var household = await host.CreateHouseholdAsync();
+        var other = await host.CreateHouseholdAsync();
+        var soup = await AddRecipeAsync(host, household);
+        var first = CreateCookbook("Café Nights");
+        var sundays = CreateCookbook("Sundays");
+        var sameKey = CreateCookbook("cafe  nights", null, soup);
+        var elsewhere = CreateCookbook("cafe  nights");
         await cookbooks.AddAsync(household, first);
         await cookbooks.AddAsync(household, sundays);
 
@@ -90,11 +90,11 @@ public class CookbookAdapterGuards
     {
         await using var host = new ContractHost(System);
         var cookbooks = await host.GetAsync<ICookbookRepository>();
-        var household = await host.NewHouseholdAsync();
-        var other = await host.NewHouseholdAsync();
-        var (a, b) = (await RecipeAsync(host, household), await RecipeAsync(host, household));
-        var theirs = await RecipeAsync(host, other);
-        var book = Book("Weeknights", null, a, b);
+        var household = await host.CreateHouseholdAsync();
+        var other = await host.CreateHouseholdAsync();
+        var (a, b) = (await AddRecipeAsync(host, household), await AddRecipeAsync(host, household));
+        var theirs = await AddRecipeAsync(host, other);
+        var book = CreateCookbook("Weeknights", null, a, b);
         await cookbooks.AddAsync(household, book);
         var later = Created.AddMinutes(1);
 
@@ -119,10 +119,10 @@ public class CookbookAdapterGuards
     {
         await using var host = new ContractHost(System);
         var cookbooks = await host.GetAsync<ICookbookRepository>();
-        var household = await host.NewHouseholdAsync();
-        var soup = await RecipeAsync(host, household);
-        var book = Book("Weeknights", "Old", soup);
-        var missing = Book("Missing");
+        var household = await host.CreateHouseholdAsync();
+        var soup = await AddRecipeAsync(host, household);
+        var book = CreateCookbook("Weeknights", "Old", soup);
+        var missing = CreateCookbook("Missing");
         await cookbooks.AddAsync(household, book);
 
         var updated = await cookbooks.UpdateDetailsAsync(
@@ -153,13 +153,13 @@ public class CookbookAdapterGuards
             .IsEquivalentTo(["Midweek"]);
     }
 
-    private static async Task<Guid> RecipeAsync(ContractHost host, Guid household)
+    private static async Task<Guid> AddRecipeAsync(ContractHost host, Guid household)
     {
         var recipe = Guid.NewGuid();
         await (await host.GetAsync<IRecipeRepository>()).AddAsync(
             household,
-            ContractRecipes.Soup(recipe),
-            host.AccountOf(household)
+            ContractRecipes.CreateSoup(recipe),
+            host.GetAccountId(household)
         );
         return recipe;
     }
@@ -169,13 +169,13 @@ public class CookbookAdapterGuards
     {
         await using var host = new ContractHost(System);
         var cookbooks = await host.GetAsync<ICookbookRepository>();
-        var household = await host.NewHouseholdAsync();
+        var household = await host.CreateHouseholdAsync();
         var (a, b, c) = (
-            await RecipeAsync(host, household),
-            await RecipeAsync(host, household),
-            await RecipeAsync(host, household)
+            await AddRecipeAsync(host, household),
+            await AddRecipeAsync(host, household),
+            await AddRecipeAsync(host, household)
         );
-        var book = Book("Weeknights") with
+        var book = CreateCookbook("Weeknights") with
         {
             UnsectionedRecipeIds = [b],
             Sections = [new(Guid.NewGuid(), "Soups", [c, a]), new(Guid.NewGuid(), "Bakes", [])],
@@ -201,8 +201,8 @@ public class CookbookAdapterGuards
     {
         await using var host = new ContractHost(System);
         var cookbooks = await host.GetAsync<ICookbookRepository>();
-        var household = await host.NewHouseholdAsync();
-        var book = Book("Weeknights");
+        var household = await host.CreateHouseholdAsync();
+        var book = CreateCookbook("Weeknights");
         await cookbooks.AddAsync(household, book);
         var soups = new CookbookSection(Guid.NewGuid(), "Soups", []);
         var bakes = new CookbookSection(Guid.NewGuid(), "Bakes", []);
@@ -268,15 +268,15 @@ public class CookbookAdapterGuards
     {
         await using var host = new ContractHost(System);
         var cookbooks = await host.GetAsync<ICookbookRepository>();
-        var household = await host.NewHouseholdAsync();
+        var household = await host.CreateHouseholdAsync();
         var (a, b, c, d) = (
-            await RecipeAsync(host, household),
-            await RecipeAsync(host, household),
-            await RecipeAsync(host, household),
-            await RecipeAsync(host, household)
+            await AddRecipeAsync(host, household),
+            await AddRecipeAsync(host, household),
+            await AddRecipeAsync(host, household),
+            await AddRecipeAsync(host, household)
         );
         var (soups, bakes, sides) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        var book = Book("Weeknights") with
+        var book = CreateCookbook("Weeknights") with
         {
             UnsectionedRecipeIds = [a],
             Sections =
@@ -314,27 +314,27 @@ public class CookbookAdapterGuards
     {
         await using var host = new ContractHost(System);
         var cookbooks = await host.GetAsync<ICookbookRepository>();
-        var household = await host.NewHouseholdAsync();
+        var household = await host.CreateHouseholdAsync();
         var (a, b, c) = (
-            await RecipeAsync(host, household),
-            await RecipeAsync(host, household),
-            await RecipeAsync(host, household)
+            await AddRecipeAsync(host, household),
+            await AddRecipeAsync(host, household),
+            await AddRecipeAsync(host, household)
         );
         var soups = Guid.NewGuid();
-        var book = Book("Weeknights") with
+        var book = CreateCookbook("Weeknights") with
         {
             UnsectionedRecipeIds = [a, b],
             Sections = [new(soups, "Soups", [c])],
         };
         await cookbooks.AddAsync(household, book);
-        CookbookSection Made(string name, params Guid[] recipes) =>
+        CookbookSection CreateSection(string name, params Guid[] recipes) =>
             new(Guid.NewGuid(), name, recipes);
 
         var sectioned = await cookbooks.AddSuggestedSectionsAsync(
             household,
             book.Id,
             [],
-            [Made("Pies", a, c)],
+            [CreateSection("Pies", a, c)],
             50,
             Created
         );
@@ -342,7 +342,7 @@ public class CookbookAdapterGuards
             household,
             book.Id,
             [],
-            [Made("Pies", a, Guid.NewGuid())],
+            [CreateSection("Pies", a, Guid.NewGuid())],
             50,
             Created
         );
@@ -350,7 +350,7 @@ public class CookbookAdapterGuards
             household,
             book.Id,
             [new(soups, [a])],
-            [Made("Pies", a)],
+            [CreateSection("Pies", a)],
             50,
             Created
         );
@@ -366,7 +366,7 @@ public class CookbookAdapterGuards
             household,
             book.Id,
             [],
-            [Made(" SOUPS", a)],
+            [CreateSection(" SOUPS", a)],
             50,
             Created
         );
@@ -374,7 +374,7 @@ public class CookbookAdapterGuards
             household,
             book.Id,
             [],
-            [Made("Pies", a)],
+            [CreateSection("Pies", a)],
             1,
             Created
         );
@@ -382,7 +382,7 @@ public class CookbookAdapterGuards
             household,
             Guid.NewGuid(),
             [],
-            [Made("Pies", a)],
+            [CreateSection("Pies", a)],
             50,
             Created
         );
@@ -395,9 +395,12 @@ public class CookbookAdapterGuards
         await Assert.That(full).IsEqualTo(CookbookSectionChangeResult.Full);
         await Assert.That(missing).IsEqualTo(CookbookSectionChangeResult.Missing);
         var read = await cookbooks.FindAsync(household, book.Id);
-        await Assert.That(read!.Layout()).IsEqualTo(book.Layout());
+        await Assert.That(read!.DescribeLayout()).IsEqualTo(book.DescribeLayout());
     }
 
-    private static Cookbook Book(string name, string? description = null, params Guid[] recipes) =>
-        new(Guid.NewGuid(), name, description, Created, Created, recipes);
+    private static Cookbook CreateCookbook(
+        string name,
+        string? description = null,
+        params Guid[] recipes
+    ) => new(Guid.NewGuid(), name, description, Created, Created, recipes);
 }

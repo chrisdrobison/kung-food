@@ -35,9 +35,9 @@ internal static class ClientMetadataHost
         return builder.Services.BuildServiceProvider();
     }
 
-    public static IClientMetadataSource Source(this ServiceProvider services) =>
+    public static IClientMetadataSource GetMetadataSource(this ServiceProvider services) =>
         services.GetRequiredService<IClientMetadataSource>();
 
-    public static string Document(string clientId = ClientId, string? extra = null) =>
+    public static string BuildDocumentJson(string clientId = ClientId, string? extra = null) =>
         $$"""{"client_id":"{{clientId}}","client_name":"Claude","redirect_uris":["https://claude.ai/api/mcp/auth_callback"]{{(extra is null ? "" : "," + extra)}}}""";
 }

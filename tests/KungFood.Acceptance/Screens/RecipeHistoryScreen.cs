@@ -9,7 +9,7 @@ public sealed class RecipeHistoryScreen(Device device)
 {
     private ILocator Main => device.Page.GetByRole(AriaRole.Main);
 
-    private ILocator Version(int number) =>
+    private ILocator FindVersionRow(int number) =>
         Main.GetByRole(AriaRole.Listitem)
             .Filter(
                 new()
@@ -33,21 +33,21 @@ public sealed class RecipeHistoryScreen(Device device)
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Level = 2 }))
             .ToHaveCountAsync(numbers.Count);
         foreach (var number in numbers)
-            await Expect(Version(number)).ToContainTextAsync($"Saved by {savedBy}");
+            await Expect(FindVersionRow(number)).ToContainTextAsync($"Saved by {savedBy}");
     }
 
     public Task ShouldSayAsync(int number, string sentence) =>
-        Expect(Version(number)).ToContainTextAsync(sentence);
+        Expect(FindVersionRow(number)).ToContainTextAsync(sentence);
 
     public async Task RestoreAsync(int number)
     {
         await MoreMenu.ChooseAsync(
             device,
-            Version(number),
+            FindVersionRow(number),
             $"More for version {number}",
             "Restore this version"
         );
-        await Version(number)
+        await FindVersionRow(number)
             .GetByRole(AriaRole.Button, new() { Name = $"Restore version {number}", Exact = true })
             .ClickAsync();
     }

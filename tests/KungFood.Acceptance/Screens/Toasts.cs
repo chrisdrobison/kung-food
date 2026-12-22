@@ -11,7 +11,7 @@ public static partial class Toasts
     public static Task ShouldSayAsync(Device device, string words) =>
         Expect(
                 device
-                    .Page.GetByRole(AriaRole.Region, new() { NameRegex = Notifications() })
+                    .Page.GetByRole(AriaRole.Region, new() { NameRegex = MatchNotificationsName() })
                     .GetByRole(AriaRole.Listitem)
                     .Filter(new() { HasText = words })
                     .First
@@ -19,5 +19,5 @@ public static partial class Toasts
             .ToBeVisibleAsync();
 
     [GeneratedRegex("^Notifications")]
-    private static partial Regex Notifications();
+    private static partial Regex MatchNotificationsName();
 }

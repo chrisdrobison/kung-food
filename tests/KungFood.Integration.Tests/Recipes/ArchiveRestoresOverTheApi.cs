@@ -17,13 +17,18 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task An_archive_brought_into_another_household_makes_its_cookbook_and_again_makes_none()
     {
-        using var maker = NewBrowser();
-        using var receiver = NewBrowser();
+        using var maker = CreateBrowser();
+        using var receiver = CreateBrowser();
         await Register(maker, "Sam");
         await Register(receiver, "Lee");
-        var from = await HouseholdOf(maker);
-        var to = await HouseholdOf(receiver);
-        await Collect(maker, from, "Soups", await CreateRecipe(maker, from, "Lentil soup"));
+        var from = await GetHouseholdIdAsync(maker);
+        var to = await GetHouseholdIdAsync(receiver);
+        await CreateCookbookWithRecipesAsync(
+            maker,
+            from,
+            "Soups",
+            await CreateRecipe(maker, from, "Lentil soup")
+        );
         var archive = await (
             await maker.Get($"/api/households/{from}/export")
         ).Content.ReadAsByteArrayAsync();
@@ -34,7 +39,7 @@ public class ArchiveRestoresOverTheApi
         await Assert
             .That(first.GetProperty("summary").GetProperty("cookbooksMade")[0].GetString())
             .IsEqualTo("Soups");
-        var cookbooks = await Cookbooks(receiver, to);
+        var cookbooks = await GetCookbooksAsync(receiver, to);
         await Assert.That(cookbooks.Count).IsEqualTo(1);
         await Assert.That(cookbooks[0].GetProperty("name").GetString()).IsEqualTo("Soups");
         await Assert.That(cookbooks[0].GetProperty("recipeCount").GetInt32()).IsEqualTo(1);
@@ -47,19 +52,24 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_recipe_already_here_still_joins_the_cookbook_the_archive_puts_it_in()
     {
-        using var maker = NewBrowser();
-        using var receiver = NewBrowser();
+        using var maker = CreateBrowser();
+        using var receiver = CreateBrowser();
         await Register(maker, "Sam");
         await Register(receiver, "Lee");
-        var from = await HouseholdOf(maker);
-        var to = await HouseholdOf(receiver);
-        await Collect(maker, from, "Soups", await CreateRecipe(maker, from, "Lentil soup"));
+        var from = await GetHouseholdIdAsync(maker);
+        var to = await GetHouseholdIdAsync(receiver);
+        await CreateCookbookWithRecipesAsync(
+            maker,
+            from,
+            "Soups",
+            await CreateRecipe(maker, from, "Lentil soup")
+        );
         var archive = await (
             await maker.Get($"/api/households/{from}/export")
         ).Content.ReadAsByteArrayAsync();
         await BringIn(receiver, to, archive);
-        var soups = (await Cookbooks(receiver, to))[0].GetProperty("id").GetGuid();
-        var brought = (await Titles(receiver, to, soups)).Single();
+        var soups = (await GetCookbooksAsync(receiver, to))[0].GetProperty("id").GetGuid();
+        var brought = (await ListTitlesAsync(receiver, to, soups)).Single();
         await receiver.Delete($"/api/households/{to}/cookbooks/{soups}/recipes/{brought.Id}");
 
         var second = await BringIn(receiver, to, archive);
@@ -69,28 +79,28 @@ public class ArchiveRestoresOverTheApi
         await Assert.That(summary.GetProperty("cookbooksMade").GetArrayLength()).IsEqualTo(0);
         await Assert.That(summary.GetProperty("cookbooksFilled")[0].GetString()).IsEqualTo("Soups");
         await Assert
-            .That((await Titles(receiver, to, soups)).Select(r => r.Id))
+            .That((await ListTitlesAsync(receiver, to, soups)).Select(r => r.Id))
             .IsEquivalentTo([brought.Id]);
     }
 
     [Test]
     public async Task A_cookbook_that_exists_under_the_same_name_gets_only_the_recipes_it_lacks_at_its_end_and_keeps_its_own_name()
     {
-        using var maker = NewBrowser();
-        using var receiver = NewBrowser();
+        using var maker = CreateBrowser();
+        using var receiver = CreateBrowser();
         await Register(maker, "Sam");
         await Register(receiver, "Lee");
-        var from = await HouseholdOf(maker);
-        var to = await HouseholdOf(receiver);
+        var from = await GetHouseholdIdAsync(maker);
+        var to = await GetHouseholdIdAsync(receiver);
         var toast = await CreateRecipe(maker, from, "Toast");
         var pie = await CreateRecipe(maker, from, "Pie");
-        await Collect(maker, from, "Weeknights", toast, pie);
-        await Collect(maker, from, "Holidays", pie);
+        await CreateCookbookWithRecipesAsync(maker, from, "Weeknights", toast, pie);
+        await CreateCookbookWithRecipesAsync(maker, from, "Holidays", pie);
         var archive = await (
             await maker.Get($"/api/households/{from}/export")
         ).Content.ReadAsByteArrayAsync();
         var mine = await CreateRecipe(receiver, to, "Lee's chili");
-        var book = await Collect(receiver, to, "WEEKNIGHTS", mine);
+        var book = await CreateCookbookWithRecipesAsync(receiver, to, "WEEKNIGHTS", mine);
 
         var restore = await BringIn(receiver, to, archive);
 
@@ -104,14 +114,18 @@ public class ArchiveRestoresOverTheApi
             )
             .IsEquivalentTo(["WEEKNIGHTS"]);
         await Assert
-            .That((await Titles(receiver, to, book)).Select(r => r.Title))
+            .That((await ListTitlesAsync(receiver, to, book)).Select(r => r.Title))
             .IsEquivalentTo(["Lee's chili", "Toast", "Pie"], CollectionOrdering.Matching);
         await Assert
-            .That((await Cookbooks(receiver, to)).Select(c => c.GetProperty("name").GetString()!))
+            .That(
+                (await GetCookbooksAsync(receiver, to)).Select(c =>
+                    c.GetProperty("name").GetString()!
+                )
+            )
             .IsEquivalentTo(["Holidays", "WEEKNIGHTS"], CollectionOrdering.Matching);
     }
 
-    private static async Task<Guid> Collect(
+    private static async Task<Guid> CreateCookbookWithRecipesAsync(
         Browser browser,
         Guid household,
         string name,
@@ -125,7 +139,10 @@ public class ArchiveRestoresOverTheApi
         return id;
     }
 
-    private static async Task<List<JsonElement>> Cookbooks(Browser browser, Guid household) =>
+    private static async Task<List<JsonElement>> GetCookbooksAsync(
+        Browser browser,
+        Guid household
+    ) =>
         [
             .. (
                 await (
@@ -134,7 +151,7 @@ public class ArchiveRestoresOverTheApi
             ).EnumerateArray(),
         ];
 
-    private static async Task<List<(Guid Id, string Title)>> Titles(
+    private static async Task<List<(Guid Id, string Title)>> ListTitlesAsync(
         Browser browser,
         Guid household,
         Guid cookbook
@@ -150,7 +167,7 @@ public class ArchiveRestoresOverTheApi
                 .Select(r => (r.GetProperty("id").GetGuid(), r.GetProperty("title").GetString()!)),
         ];
 
-    private static MultipartFormDataContent Upload(
+    private static MultipartFormDataContent CreateUploadForm(
         byte[] bytes,
         string fileName,
         string contentType
@@ -165,7 +182,7 @@ public class ArchiveRestoresOverTheApi
     {
         var started = await browser.Post(
             $"/api/households/{household}/archive-restores",
-            Upload(archive, "kung-food.zip", "application/zip")
+            CreateUploadForm(archive, "kung-food.zip", "application/zip")
         );
         await Assert.That(started.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
         var id = (await started.Content.ReadFromJsonAsync<JsonElement>())
@@ -221,13 +238,13 @@ public class ArchiveRestoresOverTheApi
         return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
-    private static async Task<Guid> HouseholdOf(Browser browser)
+    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
     {
         var response = await browser.Get("/api/households");
         return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
     }
 
-    private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
+    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task Register(Browser browser, string displayName)
     {

@@ -3,7 +3,7 @@ using KungFood.Domain.Blobs;
 using KungFood.Domain.Images;
 using KungFood.Domain.Imports;
 using TUnit.Assertions.Enums;
-using static KungFood.Web.Tests.ImportsEdge;
+using static KungFood.Web.Tests.ImportApiFixtures;
 
 namespace KungFood.Web.Tests;
 
@@ -25,7 +25,7 @@ public class ImportReadsOverTheApi
     [Test]
     public async Task A_drafted_import_carries_its_snapshot_and_its_draft_with_exact_fractions_a_range_and_the_unsure_flag()
     {
-        var read = await ReadAsync(Drafted(ImportDraft.From(Pie)!));
+        var read = await GetImportJsonAsync(CreateDraftedImport(ImportDraft.From(Pie)!));
 
         await Assert
             .That(read.GetProperty("snapshot").GetRawText())
@@ -49,7 +49,7 @@ public class ImportReadsOverTheApi
             }
         )!;
 
-        var read = await ReadAsync(Drafted(draft));
+        var read = await GetImportJsonAsync(CreateDraftedImport(draft));
 
         var lines = read.GetProperty("draft")
             .GetProperty("ingredientGroups")[0]
@@ -76,9 +76,9 @@ public class ImportReadsOverTheApi
             ],
         };
 
-        var drafted = await ReadAsync(Drafted(draft));
-        var saved = await ReadAsync(
-            Drafted(draft) with
+        var drafted = await GetImportJsonAsync(CreateDraftedImport(draft));
+        var saved = await GetImportJsonAsync(
+            CreateDraftedImport(draft) with
             {
                 Status = ImportStatus.Saved,
                 RecipeId = Guid.NewGuid(),
@@ -115,7 +115,7 @@ public class ImportReadsOverTheApi
             }
         )!;
 
-        var read = (await ReadAsync(Drafted(draft))).GetProperty("draft");
+        var read = (await GetImportJsonAsync(CreateDraftedImport(draft))).GetProperty("draft");
 
         await Assert.That(read.GetProperty("yield").GetString()).IsEqualTo("Serves 6");
         await Assert
@@ -141,7 +141,7 @@ public class ImportReadsOverTheApi
             }
         )!;
 
-        var read = (await ReadAsync(Drafted(draft))).GetProperty("draft");
+        var read = (await GetImportJsonAsync(CreateDraftedImport(draft))).GetProperty("draft");
 
         await Assert.That(read.GetProperty("parsedYield").ValueKind).IsEqualTo(JsonValueKind.Null);
         await Assert.That(read.GetProperty("prepMinutes").ValueKind).IsEqualTo(JsonValueKind.Null);
@@ -161,7 +161,7 @@ public class ImportReadsOverTheApi
             }
         )!;
 
-        var read = (await ReadAsync(Drafted(draft))).GetProperty("draft");
+        var read = (await GetImportJsonAsync(CreateDraftedImport(draft))).GetProperty("draft");
 
         await Assert
             .That(read.GetProperty("suggestedTags").GetRawText())
@@ -171,9 +171,9 @@ public class ImportReadsOverTheApi
     [Test]
     public async Task A_draft_with_parts_a_model_filled_in_marks_them_and_its_lines_and_needs_review()
     {
-        var draft = PageTextDraft();
+        var draft = CreatePageTextDraft();
 
-        var read = (await ReadAsync(Drafted(draft))).GetProperty("draft");
+        var read = (await GetImportJsonAsync(CreateDraftedImport(draft))).GetProperty("draft");
 
         await Assert.That(read.GetProperty("needsAiReview").GetBoolean()).IsTrue();
         await Assert
@@ -197,7 +197,7 @@ public class ImportReadsOverTheApi
             new ExtractedRecipe { Title = "Pie", Method = ExtractionSource.JsonLd }
         )!;
 
-        var read = (await ReadAsync(Drafted(draft))).GetProperty("draft");
+        var read = (await GetImportJsonAsync(CreateDraftedImport(draft))).GetProperty("draft");
 
         await Assert.That(read.GetProperty("needsAiReview").GetBoolean()).IsFalse();
         await Assert
@@ -216,14 +216,14 @@ public class ImportReadsOverTheApi
             Sam,
             Day,
             null,
-            Snapshot(contentType: "text/plain", charset: "utf-8"),
+            CreatePageSnapshot(contentType: "text/plain", charset: "utf-8"),
             ImportDraft.From(PastedTextReader.Read(text))!,
             Kind: ImportSourceKind.Text,
             Text: text
         );
 
-        var drafted = await ReadAsync(pasted);
-        var saved = await ReadAsync(
+        var drafted = await GetImportJsonAsync(pasted);
+        var saved = await GetImportJsonAsync(
             pasted with
             {
                 Status = ImportStatus.Saved,
@@ -257,7 +257,7 @@ public class ImportReadsOverTheApi
             Sam,
             Day,
             null,
-            Snapshot(contentType: "application/pdf"),
+            CreatePageSnapshot(contentType: "application/pdf"),
             ImportDraft.From(
                 PastedTextReader.Read(text) with
                 {
@@ -269,8 +269,8 @@ public class ImportReadsOverTheApi
             FileName: "pie.pdf"
         );
 
-        var drafted = await ReadAsync(file);
-        var saved = await ReadAsync(
+        var drafted = await GetImportJsonAsync(file);
+        var saved = await GetImportJsonAsync(
             file with
             {
                 Status = ImportStatus.Saved,
@@ -317,7 +317,7 @@ public class ImportReadsOverTheApi
             FileName: "card.jpg"
         );
 
-        var detail = await ReadAsync(read);
+        var detail = await GetImportJsonAsync(read);
 
         await Assert
             .That(detail.GetProperty("draft").GetProperty("method").GetString())
@@ -329,14 +329,14 @@ public class ImportReadsOverTheApi
     }
 
     [Test]
-    [MethodDataSource(nameof(Methods))]
+    [MethodDataSource(nameof(ListMethods))]
     public async Task Every_method_a_draft_was_read_by_has_its_name_on_the_wire(
         ExtractionSource method
     )
     {
         var draft = ImportDraft.From(Pie with { Method = method })!;
 
-        var read = await ReadAsync(Drafted(draft));
+        var read = await GetImportJsonAsync(CreateDraftedImport(draft));
 
         await Assert
             .That(read.GetProperty("draft").GetProperty("method").GetString())
@@ -344,7 +344,7 @@ public class ImportReadsOverTheApi
     }
 
     [Test]
-    [MethodDataSource(nameof(Statuses))]
+    [MethodDataSource(nameof(ListStatuses))]
     public async Task Every_state_has_its_name_on_the_wire_and_carries_only_what_that_state_holds(
         ImportStatus status
     )
@@ -358,14 +358,14 @@ public class ImportReadsOverTheApi
             Day,
             status == ImportStatus.Failed ? ImportFailure.TooLarge : null,
             status is ImportStatus.Fetched or ImportStatus.Drafted or ImportStatus.Saved
-                ? Snapshot(Page)
+                ? CreatePageSnapshot(Page)
                 : null,
             status is ImportStatus.Drafted or ImportStatus.Saved ? ImportDraft.From(Pie) : null,
             status == ImportStatus.Saved ? recipe : null,
             status == ImportStatus.RecipeDeleted ? Day : null
         );
 
-        var read = await ReadAsync(import);
+        var read = await GetImportJsonAsync(import);
 
         await Assert.That(read.GetProperty("state").GetString()).IsEqualTo(status.ToString());
         await Assert
@@ -398,7 +398,7 @@ public class ImportReadsOverTheApi
     [Test]
     public async Task An_import_waiting_for_a_choice_lists_the_recipes_found_and_those_chosen_so_far()
     {
-        var chosen = Queued() with
+        var chosen = CreateQueuedImport() with
         {
             Id = Guid.NewGuid(),
             SourceUrl = null,
@@ -414,7 +414,7 @@ public class ImportReadsOverTheApi
             Sam,
             Day,
             null,
-            Snapshot(contentType: "application/pdf"),
+            CreatePageSnapshot(contentType: "application/pdf"),
             Kind: ImportSourceKind.File,
             FileName: "book.pdf",
             Found:
@@ -425,7 +425,7 @@ public class ImportReadsOverTheApi
             Children: [chosen]
         );
 
-        var read = await ReadAsync(waiting);
+        var read = await GetImportJsonAsync(waiting);
 
         await Assert.That(read.GetProperty("state").GetString()).IsEqualTo("NeedsChoice");
         await Assert
@@ -447,10 +447,10 @@ public class ImportReadsOverTheApi
     [Test]
     public async Task An_import_chosen_from_a_document_names_its_parent_and_place_and_any_other_leaves_those_members_out()
     {
-        var child = Queued() with { ParentId = Guid.NewGuid(), PartIndex = 3 };
+        var child = CreateQueuedImport() with { ParentId = Guid.NewGuid(), PartIndex = 3 };
 
-        var chosen = await ReadAsync(child);
-        var plain = await ReadAsync(Queued());
+        var chosen = await GetImportJsonAsync(child);
+        var plain = await GetImportJsonAsync(CreateQueuedImport());
 
         await Assert
             .That(chosen.GetProperty("parentId").GetGuid())
@@ -465,12 +465,12 @@ public class ImportReadsOverTheApi
     {
         var original = new BlobId(Guid.NewGuid());
         var preview = new BlobId(Guid.NewGuid());
-        var import = Drafted(ImportDraft.From(Pie)!) with
+        var import = CreateDraftedImport(ImportDraft.From(Pie)!) with
         {
             Image = ImportImage.Kept(original, preview, ImageFormat.Jpeg, 1536, 1536),
         };
 
-        var read = await ReadAsync(import);
+        var read = await GetImportJsonAsync(import);
 
         await Assert
             .That(read.GetProperty("image").GetRawText())
@@ -482,9 +482,12 @@ public class ImportReadsOverTheApi
     [Test]
     public async Task A_photo_still_being_fetched_is_an_image_object_with_no_size_or_version()
     {
-        var import = Drafted(ImportDraft.From(Pie)!) with { Image = ImportImage.Fetching };
+        var import = CreateDraftedImport(ImportDraft.From(Pie)!) with
+        {
+            Image = ImportImage.Fetching,
+        };
 
-        var read = await ReadAsync(import);
+        var read = await GetImportJsonAsync(import);
 
         await Assert
             .That(read.GetProperty("image").GetRawText())
@@ -519,9 +522,12 @@ public class ImportReadsOverTheApi
         string sentence
     )
     {
-        var import = Drafted(ImportDraft.From(Pie)!) with { Image = ImportImage.Failed(failure) };
+        var import = CreateDraftedImport(ImportDraft.From(Pie)!) with
+        {
+            Image = ImportImage.Failed(failure),
+        };
 
-        var read = await ReadAsync(import);
+        var read = await GetImportJsonAsync(import);
 
         var image = read.GetProperty("image");
         await Assert.That(image.GetProperty("state").GetString()).IsEqualTo("Failed");
@@ -554,7 +560,7 @@ public class ImportReadsOverTheApi
             FileName: "stew.pdf"
         );
 
-        var read = await ReadAsync(import);
+        var read = await GetImportJsonAsync(import);
 
         var failed = read.GetProperty("failure");
         await Assert.That(failed.GetProperty("code").GetString()).IsEqualTo(failure.ToString());
@@ -564,12 +570,12 @@ public class ImportReadsOverTheApi
     }
 
     [Test]
-    [MethodDataSource(nameof(Failures))]
+    [MethodDataSource(nameof(ListFailures))]
     public async Task Every_failure_has_its_name_on_the_wire_and_a_sentence(ImportFailure failure)
     {
-        var failed = Queued() with { Status = ImportStatus.Failed, Failure = failure };
+        var failed = CreateQueuedImport() with { Status = ImportStatus.Failed, Failure = failure };
 
-        var read = await ReadAsync(failed);
+        var read = await GetImportJsonAsync(failed);
 
         await Assert
             .That(read.GetProperty("failure").GetProperty("code").GetString())
@@ -585,8 +591,8 @@ public class ImportReadsOverTheApi
         var sentences = new List<string?>();
         foreach (var failure in Enum.GetValues<ImportFailure>())
         {
-            var read = await ReadAsync(
-                Queued() with
+            var read = await GetImportJsonAsync(
+                CreateQueuedImport() with
                 {
                     Status = ImportStatus.Failed,
                     Failure = failure,
@@ -599,13 +605,13 @@ public class ImportReadsOverTheApi
         await Assert.That(sentences.All(s => !string.IsNullOrEmpty(s))).IsTrue();
     }
 
-    public static IEnumerable<ExtractionSource> Methods() => Enum.GetValues<ExtractionSource>();
+    public static IEnumerable<ExtractionSource> ListMethods() => Enum.GetValues<ExtractionSource>();
 
-    public static IEnumerable<ImportStatus> Statuses() => Enum.GetValues<ImportStatus>();
+    public static IEnumerable<ImportStatus> ListStatuses() => Enum.GetValues<ImportStatus>();
 
-    public static IEnumerable<ImportFailure> Failures() => Enum.GetValues<ImportFailure>();
+    public static IEnumerable<ImportFailure> ListFailures() => Enum.GetValues<ImportFailure>();
 
-    private static ImportDraft PageTextDraft() =>
+    private static ImportDraft CreatePageTextDraft() =>
         ImportDraft.From(
             new ExtractedRecipe
             {

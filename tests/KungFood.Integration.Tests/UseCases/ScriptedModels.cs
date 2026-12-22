@@ -18,14 +18,14 @@ public sealed class ScriptedModels : IModelGateway
     public void Answer<T>(Func<ModelAsk, bool> when, T value, ModelUsage usage) =>
         Add<T>(when, _ => ModelOutcome<T>.Answered(new ModelAnswer<T>(value, usage)));
 
-    public void Unavailable(Func<ModelAsk, bool> when, string reason) =>
+    public void AnswerUnavailable(Func<ModelAsk, bool> when, string reason) =>
         Add(when, type => Make(type, nameof(ModelOutcome<>.Unavailable), reason));
 
-    public void NonConforming(Func<ModelAsk, bool> when, string reason, ModelUsage usage) =>
+    public void AnswerNonConforming(Func<ModelAsk, bool> when, string reason, ModelUsage usage) =>
         Add(when, type => Make(type, nameof(ModelOutcome<>.NonConforming), reason, usage));
 
     /// <summary>The calls the picker names, in the order they were made.</summary>
-    public IReadOnlyList<ModelAsk> Asked(Func<ModelAsk, bool> about)
+    public IReadOnlyList<ModelAsk> GetAsks(Func<ModelAsk, bool> about)
     {
         lock (_gate)
             return [.. _asked.Where(about)];

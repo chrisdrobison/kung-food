@@ -16,21 +16,24 @@ public class KeepingCookLogsApart
     [Test]
     public async Task Another_household_neither_reads_records_changes_nor_deletes_in_a_cook_log()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
         var eater = await App.AddEater(sam, "Sam");
         var chili = await App.MakeRecipe(sam, "Chili");
-        var entry = await App.Recorded(
+        var entry = await App.RecordSuccessfullyAsync(
             sam,
             chili,
-            Draft(note: "Ours", verdicts: [Says(eater.Id, Verdict.Loved)])
+            CreateCookLogDraft(
+                note: "Ours",
+                verdicts: [CreateVerdictDraft(eater.Id, Verdict.Loved)]
+            )
         );
 
         var read = await App.Send<Result<IReadOnlyList<CookLogEntry>>>(
             new ListCookLog(alex, chili.Id)
         );
-        var recorded = await App.Record(alex, chili, Draft());
+        var recorded = await App.Record(alex, chili, CreateCookLogDraft());
         var changed = await App.Send<Result<CookLogEntry>>(
-            new UpdateCookLogEntry(alex, chili.Id, entry.Id, Draft(note: "Theirs"))
+            new UpdateCookLogEntry(alex, chili.Id, entry.Id, CreateCookLogDraft(note: "Theirs"))
         );
         var deleted = await App.Send<Result>(new DeleteCookLogEntry(alex, chili.Id, entry.Id));
 
@@ -44,38 +47,38 @@ public class KeepingCookLogsApart
             }
         )
             await Assert.That(refused.HasError<NoSuchRecipe>()).IsTrue();
-        await Assert.That((await App.Entries(sam, chili)).Single().Note).IsEqualTo("Ours");
-        await Assert.That((await App.SummaryOf(sam, chili))!.TimesCooked).IsEqualTo(1);
+        await Assert.That((await App.ListCookLogAsync(sam, chili)).Single().Note).IsEqualTo("Ours");
+        await Assert.That((await App.GetCookLogSummaryAsync(sam, chili))!.TimesCooked).IsEqualTo(1);
     }
 
     [Test]
     public async Task One_household_s_cooking_does_not_show_in_another_s_recipes_or_list()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
         var ours = await App.MakeRecipe(sam, "Chili");
         var theirs = await App.MakeRecipe(alex, "Chili");
-        await App.Recorded(sam, ours, Draft());
+        await App.RecordSuccessfullyAsync(sam, ours, CreateCookLogDraft());
 
         var alexList = (
             await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(alex))
         ).Value;
 
-        await Assert.That(await App.SummaryOf(alex, theirs)).IsNull();
+        await Assert.That(await App.GetCookLogSummaryAsync(alex, theirs)).IsNull();
         await Assert.That(alexList.Single().LastCookedOn).IsNull();
-        await Assert.That(await App.Entries(alex, theirs)).IsEmpty();
+        await Assert.That(await App.ListCookLogAsync(alex, theirs)).IsEmpty();
     }
 
     [Test]
     public async Task An_eater_of_another_household_cannot_be_given_a_verdict()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
         var theirEater = await App.AddEater(alex, "Alex");
         var chili = await App.MakeRecipe(sam, "Chili");
 
         var recorded = await App.Record(
             sam,
             chili,
-            Draft(verdicts: [Says(theirEater.Id, Verdict.Loved)])
+            CreateCookLogDraft(verdicts: [CreateVerdictDraft(theirEater.Id, Verdict.Loved)])
         );
 
         await Assert

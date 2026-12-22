@@ -7,23 +7,23 @@ namespace KungFood.Acceptance.Steps;
 public sealed class ConnectingClaudeSteps(AppScreens screens)
 {
     [When("I make an access token named {string}")]
-    public Task WhenIMakeAToken(string name) => screens.ConnectClaude.MakeAsync(name);
+    public Task WhenIMakeAToken(string name) => screens.ConnectClaude.MakeTokenAsync(name);
 
     [When("I make an access token named {string} that can change the shopping list")]
     public Task WhenIMakeAChangingToken(string name) =>
-        screens.ConnectClaude.MakeAsync(name, canChangeTheShoppingList: true);
+        screens.ConnectClaude.MakeTokenAsync(name, canChangeTheShoppingList: true);
 
     [When("I make an access token named {string} that can change the meal plan")]
     public Task WhenIMakeAPlanningToken(string name) =>
-        screens.ConnectClaude.MakeAsync(name, canChangeTheMealPlan: true);
+        screens.ConnectClaude.MakeTokenAsync(name, canChangeTheMealPlan: true);
 
     [When("I make an access token named {string} that can add and change recipes")]
     public Task WhenIMakeARecipeToken(string name) =>
-        screens.ConnectClaude.MakeAsync(name, canChangeRecipes: true);
+        screens.ConnectClaude.MakeTokenAsync(name, canChangeRecipes: true);
 
     [When("I make an access token named {string} that can log what I cook")]
     public Task WhenIMakeACookLogToken(string name) =>
-        screens.ConnectClaude.MakeAsync(name, canChangeTheCookLog: true);
+        screens.ConnectClaude.MakeTokenAsync(name, canChangeTheCookLog: true);
 
     [When(
         "I ask the MCP server with the token to log that I cooked {string} today with {string} loving it"
@@ -54,7 +54,7 @@ public sealed class ConnectingClaudeSteps(AppScreens screens)
         screens.ConnectClaude.AddToTheShoppingListWithTheTokenAsync(text);
 
     [When("I revoke the access token {string}")]
-    public Task WhenIRevokeTheToken(string name) => screens.ConnectClaude.RevokeAsync(name);
+    public Task WhenIRevokeTheToken(string name) => screens.ConnectClaude.RevokeTokenAsync(name);
 
     [Then("the token is shown once with the server address and the Claude Code command")]
     public Task ThenTheTokenIsShownOnce() => screens.ConnectClaude.ShouldShowTheTokenOnceAsync();

@@ -29,11 +29,11 @@ public sealed class StandInOpenFoodFacts : IAsyncDisposable
         return standIn;
     }
 
-    public IReadOnlyList<RecordedOpenFoodFactsRequest> RequestsFor(string barcode) =>
+    public IReadOnlyList<RecordedOpenFoodFactsRequest> GetRequestsFor(string barcode) =>
         [.. _requests.Where(request => request.Barcode == barcode)];
 
     /// <summary>Adds a product; categories run from most general.</summary>
-    public void Knows(
+    public void AddProduct(
         string barcode,
         string? productName = null,
         string? genericName = null,
@@ -56,25 +56,27 @@ public sealed class StandInOpenFoodFacts : IAsyncDisposable
             )
         );
 
-    public void KnowsNothing(string barcode) =>
+    public void AnswerNotFound(string barcode) =>
         _answers[barcode] = new Answer(
             HttpStatusCode.NotFound,
             """{"code":"","status":0,"status_verbose":"product not found"}"""
         );
 
-    public void AnswersStatusZero(string barcode) =>
+    public void AnswerStatusZero(string barcode) =>
         _answers[barcode] = new Answer(
             HttpStatusCode.OK,
             """{"code":"","status":0,"status_verbose":"product not found"}"""
         );
 
-    public void Fails(string barcode, HttpStatusCode status = HttpStatusCode.InternalServerError) =>
-        _answers[barcode] = new Answer(status, "oops");
+    public void FailBarcode(
+        string barcode,
+        HttpStatusCode status = HttpStatusCode.InternalServerError
+    ) => _answers[barcode] = new Answer(status, "oops");
 
-    public void AnswersWhatCannotBeRead(string barcode) =>
+    public void AnswerUnreadably(string barcode) =>
         _answers[barcode] = new Answer(HttpStatusCode.OK, "<html>not json</html>");
 
-    public void AnswersAfter(string barcode, TimeSpan delay) =>
+    public void DelayAnswer(string barcode, TimeSpan delay) =>
         _answers[barcode] = new Answer(
             HttpStatusCode.OK,
             """{"status":1,"product":{"product_name":"Late"}}"""

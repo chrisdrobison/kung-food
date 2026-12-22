@@ -23,8 +23,8 @@ internal static class ArchiveFiles
         return buffer.ToArray();
     }
 
-    public static byte[] Zip(Archived archive) =>
-        Zip([.. archive.Paths.Select(path => (path, archive.Bytes(path)))]);
+    public static byte[] Zip(ReadArchive archive) =>
+        Zip([.. archive.Paths.Select(path => (path, archive.ReadBytes(path)))]);
 
-    public static byte[] Text(string text) => Encoding.UTF8.GetBytes(text);
+    public static byte[] EncodeUtf8(string text) => Encoding.UTF8.GetBytes(text);
 }

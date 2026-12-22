@@ -12,7 +12,7 @@ public class ModelsNotConfigured
     [Test]
     public async Task With_no_provider_the_server_starts_and_the_model_is_unavailable()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
 
         var gateway = site.Services.GetRequiredService<IModelGateway>();
 
@@ -32,7 +32,7 @@ public class ModelsNotConfigured
     [Test]
     public async Task Bedrock_named_with_no_credentials_on_the_machine_still_starts_the_server()
     {
-        using var site = new BuiltSite().WithWebHostBuilder(builder =>
+        using var site = new StubbedWebRootSite().WithWebHostBuilder(builder =>
             builder
                 .UseSetting("Models:Provider", "Bedrock")
                 .UseSetting("Models:Bedrock:Region", "us-east-1")

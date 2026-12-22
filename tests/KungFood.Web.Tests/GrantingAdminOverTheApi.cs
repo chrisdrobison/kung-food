@@ -22,15 +22,15 @@ public class GrantingAdminOverTheApi
     public async Task Granting_admin_sends_who_asked_who_it_is_for_and_when_the_session_signed_in_and_answers_204()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<GrantAdmin>().RespondWith(Result.Ok());
 
-        var response = await site.Client(Ana, SignedIn)
+        var response = await site.CreateClient(Ana, SignedIn)
             .PostAsync($"/api/admin/accounts/{Ben}/admin", null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(Sent<GrantAdmin>(site))
+            .That(FindSent<GrantAdmin>(site))
             .IsEquivalentTo([new GrantAdmin(Ana, Ben, SignedIn)]);
     }
 
@@ -38,15 +38,15 @@ public class GrantingAdminOverTheApi
     public async Task Revoking_admin_sends_who_asked_who_it_is_for_and_when_the_session_signed_in_and_answers_204()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<RevokeAdmin>().RespondWith(Result.Ok());
 
-        var response = await site.Client(Ana, SignedIn)
+        var response = await site.CreateClient(Ana, SignedIn)
             .DeleteAsync($"/api/admin/accounts/{Ben}/admin");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(Sent<RevokeAdmin>(site))
+            .That(FindSent<RevokeAdmin>(site))
             .IsEquivalentTo([new RevokeAdmin(Ana, Ben, SignedIn)]);
     }
 
@@ -54,12 +54,14 @@ public class GrantingAdminOverTheApi
     public async Task A_session_that_carries_no_sign_in_time_sends_none()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         site.Bus.WhenInvokedMessageOf<GrantAdmin>().RespondWith(Result.Ok());
 
-        await site.Client(Ana).PostAsync($"/api/admin/accounts/{Ben}/admin", null);
+        await site.CreateClient(Ana).PostAsync($"/api/admin/accounts/{Ben}/admin", null);
 
-        await Assert.That(Sent<GrantAdmin>(site)).IsEquivalentTo([new GrantAdmin(Ana, Ben, null)]);
+        await Assert
+            .That(FindSent<GrantAdmin>(site))
+            .IsEquivalentTo([new GrantAdmin(Ana, Ben, null)]);
     }
 
     [Test]
@@ -107,11 +109,11 @@ public class GrantingAdminOverTheApi
     )
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         var failed = Result.Fail((IError)Activator.CreateInstance(error)!);
         site.Bus.WhenInvokedMessageOf<GrantAdmin>().RespondWith(failed);
         site.Bus.WhenInvokedMessageOf<RevokeAdmin>().RespondWith(failed);
-        var client = site.Client(Ana, SignedIn);
+        var client = site.CreateClient(Ana, SignedIn);
 
         var response =
             verb == "grant"
@@ -133,7 +135,7 @@ public class GrantingAdminOverTheApi
     public async Task An_account_that_is_not_an_admin_gets_404_from_both_and_from_the_activity_and_nothing_is_asked()
     {
         using var site = new EdgeOnlySite();
-        var client = site.Client(Ben, SignedIn);
+        var client = site.CreateClient(Ben, SignedIn);
 
         var grant = await client.PostAsync($"/api/admin/accounts/{Ben}/admin", null);
         var revoke = await client.DeleteAsync($"/api/admin/accounts/{Ana}/admin");
@@ -142,16 +144,16 @@ public class GrantingAdminOverTheApi
         await Assert.That(grant.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(revoke.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(activity.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(Sent<GrantAdmin>(site)).IsEmpty();
-        await Assert.That(Sent<RevokeAdmin>(site)).IsEmpty();
-        await Assert.That(Sent<ListAdminActions>(site)).IsEmpty();
+        await Assert.That(FindSent<GrantAdmin>(site)).IsEmpty();
+        await Assert.That(FindSent<RevokeAdmin>(site)).IsEmpty();
+        await Assert.That(FindSent<ListAdminActions>(site)).IsEmpty();
     }
 
     [Test]
     public async Task The_activity_is_asked_for_by_admin_target_and_page_and_answered_in_the_wire_shape()
     {
         using var site = new EdgeOnlySite();
-        site.InstanceAdmin(Ana);
+        site.MakeInstanceAdmin(Ana);
         var at = new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.Zero);
         var entryId = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ListAdminActions>()
@@ -178,12 +180,12 @@ public class GrantingAdminOverTheApi
                 )
             );
 
-        var response = await site.Client(Ana)
+        var response = await site.CreateClient(Ana)
             .GetAsync($"/api/admin/activity?admin={Ana}&target={Ben}&page=2");
-        await site.Client(Ana).GetAsync("/api/admin/activity");
+        await site.CreateClient(Ana).GetAsync("/api/admin/activity");
 
         await Assert
-            .That(Sent<ListAdminActions>(site))
+            .That(FindSent<ListAdminActions>(site))
             .IsEquivalentTo([
                 new ListAdminActions(Ana, Ben, 2),
                 new ListAdminActions(null, null, 1),
@@ -215,6 +217,6 @@ public class GrantingAdminOverTheApi
         await Assert.That(entry.GetProperty("at").GetDateTimeOffset()).IsEqualTo(at);
     }
 
-    private static List<T> Sent<T>(EdgeOnlySite site) =>
+    private static List<T> FindSent<T>(EdgeOnlySite site) =>
         [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

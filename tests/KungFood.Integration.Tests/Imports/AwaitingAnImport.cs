@@ -14,11 +14,11 @@ public class AwaitingAnImport
     [Test]
     public async Task A_page_still_being_fetched_is_returned_queued_when_the_wait_ends_and_is_not_held_longer()
     {
-        var sam = await App.NewHouseholdAsync();
-        var url = App.Pages.NewUrl();
-        App.Pages.ServeHtml(url, ImportFlows.PancakesHtml());
+        var sam = await App.CreateHouseholdAsync();
+        var url = App.Pages.CreateUrl();
+        App.Pages.ServeHtml(url, ImportScenes.CreatePancakesHtml());
         var release = App.Pages.Hold(url);
-        var started = await ImportFlows.StartedAsync(App, sam, url);
+        var started = await ImportScenes.StartImportAsync(App, sam, url);
 
         var timer = Stopwatch.StartNew();
         var waited = await App.Send<Result<Import>>(
@@ -35,11 +35,11 @@ public class AwaitingAnImport
     [Test]
     public async Task A_page_fetched_and_read_while_waiting_is_returned_drafted_before_the_wait_ends()
     {
-        var sam = await App.NewHouseholdAsync();
-        var url = App.Pages.NewUrl();
-        App.Pages.ServeHtml(url, ImportFlows.PancakesHtml());
+        var sam = await App.CreateHouseholdAsync();
+        var url = App.Pages.CreateUrl();
+        App.Pages.ServeHtml(url, ImportScenes.CreatePancakesHtml());
         var release = App.Pages.Hold(url);
-        var started = await ImportFlows.StartedAsync(App, sam, url);
+        var started = await ImportScenes.StartImportAsync(App, sam, url);
 
         var waiting = App.Send<Result<Import>>(
             new AwaitImport(sam, started.Id, TimeSpan.FromMinutes(5))
@@ -54,7 +54,7 @@ public class AwaitingAnImport
     [Test]
     public async Task An_import_that_is_already_drafted_is_returned_at_once()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var started = await App.Send<Result<Import>>(
             new StartImport(
                 sam,
@@ -62,7 +62,7 @@ public class AwaitingAnImport
                 "Toast\n\nIngredients\n2 slices bread\n\nMethod\n1. Toast it."
             )
         );
-        await ImportFlows.SettledAsync(App, sam, started.Value.Id);
+        await ImportScenes.WaitUntilSettledAsync(App, sam, started.Value.Id);
 
         var timer = Stopwatch.StartNew();
         var waited = await App.Send<Result<Import>>(
@@ -76,8 +76,8 @@ public class AwaitingAnImport
     [Test]
     public async Task Another_households_import_is_no_such_import()
     {
-        var sam = await App.NewHouseholdAsync();
-        var stranger = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
+        var stranger = await App.CreateHouseholdAsync();
         var started = await App.Send<Result<Import>>(
             new StartImport(
                 sam,

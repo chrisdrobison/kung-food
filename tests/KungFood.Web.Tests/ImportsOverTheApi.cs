@@ -8,7 +8,7 @@ using KungFood.Application.Imports;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Imports;
 using TUnit.Assertions.Enums;
-using static KungFood.Web.Tests.ImportsEdge;
+using static KungFood.Web.Tests.ImportApiFixtures;
 
 namespace KungFood.Web.Tests;
 
@@ -23,16 +23,16 @@ public class ImportsOverTheApi
     [Test]
     public async Task Starting_an_import_from_an_address_is_a_202_at_the_import_with_it_queued_and_the_address_reaching_the_command()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<StartImport>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Caller.AccountId == Sam
                 && c.Url == "https://recipes.example/pie"
                 && c.Text is null
             )
-            .RespondWith(Result.Ok(Queued()));
+            .RespondWith(Result.Ok(CreateQueuedImport()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(Root, new { url = "https://recipes.example/pie" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
@@ -48,20 +48,21 @@ public class ImportsOverTheApi
     [Test]
     public async Task Starting_an_import_from_pasted_text_is_a_202_at_the_import_with_it_fetched_and_no_address_and_the_text_reaching_the_command()
     {
-        using var site = Site();
-        var pasted = Queued() with
+        using var site = CreateSite();
+        var pasted = CreateQueuedImport() with
         {
             SourceUrl = null,
             Status = ImportStatus.Fetched,
             Kind = ImportSourceKind.Text,
-            Snapshot = Snapshot(contentType: "text/plain", charset: "utf-8"),
+            Snapshot = CreatePageSnapshot(contentType: "text/plain", charset: "utf-8"),
         };
         site.Bus.WhenInvokedMessageOf<StartImport>(c =>
                 c.Caller.HouseholdId == Household && c.Url is null && c.Text == "Pie\nBake."
             )
             .RespondWith(Result.Ok(pasted));
 
-        var response = await site.Client(Sam).PostAsJsonAsync(Root, new { text = "Pie\nBake." });
+        var response = await site.CreateClient(Sam)
+            .PostAsJsonAsync(Root, new { text = "Pie\nBake." });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
         await Assert.That(response.Headers.Location!.AbsolutePath).IsEqualTo(ImportPath);
@@ -83,7 +84,7 @@ public class ImportsOverTheApi
         string? text
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         var got = new List<StartImport>();
         site.Bus.WhenInvokedMessageOf<StartImport>(c =>
             {
@@ -92,8 +93,8 @@ public class ImportsOverTheApi
             })
             .RespondWith(Result.Fail<Import>(new ImportUrlInvalid()));
 
-        await site.Client(Sam).PostAsJsonAsync(Root, new { url, text });
-        await site.Client(Sam)
+        await site.CreateClient(Sam).PostAsJsonAsync(Root, new { url, text });
+        await site.CreateClient(Sam)
             .PostAsync(
                 Root,
                 new StringContent("{}", MediaTypeHeaderValue.Parse("application/json"))
@@ -107,13 +108,13 @@ public class ImportsOverTheApi
     [Test]
     public async Task Reading_an_import_is_a_200_of_the_import_and_asks_for_that_import_of_that_household()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetImport>(q =>
                 q.Caller.HouseholdId == Household && q.ImportId == ImportId
             )
-            .RespondWith(Result.Ok(Queued()));
+            .RespondWith(Result.Ok(CreateQueuedImport()));
 
-        var response = await site.Client(Sam).GetAsync(ImportPath);
+        var response = await site.CreateClient(Sam).GetAsync(ImportPath);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var detail = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -124,14 +125,14 @@ public class ImportsOverTheApi
     [Test]
     public async Task The_preview_of_an_imports_photo_is_streamed_as_webp_with_a_year_of_private_caching_and_no_sniffing()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var bytes = new byte[] { 0x52, 0x49, 0x46, 0x46, 1, 2, 3 };
         site.Bus.WhenInvokedMessageOf<GetImportImage>(q =>
                 q.Caller.HouseholdId == Household && q.ImportId == ImportId
             )
             .RespondWith(Result.Ok(new Blob(bytes, "image/webp")));
 
-        var response = await site.Client(Sam).GetAsync($"{ImportPath}/image?v=abc");
+        var response = await site.CreateClient(Sam).GetAsync($"{ImportPath}/image?v=abc");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("image/webp");
@@ -150,13 +151,13 @@ public class ImportsOverTheApi
     [Test]
     public async Task Listing_the_imports_is_a_200_of_each_with_its_kind_state_name_failure_and_place_in_its_document()
     {
-        using var site = Site();
-        var failed = Queued() with
+        using var site = CreateSite();
+        var failed = CreateQueuedImport() with
         {
             Status = ImportStatus.Failed,
             Failure = ImportFailure.TooLarge,
         };
-        var chosen = Queued() with
+        var chosen = CreateQueuedImport() with
         {
             Id = Guid.NewGuid(),
             SourceUrl = null,
@@ -166,7 +167,7 @@ public class ImportsOverTheApi
             PartIndex = 2,
             PartTitle = "Soup",
         };
-        var saved = Queued() with
+        var saved = CreateQueuedImport() with
         {
             Id = Guid.NewGuid(),
             SourceUrl = null,
@@ -177,7 +178,7 @@ public class ImportsOverTheApi
         site.Bus.WhenInvokedMessageOf<ListImports>(q => q.Caller.HouseholdId == Household)
             .RespondWith((IReadOnlyList<Import>)[failed, chosen, saved]);
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var items = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -199,10 +200,10 @@ public class ImportsOverTheApi
     [Test]
     public async Task Listing_the_imports_of_a_household_with_none_is_a_200_of_an_empty_list()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ListImports>().RespondWith((IReadOnlyList<Import>)[]);
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("[]");
@@ -211,8 +212,8 @@ public class ImportsOverTheApi
     [Test]
     public async Task Choosing_recipes_is_a_202_of_the_imports_made_in_the_order_asked_and_the_places_reach_the_command_as_sent()
     {
-        using var site = Site();
-        var second = Queued() with
+        using var site = CreateSite();
+        var second = CreateQueuedImport() with
         {
             Id = Guid.NewGuid(),
             SourceUrl = null,
@@ -229,7 +230,7 @@ public class ImportsOverTheApi
             )
             .RespondWith(Result.Ok<IReadOnlyList<Import>>([second, first]));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync($"{ImportPath}/choices", new { indexes = new[] { 2, 0 } });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
@@ -255,7 +256,7 @@ public class ImportsOverTheApi
         bool whole
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         var got = new List<ChooseRecipes>();
         site.Bus.WhenInvokedMessageOf<ChooseRecipes>(c =>
             {
@@ -264,7 +265,7 @@ public class ImportsOverTheApi
             })
             .RespondWith(Result.Ok<IReadOnlyList<Import>>([]));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsync(
                 $"{ImportPath}/choices",
                 new StringContent(body, MediaTypeHeaderValue.Parse("application/json"))
@@ -279,13 +280,13 @@ public class ImportsOverTheApi
     [Test]
     public async Task Discarding_an_import_is_a_204_with_no_body()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<DiscardImport>(c =>
                 c.Caller.HouseholdId == Household && c.ImportId == ImportId
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync(ImportPath);
+        var response = await site.CreateClient(Sam).DeleteAsync(ImportPath);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(await response.Content.ReadAsStringAsync()).IsEmpty();
@@ -294,13 +295,13 @@ public class ImportsOverTheApi
     [Test]
     public async Task Having_a_model_read_an_import_again_is_a_204_with_no_body()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ReadImportWithAi>(c =>
                 c.Caller.HouseholdId == Household && c.ImportId == ImportId
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).PostAsync($"{ImportPath}/ai-reading", null);
+        var response = await site.CreateClient(Sam).PostAsync($"{ImportPath}/ai-reading", null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(await response.Content.ReadAsStringAsync()).IsEmpty();
@@ -399,36 +400,36 @@ public class ImportsOverTheApi
         string detail
     )
     {
-        using var site = Site();
-        Answer(site, endpoint, Refusal(slug));
+        using var site = CreateSite();
+        Answer(site, endpoint, CreateRefusal(slug));
 
-        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
 
         var problem = await AssertProblem(response, status, slug);
         await Assert.That(problem.GetProperty("detail").GetString()).IsEqualTo(detail);
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_import_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().SendAsync(Request(endpoint));
+        var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_import_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_only_who_the_caller_is(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
         await AssertProblem(response, 404, "no-such-household");
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
@@ -437,7 +438,7 @@ public class ImportsOverTheApi
             .IsTypeOf<ResolveCaller>();
     }
 
-    public static IEnumerable<string> Endpoints() =>
+    public static IEnumerable<string> ListEndpoints() =>
         [
             "StartImport",
             "StartFileImport",
@@ -449,7 +450,7 @@ public class ImportsOverTheApi
             "ReadImportWithAi",
         ];
 
-    internal static HttpRequestMessage Request(string endpoint)
+    internal static HttpRequestMessage BuildRequest(string endpoint)
     {
         var (method, path, body) = endpoint switch
         {
@@ -458,7 +459,11 @@ public class ImportsOverTheApi
                 Root,
                 (HttpContent?)JsonContent.Create(new { url = "https://recipes.example/pie" })
             ),
-            "StartFileImport" => (HttpMethod.Post, $"{Root}/files", Upload([1, 2, 3], "stew.pdf")),
+            "StartFileImport" => (
+                HttpMethod.Post,
+                $"{Root}/files",
+                BuildUploadContent([1, 2, 3], "stew.pdf")
+            ),
             "GetImport" => (HttpMethod.Get, ImportPath, null),
             "GetImportImage" => (HttpMethod.Get, $"{ImportPath}/image", null),
             "ListImports" => (HttpMethod.Get, Root, null),
@@ -474,7 +479,7 @@ public class ImportsOverTheApi
         return new HttpRequestMessage(method, path) { Content = body };
     }
 
-    internal static MultipartFormDataContent Upload(byte[] bytes, string name)
+    internal static MultipartFormDataContent BuildUploadContent(byte[] bytes, string name)
     {
         var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
@@ -512,7 +517,7 @@ public class ImportsOverTheApi
         }
     }
 
-    private static IError Refusal(string slug) =>
+    private static IError CreateRefusal(string slug) =>
         slug switch
         {
             "import-url-invalid" => new ImportUrlInvalid(),

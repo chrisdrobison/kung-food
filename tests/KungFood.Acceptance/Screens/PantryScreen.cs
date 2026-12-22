@@ -37,7 +37,7 @@ public sealed class PantryScreen(Device device)
             () => form.Locator("[data-pantry-add-location]").ClickAsync(),
             response => response.Url.EndsWith("/pantry/locations", StringComparison.Ordinal)
         );
-        await Expect(LocationOf(name)).ToBeVisibleAsync();
+        await Expect(FindLocation(name)).ToBeVisibleAsync();
     }
 
     public async Task AddFoodAsync(string location, string search)
@@ -57,7 +57,7 @@ public sealed class PantryScreen(Device device)
 
     public async Task SetStateAsync(string foodId, string state)
     {
-        await RowOf(foodId).Locator("[data-pantry-state]").ClickAsync();
+        await FindRow(foodId).Locator("[data-pantry-state]").ClickAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () =>
                 device
@@ -69,7 +69,7 @@ public sealed class PantryScreen(Device device)
 
     public async Task MoveAsync(string foodId, string location)
     {
-        await RowOf(foodId).Locator("[data-pantry-menu]").ClickAsync();
+        await FindRow(foodId).Locator("[data-pantry-menu]").ClickAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () =>
                 device
@@ -84,7 +84,7 @@ public sealed class PantryScreen(Device device)
 
     public async Task LocationsShouldSitSideBySideAsync()
     {
-        var boxes = await LocationBoxesAsync();
+        var boxes = await ReadLocationBoxesAsync();
         for (var i = 1; i < boxes.Count; i++)
         {
             if (Math.Abs(boxes[i].Y - boxes[0].Y) > 2 || boxes[i].X < boxes[i - 1].X + 100)
@@ -94,7 +94,7 @@ public sealed class PantryScreen(Device device)
 
     public async Task LocationsShouldSitOneUnderTheOtherAsync()
     {
-        var boxes = await LocationBoxesAsync();
+        var boxes = await ReadLocationBoxesAsync();
         for (var i = 1; i < boxes.Count; i++)
         {
             if (Math.Abs(boxes[i].X - boxes[0].X) > 2 || boxes[i].Y < boxes[i - 1].Y + 20)
@@ -103,12 +103,12 @@ public sealed class PantryScreen(Device device)
     }
 
     public async Task RowShouldBeAtMostAsync(string foodId, int height) =>
-        Within(await HeightAsync(RowOf(foodId)), max: height);
+        AssertWithin(await MeasureHeightAsync(FindRow(foodId)), max: height);
 
     public async Task RowShouldBeAtLeastAsync(string foodId, int height) =>
-        Within(await HeightAsync(RowOf(foodId)), min: height);
+        AssertWithin(await MeasureHeightAsync(FindRow(foodId)), min: height);
 
-    private async Task<IReadOnlyList<(double X, double Y)>> LocationBoxesAsync()
+    private async Task<IReadOnlyList<(double X, double Y)>> ReadLocationBoxesAsync()
     {
         var locations = Page.Locator("[data-pantry-location]");
         await Expect(locations).ToHaveCountAsync(3);
@@ -121,26 +121,26 @@ public sealed class PantryScreen(Device device)
         return boxes;
     }
 
-    private static async Task<double> HeightAsync(ILocator row) =>
+    private static async Task<double> MeasureHeightAsync(ILocator row) =>
         (await row.BoundingBoxAsync())!.Height;
 
-    private static void Within(double height, int? min = null, int? max = null)
+    private static void AssertWithin(double height, int? min = null, int? max = null)
     {
         if (height < (min ?? 0) || height > (max ?? double.MaxValue))
             throw new Exception($"Expected a height of {min}..{max} px but it is {height} px");
     }
 
-    private ILocator RowOf(string foodId) =>
+    private ILocator FindRow(string foodId) =>
         Page.Locator($"[data-pantry-stock][data-food-id='{foodId}']");
 
     public async Task ShouldShowAsync(string location, string foodId, string state) =>
         await Expect(
-                LocationOf(location)
+                FindLocation(location)
                     .Locator($"[data-pantry-stock][data-food-id='{foodId}'][data-state='{state}']")
             )
             .ToBeVisibleAsync();
 
-    private ILocator LocationOf(string name) =>
+    private ILocator FindLocation(string name) =>
         Page.Locator("[data-pantry-location]")
             .Filter(new() { Has = device.Page.GetByRole(AriaRole.Heading, new() { Name = name }) });
 }

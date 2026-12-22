@@ -19,8 +19,8 @@ public class RecipeRemovalKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Dressing();
-        var kept = Dressing();
+        var recipe = CreateDressingRecipe();
+        var kept = CreateDressingRecipe();
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
         await recipes.ReplaceAsync(
             seeded.HouseholdA,
@@ -59,7 +59,7 @@ public class RecipeRemovalKeptApart
         )
             await Assert
                 .That(
-                    await Databases.Scalar<long>(
+                    await Databases.QueryScalarAsync<long>(
                         admin,
                         $"SELECT count(*) FROM \"{table}\" WHERE \"{column}\" = @id",
                         ("id", id)
@@ -76,7 +76,7 @@ public class RecipeRemovalKeptApart
         )
             await Assert
                 .That(
-                    await Databases.Scalar<long>(
+                    await Databases.QueryScalarAsync<long>(
                         admin,
                         $"SELECT count(*) FROM \"{table}\" WHERE \"{column}\" = @id",
                         ("id", id)
@@ -85,7 +85,7 @@ public class RecipeRemovalKeptApart
                 .IsEqualTo(0L);
         await Assert
             .That(
-                await Databases.Scalar<long>(
+                await Databases.QueryScalarAsync<long>(
                     admin,
                     "SELECT count(*) FROM \"StepIngredientLinks\" WHERE \"StepId\" = @id",
                     ("id", kept.StepGroups[0].Steps[0].Id)
@@ -101,7 +101,7 @@ public class RecipeRemovalKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Dressing();
+        var recipe = CreateDressingRecipe();
         await recipes.AddAsync(seeded.HouseholdB, recipe, seeded.AccountB);
 
         var removedByA = await recipes.RemoveAsync(seeded.HouseholdA, recipe.Id);
@@ -121,7 +121,7 @@ public class RecipeRemovalKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
-        var drafted = await DraftedImportAsync(imports, seeded.HouseholdA, seeded.AccountA);
+        var drafted = await SaveDraftedImportAsync(imports, seeded.HouseholdA, seeded.AccountA);
         var recipeId = Guid.NewGuid();
         await imports.MarkSavedAsync(seeded.HouseholdA, drafted.Id, recipeId);
         var recipeDeletedAt = Saved.AddHours(1);
@@ -171,7 +171,7 @@ public class RecipeRemovalKeptApart
         await Assert.That(read.RecipeId).IsNull();
     }
 
-    private static async Task<Import> DraftedImportAsync(
+    private static async Task<Import> SaveDraftedImportAsync(
         IImportRepository imports,
         Guid household,
         Guid account
@@ -214,7 +214,7 @@ public class RecipeRemovalKeptApart
         return import;
     }
 
-    private static Recipe Dressing()
+    private static Recipe CreateDressingRecipe()
     {
         var oil = new IngredientLine(Guid.NewGuid(), "olive oil", null, "oil", null);
         var lemon = new IngredientLine(Guid.NewGuid(), "lemon", null, "lemon", null);

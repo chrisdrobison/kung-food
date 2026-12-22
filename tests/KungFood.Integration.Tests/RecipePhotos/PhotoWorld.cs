@@ -14,7 +14,7 @@ internal sealed record PhotoWorld(UseCaseSystem App, Caller Sam, Recipe Recipe)
 {
     public static async Task<PhotoWorld> StartAsync(UseCaseSystem app)
     {
-        var sam = await app.NewHouseholdAsync();
+        var sam = await app.CreateHouseholdAsync();
         var recipe = (
             await app.Send<Result<Recipe>>(
                 new CreateRecipe(
@@ -33,7 +33,7 @@ internal sealed record PhotoWorld(UseCaseSystem App, Caller Sam, Recipe Recipe)
         return new PhotoWorld(app, sam, recipe);
     }
 
-    public int Blobs => App.Blobs.CountOf(Sam.HouseholdId);
+    public int Blobs => App.Blobs.CountHeldBlobs(Sam.HouseholdId);
 
     public Task<Result<RecipePhoto>> AddAsync(
         byte[] picture,
@@ -50,7 +50,7 @@ internal sealed record PhotoWorld(UseCaseSystem App, Caller Sam, Recipe Recipe)
     public async Task<Recipe> ReadAsync(Caller? caller = null) =>
         (await App.Send<Result<Recipe>>(new GetRecipe(caller ?? Sam, Recipe.Id))).Value;
 
-    public Task<Result<Blob>> ImageAsync(
+    public Task<Result<Blob>> ReadImageAsync(
         string variant,
         Caller? caller = null,
         Guid? recipeId = null
@@ -60,10 +60,10 @@ internal sealed record PhotoWorld(UseCaseSystem App, Caller Sam, Recipe Recipe)
         );
 
     /// <summary>Waits for the photo's background work and returns the photo.</summary>
-    public async Task<RecipePhoto> SettledAsync(Caller? caller = null)
+    public async Task<RecipePhoto> WaitUntilSettledAsync(Caller? caller = null)
     {
         RecipePhoto? photo = null;
-        await Eventually.Must(
+        await Eventually.MustHoldAsync(
             async () =>
             {
                 photo = (await ReadAsync(caller)).Photo;
@@ -74,6 +74,6 @@ internal sealed record PhotoWorld(UseCaseSystem App, Caller Sam, Recipe Recipe)
         return photo!;
     }
 
-    public Task<bool> UntilBlobsAsync(int expected) =>
+    public Task<bool> WaitForBlobCountAsync(int expected) =>
         Eventually.Is(() => Task.FromResult(Blobs == expected));
 }

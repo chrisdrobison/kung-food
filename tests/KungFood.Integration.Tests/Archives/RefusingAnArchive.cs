@@ -12,9 +12,9 @@ public class RefusingAnArchive
     public required UseCaseSystem App { get; init; }
 
     private static byte[] Toast =>
-        ArchiveFiles.Text(ExportFixtures.Expected("handwritten-toast.jsonld"));
+        ArchiveFiles.EncodeUtf8(ExportFixtures.ReadExpectedFile("handwritten-toast.jsonld"));
 
-    private static byte[] Good() =>
+    private static byte[] CreateValidArchive() =>
         ArchiveFiles.Zip(
             ("manifest.json", ArchiveFiles.Manifest),
             ("recipes/toast-1.jsonld", Toast)
@@ -22,18 +22,18 @@ public class RefusingAnArchive
 
     private async Task AssertRefusedAsync(byte[] upload, ArchiveProblem problem)
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
-        var started = await App.Start(sam, upload);
+        var started = await App.StartRestoreAsync(sam, upload);
 
         await Assert.That(started.IsFailed).IsTrue();
         await Assert.That(started.Errors[0]).IsTypeOf<ArchiveRefused>();
         await Assert.That(((ArchiveRefused)started.Errors[0]).Problem).IsEqualTo(problem);
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(0);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(0);
         await Assert
             .That(await App.Send<IReadOnlyList<ArchiveRestore>>(new ListArchiveRestores(sam)))
             .IsEmpty();
-        await Assert.That(await App.RecipesOf(sam)).IsEmpty();
+        await Assert.That(await App.ListRecipesAsync(sam)).IsEmpty();
     }
 
     [Test]
@@ -41,12 +41,15 @@ public class RefusingAnArchive
 
     [Test]
     public Task A_file_that_is_not_a_zip_is_refused() =>
-        AssertRefusedAsync(ArchiveFiles.Text("a recipe in plain text"), ArchiveProblem.NotAZip);
+        AssertRefusedAsync(
+            ArchiveFiles.EncodeUtf8("a recipe in plain text"),
+            ArchiveProblem.NotAZip
+        );
 
     [Test]
     public Task A_zip_that_is_cut_short_is_refused()
     {
-        var zip = Good();
+        var zip = CreateValidArchive();
         return AssertRefusedAsync(zip[..(zip.Length / 2)], ArchiveProblem.NotAZip);
     }
 
@@ -66,7 +69,7 @@ public class RefusingAnArchive
     public Task A_manifest_that_is_not_a_version_1_manifest_is_refused(string manifest) =>
         AssertRefusedAsync(
             ArchiveFiles.Zip(
-                ("manifest.json", ArchiveFiles.Text(manifest)),
+                ("manifest.json", ArchiveFiles.EncodeUtf8(manifest)),
                 ("recipes/toast-1.jsonld", Toast)
             ),
             ArchiveProblem.NotAKungFoodArchive
@@ -142,22 +145,22 @@ public class RefusingAnArchive
     [Test]
     public async Task An_entry_that_unpacks_to_far_more_than_it_claims_to_be_is_refused_before_anything_is_added()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var bomb = ArchiveFiles.Zip(
             ("manifest.json", ArchiveFiles.Manifest),
             ("recipes/toast-1.jsonld", Toast),
             ("recipes/bomb.jsonld", new byte[3 * 1024 * 1024])
         );
 
-        var restore = await App.Run(sam, bomb);
+        var restore = await App.BringInArchiveAsync(sam, bomb);
 
         await Assert.That(restore.Status).IsEqualTo(ArchiveRestoreStatus.Failed);
         await Assert.That(restore.Failure).IsEqualTo(ArchiveProblem.TooCompressed);
         await Assert.That(restore.Summary).IsNull();
         await Assert.That(restore.Blob).IsNull();
-        await Assert.That(await App.RecipesOf(sam)).IsEmpty();
-        await Eventually.Must(
-            () => Task.FromResult(App.Blobs.CountOf(sam.HouseholdId) == 0),
+        await Assert.That(await App.ListRecipesAsync(sam)).IsEmpty();
+        await Eventually.MustHoldAsync(
+            () => Task.FromResult(App.Blobs.CountHeldBlobs(sam.HouseholdId) == 0),
             "the upload to be removed"
         );
     }
@@ -165,8 +168,8 @@ public class RefusingAnArchive
     [Test]
     public async Task A_finished_restore_is_not_run_again()
     {
-        var sam = await App.NewHouseholdAsync();
-        var done = await App.Run(sam, Good());
+        var sam = await App.CreateHouseholdAsync();
+        var done = await App.BringInArchiveAsync(sam, CreateValidArchive());
 
         await App.Send(new RunArchiveRestore(sam, done.Id));
 
@@ -177,18 +180,18 @@ public class RefusingAnArchive
         await Assert.That(read.FinishedAt).IsEqualTo(done.FinishedAt);
         await Assert.That(read.Summary!.Added).IsEqualTo(1);
         await Assert.That(read.Summary.AlreadyHere).IsEqualTo(0);
-        await Assert.That((await App.RecipesOf(sam)).Count).IsEqualTo(1);
+        await Assert.That((await App.ListRecipesAsync(sam)).Count).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_restore_of_another_household_is_not_run_by_this_one()
     {
-        var (sam, lee) = await App.TwoHouseholdsAsync();
-        var started = await App.Start(sam, Good());
-        await App.Settled(sam, started.Value.Id);
+        var (sam, lee) = await App.CreateTwoHouseholdsAsync();
+        var started = await App.StartRestoreAsync(sam, CreateValidArchive());
+        await App.WaitUntilSettledAsync(sam, started.Value.Id);
 
         await App.Send(new RunArchiveRestore(lee, started.Value.Id));
 
-        await Assert.That(await App.RecipesOf(lee)).IsEmpty();
+        await Assert.That(await App.ListRecipesAsync(lee)).IsEmpty();
     }
 }

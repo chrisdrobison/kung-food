@@ -12,18 +12,18 @@ public sealed class CookbookActivityScreen(Device device)
     private ILocator Sheet =>
         device.Page.GetByRole(AriaRole.Dialog).Locator("[data-activity-sheet]");
 
-    private ILocator Tile(string cookbook) =>
+    private ILocator FindTile(string cookbook) =>
         Main.Locator("[data-cookbook-row]").Filter(new() { HasText = cookbook });
 
     public Task ShouldShowOnTheTileAsync(string cookbook, string text) =>
-        Expect(Tile(cookbook).Locator("[data-cookbook-row-new]")).ToHaveTextAsync(text);
+        Expect(FindTile(cookbook).Locator("[data-cookbook-row-new]")).ToHaveTextAsync(text);
 
     public Task ShouldShowNothingNewOnTheTileAsync(string cookbook) =>
-        Expect(Tile(cookbook).Locator("[data-cookbook-row-new]")).ToHaveCountAsync(0);
+        Expect(FindTile(cookbook).Locator("[data-cookbook-row-new]")).ToHaveCountAsync(0);
 
     public async Task OpenTheCookbookAsync(string cookbook)
     {
-        await Tile(cookbook).ClickAsync();
+        await FindTile(cookbook).ClickAsync();
         await Expect(Main.Locator("[data-cookbook-name]")).ToContainTextAsync(cookbook);
     }
 

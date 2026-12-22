@@ -7,7 +7,7 @@ public class CoverageOfIngredientFoods
 {
     private sealed record Row(string Text, string? Expected);
 
-    private static IReadOnlyList<Row> Rows() =>
+    private static IReadOnlyList<Row> GetRows() =>
         [
             .. File.ReadAllLines(
                     Path.Combine(AppContext.BaseDirectory, "Rules", "Foods", "ingredient-foods.tsv")
@@ -20,7 +20,7 @@ public class CoverageOfIngredientFoods
     [Test]
     public async Task The_fixture_holds_at_least_two_hundred_foods_and_some_with_no_food()
     {
-        var rows = Rows();
+        var rows = GetRows();
 
         await Assert.That(rows.Count).IsGreaterThanOrEqualTo(200);
         await Assert.That(rows.Count(r => r.Expected is null)).IsGreaterThanOrEqualTo(20);
@@ -37,7 +37,9 @@ public class CoverageOfIngredientFoods
         var catalogue = FoodSeed.BuildCatalogue();
 
         await Assert
-            .That(Rows().Where(r => r.Expected is not null && catalogue.Find(r.Expected) is null))
+            .That(
+                GetRows().Where(r => r.Expected is not null && catalogue.Find(r.Expected) is null)
+            )
             .IsEmpty();
     }
 
@@ -45,7 +47,7 @@ public class CoverageOfIngredientFoods
     public async Task At_least_85_percent_of_the_texts_with_a_food_match_it_and_none_matches_a_wrong_food()
     {
         var catalogue = FoodSeed.BuildCatalogue();
-        var rows = Rows();
+        var rows = GetRows();
         var results = rows.Select(r => (Row: r, Got: catalogue.Match(r.Text)?.Id)).ToList();
         var withFood = results.Where(r => r.Row.Expected is not null).ToList();
         var right = withFood.Count(r => r.Got == r.Row.Expected);

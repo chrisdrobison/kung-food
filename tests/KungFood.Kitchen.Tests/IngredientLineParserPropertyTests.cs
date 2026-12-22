@@ -67,7 +67,7 @@ public class IngredientLineParserPropertyTests
     [Test]
     public void Parsing_any_text_never_throws_and_keeps_the_original_unchanged()
     {
-        Lines.Holds(text =>
+        Lines.AssertHolds(text =>
             IngredientLineParser.Parse(text).Original == text ? null : "the original text changed"
         );
     }
@@ -75,7 +75,7 @@ public class IngredientLineParserPropertyTests
     [Test]
     public void An_unparsed_line_has_no_parts_and_a_parsed_line_has_food_and_no_empty_note()
     {
-        Lines.Holds(text =>
+        Lines.AssertHolds(text =>
         {
             var parsed = IngredientLineParser.Parse(text);
             return parsed.IsParsed
@@ -91,7 +91,7 @@ public class IngredientLineParserPropertyTests
     [Test]
     public void Parsing_the_same_text_twice_gives_the_same_result()
     {
-        Lines.Holds(text =>
+        Lines.AssertHolds(text =>
             IngredientLineParser.Parse(text) == IngredientLineParser.Parse(text)
                 ? null
                 : "two parses differ"

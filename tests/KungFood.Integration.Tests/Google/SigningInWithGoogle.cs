@@ -20,7 +20,7 @@ public class SigningInWithGoogle
     [Test]
     public async Task The_server_says_google_is_available()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
 
         var providers = await browser.Get("/api/auth/providers");
 
@@ -37,7 +37,7 @@ public class SigningInWithGoogle
     [Test]
     public async Task The_challenge_goes_to_the_provider_with_a_code_flow_pkce_state_and_nonce()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
 
         var location = await GoogleFlow.Begin(browser, "/api/auth/google/sign-in");
 
@@ -61,8 +61,8 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_new_visitor_signs_in_with_google_and_gets_an_account_a_household_and_a_session()
     {
-        using var browser = NewBrowser();
-        var alex = System.Google.NewPerson();
+        using var browser = CreateBrowser();
+        var alex = System.Google.CreatePerson();
 
         var finished = await GoogleFlow.Run(
             browser,
@@ -91,13 +91,13 @@ public class SigningInWithGoogle
     [Test]
     public async Task The_session_cookie_is_the_same_one_a_passkey_sign_in_sets()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
 
         await GoogleFlow.Run(
             browser,
             System.Google,
             "/api/auth/google/sign-in",
-            System.Google.NewPerson()
+            System.Google.CreatePerson()
         );
 
         await Assert.That(browser.Cookies.Keys).Contains("kf.session");
@@ -106,15 +106,15 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_returning_visitor_signs_in_to_the_same_account_and_starts_no_second_household()
     {
-        var alex = System.Google.NewPerson();
-        using var first = NewBrowser();
+        var alex = System.Google.CreatePerson();
+        using var first = CreateBrowser();
         await GoogleFlow.Run(first, System.Google, "/api/auth/google/sign-in", alex);
         var created = (
             await (await first.Get("/api/auth/me")).Content.ReadFromJsonAsync<AccountBody>()
         )!;
         await first.Post("/api/auth/sign-out");
 
-        using var second = NewBrowser();
+        using var second = CreateBrowser();
         await GoogleFlow.Run(second, System.Google, "/api/auth/google/sign-in", alex);
         var returned = (
             await (await second.Get("/api/auth/me")).Content.ReadFromJsonAsync<AccountBody>()
@@ -141,11 +141,11 @@ public class SigningInWithGoogle
     public async Task A_passkey_account_that_links_google_signs_in_to_the_same_account_with_either_method()
     {
         var passkey = new SoftwareAuthenticator();
-        var (account, signedIn) = await PasskeyAccount(passkey);
-        var alex = System.Google.NewPerson();
+        var (account, signedIn) = await CreatePasskeyAccountAsync(passkey);
+        var alex = System.Google.CreatePerson();
 
         var linked = await GoogleFlow.Run(signedIn, System.Google, "/api/auth/google/link", alex);
-        using var viaGoogle = NewBrowser();
+        using var viaGoogle = CreateBrowser();
         await GoogleFlow.Run(viaGoogle, System.Google, "/api/auth/google/sign-in", alex);
         var googleMe = (
             await (await viaGoogle.Get("/api/auth/me")).Content.ReadFromJsonAsync<AccountBody>()
@@ -174,11 +174,11 @@ public class SigningInWithGoogle
     [Test]
     public async Task Linking_works_when_the_google_email_differs_from_the_account_email()
     {
-        var (account, signedIn) = await PasskeyAccount(new SoftwareAuthenticator());
-        var alex = System.Google.NewPerson(emailVerified: false);
+        var (account, signedIn) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
+        var alex = System.Google.CreatePerson(emailVerified: false);
 
         await GoogleFlow.Run(signedIn, System.Google, "/api/auth/google/link", alex);
-        using var viaGoogle = NewBrowser();
+        using var viaGoogle = CreateBrowser();
         var finished = await GoogleFlow.Run(
             viaGoogle,
             System.Google,
@@ -201,23 +201,23 @@ public class SigningInWithGoogle
     [Test]
     public async Task The_sign_in_methods_list_what_an_account_has()
     {
-        var (_, signedIn) = await PasskeyAccount(new SoftwareAuthenticator());
-        var before = await Methods(signedIn);
+        var (_, signedIn) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
+        var before = await GetSignInMethodsAsync(signedIn);
         await GoogleFlow.Run(
             signedIn,
             System.Google,
             "/api/auth/google/link",
-            System.Google.NewPerson()
+            System.Google.CreatePerson()
         );
-        var after = await Methods(signedIn);
-        using var googleOnly = NewBrowser();
+        var after = await GetSignInMethodsAsync(signedIn);
+        using var googleOnly = CreateBrowser();
         await GoogleFlow.Run(
             googleOnly,
             System.Google,
             "/api/auth/google/sign-in",
-            System.Google.NewPerson()
+            System.Google.CreatePerson()
         );
-        var google = await Methods(googleOnly);
+        var google = await GetSignInMethodsAsync(googleOnly);
 
         await Assert.That(before.GetProperty("passkeys").GetInt32()).IsEqualTo(1);
         await Assert.That(before.GetProperty("externalLogins").GetArrayLength()).IsEqualTo(0);
@@ -231,10 +231,10 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_removed_google_link_is_gone_from_the_list_and_no_longer_signs_in_to_the_account()
     {
-        var (account, signedIn) = await PasskeyAccount(new SoftwareAuthenticator());
-        var alex = System.Google.NewPerson();
+        var (account, signedIn) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
+        var alex = System.Google.CreatePerson();
         await GoogleFlow.Run(signedIn, System.Google, "/api/auth/google/link", alex);
-        var subject = (await Methods(signedIn))
+        var subject = (await GetSignInMethodsAsync(signedIn))
             .GetProperty("externalLogins")[0]
             .GetProperty("subject")
             .GetString();
@@ -242,7 +242,7 @@ public class SigningInWithGoogle
         var removed = await signedIn.Delete(
             $"/api/auth/external-logins/google/{Uri.EscapeDataString(subject!)}"
         );
-        using var viaGoogle = NewBrowser();
+        using var viaGoogle = CreateBrowser();
         await GoogleFlow.Run(viaGoogle, System.Google, "/api/auth/google/sign-in", alex);
         var googleMe = (
             await (await viaGoogle.Get("/api/auth/me")).Content.ReadFromJsonAsync<AccountBody>()
@@ -250,7 +250,11 @@ public class SigningInWithGoogle
 
         await Assert.That(removed.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That((await Methods(signedIn)).GetProperty("externalLogins").GetArrayLength())
+            .That(
+                (await GetSignInMethodsAsync(signedIn))
+                    .GetProperty("externalLogins")
+                    .GetArrayLength()
+            )
             .IsEqualTo(0);
         await Assert.That(googleMe.Id).IsNotEqualTo(account.Id);
     }
@@ -258,26 +262,28 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_google_identity_already_linked_to_another_account_cannot_be_linked_again()
     {
-        var alex = System.Google.NewPerson();
-        var (_, first) = await PasskeyAccount(new SoftwareAuthenticator());
+        var alex = System.Google.CreatePerson();
+        var (_, first) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
         await GoogleFlow.Run(first, System.Google, "/api/auth/google/link", alex);
-        var (_, second) = await PasskeyAccount(new SoftwareAuthenticator());
+        var (_, second) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
 
         var refused = await GoogleFlow.Run(second, System.Google, "/api/auth/google/link", alex);
 
         await Assert.That(refused.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
         await AssertProblem(refused, "external-login-taken");
         await Assert
-            .That((await Methods(second)).GetProperty("externalLogins").GetArrayLength())
+            .That(
+                (await GetSignInMethodsAsync(second)).GetProperty("externalLogins").GetArrayLength()
+            )
             .IsEqualTo(0);
     }
 
     [Test]
     public async Task A_new_visitor_whose_verified_email_belongs_to_a_passkey_account_is_refused_and_told_to_link()
     {
-        var (account, signedIn) = await PasskeyAccount(new SoftwareAuthenticator());
-        var alex = System.Google.NewPerson(email: account.Email);
-        using var browser = NewBrowser();
+        var (account, signedIn) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
+        var alex = System.Google.CreatePerson(email: account.Email);
+        using var browser = CreateBrowser();
 
         var refused = await GoogleFlow.Run(
             browser,
@@ -300,7 +306,7 @@ public class SigningInWithGoogle
             .IsEqualTo(1);
 
         await GoogleFlow.Run(signedIn, System.Google, "/api/auth/google/link", alex);
-        using var afterLinking = NewBrowser();
+        using var afterLinking = CreateBrowser();
         await GoogleFlow.Run(afterLinking, System.Google, "/api/auth/google/sign-in", alex);
         await Assert
             .That(
@@ -316,8 +322,8 @@ public class SigningInWithGoogle
     [Test]
     public async Task An_unverified_email_creates_no_account_and_signs_nobody_in()
     {
-        var alex = System.Google.NewPerson(emailVerified: false);
-        using var browser = NewBrowser();
+        var alex = System.Google.CreatePerson(emailVerified: false);
+        using var browser = CreateBrowser();
 
         var refused = await GoogleFlow.Run(
             browser,
@@ -351,8 +357,8 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_tampered_state_is_rejected_and_nobody_is_signed_in()
     {
-        var alex = System.Google.NewPerson();
-        using var browser = NewBrowser();
+        var alex = System.Google.CreatePerson();
+        using var browser = CreateBrowser();
 
         var refused = await GoogleFlow.Run(
             browser,
@@ -379,11 +385,13 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_callback_answered_in_a_browser_that_never_began_the_sign_in_is_rejected()
     {
-        var alex = System.Google.NewPerson();
-        using var victim = NewBrowser();
+        var alex = System.Google.CreatePerson();
+        using var victim = CreateBrowser();
         var authorize = await GoogleFlow.Begin(victim, "/api/auth/google/sign-in");
-        using var attacker = NewBrowser();
-        var callback = await attacker.Get(StandInGoogle.Approve(authorize, alex).ToString());
+        using var attacker = CreateBrowser();
+        var callback = await attacker.Get(
+            StandInGoogle.BuildSignedInUrl(authorize, alex).ToString()
+        );
 
         var response = await attacker.Get(callback.Headers.Location!.ToString());
 
@@ -396,10 +404,12 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_callback_replayed_after_a_sign_in_is_rejected()
     {
-        var alex = System.Google.NewPerson();
-        using var browser = NewBrowser();
+        var alex = System.Google.CreatePerson();
+        using var browser = CreateBrowser();
         var authorize = await GoogleFlow.Begin(browser, "/api/auth/google/sign-in");
-        var callback = (await browser.Get(StandInGoogle.Approve(authorize, alex).ToString()))
+        var callback = (
+            await browser.Get(StandInGoogle.BuildSignedInUrl(authorize, alex).ToString())
+        )
             .Headers
             .Location!;
         await browser.Get(callback.ToString());
@@ -425,13 +435,13 @@ public class SigningInWithGoogle
         string expected
     )
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
 
         var finished = await GoogleFlow.Run(
             browser,
             System.Google,
             $"/api/auth/google/sign-in?returnUrl={Uri.EscapeDataString(returnUrl)}",
-            System.Google.NewPerson()
+            System.Google.CreatePerson()
         );
 
         await Assert.That(finished.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
@@ -441,13 +451,13 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_non_local_return_path_is_not_followed_after_linking_either()
     {
-        var (_, signedIn) = await PasskeyAccount(new SoftwareAuthenticator());
+        var (_, signedIn) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
 
         var finished = await GoogleFlow.Run(
             signedIn,
             System.Google,
             $"/api/auth/google/link?returnUrl={Uri.EscapeDataString("https://evil.example")}",
-            System.Google.NewPerson()
+            System.Google.CreatePerson()
         );
 
         await Assert.That(finished.Headers.Location!.OriginalString).IsEqualTo("/");
@@ -456,7 +466,7 @@ public class SigningInWithGoogle
     [Test]
     public async Task Linking_needs_a_session()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
 
         var response = await browser.Get("/api/auth/google/link");
 
@@ -466,11 +476,11 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_link_begun_by_one_account_cannot_be_finished_by_another()
     {
-        var alex = System.Google.NewPerson();
-        var (_, first) = await PasskeyAccount(new SoftwareAuthenticator());
-        var (_, second) = await PasskeyAccount(new SoftwareAuthenticator());
+        var alex = System.Google.CreatePerson();
+        var (_, first) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
+        var (_, second) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
         var authorize = await GoogleFlow.Begin(first, "/api/auth/google/link");
-        var callback = (await first.Get(StandInGoogle.Approve(authorize, alex).ToString()))
+        var callback = (await first.Get(StandInGoogle.BuildSignedInUrl(authorize, alex).ToString()))
             .Headers
             .Location!;
         var complete = (await first.Get(callback.ToString())).Headers.Location!;
@@ -483,20 +493,22 @@ public class SigningInWithGoogle
         await Assert.That(refused.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await AssertProblem(refused, "external-sign-in-failed");
         await Assert
-            .That((await Methods(second)).GetProperty("externalLogins").GetArrayLength())
+            .That(
+                (await GetSignInMethodsAsync(second)).GetProperty("externalLogins").GetArrayLength()
+            )
             .IsEqualTo(0);
     }
 
     [Test]
     public async Task A_browser_whose_email_is_unverified_is_sent_back_to_the_sign_in_page()
     {
-        using var browser = NewBrowser(navigating: true);
+        using var browser = CreateBrowser(navigating: true);
 
         var back = await GoogleFlow.Run(
             browser,
             System.Google,
             "/api/auth/google/sign-in?returnUrl=%2Fpantry",
-            System.Google.NewPerson(emailVerified: false)
+            System.Google.CreatePerson(emailVerified: false)
         );
 
         await Assert.That(back.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
@@ -509,14 +521,14 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_browser_whose_email_belongs_to_a_passkey_account_is_sent_back_to_the_sign_in_page()
     {
-        var (account, _) = await PasskeyAccount(new SoftwareAuthenticator());
-        using var browser = NewBrowser(navigating: true);
+        var (account, _) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
+        using var browser = CreateBrowser(navigating: true);
 
         var back = await GoogleFlow.Run(
             browser,
             System.Google,
             "/api/auth/google/sign-in",
-            System.Google.NewPerson(email: account.Email)
+            System.Google.CreatePerson(email: account.Email)
         );
 
         await Assert
@@ -527,13 +539,13 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_browser_that_fails_the_callback_is_sent_back_to_the_sign_in_page()
     {
-        using var browser = NewBrowser(navigating: true);
+        using var browser = CreateBrowser(navigating: true);
 
         var back = await GoogleFlow.Run(
             browser,
             System.Google,
             "/api/auth/google/sign-in",
-            System.Google.NewPerson(),
+            System.Google.CreatePerson(),
             callback => new Uri(Regex.Replace(callback.AbsoluteUri, "state=[^&]+", "state=forged"))
         );
 
@@ -545,11 +557,11 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_signed_in_browser_refused_a_link_is_sent_back_to_the_account_page()
     {
-        var alex = System.Google.NewPerson();
-        var (_, first) = await PasskeyAccount(new SoftwareAuthenticator());
+        var alex = System.Google.CreatePerson();
+        var (_, first) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
         await GoogleFlow.Run(first, System.Google, "/api/auth/google/link", alex);
-        var (_, second) = await PasskeyAccount(new SoftwareAuthenticator());
-        using var navigating = NewBrowser(navigating: true);
+        var (_, second) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
+        using var navigating = CreateBrowser(navigating: true);
         navigating.SetCookies(second.Cookies);
 
         var taken = await GoogleFlow.Run(navigating, System.Google, "/api/auth/google/link", alex);
@@ -557,7 +569,7 @@ public class SigningInWithGoogle
             navigating,
             System.Google,
             "/api/auth/google/link",
-            System.Google.NewPerson(),
+            System.Google.CreatePerson(),
             callback => new Uri(Regex.Replace(callback.AbsoluteUri, "state=[^&]+", "state=forged"))
         );
 
@@ -572,15 +584,15 @@ public class SigningInWithGoogle
     [Test]
     public async Task A_browser_that_links_google_is_sent_back_to_where_it_asked()
     {
-        var (_, signedIn) = await PasskeyAccount(new SoftwareAuthenticator());
-        using var navigating = NewBrowser(navigating: true);
+        var (_, signedIn) = await CreatePasskeyAccountAsync(new SoftwareAuthenticator());
+        using var navigating = CreateBrowser(navigating: true);
         navigating.SetCookies(signedIn.Cookies);
 
         var back = await GoogleFlow.Run(
             navigating,
             System.Google,
             $"/api/auth/google/link?returnUrl={Uri.EscapeDataString("/account?linked=google")}",
-            System.Google.NewPerson()
+            System.Google.CreatePerson()
         );
 
         await Assert
@@ -588,10 +600,10 @@ public class SigningInWithGoogle
             .IsEqualTo("/account?linked=google");
     }
 
-    private Browser NewBrowser(bool navigating = false) =>
+    private Browser CreateBrowser(bool navigating = false) =>
         new(System.App.GetEndpoint("api", "http"), followRedirects: false, navigating);
 
-    private async Task<(AccountBody Account, Browser SignedIn)> PasskeyAccount(
+    private async Task<(AccountBody Account, Browser SignedIn)> CreatePasskeyAccountAsync(
         SoftwareAuthenticator passkey
     )
     {
@@ -606,12 +618,12 @@ public class SigningInWithGoogle
         await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var account = (await finish.Content.ReadFromJsonAsync<AccountBody>())!;
 
-        var api = NewBrowser();
+        var api = CreateBrowser();
         api.SetCookies(web.Cookies);
         return (account, api);
     }
 
-    private static async Task<JsonElement> Methods(Browser browser)
+    private static async Task<JsonElement> GetSignInMethodsAsync(Browser browser)
     {
         var response = await browser.Get("/api/auth/sign-in-methods");
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);

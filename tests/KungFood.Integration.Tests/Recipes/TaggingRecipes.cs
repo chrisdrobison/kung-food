@@ -29,7 +29,7 @@ public class TaggingRecipes
             )
         );
 
-    private async Task<IReadOnlyList<RecipeListing>> Listed(
+    private async Task<IReadOnlyList<RecipeListing>> ListRecipesAsync(
         Caller who,
         string? search = null,
         params string[] tags
@@ -38,16 +38,16 @@ public class TaggingRecipes
             await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who, search, tags))
         ).Value;
 
-    private async Task<IReadOnlyList<RecipeTagCount>> Tags(Caller who) =>
+    private async Task<IReadOnlyList<RecipeTagCount>> ListTagsAsync(Caller who) =>
         await App.Send<IReadOnlyList<RecipeTagCount>>(new ListRecipeTags(who));
 
-    private string Titles(IEnumerable<RecipeListing> listed) =>
+    private string JoinTitles(IEnumerable<RecipeListing> listed) =>
         string.Join(", ", listed.Select(r => r.Title));
 
     [Test]
     public async Task A_refused_update_leaves_the_stored_tags_alone()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = (await Create(sam, "Chili", "weeknight")).Value;
 
         var refused = await Change(sam, made, "a", "A");
@@ -61,7 +61,7 @@ public class TaggingRecipes
     [Test]
     public async Task An_update_replaces_the_tags_and_one_that_leaves_them_out_removes_them()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = (await Create(sam, "Chili", "weeknight", "spicy")).Value;
 
         var changed = (await Change(sam, made, "spicy", "freezes well")).Value;
@@ -74,7 +74,7 @@ public class TaggingRecipes
     [Test]
     public async Task History_names_the_tags_added_and_removed()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = (await Create(sam, "Chili", "weeknight", "spicy")).Value;
         await Change(sam, made, "spicy", "freezes well");
 
@@ -105,7 +105,7 @@ public class TaggingRecipes
         TagProblem problem
     )
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         string[] tags = kind switch
         {
             "long" => ["fine", new string('t', 41)],
@@ -120,13 +120,13 @@ public class TaggingRecipes
         var refusal = (RecipeTagInvalid)refused.Errors.Single();
         await Assert.That(refusal.Field).IsEqualTo(field);
         await Assert.That(refusal.Problem).IsEqualTo(problem);
-        await Assert.That(await Listed(sam)).IsEmpty();
+        await Assert.That(await ListRecipesAsync(sam)).IsEmpty();
     }
 
     [Test]
     public async Task Filtering_by_more_than_ten_tags_is_refused()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var refused = await App.Send<Result<IReadOnlyList<RecipeListing>>>(
             new ListRecipes(sam, null, [.. Enumerable.Range(0, 11).Select(i => $"t{i}")])

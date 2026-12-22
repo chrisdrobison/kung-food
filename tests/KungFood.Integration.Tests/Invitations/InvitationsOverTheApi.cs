@@ -17,11 +17,11 @@ public class InvitationsOverTheApi
     [Test]
     public async Task A_person_who_accepts_an_invitation_made_over_the_api_becomes_a_member()
     {
-        using var samsBrowser = NewBrowser();
-        using var alexsBrowser = NewBrowser();
+        using var samsBrowser = CreateBrowser();
+        using var alexsBrowser = CreateBrowser();
         var sam = await Register(samsBrowser, "Sam");
         var alex = await Register(alexsBrowser, "Alex");
-        var household = await HouseholdOf(samsBrowser);
+        var household = await GetHouseholdIdAsync(samsBrowser);
         var before = DateTimeOffset.UtcNow;
         var invitation = await Invite(samsBrowser, household);
 
@@ -49,11 +49,11 @@ public class InvitationsOverTheApi
     [Test]
     public async Task Only_the_hash_of_the_token_is_stored_and_a_used_invitation_records_who_used_it()
     {
-        using var samsBrowser = NewBrowser();
-        using var alexsBrowser = NewBrowser();
+        using var samsBrowser = CreateBrowser();
+        using var alexsBrowser = CreateBrowser();
         await Register(samsBrowser, "Sam");
         var alex = await Register(alexsBrowser, "Alex");
-        var invitation = await Invite(samsBrowser, await HouseholdOf(samsBrowser));
+        var invitation = await Invite(samsBrowser, await GetHouseholdIdAsync(samsBrowser));
         await alexsBrowser.Post("/api/invitations/accept", new { token = invitation.Token });
 
         var hash = SHA256.HashData(Encoding.ASCII.GetBytes(invitation.Token));
@@ -80,14 +80,14 @@ public class InvitationsOverTheApi
     [Test]
     public async Task Two_people_accepting_at_once_cannot_both_get_in()
     {
-        using var samsBrowser = NewBrowser();
+        using var samsBrowser = CreateBrowser();
         await Register(samsBrowser, "Sam");
-        var household = await HouseholdOf(samsBrowser);
+        var household = await GetHouseholdIdAsync(samsBrowser);
 
         for (var round = 0; round < 3; round++)
         {
             var invitation = await Invite(samsBrowser, household);
-            var browsers = Enumerable.Range(0, 8).Select(_ => NewBrowser()).ToList();
+            var browsers = Enumerable.Range(0, 8).Select(_ => CreateBrowser()).ToList();
             try
             {
                 foreach (var (browser, index) in browsers.Select((b, i) => (b, i)))
@@ -126,7 +126,7 @@ public class InvitationsOverTheApi
         }
     }
 
-    private static async Task<Guid> HouseholdOf(Browser browser)
+    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
     {
         var response = await browser.Get("/api/households");
         return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
@@ -140,9 +140,12 @@ public class InvitationsOverTheApi
     }
 
     private async Task<long> Count(string sql, params (string Name, object Value)[] parameters) =>
-        Convert.ToInt64(await Scalar(sql, parameters));
+        Convert.ToInt64(await QueryScalarAsync(sql, parameters));
 
-    private async Task<object?> Scalar(string sql, params (string Name, object Value)[] parameters)
+    private async Task<object?> QueryScalarAsync(
+        string sql,
+        params (string Name, object Value)[] parameters
+    )
     {
         await using var connection = new NpgsqlConnection(
             await System.App.GetConnectionStringAsync("kungfood")
@@ -154,7 +157,7 @@ public class InvitationsOverTheApi
         return await command.ExecuteScalarAsync();
     }
 
-    private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
+    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task<AccountBody> Register(Browser browser, string displayName)
     {

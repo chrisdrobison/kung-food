@@ -30,9 +30,10 @@ public class NamingASimilarFood
 
     private static readonly Guid Recipe = Guid.NewGuid();
 
-    private static RecipeLineText Line(string text) => new(Recipe, Guid.NewGuid(), text, null);
+    private static RecipeLineText CreateLine(string text) =>
+        new(Recipe, Guid.NewGuid(), text, null);
 
-    private static HouseholdPantry Pantry(params (string Food, StockState State)[] stock) =>
+    private static HouseholdPantry CreatePantry(params (string Food, StockState State)[] stock) =>
         new([
             new PantryLocation(
                 Guid.NewGuid(),
@@ -41,7 +42,7 @@ public class NamingASimilarFood
             ),
         ]);
 
-    private static RecipePantryFit FitOf(
+    private static RecipePantryFit ComputeFit(
         SimilarFoods similar,
         Substitutes table,
         HouseholdPantry pantry,
@@ -57,13 +58,15 @@ public class NamingASimilarFood
             new Dictionary<string, DateOnly>()
         );
 
-    private static RecipePantryFit FitOf(HouseholdPantry pantry, params RecipeLineText[] lines) =>
-        FitOf(Groups, Substitutes.None, pantry, lines);
+    private static RecipePantryFit ComputeFit(
+        HouseholdPantry pantry,
+        params RecipeLineText[] lines
+    ) => ComputeFit(Groups, Substitutes.None, pantry, lines);
 
     [Test]
     public async Task A_line_to_buy_names_a_similar_food_on_hand_and_stays_to_buy_and_missing()
     {
-        var fit = FitOf(Pantry(("trout", StockState.Have)), Line("1 lb salmon"));
+        var fit = ComputeFit(CreatePantry(("trout", StockState.Have)), CreateLine("1 lb salmon"));
 
         await Assert.That(fit.Lines[0].Fit).IsEqualTo(LineFit.ToBuy);
         await Assert
@@ -76,7 +79,7 @@ public class NamingASimilarFood
     [Test]
     public async Task A_food_that_is_low_counts_as_on_hand()
     {
-        var fit = FitOf(Pantry(("trout", StockState.Low)), Line("1 lb salmon"));
+        var fit = ComputeFit(CreatePantry(("trout", StockState.Low)), CreateLine("1 lb salmon"));
 
         await Assert
             .That(fit.Lines[0].Similar)
@@ -88,11 +91,11 @@ public class NamingASimilarFood
     {
         var table = new Substitutes([new Substitute("buttermilk", ["milk"], "Use milk.")]);
 
-        var fit = FitOf(
+        var fit = ComputeFit(
             Groups,
             table,
-            Pantry(("milk", StockState.Have), ("kefir", StockState.Have)),
-            Line("1 cup buttermilk")
+            CreatePantry(("milk", StockState.Have), ("kefir", StockState.Have)),
+            CreateLine("1 cup buttermilk")
         );
 
         await Assert.That(fit.Lines[0].Fit).IsEqualTo(LineFit.Substitute);
@@ -104,11 +107,11 @@ public class NamingASimilarFood
     {
         var table = new Substitutes([new Substitute("buttermilk", ["milk", "lemon"], "Use milk.")]);
 
-        var fit = FitOf(
+        var fit = ComputeFit(
             Groups,
             table,
-            Pantry(("milk", StockState.Have), ("kefir", StockState.Have)),
-            Line("1 cup buttermilk")
+            CreatePantry(("milk", StockState.Have), ("kefir", StockState.Have)),
+            CreateLine("1 cup buttermilk")
         );
 
         await Assert.That(fit.Lines[0].Fit).IsEqualTo(LineFit.ToBuy);
@@ -120,8 +123,11 @@ public class NamingASimilarFood
     [Test]
     public async Task A_similar_food_that_is_out_or_a_staple_the_pantry_does_not_list_is_not_named()
     {
-        var isOut = FitOf(Pantry(("trout", StockState.Out)), Line("1 lb salmon"));
-        var unlisted = FitOf(Pantry(("carrot", StockState.Have)), Line("1 lb salmon"));
+        var isOut = ComputeFit(CreatePantry(("trout", StockState.Out)), CreateLine("1 lb salmon"));
+        var unlisted = ComputeFit(
+            CreatePantry(("carrot", StockState.Have)),
+            CreateLine("1 lb salmon")
+        );
 
         await Assert.That(isOut.Lines[0].Similar).IsEmpty();
         await Assert.That(unlisted.Lines[0].Similar).IsEmpty();
@@ -130,13 +136,13 @@ public class NamingASimilarFood
     [Test]
     public async Task A_line_on_hand_or_a_food_in_no_group_names_no_similar_food()
     {
-        var pantry = Pantry(
+        var pantry = CreatePantry(
             ("salmon", StockState.Have),
             ("trout", StockState.Have),
             ("milk", StockState.Have)
         );
 
-        var fit = FitOf(pantry, Line("1 lb salmon"), Line("1 carrot"));
+        var fit = ComputeFit(pantry, CreateLine("1 lb salmon"), CreateLine("1 carrot"));
 
         await Assert.That(fit.Lines[0].Fit).IsEqualTo(LineFit.OnHand);
         await Assert.That(fit.Lines[0].Similar).IsEmpty();
@@ -147,19 +153,19 @@ public class NamingASimilarFood
     [Test]
     public async Task A_food_an_eater_does_not_eat_is_left_out_and_the_next_on_hand_is_named()
     {
-        var pantry = Pantry(("trout", StockState.Have), ("mackerel", StockState.Have));
+        var pantry = CreatePantry(("trout", StockState.Have), ("mackerel", StockState.Have));
 
-        var next = FitOf(
+        var next = ComputeFit(
             Groups.Without(new HashSet<string> { "trout" }),
             Substitutes.None,
             pantry,
-            Line("1 lb salmon")
+            CreateLine("1 lb salmon")
         );
-        var none = FitOf(
+        var none = ComputeFit(
             Groups.Without(new HashSet<string> { "trout", "mackerel" }),
             Substitutes.None,
             pantry,
-            Line("1 lb salmon")
+            CreateLine("1 lb salmon")
         );
 
         await Assert
@@ -171,13 +177,13 @@ public class NamingASimilarFood
     [Test]
     public async Task At_most_two_are_named_in_the_order_of_the_groups()
     {
-        var fit = FitOf(
-            Pantry(
+        var fit = ComputeFit(
+            CreatePantry(
                 ("sardine", StockState.Have),
                 ("mackerel", StockState.Have),
                 ("trout", StockState.Have)
             ),
-            Line("1 lb salmon")
+            CreateLine("1 lb salmon")
         );
 
         await Assert
@@ -201,10 +207,10 @@ public class NamingASimilarFood
     [Test]
     public async Task A_line_with_a_similar_food_is_still_missing_in_the_recipe_list()
     {
-        var pantry = Pantry(("trout", StockState.Have));
+        var pantry = CreatePantry(("trout", StockState.Have));
 
         var fits = PantryRecipeFits.AssessRecipes(
-            [Line("1 lb salmon")],
+            [CreateLine("1 lb salmon")],
             Catalogue,
             PantryRules.FindOnHandFoods(pantry),
             PantryRules.FindOutOfStockFoods(pantry),

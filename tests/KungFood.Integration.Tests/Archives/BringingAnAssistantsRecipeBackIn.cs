@@ -15,18 +15,18 @@ public class BringingAnAssistantsRecipeBackIn
     [Test]
     public async Task A_recipe_an_assistant_wrote_keeps_its_token_name_and_source_through_the_household_archive_and_gets_no_import()
     {
-        var (sam, lee) = await App.TwoHouseholdsAsync();
+        var (sam, lee) = await App.CreateTwoHouseholdsAsync();
         App.Clock.Set(Today);
         var made = await AssistantRecipes.Save(
             App,
-            AssistantRecipes.Make(sam, sourceUrl: "https://cooks.example/stew")
+            AssistantRecipes.CreateSaveCommand(sam, sourceUrl: "https://cooks.example/stew")
         );
         var archive = await App.Download(sam);
 
-        var restore = await App.Run(lee, ArchiveFiles.Zip(archive));
+        var restore = await App.BringInArchiveAsync(lee, ArchiveFiles.Zip(archive));
 
         await Assert.That(restore.Summary!.Added).IsEqualTo(1);
-        var listing = (await App.RecipesOf(lee)).Single();
+        var listing = (await App.ListRecipesAsync(lee)).Single();
         var provenance = (await App.Read(lee, listing.Id)).Provenance!;
         await Assert.That(provenance.Method).IsEqualTo(ExtractionSource.AssistantSaved);
         await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.Assistant);

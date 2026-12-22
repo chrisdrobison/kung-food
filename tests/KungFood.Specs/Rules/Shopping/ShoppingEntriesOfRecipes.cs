@@ -10,13 +10,13 @@ public class ShoppingEntriesOfRecipes
     [Test]
     public async Task Each_line_is_an_entry_of_its_catalogue_food_that_remembers_the_recipe_and_its_line()
     {
-        var pancakes = RecipeOf(
+        var pancakes = CreateRecipe(
             "Pancakes",
-            Line("1/3 cup milk", 1, Unit.Cup, "milk", denominator: 3),
-            Line("3 eggs", 3, null, "egg")
+            CreateLine("1/3 cup milk", 1, Unit.Cup, "milk", denominator: 3),
+            CreateLine("3 eggs", 3, null, "egg")
         );
 
-        var entries = Entries(pancakes);
+        var entries = CreateShoppingEntries(pancakes);
 
         await Assert.That(entries.Select(e => e.FoodId!)).IsEquivalentTo(["milk", "egg"]);
         await Assert.That(entries[0].Text).IsEqualTo("Milk");
@@ -31,13 +31,13 @@ public class ShoppingEntriesOfRecipes
     [Test]
     public async Task A_recipe_at_twice_the_scale_doubles_every_amount_exactly()
     {
-        var pancakes = RecipeOf(
+        var pancakes = CreateRecipe(
             "Pancakes",
-            Line("1/3 cup milk", 1, Unit.Cup, "milk", denominator: 3),
-            Line("3 eggs", 3, null, "egg")
+            CreateLine("1/3 cup milk", 1, Unit.Cup, "milk", denominator: 3),
+            CreateLine("3 eggs", 3, null, "egg")
         );
 
-        var entries = Entries(pancakes, new Rational(2));
+        var entries = CreateShoppingEntries(pancakes, new Rational(2));
 
         await Assert
             .That(entries[0].Contribution.Quantity)
@@ -51,9 +51,9 @@ public class ShoppingEntriesOfRecipes
     [Test]
     public async Task A_fractional_scale_is_applied_exactly()
     {
-        var pancakes = RecipeOf("Pancakes", Line("1/3 cup milk", 1, Unit.Cup, "milk", 3));
+        var pancakes = CreateRecipe("Pancakes", CreateLine("1/3 cup milk", 1, Unit.Cup, "milk", 3));
 
-        var entries = Entries(pancakes, new Rational(3, 2));
+        var entries = CreateShoppingEntries(pancakes, new Rational(3, 2));
 
         await Assert
             .That(entries.Single().Contribution.Quantity)
@@ -64,15 +64,15 @@ public class ShoppingEntriesOfRecipes
     [Test]
     public async Task Lines_left_out_are_not_entries()
     {
-        var pancakes = RecipeOf(
+        var pancakes = CreateRecipe(
             "Pancakes",
-            Line("2 cups flour", 2, Unit.Cup, "flour"),
-            Line("1 lemon", 1, null, "lemon"),
-            Line("1 tsp salt", 1, Unit.Teaspoon, "salt")
+            CreateLine("2 cups flour", 2, Unit.Cup, "flour"),
+            CreateLine("1 lemon", 1, null, "lemon"),
+            CreateLine("1 tsp salt", 1, Unit.Teaspoon, "salt")
         );
         var lemon = pancakes.IngredientGroups[0].Lines[1].Id;
 
-        var entries = Entries(pancakes, null, lemon);
+        var entries = CreateShoppingEntries(pancakes, null, lemon);
 
         await Assert.That(entries.Select(e => e.FoodId!)).IsEquivalentTo(["flour", "salt"]);
     }
@@ -80,12 +80,12 @@ public class ShoppingEntriesOfRecipes
     [Test]
     public async Task A_line_the_catalogue_does_not_know_is_an_entry_of_no_food_named_by_its_food_text()
     {
-        var first = RecipeOf(
+        var first = CreateRecipe(
             "First",
-            Line("2 tbsp unicorn glitter", 2, Unit.Tablespoon, "unicorn glitter")
+            CreateLine("2 tbsp unicorn glitter", 2, Unit.Tablespoon, "unicorn glitter")
         );
 
-        var entry = Entries(first).Single();
+        var entry = CreateShoppingEntries(first).Single();
 
         await Assert.That(entry.FoodId).IsNull();
         await Assert.That(entry.Text).IsEqualTo("unicorn glitter");
@@ -97,9 +97,9 @@ public class ShoppingEntriesOfRecipes
     [Test]
     public async Task A_line_with_no_amount_is_an_entry_that_adds_none()
     {
-        var soup = RecipeOf("Soup", Line("salt", null, null, "salt"));
+        var soup = CreateRecipe("Soup", CreateLine("salt", null, null, "salt"));
 
-        var entry = Entries(soup).Single();
+        var entry = CreateShoppingEntries(soup).Single();
 
         await Assert.That(entry.FoodId).IsEqualTo("salt");
         await Assert.That(entry.Contribution.Quantity).IsNull();

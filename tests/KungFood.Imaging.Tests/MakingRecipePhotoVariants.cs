@@ -26,7 +26,7 @@ public class MakingRecipePhotoVariants
 
     private static async Task<
         IReadOnlyList<(int Edge, ImageVariantFormat Format, ImageFacts Facts, byte[] Bytes)>
-    > AllAsync(byte[] source, int longest)
+    > CreateAllVariantsAsync(byte[] source, int longest)
     {
         var planned = new List<(int Edge, ImageVariantFormat Format)>();
         foreach (var edge in RecipePhotoRules.ChooseEdges(longest))
@@ -34,7 +34,7 @@ public class MakingRecipePhotoVariants
             planned.Add((edge, format));
 
         var outcome = await ImagingHost
-            .Processor()
+            .CreateProcessor()
             .WriteVariantsAsync(
                 source,
                 [
@@ -56,9 +56,12 @@ public class MakingRecipePhotoVariants
     public async Task A_portrait_heic_taken_sideways_gets_upright_variants_never_wider_than_asked()
     {
         var source = ImageFixtures.Read("heic-portrait-rotated.heic");
-        var stored = ImagingHost.Processor().ReadFacts(source).Value!;
+        var stored = ImagingHost.CreateProcessor().ReadFacts(source).Value!;
 
-        var variants = await AllAsync(source, Math.Max(stored.DisplayWidth, stored.DisplayHeight));
+        var variants = await CreateAllVariantsAsync(
+            source,
+            Math.Max(stored.DisplayWidth, stored.DisplayHeight)
+        );
 
         await Assert.That(stored.DisplayHeight).IsGreaterThan(stored.DisplayWidth);
         await Assert
@@ -78,7 +81,7 @@ public class MakingRecipePhotoVariants
         var source = WithLocation(ImageFixtures.Read("photo-12mp.jpg"));
         await Assert.That(Encoding.Latin1.GetString(source).Contains("GPSLatitude")).IsTrue();
 
-        var variants = await AllAsync(source, 4032);
+        var variants = await CreateAllVariantsAsync(source, 4032);
 
         await Assert.That(variants.Count).IsEqualTo(8);
         foreach (var (edge, format, _, bytes) in variants)
@@ -97,7 +100,7 @@ public class MakingRecipePhotoVariants
     {
         var source = ImageFixtures.Read("orientation-1.jpg");
 
-        var variants = await AllAsync(source, 960);
+        var variants = await CreateAllVariantsAsync(source, 960);
 
         await Assert.That(variants.Select(v => v.Edge).Distinct()).IsEquivalentTo([320, 640, 1280]);
         var covering = variants

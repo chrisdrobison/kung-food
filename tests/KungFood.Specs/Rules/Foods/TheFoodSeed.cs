@@ -7,7 +7,7 @@ namespace KungFood.Specs.Rules.Foods;
 public partial class TheFoodSeed
 {
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
-    private static partial Regex Slug();
+    private static partial Regex MatchSlug();
 
     [Test]
     public async Task It_holds_at_least_three_hundred_foods_with_other_names()
@@ -23,7 +23,7 @@ public partial class TheFoodSeed
     {
         var foods = FoodSeed.Foods;
 
-        await Assert.That(foods.Where(f => !Slug().IsMatch(f.Id))).IsEmpty();
+        await Assert.That(foods.Where(f => !MatchSlug().IsMatch(f.Id))).IsEmpty();
         await Assert.That(foods.Where(f => string.IsNullOrWhiteSpace(f.Name))).IsEmpty();
         await Assert.That(foods.Select(f => f.Id).Distinct().Count()).IsEqualTo(foods.Count);
         await Assert
@@ -38,16 +38,16 @@ public partial class TheFoodSeed
     public async Task Seasonings_scale_sublinearly_things_you_cannot_split_in_whole_numbers_and_the_rest_linearly()
     {
         var foods = FoodSeed.Foods;
-        ScaleMode Mode(string id) => foods.Single(f => f.Id == id).ScaleMode;
+        ScaleMode GetScaleMode(string id) => foods.Single(f => f.Id == id).ScaleMode;
 
         await Assert.That(foods.Where(f => !Enum.IsDefined(f.ScaleMode))).IsEmpty();
-        await Assert.That(Mode("salt")).IsEqualTo(ScaleMode.Sublinear);
-        await Assert.That(Mode("cayenne-pepper")).IsEqualTo(ScaleMode.Sublinear);
-        await Assert.That(Mode("hot-sauce")).IsEqualTo(ScaleMode.Sublinear);
-        await Assert.That(Mode("egg")).IsEqualTo(ScaleMode.Discrete);
-        await Assert.That(Mode("bay-leaf")).IsEqualTo(ScaleMode.Discrete);
-        await Assert.That(Mode("cinnamon-stick")).IsEqualTo(ScaleMode.Discrete);
-        await Assert.That(Mode("onion")).IsEqualTo(ScaleMode.Linear);
+        await Assert.That(GetScaleMode("salt")).IsEqualTo(ScaleMode.Sublinear);
+        await Assert.That(GetScaleMode("cayenne-pepper")).IsEqualTo(ScaleMode.Sublinear);
+        await Assert.That(GetScaleMode("hot-sauce")).IsEqualTo(ScaleMode.Sublinear);
+        await Assert.That(GetScaleMode("egg")).IsEqualTo(ScaleMode.Discrete);
+        await Assert.That(GetScaleMode("bay-leaf")).IsEqualTo(ScaleMode.Discrete);
+        await Assert.That(GetScaleMode("cinnamon-stick")).IsEqualTo(ScaleMode.Discrete);
+        await Assert.That(GetScaleMode("onion")).IsEqualTo(ScaleMode.Linear);
         await Assert
             .That(
                 foods.Where(f =>
@@ -111,19 +111,25 @@ public partial class TheFoodSeed
     {
         var catalogue = FoodSeed.BuildCatalogue();
 
-        Rational Per(string food, string measure, string? preparation) =>
+        Rational GetGramsPerMeasure(string food, string measure, string? preparation) =>
             catalogue
                 .Find(food)!
                 .Portions.Single(p => p.Measure == measure && p.Preparation == preparation)
                 .ToWeightPortion()
                 .GramsPerOne;
 
-        await Assert.That(Per("flour", "cup", null)).IsEqualTo(new Rational(125));
-        await Assert.That(Per("onion", "cup", "chopped")).IsEqualTo(new Rational(160));
-        await Assert.That(Per("onion", "cup", "sliced")).IsEqualTo(new Rational(115));
-        await Assert.That(Per("garlic", "clove", null)).IsEqualTo(new Rational(3));
-        await Assert.That(Per("egg", "large", null)).IsEqualTo(new Rational(50));
-        await Assert.That(Per("butter", "tbsp", null)).IsEqualTo(new Rational(142, 10));
+        await Assert.That(GetGramsPerMeasure("flour", "cup", null)).IsEqualTo(new Rational(125));
+        await Assert
+            .That(GetGramsPerMeasure("onion", "cup", "chopped"))
+            .IsEqualTo(new Rational(160));
+        await Assert
+            .That(GetGramsPerMeasure("onion", "cup", "sliced"))
+            .IsEqualTo(new Rational(115));
+        await Assert.That(GetGramsPerMeasure("garlic", "clove", null)).IsEqualTo(new Rational(3));
+        await Assert.That(GetGramsPerMeasure("egg", "large", null)).IsEqualTo(new Rational(50));
+        await Assert
+            .That(GetGramsPerMeasure("butter", "tbsp", null))
+            .IsEqualTo(new Rational(142, 10));
         await Assert.That(catalogue.Find("flour")!.FdcId).IsEqualTo(168894);
     }
 

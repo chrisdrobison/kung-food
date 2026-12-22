@@ -2,20 +2,21 @@ namespace KungFood.Kitchen.Tests;
 
 public class UsVolumeDisplayTests
 {
-    public static IEnumerable<FixtureRow> Rows() => KitchenFixtures.Rows.Where(IsUsVolumeInUsView);
+    public static IEnumerable<DisplayFixtureRow> GetRows() =>
+        DisplayFixtures.Rows.Where(IsUsVolumeInUsView);
 
-    private static bool IsUsVolumeInUsView(FixtureRow row) =>
+    private static bool IsUsVolumeInUsView(DisplayFixtureRow row) =>
         row.View == UnitSystem.Us
         && row.Input.Unit is { Dimension: Dimension.Volume, System: UnitSystem.Us };
 
     [Test]
-    [MethodDataSource(nameof(Rows))]
-    public async Task Every_us_volume_row_displays_as_the_golden_table_says(FixtureRow row)
+    [MethodDataSource(nameof(GetRows))]
+    public async Task Every_us_volume_row_displays_as_the_golden_table_says(DisplayFixtureRow row)
     {
         var displayed = UsVolumeDisplay.Display(row.Input.Scale(row.Scale), row.Tolerance);
 
         await Assert
-            .That(KitchenFixtures.Describe(displayed))
+            .That(DisplayFixtures.Describe(displayed))
             .IsEqualTo(row.ExpectedStructure)
             .Because($"row '{row.Id}' structure");
         await Assert
@@ -25,9 +26,9 @@ public class UsVolumeDisplayTests
     }
 
     [Test]
-    public async Task The_us_volume_rows_are_still_there()
+    public async Task The_us_volume_rows_are_loaded()
     {
-        await Assert.That(Rows().Count()).IsGreaterThanOrEqualTo(183);
+        await Assert.That(GetRows().Count()).IsGreaterThanOrEqualTo(183);
     }
 
     [Test]

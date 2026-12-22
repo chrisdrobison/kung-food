@@ -15,13 +15,13 @@ public class CreatingRecipes
     [Test]
     public async Task A_line_with_only_its_text_has_no_structure()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var created = await App.Send<Result<Recipe>>(
             new CreateRecipe(
                 sam,
                 "Salad",
-                [new IngredientGroupInput(null, [Line("a handful of leaves")])],
+                [new IngredientGroupInput(null, [CreateLine("a handful of leaves")])],
                 []
             )
         );
@@ -38,7 +38,7 @@ public class CreatingRecipes
     [Arguments("   ")]
     public async Task A_recipe_with_no_title_is_refused_naming_the_field(string? title)
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var refused = await App.Send<Result<Recipe>>(new CreateRecipe(sam, title, [], []));
         var listed = (
@@ -53,30 +53,35 @@ public class CreatingRecipes
     [Test]
     public async Task A_part_that_is_not_valid_is_refused_naming_where_it_is()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
-        var blankLine = await Refusal(sam, [Group(Line(" "))], []);
-        var badUnit = await Refusal(
+        var blankLine = await GetRefusalAsync(sam, [CreateGroup(CreateLine(" "))], []);
+        var badUnit = await GetRefusalAsync(
             sam,
-            [Group(Line("x"), new IngredientLineInput("1 pinch salt", 1, 1, "pinch", null, null))],
+            [
+                CreateGroup(
+                    CreateLine("x"),
+                    new IngredientLineInput("1 pinch salt", 1, 1, "pinch", null, null)
+                ),
+            ],
             []
         );
-        var unitWithoutAmount = await Refusal(
+        var unitWithoutAmount = await GetRefusalAsync(
             sam,
-            [Group(new IngredientLineInput("cups", null, null, "cup", null, null))],
+            [CreateGroup(new IngredientLineInput("cups", null, null, "cup", null, null))],
             []
         );
-        var zeroDenominator = await Refusal(
+        var zeroDenominator = await GetRefusalAsync(
             sam,
-            [Group(new IngredientLineInput("x", 1, 0, null, null, null))],
+            [CreateGroup(new IngredientLineInput("x", 1, 0, null, null, null))],
             []
         );
-        var halfAQuantity = await Refusal(
+        var halfAQuantity = await GetRefusalAsync(
             sam,
-            [Group(new IngredientLineInput("x", 1, null, null, null, null))],
+            [CreateGroup(new IngredientLineInput("x", 1, null, null, null, null))],
             []
         );
-        var blankStep = await Refusal(
+        var blankStep = await GetRefusalAsync(
             sam,
             [],
             [
@@ -100,21 +105,21 @@ public class CreatingRecipes
     [Test]
     public async Task A_range_with_a_bad_upper_bound_is_refused_naming_the_field()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
-        var below = await Refusal(
+        var below = await GetRefusalAsync(
             sam,
-            [Group(new IngredientLineInput("x", 2, 1, "cup", null, null, 1, 1))],
+            [CreateGroup(new IngredientLineInput("x", 2, 1, "cup", null, null, 1, 1))],
             []
         );
-        var withoutLower = await Refusal(
+        var withoutLower = await GetRefusalAsync(
             sam,
-            [Group(new IngredientLineInput("x", null, null, null, null, null, 2, 1))],
+            [CreateGroup(new IngredientLineInput("x", null, null, null, null, null, 2, 1))],
             []
         );
-        var halfBound = await Refusal(
+        var halfBound = await GetRefusalAsync(
             sam,
-            [Group(new IngredientLineInput("x", 1, 1, null, null, null, 2, null))],
+            [CreateGroup(new IngredientLineInput("x", 1, 1, null, null, null, 2, null))],
             []
         );
 
@@ -126,7 +131,7 @@ public class CreatingRecipes
     [Test]
     public async Task Recipes_are_listed_by_title()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         await App.Send<Result<Recipe>>(new CreateRecipe(sam, "Waffles", [], []));
         await App.Send<Result<Recipe>>(new CreateRecipe(sam, "apple pie", [], []));
 
@@ -139,7 +144,7 @@ public class CreatingRecipes
             .IsEqualTo("apple pie|Waffles");
     }
 
-    private async Task<string> Refusal(
+    private async Task<string> GetRefusalAsync(
         Caller account,
         IReadOnlyList<IngredientGroupInput> ingredients,
         IReadOnlyList<StepGroupInput> steps
@@ -151,7 +156,8 @@ public class CreatingRecipes
         return ((RecipeInvalid)refused.Errors.Single()).Field;
     }
 
-    private IngredientGroupInput Group(params IngredientLineInput[] lines) => new(null, lines);
+    private IngredientGroupInput CreateGroup(params IngredientLineInput[] lines) =>
+        new(null, lines);
 
-    private IngredientLineInput Line(string text) => new(text, null, null, null, null, null);
+    private IngredientLineInput CreateLine(string text) => new(text, null, null, null, null, null);
 }

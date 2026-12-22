@@ -14,7 +14,7 @@ public class UpdatingRecipes
     [Test]
     public async Task A_new_line_gets_an_id_and_the_title_and_structure_are_replaced()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = await CreatePancakes(sam);
         var batter = made.IngredientGroups[0];
 
@@ -28,7 +28,7 @@ public class UpdatingRecipes
                     new IngredientGroupInput(
                         "Batter",
                         [
-                            Keep(batter.Lines[0]),
+                            ToDraft(batter.Lines[0]),
                             new IngredientLineInput(
                                 "1-2 tbsp sugar",
                                 1,
@@ -59,13 +59,13 @@ public class UpdatingRecipes
     [Test]
     public async Task An_id_that_is_not_the_recipes_or_is_used_twice_is_refused_naming_the_field()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = await CreatePancakes(sam);
         var other = await App.Send<Result<Recipe>>(
             new CreateRecipe(
                 sam,
                 "Other",
-                [new IngredientGroupInput(null, [Line("flour")])],
+                [new IngredientGroupInput(null, [CreateLine("flour")])],
                 [new StepGroupInput(null, [new("Stir.")])]
             )
         );
@@ -73,19 +73,19 @@ public class UpdatingRecipes
         var eggs = made.IngredientGroups[0].Lines[0];
         var groupId = made.IngredientGroups[0].Id;
 
-        var foreign = await Refusal(
+        var foreign = await GetRefusalAsync(
             sam,
             made,
-            [new IngredientGroupInput(null, [Line("flour") with { Id = foreignLine }])],
+            [new IngredientGroupInput(null, [CreateLine("flour") with { Id = foreignLine }])],
             []
         );
-        var duplicateLine = await Refusal(
+        var duplicateLine = await GetRefusalAsync(
             sam,
             made,
-            [new IngredientGroupInput(null, [Keep(eggs), Keep(eggs)], groupId)],
+            [new IngredientGroupInput(null, [ToDraft(eggs), ToDraft(eggs)], groupId)],
             []
         );
-        var duplicateGroup = await Refusal(
+        var duplicateGroup = await GetRefusalAsync(
             sam,
             made,
             [
@@ -94,13 +94,13 @@ public class UpdatingRecipes
             ],
             []
         );
-        var lineIdOnAGroup = await Refusal(
+        var lineIdOnAGroup = await GetRefusalAsync(
             sam,
             made,
             [new IngredientGroupInput(null, [], eggs.Id)],
             []
         );
-        var foreignStep = await Refusal(
+        var foreignStep = await GetRefusalAsync(
             sam,
             made,
             [],
@@ -117,7 +117,7 @@ public class UpdatingRecipes
     [Test]
     public async Task Reordered_step_groups_read_back_in_the_new_order_and_an_update_without_step_groups_leaves_none()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var made = await CreatePancakes(sam);
 
         var reordered = await App.Send<Result<Recipe>>(
@@ -126,8 +126,8 @@ public class UpdatingRecipes
                 made.Id,
                 1,
                 "Pancakes",
-                [.. made.IngredientGroups.Select(Keep)],
-                [.. made.StepGroups.AsEnumerable().Reverse().Select(Keep)]
+                [.. made.IngredientGroups.Select(ToDraft)],
+                [.. made.StepGroups.AsEnumerable().Reverse().Select(ToDraft)]
             )
         );
         var cleared = await App.Send<Result<Recipe>>(
@@ -149,8 +149,11 @@ public class UpdatingRecipes
                     account,
                     "Pancakes",
                     [
-                        new IngredientGroupInput("Batter", [Line("2 eggs"), Line("1 cup milk")]),
-                        new IngredientGroupInput("Topping", [Line("syrup")]),
+                        new IngredientGroupInput(
+                            "Batter",
+                            [CreateLine("2 eggs"), CreateLine("1 cup milk")]
+                        ),
+                        new IngredientGroupInput("Topping", [CreateLine("syrup")]),
                     ],
                     [
                         new StepGroupInput("Mix", [new("Whisk the eggs.")]),
@@ -160,7 +163,7 @@ public class UpdatingRecipes
             )
         ).Value;
 
-    private async Task<string> Refusal(
+    private async Task<string> GetRefusalAsync(
         Caller account,
         Recipe recipe,
         IReadOnlyList<IngredientGroupInput> ingredients,
@@ -173,10 +176,10 @@ public class UpdatingRecipes
         return ((RecipeInvalid)refused.Errors.Single()).Field;
     }
 
-    private IngredientGroupInput Keep(IngredientGroup group) =>
-        new(group.Name, [.. group.Lines.Select(Keep)], group.Id);
+    private IngredientGroupInput ToDraft(IngredientGroup group) =>
+        new(group.Name, [.. group.Lines.Select(ToDraft)], group.Id);
 
-    private StepGroupInput Keep(StepGroup group) =>
+    private StepGroupInput ToDraft(StepGroup group) =>
         new(
             group.Name,
             [
@@ -189,8 +192,8 @@ public class UpdatingRecipes
             group.Id
         );
 
-    private IngredientLineInput Keep(IngredientLine line) =>
+    private IngredientLineInput ToDraft(IngredientLine line) =>
         new(line.Text, null, null, null, line.Food, line.Note, Id: line.Id);
 
-    private IngredientLineInput Line(string text) => new(text, null, null, null, null, null);
+    private IngredientLineInput CreateLine(string text) => new(text, null, null, null, null, null);
 }

@@ -21,7 +21,7 @@ public class LiveShoppingListOverTheApi
 
     private sealed record Notice(string Entity, long Version);
 
-    private sealed class Scene : IAsyncDisposable
+    private sealed class LiveNoticeHost : IAsyncDisposable
     {
         private readonly List<HubConnection> _connections = [];
 
@@ -31,13 +31,13 @@ public class LiveShoppingListOverTheApi
         public Guid Robin { get; } = Guid.NewGuid();
         public EdgeOnlySite Site { get; } = new();
 
-        public Scene()
+        public LiveNoticeHost()
         {
-            Site.Member(Sam, Ours);
-            Site.Member(Robin, Theirs);
+            Site.AddMember(Sam, Ours);
+            Site.AddMember(Robin, Theirs);
         }
 
-        public Task TellAsync(
+        public Task SendNoticeAsync(
             Guid household,
             long version,
             LiveEntity entity = LiveEntity.ShoppingList
@@ -46,7 +46,7 @@ public class LiveShoppingListOverTheApi
                 .Services.GetRequiredService<ILiveNotices>()
                 .NotifyChangedAsync(household, entity, version);
 
-        public HubConnection Connection(Guid household, Guid? account)
+        public HubConnection CreateConnection(Guid household, Guid? account)
         {
             var connection = new HubConnectionBuilder()
                 .WithUrl(
@@ -83,14 +83,14 @@ public class LiveShoppingListOverTheApi
         }
     }
 
-    private static Channel<JsonElement> Listen(HubConnection connection)
+    private static Channel<JsonElement> ListenForNotices(HubConnection connection)
     {
         var notices = Channel.CreateUnbounded<JsonElement>();
         connection.On<JsonElement>("changed", notice => notices.Writer.TryWrite(notice));
         return notices;
     }
 
-    private static async Task<Notice> NextAsync(Channel<JsonElement> notices)
+    private static async Task<Notice> ReadNextNoticeAsync(Channel<JsonElement> notices)
     {
         using var timeout = new CancellationTokenSource(Patience);
         var notice = await notices.Reader.ReadAsync(timeout.Token);
@@ -122,7 +122,7 @@ public class LiveShoppingListOverTheApi
         }
     }
 
-    private static async Task<bool> NothingMoreAsync(Channel<JsonElement> notices)
+    private static async Task<bool> HasNoMoreNoticesAsync(Channel<JsonElement> notices)
     {
         await Task.Delay(Quiet);
         return !notices.Reader.TryPeek(out _);
@@ -131,12 +131,12 @@ public class LiveShoppingListOverTheApi
     [Test]
     public async Task A_member_connected_receives_a_notice_of_the_entity_and_its_version_and_no_list_data()
     {
-        await using var scene = new Scene();
-        var connection = scene.Connection(scene.Ours, scene.Sam);
-        var notices = Listen(connection);
+        await using var scene = new LiveNoticeHost();
+        var connection = scene.CreateConnection(scene.Ours, scene.Sam);
+        var notices = ListenForNotices(connection);
         await JoinAsync(connection);
 
-        await scene.TellAsync(scene.Ours, 1);
+        await scene.SendNoticeAsync(scene.Ours, 1);
 
         using var timeout = new CancellationTokenSource(Patience);
         var notice = await notices.Reader.ReadAsync(timeout.Token);
@@ -148,12 +148,12 @@ public class LiveShoppingListOverTheApi
     [Test]
     public async Task A_pantry_notice_is_named_pantry()
     {
-        await using var scene = new Scene();
-        var connection = scene.Connection(scene.Ours, scene.Sam);
-        var notices = Listen(connection);
+        await using var scene = new LiveNoticeHost();
+        var connection = scene.CreateConnection(scene.Ours, scene.Sam);
+        var notices = ListenForNotices(connection);
         await JoinAsync(connection);
 
-        await scene.TellAsync(scene.Ours, 5, LiveEntity.Pantry);
+        await scene.SendNoticeAsync(scene.Ours, 5, LiveEntity.Pantry);
 
         using var timeout = new CancellationTokenSource(Patience);
         var notice = await notices.Reader.ReadAsync(timeout.Token);
@@ -163,46 +163,48 @@ public class LiveShoppingListOverTheApi
     [Test]
     public async Task Each_notice_arrives_with_its_version_in_the_order_it_was_sent()
     {
-        await using var scene = new Scene();
-        var connection = scene.Connection(scene.Ours, scene.Sam);
-        var notices = Listen(connection);
+        await using var scene = new LiveNoticeHost();
+        var connection = scene.CreateConnection(scene.Ours, scene.Sam);
+        var notices = ListenForNotices(connection);
         await JoinAsync(connection);
 
-        await scene.TellAsync(scene.Ours, 1);
-        await scene.TellAsync(scene.Ours, 2);
-        await scene.TellAsync(scene.Ours, 3);
+        await scene.SendNoticeAsync(scene.Ours, 1);
+        await scene.SendNoticeAsync(scene.Ours, 2);
+        await scene.SendNoticeAsync(scene.Ours, 3);
 
-        await Assert.That((await NextAsync(notices)).Version).IsEqualTo(1);
-        await Assert.That((await NextAsync(notices)).Version).IsEqualTo(2);
-        await Assert.That((await NextAsync(notices)).Version).IsEqualTo(3);
+        await Assert.That((await ReadNextNoticeAsync(notices)).Version).IsEqualTo(1);
+        await Assert.That((await ReadNextNoticeAsync(notices)).Version).IsEqualTo(2);
+        await Assert.That((await ReadNextNoticeAsync(notices)).Version).IsEqualTo(3);
     }
 
     [Test]
     public async Task A_member_of_another_household_connected_to_their_own_receives_nothing_when_our_household_is_told()
     {
-        await using var scene = new Scene();
-        var theirs = scene.Connection(scene.Theirs, scene.Robin);
-        var theirNotices = Listen(theirs);
+        await using var scene = new LiveNoticeHost();
+        var theirs = scene.CreateConnection(scene.Theirs, scene.Robin);
+        var theirNotices = ListenForNotices(theirs);
         await JoinAsync(theirs);
 
-        await scene.TellAsync(scene.Ours, 1);
-        await scene.TellAsync(scene.Ours, 2);
+        await scene.SendNoticeAsync(scene.Ours, 1);
+        await scene.SendNoticeAsync(scene.Ours, 2);
 
-        await Assert.That(await NothingMoreAsync(theirNotices)).IsTrue();
-        await scene.TellAsync(scene.Theirs, 1);
-        await Assert.That(await NextAsync(theirNotices)).IsEqualTo(new Notice("shopping-list", 1));
-        await Assert.That(await NothingMoreAsync(theirNotices)).IsTrue();
+        await Assert.That(await HasNoMoreNoticesAsync(theirNotices)).IsTrue();
+        await scene.SendNoticeAsync(scene.Theirs, 1);
+        await Assert
+            .That(await ReadNextNoticeAsync(theirNotices))
+            .IsEqualTo(new Notice("shopping-list", 1));
+        await Assert.That(await HasNoMoreNoticesAsync(theirNotices)).IsTrue();
     }
 
     [Test]
     public async Task A_member_of_another_household_cannot_connect_to_our_notices()
     {
-        await using var scene = new Scene();
-        var connection = scene.Connection(scene.Ours, scene.Robin);
+        await using var scene = new LiveNoticeHost();
+        var connection = scene.CreateConnection(scene.Ours, scene.Robin);
 
         var refused = await FailsToConnect(connection);
         var response = await scene
-            .Site.Client(scene.Robin)
+            .Site.CreateClient(scene.Robin)
             .GetAsync($"/api/households/{scene.Ours}/live");
 
         await Assert.That(refused).IsTrue();
@@ -213,11 +215,13 @@ public class LiveShoppingListOverTheApi
     [Test]
     public async Task A_signed_out_caller_cannot_connect()
     {
-        await using var scene = new Scene();
-        var connection = scene.Connection(scene.Ours, account: null);
+        await using var scene = new LiveNoticeHost();
+        var connection = scene.CreateConnection(scene.Ours, account: null);
 
         var refused = await FailsToConnect(connection);
-        var response = await scene.Site.Client().GetAsync($"/api/households/{scene.Ours}/live");
+        var response = await scene
+            .Site.CreateClient()
+            .GetAsync($"/api/households/{scene.Ours}/live");
 
         await Assert.That(refused).IsTrue();
         await Assert.That(connection.State).IsEqualTo(HubConnectionState.Disconnected);

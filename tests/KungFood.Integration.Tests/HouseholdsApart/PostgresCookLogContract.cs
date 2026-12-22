@@ -16,13 +16,13 @@ public class PostgresCookLogContract : CookLogRepositoryContract
     protected override Task<ICookLogRepository> CreateRepositoryAsync() =>
         Host.GetAsync<ICookLogRepository>();
 
-    protected override Task<Guid> NewHouseholdAsync() => Host.NewHouseholdAsync();
+    protected override Task<Guid> CreateHouseholdAsync() => Host.CreateHouseholdAsync();
 
     protected override async Task AddRecipeAsync(Guid householdId, Guid recipeId) =>
         await (await Host.GetAsync<IRecipeRepository>()).AddAsync(
             householdId,
-            ContractRecipes.Soup(recipeId),
-            Host.AccountOf(householdId)
+            ContractRecipes.CreateSoup(recipeId),
+            Host.GetAccountId(householdId)
         );
 
     protected override async Task RemoveRecipeAsync(Guid householdId, Guid recipeId) =>

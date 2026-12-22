@@ -32,22 +32,22 @@ public partial class PrintedCookbookOverTheApi
         $"/api/households/{Household}/cookbooks/{CookbookId}/print";
 
     [GeneratedRegex("<style>(.*?)</style>", RegexOptions.Singleline)]
-    private static partial Regex StyleBlock();
+    private static partial Regex MatchStyleBlock();
 
     [GeneratedRegex("<script>(.*?)</script>", RegexOptions.Singleline)]
-    private static partial Regex ScriptBlock();
+    private static partial Regex MatchScriptBlock();
 
     [GeneratedRegex(@">\s+<")]
-    private static partial Regex WhitespaceBetweenTags();
+    private static partial Regex MatchWhitespaceBetweenTags();
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
         return site;
     }
 
-    private static Recipe Dish(Guid id, string title, RecipePhoto? photo = null) =>
+    private static Recipe CreateRecipe(Guid id, string title, RecipePhoto? photo = null) =>
         new(
             id,
             title,
@@ -77,7 +77,7 @@ public partial class PrintedCookbookOverTheApi
             Notes = ["Serve warm."],
         };
 
-    private static RecipePhoto Photo(Guid recipeId) =>
+    private static RecipePhoto CreatePhoto(Guid recipeId) =>
         new(
             Guid.Parse("11111111-1111-1111-1111-111111111111"),
             recipeId,
@@ -90,22 +90,33 @@ public partial class PrintedCookbookOverTheApi
             Day,
             Variants:
             [
-                Variant(320, 240, PhotoVariantFormat.WebP),
-                Variant(640, 480, PhotoVariantFormat.Avif),
-                Variant(640, 480, PhotoVariantFormat.WebP),
-                Variant(1280, 960, PhotoVariantFormat.WebP),
+                CreatePhotoVariant(320, 240, PhotoVariantFormat.WebP),
+                CreatePhotoVariant(640, 480, PhotoVariantFormat.Avif),
+                CreatePhotoVariant(640, 480, PhotoVariantFormat.WebP),
+                CreatePhotoVariant(1280, 960, PhotoVariantFormat.WebP),
             ]
         );
 
-    private static PhotoVariant Variant(int edge, int height, PhotoVariantFormat format) =>
-        new(edge, edge, height, format, new BlobId(Guid.NewGuid()), 10);
+    private static PhotoVariant CreatePhotoVariant(
+        int edge,
+        int height,
+        PhotoVariantFormat format
+    ) => new(edge, edge, height, format, new BlobId(Guid.NewGuid()), 10);
 
-    private static PrintableCookbook Weeknights(string name = "Weeknights", params Recipe[] recipes)
+    private static PrintableCookbook CreatePrintedCookbook(
+        string name = "Weeknights",
+        params Recipe[] recipes
+    )
     {
         var all =
             recipes.Length > 0
                 ? recipes
-                : [Dish(AntsId, "Ants"), Dish(BeansId, "Beans"), Dish(ChiliId, "Chili")];
+                :
+                [
+                    CreateRecipe(AntsId, "Ants"),
+                    CreateRecipe(BeansId, "Beans"),
+                    CreateRecipe(ChiliId, "Chili"),
+                ];
         return new PrintableCookbook(
             new Cookbook(
                 CookbookId,
@@ -122,7 +133,7 @@ public partial class PrintedCookbookOverTheApi
         );
     }
 
-    private static void PrintIs(EdgeOnlySite site, PrintableCookbook printed) =>
+    private static void StubPrintedCookbook(EdgeOnlySite site, PrintableCookbook printed) =>
         site
             .Bus.WhenInvokedMessageOf<GetPrintableCookbook>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
@@ -130,18 +141,18 @@ public partial class PrintedCookbookOverTheApi
             .RespondWith(Result.Ok(printed));
 
     /// <summary>Reads the HTML with void elements and inter-tag whitespace normalised.</summary>
-    private static async Task<string> Html(HttpResponseMessage response) =>
-        WhitespaceBetweenTags()
+    private static async Task<string> ReadHtmlAsync(HttpResponseMessage response) =>
+        MatchWhitespaceBetweenTags()
             .Replace((await response.Content.ReadAsStringAsync()).Replace(" />", ">"), "><");
 
     [Test]
     public async Task The_page_has_a_title_page_a_numbered_contents_that_links_each_recipe_and_a_page_per_recipe()
     {
-        using var site = Site();
-        PrintIs(site, Weeknights());
+        using var site = CreateSite();
+        StubPrintedCookbook(site, CreatePrintedCookbook());
 
-        var response = await site.Client(Sam).GetAsync(Address);
-        var html = await Html(response);
+        var response = await site.CreateClient(Sam).GetAsync(Address);
+        var html = await ReadHtmlAsync(response);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -199,10 +210,10 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task A_single_recipe_is_counted_in_the_singular()
     {
-        using var site = Site();
-        PrintIs(site, Weeknights("Solo", Dish(AntsId, "Ants")));
+        using var site = CreateSite();
+        StubPrintedCookbook(site, CreatePrintedCookbook("Solo", CreateRecipe(AntsId, "Ants")));
 
-        var html = await Html(await site.Client(Sam).GetAsync(Address));
+        var html = await ReadHtmlAsync(await site.CreateClient(Sam).GetAsync(Address));
 
         await Assert.That(html).Contains("1 recipe<").And.DoesNotContain("<h3>Desserts</h3>");
     }
@@ -210,11 +221,16 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task A_ready_photo_is_one_eager_image_from_the_household_photo_endpoint_and_photos_false_leaves_it_out()
     {
-        using var site = Site();
-        PrintIs(site, Weeknights("Photos", Dish(AntsId, "Ants", Photo(AntsId))));
+        using var site = CreateSite();
+        StubPrintedCookbook(
+            site,
+            CreatePrintedCookbook("Photos", CreateRecipe(AntsId, "Ants", CreatePhoto(AntsId)))
+        );
 
-        var with = await Html(await site.Client(Sam).GetAsync(Address));
-        var without = await Html(await site.Client(Sam).GetAsync(Address + "?photos=false"));
+        var with = await ReadHtmlAsync(await site.CreateClient(Sam).GetAsync(Address));
+        var without = await ReadHtmlAsync(
+            await site.CreateClient(Sam).GetAsync(Address + "?photos=false")
+        );
 
         await Assert
             .That(with)
@@ -230,10 +246,10 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task The_bar_has_a_print_button_a_toggle_and_the_line_about_saving_a_pdf()
     {
-        using var site = Site();
-        PrintIs(site, Weeknights());
+        using var site = CreateSite();
+        StubPrintedCookbook(site, CreatePrintedCookbook());
 
-        var html = await Html(await site.Client(Sam).GetAsync(Address));
+        var html = await ReadHtmlAsync(await site.CreateClient(Sam).GetAsync(Address));
 
         await Assert.That(html).Contains("<button type=\"button\" id=\"print\">Print</button>");
         await Assert.That(html).Contains("To save a PDF, choose Save as PDF in the print dialog.");
@@ -242,10 +258,13 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task Html_in_a_title_or_name_is_shown_as_text()
     {
-        using var site = Site();
-        PrintIs(site, Weeknights("<i>Book</i>", Dish(AntsId, "<script>alert(1)</script>")));
+        using var site = CreateSite();
+        StubPrintedCookbook(
+            site,
+            CreatePrintedCookbook("<i>Book</i>", CreateRecipe(AntsId, "<script>alert(1)</script>"))
+        );
 
-        var html = await Html(await site.Client(Sam).GetAsync(Address));
+        var html = await ReadHtmlAsync(await site.CreateClient(Sam).GetAsync(Address));
 
         await Assert
             .That(html)
@@ -258,13 +277,13 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task The_page_sends_the_privacy_headers_and_a_content_security_policy_that_allows_its_one_style_and_one_script_by_hash()
     {
-        using var site = Site();
-        PrintIs(site, Weeknights());
+        using var site = CreateSite();
+        StubPrintedCookbook(site, CreatePrintedCookbook());
 
-        var response = await site.Client(Sam).GetAsync(Address);
-        var html = await Html(response);
-        var style = StyleBlock().Match(html).Groups[1].Value;
-        var script = ScriptBlock().Match(html).Groups[1].Value;
+        var response = await site.CreateClient(Sam).GetAsync(Address);
+        var html = await ReadHtmlAsync(response);
+        var style = MatchStyleBlock().Match(html).Groups[1].Value;
+        var script = MatchScriptBlock().Match(html).Groups[1].Value;
         string Hash(string text) =>
             Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
@@ -291,9 +310,9 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task A_signed_out_request_is_refused()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().GetAsync(Address);
+        var response = await site.CreateClient().GetAsync(Address);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
@@ -302,11 +321,11 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task No_such_cookbook_is_a_404_problem()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetPrintableCookbook>()
             .RespondWith(Result.Fail<PrintableCookbook>(new NoSuchCookbook()));
 
-        var response = await site.Client(Sam).GetAsync(Address);
+        var response = await site.CreateClient(Sam).GetAsync(Address);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert

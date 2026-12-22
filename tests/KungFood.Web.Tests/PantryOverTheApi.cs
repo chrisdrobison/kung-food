@@ -76,21 +76,21 @@ public class PantryOverTheApi
         "Basmati rice"
     );
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
         return site;
     }
 
     [Test]
     public async Task The_pantry_is_a_200_of_locations_with_their_stock_states_and_exact_amounts()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetPantry>(q => q.Caller.HouseholdId == Household)
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var pantry = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -117,7 +117,7 @@ public class PantryOverTheApi
     [Test]
     public async Task The_fits_of_the_recipes_are_a_200_of_whether_stocked_and_each_recipes_missing_foods()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ListRecipePantryFits>(q =>
                 q.Caller.HouseholdId == Household && q.Today == Today
             )
@@ -138,7 +138,7 @@ public class PantryOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam).GetAsync($"{Root}/recipes?today=2026-12-16");
+        var response = await site.CreateClient(Sam).GetAsync($"{Root}/recipes?today=2026-12-16");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -151,7 +151,7 @@ public class PantryOverTheApi
     [Test]
     public async Task The_fit_of_a_recipe_is_a_200_with_the_fit_of_each_line_by_name()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var line = Guid.NewGuid();
         var sub = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<GetRecipePantryFit>(q =>
@@ -173,7 +173,7 @@ public class PantryOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .GetAsync($"{Root}/recipes/{RecipeId}?today=2026-12-16");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -192,10 +192,10 @@ public class PantryOverTheApi
         string query
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var all = await site.Client(Sam).GetAsync($"{Root}/recipes{query}");
-        var one = await site.Client(Sam).GetAsync($"{Root}/recipes/{RecipeId}{query}");
+        var all = await site.CreateClient(Sam).GetAsync($"{Root}/recipes{query}");
+        var one = await site.CreateClient(Sam).GetAsync($"{Root}/recipes/{RecipeId}{query}");
 
         await Assert.That(all.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert.That(one.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
@@ -207,11 +207,11 @@ public class PantryOverTheApi
     [Test]
     public async Task The_fit_of_a_recipe_the_household_lacks_is_a_404_no_such_recipe()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetRecipePantryFit>(q => q.RecipeId == RecipeId)
             .RespondWith(Result.Fail<RecipePantryFit>(new NoSuchRecipe()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .GetAsync($"{Root}/recipes/{RecipeId}?today=2026-12-16");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
@@ -224,7 +224,7 @@ public class PantryOverTheApi
     [Test]
     public async Task What_a_recipe_might_leave_is_a_200_of_rows_with_before_after_used_and_estimate()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetRecipePantryUse>(q =>
                 q.Caller.HouseholdId == Household
                 && q.RecipeId == RecipeId
@@ -264,7 +264,7 @@ public class PantryOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .GetAsync($"{Root}/recipes/{RecipeId}/use?scaleNumerator=3&scaleDenominator=2");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -283,7 +283,7 @@ public class PantryOverTheApi
     [Test]
     public async Task A_used_fraction_too_large_for_an_amount_is_shown_to_the_nearest_thousandth()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var huge = new Rational(1, System.Numerics.BigInteger.Pow(10, 30) + 1);
         site.Bus.WhenInvokedMessageOf<GetRecipePantryUse>()
             .RespondWith(
@@ -302,7 +302,7 @@ public class PantryOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam).GetAsync($"{Root}/recipes/{RecipeId}/use");
+        var response = await site.CreateClient(Sam).GetAsync($"{Root}/recipes/{RecipeId}/use");
 
         var rows = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rows");
         await Assert
@@ -313,7 +313,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Setting_several_stocks_sends_each_entry_with_its_state_amount_and_day_and_answers_the_pantry()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<SetPantryStocks>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Entries.Count == 2
@@ -338,7 +338,7 @@ public class PantryOverTheApi
             )
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync(
                 $"{Root}/stock",
                 new
@@ -369,7 +369,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Photos_sent_as_files_reach_the_command_in_order_and_the_proposal_is_a_200_of_foods_and_names_not_matched()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ProposePantryFoodsFromPhotos>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Photos.Count == 2
@@ -378,7 +378,8 @@ public class PantryOverTheApi
             )
             .RespondWith(Result.Ok(Proposed));
 
-        var response = await site.Client(Sam).PostAsync($"{Root}/photos", Upload([1, 2], [3]));
+        var response = await site.CreateClient(Sam)
+            .PostAsync($"{Root}/photos", BuildUploadContent([1, 2], [3]));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -391,7 +392,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Receipt_photos_sent_as_files_reach_the_receipt_command_and_the_proposal_is_the_photo_answer()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ProposePantryFoodsFromReceipt>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Photos.Count == 2
@@ -400,7 +401,8 @@ public class PantryOverTheApi
             )
             .RespondWith(Result.Ok(Proposed));
 
-        var response = await site.Client(Sam).PostAsync($"{Root}/receipts", Upload([1, 2], [3]));
+        var response = await site.CreateClient(Sam)
+            .PostAsync($"{Root}/receipts", BuildUploadContent([1, 2], [3]));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -413,7 +415,7 @@ public class PantryOverTheApi
     [Test]
     public async Task A_barcode_is_a_get_of_its_digits_and_the_answer_is_a_200_of_its_source_food_and_product_name()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<LookUpPantryBarcode>(q =>
                 q.Caller.HouseholdId == Household && q.Barcode == "5000157024671"
             )
@@ -423,8 +425,8 @@ public class PantryOverTheApi
                 Result.Ok(new PantryBarcodeLookup("96385074", PantryBarcodeSource.None, null, null))
             );
 
-        var found = await site.Client(Sam).GetAsync($"{Root}/barcodes/5000157024671");
-        var unknown = await site.Client(Sam).GetAsync($"{Root}/barcodes/96385074");
+        var found = await site.CreateClient(Sam).GetAsync($"{Root}/barcodes/5000157024671");
+        var unknown = await site.CreateClient(Sam).GetAsync($"{Root}/barcodes/96385074");
 
         await Assert.That(found.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -440,7 +442,7 @@ public class PantryOverTheApi
     [Test]
     public async Task A_barcode_on_a_stocked_entry_reaches_the_command()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<MarkPantryFoodsOnHand>(c =>
                 c.Entries.SequenceEqual(
                     new[] { new PantryPlacement(LocationId, "rice", "5000157024671") }
@@ -448,7 +450,7 @@ public class PantryOverTheApi
             )
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 $"{Root}/stock",
                 new
@@ -471,7 +473,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Asking_for_substitutes_is_a_post_of_the_recipe_and_the_answer_is_a_200_of_suggestions_by_line()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var lineId = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<SuggestRecipeSubstitutes>(c =>
                 c.Caller.HouseholdId == Household && c.RecipeId == RecipeId
@@ -483,7 +485,7 @@ public class PantryOverTheApi
                 ])
             );
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsync($"{Root}/recipes/{RecipeId}/suggestions", null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -497,12 +499,12 @@ public class PantryOverTheApi
     [Test]
     public async Task A_request_declaring_a_body_over_the_limit_is_a_413_before_it_is_read()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsync(
                 $"{Root}/photos",
-                Upload(new byte[3 * PantryPhotoReading.MaxPhotoBytes + 2 * 64 * 1024])
+                BuildUploadContent(new byte[3 * PantryPhotoReading.MaxPhotoBytes + 2 * 64 * 1024])
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.RequestEntityTooLarge);
@@ -516,10 +518,10 @@ public class PantryOverTheApi
     [Test]
     public async Task A_pantry_nobody_used_reads_as_an_empty_200()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetPantry>().RespondWith(Result.Ok(new PantryView([], 0)));
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert
             .That(await response.Content.ReadAsStringAsync())
@@ -529,13 +531,13 @@ public class PantryOverTheApi
     [Test]
     public async Task Adding_a_location_sends_its_name_on()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AddPantryLocation>(c =>
                 c.Caller.HouseholdId == Household && c.Name == "Freezer"
             )
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync($"{Root}/locations", new { name = "Freezer" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -544,13 +546,13 @@ public class PantryOverTheApi
     [Test]
     public async Task Renaming_a_location_sends_its_id_and_name_on()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<RenamePantryLocation>(c =>
                 c.LocationId == LocationId && c.Name == "Deep freeze"
             )
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync($"{Root}/locations/{LocationId}", new { name = "Deep freeze" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -559,7 +561,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Putting_the_locations_in_order_sends_the_ids_on_and_no_ids_as_none()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var other = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ReorderPantryLocations>(c =>
                 c.LocationIds.SequenceEqual(new[] { other, LocationId })
@@ -568,12 +570,12 @@ public class PantryOverTheApi
         site.Bus.WhenInvokedMessageOf<ReorderPantryLocations>(c => c.LocationIds.Count == 0)
             .RespondWith(Result.Fail<PantryView>(new PantryOrderInvalid()));
 
-        var sent = await site.Client(Sam)
+        var sent = await site.CreateClient(Sam)
             .PutAsJsonAsync(
                 $"{Root}/locations/order",
                 new { locationIds = new[] { other, LocationId } }
             );
-        var none = await site.Client(Sam).PutAsJsonAsync($"{Root}/locations/order", new { });
+        var none = await site.CreateClient(Sam).PutAsJsonAsync($"{Root}/locations/order", new { });
 
         await Assert.That(sent.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(none.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
@@ -582,7 +584,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Stocking_a_food_sends_the_food_state_and_exact_amount_on()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<StockPantryFood>(c =>
                 c.Caller.HouseholdId == Household
                 && c.LocationId == LocationId
@@ -594,7 +596,7 @@ public class PantryOverTheApi
             )
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 $"{Root}/locations/{LocationId}/stock",
                 new
@@ -611,7 +613,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Stocking_foods_sends_each_food_and_location_on_and_no_entries_as_none()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<MarkPantryFoodsOnHand>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Entries.SequenceEqual(new[] { new PantryPlacement(LocationId, "rice") })
@@ -620,12 +622,12 @@ public class PantryOverTheApi
         site.Bus.WhenInvokedMessageOf<MarkPantryFoodsOnHand>(c => c.Entries.Count == 0)
             .RespondWith(Result.Fail<PantryView>(new PantryEntriesInvalid()));
 
-        var sent = await site.Client(Sam)
+        var sent = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 $"{Root}/stock",
                 new { entries = new[] { new { foodId = "rice", locationId = LocationId } } }
             );
-        var none = await site.Client(Sam).PostAsJsonAsync($"{Root}/stock", new { });
+        var none = await site.CreateClient(Sam).PostAsJsonAsync($"{Root}/stock", new { });
 
         await Assert.That(sent.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(none.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
@@ -634,9 +636,9 @@ public class PantryOverTheApi
     [Test]
     public async Task A_stock_without_a_state_is_refused_as_a_malformed_request_before_the_pantry_is_asked()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync($"{Root}/locations/{LocationId}/stock", new { foodId = "flour" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
@@ -646,13 +648,13 @@ public class PantryOverTheApi
     [Test]
     public async Task Setting_the_state_sends_it_on()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<SetPantryStockState>(c =>
                 c.StockId == StockId && c.State == StockState.Out
             )
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync($"{Root}/stock/{StockId}/state", new { state = "Out" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -661,14 +663,14 @@ public class PantryOverTheApi
     [Test]
     public async Task Moving_a_stock_sends_it_and_the_location_on()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var fridge = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<MovePantryStock>(c =>
                 c.StockId == StockId && c.LocationId == fridge
             )
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync($"{Root}/stock/{StockId}/location", new { locationId = fridge });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -677,7 +679,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Setting_or_clearing_the_amount_sends_it_on()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<SetPantryStockAmount>(c =>
                 c.AmountNumerator == 12 && c.AmountDenominator == 1 && c.AmountUnit is null
             )
@@ -687,12 +689,12 @@ public class PantryOverTheApi
             )
             .RespondWith(Result.Ok(Listed));
 
-        var set = await site.Client(Sam)
+        var set = await site.CreateClient(Sam)
             .PutAsJsonAsync(
                 $"{Root}/stock/{StockId}/amount",
                 new { amount = new { quantity = new { numerator = 12, denominator = 1 } } }
             );
-        var cleared = await site.Client(Sam)
+        var cleared = await site.CreateClient(Sam)
             .PutAsJsonAsync($"{Root}/stock/{StockId}/amount", new { });
 
         await Assert.That(set.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -702,7 +704,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Setting_or_clearing_the_use_by_date_sends_the_day_or_none_on()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<SetPantryStockUseBy>(c =>
                 c.StockId == StockId && c.UseBy == new DateOnly(2026, 12, 18)
             )
@@ -710,9 +712,9 @@ public class PantryOverTheApi
         site.Bus.WhenInvokedMessageOf<SetPantryStockUseBy>(c => c.UseBy is null)
             .RespondWith(Result.Ok(Listed));
 
-        var set = await site.Client(Sam)
+        var set = await site.CreateClient(Sam)
             .PutAsJsonAsync($"{Root}/stock/{StockId}/use-by", new { useBy = "2026-12-18" });
-        var cleared = await site.Client(Sam)
+        var cleared = await site.CreateClient(Sam)
             .PutAsJsonAsync($"{Root}/stock/{StockId}/use-by", new { useBy = (string?)null });
 
         await Assert.That(set.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -724,10 +726,10 @@ public class PantryOverTheApi
     [Arguments("RemoveStock")]
     public async Task Removing_is_a_200_of_the_pantry_as_it_is_now(string endpoint)
     {
-        using var site = Site();
+        using var site = CreateSite();
         Answer(site, endpoint, null);
 
-        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -788,10 +790,10 @@ public class PantryOverTheApi
         string? reason
     )
     {
-        using var site = Site();
-        Answer(site, endpoint, Refusal(slug, reason));
+        using var site = CreateSite();
+        Answer(site, endpoint, CreateRefusal(slug, reason));
 
-        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
 
         await Assert.That((int)response.StatusCode).IsEqualTo(status);
         await Assert
@@ -808,26 +810,26 @@ public class PantryOverTheApi
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_pantry_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().SendAsync(Request(endpoint));
+        var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_pantry_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_pantry(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -837,7 +839,7 @@ public class PantryOverTheApi
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
     }
 
-    public static IEnumerable<string> Endpoints() =>
+    public static IEnumerable<string> ListEndpoints() =>
         [
             "Get",
             "AddLocation",
@@ -860,7 +862,7 @@ public class PantryOverTheApi
             "Barcode",
         ];
 
-    private static HttpRequestMessage Request(string endpoint)
+    private static HttpRequestMessage BuildRequest(string endpoint)
     {
         var (method, path, body) = endpoint switch
         {
@@ -921,7 +923,7 @@ public class PantryOverTheApi
         {
             Content =
                 endpoint == "Photos"
-                    ? Upload([
+                    ? BuildUploadContent([
                         [1, 2, 3],
                     ])
                 : body is null ? null
@@ -929,7 +931,7 @@ public class PantryOverTheApi
         };
     }
 
-    private static MultipartFormDataContent Upload(params byte[][] photos)
+    private static MultipartFormDataContent BuildUploadContent(params byte[][] photos)
     {
         var form = new MultipartFormDataContent();
         foreach (var photo in photos)
@@ -1021,7 +1023,7 @@ public class PantryOverTheApi
         }
     }
 
-    private static IError Refusal(string slug, string? reason) =>
+    private static IError CreateRefusal(string slug, string? reason) =>
         slug switch
         {
             "pantry-name-invalid" => new PantryNameInvalid(

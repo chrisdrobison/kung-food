@@ -45,7 +45,7 @@ public class SuggestingMealsFromALargeLibrary
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static string[] LinesOf(int i) =>
+    private static string[] CreateIngredientLines(int i) =>
         [
             Proteins[i % Proteins.Length],
             Fresh[i % Fresh.Length],
@@ -62,7 +62,7 @@ public class SuggestingMealsFromALargeLibrary
     [Test]
     public async Task A_library_of_thousands_of_recipes_still_proposes_a_week_in_good_time_and_keeps_the_food_an_eater_does_not_eat_out()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         await App.Send<Result<Eater>>(
             new SetEaterFoods(
                 sam,
@@ -71,17 +71,21 @@ public class SuggestingMealsFromALargeLibrary
             )
         );
         foreach (var batch in Enumerable.Range(0, Recipes).Chunk(8))
-            await Task.WhenAll(batch.Select(i => App.Recipe(sam, $"Recipe {i:0000}", LinesOf(i))));
-        var days = Enumerable.Range(0, 7).Select(Day).ToList();
+            await Task.WhenAll(
+                batch.Select(i =>
+                    App.CreateRecipeAsync(sam, $"Recipe {i:0000}", CreateIngredientLines(i))
+                )
+            );
+        var days = Enumerable.Range(0, 7).Select(GetDay).ToList();
 
         var timer = Stopwatch.StartNew();
         var proposal = (
-            await App.Send<Result<WeekProposal>>(new ProposeWeek(sam, Week, days, Day(0), []))
+            await App.Send<Result<WeekProposal>>(new ProposeWeek(sam, Week, days, GetDay(0), []))
         ).Value;
         timer.Stop();
 
-        var catalogue = await App.Through<IFoodCatalogue, FoodCatalogue>(c => c.GetAsync());
-        var (read, matched) = await App.Through<IRecipeRepository, (TimeSpan, TimeSpan)>(
+        var catalogue = await App.UsePortAsync<IFoodCatalogue, FoodCatalogue>(c => c.GetAsync());
+        var (read, matched) = await App.UsePortAsync<IRecipeRepository, (TimeSpan, TimeSpan)>(
             async recipes =>
             {
                 var reading = Stopwatch.StartNew();

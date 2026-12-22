@@ -21,9 +21,9 @@ public class SuggestingMealsForANight
         Caller who,
         DateOnly[] days,
         params ProposalNightInput[] nights
-    ) => App.Send<Result<WeekProposal>>(new ProposeWeek(who, Week, days, Day(0), [], nights));
+    ) => App.Send<Result<WeekProposal>>(new ProposeWeek(who, Week, days, GetDay(0), [], nights));
 
-    private static string[] Titles(ProposedDay day) =>
+    private static string[] GetTitles(ProposedDay day) =>
         [
             .. (day.Pick is null ? [] : new[] { day.Pick.Title }).Concat(
                 day.Alternates.Select(a => a.Title)
@@ -33,32 +33,32 @@ public class SuggestingMealsForANight
     [Test]
     public async Task A_night_has_its_own_eaters_and_budget_and_each_is_answered_with_the_night_it_was_made_for()
     {
-        var sam = await App.NewHouseholdAsync();
-        var robin = await App.Eater(sam, "Robin");
-        await App.RecipeTaking(sam, "Aa slow roast", 180);
-        await App.RecipeTaking(sam, "Bb quick eggs", 15);
-        await App.RecipeTaking(sam, "Cc untimed", null);
+        var sam = await App.CreateHouseholdAsync();
+        var robin = await App.AddEaterAsync(sam, "Robin");
+        await App.CreateTimedRecipeAsync(sam, "Aa slow roast", 180);
+        await App.CreateTimedRecipeAsync(sam, "Bb quick eggs", 15);
+        await App.CreateTimedRecipeAsync(sam, "Cc untimed", null);
         await App.Send<Result<Eater>>(
             new SetEaterFoods(sam, robin.Id, [new("peanut", FoodExclusionKind.Allergy)])
         );
-        await App.RecipeTaking(sam, "Dd satay", 20, "1/2 cup peanuts");
+        await App.CreateTimedRecipeAsync(sam, "Dd satay", 20, "1/2 cup peanuts");
 
         var proposal = (
             await Propose(
                 sam,
-                [Day(1), Day(2)],
-                new ProposalNightInput(Day(1), [sam.AccountId], 30),
-                new ProposalNightInput(Day(2), [robin.Id])
+                [GetDay(1), GetDay(2)],
+                new ProposalNightInput(GetDay(1), [sam.AccountId], 30),
+                new ProposalNightInput(GetDay(2), [robin.Id])
             )
         ).Value;
 
         var quick = proposal.Days[0];
-        await Assert.That(Titles(quick)).DoesNotContain("Aa slow roast");
+        await Assert.That(GetTitles(quick)).DoesNotContain("Aa slow roast");
         await Assert.That(quick.BudgetMinutes).IsEqualTo(30);
         await Assert.That(quick.Eaters.Select(e => e.Id)).IsEquivalentTo([sam.AccountId]);
         await Assert.That(quick.Pick!.Reasons.Any(r => r.StartsWith("Ready in "))).IsTrue();
         var open = proposal.Days[1];
-        await Assert.That(Titles(open)).DoesNotContain("Dd satay");
+        await Assert.That(GetTitles(open)).DoesNotContain("Dd satay");
         await Assert.That(open.Pick).IsNotNull();
         await Assert.That(open.BudgetMinutes).IsNull();
         await Assert.That(open.Eaters.Select(e => e.Id)).IsEquivalentTo([robin.Id]);
@@ -67,11 +67,11 @@ public class SuggestingMealsForANight
     [Test]
     public async Task A_night_with_nothing_given_is_for_every_eater_with_no_limit()
     {
-        var sam = await App.NewHouseholdAsync();
-        var robin = await App.Eater(sam, "Robin");
-        await App.Recipe(sam, "Soup");
+        var sam = await App.CreateHouseholdAsync();
+        var robin = await App.AddEaterAsync(sam, "Robin");
+        await App.CreateRecipeAsync(sam, "Soup");
 
-        var proposal = (await Propose(sam, [Day(1)])).Value;
+        var proposal = (await Propose(sam, [GetDay(1)])).Value;
 
         await Assert
             .That(proposal.Days.Single().Eaters.Select(e => e.Id))
@@ -83,9 +83,9 @@ public class SuggestingMealsForANight
     [Test]
     public async Task A_food_one_eater_does_not_eat_takes_a_recipe_off_only_the_nights_they_eat()
     {
-        var sam = await App.NewHouseholdAsync();
-        var robin = await App.Eater(sam, "Robin");
-        await App.Recipe(sam, "Satay", "1/2 cup peanuts");
+        var sam = await App.CreateHouseholdAsync();
+        var robin = await App.AddEaterAsync(sam, "Robin");
+        await App.CreateRecipeAsync(sam, "Satay", "1/2 cup peanuts");
         await App.Send<Result<Eater>>(
             new SetEaterFoods(sam, robin.Id, [new("peanut", FoodExclusionKind.Allergy)])
         );
@@ -93,9 +93,9 @@ public class SuggestingMealsForANight
         var proposal = (
             await Propose(
                 sam,
-                [Day(1), Day(2)],
-                new ProposalNightInput(Day(1), [sam.AccountId, robin.Id]),
-                new ProposalNightInput(Day(2), [sam.AccountId])
+                [GetDay(1), GetDay(2)],
+                new ProposalNightInput(GetDay(1), [sam.AccountId, robin.Id]),
+                new ProposalNightInput(GetDay(2), [sam.AccountId])
             )
         ).Value;
 
@@ -107,64 +107,76 @@ public class SuggestingMealsForANight
     [Test]
     public async Task A_recipe_an_eater_of_the_night_refused_at_their_last_two_verdicts_is_not_proposed_for_it()
     {
-        var sam = await App.NewHouseholdAsync();
-        var robin = await App.Eater(sam, "Robin");
-        var twice = await App.Recipe(sam, "Aa refused twice");
-        var once = await App.Recipe(sam, "Bb refused once");
-        await App.Recorded(
+        var sam = await App.CreateHouseholdAsync();
+        var robin = await App.AddEaterAsync(sam, "Robin");
+        var twice = await App.CreateRecipeAsync(sam, "Aa refused twice");
+        var once = await App.CreateRecipeAsync(sam, "Bb refused once");
+        await App.RecordSuccessfullyAsync(
             sam,
             twice,
-            Draft(new DateOnly(2026, 11, 1), verdicts: Says(robin.Id, Verdict.Refused))
+            CreateCookLogDraft(
+                new DateOnly(2026, 11, 1),
+                verdicts: CreateVerdictDraft(robin.Id, Verdict.Refused)
+            )
         );
-        await App.Recorded(
+        await App.RecordSuccessfullyAsync(
             sam,
             twice,
-            Draft(new DateOnly(2026, 12, 5), verdicts: Says(robin.Id, Verdict.Refused))
+            CreateCookLogDraft(
+                new DateOnly(2026, 12, 5),
+                verdicts: CreateVerdictDraft(robin.Id, Verdict.Refused)
+            )
         );
-        await App.Recorded(
+        await App.RecordSuccessfullyAsync(
             sam,
             once,
-            Draft(new DateOnly(2026, 11, 1), verdicts: Says(robin.Id, Verdict.Liked))
+            CreateCookLogDraft(
+                new DateOnly(2026, 11, 1),
+                verdicts: CreateVerdictDraft(robin.Id, Verdict.Liked)
+            )
         );
-        await App.Recorded(
+        await App.RecordSuccessfullyAsync(
             sam,
             once,
-            Draft(new DateOnly(2026, 12, 5), verdicts: Says(robin.Id, Verdict.Refused))
+            CreateCookLogDraft(
+                new DateOnly(2026, 12, 5),
+                verdicts: CreateVerdictDraft(robin.Id, Verdict.Refused)
+            )
         );
 
         var proposal = (
             await Propose(
                 sam,
-                [Day(1), Day(2)],
-                new ProposalNightInput(Day(1), [robin.Id]),
-                new ProposalNightInput(Day(2), [sam.AccountId])
+                [GetDay(1), GetDay(2)],
+                new ProposalNightInput(GetDay(1), [robin.Id]),
+                new ProposalNightInput(GetDay(2), [sam.AccountId])
             )
         ).Value;
 
-        await Assert.That(Titles(proposal.Days[0])).IsEquivalentTo(["Bb refused once"]);
-        await Assert.That(Titles(proposal.Days[1])).IsEquivalentTo(["Aa refused twice"]);
+        await Assert.That(GetTitles(proposal.Days[0])).IsEquivalentTo(["Bb refused once"]);
+        await Assert.That(GetTitles(proposal.Days[1])).IsEquivalentTo(["Aa refused twice"]);
     }
 
     [Test]
     public async Task A_budget_out_of_range_eaters_that_are_not_valid_and_a_night_not_asked_for_are_refused()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        await App.Recipe(sam, "Soup");
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        await App.CreateRecipeAsync(sam, "Soup");
 
-        var tooShort = await Propose(sam, [Day(1)], new ProposalNightInput(Day(1), null, 4));
-        var tooLong = await Propose(sam, [Day(1)], new ProposalNightInput(Day(1), null, 601));
-        var none = await Propose(sam, [Day(1)], new ProposalNightInput(Day(1), []));
+        var tooShort = await Propose(sam, [GetDay(1)], new ProposalNightInput(GetDay(1), null, 4));
+        var tooLong = await Propose(sam, [GetDay(1)], new ProposalNightInput(GetDay(1), null, 601));
+        var none = await Propose(sam, [GetDay(1)], new ProposalNightInput(GetDay(1), []));
         var stranger = await Propose(
             sam,
-            [Day(1)],
-            new ProposalNightInput(Day(1), [alex.AccountId])
+            [GetDay(1)],
+            new ProposalNightInput(GetDay(1), [alex.AccountId])
         );
-        var elsewhere = await Propose(sam, [Day(1)], new ProposalNightInput(Day(2)));
+        var elsewhere = await Propose(sam, [GetDay(1)], new ProposalNightInput(GetDay(2)));
         var twice = await Propose(
             sam,
-            [Day(1)],
-            new ProposalNightInput(Day(1)),
-            new ProposalNightInput(Day(1))
+            [GetDay(1)],
+            new ProposalNightInput(GetDay(1)),
+            new ProposalNightInput(GetDay(1))
         );
 
         await Assert.That(tooShort.HasError<ProposalBudgetInvalid>()).IsTrue();

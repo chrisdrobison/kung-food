@@ -11,20 +11,20 @@ public sealed class SideBarScreen(Device device)
 
     private ILocator Tags => Nav.GetByRole(AriaRole.List, new() { Name = "Tags", Exact = true });
 
-    private ILocator TagEntry(string tag) =>
+    private ILocator FindTagEntry(string tag) =>
         Tags.GetByRole(
             AriaRole.Link,
             new() { NameRegex = new Regex($"^{Regex.Escape(tag)}, \\d+ recipes?$") }
         );
 
-    public Task ChooseTagAsync(string tag) => TagEntry(tag).ClickAsync();
+    public Task ChooseTagAsync(string tag) => FindTagEntry(tag).ClickAsync();
 
     public async Task ShouldCarryTheTagInTheAddressAsync(string tag) =>
         await Expect(device.Page).ToHaveURLAsync(new Regex($"/recipes\\?tag={Regex.Escape(tag)}$"));
 
     public async Task ShouldMarkTheTagAsync(string tag)
     {
-        await Expect(TagEntry(tag)).ToHaveAttributeAsync("aria-current", "true");
+        await Expect(FindTagEntry(tag)).ToHaveAttributeAsync("aria-current", "true");
         await Expect(Tags.Locator("[aria-current=true]")).ToHaveCountAsync(1);
     }
 

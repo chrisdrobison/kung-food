@@ -12,10 +12,12 @@ public class SearchingRecipes
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private async Task<IReadOnlyList<RecipeListing>> Found(Caller who, string? search) =>
-        (await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who, search))).Value;
+    private async Task<IReadOnlyList<RecipeListing>> SearchRecipesAsync(
+        Caller who,
+        string? search
+    ) => (await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who, search))).Value;
 
-    private async Task<Recipe> Wrote(
+    private async Task<Recipe> CreateRecipeAsync(
         Caller who,
         string title,
         string[]? lines = null,
@@ -53,11 +55,11 @@ public class SearchingRecipes
     [Test]
     public async Task A_long_step_is_shown_as_a_snippet_of_at_most_120_characters_around_the_match()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var step = string.Concat(Enumerable.Repeat("Stir the pot slowly. ", 12)) + "Add saffron.";
-        await Wrote(sam, "Paella", steps: [step], prep: 15, cook: 45);
+        await CreateRecipeAsync(sam, "Paella", steps: [step], prep: 15, cook: 45);
 
-        var found = await Found(sam, "saffron");
+        var found = await SearchRecipesAsync(sam, "saffron");
 
         await Assert.That(found[0].ShownMinutes).IsEqualTo(60);
 
@@ -68,13 +70,13 @@ public class SearchingRecipes
     [Test]
     public async Task A_blank_search_is_the_plain_list_in_the_usual_order()
     {
-        var sam = await App.NewHouseholdAsync();
-        await Wrote(sam, "Soup");
-        await Wrote(sam, "Apple pie", lines: ["apples"]);
-        var plain = await Found(sam, null);
+        var sam = await App.CreateHouseholdAsync();
+        await CreateRecipeAsync(sam, "Soup");
+        await CreateRecipeAsync(sam, "Apple pie", lines: ["apples"]);
+        var plain = await SearchRecipesAsync(sam, null);
 
         await Assert
-            .That((await Found(sam, "   ")).Select(r => r.Id))
+            .That((await SearchRecipesAsync(sam, "   ")).Select(r => r.Id))
             .IsEquivalentTo(plain.Select(r => r.Id), CollectionOrdering.Matching);
         await Assert
             .That(plain.Select(r => r.Title))
@@ -85,7 +87,7 @@ public class SearchingRecipes
     [Test]
     public async Task A_search_of_more_than_200_characters_is_refused()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var refused = await App.Send<Result<IReadOnlyList<RecipeListing>>>(
             new ListRecipes(sam, new string('a', 201))
@@ -101,18 +103,18 @@ public class SearchingRecipes
     [Test]
     public async Task Inside_one_recipe_an_ingredient_match_comes_before_a_note_and_a_note_before_a_step()
     {
-        var sam = await App.NewHouseholdAsync();
-        await Wrote(
+        var sam = await App.CreateHouseholdAsync();
+        await CreateRecipeAsync(
             sam,
             "Ingredient",
             lines: ["fresh saffron"],
             notes: ["saffron"],
             steps: ["saffron"]
         );
-        await Wrote(sam, "Note", notes: ["saffron"], steps: ["saffron"]);
-        await Wrote(sam, "Step", steps: ["Add saffron."]);
+        await CreateRecipeAsync(sam, "Note", notes: ["saffron"], steps: ["saffron"]);
+        await CreateRecipeAsync(sam, "Step", steps: ["Add saffron."]);
 
-        var found = await Found(sam, "saffron");
+        var found = await SearchRecipesAsync(sam, "saffron");
 
         await Assert
             .That(found.Select(r => (r.Title, r.Match!.Kind)))

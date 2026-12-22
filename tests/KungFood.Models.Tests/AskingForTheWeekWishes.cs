@@ -16,8 +16,8 @@ public class AskingForTheWeekWishes
     [Test]
     public async Task The_answer_is_asked_for_by_a_flat_schema_with_every_property_required_and_read_strictly()
     {
-        var client = ScriptedChatClient.Replying(Answer);
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var client = ScriptedChatClient.CreateReplying(Answer);
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<WeekWishesAnswer>(
             ModelCapability.ReadWeekWishes,
@@ -68,8 +68,10 @@ public class AskingForTheWeekWishes
     [Test]
     public async Task An_answer_with_a_number_where_text_belongs_is_not_in_the_schema()
     {
-        var client = ScriptedChatClient.Replying(Answer.Replace("\"tag\":\"Soup\"", "\"tag\":3"));
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var client = ScriptedChatClient.CreateReplying(
+            Answer.Replace("\"tag\":\"Soup\"", "\"tag\":3")
+        );
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<WeekWishesAnswer>(
             ModelCapability.ReadWeekWishes,
@@ -83,10 +85,10 @@ public class AskingForTheWeekWishes
     [Test]
     public async Task An_answer_that_leaves_a_property_out_is_not_in_the_schema()
     {
-        var client = ScriptedChatClient.Replying(
+        var client = ScriptedChatClient.CreateReplying(
             Answer.Replace("\"minutes\":null", "\"unit\":null")
         );
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<WeekWishesAnswer>(
             ModelCapability.ReadWeekWishes,
@@ -105,12 +107,12 @@ public class AskingForTheWeekWishes
         string model
     )
     {
-        var client = ScriptedChatClient.Replying(
+        var client = ScriptedChatClient.CreateReplying(
             """{"items":[],"notUnderstood":[]}""",
             inputTokens: 1_000_000,
             outputTokens: 1_000_000
         );
-        var gateway = GatewayHost.Gateway(client, ("Models:Provider", provider), Key);
+        var gateway = GatewayHost.CreateGateway(client, ("Models:Provider", provider), Key);
 
         var outcome = await gateway.AskAsync<WeekWishesAnswer>(
             ModelCapability.ReadWeekWishes,
@@ -127,8 +129,8 @@ public class AskingForTheWeekWishes
     [Test]
     public async Task With_no_route_on_a_provider_the_wishes_job_is_unavailable_and_sends_nothing()
     {
-        var client = ScriptedChatClient.Replying("""{"items":[],"notUnderstood":[]}""");
-        var gateway = GatewayHost.Gateway(
+        var client = ScriptedChatClient.CreateReplying("""{"items":[],"notUnderstood":[]}""");
+        var gateway = GatewayHost.CreateGateway(
             client,
             ("Models:Provider", "OpenAI"),
             ("Models:OpenAI:ApiKey", "sk-stand-in")

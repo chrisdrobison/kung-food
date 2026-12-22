@@ -12,7 +12,7 @@ public sealed class CookLogSteps(AppScreens screens, EaterSeeder eaters)
 
     [When("I record that I cooked it, with {string} loving it and {string} refusing it")]
     public Task WhenIRecordACook(string lovedBy, string refusedBy) =>
-        screens.CookLog.RecordAsync(lovedBy, refusedBy);
+        screens.CookLog.RecordCookAsync(lovedBy, refusedBy);
 
     [When("I save the cook form with {string} loving it and {string} refusing it")]
     public Task WhenISaveTheForm(string lovedBy, string refusedBy) =>

@@ -20,19 +20,19 @@ public class ShoppingListKeptApart
         await using var scope = services.CreateAsyncScope();
         var shopping = scope.ServiceProvider.GetRequiredService<IShoppingListRepository>();
         await shopping.UpdateAsync(seeded.HouseholdA, list =>
-            ShoppingListRules.Add(list, [Flour(Guid.NewGuid(), 200)], Saved)
+            ShoppingListRules.Add(list, [CreateFlourEntry(Guid.NewGuid(), 200)], Saved)
         );
 
         await Assert.That((await shopping.GetAsync(seeded.HouseholdB)).Items).IsEmpty();
         await shopping.UpdateAsync(seeded.HouseholdB, list =>
-            ShoppingListRules.Add(list, [Flour(Guid.NewGuid(), 50)], Saved)
+            ShoppingListRules.Add(list, [CreateFlourEntry(Guid.NewGuid(), 50)], Saved)
         );
         await shopping.UpdateAsync(seeded.HouseholdB, list => ShoppingListRules.ClearChecked(list));
 
         var a = (await shopping.GetAsync(seeded.HouseholdA)).Items.Single();
         var b = (await shopping.GetAsync(seeded.HouseholdB)).Items.Single();
-        await Assert.That(a.Contributions.Single().Quantity).IsEqualTo(Grams(200));
-        await Assert.That(b.Contributions.Single().Quantity).IsEqualTo(Grams(50));
+        await Assert.That(a.Contributions.Single().Quantity).IsEqualTo(CreateGrams(200));
+        await Assert.That(b.Contributions.Single().Quantity).IsEqualTo(CreateGrams(50));
         await Assert.That(b.Id).IsNotEqualTo(a.Id);
     }
 
@@ -45,7 +45,7 @@ public class ShoppingListKeptApart
         var shopping = scope.ServiceProvider.GetRequiredService<IShoppingListRepository>();
         foreach (var household in new[] { seeded.HouseholdA, seeded.HouseholdB })
             await shopping.UpdateAsync(household, list =>
-                ShoppingListRules.Add(list, [Flour(Guid.NewGuid(), 200)], Saved)
+                ShoppingListRules.Add(list, [CreateFlourEntry(Guid.NewGuid(), 200)], Saved)
             );
 
         await using var admin = await Databases.Open(System, Databases.AdminResource);
@@ -59,17 +59,17 @@ public class ShoppingListKeptApart
         {
             var sql = $"SELECT count(*) FROM \"{table}\" WHERE \"HouseholdId\" = @id";
             await Assert
-                .That(await Databases.Scalar<long>(admin, sql, ("id", seeded.HouseholdA)))
+                .That(await Databases.QueryScalarAsync<long>(admin, sql, ("id", seeded.HouseholdA)))
                 .IsEqualTo(0L);
             await Assert
-                .That(await Databases.Scalar<long>(admin, sql, ("id", seeded.HouseholdB)))
+                .That(await Databases.QueryScalarAsync<long>(admin, sql, ("id", seeded.HouseholdB)))
                 .IsEqualTo(1L);
         }
     }
 
-    private static Quantity Grams(long amount) => Quantity.Exact(amount, Unit.Find("g"));
+    private static Quantity CreateGrams(long amount) => Quantity.Exact(amount, Unit.Find("g"));
 
-    private static ShoppingEntry Flour(Guid recipe, long grams) =>
+    private static ShoppingEntry CreateFlourEntry(Guid recipe, long grams) =>
         new(
             "flour",
             "Flour",
@@ -78,7 +78,7 @@ public class ShoppingListKeptApart
                 recipe,
                 "Bread",
                 $"{grams} g flour",
-                Grams(grams),
+                CreateGrams(grams),
                 Rational.One
             )
         );

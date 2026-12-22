@@ -20,9 +20,9 @@ internal static class RunHooks
         Assertions.SetDefaultExpectTimeout(Device.PatienceMs);
         _playwright = await Playwright.CreateAsync();
         AcceptanceRun.Browser = await _playwright.Chromium.LaunchAsync(
-            new BrowserTypeLaunchOptions { Headless = !Headed() }
+            new BrowserTypeLaunchOptions { Headless = !IsHeaded() }
         );
-        await WarmUp.SignInScreenAsync(AcceptanceRun.Browser, AcceptanceRun.WebAddress);
+        await AppWarmer.LoadSignInScreenAsync(AcceptanceRun.Browser, AcceptanceRun.WebAddress);
     }
 
     [AfterTestRun]
@@ -33,5 +33,6 @@ internal static class RunHooks
         await _system.DisposeAsync();
     }
 
-    private static bool Headed() => Environment.GetEnvironmentVariable("ACCEPTANCE_HEADED") == "1";
+    private static bool IsHeaded() =>
+        Environment.GetEnvironmentVariable("ACCEPTANCE_HEADED") == "1";
 }

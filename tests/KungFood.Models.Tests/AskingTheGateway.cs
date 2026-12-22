@@ -13,8 +13,12 @@ public class AskingTheGateway
     [Test]
     public async Task A_conforming_answer_comes_back_typed_with_tokens_model_and_price()
     {
-        var client = ScriptedChatClient.Replying(Conforming, inputTokens: 1_234, outputTokens: 567);
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var client = ScriptedChatClient.CreateReplying(
+            Conforming,
+            inputTokens: 1_234,
+            outputTokens: 567
+        );
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<Dish>(
             ModelCapability.ExtractRecipe,
@@ -37,8 +41,8 @@ public class AskingTheGateway
     [Test]
     public async Task The_request_names_the_routed_model_and_asks_for_the_schema_of_the_type()
     {
-        var client = ScriptedChatClient.Replying(Conforming);
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var client = ScriptedChatClient.CreateReplying(Conforming);
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         await gateway.AskAsync<Dish>(
             ModelCapability.ExtractRecipe,
@@ -91,8 +95,12 @@ public class AskingTheGateway
         string because
     )
     {
-        var client = ScriptedChatClient.Replying(answer, inputTokens: 1_000_000, outputTokens: 0);
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var client = ScriptedChatClient.CreateReplying(
+            answer,
+            inputTokens: 1_000_000,
+            outputTokens: 0
+        );
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<Dish>(ModelCapability.ExtractRecipe, "i", "x");
 
@@ -106,8 +114,10 @@ public class AskingTheGateway
     [Test]
     public async Task A_provider_that_fails_means_the_model_is_unavailable_with_nothing_used_and_no_retry()
     {
-        var client = ScriptedChatClient.Throwing(new HttpRequestException("no route to host"));
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var client = ScriptedChatClient.CreateThrowing(
+            new HttpRequestException("no route to host")
+        );
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<Dish>(ModelCapability.ExtractRecipe, "i", "x");
 
@@ -121,10 +131,10 @@ public class AskingTheGateway
     [Test]
     public async Task A_provider_that_cannot_authenticate_is_unavailable_and_not_an_exception()
     {
-        var client = ScriptedChatClient.Throwing(
+        var client = ScriptedChatClient.CreateThrowing(
             new InvalidOperationException("Unable to find credentials")
         );
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<Dish>(ModelCapability.ExtractRecipe, "i", "x");
 
@@ -139,7 +149,7 @@ public class AskingTheGateway
             await Task.Delay(TimeSpan.FromMinutes(1), cancellation);
             throw new InvalidOperationException("unreachable");
         });
-        var gateway = GatewayHost.Gateway(
+        var gateway = GatewayHost.CreateGateway(
             client,
             Bedrock,
             ("Models:RequestTimeout", "00:00:00.100")
@@ -160,7 +170,7 @@ public class AskingTheGateway
             await Task.Delay(TimeSpan.FromMinutes(1), cancellation);
             throw new InvalidOperationException("unreachable");
         });
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         await Assert
             .That(async () =>
@@ -177,8 +187,8 @@ public class AskingTheGateway
     [Test]
     public async Task With_no_provider_configured_the_model_is_unavailable_and_no_client_is_called()
     {
-        var client = ScriptedChatClient.Replying(Conforming);
-        var gateway = GatewayHost.Gateway(client);
+        var client = ScriptedChatClient.CreateReplying(Conforming);
+        var gateway = GatewayHost.CreateGateway(client);
 
         var outcome = await gateway.AskAsync<Dish>(ModelCapability.ExtractRecipe, "i", "x");
 
@@ -190,7 +200,7 @@ public class AskingTheGateway
     [Test]
     public async Task A_provider_named_but_not_set_up_has_no_client_and_is_unavailable()
     {
-        var gateway = GatewayHost.Gateway(null, ("Models:Provider", "Anthropic"));
+        var gateway = GatewayHost.CreateGateway(null, ("Models:Provider", "Anthropic"));
 
         var outcome = await gateway.AskAsync<Dish>(ModelCapability.ExtractRecipe, "i", "x");
 
@@ -201,8 +211,8 @@ public class AskingTheGateway
     [Test]
     public async Task A_provider_with_no_route_for_the_capability_is_unavailable()
     {
-        var client = ScriptedChatClient.Replying(Conforming);
-        var gateway = GatewayHost.Gateway(client, ("Models:Provider", "OpenAI"));
+        var client = ScriptedChatClient.CreateReplying(Conforming);
+        var gateway = GatewayHost.CreateGateway(client, ("Models:Provider", "OpenAI"));
 
         var outcome = await gateway.AskAsync<Dish>(ModelCapability.ExtractRecipe, "i", "x");
 
@@ -214,12 +224,12 @@ public class AskingTheGateway
     [Test]
     public async Task A_configured_route_replaces_the_built_in_one_and_prices_the_call()
     {
-        var client = ScriptedChatClient.Replying(
+        var client = ScriptedChatClient.CreateReplying(
             Conforming,
             inputTokens: 2_000_000,
             outputTokens: 1_000_000
         );
-        var gateway = GatewayHost.Gateway(
+        var gateway = GatewayHost.CreateGateway(
             client,
             Bedrock,
             ("Models:Routing:ExtractRecipe:Bedrock:Model", "a-bigger-model"),
@@ -237,8 +247,8 @@ public class AskingTheGateway
     [Test]
     public async Task A_route_with_no_price_is_not_used_so_a_call_can_never_be_free_by_mistake()
     {
-        var client = ScriptedChatClient.Replying(Conforming);
-        var gateway = GatewayHost.Gateway(
+        var client = ScriptedChatClient.CreateReplying(Conforming);
+        var gateway = GatewayHost.CreateGateway(
             client,
             Bedrock,
             ("Models:Routing:ExtractRecipe:Bedrock:Model", "a-bigger-model")
@@ -257,7 +267,7 @@ public class AskingTheGateway
         var client = new ScriptedChatClient(_ =>
             Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, Conforming)))
         );
-        var gateway = GatewayHost.Gateway(client, Bedrock);
+        var gateway = GatewayHost.CreateGateway(client, Bedrock);
 
         var outcome = await gateway.AskAsync<Dish>(ModelCapability.ExtractRecipe, "i", "x");
 

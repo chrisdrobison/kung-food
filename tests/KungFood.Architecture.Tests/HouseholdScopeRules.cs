@@ -14,7 +14,7 @@ public partial class HouseholdScopeRules
     private const string CallerOwner = "src/KungFood.Interactors/Households/";
 
     [GeneratedRegex(@"\bnew\s+Caller\s*\(")]
-    private static partial Regex CallerConstruction();
+    private static partial Regex MatchCallerConstruction();
 
     private const string AllowListFile =
         "tests/KungFood.Architecture.Tests/HouseholdScopeAllowList.cs";
@@ -66,7 +66,7 @@ public partial class HouseholdScopeRules
     [Test]
     public async Task The_scan_finds_the_handled_messages_and_the_ports()
     {
-        var messages = HandledMessages();
+        var messages = FindHandledMessages();
 
         await Assert
             .That(messages)
@@ -75,8 +75,8 @@ public partial class HouseholdScopeRules
                 "the handler scan found no household message; the rules below would pass on nothing."
             );
         await Assert.That(messages.Count).IsGreaterThan(8);
-        await Assert.That(Ports()).Contains(typeof(IHouseholdRepository));
-        await Assert.That(Ports().Count).IsGreaterThan(1);
+        await Assert.That(FindPorts()).Contains(typeof(IHouseholdRepository));
+        await Assert.That(FindPorts().Count).IsGreaterThan(1);
     }
 
     [Test]
@@ -84,7 +84,7 @@ public partial class HouseholdScopeRules
     {
         await Assert
             .That(
-                UnscopedMessages(
+                FindUnscopedMessages(
                     [typeof(UnscopedMessage), typeof(ScopedMessage), typeof(ExemptMessage)],
                     SampleMessages
                 )
@@ -92,7 +92,7 @@ public partial class HouseholdScopeRules
             .IsEquivalentTo([typeof(UnscopedMessage).Name]);
         await Assert
             .That(
-                UnscopedPortMethods(
+                FindUnscopedPortMethods(
                     [
                         typeof(IUnscopedPort),
                         typeof(IScopedPort),
@@ -125,21 +125,21 @@ public partial class HouseholdScopeRules
 
         await Assert
             .That(
-                StaleMessageEntries(
+                FindStaleMessageEntries(
                     messages,
                     [typeof(ExemptMessage), typeof(ScopedMessage), typeof(UnscopedMessage)]
                 )
             )
             .IsEquivalentTo([typeof(ScopedMessage).Name]);
         await Assert
-            .That(StalePortEntries(ports))
+            .That(FindStalePortEntries(ports))
             .IsEquivalentTo([
                 nameof(IScopedPort),
                 $"{nameof(IScopedPort)}.{nameof(IScopedPort.FindAsync)}",
                 $"{nameof(IUnscopedPort)}.Renamed",
             ]);
         await Assert
-            .That(BlankReasons(messages, ports))
+            .That(FindBlankReasons(messages, ports))
             .IsEquivalentTo([
                 typeof(UnscopedMessage).Name,
                 $"{nameof(IUnscopedPort)}.{nameof(IUnscopedPort.FindAsync)}",
@@ -150,7 +150,7 @@ public partial class HouseholdScopeRules
     public async Task Every_command_and_query_acts_in_a_household_or_is_in_the_allow_list()
     {
         await Assert
-            .That(UnscopedMessages(HandledMessages(), HouseholdScopeAllowList.Messages))
+            .That(FindUnscopedMessages(FindHandledMessages(), HouseholdScopeAllowList.Messages))
             .IsEmpty()
             .Because(
                 "scope the message with a Caller (implement IHouseholdScoped; a transport gets the Caller from ResolveCaller), "
@@ -162,7 +162,7 @@ public partial class HouseholdScopeRules
     public async Task Every_port_method_takes_the_household_id_or_is_in_the_allow_list()
     {
         await Assert
-            .That(UnscopedPortMethods(Ports(), HouseholdScopeAllowList.Ports))
+            .That(FindUnscopedPortMethods(FindPorts(), HouseholdScopeAllowList.Ports))
             .IsEmpty()
             .Because(
                 "a port method over household data takes `Guid householdId` and treats another household's data as absent; "
@@ -174,7 +174,7 @@ public partial class HouseholdScopeRules
     public async Task Every_allow_list_entry_gives_a_reason()
     {
         await Assert
-            .That(BlankReasons(HouseholdScopeAllowList.Messages, HouseholdScopeAllowList.Ports))
+            .That(FindBlankReasons(HouseholdScopeAllowList.Messages, HouseholdScopeAllowList.Ports))
             .IsEmpty()
             .Because($"give each entry in {AllowListFile} a reason it works outside a household.");
     }
@@ -183,13 +183,13 @@ public partial class HouseholdScopeRules
     public async Task Every_allow_list_entry_is_still_needed()
     {
         await Assert
-            .That(StaleMessageEntries(HouseholdScopeAllowList.Messages, HandledMessages()))
+            .That(FindStaleMessageEntries(HouseholdScopeAllowList.Messages, FindHandledMessages()))
             .IsEmpty()
             .Because(
                 $"remove the entry from {AllowListFile}: the message is not handled, or it is household-scoped now."
             );
         await Assert
-            .That(StalePortEntries(HouseholdScopeAllowList.Ports))
+            .That(FindStalePortEntries(HouseholdScopeAllowList.Ports))
             .IsEmpty()
             .Because(
                 $"remove or fix the entry in {AllowListFile}: the method no longer exists, or it takes householdId now."
@@ -200,8 +200,8 @@ public partial class HouseholdScopeRules
     public async Task Only_the_household_handlers_make_a_Caller()
     {
         var makers = SourceTree
-            .CSharpFiles("src")
-            .Where(file => CallerConstruction().IsMatch(file.Text))
+            .ReadCSharpFiles("src")
+            .Where(file => MatchCallerConstruction().IsMatch(file.Text))
             .Select(file => file.Path)
             .ToList();
 
@@ -217,7 +217,7 @@ public partial class HouseholdScopeRules
             );
     }
 
-    private static IReadOnlyList<Type> HandledMessages() =>
+    private static IReadOnlyList<Type> FindHandledMessages() =>
         [
             .. typeof(InteractorServices)
                 .Assembly.GetTypes()
@@ -228,10 +228,10 @@ public partial class HouseholdScopeRules
                 .Distinct(),
         ];
 
-    private static IReadOnlyList<Type> Ports() =>
+    private static IReadOnlyList<Type> FindPorts() =>
         [.. typeof(IHouseholdRepository).Assembly.GetTypes().Where(type => type.IsInterface)];
 
-    private static IEnumerable<string> UnscopedMessages(
+    private static IEnumerable<string> FindUnscopedMessages(
         IEnumerable<Type> messages,
         IReadOnlyDictionary<Type, string> allowed
     ) =>
@@ -241,7 +241,7 @@ public partial class HouseholdScopeRules
             )
             .Select(message => message.Name);
 
-    private static IEnumerable<string> UnscopedPortMethods(
+    private static IEnumerable<string> FindUnscopedPortMethods(
         IEnumerable<Type> ports,
         IReadOnlyList<PortExemption> allowed
     ) =>
@@ -256,7 +256,7 @@ public partial class HouseholdScopeRules
             )
             .Select(entry => $"{entry.port.Name}.{entry.method.Name}");
 
-    private static IEnumerable<string> StaleMessageEntries(
+    private static IEnumerable<string> FindStaleMessageEntries(
         IReadOnlyDictionary<Type, string> allowed,
         IReadOnlyCollection<Type> handled
     ) =>
@@ -266,7 +266,7 @@ public partial class HouseholdScopeRules
             )
             .Select(message => message.Name);
 
-    private static IEnumerable<string> StalePortEntries(IReadOnlyList<PortExemption> allowed) =>
+    private static IEnumerable<string> FindStalePortEntries(IReadOnlyList<PortExemption> allowed) =>
         allowed
             .Where(entry =>
                 entry.Member is null
@@ -278,7 +278,7 @@ public partial class HouseholdScopeRules
                 entry.Member is null ? entry.Port.Name : $"{entry.Port.Name}.{entry.Member}"
             );
 
-    private static IEnumerable<string> BlankReasons(
+    private static IEnumerable<string> FindBlankReasons(
         IReadOnlyDictionary<Type, string> messages,
         IReadOnlyList<PortExemption> ports
     ) =>

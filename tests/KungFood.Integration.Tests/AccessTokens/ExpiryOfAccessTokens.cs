@@ -16,7 +16,7 @@ public class ExpiryOfAccessTokens
     [Test]
     public async Task A_token_made_without_a_lifetime_expires_in_ninety_days_and_is_listed_with_that_instant()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var made = await MakeAsync(sam, "Laptop");
 
@@ -28,7 +28,7 @@ public class ExpiryOfAccessTokens
     [Test]
     public async Task A_token_made_to_never_expire_has_no_expiry_and_works_whenever_it_is_used()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var made = await MakeAsync(sam, "Forever", AccessTokenLifetime.Never);
 
         App.Clock.Advance(TimeSpan.FromDays(3650));
@@ -45,7 +45,7 @@ public class ExpiryOfAccessTokens
     [Test]
     public async Task A_token_works_until_the_instant_it_expires_and_is_refused_from_then_as_a_revoked_one_is()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var made = await MakeAsync(sam, "Month", AccessTokenLifetime.Days30);
         var revoked = await MakeAsync(sam, "Revoked", AccessTokenLifetime.Days30);
         await App.Send<Result>(new RevokeAccessToken(sam.Caller, revoked.Token.Id));
@@ -67,7 +67,7 @@ public class ExpiryOfAccessTokens
     [Test]
     public async Task An_expired_token_is_still_listed_with_its_expiry_and_can_be_removed()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var made = await MakeAsync(sam, "Short", AccessTokenLifetime.Days30);
 
         App.Clock.Advance(TimeSpan.FromDays(31));
@@ -82,7 +82,7 @@ public class ExpiryOfAccessTokens
     [Test]
     public async Task A_refused_expired_token_sets_no_last_used()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var made = await MakeAsync(sam, "Short", AccessTokenLifetime.Days30);
 
         App.Clock.Advance(TimeSpan.FromDays(31));
@@ -94,7 +94,7 @@ public class ExpiryOfAccessTokens
     [Test]
     public async Task A_lifetime_that_is_not_one_of_the_four_is_refused_and_makes_nothing()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var made = await App.Send<Result<IssuedAccessToken>>(
             new CreateAccessToken(
@@ -112,7 +112,7 @@ public class ExpiryOfAccessTokens
     [Test]
     public async Task A_token_made_before_expiry_existed_has_none_and_still_works()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var made = await MakeAsync(sam, "Old");
         await using (var admin = await Databases.Open(App.System, Databases.AdminResource))
             await Databases.Run(
@@ -131,7 +131,7 @@ public class ExpiryOfAccessTokens
     }
 
     private async Task<IssuedAccessToken> MakeAsync(
-        SignedUp who,
+        RegisteredAccount who,
         string name,
         AccessTokenLifetime? lifetime = null
     ) =>
@@ -148,7 +148,7 @@ public class ExpiryOfAccessTokens
             )
         ).Value;
 
-    private async Task<IReadOnlyList<AccessToken>> ListAsync(SignedUp who) =>
+    private async Task<IReadOnlyList<AccessToken>> ListAsync(RegisteredAccount who) =>
         (
             await App.Send<Result<IReadOnlyList<AccessToken>>>(new ListAccessTokens(who.Caller))
         ).Value;

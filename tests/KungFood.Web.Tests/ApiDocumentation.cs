@@ -7,7 +7,7 @@ public class ApiDocumentation
     [Test]
     public async Task The_openapi_document_is_served_as_json_titled_for_the_app()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
         var response = await client.GetAsync("/openapi/v1.json");
@@ -23,7 +23,7 @@ public class ApiDocumentation
     [Test]
     public async Task The_document_names_no_server_so_it_reads_the_same_on_every_machine()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
         var document = JsonNode.Parse(await client.GetStringAsync("/openapi/v1.json"))!.AsObject();
@@ -34,7 +34,7 @@ public class ApiDocumentation
     [Test]
     public async Task An_unknown_api_path_answers_with_problem_details()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
         var response = await client.GetAsync("/api/nope");
@@ -50,7 +50,7 @@ public class ApiDocumentation
     [Test]
     public async Task A_wrong_method_on_an_api_path_answers_with_problem_details()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
 
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/providers");

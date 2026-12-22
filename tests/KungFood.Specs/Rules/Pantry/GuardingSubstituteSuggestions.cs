@@ -33,7 +33,7 @@ public class GuardingSubstituteSuggestions
         "butter",
     };
 
-    private static SubstituteSuggestionItem Item(
+    private static SubstituteSuggestionItem CreateSuggestionItem(
         int line,
         string sentence,
         params string[] foods
@@ -47,7 +47,9 @@ public class GuardingSubstituteSuggestions
     [Test]
     public async Task A_suggestion_names_catalogue_foods_on_hand_in_the_models_order_with_its_sentence()
     {
-        var read = Read(Item(1, "The sauce will be sharper.", "milk", "Lemon juices"));
+        var read = Read(
+            CreateSuggestionItem(1, "The sauce will be sharper.", "milk", "Lemon juices")
+        );
 
         var only = read.Single();
         await Assert.That(only.LineId).IsEqualTo(SourCreamLine);
@@ -59,8 +61,8 @@ public class GuardingSubstituteSuggestions
     public async Task A_suggestion_with_a_food_the_catalogue_does_not_know_or_that_is_not_on_hand_is_dropped_whole()
     {
         var read = Read(
-            Item(1, "It works.", "yogurt", "unicorn dust"),
-            Item(2, "It works.", "milk", "flour")
+            CreateSuggestionItem(1, "It works.", "yogurt", "unicorn dust"),
+            CreateSuggestionItem(2, "It works.", "milk", "flour")
         );
 
         await Assert.That(read).IsEmpty();
@@ -70,8 +72,8 @@ public class GuardingSubstituteSuggestions
     public async Task A_suggestion_with_no_food_or_more_than_three_is_dropped_whole()
     {
         var read = Read(
-            Item(1, "It works."),
-            Item(2, "It works.", "yogurt", "milk", "lemon juice", "butter")
+            CreateSuggestionItem(1, "It works."),
+            CreateSuggestionItem(2, "It works.", "yogurt", "milk", "lemon juice", "butter")
         );
 
         await Assert.That(read).IsEmpty();
@@ -80,7 +82,10 @@ public class GuardingSubstituteSuggestions
     [Test]
     public async Task A_suggestion_for_a_line_that_was_not_asked_about_is_dropped()
     {
-        var read = Read(Item(0, "It works.", "milk"), Item(3, "It works.", "milk"));
+        var read = Read(
+            CreateSuggestionItem(0, "It works.", "milk"),
+            CreateSuggestionItem(3, "It works.", "milk")
+        );
 
         await Assert.That(read).IsEmpty();
     }
@@ -89,10 +94,10 @@ public class GuardingSubstituteSuggestions
     public async Task The_first_suggestion_for_a_line_is_the_only_one_taken_even_when_it_is_dropped()
     {
         var read = Read(
-            Item(1, "First.", "yogurt"),
-            Item(1, "Second.", "milk"),
-            Item(2, "First.", "flour"),
-            Item(2, "Second.", "milk")
+            CreateSuggestionItem(1, "First.", "yogurt"),
+            CreateSuggestionItem(1, "Second.", "milk"),
+            CreateSuggestionItem(2, "First.", "flour"),
+            CreateSuggestionItem(2, "Second.", "milk")
         );
 
         await Assert.That(read.Select(s => s.LineId)).IsEquivalentTo([SourCreamLine]);
@@ -102,7 +107,10 @@ public class GuardingSubstituteSuggestions
     [Test]
     public async Task The_answers_come_in_the_order_of_the_lines_asked()
     {
-        var read = Read(Item(2, "Richer.", "butter"), Item(1, "Sharper.", "yogurt"));
+        var read = Read(
+            CreateSuggestionItem(2, "Richer.", "butter"),
+            CreateSuggestionItem(1, "Sharper.", "yogurt")
+        );
 
         await Assert
             .That(read.Select(s => s.LineId))
@@ -116,8 +124,8 @@ public class GuardingSubstituteSuggestions
 
         var read = SubstituteSuggestions.Read(
             new SubstituteSuggestionAnswer([
-                Item(1, "It works.", "yogurt", "sour cream"),
-                Item(2, "Richer.", "milk", "Milk", "butter"),
+                CreateSuggestionItem(1, "It works.", "yogurt", "sour cream"),
+                CreateSuggestionItem(2, "Richer.", "milk", "Milk", "butter"),
             ]),
             Asked,
             onHandWithSourCream,
@@ -140,7 +148,7 @@ public class GuardingSubstituteSuggestions
         string? kept
     )
     {
-        var read = Read(Item(1, given, "yogurt"));
+        var read = Read(CreateSuggestionItem(1, given, "yogurt"));
 
         await Assert.That(read.Single().Foods).IsEquivalentTo(["Yogurt"]);
         await Assert.That(read.Single().Sentence).IsEqualTo(kept);
@@ -152,7 +160,10 @@ public class GuardingSubstituteSuggestions
         var ninety = new string('a', 89) + ".";
         var ninetyOne = new string('a', 90) + ".";
 
-        var read = Read(Item(1, ninety, "yogurt"), Item(2, ninetyOne, "milk"));
+        var read = Read(
+            CreateSuggestionItem(1, ninety, "yogurt"),
+            CreateSuggestionItem(2, ninetyOne, "milk")
+        );
 
         await Assert.That(read[0].Sentence).IsEqualTo(ninety);
         await Assert.That(read[1].Sentence).IsNull();

@@ -17,13 +17,16 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_photo_added_over_the_api_becomes_ready_and_a_variant_is_served_over_http()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
         var recipeId = await CreateRecipe(browser, household);
         var photoPath = $"/api/households/{household}/recipes/{recipeId}/photo";
 
-        var accepted = await browser.Put(photoPath, Upload("portrait-1536.jpg", "image/jpeg"));
+        var accepted = await browser.Put(
+            photoPath,
+            CreateUploadForm("portrait-1536.jpg", "image/jpeg")
+        );
         var photo = await WaitUntilSettled(browser, household, recipeId);
 
         await Assert.That(accepted.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
@@ -37,10 +40,10 @@ public class RecipePhotosOverTheApi
         await Assert.That(bytes.Length).IsGreaterThan(0);
     }
 
-    private static MultipartFormDataContent Upload(string fixture, string contentType) =>
-        Upload(ImageFixtures.Read(fixture), fixture, contentType);
+    private static MultipartFormDataContent CreateUploadForm(string fixture, string contentType) =>
+        CreateUploadForm(ImageFixtures.Read(fixture), fixture, contentType);
 
-    private static MultipartFormDataContent Upload(
+    private static MultipartFormDataContent CreateUploadForm(
         byte[] bytes,
         string fileName,
         string contentType
@@ -95,13 +98,13 @@ public class RecipePhotosOverTheApi
         return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
-    private static async Task<Guid> HouseholdOf(Browser browser)
+    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
     {
         var response = await browser.Get("/api/households");
         return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
     }
 
-    private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
+    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task Register(Browser browser, string displayName)
     {

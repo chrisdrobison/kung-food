@@ -20,10 +20,10 @@ public sealed class HouseholdScreen(Device device)
         );
     }
 
-    public async Task ShouldNameAsync(string name) =>
+    public async Task ShouldShowHouseholdNameAsync(string name) =>
         await Expect(Section.Locator("[data-household-name]")).ToHaveTextAsync(name);
 
-    public async Task ChooseAsync(string name) =>
+    public async Task ChooseHouseholdAsync(string name) =>
         await Section
             .Locator("[data-household-choose] select")
             .SelectOptionAsync(new SelectOptionValue { Label = name });

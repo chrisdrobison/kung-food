@@ -20,7 +20,7 @@ public class ArchiveRestoresKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var restores = scope.ServiceProvider.GetRequiredService<IArchiveRestoreRepository>();
-        var restore = Queued(seeded.AccountA);
+        var restore = CreateQueuedRestore(seeded.AccountA);
         var summary = new ArchiveRestoreSummary(
             2,
             1,
@@ -82,8 +82,8 @@ public class ArchiveRestoresKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var restores = scope.ServiceProvider.GetRequiredService<IArchiveRestoreRepository>();
-        var older = Queued(seeded.AccountA);
-        var newer = Queued(seeded.AccountA) with { StartedAt = Started.AddMinutes(5) };
+        var older = CreateQueuedRestore(seeded.AccountA);
+        var newer = CreateQueuedRestore(seeded.AccountA) with { StartedAt = Started.AddMinutes(5) };
         await restores.AddAsync(seeded.HouseholdA, older);
         await restores.AddAsync(seeded.HouseholdA, newer);
 
@@ -112,7 +112,7 @@ public class ArchiveRestoresKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var restores = scope.ServiceProvider.GetRequiredService<IArchiveRestoreRepository>();
-        var restore = Queued(seeded.AccountB);
+        var restore = CreateQueuedRestore(seeded.AccountB);
         await restores.AddAsync(seeded.HouseholdB, restore);
 
         var readByA = await restores.FindAsync(seeded.HouseholdA, restore.Id);
@@ -133,7 +133,7 @@ public class ArchiveRestoresKeptApart
         await Assert.That(readByB!.Status).IsEqualTo(ArchiveRestoreStatus.Queued);
     }
 
-    private static ArchiveRestore Queued(Guid startedBy) =>
+    private static ArchiveRestore CreateQueuedRestore(Guid startedBy) =>
         new(
             Guid.NewGuid(),
             startedBy,

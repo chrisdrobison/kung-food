@@ -16,7 +16,7 @@ public class ReadingIngredientGroups
         "Salt & freshly ground pepper (to taste)",
     ];
 
-    private static string Shape(ExtractedRecipe? recipe) =>
+    private static string DescribeGroups(ExtractedRecipe? recipe) =>
         string.Join(
             " | ",
             recipe!.IngredientGroups.Select(group =>
@@ -24,7 +24,7 @@ public class ReadingIngredientGroups
             )
         );
 
-    private static string Page(string[] structured, string body, string? microdata = null) =>
+    private static string BuildPage(string[] structured, string body, string? microdata = null) =>
         $$"""
         <html><head><script type="application/ld+json">
         {"@type": "Recipe", "name": "Toast", "recipeIngredient": [{{string.Join(
@@ -34,7 +34,7 @@ public class ReadingIngredientGroups
         </script></head><body>{{microdata}}{{body}}</body></html>
         """;
 
-    private static string Wprm(params (string? Name, string[] Lines)[] groups) =>
+    private static string BuildWprmContainer(params (string? Name, string[] Lines)[] groups) =>
         "<div class=\"wprm-recipe-ingredients-container\">"
         + string.Concat(
             groups.Select(group =>
@@ -55,13 +55,16 @@ public class ReadingIngredientGroups
         )
         + "</div>";
 
-    private static string Grouped(string[] structured, string body, string? microdata = null) =>
-        Shape(SavedPages.ReadHtml(Page(structured, body, microdata)));
+    private static string ReadGroupedShape(
+        string[] structured,
+        string body,
+        string? microdata = null
+    ) => DescribeGroups(RecipePageReading.ReadHtml(BuildPage(structured, body, microdata)));
 
     [Test]
     public async Task A_WP_Recipe_Maker_page_gets_its_groups_in_the_page_order()
     {
-        var recipe = SavedPages.Read("lentil-stew-wprm");
+        var recipe = RecipePageReading.Read("lentil-stew-wprm");
 
         await Assert
             .That(recipe!.IngredientGroups.Select(group => group.Name ?? "-"))
@@ -81,7 +84,7 @@ public class ReadingIngredientGroups
     [Test]
     public async Task A_Tasty_Recipes_page_gets_its_groups_and_the_rest_of_the_recipe_is_unchanged()
     {
-        var recipe = SavedPages.Read("lentil-stew-tasty");
+        var recipe = RecipePageReading.Read("lentil-stew-tasty");
 
         await Assert
             .That(recipe!.IngredientGroups.Select(group => group.Name ?? "-"))
@@ -89,13 +92,13 @@ public class ReadingIngredientGroups
         await Assert
             .That(recipe.IngredientGroups.Select(group => group.Lines.Count))
             .IsEquivalentTo([5, 3], CollectionOrdering.Matching);
-        await Assert.That(LentilStew.Core(recipe)).IsEqualTo(LentilStew.Expected);
+        await Assert.That(LentilStew.JoinSharedParts(recipe)).IsEqualTo(LentilStew.Expected);
     }
 
     [Test]
     public async Task A_page_without_a_recipe_plugin_has_one_unnamed_group_of_every_line()
     {
-        var recipe = SavedPages.Read("lentil-stew");
+        var recipe = RecipePageReading.Read("lentil-stew");
 
         await Assert.That(recipe!.IngredientGroups.Count).IsEqualTo(1);
         await Assert.That(recipe.IngredientGroups[0].Name).IsNull();
@@ -107,7 +110,10 @@ public class ReadingIngredientGroups
     [Test]
     public async Task A_page_line_the_structured_data_lacks_keeps_every_structured_line_in_one_group()
     {
-        var shape = Grouped(["a", "b", "c"], Wprm(("One", ["a", "b"]), ("Two", ["c", "extra"])));
+        var shape = ReadGroupedShape(
+            ["a", "b", "c"],
+            BuildWprmContainer(("One", ["a", "b"]), ("Two", ["c", "extra"]))
+        );
 
         await Assert.That(shape).IsEqualTo("-: a / b / c");
     }
@@ -115,7 +121,10 @@ public class ReadingIngredientGroups
     [Test]
     public async Task A_structured_line_the_page_lacks_keeps_every_structured_line_in_one_group()
     {
-        var shape = Grouped(["a", "b", "c", "d"], Wprm(("One", ["a", "b"]), ("Two", ["c"])));
+        var shape = ReadGroupedShape(
+            ["a", "b", "c", "d"],
+            BuildWprmContainer(("One", ["a", "b"]), ("Two", ["c"]))
+        );
 
         await Assert.That(shape).IsEqualTo("-: a / b / c / d");
     }
@@ -123,7 +132,10 @@ public class ReadingIngredientGroups
     [Test]
     public async Task Lines_in_another_order_keep_every_structured_line_in_one_group()
     {
-        var shape = Grouped(["a", "b", "c"], Wprm(("One", ["b", "a"]), ("Two", ["c"])));
+        var shape = ReadGroupedShape(
+            ["a", "b", "c"],
+            BuildWprmContainer(("One", ["b", "a"]), ("Two", ["c"]))
+        );
 
         await Assert.That(shape).IsEqualTo("-: a / b / c");
     }
@@ -131,7 +143,10 @@ public class ReadingIngredientGroups
     [Test]
     public async Task A_page_line_whose_text_differs_keeps_the_structured_lines_in_one_group()
     {
-        var shape = Grouped(["a", "b", "c"], Wprm(("One", ["a", "b"]), ("Two", ["see"])));
+        var shape = ReadGroupedShape(
+            ["a", "b", "c"],
+            BuildWprmContainer(("One", ["a", "b"]), ("Two", ["see"]))
+        );
 
         await Assert.That(shape).IsEqualTo("-: a / b / c");
     }
@@ -139,7 +154,7 @@ public class ReadingIngredientGroups
     [Test]
     public async Task A_single_group_without_a_heading_is_the_one_unnamed_group()
     {
-        var shape = Grouped(["a", "b"], Wprm((null, ["a", "b"])));
+        var shape = ReadGroupedShape(["a", "b"], BuildWprmContainer((null, ["a", "b"])));
 
         await Assert.That(shape).IsEqualTo("-: a / b");
     }
@@ -147,7 +162,7 @@ public class ReadingIngredientGroups
     [Test]
     public async Task A_single_group_with_a_heading_keeps_the_heading()
     {
-        var shape = Grouped(["a", "b"], Wprm(("The lot", ["a", "b"])));
+        var shape = ReadGroupedShape(["a", "b"], BuildWprmContainer(("The lot", ["a", "b"])));
 
         await Assert.That(shape).IsEqualTo("The lot: a / b");
     }
@@ -155,9 +170,9 @@ public class ReadingIngredientGroups
     [Test]
     public async Task Identical_lines_in_two_groups_are_assigned_in_order()
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             ["1 cup water", "salt", "1 cup water"],
-            Wprm(("Broth", ["1 cup water", "salt"]), ("Sauce", ["1 cup water"]))
+            BuildWprmContainer(("Broth", ["1 cup water", "salt"]), ("Sauce", ["1 cup water"]))
         );
 
         await Assert.That(shape).IsEqualTo("Broth: 1 cup water / salt | Sauce: 1 cup water");
@@ -166,9 +181,9 @@ public class ReadingIngredientGroups
     [Test]
     public async Task Case_and_spacing_do_not_matter_when_matching_and_the_structured_text_is_kept()
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             ["1 cup Water", "2 Eggs"],
-            Wprm(("One", ["1   CUP\n water"]), ("Two", ["2 eggs"]))
+            BuildWprmContainer(("One", ["1   CUP\n water"]), ("Two", ["2 eggs"]))
         );
 
         await Assert.That(shape).IsEqualTo("One: 1 cup Water | Two: 2 Eggs");
@@ -177,9 +192,9 @@ public class ReadingIngredientGroups
     [Test]
     public async Task Entities_in_the_page_are_decoded_before_matching()
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             ["salt & pepper", "oil"],
-            Wprm(("Season", ["salt &amp; pepper"]), ("Fat", ["oil"]))
+            BuildWprmContainer(("Season", ["salt &amp; pepper"]), ("Fat", ["oil"]))
         );
 
         await Assert.That(shape).IsEqualTo("Season: salt & pepper | Fat: oil");
@@ -192,7 +207,7 @@ public class ReadingIngredientGroups
         string structured
     )
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             [structured, "salt"],
             """
             <div class="wprm-recipe-ingredients-container">
@@ -210,9 +225,9 @@ public class ReadingIngredientGroups
     [Test]
     public async Task An_en_dash_on_the_page_matches_a_hyphen_in_the_structured_line_and_the_hyphen_is_kept()
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             ["2-3 tbsp oil", "salt"],
-            Wprm(("Fat", ["2–3 tbsp oil"]), ("Season", ["salt"]))
+            BuildWprmContainer(("Fat", ["2–3 tbsp oil"]), ("Season", ["salt"]))
         );
 
         await Assert.That(shape).IsEqualTo("Fat: 2-3 tbsp oil | Season: salt");
@@ -221,9 +236,9 @@ public class ReadingIngredientGroups
     [Test]
     public async Task A_heading_with_markup_is_plain_text_trimmed_and_without_its_colon()
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             ["a", "b", "c"],
-            Wprm(
+            BuildWprmContainer(
                 ("  For the <b>sauce</b> <img src=\"x\" onerror=\"alert(1)\">: ", ["a"]),
                 ("<img src=\"x\">", ["b"]),
                 (":", ["c"])
@@ -236,9 +251,10 @@ public class ReadingIngredientGroups
     [Test]
     public async Task The_container_whose_lines_match_is_the_one_used()
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             ["a", "b"],
-            Wprm(("Related", ["x", "y"])) + Wprm(("One", ["a"]), ("Two", ["b"]))
+            BuildWprmContainer(("Related", ["x", "y"]))
+                + BuildWprmContainer(("One", ["a"]), ("Two", ["b"]))
         );
 
         await Assert.That(shape).IsEqualTo("One: a | Two: b");
@@ -247,9 +263,10 @@ public class ReadingIngredientGroups
     [Test]
     public async Task When_no_container_matches_the_structured_lines_stay_in_one_group()
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             ["a", "b"],
-            Wprm(("Related", ["x", "y"])) + Wprm(("Other", ["a"]), ("Another", ["z"]))
+            BuildWprmContainer(("Related", ["x", "y"]))
+                + BuildWprmContainer(("Other", ["a"]), ("Another", ["z"]))
         );
 
         await Assert.That(shape).IsEqualTo("-: a / b");
@@ -258,7 +275,7 @@ public class ReadingIngredientGroups
     [Test]
     public async Task Microdata_ingredients_are_grouped_by_a_plugin_container_too()
     {
-        var recipe = SavedPages.ReadHtml(
+        var recipe = RecipePageReading.ReadHtml(
             """
             <div itemscope itemtype="https://schema.org/Recipe">
               <span itemprop="name">Toast</span>
@@ -277,13 +294,13 @@ public class ReadingIngredientGroups
         );
 
         await Assert.That(recipe!.Method).IsEqualTo(ExtractionSource.Microdata);
-        await Assert.That(Shape(recipe)).IsEqualTo("Base: bread | Spread: butter / jam");
+        await Assert.That(DescribeGroups(recipe)).IsEqualTo("Base: bread | Spread: butter / jam");
     }
 
     [Test]
     public async Task A_Tasty_list_without_a_heading_before_it_is_an_unnamed_group()
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             ["a", "b"],
             """
             <div class="tasty-recipes-ingredients"><div data-tasty-recipes-customization="x">
@@ -300,7 +317,7 @@ public class ReadingIngredientGroups
     [Test]
     public async Task A_paragraph_that_is_not_only_bold_text_is_not_a_heading()
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             ["a", "b"],
             """
             <div class="tasty-recipes-ingredients"><div data-tasty-recipes-customization="x">
@@ -318,7 +335,7 @@ public class ReadingIngredientGroups
     [Test]
     public async Task Plain_lists_under_bold_paragraphs_are_grouped_without_a_recipe_plugin()
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             ["a", "b", "c"],
             """
             <ul><li>Home</li><li>Recipes</li></ul>
@@ -339,7 +356,7 @@ public class ReadingIngredientGroups
     [Test]
     public async Task Plain_lists_that_differ_from_the_structured_lines_keep_them_in_one_group()
     {
-        var shape = Grouped(
+        var shape = ReadGroupedShape(
             ["a", "b"],
             """
             <p><strong>One</strong></p><ul><li>a</li></ul>

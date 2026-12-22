@@ -2,14 +2,16 @@ namespace KungFood.RecipePages.Tests;
 
 public class ReadingKeywordsCategoryAndCuisine
 {
-    private static string Recipe(string members) => $$"""
+    private static string BuildRecipeJson(string members) => $$"""
         {"@type":"Recipe","name":"Smoky Lentil Stew","recipeIngredient":["1 cup lentils"],{{members}}"recipeInstructions":"Cook."}
         """;
 
     [Test]
     public async Task Keywords_written_as_one_comma_separated_string_come_back_as_given()
     {
-        var recipe = SavedPages.ReadJsonLd(Recipe("\"keywords\":\"weeknight, one pot,vegan\","));
+        var recipe = RecipePageReading.ReadJsonLd(
+            BuildRecipeJson("\"keywords\":\"weeknight, one pot,vegan\",")
+        );
 
         await Assert.That(string.Join("|", recipe!.Keywords)).IsEqualTo("weeknight, one pot,vegan");
     }
@@ -17,7 +19,9 @@ public class ReadingKeywordsCategoryAndCuisine
     [Test]
     public async Task Keywords_written_as_an_array_come_back_one_each()
     {
-        var recipe = SavedPages.ReadJsonLd(Recipe("\"keywords\":[\"weeknight\",\"one pot\"],"));
+        var recipe = RecipePageReading.ReadJsonLd(
+            BuildRecipeJson("\"keywords\":[\"weeknight\",\"one pot\"],")
+        );
 
         await Assert.That(string.Join("|", recipe!.Keywords)).IsEqualTo("weeknight|one pot");
     }
@@ -25,8 +29,10 @@ public class ReadingKeywordsCategoryAndCuisine
     [Test]
     public async Task Category_and_cuisine_come_back_as_a_string_or_as_an_array()
     {
-        var recipe = SavedPages.ReadJsonLd(
-            Recipe("\"recipeCategory\":[\"Dinner\",\"Soup\"],\"recipeCuisine\":\"Indian\",")
+        var recipe = RecipePageReading.ReadJsonLd(
+            BuildRecipeJson(
+                "\"recipeCategory\":[\"Dinner\",\"Soup\"],\"recipeCuisine\":\"Indian\","
+            )
         );
 
         await Assert.That(string.Join("|", recipe!.Categories)).IsEqualTo("Dinner|Soup");
@@ -36,8 +42,10 @@ public class ReadingKeywordsCategoryAndCuisine
     [Test]
     public async Task A_named_object_gives_its_name_and_markup_is_cleaned()
     {
-        var recipe = SavedPages.ReadJsonLd(
-            Recipe("\"recipeCategory\":{\"@type\":\"Thing\",\"name\":\"Main &amp; Side\"},")
+        var recipe = RecipePageReading.ReadJsonLd(
+            BuildRecipeJson(
+                "\"recipeCategory\":{\"@type\":\"Thing\",\"name\":\"Main &amp; Side\"},"
+            )
         );
 
         await Assert.That(string.Join("|", recipe!.Categories)).IsEqualTo("Main & Side");
@@ -46,7 +54,7 @@ public class ReadingKeywordsCategoryAndCuisine
     [Test]
     public async Task A_page_with_none_gives_none()
     {
-        var recipe = SavedPages.ReadJsonLd(Recipe(""));
+        var recipe = RecipePageReading.ReadJsonLd(BuildRecipeJson(""));
 
         await Assert.That(recipe!.Keywords).IsEmpty();
         await Assert.That(recipe.Categories).IsEmpty();
@@ -54,9 +62,9 @@ public class ReadingKeywordsCategoryAndCuisine
     }
 
     [Test]
-    public async Task Microdata_gives_them_too()
+    public async Task Microdata_gives_keywords_category_and_cuisine()
     {
-        var recipe = SavedPages.ReadHtml(
+        var recipe = RecipePageReading.ReadHtml(
             """
             <div itemscope itemtype="http://schema.org/Recipe">
               <h1 itemprop="name">Smoky Lentil Stew</h1>

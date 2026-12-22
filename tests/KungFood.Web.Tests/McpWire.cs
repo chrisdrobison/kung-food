@@ -39,7 +39,7 @@ internal static class McpWire
 
         using var response = await client.SendAsync(request);
         var body = await response.Content.ReadAsStringAsync();
-        return new McpAnswer(response, body, Message(body));
+        return new McpAnswer(response, body, ParseMessage(body));
     }
 
     public static Task<McpAnswer> CallAsync(
@@ -55,7 +55,7 @@ internal static class McpWire
             new { name = tool, arguments = arguments ?? new { } }
         );
 
-    private static JsonElement? Message(string body)
+    private static JsonElement? ParseMessage(string body)
     {
         var json = body.TrimStart().StartsWith('{')
             ? body

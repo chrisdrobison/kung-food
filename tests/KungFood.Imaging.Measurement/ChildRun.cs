@@ -10,7 +10,7 @@ namespace KungFood.Imaging.Measurement;
 /// <summary>Measures one fixture in its own process: warm runs report median times, cold runs peak memory.</summary>
 internal static class ChildRun
 {
-    public static async Task<Sample> RunAsync(
+    public static async Task<MeasurementSample> RunAsync(
         string path,
         ImageVariantFormat format,
         int edge,
@@ -78,11 +78,11 @@ internal static class ChildRun
         peak = Math.Max(peak, process.WorkingSet64);
 
         const double Mb = 1024.0 * 1024.0;
-        return new Sample(
-            Median(samples.Select(s => s.Decode)),
-            Median(samples.Select(s => s.Transform)),
-            Median(samples.Select(s => s.Encode)),
-            Median(samples.Select(s => s.Total)),
+        return new MeasurementSample(
+            ComputeMedian(samples.Select(s => s.Decode)),
+            ComputeMedian(samples.Select(s => s.Transform)),
+            ComputeMedian(samples.Select(s => s.Encode)),
+            ComputeMedian(samples.Select(s => s.Total)),
             samples[0].Bytes,
             (peak - baseline) / Mb,
             samples.Average(s => s.Allocated) / Mb
@@ -102,7 +102,7 @@ internal static class ChildRun
         return outcome.Value![0].Content.Length;
     }
 
-    private static double Median(IEnumerable<double> values)
+    private static double ComputeMedian(IEnumerable<double> values)
     {
         var sorted = values.Order().ToArray();
         return sorted[sorted.Length / 2];

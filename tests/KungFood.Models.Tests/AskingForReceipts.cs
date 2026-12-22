@@ -25,14 +25,14 @@ public class AskingForReceipts
         string model
     )
     {
-        var client = ScriptedChatClient.Replying(
+        var client = ScriptedChatClient.CreateReplying(
             """{"items":[]}""",
             inputTokens: 1_000_000,
             outputTokens: 1_000_000
         );
 
         var outcome = await AskAsync(
-            GatewayHost.Gateway(client, ("Models:Provider", provider), Key)
+            GatewayHost.CreateGateway(client, ("Models:Provider", provider), Key)
         );
 
         await Assert.That(outcome.Kind).IsEqualTo(ModelOutcomeKind.Answered);

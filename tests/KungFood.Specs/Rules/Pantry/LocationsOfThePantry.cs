@@ -61,7 +61,7 @@ public class LocationsOfThePantry
     }
 
     [Test]
-    public async Task Renaming_to_another_locations_name_or_to_its_own_exact_name()
+    public async Task Renaming_to_a_taken_name_is_refused_and_to_its_own_exact_name_changes_nothing()
     {
         var pantry = With((A, "Freezer"), (B, "Fridge"));
 

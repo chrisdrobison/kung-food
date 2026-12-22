@@ -18,7 +18,7 @@ public class RecipesKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Sample("Dressing");
+        var recipe = CreateSampleRecipe("Dressing");
 
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
         var read = await recipes.FindAsync(seeded.HouseholdA, recipe.Id);
@@ -54,8 +54,8 @@ public class RecipesKeptApart
             new DateTimeOffset(2026, 12, 8, 9, 30, 0, TimeSpan.Zero),
             3
         );
-        var recipe = Sample("Dressing") with { Provenance = provenance };
-        var byHand = Sample("By hand");
+        var recipe = CreateSampleRecipe("Dressing") with { Provenance = provenance };
+        var byHand = CreateSampleRecipe("By hand");
 
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdA, byHand, seeded.AccountA);
@@ -104,8 +104,8 @@ public class RecipesKeptApart
             AssistantTokenName: "Claude Code on my laptop",
             AssistantTokenId: tokenId
         );
-        var recipe = Sample("Stew") with { Provenance = provenance };
-        var noAddress = Sample("Soup") with
+        var recipe = CreateSampleRecipe("Stew") with { Provenance = provenance };
+        var noAddress = CreateSampleRecipe("Soup") with
         {
             Provenance = provenance with { SourceUrl = null, AssistantTokenId = null },
         };
@@ -201,7 +201,7 @@ public class RecipesKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Sample("Chili");
+        var recipe = CreateSampleRecipe("Chili");
         await recipes.AddAsync(seeded.HouseholdB, recipe, seeded.AccountB);
 
         var asA = await recipes.FindAsync(seeded.HouseholdA, recipe.Id);
@@ -220,7 +220,7 @@ public class RecipesKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Sample("Stew");
+        var recipe = CreateSampleRecipe("Stew");
 
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
 
@@ -238,7 +238,7 @@ public class RecipesKeptApart
         {
             await Assert
                 .That(
-                    await Databases.Scalar<long>(
+                    await Databases.QueryScalarAsync<long>(
                         admin,
                         $"SELECT count(*) FROM \"{table}\" WHERE \"HouseholdId\" = @household",
                         ("household", seeded.HouseholdA)
@@ -247,7 +247,7 @@ public class RecipesKeptApart
                 .IsGreaterThan(0L);
             await Assert
                 .That(
-                    await Databases.Scalar<long>(
+                    await Databases.QueryScalarAsync<long>(
                         admin,
                         $"SELECT count(*) FROM \"{table}\" WHERE \"HouseholdId\" = @household",
                         ("household", seeded.HouseholdB)
@@ -264,7 +264,7 @@ public class RecipesKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Sample("Dressing");
+        var recipe = CreateSampleRecipe("Dressing");
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
         var oil = recipe.IngredientGroups[0];
         var acid = recipe.IngredientGroups[1];
@@ -318,7 +318,7 @@ public class RecipesKeptApart
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         await Assert
             .That(
-                await Databases.Scalar<long>(
+                await Databases.QueryScalarAsync<long>(
                     admin,
                     "SELECT count(*) FROM \"RecipeIngredientGroups\" WHERE \"Id\" = @id",
                     ("id", oil.Id)
@@ -334,7 +334,7 @@ public class RecipesKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Sample("Chili");
+        var recipe = CreateSampleRecipe("Chili");
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
 
         var replaced = await recipes.ReplaceAsync(
@@ -363,7 +363,7 @@ public class RecipesKeptApart
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
         await using var services = await ApplicationHost.Build(System);
-        var recipe = Sample("Chili");
+        var recipe = CreateSampleRecipe("Chili");
         await using (var setup = services.CreateAsyncScope())
             await setup
                 .ServiceProvider.GetRequiredService<IRecipeRepository>()
@@ -400,7 +400,7 @@ public class RecipesKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Sample("Chili");
+        var recipe = CreateSampleRecipe("Chili");
         await recipes.AddAsync(seeded.HouseholdB, recipe, seeded.AccountB);
 
         var replaced = await recipes.ReplaceAsync(
@@ -431,7 +431,7 @@ public class RecipesKeptApart
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var source = new Uri("https://www.recipes.example/dressing?x=1");
-        var mine = Sample("Dressing") with
+        var mine = CreateSampleRecipe("Dressing") with
         {
             Provenance = new RecipeProvenance(
                 source,
@@ -441,10 +441,10 @@ public class RecipesKeptApart
                 1
             ),
         };
-        var older = Sample("Older") with { CreatedAt = mine.CreatedAt.AddDays(-1) };
+        var older = CreateSampleRecipe("Older") with { CreatedAt = mine.CreatedAt.AddDays(-1) };
         await recipes.AddAsync(seeded.HouseholdA, mine, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdA, older, seeded.AccountA);
-        await recipes.AddAsync(seeded.HouseholdB, Sample("Theirs"), seeded.AccountB);
+        await recipes.AddAsync(seeded.HouseholdB, CreateSampleRecipe("Theirs"), seeded.AccountB);
 
         var all = await recipes.ListFingerprintsAsync(seeded.HouseholdA, 100);
         var newest = await recipes.ListFingerprintsAsync(seeded.HouseholdA, 1);
@@ -466,9 +466,9 @@ public class RecipesKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var asked = Sample("Asked");
-        var left = Sample("Left");
-        var theirs = Sample("Theirs");
+        var asked = CreateSampleRecipe("Asked");
+        var left = CreateSampleRecipe("Left");
+        var theirs = CreateSampleRecipe("Theirs");
         await recipes.AddAsync(seeded.HouseholdA, asked, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdA, left, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
@@ -493,9 +493,9 @@ public class RecipesKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var asked = Sample("Asked");
-        var other = Sample("Other");
-        var theirs = Sample("Theirs");
+        var asked = CreateSampleRecipe("Asked");
+        var other = CreateSampleRecipe("Other");
+        var theirs = CreateSampleRecipe("Theirs");
         await recipes.AddAsync(seeded.HouseholdA, asked, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdA, other, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
@@ -520,8 +520,8 @@ public class RecipesKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var mine = Sample("Mine");
-        var theirs = Sample("Theirs");
+        var mine = CreateSampleRecipe("Mine");
+        var theirs = CreateSampleRecipe("Theirs");
         await recipes.AddAsync(seeded.HouseholdA, mine, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
 
@@ -531,7 +531,7 @@ public class RecipesKeptApart
         await Assert.That(lines).Count().IsEqualTo(3);
     }
 
-    private static Recipe Sample(string title) =>
+    private static Recipe CreateSampleRecipe(string title) =>
         new(
             Guid.NewGuid(),
             title,

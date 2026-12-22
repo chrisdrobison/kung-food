@@ -74,21 +74,21 @@ public class ShoppingOverTheApi
         4
     );
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
         return site;
     }
 
     [Test]
     public async Task The_list_is_a_200_of_aisles_items_amounts_and_the_contributions_that_made_them()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetShoppingList>(q => q.Caller.HouseholdId == Household)
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var list = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -138,11 +138,11 @@ public class ShoppingOverTheApi
     [Test]
     public async Task A_list_nobody_used_reads_as_an_empty_200()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetShoppingList>()
             .RespondWith(Result.Ok(new ShoppingListView([], 0)));
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
@@ -153,7 +153,7 @@ public class ShoppingOverTheApi
     [Test]
     public async Task Putting_a_recipe_on_the_list_sends_its_scale_and_the_lines_left_out_on_and_is_a_200_of_the_list()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AddRecipeToShoppingList>(c =>
                 c.Caller.HouseholdId == Household
                 && c.RecipeId == RecipeId
@@ -163,7 +163,7 @@ public class ShoppingOverTheApi
             )
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync(
                 $"{Root}/recipes/{RecipeId}",
                 new { scale = new { numerator = 3, denominator = 2 }, leftOut = new[] { LineId } }
@@ -177,13 +177,14 @@ public class ShoppingOverTheApi
     [Test]
     public async Task A_body_without_a_scale_or_lines_is_sent_on_as_neither_for_the_rules_to_default()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AddRecipeToShoppingList>(c =>
                 c.ScaleNumerator is null && c.ScaleDenominator is null && c.LeftOut.Count == 0
             )
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam).PutAsJsonAsync($"{Root}/recipes/{RecipeId}", new { });
+        var response = await site.CreateClient(Sam)
+            .PutAsJsonAsync($"{Root}/recipes/{RecipeId}", new { });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
@@ -191,7 +192,7 @@ public class ShoppingOverTheApi
     [Test]
     public async Task An_item_typed_by_hand_sends_its_text_and_id_on_and_is_a_200_of_the_list()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AddShoppingItem>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Text == "oat milk"
@@ -199,7 +200,7 @@ public class ShoppingOverTheApi
             )
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync($"{Root}/items", new { text = "oat milk", id = ItemId.ToString() });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -215,7 +216,7 @@ public class ShoppingOverTheApi
     [Test]
     public async Task A_body_without_text_is_sent_on_as_no_text_for_the_rules_to_refuse()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AddShoppingItem>(c => c.Text is null && c.ItemId is null)
             .RespondWith(
                 Result.Fail<ShoppingListView>(
@@ -226,7 +227,7 @@ public class ShoppingOverTheApi
                 )
             );
 
-        var response = await site.Client(Sam).PostAsJsonAsync($"{Root}/items", new { });
+        var response = await site.CreateClient(Sam).PostAsJsonAsync($"{Root}/items", new { });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
     }
@@ -238,13 +239,13 @@ public class ShoppingOverTheApi
         bool isChecked
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<SetShoppingItemChecked>(c =>
                 c.Caller.HouseholdId == Household && c.ItemId == ItemId && c.Checked == isChecked
             )
             .RespondWith(Result.Ok(Listed));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync($"{Root}/items/{ItemId}/checked", new { @checked = isChecked });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -256,10 +257,10 @@ public class ShoppingOverTheApi
     [Arguments("ClearChecked")]
     public async Task A_change_with_no_body_is_a_200_of_the_list_as_it_is_now(string endpoint)
     {
-        using var site = Site();
+        using var site = CreateSite();
         Answer(site, endpoint, null);
 
-        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var list = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -282,10 +283,10 @@ public class ShoppingOverTheApi
         string? reason
     )
     {
-        using var site = Site();
-        Answer(site, endpoint, Refusal(slug, reason));
+        using var site = CreateSite();
+        Answer(site, endpoint, CreateRefusal(slug, reason));
 
-        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
 
         await Assert.That((int)response.StatusCode).IsEqualTo(status);
         await Assert
@@ -302,26 +303,26 @@ public class ShoppingOverTheApi
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_shopping_list_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().SendAsync(Request(endpoint));
+        var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_shopping_list_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_nothing_of_the_list(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -331,10 +332,10 @@ public class ShoppingOverTheApi
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
     }
 
-    public static IEnumerable<string> Endpoints() =>
+    public static IEnumerable<string> ListEndpoints() =>
         ["Get", "AddRecipe", "RemoveRecipe", "AddItem", "SetChecked", "DeleteItem", "ClearChecked"];
 
-    private static HttpRequestMessage Request(string endpoint)
+    private static HttpRequestMessage BuildRequest(string endpoint)
     {
         var (method, path, body) = endpoint switch
         {
@@ -390,7 +391,7 @@ public class ShoppingOverTheApi
         }
     }
 
-    private static IError Refusal(string slug, string? reason) =>
+    private static IError CreateRefusal(string slug, string? reason) =>
         slug switch
         {
             "shopping-scale-invalid" => new ShoppingScaleInvalid(1_000_000),

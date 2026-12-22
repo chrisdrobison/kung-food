@@ -9,10 +9,10 @@ public sealed class RecipeEditorScreen(Device device)
 {
     private ILocator Main => device.Page.GetByRole(AriaRole.Main);
 
-    private ILocator IngredientGroup(int number) =>
+    private ILocator FindIngredientGroup(int number) =>
         Main.GetByRole(AriaRole.Group, new() { Name = $"ingredient group {number}", Exact = true });
 
-    private ILocator Textbox(ILocator scope, string name) =>
+    private ILocator FindTextbox(ILocator scope, string name) =>
         scope.GetByRole(AriaRole.Textbox, new() { Name = name, Exact = true });
 
     private ILocator Title => Main.GetByRole(AriaRole.Textbox, new() { Name = "Title" });
@@ -27,17 +27,17 @@ public sealed class RecipeEditorScreen(Device device)
 
     public async Task TypeIngredientAsync(int group, int line, string text)
     {
-        var box = Textbox(IngredientGroup(group), $"Ingredient {line}");
+        var box = FindTextbox(FindIngredientGroup(group), $"Ingredient {line}");
         await box.ClickAsync();
         await box.PressSequentiallyAsync(text);
     }
 
     public Task ReplaceIngredientAsync(int group, int line, string text) =>
-        Textbox(IngredientGroup(group), $"Ingredient {line}").FillAsync(text);
+        FindTextbox(FindIngredientGroup(group), $"Ingredient {line}").FillAsync(text);
 
     public async Task ShouldShowPartsAsync(string quantity, string unit, string food, string note)
     {
-        var group = IngredientGroup(1);
+        var group = FindIngredientGroup(1);
         var menu = group.GetByRole(
             AriaRole.Button,
             new() { Name = "More for Ingredient 1 of ingredient group 1", Exact = true }
@@ -48,29 +48,29 @@ public sealed class RecipeEditorScreen(Device device)
             await show.ClickAsync();
         else
             await device.Page.Keyboard.PressAsync("Escape");
-        await Expect(Textbox(group, "Quantity")).ToHaveValueAsync(quantity);
+        await Expect(FindTextbox(group, "Quantity")).ToHaveValueAsync(quantity);
         await Expect(group.GetByRole(AriaRole.Combobox, new() { Name = "Unit", Exact = true }))
             .ToHaveValueAsync(unit);
-        await Expect(Textbox(group, "Food")).ToHaveValueAsync(food);
-        await Expect(Textbox(group, "Note")).ToHaveValueAsync(note);
+        await Expect(FindTextbox(group, "Food")).ToHaveValueAsync(food);
+        await Expect(FindTextbox(group, "Note")).ToHaveValueAsync(note);
     }
 
     public async Task AddIngredientGroupAsync(string name)
     {
         await Main.GetByRole(AriaRole.Button, new() { Name = "Add a group to ingredients" })
             .ClickAsync();
-        await Textbox(IngredientGroup(2), "Name of ingredient group 2").FillAsync(name);
+        await FindTextbox(FindIngredientGroup(2), "Name of ingredient group 2").FillAsync(name);
     }
 
-    private ILocator StepField(int step) =>
+    private ILocator FindStepField(int step) =>
         Main.GetByRole(AriaRole.Combobox, new() { Name = $"Step {step}", Exact = true });
 
-    public Task TypeStepAsync(int step, string text) => StepField(step).FillAsync(text);
+    public Task TypeStepAsync(int step, string text) => FindStepField(step).FillAsync(text);
 
     public async Task TypeStepKeyByKeyAsync(int step, string text)
     {
-        await StepField(step).ClickAsync();
-        await StepField(step).PressSequentiallyAsync(text);
+        await FindStepField(step).ClickAsync();
+        await FindStepField(step).PressSequentiallyAsync(text);
     }
 
     public Task PickIngredientByClickAsync(string name) =>
@@ -84,7 +84,7 @@ public sealed class RecipeEditorScreen(Device device)
 
     public async Task ShouldReadStepWithLinkAsync(int step, string text, string linked)
     {
-        await Expect(StepField(step)).ToHaveValueAsync(text);
+        await Expect(FindStepField(step)).ToHaveValueAsync(text);
         await Expect(
                 Main.GetByRole(
                     AriaRole.List,
@@ -97,7 +97,7 @@ public sealed class RecipeEditorScreen(Device device)
     public Task RemoveIngredientLineAsync(int group, int line) =>
         MoreMenu.ChooseAsync(
             device,
-            IngredientGroup(group),
+            FindIngredientGroup(group),
             $"More for Ingredient {line} of ingredient group {group}",
             "Remove"
         );
@@ -129,7 +129,8 @@ public sealed class RecipeEditorScreen(Device device)
     }
 
     public Task ShouldShowIngredientGroupNamedAsync(string name) =>
-        Expect(Textbox(IngredientGroup(2), "Name of ingredient group 2")).ToHaveValueAsync(name);
+        Expect(FindTextbox(FindIngredientGroup(2), "Name of ingredient group 2"))
+            .ToHaveValueAsync(name);
 
     public async Task ChangeTitleAsync(string title)
     {
@@ -158,20 +159,21 @@ public sealed class RecipeEditorScreen(Device device)
         await Expect(device.Page).ToHaveURLAsync(new Regex("/recipes/new$"));
     }
 
-    private ILocator MoveHandle(int group, int line) =>
-        IngredientGroup(group)
+    private ILocator FindMoveHandle(int group, int line) =>
+        FindIngredientGroup(group)
             .GetByRole(
                 AriaRole.Button,
                 new() { Name = $"Move Ingredient {line} of ingredient group {group}." }
             );
 
-    public Task FocusMoveHandleAsync(int group, int line) => MoveHandle(group, line).FocusAsync();
+    public Task FocusMoveHandleAsync(int group, int line) =>
+        FindMoveHandle(group, line).FocusAsync();
 
     public Task PressAltDownAsync() => device.Page.Keyboard.PressAsync("Alt+ArrowDown");
 
     public async Task PasteIntoIngredientAsync(int group, int line, string text)
     {
-        var box = Textbox(IngredientGroup(group), $"Ingredient {line}");
+        var box = FindTextbox(FindIngredientGroup(group), $"Ingredient {line}");
         await box.ClickAsync();
         await box.EvaluateAsync(
             "(box, text) => { const data = new DataTransfer(); data.setData('text/plain', text); box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }",
@@ -208,15 +210,16 @@ public sealed class RecipeEditorScreen(Device device)
             )
             .ToHaveCountAsync(count);
 
-    public Task ShouldNameGroupAsync(int group, string name) =>
-        Expect(Textbox(IngredientGroup(group), $"Name of ingredient group {group}"))
+    public Task ShouldShowGroupNameAsync(int group, string name) =>
+        Expect(FindTextbox(FindIngredientGroup(group), $"Name of ingredient group {group}"))
             .ToHaveValueAsync(name);
 
-    public Task ShouldReadAsync(int group, int line, string text) =>
-        Expect(Textbox(IngredientGroup(group), $"Ingredient {line}")).ToHaveValueAsync(text);
+    public Task ShouldShowLineTextAsync(int group, int line, string text) =>
+        Expect(FindTextbox(FindIngredientGroup(group), $"Ingredient {line}"))
+            .ToHaveValueAsync(text);
 
     public Task ShouldHaveFocusOnMoveHandleAsync(int group, int line) =>
-        Expect(MoveHandle(group, line)).ToBeFocusedAsync();
+        Expect(FindMoveHandle(group, line)).ToBeFocusedAsync();
 
     public Task ShouldAnnounceAsync(string announcement) =>
         Expect(device.Page.GetByRole(AriaRole.Status)).ToHaveTextAsync(announcement);
@@ -224,7 +227,7 @@ public sealed class RecipeEditorScreen(Device device)
     public Task RemoveIngredientGroupAsync(int group) =>
         MoreMenu.ChooseAsync(
             device,
-            IngredientGroup(group),
+            FindIngredientGroup(group),
             $"More for ingredient group {group}",
             "Remove group, keep its lines"
         );
@@ -243,25 +246,25 @@ public sealed class RecipeEditorScreen(Device device)
 
     public async Task DragLineByTouchAsync(int fromGroup, int line, int toGroup)
     {
-        var handle = MoveHandle(fromGroup, line);
+        var handle = FindMoveHandle(fromGroup, line);
         await handle.ScrollIntoViewIfNeededAsync();
-        var target = Textbox(IngredientGroup(toGroup), "Ingredient 1");
-        var far = (await CenterOf(target)).Y - 500;
+        var target = FindTextbox(FindIngredientGroup(toGroup), "Ingredient 1");
+        var far = (await FindCenterAsync(target)).Y - 500;
         if (far > 0)
         {
             await device.Page.Mouse.WheelAsync(0, (float)far);
             await device.Page.WaitForTimeoutAsync(300);
         }
-        var from = await CenterOf(handle);
-        var to = await CenterOf(target);
+        var from = await FindCenterAsync(handle);
+        var to = await FindCenterAsync(target);
         var cdp = await device.Page.Context.NewCDPSessionAsync(device.Page);
-        await cdp.SendAsync("Input.dispatchTouchEvent", Touch("touchStart", from));
+        await cdp.SendAsync("Input.dispatchTouchEvent", BuildTouchEvent("touchStart", from));
         const int steps = 12;
         for (var i = 1; i <= steps; i++)
         {
             await cdp.SendAsync(
                 "Input.dispatchTouchEvent",
-                Touch(
+                BuildTouchEvent(
                     "touchMove",
                     (from.X + (to.X - from.X) * i / steps, from.Y + (to.Y - from.Y) * i / steps)
                 )
@@ -278,7 +281,10 @@ public sealed class RecipeEditorScreen(Device device)
         );
     }
 
-    private static Dictionary<string, object> Touch(string type, (double X, double Y) at) =>
+    private static Dictionary<string, object> BuildTouchEvent(
+        string type,
+        (double X, double Y) at
+    ) =>
         new()
         {
             ["type"] = type,
@@ -288,7 +294,7 @@ public sealed class RecipeEditorScreen(Device device)
             },
         };
 
-    private static async Task<(double X, double Y)> CenterOf(ILocator locator)
+    private static async Task<(double X, double Y)> FindCenterAsync(ILocator locator)
     {
         var box = await locator.BoundingBoxAsync()
             ?? throw new InvalidOperationException("The element is not on screen.");

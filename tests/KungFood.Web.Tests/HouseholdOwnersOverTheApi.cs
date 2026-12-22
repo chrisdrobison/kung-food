@@ -19,21 +19,21 @@ public class HouseholdOwnersOverTheApi
     private static readonly Guid Ben = Guid.NewGuid();
     private static readonly string Owners = $"/api/households/{HouseholdId}/owners";
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Ana, HouseholdId);
+        site.AddMember(Ana, HouseholdId);
         return site;
     }
 
-    private static Household Home(HouseholdRole anaRole) =>
+    private static Household CreateHousehold(HouseholdRole anaRole) =>
         new(
             HouseholdId,
             "Home",
             [new Member(Ana, "Ana", anaRole), new Member(Ben, "Ben", HouseholdRole.Owner)]
         );
 
-    private static Result<Household> Refusal(string refusal) =>
+    private static Result<Household> CreateRefusal(string refusal) =>
         Result.Fail<Household>(
             refusal switch
             {
@@ -47,15 +47,15 @@ public class HouseholdOwnersOverTheApi
     [Test]
     public async Task Making_an_owner_sends_the_command_and_answers_the_household()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<MakeOwner>(c =>
                 c.Caller.AccountId == Ana
                 && c.Caller.HouseholdId == HouseholdId
                 && c.AccountId == Ben
             )
-            .RespondWith(Result.Ok(Home(HouseholdRole.Owner)));
+            .RespondWith(Result.Ok(CreateHousehold(HouseholdRole.Owner)));
 
-        var response = await site.Client(Ana).PutAsync($"{Owners}/{Ben}", null);
+        var response = await site.CreateClient(Ana).PutAsync($"{Owners}/{Ben}", null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -69,13 +69,13 @@ public class HouseholdOwnersOverTheApi
     [Test]
     public async Task Stepping_down_sends_the_command_and_answers_the_household()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<StepDownAsOwner>(c =>
                 c.Caller.AccountId == Ana && c.Caller.HouseholdId == HouseholdId
             )
-            .RespondWith(Result.Ok(Home(HouseholdRole.Member)));
+            .RespondWith(Result.Ok(CreateHousehold(HouseholdRole.Member)));
 
-        var response = await site.Client(Ana).DeleteAsync($"{Owners}/me");
+        var response = await site.CreateClient(Ana).DeleteAsync($"{Owners}/me");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -96,12 +96,13 @@ public class HouseholdOwnersOverTheApi
         string slug
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         if (method == "PUT")
-            site.Bus.WhenInvokedMessageOf<MakeOwner>(_ => true).RespondWith(Refusal(refusal));
+            site.Bus.WhenInvokedMessageOf<MakeOwner>(_ => true).RespondWith(CreateRefusal(refusal));
         else
-            site.Bus.WhenInvokedMessageOf<StepDownAsOwner>(_ => true).RespondWith(Refusal(refusal));
-        var client = site.Client(Ana);
+            site.Bus.WhenInvokedMessageOf<StepDownAsOwner>(_ => true)
+                .RespondWith(CreateRefusal(refusal));
+        var client = site.CreateClient(Ana);
 
         var response =
             method == "PUT"
@@ -121,10 +122,10 @@ public class HouseholdOwnersOverTheApi
     [Test]
     public async Task A_signed_out_request_is_refused_before_the_bus()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var put = await site.Client().PutAsync($"{Owners}/{Ben}", null);
-        var delete = await site.Client().DeleteAsync($"{Owners}/me");
+        var put = await site.CreateClient().PutAsync($"{Owners}/{Ben}", null);
+        var delete = await site.CreateClient().DeleteAsync($"{Owners}/me");
 
         await Assert.That(put.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(delete.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
@@ -134,8 +135,8 @@ public class HouseholdOwnersOverTheApi
     [Test]
     public async Task An_account_that_is_not_a_member_gets_a_404_before_the_bus()
     {
-        using var site = Site();
-        var stranger = site.Client(Guid.NewGuid());
+        using var site = CreateSite();
+        var stranger = site.CreateClient(Guid.NewGuid());
 
         var put = await stranger.PutAsync($"{Owners}/{Ben}", null);
         var delete = await stranger.DeleteAsync($"{Owners}/me");

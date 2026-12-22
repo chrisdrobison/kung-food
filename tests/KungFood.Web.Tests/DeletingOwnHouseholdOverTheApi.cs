@@ -19,17 +19,17 @@ public class DeletingOwnHouseholdOverTheApi
     private static readonly DateTimeOffset SignedIn = new(2026, 12, 20, 11, 58, 0, TimeSpan.Zero);
     private static readonly string Deletion = $"/api/households/{HouseholdId}/deletion";
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Ana, HouseholdId);
+        site.AddMember(Ana, HouseholdId);
         return site;
     }
 
     [Test]
     public async Task The_preview_asks_for_the_caller_s_household_and_answers_what_it_holds()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetHouseholdDeletionPreview>(q =>
                 q.Caller.AccountId == Ana && q.Caller.HouseholdId == HouseholdId
             )
@@ -37,7 +37,7 @@ public class DeletingOwnHouseholdOverTheApi
                 Result.Ok(new HouseholdDeletionPreview("Rivera Kitchen", 3, 12, 40, 2048))
             );
 
-        var response = await site.Client(Ana).GetAsync(Deletion);
+        var response = await site.CreateClient(Ana).GetAsync(Deletion);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -54,11 +54,11 @@ public class DeletingOwnHouseholdOverTheApi
     [Test]
     public async Task A_member_who_is_not_an_owner_is_refused_the_preview_as_owner_only()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetHouseholdDeletionPreview>()
             .RespondWith(Result.Fail<HouseholdDeletionPreview>(new NotAnOwner()));
 
-        var response = await site.Client(Ana).GetAsync(Deletion);
+        var response = await site.CreateClient(Ana).GetAsync(Deletion);
 
         await AssertProblem(response, 403, "owner-only");
     }
@@ -66,7 +66,7 @@ public class DeletingOwnHouseholdOverTheApi
     [Test]
     public async Task Deleting_sends_the_caller_the_name_and_the_sign_in_time_and_answers_202()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<DeleteOwnHousehold>(c =>
                 c.Caller.AccountId == Ana
                 && c.Caller.HouseholdId == HouseholdId
@@ -75,7 +75,7 @@ public class DeletingOwnHouseholdOverTheApi
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Ana, SignedIn)
+        var response = await site.CreateClient(Ana, SignedIn)
             .PostAsJsonAsync(Deletion, new { name = "Rivera Kitchen" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
@@ -92,11 +92,11 @@ public class DeletingOwnHouseholdOverTheApi
         string slug
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<DeleteOwnHousehold>()
             .RespondWith(Result.Fail((IError)Activator.CreateInstance(error)!));
 
-        var response = await site.Client(Ana, SignedIn)
+        var response = await site.CreateClient(Ana, SignedIn)
             .PostAsJsonAsync(Deletion, new { name = "Rivera Kitchen" });
 
         await AssertProblem(response, status, slug);
@@ -105,16 +105,16 @@ public class DeletingOwnHouseholdOverTheApi
     [Test]
     public async Task Nobody_signed_in_gets_401_and_an_account_that_is_not_a_member_gets_404_and_nothing_is_asked()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var anonymous = await site.Client().GetAsync(Deletion);
-        var stranger = await site.Client(Cy, SignedIn)
+        var anonymous = await site.CreateClient().GetAsync(Deletion);
+        var stranger = await site.CreateClient(Cy, SignedIn)
             .PostAsJsonAsync(Deletion, new { name = "Rivera Kitchen" });
 
         await Assert.That(anonymous.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await AssertProblem(stranger, 404, "no-such-household");
-        await Assert.That(Sent<GetHouseholdDeletionPreview>(site)).IsEmpty();
-        await Assert.That(Sent<DeleteOwnHousehold>(site)).IsEmpty();
+        await Assert.That(FindSent<GetHouseholdDeletionPreview>(site)).IsEmpty();
+        await Assert.That(FindSent<DeleteOwnHousehold>(site)).IsEmpty();
     }
 
     [Test]
@@ -130,7 +130,7 @@ public class DeletingOwnHouseholdOverTheApi
                 ])
             );
 
-        var response = await site.Client(Cy).GetAsync("/api/households/deletion-notices");
+        var response = await site.CreateClient(Cy).GetAsync("/api/households/deletion-notices");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var notice = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -156,7 +156,8 @@ public class DeletingOwnHouseholdOverTheApi
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Cy).DeleteAsync($"/api/households/deletion-notices/{id}");
+        var response = await site.CreateClient(Cy)
+            .DeleteAsync($"/api/households/deletion-notices/{id}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -166,14 +167,14 @@ public class DeletingOwnHouseholdOverTheApi
     {
         using var site = new EdgeOnlySite();
 
-        var list = await site.Client().GetAsync("/api/households/deletion-notices");
-        var dismiss = await site.Client()
+        var list = await site.CreateClient().GetAsync("/api/households/deletion-notices");
+        var dismiss = await site.CreateClient()
             .DeleteAsync($"/api/households/deletion-notices/{Guid.NewGuid()}");
 
         await Assert.That(list.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(dismiss.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(Sent<ListHouseholdDeletionNotices>(site)).IsEmpty();
-        await Assert.That(Sent<DismissHouseholdDeletionNotice>(site)).IsEmpty();
+        await Assert.That(FindSent<ListHouseholdDeletionNotices>(site)).IsEmpty();
+        await Assert.That(FindSent<DismissHouseholdDeletionNotice>(site)).IsEmpty();
     }
 
     private static async Task AssertProblem(HttpResponseMessage response, int status, string slug)
@@ -188,6 +189,6 @@ public class DeletingOwnHouseholdOverTheApi
             .IsEqualTo($"urn:kungfood:problem:{slug}");
     }
 
-    private static List<T> Sent<T>(EdgeOnlySite site) =>
+    private static List<T> FindSent<T>(EdgeOnlySite site) =>
         [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

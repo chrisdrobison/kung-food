@@ -62,7 +62,7 @@ public class HouseholdFilterAlone
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<KungFoodDbContext>();
-        db.Eaters.Add(NewEater(seeded.HouseholdA));
+        db.Eaters.Add(CreateEater(seeded.HouseholdA));
 
         var save = async () => await db.SaveChangesAsync();
 
@@ -77,7 +77,7 @@ public class HouseholdFilterAlone
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<KungFoodDbContext>();
         Current.SetValue(db, seeded.HouseholdA);
-        var added = NewEater(seeded.HouseholdB);
+        var added = CreateEater(seeded.HouseholdB);
         db.Eaters.Add(added);
         await Assert
             .That(async () => await db.SaveChangesAsync())
@@ -97,7 +97,7 @@ public class HouseholdFilterAlone
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         await Assert
             .That(
-                await Databases.Scalar<long>(
+                await Databases.QueryScalarAsync<long>(
                     admin,
                     "SELECT count(*) FROM \"Eaters\" WHERE \"Id\" = @id AND \"Name\" = 'B'",
                     ("id", seeded.EaterB)
@@ -114,7 +114,7 @@ public class HouseholdFilterAlone
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<KungFoodDbContext>();
         Current.SetValue(db, seeded.HouseholdA);
-        var eater = NewEater(seeded.HouseholdA);
+        var eater = CreateEater(seeded.HouseholdA);
         db.Eaters.Add(eater);
 
         await db.SaveChangesAsync();
@@ -122,7 +122,7 @@ public class HouseholdFilterAlone
         await Assert.That(await db.Eaters.CountAsync(e => e.Id == eater.Id)).IsEqualTo(1);
     }
 
-    private static Eater NewEater(Guid household) =>
+    private static Eater CreateEater(Guid household) =>
         new()
         {
             HouseholdId = household,

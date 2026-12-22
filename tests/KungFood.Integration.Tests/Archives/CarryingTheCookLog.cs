@@ -24,19 +24,23 @@ public class CarryingTheCookLog
         var sam = await SamsArchive.StartAsync(App);
         var ana = await App.AddEater(sam.Sam, "Ana");
         var bo = await App.AddEater(sam.Sam, "Bo");
-        await App.Recorded(
+        await App.RecordSuccessfullyAsync(
             sam.Sam,
             sam.Pie,
-            Draft(
+            CreateCookLogDraft(
                 Earlier,
                 "Doubled for the party",
                 3,
                 2,
-                Says(ana.Id, Verdict.Loved, "More cinnamon"),
-                Says(bo.Id, Verdict.Refused)
+                CreateVerdictDraft(ana.Id, Verdict.Loved, "More cinnamon"),
+                CreateVerdictDraft(bo.Id, Verdict.Refused)
             )
         );
-        await App.Recorded(sam.Sam, sam.Pie, Draft(CookLogScenes.Today));
+        await App.RecordSuccessfullyAsync(
+            sam.Sam,
+            sam.Pie,
+            CreateCookLogDraft(CookLogScenes.Today)
+        );
         await App.AddEater(sam.Lee, "ANA");
         var withLog = await App.Download(sam.Sam);
         return (
@@ -54,7 +58,7 @@ public class CarryingTheCookLog
     {
         var (sam, logPath) = await StartAsync();
 
-        var file = sam.Original.Json(logPath);
+        var file = sam.Original.ReadJson(logPath);
 
         await Assert.That(sam.Original.Paths.Count(p => p.StartsWith("cooklog/"))).IsEqualTo(1);
         var entries = file.GetProperty("entries");
@@ -77,13 +81,13 @@ public class CarryingTheCookLog
         await Assert.That(entries[1].TryGetProperty("note", out _)).IsFalse();
         await Assert
             .That(
-                sam.Original.Json("manifest.json")
+                sam.Original.ReadJson("manifest.json")
                     .GetProperty("counts")
                     .GetProperty("cookLogEntries")
                     .GetInt32()
             )
             .IsEqualTo(2);
-        await Assert.That(sam.Original.Text("README.txt")).Contains("cooklog/");
+        await Assert.That(sam.Original.ReadText("README.txt")).Contains("cooklog/");
     }
 
     [Test]
@@ -91,14 +95,14 @@ public class CarryingTheCookLog
     {
         var (sam, _) = await StartAsync();
 
-        var restore = await App.Run(sam.Lee, sam.Zip);
+        var restore = await App.BringInArchiveAsync(sam.Lee, sam.Zip);
 
         await Assert.That(restore.Summary!.Unreadable).IsEmpty();
         var pie = await App.Read(
             sam.Lee,
-            (await App.RecipesOf(sam.Lee)).Single(r => r.Title.StartsWith("Grand")).Id
+            (await App.ListRecipesAsync(sam.Lee)).Single(r => r.Title.StartsWith("Grand")).Id
         );
-        var entries = await App.Entries(sam.Lee, pie);
+        var entries = await App.ListCookLogAsync(sam.Lee, pie);
         await Assert.That(entries.Count).IsEqualTo(2);
         var party = entries.Single(e => e.CookedOn == Earlier);
         await Assert.That(party.Scale).IsEqualTo(new Rational(3, 2));
@@ -121,16 +125,16 @@ public class CarryingTheCookLog
     public async Task A_recipe_the_household_already_has_gets_no_entries_and_bringing_the_archive_in_twice_adds_them_once()
     {
         var (sam, _) = await StartAsync();
-        await App.Run(sam.Lee, sam.Zip);
+        await App.BringInArchiveAsync(sam.Lee, sam.Zip);
 
-        var second = await App.Run(sam.Lee, sam.Zip);
+        var second = await App.BringInArchiveAsync(sam.Lee, sam.Zip);
 
         await Assert.That(second.Summary!.AlreadyHere).IsEqualTo(2);
         var pie = await App.Read(
             sam.Lee,
-            (await App.RecipesOf(sam.Lee)).Single(r => r.Title.StartsWith("Grand")).Id
+            (await App.ListRecipesAsync(sam.Lee)).Single(r => r.Title.StartsWith("Grand")).Id
         );
-        await Assert.That((await App.Entries(sam.Lee, pie)).Count).IsEqualTo(2);
+        await Assert.That((await App.ListCookLogAsync(sam.Lee, pie)).Count).IsEqualTo(2);
     }
 
     [Test]
@@ -138,27 +142,30 @@ public class CarryingTheCookLog
     {
         var (sam, _) = await StartAsync();
 
-        var restore = await App.Run(sam.Lee, sam.Zipped(without: p => p.StartsWith("cooklog/")));
+        var restore = await App.BringInArchiveAsync(
+            sam.Lee,
+            sam.ZipWithChanges(without: p => p.StartsWith("cooklog/"))
+        );
 
         await Assert.That(restore.Status).IsEqualTo(ArchiveRestoreStatus.Done);
         await Assert.That(restore.Summary!.Added).IsEqualTo(2);
         var pie = await App.Read(
             sam.Lee,
-            (await App.RecipesOf(sam.Lee)).Single(r => r.Title.StartsWith("Grand")).Id
+            (await App.ListRecipesAsync(sam.Lee)).Single(r => r.Title.StartsWith("Grand")).Id
         );
-        await Assert.That(await App.Entries(sam.Lee, pie)).IsEmpty();
+        await Assert.That(await App.ListCookLogAsync(sam.Lee, pie)).IsEmpty();
     }
 
     [Test]
     public async Task A_cook_log_file_that_cannot_be_read_is_named_and_its_recipe_still_comes_in()
     {
         var (sam, logPath) = await StartAsync();
-        var broken = sam.Zipped(
+        var broken = sam.ZipWithChanges(
             changing: (path, bytes) =>
-                path.StartsWith("cooklog/") ? ArchiveFiles.Text("{ not json") : bytes
+                path.StartsWith("cooklog/") ? ArchiveFiles.EncodeUtf8("{ not json") : bytes
         );
 
-        var restore = await App.Run(sam.Lee, broken);
+        var restore = await App.BringInArchiveAsync(sam.Lee, broken);
 
         await Assert.That(restore.Summary!.Added).IsEqualTo(2);
         await Assert.That(restore.Summary.Unreadable.Select(u => u.File)).IsEquivalentTo([logPath]);

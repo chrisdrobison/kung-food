@@ -3,7 +3,7 @@ using System.Text.Json;
 using FluentResults;
 using KungFood.Application.Imports;
 using KungFood.Domain.Imports;
-using static KungFood.Web.Tests.ImportsEdge;
+using static KungFood.Web.Tests.ImportApiFixtures;
 
 namespace KungFood.Web.Tests;
 
@@ -15,14 +15,17 @@ public class ImportDriveFilesOverTheApi
 {
     private static readonly string DrivePath = $"{Root}/drive";
 
-    private static EdgeOnlySite DriveSite()
+    private static EdgeOnlySite CreateDriveSite()
     {
         var site = new EdgeOnlySite(importsFromDrive: true);
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
         return site;
     }
 
-    private static List<StartDriveImport> Answering(EdgeOnlySite site, Result<Import> answer)
+    private static List<StartDriveImport> CaptureStartDriveImportCommands(
+        EdgeOnlySite site,
+        Result<Import> answer
+    )
     {
         var got = new List<StartDriveImport>();
         site.Bus.WhenInvokedMessageOf<StartDriveImport>(c =>
@@ -37,18 +40,18 @@ public class ImportDriveFilesOverTheApi
     [Test]
     public async Task A_picked_file_is_a_202_at_the_import_and_its_id_and_token_reach_the_command()
     {
-        using var site = DriveSite();
-        var queued = Queued() with
+        using var site = CreateDriveSite();
+        var queued = CreateQueuedImport() with
         {
             SourceUrl = null,
             Kind = ImportSourceKind.File,
             FileName = "stew.docx",
             DriveFileId = "1AbC_d-9",
-            Snapshot = Snapshot(contentType: "application/pdf"),
+            Snapshot = CreatePageSnapshot(contentType: "application/pdf"),
         };
-        var got = Answering(site, Result.Ok(queued));
+        var got = CaptureStartDriveImportCommands(site, Result.Ok(queued));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(DrivePath, new { fileId = "1AbC_d-9", accessToken = "a-token" });
 
         await Assert.That((int)response.StatusCode).IsEqualTo(202);
@@ -88,10 +91,13 @@ public class ImportDriveFilesOverTheApi
         string detail
     )
     {
-        using var site = DriveSite();
-        Answering(site, Result.Fail<Import>((IError)Activator.CreateInstance(error)!));
+        using var site = CreateDriveSite();
+        CaptureStartDriveImportCommands(
+            site,
+            Result.Fail<Import>((IError)Activator.CreateInstance(error)!)
+        );
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(DrivePath, new { fileId = "abc", accessToken = "a-token" });
 
         var problem = await AssertProblem(response, status, slug);
@@ -101,10 +107,13 @@ public class ImportDriveFilesOverTheApi
     [Test]
     public async Task Without_a_file_or_a_token_the_command_gets_empty_text()
     {
-        using var site = DriveSite();
-        var got = Answering(site, Result.Fail<Import>(new DriveFileUnavailable()));
+        using var site = CreateDriveSite();
+        var got = CaptureStartDriveImportCommands(
+            site,
+            Result.Fail<Import>(new DriveFileUnavailable())
+        );
 
-        await site.Client(Sam).PostAsJsonAsync(DrivePath, new { });
+        await site.CreateClient(Sam).PostAsJsonAsync(DrivePath, new { });
 
         await Assert.That(got.Single().FileId).IsEqualTo("");
         await Assert.That(got.Single().AccessToken).IsEqualTo("");
@@ -113,12 +122,12 @@ public class ImportDriveFilesOverTheApi
     [Test]
     public async Task A_server_without_drive_answers_404_drive_not_configured_and_asks_nobody()
     {
-        using var site = Site();
-        var got = Answering(site, Result.Ok(Queued()));
+        using var site = CreateSite();
+        var got = CaptureStartDriveImportCommands(site, Result.Ok(CreateQueuedImport()));
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(DrivePath, new { fileId = "abc", accessToken = "a-token" });
-        var settings = await site.Client(Sam).GetAsync("/api/import-sources/google-drive");
+        var settings = await site.CreateClient(Sam).GetAsync("/api/import-sources/google-drive");
 
         await AssertProblem(response, 404, "drive-not-configured");
         await AssertProblem(settings, 404, "drive-not-configured");
@@ -126,11 +135,11 @@ public class ImportDriveFilesOverTheApi
     }
 
     [Test]
-    public async Task Nobody_signed_out_reads_the_drive_settings()
+    public async Task A_signed_out_request_cannot_read_the_drive_settings()
     {
-        using var site = DriveSite();
+        using var site = CreateDriveSite();
 
-        var response = await site.Client().GetAsync("/api/import-sources/google-drive");
+        var response = await site.CreateClient().GetAsync("/api/import-sources/google-drive");
 
         await Assert.That((int)response.StatusCode).IsEqualTo(401);
     }
@@ -143,7 +152,7 @@ public class ImportDriveFilesOverTheApi
         string value
     )
     {
-        using var site = new BuiltSite().WithWebHostBuilder(builder =>
+        using var site = new StubbedWebRootSite().WithWebHostBuilder(builder =>
             builder.UseSetting(key, value)
         );
 
@@ -153,7 +162,7 @@ public class ImportDriveFilesOverTheApi
     [Test]
     public async Task An_api_base_that_is_neither_https_nor_loopback_http_stops_the_host()
     {
-        using var site = new BuiltSite().WithWebHostBuilder(builder =>
+        using var site = new StubbedWebRootSite().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Google:ClientId", "client.apps.example");
             builder.UseSetting("Google:ClientSecret", "a-secret");

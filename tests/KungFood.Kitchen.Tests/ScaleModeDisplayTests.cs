@@ -2,10 +2,10 @@ namespace KungFood.Kitchen.Tests;
 
 public class ScaleModeDisplayTests
 {
-    public static IEnumerable<ScaleModeFixtureRow> Rows() => ScaleModeFixtures.Rows;
+    public static IEnumerable<ScaleModeFixtureRow> GetRows() => ScaleModeFixtures.Rows;
 
     [Test]
-    [MethodDataSource(nameof(Rows))]
+    [MethodDataSource(nameof(GetRows))]
     public async Task Every_row_shows_as_the_golden_table_says(ScaleModeFixtureRow row)
     {
         string text;

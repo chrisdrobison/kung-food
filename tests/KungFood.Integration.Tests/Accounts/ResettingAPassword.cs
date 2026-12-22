@@ -20,13 +20,13 @@ public class ResettingAPassword
     [Test]
     public async Task Asking_for_a_link_sends_one_mail_to_that_address_with_the_subject_text_and_a_link_to_the_reset_page()
     {
-        var email = NewEmail("ana");
-        await Registered(email);
+        var email = CreateEmail("ana");
+        await RegisterAsync(email);
 
-        var asked = await Ask($" {email.ToUpperInvariant()} ");
+        var asked = await RequestPasswordResetAsync($" {email.ToUpperInvariant()} ");
 
         var mail = (await App.Inbox.WaitForMailTo(email)).Single();
-        var link = mail.FirstLink();
+        var link = mail.FindFirstLink();
         await Assert.That(asked.IsSuccess).IsTrue();
         await Assert.That(mail.To).IsEquivalentTo([email]);
         await Assert.That(mail.Subject).IsEqualTo("Reset your Kung Food password");
@@ -45,25 +45,25 @@ public class ResettingAPassword
     [Test]
     public async Task An_address_no_account_uses_gets_the_same_answer_and_no_mail()
     {
-        var known = NewEmail();
-        await Registered(known);
-        var knownAsked = await Ask(known);
+        var known = CreateEmail();
+        await RegisterAsync(known);
+        var knownAsked = await RequestPasswordResetAsync(known);
         await App.Inbox.WaitForMailTo(known);
 
-        var unknown = NewEmail();
-        var unknownAsked = await Ask(unknown);
-        var malformed = await Ask("not an email");
+        var unknown = CreateEmail();
+        var unknownAsked = await RequestPasswordResetAsync(unknown);
+        var malformed = await RequestPasswordResetAsync("not an email");
 
         await Assert.That(unknownAsked.IsSuccess).IsEqualTo(knownAsked.IsSuccess);
         await Assert.That(malformed.IsSuccess).IsTrue();
-        await Assert.That(await App.Inbox.MailTo(unknown)).IsEmpty();
+        await Assert.That(await App.Inbox.ReadMailToAsync(unknown)).IsEmpty();
     }
 
     [Test]
     public async Task A_link_sets_the_new_password_and_a_second_use_of_it_is_refused_and_changes_nothing()
     {
-        var email = NewEmail();
-        var id = await Registered(email);
+        var email = CreateEmail();
+        var id = await RegisterAsync(email);
         var token = await AskAndRead(email);
 
         var first = await Reset(token, Next);
@@ -80,10 +80,10 @@ public class ResettingAPassword
     {
         var start = new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero);
         App.Clock.Set(start);
-        var early = NewEmail();
-        var late = NewEmail();
-        var earlyId = await Registered(early);
-        var lateId = await Registered(late);
+        var early = CreateEmail();
+        var late = CreateEmail();
+        var earlyId = await RegisterAsync(early);
+        var lateId = await RegisterAsync(late);
         var earlyToken = await AskAndRead(early);
         var lateToken = await AskAndRead(late);
 
@@ -103,13 +103,13 @@ public class ResettingAPassword
     [Test]
     public async Task Asking_again_replaces_the_link_so_only_the_newest_works()
     {
-        var email = NewEmail();
-        await Registered(email);
+        var email = CreateEmail();
+        await RegisterAsync(email);
         await AskAndRead(email);
-        await Ask(email);
+        await RequestPasswordResetAsync(email);
         var mails = await App.Inbox.WaitForMailTo(email, count: 2);
-        var older = TokenIn(mails[0]);
-        var newer = TokenIn(mails[1]);
+        var older = ReadResetToken(mails[0]);
+        var newer = ReadResetToken(mails[1]);
 
         var withOlder = await Reset(older, Next);
         var withNewer = await Reset(newer, Next);
@@ -122,23 +122,23 @@ public class ResettingAPassword
     public async Task A_fourth_request_in_an_hour_sends_nothing_and_an_hour_after_the_first_one_sends_again()
     {
         var start = new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
-        var email = NewEmail();
-        await Registered(email);
+        var email = CreateEmail();
+        await RegisterAsync(email);
         for (var minute = 0; minute < 3; minute++)
         {
             App.Clock.Set(start.AddMinutes(minute));
-            await Ask(email);
+            await RequestPasswordResetAsync(email);
         }
         await App.Inbox.WaitForMailTo(email, count: 3);
 
         App.Clock.Set(start.AddMinutes(3));
-        var fourth = await Ask(email);
-        var held = await App.Inbox.MailTo(email);
+        var fourth = await RequestPasswordResetAsync(email);
+        var held = await App.Inbox.ReadMailToAsync(email);
         App.Clock.Set(start.AddMinutes(59));
-        await Ask(email);
-        var stillHeld = await App.Inbox.MailTo(email);
+        await RequestPasswordResetAsync(email);
+        var stillHeld = await App.Inbox.ReadMailToAsync(email);
         App.Clock.Set(start.AddMinutes(60));
-        var afterAnHour = await Ask(email);
+        var afterAnHour = await RequestPasswordResetAsync(email);
 
         await Assert.That(fourth.IsSuccess).IsTrue();
         await Assert.That(held.Count).IsEqualTo(3);
@@ -150,8 +150,8 @@ public class ResettingAPassword
     [Test]
     public async Task A_reset_clears_the_wrong_password_count_and_the_lock()
     {
-        var email = NewEmail();
-        var id = await Registered(email);
+        var email = CreateEmail();
+        var id = await RegisterAsync(email);
         for (var i = 0; i < 5; i++)
             await App.Send<Result>(new RecordPasswordAttempt(id, false));
         var locked = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
@@ -168,8 +168,8 @@ public class ResettingAPassword
     [Test]
     public async Task An_account_with_only_a_passkey_gets_a_password_and_keeps_its_passkey()
     {
-        var email = NewEmail();
-        var id = await App.Registered(email);
+        var email = CreateEmail();
+        var id = await App.RegisterAccountAsync(email);
         var before = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         var token = await AskAndRead(email);
 
@@ -187,8 +187,8 @@ public class ResettingAPassword
     [Repeat(3)]
     public async Task Two_requests_at_the_same_moment_with_one_link_cannot_both_win()
     {
-        var email = NewEmail();
-        var id = await Registered(email);
+        var email = CreateEmail();
+        var id = await RegisterAsync(email);
         var token = await AskAndRead(email);
 
         var results = await Task.WhenAll(
@@ -217,24 +217,24 @@ public class ResettingAPassword
     [Test]
     public async Task A_mail_server_that_refuses_the_message_still_gets_the_same_answer()
     {
-        var email = NewEmail();
-        await Registered(email);
+        var email = CreateEmail();
+        await RegisterAsync(email);
         App.Mail.RefuseMailTo(email);
 
-        var asked = await Ask(email);
+        var asked = await RequestPasswordResetAsync(email);
 
         await Assert.That(asked.IsSuccess).IsTrue();
-        await Assert.That(await App.Inbox.MailTo(email)).IsEmpty();
+        await Assert.That(await App.Inbox.ReadMailToAsync(email)).IsEmpty();
     }
 
-    private async Task<Guid> Registered(string email)
+    private async Task<Guid> RegisterAsync(string email)
     {
         var id = Guid.NewGuid();
         await App.Send<Result>(new RegisterAccountWithPassword(id, email, "Ana", First));
         return id;
     }
 
-    private Task<Result> Ask(string email) =>
+    private Task<Result> RequestPasswordResetAsync(string email) =>
         App.Send<Result>(new RequestPasswordReset(email, Page));
 
     private Task<Result> Reset(string token, string hash) =>
@@ -242,9 +242,10 @@ public class ResettingAPassword
 
     private async Task<string> AskAndRead(string email)
     {
-        await Ask(email);
-        return TokenIn((await App.Inbox.WaitForMailTo(email)).Last());
+        await RequestPasswordResetAsync(email);
+        return ReadResetToken((await App.Inbox.WaitForMailTo(email)).Last());
     }
 
-    private static string TokenIn(ReceivedMail mail) => mail.FirstLink()[(Page.Length + 1)..];
+    private static string ReadResetToken(ReceivedMail mail) =>
+        mail.FindFirstLink()[(Page.Length + 1)..];
 }

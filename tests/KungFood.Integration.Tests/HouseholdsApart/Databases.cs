@@ -22,27 +22,27 @@ public static class Databases
         params (string Name, object Value)[] parameters
     )
     {
-        await using var command = Command(connection, sql, parameters);
+        await using var command = CreateCommand(connection, sql, parameters);
         return await command.ExecuteNonQueryAsync();
     }
 
-    public static async Task<T> Scalar<T>(
+    public static async Task<T> QueryScalarAsync<T>(
         NpgsqlConnection connection,
         string sql,
         params (string Name, object Value)[] parameters
     )
     {
-        await using var command = Command(connection, sql, parameters);
+        await using var command = CreateCommand(connection, sql, parameters);
         return await command.ExecuteScalarAsync() is { } value and not DBNull ? (T)value : default!;
     }
 
-    public static async Task<List<Guid>> Ids(
+    public static async Task<List<Guid>> QueryIdsAsync(
         NpgsqlConnection connection,
         string sql,
         params (string Name, object Value)[] parameters
     )
     {
-        await using var command = Command(connection, sql, parameters);
+        await using var command = CreateCommand(connection, sql, parameters);
         await using var reader = await command.ExecuteReaderAsync();
         var ids = new List<Guid>();
         while (await reader.ReadAsync())
@@ -89,7 +89,7 @@ public static class Databases
         return seeded;
     }
 
-    private static NpgsqlCommand Command(
+    private static NpgsqlCommand CreateCommand(
         NpgsqlConnection connection,
         string sql,
         (string Name, object Value)[] parameters

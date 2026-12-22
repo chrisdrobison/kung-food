@@ -15,7 +15,7 @@ public class ListingEaters
     [Test]
     public async Task A_new_household_lists_its_owner_as_an_eater_with_no_flags()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam Cook");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam Cook");
 
         var listed = await App.Send<Result<IReadOnlyList<Eater>>>(new ListEaters(sam.Caller));
 
@@ -29,7 +29,7 @@ public class ListingEaters
     [Test]
     public async Task An_eater_with_no_login_appears_in_the_household_without_an_account()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
 
         var added = await App.Send<Result<Eater>>(
             new AddEater(sam.Caller, "Robin", [DietaryFlag.NutFree])
@@ -48,8 +48,8 @@ public class ListingEaters
     [Test]
     public async Task A_member_who_joins_is_listed_as_an_eater()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
 
         await alex.JoinAsync(App, sam);
         var listed = await App.Send<Result<IReadOnlyList<Eater>>>(new ListEaters(sam.Caller));
@@ -62,7 +62,7 @@ public class ListingEaters
     [Test]
     public async Task A_member_is_listed_before_another_eater_whose_name_sorts_first()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         await App.Send<Result<Eater>>(new AddEater(sam.Caller, "Ash", []));
 
         var listed = await App.Send<Result<IReadOnlyList<Eater>>>(new ListEaters(sam.Caller));
@@ -73,7 +73,7 @@ public class ListingEaters
     [Test]
     public async Task An_eater_is_read_by_id()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var robin = (
             await App.Send<Result<Eater>>(
                 new AddEater(sam.Caller, "Robin", [DietaryFlag.Vegetarian])

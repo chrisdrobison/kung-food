@@ -17,9 +17,9 @@ public class ImportsOverTheApi
     [Test]
     public async Task A_link_local_address_is_refused_by_the_real_page_fetcher_as_a_blocked_address()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
 
         var started = await browser.Post(
             $"/api/households/{household}/imports",
@@ -29,7 +29,7 @@ public class ImportsOverTheApi
             .GetProperty("id")
             .GetGuid();
 
-        var settled = await Settled(browser, household, importId);
+        var settled = await WaitUntilSettledAsync(browser, household, importId);
 
         await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Failed");
         await Assert
@@ -58,18 +58,18 @@ public class ImportsOverTheApi
                     $"<html><body><h1>{flatbreads}</h1><ul><li>– 2 cups plain flour</li><li>1 tsp fine salt</li></ul><ol><li>Mix and knead.</li><li>Cook in a hot pan.</li></ol></body></html>",
             }
         );
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
 
         var started = await browser.Post(
             $"/api/households/{household}/imports",
-            new { url = site.UrlOf("/flatbread").AbsoluteUri }
+            new { url = site.BuildUrl("/flatbread").AbsoluteUri }
         );
         var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("id")
             .GetGuid();
-        var settled = await Settled(browser, household, importId);
+        var settled = await WaitUntilSettledAsync(browser, household, importId);
 
         await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
         var draft = settled.GetProperty("draft");
@@ -123,22 +123,22 @@ public class ImportsOverTheApi
     [Test]
     public async Task An_uploaded_pdf_is_kept_read_into_a_draft_and_saves_with_file_provenance_and_deleting_the_recipe_removes_it()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
         var path = $"/api/households/{household}/imports/files";
 
         var wrongType = await browser.Post(
             path,
-            Upload("not a recipe file"u8.ToArray(), "stew.pdf", "application/pdf")
+            CreateUploadForm("not a recipe file"u8.ToArray(), "stew.pdf", "application/pdf")
         );
         var oldDoc = await browser.Post(
             path,
-            Upload(DocumentFixtures.LegacyDoc(), "stew.doc", "application/msword")
+            CreateUploadForm(DocumentFixtures.CreateLegacyDoc(), "stew.doc", "application/msword")
         );
         var tooLarge = await browser.Post(
             path,
-            Upload(
+            CreateUploadForm(
                 [
                     .. "%PDF-"u8.ToArray(),
                     .. new byte[KungFood.Domain.Imports.ImportRules.FileMaxBytes],
@@ -149,12 +149,16 @@ public class ImportsOverTheApi
         );
         var started = await browser.Post(
             path,
-            Upload(DocumentFixtures.StewPdf(), "docs/Stew.pdf", "application/octet-stream")
+            CreateUploadForm(
+                DocumentFixtures.CreateStewPdf(),
+                "docs/Stew.pdf",
+                "application/octet-stream"
+            )
         );
         var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("id")
             .GetGuid();
-        var settled = await Settled(browser, household, importId);
+        var settled = await WaitUntilSettledAsync(browser, household, importId);
 
         await AssertProblem(wrongType, HttpStatusCode.BadRequest, "import-file-invalid");
         await AssertProblem(oldDoc, HttpStatusCode.BadRequest, "import-file-invalid");
@@ -206,18 +210,18 @@ public class ImportsOverTheApi
             "The attached pages are one recipe",
             """{"title":"Photographed Soup","ingredients":[{"heading":null,"lines":["2 cups stock","1 onion, diced"]}],"steps":[{"heading":null,"steps":["Simmer the stock.","Add the onion."]}]}"""
         );
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
 
         var started = await browser.Post(
             $"/api/households/{household}/imports/files",
-            Upload(ImageFixtures.Read("photo-12mp.jpg"), "card.jpg", "image/jpeg")
+            CreateUploadForm(ImageFixtures.Read("photo-12mp.jpg"), "card.jpg", "image/jpeg")
         );
         var importId = (await started.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("id")
             .GetGuid();
-        var settled = await Settled(browser, household, importId);
+        var settled = await WaitUntilSettledAsync(browser, household, importId);
 
         await Assert.That(started.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
         await Assert.That(settled.GetProperty("state").GetString()).IsEqualTo("Drafted");
@@ -251,14 +255,22 @@ public class ImportsOverTheApi
             .IsTrue();
     }
 
-    private static MultipartFormDataContent Upload(byte[] content, string name, string type)
+    private static MultipartFormDataContent CreateUploadForm(
+        byte[] content,
+        string name,
+        string type
+    )
     {
         var file = new ByteArrayContent(content);
         file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(type);
         return new MultipartFormDataContent { { file, "file", name } };
     }
 
-    private static async Task<JsonElement> Settled(Browser browser, Guid household, Guid importId)
+    private static async Task<JsonElement> WaitUntilSettledAsync(
+        Browser browser,
+        Guid household,
+        Guid importId
+    )
     {
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (true)
@@ -292,13 +304,13 @@ public class ImportsOverTheApi
             .IsEqualTo($"urn:kungfood:problem:{slug}");
     }
 
-    private static async Task<Guid> HouseholdOf(Browser browser)
+    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
     {
         var response = await browser.Get("/api/households");
         return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
     }
 
-    private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
+    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task Register(Browser browser, string displayName)
     {

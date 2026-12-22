@@ -11,7 +11,7 @@ public sealed class CookLogScreen(Device device)
 
     private ILocator Form => device.Page.Locator("[data-cook-log-form]");
 
-    public async Task RecordAsync(string lovedBy, string refusedBy)
+    public async Task RecordCookAsync(string lovedBy, string refusedBy)
     {
         await Main.Locator("[data-cooked-this]").ClickAsync();
         await Expect(Form.Locator("[data-verdict-eater]")).ToHaveCountAsync(2);
@@ -21,7 +21,7 @@ public sealed class CookLogScreen(Device device)
     public async Task OpenFormAsync() => await Main.Locator("[data-cooked-this]").ClickAsync();
 
     public async Task ShouldHaveARowForAsync(string eater) =>
-        await Expect(VerdictOf(eater)).ToBeVisibleAsync();
+        await Expect(FindVerdictGroup(eater)).ToBeVisibleAsync();
 
     public async Task CloseFormAsync()
     {
@@ -31,8 +31,8 @@ public sealed class CookLogScreen(Device device)
 
     public async Task SaveVerdictsAsync(string lovedBy, string refusedBy)
     {
-        await VerdictOf(lovedBy).SelectOptionAsync("Loved");
-        await VerdictOf(refusedBy).SelectOptionAsync("Refused");
+        await FindVerdictGroup(lovedBy).SelectOptionAsync("Loved");
+        await FindVerdictGroup(refusedBy).SelectOptionAsync("Refused");
         await Form.Locator("[data-cook-log-save]").ClickAsync();
         await Expect(Form).ToHaveCountAsync(0);
     }
@@ -42,8 +42,8 @@ public sealed class CookLogScreen(Device device)
         await Expect(Form.Locator("input[name='cooked-on']")).ToHaveValueAsync(date);
         await Expect(Form.Locator("input[name='cook-scale']")).ToHaveValueAsync("1");
         await Expect(Form.Locator("[data-verdict-eater]")).ToHaveCountAsync(2);
-        await Expect(VerdictOf(first)).ToBeVisibleAsync();
-        await Expect(VerdictOf(second)).ToBeVisibleAsync();
+        await Expect(FindVerdictGroup(first)).ToBeVisibleAsync();
+        await Expect(FindVerdictGroup(second)).ToBeVisibleAsync();
     }
 
     public async Task ShouldSayCookedOnceTodayAsync()
@@ -76,7 +76,7 @@ public sealed class CookLogScreen(Device device)
             )
             .ToHaveTextAsync("Cooked today");
 
-    private ILocator VerdictOf(string eater) =>
+    private ILocator FindVerdictGroup(string eater) =>
         Form.GetByRole(AriaRole.Group, new() { Name = eater, Exact = true })
             .GetByRole(AriaRole.Combobox);
 }

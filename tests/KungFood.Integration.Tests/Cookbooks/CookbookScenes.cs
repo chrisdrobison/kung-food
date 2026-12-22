@@ -37,16 +37,18 @@ internal static class CookbookScenes
         Recipe recipe
     ) => app.Send<Result>(new AddRecipeToCookbook(who, cookbook.Id, recipe.Id));
 
-    public static async Task<CookbookContents> Opened(
+    public static async Task<CookbookContents> OpenCookbookAsync(
         this UseCaseSystem app,
         Caller who,
         Cookbook cookbook
     ) => (await app.Send<Result<CookbookContents>>(new GetCookbook(who, cookbook.Id))).Value;
 
-    public static Task<IReadOnlyList<CookbookListing>> Listed(this UseCaseSystem app, Caller who) =>
-        app.Send<IReadOnlyList<CookbookListing>>(new ListCookbooks(who));
+    public static Task<IReadOnlyList<CookbookListing>> ListCookbooksAsync(
+        this UseCaseSystem app,
+        Caller who
+    ) => app.Send<IReadOnlyList<CookbookListing>>(new ListCookbooks(who));
 
-    public static string Titles(this CookbookContents contents) =>
+    public static string JoinTitles(this CookbookContents contents) =>
         string.Join(", ", contents.Recipes.Select(r => r.Title));
 
     public static async Task<CookbookSection> MakeSection(
@@ -60,20 +62,20 @@ internal static class CookbookScenes
         ).Value;
 
     /// <summary>Reads the cookbook as stored now.</summary>
-    public static async Task<Cookbook> Stored(
+    public static async Task<Cookbook> GetStoredCookbookAsync(
         this UseCaseSystem app,
         Caller who,
         Cookbook cookbook
-    ) => (await app.Opened(who, cookbook)).Cookbook;
+    ) => (await app.OpenCookbookAsync(who, cookbook)).Cookbook;
 
-    public static async Task<Cookbook> StoredById(
+    public static async Task<Cookbook> GetStoredCookbookByIdAsync(
         this UseCaseSystem app,
         Caller who,
         Guid cookbookId
     ) =>
         (await app.Send<Result<CookbookContents>>(new GetCookbook(who, cookbookId))).Value.Cookbook;
 
-    public static Task<Result> Order(
+    public static Task<Result> SetCookbookOrderAsync(
         this UseCaseSystem app,
         Caller who,
         Cookbook cookbook,
@@ -89,11 +91,11 @@ internal static class CookbookScenes
             )
         );
 
-    public static string Names(this IEnumerable<CookbookSection> sections) =>
+    public static string JoinSectionNames(this IEnumerable<CookbookSection> sections) =>
         string.Join(", ", sections.Select(s => s.Name));
 
     /// <summary>Describes every place in order and the change time, for comparing as text.</summary>
-    public static string Layout(this Cookbook cookbook) =>
+    public static string DescribeLayout(this Cookbook cookbook) =>
         string.Join(
             " | ",
             [

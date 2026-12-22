@@ -19,15 +19,19 @@ public class ImportingAPaprikaFile
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static Dictionary<string, object?> Dish(string title, string tag, string? photo = null)
+    private static Dictionary<string, object?> CreatePaprikaDish(
+        string title,
+        string tag,
+        string? photo = null
+    )
     {
-        var fields = PaprikaFixtures.Recipe($"{title} {tag}", photo);
+        var fields = PaprikaFixtures.CreateRecipeFields($"{title} {tag}", photo);
         fields["ingredients"] = $"2 cups red lentils {tag}\n1 tbsp olive oil\n1 onion, diced\nsalt";
         fields["directions"] = $"Rinse the lentils {tag}.\n\nSimmer for 20 minutes.";
         return fields;
     }
 
-    private async Task<Import> UploadedAsync(
+    private async Task<Import> ImportFileAsync(
         Caller who,
         byte[] file,
         string name = "recipes.paprikarecipes"
@@ -35,25 +39,25 @@ public class ImportingAPaprikaFile
     {
         var started = await App.Send<Result<Import>>(new StartFileImport(who, name, file));
         await Assert.That(started.IsSuccess).IsTrue();
-        return await ImportFlows.SettledAsync(App, who, started.Value.Id);
+        return await ImportScenes.WaitUntilSettledAsync(App, who, started.Value.Id);
     }
 
-    private async Task<Import> ChosenAsync(Caller who, Import parent, int index)
+    private async Task<Import> ChooseRecipeAsync(Caller who, Import parent, int index)
     {
         var chosen = await App.Send<Result<IReadOnlyList<Import>>>(
             new ChooseRecipes(who, parent.Id, [index])
         );
         await Assert.That(chosen.IsSuccess).IsTrue();
-        return await ImageSettledAsync(who, chosen.Value.Single().Id);
+        return await WaitUntilImageSettledAsync(who, chosen.Value.Single().Id);
     }
 
-    private async Task<Import> ImageSettledAsync(Caller who, Guid importId)
+    private async Task<Import> WaitUntilImageSettledAsync(Caller who, Guid importId)
     {
         Import? read = null;
-        await Eventually.Must(
+        await Eventually.MustHoldAsync(
             async () =>
             {
-                read = await ImportFlows.ReadAsync(App, who, importId);
+                read = await ImportScenes.ReadAsync(App, who, importId);
                 return read.Status is not (ImportStatus.Queued or ImportStatus.Fetched)
                     && read.Image?.State != ImportImageState.Fetching;
             },
@@ -62,7 +66,11 @@ public class ImportingAPaprikaFile
         return read!;
     }
 
-    private static CreateRecipe Reviewed(Caller sam, Import import, bool keepPhoto = true) =>
+    private static CreateRecipe CreateReviewedRecipe(
+        Caller sam,
+        Import import,
+        bool keepPhoto = true
+    ) =>
         new(
             sam,
             import.Draft!.Title!,
@@ -78,28 +86,28 @@ public class ImportingAPaprikaFile
             KeepPhoto: keepPhoto
         );
 
-    private async Task<int> RecipeCountAsync(Caller who) =>
+    private async Task<int> CountRecipesAsync(Caller who) =>
         (await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who))).Value.Count;
 
-    private Task<bool> NoModelAskedAsync(string tag) =>
-        Task.FromResult(App.Models.Asked(ModelAsk.Mentioning(tag)).Count == 0);
+    private Task<bool> IsNoModelAskedAsync(string tag) =>
+        Task.FromResult(App.Models.GetAsks(ModelAsk.Mentioning(tag)).Count == 0);
 
     [Test]
     public async Task A_file_with_several_recipes_waits_for_a_choice_and_lists_what_was_found_and_what_was_not_a_recipe()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
-        var file = PaprikaFixtures.LibraryOf(
-            PaprikaFixtures.Entry(Dish("Lentil Soup", tag)),
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
+        var file = PaprikaFixtures.CreateLibraryFromEntries(
+            PaprikaFixtures.CreateZipEntry(CreatePaprikaDish("Lentil Soup", tag)),
             ("junk.paprikarecipe", PaprikaFixtures.Gzip("not json")),
-            PaprikaFixtures.Entry(Dish("Pear Tart", tag))
+            PaprikaFixtures.CreateZipEntry(CreatePaprikaDish("Pear Tart", tag))
         );
 
-        var import = await UploadedAsync(sam, file);
+        var import = await ImportFileAsync(sam, file);
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.NeedsChoice);
         await Assert.That(import.Draft).IsNull();
-        var read = await ImportFlows.ReadAsync(App, sam, import.Id);
+        var read = await ImportScenes.ReadAsync(App, sam, import.Id);
         await Assert
             .That(read.Found!.Select(f => f.Title))
             .IsEquivalentTo([$"Lentil Soup {tag}", $"Pear Tart {tag}"]);
@@ -110,21 +118,24 @@ public class ImportingAPaprikaFile
             .IsEquivalentTo([$"2 cups red lentils {tag}", "1 tbsp olive oil", "1 onion, diced"]);
         await Assert.That(read.Skipped!.Single().Name).IsEqualTo("junk");
         await Assert.That(read.Children).IsEmpty();
-        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(tag))).IsEmpty();
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(1);
+        await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(tag))).IsEmpty();
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_chosen_recipe_is_an_import_to_review_with_everything_read_by_code_and_nothing_is_a_recipe_until_it_is_accepted()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
-        var parent = await UploadedAsync(
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
+        var parent = await ImportFileAsync(
             sam,
-            PaprikaFixtures.Library(Dish("Lentil Soup", tag), Dish("Pear Tart", tag))
+            PaprikaFixtures.CreateLibrary(
+                CreatePaprikaDish("Lentil Soup", tag),
+                CreatePaprikaDish("Pear Tart", tag)
+            )
         );
 
-        var child = await ChosenAsync(sam, parent, 1);
+        var child = await ChooseRecipeAsync(sam, parent, 1);
 
         await Assert.That(child.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(child.ParentId).IsEqualTo(parent.Id);
@@ -163,14 +174,14 @@ public class ImportingAPaprikaFile
         await Assert
             .That(child.Snapshot!.FinalUrl)
             .IsEqualTo(new Uri("https://example.com/recipes/lentil-soup"));
-        var open = await ImportFlows.ReadAsync(App, sam, child.Id);
+        var open = await ImportScenes.ReadAsync(App, sam, child.Id);
         await Assert.That(open.Text).StartsWith($"Pear Tart {tag}");
-        await Assert.That(await RecipeCountAsync(sam)).IsEqualTo(0);
-        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(tag))).IsEmpty();
+        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(0);
+        await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(tag))).IsEmpty();
 
-        var saved = await App.Send<Result<Recipe>>(Reviewed(sam, child));
+        var saved = await App.Send<Result<Recipe>>(CreateReviewedRecipe(sam, child));
 
-        await Assert.That(await RecipeCountAsync(sam)).IsEqualTo(1);
+        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(1);
         var recipe = (await App.Send<Result<Recipe>>(new GetRecipe(sam, saved.Value.Id))).Value;
         await Assert.That(recipe.Tags).IsEquivalentTo(["Soups", "Weeknight"]);
         await Assert.That(recipe.Provenance!.Method).IsEqualTo(ExtractionSource.PaprikaFile);
@@ -184,18 +195,18 @@ public class ImportingAPaprikaFile
     [Test]
     public async Task A_recipes_photo_goes_through_the_image_pipeline_and_becomes_the_recipes_photo_when_accepted()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
-        var picture = Pictures.Png(1200, 800);
-        var parent = await UploadedAsync(
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
+        var picture = GeneratedPictures.CreatePng(1200, 800);
+        var parent = await ImportFileAsync(
             sam,
-            PaprikaFixtures.Library(
-                Dish("Lentil Soup", tag, PaprikaFixtures.PhotoData(picture)),
-                Dish("Pear Tart", tag)
+            PaprikaFixtures.CreateLibrary(
+                CreatePaprikaDish("Lentil Soup", tag, PaprikaFixtures.EncodePhotoData(picture)),
+                CreatePaprikaDish("Pear Tart", tag)
             )
         );
 
-        var child = await ChosenAsync(sam, parent, 0);
+        var child = await ChooseRecipeAsync(sam, parent, 0);
 
         var image = child.Image!;
         await Assert.That(image.State).IsEqualTo(ImportImageState.Kept);
@@ -204,93 +215,99 @@ public class ImportingAPaprikaFile
             .IsEqualTo((ImageFormat.Png, 1200, 800));
         var preview = (await App.Send<Result<Blob>>(new GetImportImage(sam, child.Id))).Value;
         await Assert.That(preview.ContentType).IsEqualTo("image/webp");
-        await Assert.That(App.Images.Of(picture).Requests.Single().MaxEdge).IsEqualTo(640);
-        var original = await App.Through<IBlobStore, Blob?>(blobs =>
+        await Assert.That(App.Images.GetScript(picture).Requests.Single().MaxEdge).IsEqualTo(640);
+        var original = await App.UsePortAsync<IBlobStore, Blob?>(blobs =>
             blobs.ReadAsync(sam.HouseholdId, image.Original!.Value)
         );
         await Assert.That(original!.Content).IsEquivalentTo(picture);
 
-        var saved = await App.Send<Result<Recipe>>(Reviewed(sam, child));
+        var saved = await App.Send<Result<Recipe>>(CreateReviewedRecipe(sam, child));
 
         await Assert.That(saved.Value.Photo!.State).IsEqualTo(RecipePhotoState.Processing);
         await Assert.That(saved.Value.Photo.Format).IsEqualTo(ImageFormat.Png);
-        var none = await ChosenAsync(sam, parent, 1);
+        var none = await ChooseRecipeAsync(sam, parent, 1);
         await Assert.That(none.Image).IsNull();
     }
 
     [Test]
     public async Task A_photo_that_is_not_a_picture_costs_only_the_photo_and_image_url_is_never_fetched()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
-        var fields = Dish("Lentil Soup", tag, PaprikaFixtures.PhotoData("not a jpeg"u8.ToArray()));
-        var neverFetched = new Uri(App.Pages.NewUrl("never.jpg").AbsoluteUri);
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
+        var fields = CreatePaprikaDish(
+            "Lentil Soup",
+            tag,
+            PaprikaFixtures.EncodePhotoData("not a jpeg"u8.ToArray())
+        );
+        var neverFetched = new Uri(App.Pages.CreateUrl("never.jpg").AbsoluteUri);
         fields["image_url"] = neverFetched.AbsoluteUri;
-        App.Pages.ServeImage(neverFetched, Pictures.Png(1200, 800));
+        App.Pages.ServeImage(neverFetched, GeneratedPictures.CreatePng(1200, 800));
 
-        var import = await UploadedAsync(sam, PaprikaFixtures.Library(fields));
+        var import = await ImportFileAsync(sam, PaprikaFixtures.CreateLibrary(fields));
 
-        var settled = await ImageSettledAsync(sam, import.Id);
+        var settled = await WaitUntilImageSettledAsync(sam, import.Id);
         await Assert.That(settled.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(settled.Draft!.Title).IsEqualTo($"Lentil Soup {tag}");
         await Assert.That(settled.Image!.State).IsEqualTo(ImportImageState.Failed);
         await Assert.That(settled.Image.Failure).IsEqualTo(ImportImageFailure.NotAnImage);
-        await Assert.That(App.Pages.ImageRequests(neverFetched)).IsEqualTo(0);
-        await Assert.That(App.Pages.PageRequests(neverFetched)).IsEqualTo(0);
+        await Assert.That(App.Pages.CountImageRequests(neverFetched)).IsEqualTo(0);
+        await Assert.That(App.Pages.CountPageRequests(neverFetched)).IsEqualTo(0);
     }
 
     [Test]
     public async Task A_file_with_exactly_one_recipe_and_nothing_else_goes_straight_to_a_draft_with_its_photo()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
-        var picture = Pictures.Png(1200, 800);
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
+        var picture = GeneratedPictures.CreatePng(1200, 800);
 
         var started = await App.Send<Result<Import>>(
             new StartFileImport(
                 sam,
                 "one.paprikarecipes",
-                PaprikaFixtures.Library(
-                    Dish("Lentil Soup", tag, PaprikaFixtures.PhotoData(picture))
+                PaprikaFixtures.CreateLibrary(
+                    CreatePaprikaDish("Lentil Soup", tag, PaprikaFixtures.EncodePhotoData(picture))
                 )
             )
         );
-        var import = await ImageSettledAsync(sam, started.Value.Id);
+        var import = await WaitUntilImageSettledAsync(sam, started.Value.Id);
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(import.Draft!.Title).IsEqualTo($"Lentil Soup {tag}");
         await Assert.That(import.Image!.State).IsEqualTo(ImportImageState.Kept);
-        await Assert.That((await ImportFlows.ReadAsync(App, sam, import.Id)).Found).IsNull();
-        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(tag))).IsEmpty();
+        await Assert.That((await ImportScenes.ReadAsync(App, sam, import.Id)).Found).IsNull();
+        await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(tag))).IsEmpty();
     }
 
     [Test]
     public async Task A_lone_paprikarecipe_file_goes_straight_to_a_draft_with_its_photo_and_tags()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
-        var picture = Pictures.Png(1200, 800);
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
+        var picture = GeneratedPictures.CreatePng(1200, 800);
         var lone = PaprikaFixtures
-            .Entry(Dish("Lentil Soup", tag, PaprikaFixtures.PhotoData(picture)))
+            .CreateZipEntry(
+                CreatePaprikaDish("Lentil Soup", tag, PaprikaFixtures.EncodePhotoData(picture))
+            )
             .Content;
 
         var started = await App.Send<Result<Import>>(
             new StartFileImport(sam, "Lentil Soup.paprikarecipe", lone)
         );
-        var import = await ImageSettledAsync(sam, started.Value.Id);
+        var import = await WaitUntilImageSettledAsync(sam, started.Value.Id);
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(import.Draft!.Title).IsEqualTo($"Lentil Soup {tag}");
         await Assert.That(import.Draft.Method).IsEqualTo(ExtractionSource.PaprikaFile);
         await Assert.That(import.Image!.State).IsEqualTo(ImportImageState.Kept);
-        await Assert.That((await ImportFlows.ReadAsync(App, sam, import.Id)).Found).IsNull();
-        await Assert.That(App.Models.Asked(ModelAsk.Mentioning(tag))).IsEmpty();
+        await Assert.That((await ImportScenes.ReadAsync(App, sam, import.Id)).Found).IsNull();
+        await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(tag))).IsEmpty();
     }
 
     [Test]
     public async Task A_lone_gzip_that_is_not_a_recipe_is_refused_at_the_start()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var started = await App.Send<Result<Import>>(
             new StartFileImport(
@@ -306,13 +323,13 @@ public class ImportingAPaprikaFile
     [Test]
     public async Task A_file_with_one_recipe_and_one_that_is_not_goes_to_a_choice_so_the_skipped_entry_is_seen()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
 
-        var import = await UploadedAsync(
+        var import = await ImportFileAsync(
             sam,
-            PaprikaFixtures.LibraryOf(
-                PaprikaFixtures.Entry(Dish("Lentil Soup", tag)),
+            PaprikaFixtures.CreateLibraryFromEntries(
+                PaprikaFixtures.CreateZipEntry(CreatePaprikaDish("Lentil Soup", tag)),
                 ("odd.paprikarecipe", PaprikaFixtures.Gzip("[]"))
             )
         );
@@ -323,11 +340,14 @@ public class ImportingAPaprikaFile
     [Test]
     public async Task Import_it_all_as_one_recipe_does_not_apply_to_a_paprika_file()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
-        var parent = await UploadedAsync(
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
+        var parent = await ImportFileAsync(
             sam,
-            PaprikaFixtures.Library(Dish("Lentil Soup", tag), Dish("Pear Tart", tag))
+            PaprikaFixtures.CreateLibrary(
+                CreatePaprikaDish("Lentil Soup", tag),
+                CreatePaprikaDish("Pear Tart", tag)
+            )
         );
 
         var whole = await App.Send<Result<IReadOnlyList<Import>>>(
@@ -340,31 +360,35 @@ public class ImportingAPaprikaFile
     [Test]
     public async Task A_file_with_no_recipe_in_it_fails_as_nothing_readable_and_is_kept_to_discard()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
-        var import = await UploadedAsync(
+        var import = await ImportFileAsync(
             sam,
-            PaprikaFixtures.LibraryOf(("a.paprikarecipe", PaprikaFixtures.Gzip("{}")))
+            PaprikaFixtures.CreateLibraryFromEntries(
+                ("a.paprikarecipe", PaprikaFixtures.Gzip("{}"))
+            )
         );
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Failed);
         await Assert.That(import.Failure).IsEqualTo(ImportFailure.NothingReadable);
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(1);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_file_that_expands_too_far_or_holds_too_many_recipes_fails_and_harms_nothing_else()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var gz = PaprikaFixtures.Gzip("{\"name\":\"x\"}");
 
-        var bomb = await UploadedAsync(
+        var bomb = await ImportFileAsync(
             sam,
-            PaprikaFixtures.LibraryOf(PaprikaFixtures.BombEntry("bomb", 40L * 1024 * 1024))
+            PaprikaFixtures.CreateLibraryFromEntries(
+                PaprikaFixtures.CreateBombEntry("bomb", 40L * 1024 * 1024)
+            )
         );
-        var many = await UploadedAsync(
+        var many = await ImportFileAsync(
             sam,
-            PaprikaFixtures.LibraryOf([
+            PaprikaFixtures.CreateLibraryFromEntries([
                 .. Enumerable
                     .Range(0, PaprikaRules.MaxRecipes + 1)
                     .Select(i => ($"r{i}.paprikarecipe", gz)),
@@ -373,16 +397,16 @@ public class ImportingAPaprikaFile
 
         await Assert.That(bomb.Failure).IsEqualTo(ImportFailure.TooLong);
         await Assert.That(many.Failure).IsEqualTo(ImportFailure.TooManyRecipes);
-        await Assert.That(await RecipeCountAsync(sam)).IsEqualTo(0);
+        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(0);
     }
 
     [Test]
     public async Task A_zip_that_is_not_a_paprika_file_is_refused_at_the_start_and_nothing_is_stored()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var plain = await App.Send<Result<Import>>(
-            new StartFileImport(sam, "recipes.paprikarecipes", DocumentFixtures.PlainZip())
+            new StartFileImport(sam, "recipes.paprikarecipes", DocumentFixtures.CreatePlainZip())
         );
         var text = await App.Send<Result<Import>>(
             new StartFileImport(sam, "recipes.paprikarecipes", "not a zip"u8.ToArray())
@@ -390,19 +414,19 @@ public class ImportingAPaprikaFile
 
         await Assert.That(plain.HasError<ImportFileInvalid>()).IsTrue();
         await Assert.That(text.HasError<ImportFileInvalid>()).IsTrue();
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(0);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(0);
     }
 
     [Test]
     public async Task A_paprika_file_may_be_larger_than_other_files_up_to_its_own_limit()
     {
-        var sam = await App.NewHouseholdAsync();
-        var tag = ImportFlows.Tag();
+        var sam = await App.CreateHouseholdAsync();
+        var tag = ImportScenes.CreateUniqueWord();
         var padding = System.Security.Cryptography.RandomNumberGenerator.GetBytes(
             (int)ImportRules.FileMaxBytes + 1024
         );
-        var file = PaprikaFixtures.LibraryOf(
-            PaprikaFixtures.Entry(Dish("Lentil Soup", tag)),
+        var file = PaprikaFixtures.CreateLibraryFromEntries(
+            PaprikaFixtures.CreateZipEntry(CreatePaprikaDish("Lentil Soup", tag)),
             ("padding.bin", padding)
         );
         var over = new byte[PaprikaRules.FileMaxBytes + 1];

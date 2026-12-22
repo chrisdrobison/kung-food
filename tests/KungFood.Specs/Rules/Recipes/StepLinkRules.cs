@@ -85,16 +85,16 @@ public class StepLinkRules
     public async Task A_step_whose_links_changed_is_one_change_and_an_unchanged_step_is_none()
     {
         var id = Guid.NewGuid();
-        var before = Recipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]));
+        var before = CreateRecipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]));
 
         var same = RecipeDiff.Compare(
             before,
-            Recipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]))
+            CreateRecipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]))
         );
-        var dropped = RecipeDiff.Compare(before, Recipe(new Step(id, "Whisk eggs", [])));
+        var dropped = RecipeDiff.Compare(before, CreateRecipe(new Step(id, "Whisk eggs", [])));
         var moved = RecipeDiff.Compare(
             before,
-            Recipe(new Step(id, "Whisk eggs eggs", [new(Eggs, 11, 4)]))
+            CreateRecipe(new Step(id, "Whisk eggs eggs", [new(Eggs, 11, 4)]))
         );
 
         await Assert.That(same).IsEmpty();
@@ -106,8 +106,8 @@ public class StepLinkRules
     public async Task Typing_before_a_span_changes_the_text_but_not_which_lines_are_linked()
     {
         var id = Guid.NewGuid();
-        var before = Recipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]));
-        var after = Recipe(new Step(id, "Gently whisk eggs", [new(Eggs, 13, 4)]));
+        var before = CreateRecipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]));
+        var after = CreateRecipe(new Step(id, "Gently whisk eggs", [new(Eggs, 13, 4)]));
 
         var changes = RecipeDiff.Compare(before, after);
 
@@ -118,8 +118,8 @@ public class StepLinkRules
     public async Task Linking_a_different_line_while_editing_the_text_is_both_changes()
     {
         var id = Guid.NewGuid();
-        var before = Recipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]));
-        var after = Recipe(new Step(id, "Whisk flour", [new(Flour, 6, 5)]));
+        var before = CreateRecipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]));
+        var after = CreateRecipe(new Step(id, "Whisk flour", [new(Flour, 6, 5)]));
 
         var changes = RecipeDiff.Compare(before, after);
 
@@ -128,7 +128,7 @@ public class StepLinkRules
             .IsEquivalentTo([typeof(StepTextChanged), typeof(StepLinksChanged)]);
     }
 
-    private static Recipe Recipe(Step step) =>
+    private static Recipe CreateRecipe(Step step) =>
         new(
             Guid.NewGuid(),
             "Pancakes",

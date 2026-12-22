@@ -9,13 +9,13 @@ namespace KungFood.Specs.Rules.Planning;
 
 public class SuggestingMeals
 {
-    private static readonly DateOnly Today = Day(0);
+    private static readonly DateOnly Today = GetDayOfWeek(0);
 
-    private static CandidateRecipe Recipe(string title) => new(Guid.NewGuid(), title);
+    private static CandidateRecipe CreateRecipe(string title) => new(Guid.NewGuid(), title);
 
     private static readonly Dictionary<string, Eater> Known = [];
 
-    private static Eater Named(string name)
+    private static Eater GetOrCreateEater(string name)
     {
         lock (Known)
         {
@@ -40,12 +40,17 @@ public class SuggestingMeals
                 recipes,
                 verdicts ?? [],
                 lastCooked ?? new Dictionary<Guid, DateOnly>(),
-                [.. (plannedThisWeek ?? []).Select(r => new PlannedRecipe(Day(0), r.Id))],
+                [.. (plannedThisWeek ?? []).Select(r => new PlannedRecipe(GetDayOfWeek(0), r.Id))],
                 (plannedLastWeek ?? []).Select(r => r.Id).ToHashSet(),
                 [
                     .. days.Select(d => new ProposalNight(
                         d,
-                        [.. (verdicts ?? []).Select(v => v.EaterName).Distinct().Select(Named)],
+                        [
+                            .. (verdicts ?? [])
+                                .Select(v => v.EaterName)
+                                .Distinct()
+                                .Select(GetOrCreateEater),
+                        ],
                         null
                     )),
                 ],
@@ -56,17 +61,20 @@ public class SuggestingMeals
             )
         );
 
-    private static string[] Titles(ProposedDay day) =>
+    private static string[] GetTitles(ProposedDay day) =>
         [
             .. (day.Pick is null ? [] : new[] { day.Pick.Title }).Concat(
                 day.Alternates.Select(a => a.Title)
             ),
         ];
 
-    private static ProposalVerdict Said(CandidateRecipe recipe, string eater, Verdict verdict) =>
-        new(recipe.Id, Named(eater).Id, eater, verdict);
+    private static ProposalVerdict CreateVerdict(
+        CandidateRecipe recipe,
+        string eater,
+        Verdict verdict
+    ) => new(recipe.Id, GetOrCreateEater(eater).Id, eater, verdict);
 
-    private static IReadOnlyDictionary<Guid, DateOnly> Cooked(
+    private static IReadOnlyDictionary<Guid, DateOnly> CreateLastCookedDates(
         params (CandidateRecipe Recipe, DateOnly On)[] cooked
     ) => cooked.ToDictionary(c => c.Recipe.Id, c => c.On);
 
@@ -83,15 +91,15 @@ public class SuggestingMeals
             "Soup",
             "Stew",
         }
-            .Select(Recipe)
+            .Select(CreateRecipe)
             .ToList();
 
-        var proposal = Propose(recipes, [Day(1), Day(2), Day(3)]);
+        var proposal = Propose(recipes, [GetDayOfWeek(1), GetDayOfWeek(2), GetDayOfWeek(3)]);
 
         var picks = proposal.Days.Select(d => d.Pick!.RecipeId).ToList();
         await Assert
             .That(proposal.Days.Select(d => d.Day))
-            .IsEquivalentTo([Day(1), Day(2), Day(3)]);
+            .IsEquivalentTo([GetDayOfWeek(1), GetDayOfWeek(2), GetDayOfWeek(3)]);
         await Assert.That(picks.Distinct().Count()).IsEqualTo(3);
         await Assert.That(proposal.Days.All(d => d.Alternates.Count == 2)).IsTrue();
         await Assert
@@ -102,20 +110,23 @@ public class SuggestingMeals
     [Test]
     public async Task Days_are_answered_in_date_order_whatever_order_they_were_asked_in()
     {
-        var proposal = Propose([Recipe("Apple"), Recipe("Bean")], [Day(3), Day(1)]);
+        var proposal = Propose(
+            [CreateRecipe("Apple"), CreateRecipe("Bean")],
+            [GetDayOfWeek(3), GetDayOfWeek(1)]
+        );
 
         await Assert
             .That(proposal.Days.Select(d => d.Day))
-            .IsEquivalentTo([Day(1), Day(3)], CollectionOrdering.Matching);
+            .IsEquivalentTo([GetDayOfWeek(1), GetDayOfWeek(3)], CollectionOrdering.Matching);
     }
 
     [Test]
     public async Task The_same_facts_give_the_same_answer_whatever_the_titles()
     {
-        var chilis = new[] { Recipe("Chili"), Recipe("Chili"), Recipe("Chili") };
+        var chilis = new[] { CreateRecipe("Chili"), CreateRecipe("Chili"), CreateRecipe("Chili") };
 
-        var first = Propose(chilis, [Day(1)]);
-        var second = Propose(chilis, [Day(1)]);
+        var first = Propose(chilis, [GetDayOfWeek(1)]);
+        var second = Propose(chilis, [GetDayOfWeek(1)]);
 
         await Assert.That(second).IsEquivalentTo(first);
     }
@@ -123,21 +134,26 @@ public class SuggestingMeals
     [Test]
     public async Task A_recipe_loved_ranks_above_one_liked_above_one_tolerated_above_one_refused()
     {
-        var refused = Recipe("Aa refused");
-        var tolerated = Recipe("Bb tolerated");
-        var liked = Recipe("Cc liked");
-        var loved = Recipe("Dd loved");
+        var refused = CreateRecipe("Aa refused");
+        var tolerated = CreateRecipe("Bb tolerated");
+        var liked = CreateRecipe("Cc liked");
+        var loved = CreateRecipe("Dd loved");
 
         var proposal = Propose(
             [refused, tolerated, liked, loved],
-            [Day(1)],
+            [GetDayOfWeek(1)],
             [
-                Said(refused, "Sam", Verdict.Refused),
-                Said(tolerated, "Sam", Verdict.Tolerated),
-                Said(liked, "Sam", Verdict.Liked),
-                Said(loved, "Sam", Verdict.Loved),
+                CreateVerdict(refused, "Sam", Verdict.Refused),
+                CreateVerdict(tolerated, "Sam", Verdict.Tolerated),
+                CreateVerdict(liked, "Sam", Verdict.Liked),
+                CreateVerdict(loved, "Sam", Verdict.Loved),
             ],
-            Cooked((refused, Day(-7)), (tolerated, Day(-7)), (liked, Day(-7)), (loved, Day(-7)))
+            CreateLastCookedDates(
+                (refused, GetDayOfWeek(-7)),
+                (tolerated, GetDayOfWeek(-7)),
+                (liked, GetDayOfWeek(-7)),
+                (loved, GetDayOfWeek(-7))
+            )
         );
 
         await Assert.That(proposal.Days[0].Pick!.Title).IsEqualTo("Dd loved");
@@ -149,16 +165,16 @@ public class SuggestingMeals
     [Test]
     public async Task Each_eaters_verdict_adds_up()
     {
-        var split = Recipe("Aa split");
-        var byOne = Recipe("Bb loved by one");
+        var split = CreateRecipe("Aa split");
+        var byOne = CreateRecipe("Bb loved by one");
 
         var proposal = Propose(
             [split, byOne],
-            [Day(1)],
+            [GetDayOfWeek(1)],
             [
-                Said(split, "Sam", Verdict.Loved),
-                Said(split, "Ada", Verdict.Refused),
-                Said(byOne, "Sam", Verdict.Loved),
+                CreateVerdict(split, "Sam", Verdict.Loved),
+                CreateVerdict(split, "Ada", Verdict.Refused),
+                CreateVerdict(byOne, "Sam", Verdict.Loved),
             ]
         );
 
@@ -168,16 +184,16 @@ public class SuggestingMeals
     [Test]
     public async Task Time_since_it_was_cooked_ranks_never_cooked_and_long_ago_above_recent()
     {
-        var lastWeek = Recipe("Aa last week");
-        var threeWeeks = Recipe("Bb three weeks");
-        var never = Recipe("Cc never");
-        var sixWeeks = Recipe("Dd six weeks");
-        var ages = Recipe("Ee ages");
+        var lastWeek = CreateRecipe("Aa last week");
+        var threeWeeks = CreateRecipe("Bb three weeks");
+        var never = CreateRecipe("Cc never");
+        var sixWeeks = CreateRecipe("Dd six weeks");
+        var ages = CreateRecipe("Ee ages");
 
         var proposal = Propose(
             [lastWeek, threeWeeks, never, sixWeeks, ages],
-            [Day(0)],
-            lastCooked: Cooked(
+            [GetDayOfWeek(0)],
+            lastCooked: CreateLastCookedDates(
                 (lastWeek, new DateOnly(2026, 12, 7)),
                 (threeWeeks, new DateOnly(2026, 11, 25)),
                 (sixWeeks, new DateOnly(2026, 11, 1)),
@@ -194,12 +210,12 @@ public class SuggestingMeals
     [Test]
     public async Task The_days_since_it_was_cooked_are_counted_to_the_day_proposed()
     {
-        var cooked = Recipe("Aa");
-        var never = Recipe("Bb never");
-        var facts = Cooked((cooked, new DateOnly(2026, 11, 20)));
+        var cooked = CreateRecipe("Aa");
+        var never = CreateRecipe("Bb never");
+        var facts = CreateLastCookedDates((cooked, new DateOnly(2026, 11, 20)));
 
-        var soon = Propose([cooked, never], [Day(0)], lastCooked: facts);
-        var far = Propose([cooked, never], [Day(40)], lastCooked: facts);
+        var soon = Propose([cooked, never], [GetDayOfWeek(0)], lastCooked: facts);
+        var far = Propose([cooked, never], [GetDayOfWeek(40)], lastCooked: facts);
 
         await Assert.That(soon.Days[0].Pick!.Title).IsEqualTo("Bb never");
         await Assert.That(far.Days[0].Pick!.Title).IsEqualTo("Aa");
@@ -208,10 +224,10 @@ public class SuggestingMeals
     [Test]
     public async Task A_recipe_planned_the_week_before_ranks_lower_and_says_so()
     {
-        var planned = Recipe("Aa");
-        var other = Recipe("Bb");
+        var planned = CreateRecipe("Aa");
+        var other = CreateRecipe("Bb");
 
-        var proposal = Propose([planned, other], [Day(1)], plannedLastWeek: [planned]);
+        var proposal = Propose([planned, other], [GetDayOfWeek(1)], plannedLastWeek: [planned]);
 
         await Assert.That(proposal.Days[0].Pick!.Title).IsEqualTo("Bb");
         await Assert
@@ -222,26 +238,26 @@ public class SuggestingMeals
     [Test]
     public async Task A_recipe_already_planned_that_week_or_to_leave_out_is_never_proposed()
     {
-        var planned = Recipe("Aa");
-        var left = Recipe("Bb");
-        var kept = Recipe("Cc");
+        var planned = CreateRecipe("Aa");
+        var left = CreateRecipe("Bb");
+        var kept = CreateRecipe("Cc");
 
         var proposal = Propose(
             [planned, left, kept],
-            [Day(1)],
+            [GetDayOfWeek(1)],
             plannedThisWeek: [planned],
-            without: [left, Recipe("Not even known")]
+            without: [left, CreateRecipe("Not even known")]
         );
 
-        await Assert.That(Titles(proposal.Days[0])).IsEquivalentTo(["Cc"]);
+        await Assert.That(GetTitles(proposal.Days[0])).IsEquivalentTo(["Cc"]);
     }
 
     [Test]
     public async Task With_fewer_recipes_than_days_the_last_days_have_none()
     {
         var proposal = Propose(
-            [Recipe("Aa"), Recipe("Bb"), Recipe("Cc")],
-            [Day(1), Day(2), Day(3), Day(4), Day(5)]
+            [CreateRecipe("Aa"), CreateRecipe("Bb"), CreateRecipe("Cc")],
+            [GetDayOfWeek(1), GetDayOfWeek(2), GetDayOfWeek(3), GetDayOfWeek(4), GetDayOfWeek(5)]
         );
 
         await Assert.That(proposal.Days.Count(d => d.Pick is not null)).IsEqualTo(3);
@@ -254,7 +270,7 @@ public class SuggestingMeals
     [Test]
     public async Task A_household_with_no_recipes_gets_no_pick()
     {
-        var proposal = Propose([], [Day(1)]);
+        var proposal = Propose([], [GetDayOfWeek(1)]);
 
         await Assert.That(proposal.Days.Single().Pick).IsNull();
         await Assert.That(proposal.LeftOut).IsEqualTo(0);
@@ -263,17 +279,17 @@ public class SuggestingMeals
     [Test]
     public async Task Eaters_with_the_same_verdict_are_named_together_in_name_order_and_the_days_since_it_was_cooked_follow()
     {
-        var stew = Recipe("Stew");
+        var stew = CreateRecipe("Stew");
 
         var proposal = Propose(
             [stew],
-            [Day(0)],
+            [GetDayOfWeek(0)],
             [
-                Said(stew, "Sam", Verdict.Loved),
-                Said(stew, "Ada", Verdict.Loved),
-                Said(stew, "Robin", Verdict.Refused),
+                CreateVerdict(stew, "Sam", Verdict.Loved),
+                CreateVerdict(stew, "Ada", Verdict.Loved),
+                CreateVerdict(stew, "Robin", Verdict.Refused),
             ],
-            Cooked((stew, new DateOnly(2026, 12, 7)))
+            CreateLastCookedDates((stew, new DateOnly(2026, 12, 7)))
         );
 
         await Assert
@@ -287,22 +303,25 @@ public class SuggestingMeals
     [Test]
     public async Task More_than_three_names_become_a_count_and_at_most_three_reasons_are_given()
     {
-        var stew = Recipe("Stew");
-        var soup = Recipe("Soup");
+        var stew = CreateRecipe("Stew");
+        var soup = CreateRecipe("Soup");
 
         var proposal = Propose(
             [stew, soup],
-            [Day(0)],
+            [GetDayOfWeek(0)],
             [
-                Said(stew, "Sam", Verdict.Loved),
-                Said(stew, "Ada", Verdict.Loved),
-                Said(stew, "Robin", Verdict.Loved),
-                Said(stew, "Kit", Verdict.Loved),
-                Said(soup, "Ada", Verdict.Loved),
-                Said(soup, "Kit", Verdict.Liked),
-                Said(soup, "Robin", Verdict.Refused),
+                CreateVerdict(stew, "Sam", Verdict.Loved),
+                CreateVerdict(stew, "Ada", Verdict.Loved),
+                CreateVerdict(stew, "Robin", Verdict.Loved),
+                CreateVerdict(stew, "Kit", Verdict.Loved),
+                CreateVerdict(soup, "Ada", Verdict.Loved),
+                CreateVerdict(soup, "Kit", Verdict.Liked),
+                CreateVerdict(soup, "Robin", Verdict.Refused),
             ],
-            Cooked((stew, new DateOnly(2026, 12, 7)), (soup, new DateOnly(2026, 12, 7))),
+            CreateLastCookedDates(
+                (stew, new DateOnly(2026, 12, 7)),
+                (soup, new DateOnly(2026, 12, 7))
+            ),
             plannedLastWeek: [soup]
         );
 
@@ -323,14 +342,14 @@ public class SuggestingMeals
     [Test]
     public async Task Recency_is_said_as_never_cooked_or_weeks_or_days()
     {
-        var never = Recipe("Aa never");
-        var weeks = Recipe("Bb weeks");
-        var days = Recipe("Cc days");
+        var never = CreateRecipe("Aa never");
+        var weeks = CreateRecipe("Bb weeks");
+        var days = CreateRecipe("Cc days");
 
         var proposal = Propose(
             [never, weeks, days],
-            [Day(0)],
-            lastCooked: Cooked(
+            [GetDayOfWeek(0)],
+            lastCooked: CreateLastCookedDates(
                 (weeks, new DateOnly(2026, 11, 2)),
                 (days, new DateOnly(2026, 12, 8))
             )
@@ -348,13 +367,13 @@ public class SuggestingMeals
     [Test]
     public async Task Cooked_today_and_yesterday_are_said_so()
     {
-        var today = Recipe("Aa today");
-        var yesterday = Recipe("Bb yesterday");
+        var today = CreateRecipe("Aa today");
+        var yesterday = CreateRecipe("Bb yesterday");
 
         var proposal = Propose(
             [today, yesterday],
-            [Day(0)],
-            lastCooked: Cooked((today, Today), (yesterday, Today.AddDays(-1)))
+            [GetDayOfWeek(0)],
+            lastCooked: CreateLastCookedDates((today, Today), (yesterday, Today.AddDays(-1)))
         );
 
         var reasons = proposal
@@ -369,26 +388,35 @@ public class SuggestingMeals
     public async Task Days_that_are_none_repeated_outside_the_week_or_before_today_do_not_fit()
     {
         await Assert.That(WeekProposer.DaysFit(Week, [], Today)).IsFalse();
-        await Assert.That(WeekProposer.DaysFit(Week, [Day(1), Day(1)], Today)).IsFalse();
-        await Assert.That(WeekProposer.DaysFit(Week, [Day(7)], Today)).IsFalse();
-        await Assert.That(WeekProposer.DaysFit(Week, [Day(1), Day(2)], Day(2))).IsFalse();
+        await Assert
+            .That(WeekProposer.DaysFit(Week, [GetDayOfWeek(1), GetDayOfWeek(1)], Today))
+            .IsFalse();
+        await Assert.That(WeekProposer.DaysFit(Week, [GetDayOfWeek(7)], Today)).IsFalse();
+        await Assert
+            .That(WeekProposer.DaysFit(Week, [GetDayOfWeek(1), GetDayOfWeek(2)], GetDayOfWeek(2)))
+            .IsFalse();
     }
 
     [Test]
     public async Task Today_itself_and_the_last_day_of_the_week_fit()
     {
-        await Assert.That(WeekProposer.DaysFit(Week, [Day(2)], Day(2))).IsTrue();
-        await Assert.That(WeekProposer.DaysFit(Week, [Day(6), Day(0)], Today)).IsTrue();
+        await Assert.That(WeekProposer.DaysFit(Week, [GetDayOfWeek(2)], GetDayOfWeek(2))).IsTrue();
+        await Assert
+            .That(WeekProposer.DaysFit(Week, [GetDayOfWeek(6), GetDayOfWeek(0)], Today))
+            .IsTrue();
     }
 
     [Test]
     public async Task The_days_left_to_fill_are_the_empty_days_from_today_on()
     {
-        var plan = Planned(EatingOut(Day(3)));
+        var plan = CreatePlan(CreateEatingOutMeal(GetDayOfWeek(3)));
 
         await Assert
-            .That(WeekProposer.FindEmptyDays(plan, Day(2)))
-            .IsEquivalentTo([Day(2), Day(4), Day(5), Day(6)], CollectionOrdering.Matching);
-        await Assert.That(WeekProposer.FindEmptyDays(plan, Day(10))).IsEmpty();
+            .That(WeekProposer.FindEmptyDays(plan, GetDayOfWeek(2)))
+            .IsEquivalentTo(
+                [GetDayOfWeek(2), GetDayOfWeek(4), GetDayOfWeek(5), GetDayOfWeek(6)],
+                CollectionOrdering.Matching
+            );
+        await Assert.That(WeekProposer.FindEmptyDays(plan, GetDayOfWeek(10))).IsEmpty();
     }
 }

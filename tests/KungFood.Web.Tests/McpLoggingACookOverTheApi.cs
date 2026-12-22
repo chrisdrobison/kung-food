@@ -17,7 +17,7 @@ public class McpLoggingACookOverTheApi
     private static readonly Guid Recipe = Guid.NewGuid();
     private static readonly Guid Sam = Guid.NewGuid();
 
-    private static CookLogEntry Entry(
+    private static CookLogEntry CreateEntry(
         DateOnly? on = null,
         Rational? scale = null,
         string? note = null,
@@ -38,8 +38,8 @@ public class McpLoggingACookOverTheApi
     public async Task A_cook_is_sent_as_the_cook_log_command_for_the_caller_with_the_date_scale_note_and_verdicts_and_answered_with_the_entry()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeCookLog);
-        var entry = Entry(
+        var token = site.IssueToken(AccessTokenPermissions.ChangeCookLog);
+        var entry = CreateEntry(
             new DateOnly(2026, 12, 13),
             new Rational(3, 2),
             "Added chili flakes",
@@ -68,7 +68,7 @@ public class McpLoggingACookOverTheApi
             }
         );
 
-        var sent = site.Sent<RecordCookLogEntry>().Single();
+        var sent = site.FindSent<RecordCookLogEntry>().Single();
         await Assert.That(sent.Caller.HouseholdId).IsEqualTo(site.Household);
         await Assert.That(sent.Caller.AccountId).IsEqualTo(site.Account);
         await Assert.That(sent.RecipeId).IsEqualTo(Recipe);
@@ -97,14 +97,14 @@ public class McpLoggingACookOverTheApi
     public async Task Left_out_the_date_is_the_servers_utc_today_the_scale_is_one_and_there_are_no_verdicts()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeCookLog);
-        site.Answer<RecordCookLogEntry>(Result.Ok(Entry()));
+        var token = site.IssueToken(AccessTokenPermissions.ChangeCookLog);
+        site.Answer<RecordCookLogEntry>(Result.Ok(CreateEntry()));
         var before = DateOnly.FromDateTime(DateTime.UtcNow);
 
         await site.CallAsync(token, "log_cook", new { recipeId = Recipe });
 
         var after = DateOnly.FromDateTime(DateTime.UtcNow);
-        var sent = site.Sent<RecordCookLogEntry>().Single().Entry;
+        var sent = site.FindSent<RecordCookLogEntry>().Single().Entry;
         await Assert.That(sent.CookedOn!.Value).IsGreaterThanOrEqualTo(before);
         await Assert.That(sent.CookedOn!.Value).IsLessThanOrEqualTo(after);
         await Assert.That(sent.ScaleNumerator).IsEqualTo(1);
@@ -137,7 +137,7 @@ public class McpLoggingACookOverTheApi
         foreach (var (refusal, expected) in refusals)
         {
             using var site = new McpSite();
-            var token = site.Token(AccessTokenPermissions.ChangeCookLog);
+            var token = site.IssueToken(AccessTokenPermissions.ChangeCookLog);
             site.Answer<RecordCookLogEntry>(Result.Fail<CookLogEntry>(refusal));
 
             var answer = await site.CallAsync(token, "log_cook", new { recipeId = Recipe });
@@ -165,7 +165,7 @@ public class McpLoggingACookOverTheApi
     )
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeCookLog);
+        var token = site.IssueToken(AccessTokenPermissions.ChangeCookLog);
         var verdicts = bad switch
         {
             null => null,
@@ -187,14 +187,14 @@ public class McpLoggingACookOverTheApi
 
         await Assert.That(answer.IsToolError).IsTrue();
         await Assert.That(answer.Text).Contains(expected).And.Contains("Nothing was logged");
-        await Assert.That(site.Sent<RecordCookLogEntry>()).IsEmpty();
+        await Assert.That(site.FindSent<RecordCookLogEntry>()).IsEmpty();
     }
 
     [Test]
     public async Task The_tool_is_not_read_only_not_destructive_not_idempotent_closed_world_and_says_it_never_changes_an_entry()
     {
         using var site = new McpSite();
-        var token = site.Token(AccessTokenPermissions.ChangeCookLog);
+        var token = site.IssueToken(AccessTokenPermissions.ChangeCookLog);
 
         var listed = await site.ListToolsAsync(token);
 
@@ -240,13 +240,13 @@ public class McpLoggingACookOverTheApi
     )
     {
         using var site = new McpSite();
-        var token = site.Token(permissions);
+        var token = site.IssueToken(permissions);
 
         var answer = await site.CallAsync(token, "log_cook", new { recipeId = Recipe });
 
         var error = answer.Message!.Value.GetProperty("error");
         await Assert.That(error.GetProperty("code").GetInt32()).IsEqualTo(-32600);
         await Assert.That(error.GetProperty("message").GetString()).Contains("forbidden");
-        await Assert.That(site.Sent<RecordCookLogEntry>()).IsEmpty();
+        await Assert.That(site.FindSent<RecordCookLogEntry>()).IsEmpty();
     }
 }

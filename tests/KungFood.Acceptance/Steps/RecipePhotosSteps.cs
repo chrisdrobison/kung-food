@@ -7,7 +7,7 @@ namespace KungFood.Acceptance.Steps;
 public sealed class RecipePhotosSteps(AppScreens screens)
 {
     [When("I choose the photo {string} for the recipe")]
-    public Task WhenIChooseThePhoto(string name) => screens.Photo.ChooseAsync(name);
+    public Task WhenIChooseThePhoto(string name) => screens.Photo.ChoosePhotoAsync(name);
 
     [When("I choose the photo {string} stored sideways for the recipe")]
     public Task WhenIChooseThePhotoStoredSideways(string name) =>

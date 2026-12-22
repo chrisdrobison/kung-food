@@ -22,16 +22,16 @@ public class ReadingPagesShapedLikeRealSites
     [Arguments("site-tasteofhome-com")]
     public async Task The_structure_a_real_site_publishes_gives_the_recipe(string page)
     {
-        var recipe = SavedPages.Read(page);
+        var recipe = RecipePageReading.Read(page);
 
-        await Assert.That(LentilStew.Core(recipe)).IsEqualTo(LentilStew.Expected);
+        await Assert.That(LentilStew.JoinSharedParts(recipe)).IsEqualTo(LentilStew.Expected);
         await Assert.That(CompletenessScore.Assess(recipe!).Parts).IsEqualTo(4);
     }
 
     [Test]
     public async Task Tips_beside_the_steps_are_notes_and_not_steps()
     {
-        var recipe = SavedPages.Read("site-kingarthurbaking-com");
+        var recipe = RecipePageReading.Read("site-kingarthurbaking-com");
 
         await Assert
             .That(recipe!.StepSections.Select(s => s.Name ?? "-"))
@@ -47,7 +47,7 @@ public class ReadingPagesShapedLikeRealSites
     [Test]
     public async Task A_recipe_block_with_microdata_for_its_ingredients_and_a_class_for_its_directions_gives_both()
     {
-        var recipe = SavedPages.Read("site-smittenkitchen-com");
+        var recipe = RecipePageReading.Read("site-smittenkitchen-com");
 
         await Assert.That(recipe!.Method).IsEqualTo(ExtractionSource.Microdata);
         await Assert.That(recipe.Title).IsEqualTo(LentilStew.Title);

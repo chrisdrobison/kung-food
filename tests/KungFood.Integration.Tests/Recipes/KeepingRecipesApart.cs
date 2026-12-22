@@ -14,7 +14,7 @@ public class KeepingRecipesApart
     [Test]
     public async Task A_recipe_that_does_not_exist_is_refused_the_same_way_as_another_household_s()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
         var created = await App.Send<Result<Recipe>>(new CreateRecipe(sam, "Chili", [], []));
 
         var someoneElses = await App.Send<Result<Recipe>>(new GetRecipe(alex, created.Value.Id));

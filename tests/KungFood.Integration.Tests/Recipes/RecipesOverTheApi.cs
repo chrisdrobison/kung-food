@@ -15,9 +15,9 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_recipe_reads_back_with_its_groups_lines_and_steps_in_order()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
 
         var created = await browser.Post(
             $"/api/households/{household}/recipes",
@@ -142,9 +142,9 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_range_quantity_reads_back_as_the_same_range()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
 
         var created = await browser.Post(
             $"/api/households/{household}/recipes",
@@ -187,18 +187,18 @@ public class RecipesOverTheApi
         var lines = (await read.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("ingredientGroups")[0]
             .GetProperty("lines");
-        await Assert.That(Fraction(lines[0], "quantity")).IsEqualTo("1/1");
-        await Assert.That(Fraction(lines[0], "quantityTo")).IsEqualTo("2/1");
-        await Assert.That(Fraction(lines[1], "quantity")).IsEqualTo("1/3");
-        await Assert.That(Fraction(lines[1], "quantityTo")).IsEqualTo("2/3");
+        await Assert.That(ReadFraction(lines[0], "quantity")).IsEqualTo("1/1");
+        await Assert.That(ReadFraction(lines[0], "quantityTo")).IsEqualTo("2/1");
+        await Assert.That(ReadFraction(lines[1], "quantity")).IsEqualTo("1/3");
+        await Assert.That(ReadFraction(lines[1], "quantityTo")).IsEqualTo("2/3");
     }
 
     [Test]
     public async Task An_update_replaces_the_recipe_keeping_the_ids_it_names()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
         var made = await CreateTwoGroupRecipe(browser, household);
         var url = $"/api/households/{household}/recipes/{made.GetProperty("id").GetGuid()}";
         var batter = made.GetProperty("ingredientGroups")[0];
@@ -283,7 +283,7 @@ public class RecipesOverTheApi
             await Assert
                 .That(lines[1].GetProperty("id").GetGuid())
                 .IsNotEqualTo(milk.GetProperty("id").GetGuid());
-            await Assert.That(Fraction(lines[1], "quantityTo")).IsEqualTo("2/1");
+            await Assert.That(ReadFraction(lines[1], "quantityTo")).IsEqualTo("2/1");
             await Assert.That(groups[1].GetProperty("lines").GetArrayLength()).IsEqualTo(0);
             var steps = recipe.GetProperty("stepGroups")[0].GetProperty("steps");
             await Assert.That(steps[0].GetProperty("text").GetString()).IsEqualTo("Sift first.");
@@ -296,12 +296,12 @@ public class RecipesOverTheApi
     [Test]
     public async Task An_update_without_a_version_or_for_another_household_is_refused()
     {
-        using var samsBrowser = NewBrowser();
-        using var alexsBrowser = NewBrowser();
+        using var samsBrowser = CreateBrowser();
+        using var alexsBrowser = CreateBrowser();
         await Register(samsBrowser, "Sam");
         await Register(alexsBrowser, "Alex");
-        var household = await HouseholdOf(samsBrowser);
-        var alexsHousehold = await HouseholdOf(alexsBrowser);
+        var household = await GetHouseholdIdAsync(samsBrowser);
+        var alexsHousehold = await GetHouseholdIdAsync(alexsBrowser);
         var made = await CreateTwoGroupRecipe(samsBrowser, household);
         var recipeId = made.GetProperty("id").GetGuid();
 
@@ -321,9 +321,9 @@ public class RecipesOverTheApi
     [Test]
     public async Task Every_save_is_a_version_that_lists_explains_and_restores()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
         var created = await browser.Post(
             $"/api/households/{household}/recipes",
             new
@@ -420,9 +420,11 @@ public class RecipesOverTheApi
             .That(changes.Select(c => c.GetProperty("kind").GetString()!))
             .IsEquivalentTo(["IngredientAmountChanged", "IngredientTextChanged"]);
         await Assert
-            .That(Fraction(amountChange.GetProperty("previousLine"), "quantity"))
+            .That(ReadFraction(amountChange.GetProperty("previousLine"), "quantity"))
             .IsEqualTo("2/1");
-        await Assert.That(Fraction(amountChange.GetProperty("line"), "quantity")).IsEqualTo("5/2");
+        await Assert
+            .That(ReadFraction(amountChange.GetProperty("line"), "quantity"))
+            .IsEqualTo("5/2");
         await Assert.That(restored.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(afterRestore.GetProperty("version").GetInt32()).IsEqualTo(4);
         await Assert.That(afterRestore.GetProperty("title").GetString()).IsEqualTo("Pancakes");
@@ -431,7 +433,7 @@ public class RecipesOverTheApi
             .IsEqualTo(group.GetProperty("id").GetGuid());
         await Assert
             .That(
-                Fraction(
+                ReadFraction(
                     afterRestore.GetProperty("ingredientGroups")[0].GetProperty("lines")[0],
                     "quantity"
                 )
@@ -444,9 +446,9 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_restore_brings_back_the_yield_range_times_and_notes_and_names_their_changes()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
         var created = await browser.Post(
             $"/api/households/{household}/recipes",
             new
@@ -488,8 +490,8 @@ public class RecipesOverTheApi
             await browser.Post($"{url}/versions/1/restore", new { version = 2 })
         ).Content.ReadFromJsonAsync<JsonElement>();
 
-        await Assert.That(Fraction(read.GetProperty("yield"), "amount")).IsEqualTo("3/2");
-        await Assert.That(Fraction(read.GetProperty("yield"), "amountTo")).IsEqualTo("2/1");
+        await Assert.That(ReadFraction(read.GetProperty("yield"), "amount")).IsEqualTo("3/2");
+        await Assert.That(ReadFraction(read.GetProperty("yield"), "amountTo")).IsEqualTo("2/1");
         await Assert
             .That(read.GetProperty("yield").GetProperty("unit").GetString())
             .IsEqualTo("dozen");
@@ -503,7 +505,7 @@ public class RecipesOverTheApi
                 "NoteRemoved",
             ]);
         await Assert.That(restored.GetProperty("version").GetInt32()).IsEqualTo(3);
-        await Assert.That(Fraction(restored.GetProperty("yield"), "amount")).IsEqualTo("3/2");
+        await Assert.That(ReadFraction(restored.GetProperty("yield"), "amount")).IsEqualTo("3/2");
         await Assert.That(restored.GetProperty("prepMinutes").GetInt32()).IsEqualTo(10);
         await Assert
             .That(
@@ -523,9 +525,9 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_link_sent_by_id_in_an_update_is_kept()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
         var created = await browser.Post(
             $"/api/households/{household}/recipes",
             new
@@ -623,9 +625,9 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_search_and_a_tag_narrow_the_recipe_list_together()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         await Register(browser, "Sam");
-        var household = await HouseholdOf(browser);
+        var household = await GetHouseholdIdAsync(browser);
         var recipes = $"/api/households/{household}/recipes";
         await browser.Post(
             recipes,
@@ -634,12 +636,12 @@ public class RecipesOverTheApi
         await browser.Post(recipes, new { title = "Stew", tags = new[] { "weeknight" } });
         await browser.Post(recipes, new { title = "Toast" });
 
-        var withSearch = await Titles(browser, $"{recipes}?q=lentl&tag=weeknight");
+        var withSearch = await ListTitlesAsync(browser, $"{recipes}?q=lentl&tag=weeknight");
 
         await Assert.That(withSearch).IsEquivalentTo(["Lentil Chili"]);
     }
 
-    private static async Task<List<string>> Titles(Browser browser, string url)
+    private static async Task<List<string>> ListTitlesAsync(Browser browser, string url)
     {
         var response = await browser.Get(url);
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -685,7 +687,7 @@ public class RecipesOverTheApi
         return await created.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private static string? Fraction(JsonElement line, string name) =>
+    private static string? ReadFraction(JsonElement line, string name) =>
         line.GetProperty(name) is { ValueKind: JsonValueKind.Object } fraction
             ? $"{fraction.GetProperty("numerator").GetInt64()}/{fraction.GetProperty("denominator").GetInt64()}"
             : null;
@@ -713,13 +715,13 @@ public class RecipesOverTheApi
         }
     }
 
-    private static async Task<Guid> HouseholdOf(Browser browser)
+    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
     {
         var response = await browser.Get("/api/households");
         return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
     }
 
-    private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
+    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task Register(Browser browser, string displayName)
     {

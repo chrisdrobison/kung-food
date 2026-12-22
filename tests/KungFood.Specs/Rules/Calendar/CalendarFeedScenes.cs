@@ -25,15 +25,15 @@ internal static class CalendarFeedScenes
 
     public static readonly IReadOnlyList<Eater> Roster = [Sam, Robin];
 
-    public static PlannedMealView RecipeMeal(
+    public static PlannedMealView CreateRecipeMeal(
         string title,
         DateOnly day,
         int position = 0,
         Rational? scale = null,
         string? note = null
-    ) => Meal(PlannedMealKind.Recipe, title, day, position, scale ?? Rational.One, note);
+    ) => CreateMeal(PlannedMealKind.Recipe, title, day, position, scale ?? Rational.One, note);
 
-    public static PlannedMealView Meal(
+    public static PlannedMealView CreateMeal(
         PlannedMealKind kind,
         string? title,
         DateOnly day,
@@ -58,12 +58,12 @@ internal static class CalendarFeedScenes
 
     public static string Unfold(string text) => text.Replace("\r\n ", "");
 
-    public static string[] PhysicalLines(string text) =>
+    public static string[] SplitPhysicalLines(string text) =>
         text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 
-    public static string[] Lines(string text) =>
+    public static string[] SplitLines(string text) =>
         Unfold(text).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 
-    public static string Description(string text) =>
-        Lines(text).Single(l => l.StartsWith("DESCRIPTION:"))["DESCRIPTION:".Length..];
+    public static string ReadDescriptionLine(string text) =>
+        SplitLines(text).Single(l => l.StartsWith("DESCRIPTION:"))["DESCRIPTION:".Length..];
 }

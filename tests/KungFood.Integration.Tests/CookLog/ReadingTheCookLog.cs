@@ -16,27 +16,31 @@ public class ReadingTheCookLog
     [Test]
     public async Task Two_entries_make_the_recipe_show_its_last_cooked_date_the_count_and_each_eaters_latest_verdict_and_the_entries_are_listed_newest_first()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var (samEater, robin) = (await App.AddEater(sam, "Sam"), await App.AddEater(sam, "Robin"));
         var chili = await App.MakeRecipe(sam, "Chili");
-        var older = await App.Recorded(
+        var older = await App.RecordSuccessfullyAsync(
             sam,
             chili,
-            Draft(
+            CreateCookLogDraft(
                 Today.AddDays(-10),
-                verdicts: [Says(samEater.Id, Verdict.Tolerated), Says(robin.Id, Verdict.Loved)]
+                verdicts:
+                [
+                    CreateVerdictDraft(samEater.Id, Verdict.Tolerated),
+                    CreateVerdictDraft(robin.Id, Verdict.Loved),
+                ]
             )
         );
-        var newer = await App.Recorded(
+        var newer = await App.RecordSuccessfullyAsync(
             sam,
             chili,
-            Draft(
+            CreateCookLogDraft(
                 Today.AddDays(-2),
-                verdicts: [Says(robin.Id, Verdict.Refused, "Changed his mind")]
+                verdicts: [CreateVerdictDraft(robin.Id, Verdict.Refused, "Changed his mind")]
             )
         );
 
-        var summary = await App.SummaryOf(sam, chili);
+        var summary = await App.GetCookLogSummaryAsync(sam, chili);
 
         await Assert.That(summary!.LastCookedOn).IsEqualTo(Today.AddDays(-2));
         await Assert.That(summary.TimesCooked).IsEqualTo(2);
@@ -50,18 +54,18 @@ public class ReadingTheCookLog
                 CollectionOrdering.Matching
             );
         await Assert
-            .That((await App.Entries(sam, chili)).Select(e => e.Id))
+            .That((await App.ListCookLogAsync(sam, chili)).Select(e => e.Id))
             .IsEquivalentTo([newer.Id, older.Id], CollectionOrdering.Matching);
     }
 
     [Test]
     public async Task The_recipe_list_gives_each_recipe_its_last_cooked_date_and_none_for_one_never_cooked()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var chili = await App.MakeRecipe(sam, "Chili");
         var soup = await App.MakeRecipe(sam, "Soup");
-        await App.Recorded(sam, chili, Draft(Today.AddDays(-8)));
-        await App.Recorded(sam, chili, Draft(Today.AddDays(-3)));
+        await App.RecordSuccessfullyAsync(sam, chili, CreateCookLogDraft(Today.AddDays(-8)));
+        await App.RecordSuccessfullyAsync(sam, chili, CreateCookLogDraft(Today.AddDays(-3)));
 
         var listed = (
             await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(sam))
@@ -80,9 +84,9 @@ public class ReadingTheCookLog
     [Test]
     public async Task Saving_the_recipe_again_keeps_its_cook_log_and_shows_it_in_the_saved_recipe()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var chili = await App.MakeRecipe(sam, "Chili");
-        await App.Recorded(sam, chili, Draft());
+        await App.RecordSuccessfullyAsync(sam, chili, CreateCookLogDraft());
 
         var updated = await App.Send<Result<Recipe>>(
             new UpdateRecipe(sam, chili.Id, chili.Version, "Better chili", [], [])
@@ -90,6 +94,6 @@ public class ReadingTheCookLog
 
         await Assert.That(updated.IsSuccess).IsTrue();
         await Assert.That(updated.Value.CookLog!.TimesCooked).IsEqualTo(1);
-        await Assert.That((await App.Entries(sam, chili)).Count).IsEqualTo(1);
+        await Assert.That((await App.ListCookLogAsync(sam, chili)).Count).IsEqualTo(1);
     }
 }

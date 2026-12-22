@@ -15,7 +15,7 @@ public class RegisteringAnAccount
     [Test]
     public async Task Starting_a_registration_with_a_new_email_is_accepted_and_names_the_account_to_create()
     {
-        var email = NewEmail();
+        var email = CreateEmail();
 
         var started = await App.Send<Result<Account>>(
             new StartRegistration($" {email.ToUpperInvariant()} ", " Sam Cook ")
@@ -42,7 +42,7 @@ public class RegisteringAnAccount
     [Test]
     public async Task Starting_a_registration_without_a_display_name_is_refused()
     {
-        var started = await App.Send<Result<Account>>(new StartRegistration(NewEmail(), "   "));
+        var started = await App.Send<Result<Account>>(new StartRegistration(CreateEmail(), "   "));
 
         await Assert.That(started.HasError<DisplayNameMissing>()).IsTrue();
     }
@@ -51,7 +51,7 @@ public class RegisteringAnAccount
     public async Task Starting_a_registration_with_a_display_name_over_one_hundred_characters_is_refused()
     {
         var started = await App.Send<Result<Account>>(
-            new StartRegistration(NewEmail(), new string('a', 101))
+            new StartRegistration(CreateEmail(), new string('a', 101))
         );
 
         await Assert.That(started.HasError<DisplayNameTooLong>()).IsTrue();
@@ -60,8 +60,8 @@ public class RegisteringAnAccount
     [Test]
     public async Task Starting_a_registration_with_an_email_already_in_use_is_refused_whatever_its_case()
     {
-        var email = NewEmail();
-        await App.Registered(email);
+        var email = CreateEmail();
+        await App.RegisterAccountAsync(email);
 
         var started = await App.Send<Result<Account>>(
             new StartRegistration(email.ToUpperInvariant(), "Another Sam")
@@ -74,8 +74,8 @@ public class RegisteringAnAccount
     public async Task Registering_an_account_stores_it_with_the_cleaned_up_email_and_name()
     {
         var id = Guid.NewGuid();
-        var credential = SamplePasskey.NewCredentialId();
-        var email = NewEmail();
+        var credential = SamplePasskey.CreateCredentialId();
+        var email = CreateEmail();
 
         var created = await App.Send<Result>(
             Register(id, $" {email.ToUpperInvariant()}", " Sam ", credential)
@@ -93,8 +93,8 @@ public class RegisteringAnAccount
     [Test]
     public async Task Registering_a_second_account_with_the_same_email_is_refused_and_keeps_the_first()
     {
-        var email = NewEmail();
-        var first = await App.Registered(email);
+        var email = CreateEmail();
+        var first = await App.RegisterAccountAsync(email);
         var second = Guid.NewGuid();
 
         var created = await App.Send<Result>(Register(second, email.ToUpperInvariant(), "Other"));
@@ -112,7 +112,7 @@ public class RegisteringAnAccount
     public async Task Registering_an_account_with_a_blank_display_name_is_refused()
     {
         var id = Guid.NewGuid();
-        var email = NewEmail();
+        var email = CreateEmail();
 
         var created = await App.Send<Result>(Register(id, email, ""));
 
@@ -128,8 +128,8 @@ public class RegisteringAnAccount
     [Test]
     public async Task Looking_up_an_account_returns_it_and_refuses_an_unknown_id()
     {
-        var email = NewEmail();
-        var id = await App.Registered(email);
+        var email = CreateEmail();
+        var id = await App.RegisterAccountAsync(email);
 
         var found = await App.Send<Result<Account>>(new GetAccount(id));
         var missing = await App.Send<Result<Account>>(new GetAccount(Guid.NewGuid()));

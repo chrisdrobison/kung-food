@@ -63,7 +63,7 @@ public class EaterFoodExclusionsKeptApart
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         await Assert
             .That(
-                await Databases.Scalar<long>(
+                await Databases.QueryScalarAsync<long>(
                     admin,
                     "SELECT count(*) FROM \"EaterFoodExclusions\" WHERE \"EaterId\" = @id",
                     ("id", robin.Id)

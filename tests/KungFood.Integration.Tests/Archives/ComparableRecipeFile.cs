@@ -5,7 +5,7 @@ namespace KungFood.Integration.Tests.Archives;
 /// <summary>A recipe file without what a restore may change: ids, dates, version, photo path.</summary>
 internal static class ComparableRecipeFile
 {
-    public static string Of(string json)
+    public static string StripRestoreChanges(string json)
     {
         var root = JsonNode.Parse(json)!.AsObject();
         foreach (var name in new[] { "datePublished", "dateModified", "image" })

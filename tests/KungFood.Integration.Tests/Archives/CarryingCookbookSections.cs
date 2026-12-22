@@ -19,9 +19,9 @@ public class CarryingCookbookSections
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private async Task<(Caller Sam, Caller Lee, byte[] Zip, Archived Original)> StartAsync()
+    private async Task<(Caller Sam, Caller Lee, byte[] Zip, ReadArchive Original)> StartAsync()
     {
-        var (sam, lee) = await App.TwoHouseholdsAsync();
+        var (sam, lee) = await App.CreateTwoHouseholdsAsync();
         App.Clock.Set(Today);
         var cookbook = await App.MakeCookbook(sam, "Weeknights");
         var recipes = new List<KungFood.Domain.Recipes.Recipe>();
@@ -32,7 +32,7 @@ public class CarryingCookbookSections
         var soups = await App.MakeSection(sam, cookbook, "Soups");
         var bakes = await App.MakeSection(sam, cookbook, "Bakes");
         var sides = await App.MakeSection(sam, cookbook, "Sides");
-        await App.Order(
+        await App.SetCookbookOrderAsync(
             sam,
             cookbook,
             [recipes[2].Id],
@@ -44,9 +44,9 @@ public class CarryingCookbookSections
         return (sam, lee, ArchiveFiles.Zip(original), original);
     }
 
-    private async Task<string> LayoutOfAsync(Caller who)
+    private async Task<string> DescribeLayoutAsync(Caller who)
     {
-        var listed = await App.Listed(who);
+        var listed = await App.ListCookbooksAsync(who);
         var opened = (
             await App.Send<Result<CookbookContents>>(new GetCookbook(who, listed.Single().Id))
         ).Value;
@@ -64,15 +64,15 @@ public class CarryingCookbookSections
     {
         var (sam, lee, zip, original) = await StartAsync();
 
-        var restore = await App.Run(lee, zip);
+        var restore = await App.BringInArchiveAsync(lee, zip);
 
         await Assert.That(restore.Status).IsEqualTo(ArchiveRestoreStatus.Done);
         await Assert.That(restore.Summary!.Unreadable).IsEmpty();
         await Assert
-            .That(await LayoutOfAsync(lee))
+            .That(await DescribeLayoutAsync(lee))
             .IsEqualTo("[Rice] Soups:[Pie+Stew] Bakes:[] Sides:[Toast]");
-        await Assert.That(await LayoutOfAsync(sam)).IsEqualTo(await LayoutOfAsync(lee));
-        var book = original.Json("cookbooks.json").GetProperty("cookbooks")[0];
+        await Assert.That(await DescribeLayoutAsync(sam)).IsEqualTo(await DescribeLayoutAsync(lee));
+        var book = original.ReadJson("cookbooks.json").GetProperty("cookbooks")[0];
         await Assert
             .That(book.GetProperty("sections").EnumerateArray().Select(s => s.GetString()!))
             .IsEquivalentTo(["Soups", "Bakes", "Sides"], CollectionOrdering.Matching);
@@ -83,8 +83,18 @@ public class CarryingCookbookSections
                     .Select(r => r.TryGetProperty("section", out var s) ? s.GetString()! : "")
             )
             .IsEquivalentTo(["", "Soups", "Soups", "Sides"], CollectionOrdering.Matching);
-        var samSections = (await App.StoredById(sam, (await App.Listed(sam)).Single().Id)).Sections;
-        var leeSections = (await App.StoredById(lee, (await App.Listed(lee)).Single().Id)).Sections;
+        var samSections = (
+            await App.GetStoredCookbookByIdAsync(
+                sam,
+                (await App.ListCookbooksAsync(sam)).Single().Id
+            )
+        ).Sections;
+        var leeSections = (
+            await App.GetStoredCookbookByIdAsync(
+                lee,
+                (await App.ListCookbooksAsync(lee)).Single().Id
+            )
+        ).Sections;
         await Assert
             .That(leeSections.Select(s => s.Id).Intersect(samSections.Select(s => s.Id)))
             .IsEmpty();
@@ -96,12 +106,14 @@ public class CarryingCookbookSections
         var (sam, lee, _, original) = await StartAsync();
         var plain = await App.MakeCookbook(sam, "Plain");
         var written = (await App.Download(sam))
-            .Json("cookbooks.json")
+            .ReadJson("cookbooks.json")
             .GetProperty("cookbooks")
             .EnumerateArray()
             .Single(c => c.GetProperty("name").GetString() == "Plain");
         var old = ArchiveFiles.Zip([
-            .. original.Paths.Where(p => p != "cookbooks.json").Select(p => (p, original.Bytes(p))),
+            .. original
+                .Paths.Where(p => p != "cookbooks.json")
+                .Select(p => (p, original.ReadBytes(p))),
             (
                 "cookbooks.json",
                 Encoding.UTF8.GetBytes(
@@ -110,12 +122,14 @@ public class CarryingCookbookSections
             ),
         ]);
 
-        var restore = await App.Run(lee, old);
+        var restore = await App.BringInArchiveAsync(lee, old);
 
         await Assert.That(restore.Status).IsEqualTo(ArchiveRestoreStatus.Done);
-        var cookbooks = await App.Listed(lee);
+        var cookbooks = await App.ListCookbooksAsync(lee);
         foreach (var listed in cookbooks)
-            await Assert.That((await App.StoredById(lee, listed.Id)).Sections).IsEmpty();
+            await Assert
+                .That((await App.GetStoredCookbookByIdAsync(lee, listed.Id)).Sections)
+                .IsEmpty();
         await Assert
             .That(cookbooks.Select(c => c.Name))
             .IsEquivalentTo(["Old", "Plain"], CollectionOrdering.Matching);
@@ -142,14 +156,19 @@ public class CarryingCookbookSections
         var json =
             $$"""{"formatVersion":1,"cookbooks":[{"name":"Odd","sections":[{{string.Join(",", names.Select(n => $"\"{n}\""))}}],"recipes":[{{recipes}}]}]}""";
         var zip = ArchiveFiles.Zip([
-            .. original.Paths.Where(p => p != "cookbooks.json").Select(p => (p, original.Bytes(p))),
+            .. original
+                .Paths.Where(p => p != "cookbooks.json")
+                .Select(p => (p, original.ReadBytes(p))),
             ("cookbooks.json", Encoding.UTF8.GetBytes(json)),
         ]);
 
-        var restore = await App.Run(lee, zip);
+        var restore = await App.BringInArchiveAsync(lee, zip);
 
         await Assert.That(restore.Status).IsEqualTo(ArchiveRestoreStatus.Done);
-        var stored = await App.StoredById(lee, (await App.Listed(lee)).Single().Id);
+        var stored = await App.GetStoredCookbookByIdAsync(
+            lee,
+            (await App.ListCookbooksAsync(lee)).Single().Id
+        );
         await Assert.That(stored.Sections.Count).IsEqualTo(CookbookRules.MaxSections);
         await Assert
             .That(stored.Sections.Select(s => s.Name).Take(2))
@@ -167,13 +186,13 @@ public class CarryingCookbookSections
         var mine = await App.Make(lee, "Mine");
         await App.Add(lee, own, mine);
         var ownSection = await App.MakeSection(lee, own, "Mains");
-        await App.Order(lee, own, [], (ownSection, [mine.Id]));
+        await App.SetCookbookOrderAsync(lee, own, [], (ownSection, [mine.Id]));
 
-        var restore = await App.Run(lee, zip);
+        var restore = await App.BringInArchiveAsync(lee, zip);
 
         await Assert.That(restore.Status).IsEqualTo(ArchiveRestoreStatus.Done);
-        var stored = await App.Stored(lee, own);
-        await Assert.That(stored.Sections.Names()).IsEqualTo("Mains");
+        var stored = await App.GetStoredCookbookAsync(lee, own);
+        await Assert.That(stored.Sections.JoinSectionNames()).IsEqualTo("Mains");
         await Assert.That(stored.Sections[0].RecipeIds).IsEquivalentTo([mine.Id]);
         await Assert.That(stored.UnsectionedRecipeIds.Count).IsEqualTo(4);
     }

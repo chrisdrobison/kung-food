@@ -18,13 +18,13 @@ public class StorageOverTheApi
     public async Task A_member_reads_the_exact_bytes_the_household_has_stored()
     {
         using var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetStorageUsed>(q =>
                 q.Caller.AccountId == Sam && q.Caller.HouseholdId == Household
             )
             .RespondWith(new StorageUsedSummary(5_000_000_000, 1_073_741_824));
 
-        var response = await site.Client(Sam).GetAsync(Url);
+        var response = await site.CreateClient(Sam).GetAsync(Url);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -39,11 +39,11 @@ public class StorageOverTheApi
     public async Task A_household_with_no_limit_has_a_null_quota()
     {
         using var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetStorageUsed>()
             .RespondWith(new StorageUsedSummary(10, null));
 
-        var response = await site.Client(Sam).GetAsync(Url);
+        var response = await site.CreateClient(Sam).GetAsync(Url);
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert.That(body.GetProperty("quotaBytes").ValueKind).IsEqualTo(JsonValueKind.Null);
@@ -53,9 +53,9 @@ public class StorageOverTheApi
     public async Task An_account_that_is_not_a_member_gets_a_404_before_the_bus()
     {
         using var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
 
-        var response = await site.Client(Guid.NewGuid()).GetAsync(Url);
+        var response = await site.CreateClient(Guid.NewGuid()).GetAsync(Url);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(site.Bus.Invoked.OfType<GetStorageUsed>()).IsEmpty();

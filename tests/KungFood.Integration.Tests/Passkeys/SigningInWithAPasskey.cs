@@ -14,9 +14,9 @@ public class SigningInWithAPasskey
     [Test]
     public async Task A_new_visitor_who_registers_a_passkey_is_signed_in_as_the_new_account()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         var passkey = new SoftwareAuthenticator();
-        var email = NewEmail();
+        var email = CreateEmail();
 
         var registered = await Register(browser, passkey, email, "Sam Cook");
         var me = await browser.Get("/api/auth/me");
@@ -30,7 +30,7 @@ public class SigningInWithAPasskey
     [Test]
     public async Task A_registered_account_keeps_the_email_in_lower_case_and_the_name_without_padding()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
 
         var unique = Guid.NewGuid().ToString("N");
 
@@ -48,9 +48,9 @@ public class SigningInWithAPasskey
     [Test]
     public async Task The_session_cookie_is_http_only_secure_and_same_site_lax()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
 
-        await Register(browser, new SoftwareAuthenticator(), NewEmail(), "Sam");
+        await Register(browser, new SoftwareAuthenticator(), CreateEmail(), "Sam");
         var session = browser.LastSetCookies.Single(c => c.StartsWith("kf.session="));
 
         await Assert.That(session).Contains("httponly", StringComparison.OrdinalIgnoreCase);
@@ -61,8 +61,8 @@ public class SigningInWithAPasskey
     [Test]
     public async Task Signing_out_ends_the_session()
     {
-        using var browser = NewBrowser();
-        await Register(browser, new SoftwareAuthenticator(), NewEmail(), "Sam");
+        using var browser = CreateBrowser();
+        await Register(browser, new SoftwareAuthenticator(), CreateEmail(), "Sam");
 
         var signOut = await browser.Post("/api/auth/sign-out");
         var me = await browser.Get("/api/auth/me");
@@ -75,11 +75,11 @@ public class SigningInWithAPasskey
     public async Task A_registered_user_signing_in_on_a_second_visit_with_the_same_passkey_is_the_same_account()
     {
         var passkey = new SoftwareAuthenticator();
-        using var firstVisit = NewBrowser();
-        var registered = await Register(firstVisit, passkey, NewEmail(), "Sam Cook");
+        using var firstVisit = CreateBrowser();
+        var registered = await Register(firstVisit, passkey, CreateEmail(), "Sam Cook");
         await firstVisit.Post("/api/auth/sign-out");
 
-        using var secondVisit = NewBrowser();
+        using var secondVisit = CreateBrowser();
         var signedIn = await SignIn(secondVisit, passkey);
         var me = await secondVisit.Get("/api/auth/me");
 
@@ -90,7 +90,7 @@ public class SigningInWithAPasskey
     [Test]
     public async Task Signing_in_asks_for_no_email_and_offers_options_for_any_passkey()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
 
         var begin = await browser.Post("/api/auth/sign-in/begin");
         var options = await begin.Content.ReadFromJsonAsync<JsonElement>();
@@ -109,7 +109,7 @@ public class SigningInWithAPasskey
     [Test]
     public async Task A_signed_out_request_for_the_signed_in_account_is_refused()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
 
         var me = await browser.Get("/api/auth/me");
 
@@ -119,7 +119,7 @@ public class SigningInWithAPasskey
     [Test]
     public async Task A_write_to_the_api_without_the_request_header_is_a_bad_request()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
 
         var response = await browser.Post("/api/auth/sign-in/begin", withRequestHeader: false);
 
@@ -129,11 +129,11 @@ public class SigningInWithAPasskey
     [Test]
     public async Task Registering_a_second_account_with_an_email_already_in_use_is_refused_whatever_its_case()
     {
-        var email = NewEmail();
-        using var first = NewBrowser();
+        var email = CreateEmail();
+        using var first = CreateBrowser();
         await Register(first, new SoftwareAuthenticator(), email, "Sam");
 
-        using var second = NewBrowser();
+        using var second = CreateBrowser();
         var begin = await second.Post(
             "/api/auth/register/begin",
             new { email = email.ToUpperInvariant(), displayName = "Other Sam" }
@@ -146,9 +146,9 @@ public class SigningInWithAPasskey
     [Test]
     public async Task A_registration_begun_before_someone_else_took_the_email_is_refused_when_it_finishes()
     {
-        var email = NewEmail();
-        using var first = NewBrowser();
-        using var second = NewBrowser();
+        var email = CreateEmail();
+        using var first = CreateBrowser();
+        using var second = CreateBrowser();
         var firstPasskey = new SoftwareAuthenticator();
         var secondPasskey = new SoftwareAuthenticator();
         var firstOptions = await BeginRegistration(first, email, "First");
@@ -177,7 +177,7 @@ public class SigningInWithAPasskey
         string error
     )
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
 
         var begin = await browser.Post("/api/auth/register/begin", new { email, displayName });
 
@@ -188,8 +188,8 @@ public class SigningInWithAPasskey
     [Test]
     public async Task A_registration_whose_passkey_was_made_for_another_site_is_refused_and_creates_no_account()
     {
-        var email = NewEmail();
-        using var browser = NewBrowser();
+        var email = CreateEmail();
+        using var browser = CreateBrowser();
         var options = await BeginRegistration(browser, email, "Sam");
 
         var finish = await browser.Post(
@@ -197,7 +197,7 @@ public class SigningInWithAPasskey
             new SoftwareAuthenticator().Register(options, "https://evil.example")
         );
         var me = await browser.Get("/api/auth/me");
-        using var retry = NewBrowser();
+        using var retry = CreateBrowser();
         var again = await retry.Post(
             "/api/auth/register/begin",
             new { email, displayName = "Sam" }
@@ -212,9 +212,9 @@ public class SigningInWithAPasskey
     [Test]
     public async Task Finishing_a_registration_that_was_never_begun_is_refused()
     {
-        using var browser = NewBrowser();
-        using var other = NewBrowser();
-        var options = await BeginRegistration(other, NewEmail(), "Sam");
+        using var browser = CreateBrowser();
+        using var other = CreateBrowser();
+        var options = await BeginRegistration(other, CreateEmail(), "Sam");
 
         var finish = await browser.Post(
             "/api/auth/register/finish",
@@ -230,9 +230,9 @@ public class SigningInWithAPasskey
     [Test]
     public async Task Finishing_a_sign_in_that_was_never_begun_is_refused()
     {
-        var passkey = await RegisteredPasskey();
-        using var browser = NewBrowser();
-        using var other = NewBrowser();
+        var passkey = await RegisterPasskeyAsync();
+        using var browser = CreateBrowser();
+        using var other = CreateBrowser();
         var options = await BeginSignIn(other);
 
         var finish = await browser.Post(
@@ -247,8 +247,8 @@ public class SigningInWithAPasskey
     [Test]
     public async Task An_assertion_with_a_tampered_signature_is_refused()
     {
-        var passkey = await RegisteredPasskey();
-        using var browser = NewBrowser();
+        var passkey = await RegisterPasskeyAsync();
+        using var browser = CreateBrowser();
         var options = await BeginSignIn(browser);
 
         var finish = await browser.Post(
@@ -260,7 +260,7 @@ public class SigningInWithAPasskey
                     response["signature"]!.GetValue<string>()
                 );
                 signature[^1] ^= 0xFF;
-                response["signature"] = SoftwareAuthenticator.Base64Url(signature);
+                response["signature"] = SoftwareAuthenticator.ToBase64Url(signature);
             })
         );
 
@@ -273,8 +273,8 @@ public class SigningInWithAPasskey
     [Test]
     public async Task An_assertion_made_for_another_origin_is_refused()
     {
-        var passkey = await RegisteredPasskey();
-        using var browser = NewBrowser();
+        var passkey = await RegisterPasskeyAsync();
+        using var browser = CreateBrowser();
         var options = await BeginSignIn(browser);
 
         var finish = await browser.Post(
@@ -288,7 +288,7 @@ public class SigningInWithAPasskey
     [Test]
     public async Task An_assertion_from_a_passkey_the_system_never_registered_is_refused()
     {
-        using var browser = NewBrowser();
+        using var browser = CreateBrowser();
         var options = await BeginSignIn(browser);
 
         var finish = await browser.Post(
@@ -302,8 +302,8 @@ public class SigningInWithAPasskey
     [Test]
     public async Task An_assertion_replayed_against_a_later_sign_in_is_refused()
     {
-        var passkey = await RegisteredPasskey();
-        using var browser = NewBrowser();
+        var passkey = await RegisterPasskeyAsync();
+        using var browser = CreateBrowser();
         var assertion = passkey.SignIn(await BeginSignIn(browser), browser.Origin);
         var first = await browser.Post("/api/auth/sign-in/finish", assertion);
         await browser.Post("/api/auth/sign-out");
@@ -321,14 +321,14 @@ public class SigningInWithAPasskey
     [Test]
     public async Task An_assertion_replayed_with_the_original_challenge_cookie_is_refused()
     {
-        var passkey = await RegisteredPasskey();
-        using var browser = NewBrowser();
+        var passkey = await RegisterPasskeyAsync();
+        using var browser = CreateBrowser();
         var assertion = passkey.SignIn(await BeginSignIn(browser), browser.Origin);
         var challengeCookies = browser.Cookies.ToDictionary();
         await browser.Post("/api/auth/sign-in/finish", assertion);
         await browser.Post("/api/auth/sign-out");
 
-        using var attacker = NewBrowser();
+        using var attacker = CreateBrowser();
         attacker.SetCookies(challengeCookies);
         var replay = await attacker.Post("/api/auth/sign-in/finish", assertion);
 
@@ -339,16 +339,16 @@ public class SigningInWithAPasskey
     public async Task Each_sign_in_advances_the_sign_count_stored_for_the_passkey()
     {
         var passkey = new SoftwareAuthenticator();
-        using var first = NewBrowser();
-        await Register(first, passkey, NewEmail(), "Sam");
-        var afterRegistering = await StoredSignCount(passkey);
+        using var first = CreateBrowser();
+        await Register(first, passkey, CreateEmail(), "Sam");
+        var afterRegistering = await GetStoredSignCountAsync(passkey);
 
-        using var second = NewBrowser();
+        using var second = CreateBrowser();
         await SignIn(second, passkey);
-        var afterFirstSignIn = await StoredSignCount(passkey);
-        using var third = NewBrowser();
+        var afterFirstSignIn = await GetStoredSignCountAsync(passkey);
+        using var third = CreateBrowser();
         await SignIn(third, passkey);
-        var afterSecondSignIn = await StoredSignCount(passkey);
+        var afterSecondSignIn = await GetStoredSignCountAsync(passkey);
 
         await Assert.That(afterFirstSignIn).IsGreaterThan(afterRegistering);
         await Assert.That(afterSecondSignIn).IsGreaterThan(afterFirstSignIn);
@@ -357,9 +357,9 @@ public class SigningInWithAPasskey
     [Test]
     public async Task A_registration_refused_because_the_email_was_taken_leaves_no_account_or_passkey_behind()
     {
-        var email = NewEmail();
-        using var first = NewBrowser();
-        using var second = NewBrowser();
+        var email = CreateEmail();
+        using var first = CreateBrowser();
+        using var second = CreateBrowser();
         var firstPasskey = new SoftwareAuthenticator();
         var secondPasskey = new SoftwareAuthenticator();
         var firstOptions = await BeginRegistration(first, email, "First");
@@ -387,7 +387,7 @@ public class SigningInWithAPasskey
             .That(
                 await Count(
                     "SELECT count(*) FROM \"AccountPasskeys\" WHERE \"CredentialId\" = @id",
-                    ("id", CredentialBytes(secondPasskey))
+                    ("id", DecodeCredentialId(secondPasskey))
                 )
             )
             .IsEqualTo(0);
@@ -395,19 +395,19 @@ public class SigningInWithAPasskey
             .That(
                 await Count(
                     "SELECT count(*) FROM \"AccountPasskeys\" WHERE \"CredentialId\" = @id",
-                    ("id", CredentialBytes(firstPasskey))
+                    ("id", DecodeCredentialId(firstPasskey))
                 )
             )
             .IsEqualTo(1);
     }
 
-    private static byte[] CredentialBytes(SoftwareAuthenticator passkey) =>
+    private static byte[] DecodeCredentialId(SoftwareAuthenticator passkey) =>
         SoftwareAuthenticator.FromBase64Url(passkey.CredentialId);
 
-    private async Task<long> StoredSignCount(SoftwareAuthenticator passkey) =>
+    private async Task<long> GetStoredSignCountAsync(SoftwareAuthenticator passkey) =>
         await Count(
             "SELECT \"SignCount\" FROM \"AccountPasskeys\" WHERE \"CredentialId\" = @id",
-            ("id", CredentialBytes(passkey))
+            ("id", DecodeCredentialId(passkey))
         );
 
     private async Task<long> Count(string sql, params (string Name, object Value)[] parameters)
@@ -422,15 +422,15 @@ public class SigningInWithAPasskey
         return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
 
-    private Browser NewBrowser() => new(System.App.GetEndpoint("web", "http"));
+    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
-    private static string NewEmail() => $"sam.{Guid.NewGuid():N}@example.com";
+    private static string CreateEmail() => $"sam.{Guid.NewGuid():N}@example.com";
 
-    private async Task<SoftwareAuthenticator> RegisteredPasskey()
+    private async Task<SoftwareAuthenticator> RegisterPasskeyAsync()
     {
         var passkey = new SoftwareAuthenticator();
-        using var browser = NewBrowser();
-        await Register(browser, passkey, NewEmail(), "Sam");
+        using var browser = CreateBrowser();
+        await Register(browser, passkey, CreateEmail(), "Sam");
         return passkey;
     }
 

@@ -32,9 +32,12 @@ public class SharingACookbook
     [Test]
     public async Task One_Another_household_reads_the_recipes_in_the_owners_order_and_each_one()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var cookbook = await App.SharedAsync(a, b, "Weeknights", "Pie", "Soup", "Bread");
-        var order = (await App.Opened(a, cookbook)).Recipes.Select(r => r.Id).Reverse().ToList();
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var cookbook = await App.ShareCookbookAsync(a, b, "Weeknights", "Pie", "Soup", "Bread");
+        var order = (await App.OpenCookbookAsync(a, cookbook))
+            .Recipes.Select(r => r.Id)
+            .Reverse()
+            .ToList();
         await App.Send<Result>(new SetCookbookOrder(a, cookbook.Id, order));
 
         var read = await App.ReadAsync(b, cookbook);
@@ -62,10 +65,12 @@ public class SharingACookbook
     [Test]
     public async Task Two_Changes_the_owner_makes_show_at_the_next_read()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var cookbook = await App.SharedAsync(a, b, "Weeknights", "Pie", "Soup");
-        var pie = (await App.Opened(a, cookbook)).Recipes.Single(r => r.Title == "Pie");
-        var soup = (await App.Opened(a, cookbook)).Recipes.Single(r => r.Title == "Soup");
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var cookbook = await App.ShareCookbookAsync(a, b, "Weeknights", "Pie", "Soup");
+        var pie = (await App.OpenCookbookAsync(a, cookbook)).Recipes.Single(r => r.Title == "Pie");
+        var soup = (await App.OpenCookbookAsync(a, cookbook)).Recipes.Single(r =>
+            r.Title == "Soup"
+        );
 
         await App.Send<Result<Recipe>>(new UpdateRecipe(a, pie.Id, 1, "Apple pie", [], []));
         await App.Add(a, cookbook, await App.MakeRecipe(a, "Salad"));
@@ -86,8 +91,8 @@ public class SharingACookbook
     [Test]
     public async Task Three_A_recipe_outside_the_cookbook_is_not_found_through_it()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var cookbook = await App.SharedAsync(a, b, "Weeknights", "Pie");
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var cookbook = await App.ShareCookbookAsync(a, b, "Weeknights", "Pie");
         var outside = await App.MakeRecipe(a, "Secret stew");
 
         var read = await ReadRecipe(b, cookbook, outside);
@@ -102,7 +107,7 @@ public class SharingACookbook
     [Test]
     public async Task Four_The_reader_gets_the_address_of_the_page_and_nothing_about_cooking_tags_or_the_import()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
         var cookbook = await App.MakeCookbook(a, "Weeknights");
         var provenance = new RecipeProvenance(
             new Uri("https://example.com/pancakes"),
@@ -152,7 +157,7 @@ public class SharingACookbook
     [Test]
     public async Task Five_Foods_are_named_for_the_eaters_of_the_household_that_reads()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
         var cookbook = await App.MakeCookbook(a, "Weeknights");
         var recipe = (
             await App.Send<Result<Recipe>>(
@@ -199,14 +204,14 @@ public class SharingACookbook
     [Test]
     public async Task Six_A_link_that_was_used_withdrawn_or_old_is_refused_with_the_same_words()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var c = await App.NewHouseholdAsync();
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var c = await App.CreateHouseholdAsync();
         App.Clock.Set(Noon);
         var cookbook = await App.MakeCookbook(a, "Weeknights");
         var used = await App.LinkAsync(a, cookbook);
         await App.AcceptAsync(b, used);
         var withdrawn = await App.LinkAsync(a, cookbook);
-        var withdrawnId = (await App.SharesAsync(a, cookbook))
+        var withdrawnId = (await App.ListSharesAsync(a, cookbook))
             .Single(s => s.HouseholdName is null)
             .Id;
         await App.Send<Result>(new EndCookbookShare(a, cookbook.Id, withdrawnId));
@@ -230,13 +235,13 @@ public class SharingACookbook
     [Test]
     public async Task Seven_Two_households_accepting_one_link_at_once_leave_one_with_the_cookbook()
     {
-        var a = await App.NewHouseholdAsync();
+        var a = await App.CreateHouseholdAsync();
         var readers = new[]
         {
-            await App.NewHouseholdAsync(),
-            await App.NewHouseholdAsync(),
-            await App.NewHouseholdAsync(),
-            await App.NewHouseholdAsync(),
+            await App.CreateHouseholdAsync(),
+            await App.CreateHouseholdAsync(),
+            await App.CreateHouseholdAsync(),
+            await App.CreateHouseholdAsync(),
         };
         var cookbook = await App.MakeCookbook(a, "Weeknights");
         var token = await App.LinkAsync(a, cookbook);
@@ -248,14 +253,14 @@ public class SharingACookbook
             .That(results.Count(r => r.HasError<CookbookShareNotUsable>()))
             .IsEqualTo(readers.Length - 1);
         await Assert
-            .That((await App.SharesAsync(a, cookbook)).Count(s => s.HouseholdName is not null))
+            .That((await App.ListSharesAsync(a, cookbook)).Count(s => s.HouseholdName is not null))
             .IsEqualTo(1);
     }
 
     [Test]
     public async Task Seven_Two_links_of_one_cookbook_accepted_at_once_by_one_household_give_it_once()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
         var cookbook = await App.MakeCookbook(a, "Weeknights");
         var first = await App.LinkAsync(a, cookbook);
         var second = await App.LinkAsync(a, cookbook);
@@ -263,7 +268,7 @@ public class SharingACookbook
         var results = await Task.WhenAll(App.AcceptAsync(b, first), App.AcceptAsync(b, second));
 
         await Assert.That(results.All(r => r.IsSuccess)).IsTrue();
-        var shares = await App.SharesAsync(a, cookbook);
+        var shares = await App.ListSharesAsync(a, cookbook);
         await Assert.That(shares.Count(s => s.HouseholdName is not null)).IsEqualTo(1);
         await Assert.That(shares.Count(s => s.HouseholdName is null)).IsEqualTo(1);
     }
@@ -271,7 +276,7 @@ public class SharingACookbook
     [Test]
     public async Task Eight_The_household_that_has_the_cookbook_is_told_so_and_the_link_still_works_for_another()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
         var cookbook = await App.MakeCookbook(a, "Weeknights");
         var token = await App.LinkAsync(a, cookbook);
 
@@ -285,9 +290,9 @@ public class SharingACookbook
     [Test]
     public async Task Eight_A_household_that_already_reads_the_cookbook_gets_it_again_and_the_link_is_not_used()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var c = await App.NewHouseholdAsync();
-        var cookbook = await App.SharedAsync(a, b, "Weeknights");
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var c = await App.CreateHouseholdAsync();
+        var cookbook = await App.ShareCookbookAsync(a, b, "Weeknights");
         var token = await App.LinkAsync(a, cookbook);
 
         var again = await App.AcceptAsync(b, token);
@@ -301,12 +306,14 @@ public class SharingACookbook
     [Test]
     public async Task Nine_When_the_owner_stops_sharing_or_deletes_the_cookbook_it_is_not_found_and_not_listed()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var c = await App.NewHouseholdAsync();
-        var stopped = await App.SharedAsync(a, b, "Stopped", "Pie");
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var c = await App.CreateHouseholdAsync();
+        var stopped = await App.ShareCookbookAsync(a, b, "Stopped", "Pie");
         await App.AcceptAsync(c, await App.LinkAsync(a, stopped));
-        var deleted = await App.SharedAsync(a, b, "Deleted", "Soup");
-        var shareId = (await App.SharesAsync(a, stopped)).Single(s => s.HouseholdName == "B").Id;
+        var deleted = await App.ShareCookbookAsync(a, b, "Deleted", "Soup");
+        var shareId = (await App.ListSharesAsync(a, stopped))
+            .Single(s => s.HouseholdName == "B")
+            .Id;
 
         await App.Send<Result>(new EndCookbookShare(a, stopped.Id, shareId));
         await App.Send<Result>(new DeleteCookbook(a, deleted.Id));
@@ -344,10 +351,10 @@ public class SharingACookbook
     [Test]
     public async Task Ten_When_the_reader_removes_the_cookbook_the_owner_no_longer_lists_it_and_the_cookbook_is_unchanged()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var cookbook = await App.SharedAsync(a, b, "Weeknights", "Pie");
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var cookbook = await App.ShareCookbookAsync(a, b, "Weeknights", "Pie");
         var open = await App.LinkAsync(a, cookbook);
-        await Assert.That((await App.SharesAsync(a, cookbook)).Count).IsEqualTo(2);
+        await Assert.That((await App.ListSharesAsync(a, cookbook)).Count).IsEqualTo(2);
 
         var left = await App.Send<Result>(new LeaveSharedCookbook(b, cookbook.Id));
         var leftAgain = await App.Send<Result>(new LeaveSharedCookbook(b, cookbook.Id));
@@ -355,10 +362,10 @@ public class SharingACookbook
         await Assert.That(left.IsSuccess).IsTrue();
         await Assert.That(leftAgain.HasError<NoSuchCookbook>()).IsTrue();
         await Assert
-            .That((await App.SharesAsync(a, cookbook)).Select(s => s.HouseholdName))
+            .That((await App.ListSharesAsync(a, cookbook)).Select(s => s.HouseholdName))
             .IsEquivalentTo([(string?)null]);
         await Assert
-            .That((await App.Opened(a, cookbook)).Recipes.Select(r => r.Title))
+            .That((await App.OpenCookbookAsync(a, cookbook)).Recipes.Select(r => r.Title))
             .IsEquivalentTo(["Pie"]);
         await Assert.That((await App.AcceptAsync(b, open)).IsSuccess).IsTrue();
     }
@@ -366,11 +373,11 @@ public class SharingACookbook
     [Test]
     public async Task Eleven_A_third_household_reads_nothing_and_cannot_see_or_end_the_shares()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var c = await App.NewHouseholdAsync();
-        var cookbook = await App.SharedAsync(a, b, "Weeknights", "Pie");
-        var recipe = (await App.Opened(a, cookbook)).Recipes.Single();
-        var shareId = (await App.SharesAsync(a, cookbook)).Single().Id;
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var c = await App.CreateHouseholdAsync();
+        var cookbook = await App.ShareCookbookAsync(a, b, "Weeknights", "Pie");
+        var recipe = (await App.OpenCookbookAsync(a, cookbook)).Recipes.Single();
+        var shareId = (await App.ListSharesAsync(a, cookbook)).Single().Id;
 
         var refusals = new[]
         {
@@ -413,9 +420,9 @@ public class SharingACookbook
     [Test]
     public async Task Twelve_The_reading_household_cannot_change_the_cookbook_or_its_recipes()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var cookbook = await App.SharedAsync(a, b, "Weeknights", "Pie");
-        var pie = (await App.Opened(a, cookbook)).Recipes.Single();
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var cookbook = await App.ShareCookbookAsync(a, b, "Weeknights", "Pie");
+        var pie = (await App.OpenCookbookAsync(a, cookbook)).Recipes.Single();
 
         var results = new[]
         {
@@ -431,7 +438,7 @@ public class SharingACookbook
 
         foreach (var result in results)
             await Assert.That(result.IsFailed).IsTrue();
-        var still = await App.Opened(a, cookbook);
+        var still = await App.OpenCookbookAsync(a, cookbook);
         await Assert.That(still.Cookbook.Name).IsEqualTo("Weeknights");
         await Assert.That(still.Recipes.Select(r => r.Title)).IsEquivalentTo(["Pie"]);
     }
@@ -439,18 +446,18 @@ public class SharingACookbook
     [Test]
     public async Task Only_the_household_that_reads_can_see_a_photo_of_a_shared_recipe()
     {
-        var (a, b) = await App.TwoHouseholdsAsync();
-        var c = await App.NewHouseholdAsync();
-        var cookbook = await App.SharedAsync(a, b, "Weeknights", "Pie");
-        var pie = (await App.Opened(a, cookbook)).Recipes.Single();
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        var c = await App.CreateHouseholdAsync();
+        var cookbook = await App.ShareCookbookAsync(a, b, "Weeknights", "Pie");
+        var pie = (await App.OpenCookbookAsync(a, cookbook)).Recipes.Single();
         await App.Send<Result<KungFood.Domain.RecipePhotos.RecipePhoto>>(
             new KungFood.Application.RecipePhotos.AddRecipePhoto(
                 a,
                 pie.Id,
-                KungFood.Testing.Pictures.Png(700, 500)
+                KungFood.Testing.GeneratedPictures.CreatePng(700, 500)
             )
         );
-        await Eventually.Must(
+        await Eventually.MustHoldAsync(
             async () =>
                 (await App.Send<Result<Recipe>>(new GetRecipe(a, pie.Id))).Value.Photo
                     is { State: KungFood.Domain.RecipePhotos.RecipePhotoState.Ready },

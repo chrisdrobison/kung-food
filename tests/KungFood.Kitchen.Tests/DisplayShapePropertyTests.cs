@@ -6,17 +6,17 @@ namespace KungFood.Kitchen.Tests;
 /// <summary>The form of every display, whatever the amount: term count, order, units, decimals, and agreement with the text.</summary>
 public class DisplayShapePropertyTests
 {
-    private static Gen<Scenario> Anything => KitchenGenerators.Scenarios(toTaste: true);
+    private static Gen<DisplayCase> Anything => KitchenGenerators.GenerateScenarios(toTaste: true);
 
     [Test]
     public void Showing_any_amount_in_any_view_never_throws_and_is_repeatable()
     {
-        Anything.Holds(s =>
+        Anything.AssertHolds(s =>
         {
             var first = s.Shown;
             var second = s.Shown;
             return
-                KitchenFixtures.Describe(first) == KitchenFixtures.Describe(second)
+                DisplayFixtures.Describe(first) == DisplayFixtures.Describe(second)
                 && first.Text == second.Text
                 ? null
                 : "showing the same quantity twice gave two results";
@@ -26,8 +26,8 @@ public class DisplayShapePropertyTests
     [Test]
     public void A_display_has_at_most_two_terms_with_no_zero_term_unless_the_amount_is_zero()
     {
-        Anything.Holds(s =>
-            Ends(s)
+        Anything.AssertHolds(s =>
+            ListEnds(s)
                 .Select(end =>
                     end.Shown switch
                     {
@@ -53,10 +53,10 @@ public class DisplayShapePropertyTests
     [Test]
     public void Terms_use_the_units_of_the_view_largest_first()
     {
-        Anything.Holds(s =>
+        Anything.AssertHolds(s =>
         {
             var allowed = AllowedUnits(s);
-            return Ends(s)
+            return ListEnds(s)
                 .Select(end =>
                 {
                     var units = end.Shown.Terms.Select(t => t.Unit).ToList();
@@ -76,13 +76,13 @@ public class DisplayShapePropertyTests
     [Test]
     public void The_text_reads_back_as_exactly_the_structured_terms()
     {
-        Anything.Holds(s => TextDisagreement(s.Shown));
+        Anything.AssertHolds(s => TextDisagreement(s.Shown));
     }
 
     [Test]
     public void Only_litres_and_kilograms_ever_print_a_decimal_point_and_only_when_not_whole()
     {
-        Anything.Holds(s =>
+        Anything.AssertHolds(s =>
         {
             var shown = s.Shown;
             var decimalUnits = new[] { shown.Low, shown.High }
@@ -100,18 +100,18 @@ public class DisplayShapePropertyTests
     public void Counts_never_print_a_decimal_point_with_or_without_a_noun()
     {
         KitchenGenerators
-            .Scenarios(u => u is null)
-            .Holds(s =>
+            .GenerateScenarios(u => u is null)
+            .AssertHolds(s =>
             {
                 var text = s.Shown.Render(new CountNames("clove", "cloves"));
                 return text.Contains('.') ? $"'{text}' has a decimal point" : null;
             });
     }
 
-    private static List<(Rational Exact, DisplayAmount Shown)> Ends(Scenario s) =>
-        s.Shown.Low is null ? [] : [.. DisplayReading.Ends(s.Scaled, s.Shown, s.View)];
+    private static List<(Rational Exact, DisplayAmount Shown)> ListEnds(DisplayCase s) =>
+        s.Shown.Low is null ? [] : [.. DisplayReading.ListEnds(s.Scaled, s.Shown, s.View)];
 
-    private static Unit?[] AllowedUnits(Scenario s) =>
+    private static Unit?[] AllowedUnits(DisplayCase s) =>
         (s.Scaled.Dimension, s.View) switch
         {
             (Dimension.Volume, UnitSystem.Us) => [Unit.Cup, Unit.Tablespoon, Unit.Teaspoon],

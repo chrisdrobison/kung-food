@@ -30,7 +30,7 @@ internal static class LentilStew
     ];
 
     /// <summary>The parts every page agrees on, joined so a difference of one word or one place in the order shows.</summary>
-    public static string Core(ExtractedRecipe? recipe) =>
+    public static string JoinSharedParts(ExtractedRecipe? recipe) =>
         recipe is null
             ? "nothing"
             : string.Join(
@@ -44,7 +44,7 @@ internal static class LentilStew
                 ]
             );
 
-    public static readonly string Expected = Core(
+    public static readonly string Expected = JoinSharedParts(
         new ExtractedRecipe
         {
             Title = Title,

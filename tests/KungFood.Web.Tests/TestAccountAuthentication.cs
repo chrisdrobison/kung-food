@@ -32,14 +32,14 @@ internal sealed class TestAccountAuthentication(
                                 Name
                             )
                         ),
-                        SignedIn(),
+                        CreateSignInProperties(),
                         Name
                     )
                 )
                 : AuthenticateResult.NoResult()
         );
 
-    private AuthenticationProperties SignedIn()
+    private AuthenticationProperties CreateSignInProperties()
     {
         var properties = new AuthenticationProperties();
         if (Request.Headers[SignedInAtHeader].ToString() is { Length: > 0 } at)

@@ -21,14 +21,14 @@ public class CookbookActivityOverTheApi
     private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
     private static readonly string Root = $"/api/households/{Household}/cookbook-activity";
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
         return site;
     }
 
-    private static CookbookActivityEntryView Entry(
+    private static CookbookActivityEntryView CreateEntry(
         CookbookActivityKind kind,
         bool isNew,
         string? person = "Ana",
@@ -45,7 +45,7 @@ public class CookbookActivityOverTheApi
     [Test]
     public async Task Counting_what_is_new_is_a_200_with_one_item_for_each_cookbook_zero_included()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var other = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<CountNewCookbookActivity>(q =>
                 q.Caller.HouseholdId == Household && q.Caller.AccountId == Sam
@@ -55,7 +55,7 @@ public class CookbookActivityOverTheApi
                 new CookbookActivityCount(other, 0),
             ]);
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var items = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -72,18 +72,18 @@ public class CookbookActivityOverTheApi
     [Test]
     public async Task Reading_the_activity_is_a_200_of_its_entries_where_a_name_that_is_gone_is_left_out()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<GetCookbookActivity>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
             )
             .RespondWith(
                 Result.Ok<IReadOnlyList<CookbookActivityEntryView>>([
-                    Entry(CookbookActivityKind.Commented, true, comment: "Needs salt."),
-                    Entry(CookbookActivityKind.Changed, false, null, null),
+                    CreateEntry(CookbookActivityKind.Commented, true, comment: "Needs salt."),
+                    CreateEntry(CookbookActivityKind.Changed, false, null, null),
                 ])
             );
 
-        var response = await site.Client(Sam).GetAsync($"{Root}/{CookbookId}");
+        var response = await site.CreateClient(Sam).GetAsync($"{Root}/{CookbookId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var entries = (await response.Content.ReadFromJsonAsync<JsonElement>())
@@ -114,7 +114,7 @@ public class CookbookActivityOverTheApi
     [Test]
     public async Task Marking_the_activity_seen_sends_the_time_on_and_is_a_204()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<MarkCookbookActivitySeen>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Caller.AccountId == Sam
@@ -123,7 +123,7 @@ public class CookbookActivityOverTheApi
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam)
+        var response = await site.CreateClient(Sam)
             .PutAsJsonAsync($"{Root}/{CookbookId}/seen", new { through = Day });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
@@ -136,7 +136,7 @@ public class CookbookActivityOverTheApi
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         HttpResponseMessage response;
         if (endpoint == "GetCookbookActivity")
         {
@@ -144,13 +144,13 @@ public class CookbookActivityOverTheApi
                 .RespondWith(
                     Result.Fail<IReadOnlyList<CookbookActivityEntryView>>(new NoSuchCookbook())
                 );
-            response = await site.Client(Sam).GetAsync($"{Root}/{CookbookId}");
+            response = await site.CreateClient(Sam).GetAsync($"{Root}/{CookbookId}");
         }
         else
         {
             site.Bus.WhenInvokedMessageOf<MarkCookbookActivitySeen>()
                 .RespondWith(Result.Fail(new NoSuchCookbook()));
-            response = await site.Client(Sam)
+            response = await site.CreateClient(Sam)
                 .PutAsJsonAsync($"{Root}/{CookbookId}/seen", new { through = Day });
         }
 

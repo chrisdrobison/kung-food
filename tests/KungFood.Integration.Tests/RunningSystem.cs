@@ -118,11 +118,11 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
             KnownResourceStates.Running,
             cts.Token
         );
-        MigratorAtStartup = SnapshotOf("migrator");
+        MigratorAtStartup = GetSnapshot("migrator");
         StartupTime = clock.Elapsed;
     }
 
-    private CustomResourceSnapshot SnapshotOf(string resource) =>
+    private CustomResourceSnapshot GetSnapshot(string resource) =>
         App.ResourceNotifications.TryGetCurrentState(resource, out var state)
             ? state.Snapshot
             : throw new InvalidOperationException($"Resource '{resource}' has no state.");

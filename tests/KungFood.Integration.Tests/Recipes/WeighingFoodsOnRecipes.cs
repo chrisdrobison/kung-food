@@ -12,7 +12,7 @@ public class WeighingFoodsOnRecipes
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private IngredientLineInput Line(
+    private IngredientLineInput CreateLine(
         string text,
         long? amount,
         string? unit,
@@ -30,7 +30,7 @@ public class WeighingFoodsOnRecipes
             amountTo is null ? null : 1
         );
 
-    private async Task<Recipe> Wrote(Caller who, params IngredientLineInput[] lines) =>
+    private async Task<Recipe> CreateRecipeAsync(Caller who, params IngredientLineInput[] lines) =>
         (
             await App.Send<Result<Recipe>>(
                 new CreateRecipe(
@@ -47,7 +47,7 @@ public class WeighingFoodsOnRecipes
             .Value.IngredientGroups.SelectMany(g => g.Lines)
             .ToList();
 
-    private async Task Weighs(IngredientLine line, Rational grams)
+    private async Task AssertWeighsAsync(IngredientLine line, Rational grams)
     {
         await Assert.That(line.EstimatedWeight).IsNotNull().Because(line.Text);
         await Assert.That(line.EstimatedWeight!.Grams).IsEqualTo(grams).Because(line.Text);
@@ -58,25 +58,25 @@ public class WeighingFoodsOnRecipes
     [Test]
     public async Task Two_cups_of_all_purpose_flour_weigh_250_grams_from_USDAs_125_a_cup()
     {
-        var sam = await App.NewHouseholdAsync();
-        var made = await Wrote(
+        var sam = await App.CreateHouseholdAsync();
+        var made = await CreateRecipeAsync(
             sam,
-            Line("2 cups all-purpose flour", 2, "cup", "all-purpose flour")
+            CreateLine("2 cups all-purpose flour", 2, "cup", "all-purpose flour")
         );
 
         var lines = await ReadLines(sam, made.Id);
 
-        await Weighs(lines.Single(), 250);
+        await AssertWeighsAsync(lines.Single(), 250);
     }
 
     [Test]
     public async Task A_weight_the_line_states_is_not_an_estimate_and_is_left_to_the_line()
     {
-        var sam = await App.NewHouseholdAsync();
-        var made = await Wrote(
+        var sam = await App.CreateHouseholdAsync();
+        var made = await CreateRecipeAsync(
             sam,
-            Line("200 g flour", 200, "g", "flour"),
-            Line("1 lb butter", 1, "lb", "butter")
+            CreateLine("200 g flour", 200, "g", "flour"),
+            CreateLine("1 lb butter", 1, "lb", "butter")
         );
 
         var lines = await ReadLines(sam, made.Id);

@@ -12,35 +12,35 @@ public partial class TransportRules
     );
 
     [GeneratedRegex(@"\bMap(Get|Post|Put|Patch|Delete|Methods)\b")]
-    private static partial Regex MinimalApiVerb();
+    private static partial Regex MatchMinimalApiVerb();
 
     [GeneratedRegex(
         @"^\s*using\s+(Microsoft\.EntityFrameworkCore|Npgsql)\b",
         RegexOptions.Multiline
     )]
-    private static partial Regex DatabaseUsing();
+    private static partial Regex MatchDatabaseUsing();
 
     [GeneratedRegex(@"\[Http(Get|Post|Put|Patch|Delete)\b")]
-    private static partial Regex ActionAttribute();
+    private static partial Regex MatchActionAttribute();
 
     [GeneratedRegex(@"\bclass\s+\w+")]
-    private static partial Regex ClassDeclaration();
+    private static partial Regex MatchClassDeclaration();
 
     [Test]
     public async Task The_web_project_has_source_files_to_check()
     {
         await Assert
-            .That(WebSources())
+            .That(ReadWebSources())
             .IsNotEmpty()
             .Because(
                 "no source found under src/KungFood.Web; the rules below would pass vacuously."
             );
         await Assert
-            .That(ControllerSources())
+            .That(ReadControllerSources())
             .IsNotEmpty()
             .Because("src/KungFood.Web/Controllers holds no controller.");
         await Assert
-            .That(Actions().Count)
+            .That(ListActions().Count)
             .IsGreaterThan(0)
             .Because("no action method found; the response rule would pass vacuously.");
     }
@@ -48,9 +48,9 @@ public partial class TransportRules
     [Test]
     public async Task The_web_project_declares_no_minimal_api_endpoints()
     {
-        var offenders = WebSources()
-            .Where(f => MinimalApiVerb().IsMatch(File.ReadAllText(f)))
-            .Select(Relative);
+        var offenders = ReadWebSources()
+            .Where(f => MatchMinimalApiVerb().IsMatch(File.ReadAllText(f)))
+            .Select(GetRelativePath);
 
         await Assert
             .That(offenders)
@@ -63,7 +63,7 @@ public partial class TransportRules
     [Test]
     public async Task Every_controller_is_a_sealed_ControllerBase_marked_ApiController()
     {
-        var offenders = ControllerSources()
+        var offenders = ReadControllerSources()
             .Where(f =>
             {
                 var text = File.ReadAllText(f);
@@ -72,9 +72,9 @@ public partial class TransportRules
                         @"\bsealed\s+class\s+\w+\s*(\([^)]*\))?\s*:\s*ControllerBase\b"
                     )
                     || !text.Contains("[ApiController]")
-                    || ClassDeclaration().Count(text) != 1;
+                    || MatchClassDeclaration().Count(text) != 1;
             })
-            .Select(Relative);
+            .Select(GetRelativePath);
 
         await Assert
             .That(offenders)
@@ -87,9 +87,9 @@ public partial class TransportRules
     [Test]
     public async Task Every_action_declares_the_responses_it_gives()
     {
-        var offenders = Actions()
+        var offenders = ListActions()
             .Where(a => !a.Attributes.Contains("[ProducesResponseType"))
-            .Select(a => $"{Relative(a.File)}: {a.Signature}");
+            .Select(a => $"{GetRelativePath(a.File)}: {a.Signature}");
 
         await Assert
             .That(offenders)
@@ -102,9 +102,9 @@ public partial class TransportRules
     [Test]
     public async Task Every_action_in_a_household_route_carries_the_HouseholdMember_policy()
     {
-        var offenders = Actions()
+        var offenders = ListActions()
             .Where(a => TakesHouseholdId(a.Signature) && !CarriesPolicy(a.Attributes, a.File))
-            .Select(a => $"{Relative(a.File)}: {a.Signature}");
+            .Select(a => $"{GetRelativePath(a.File)}: {a.Signature}");
 
         await Assert
             .That(offenders)
@@ -117,9 +117,9 @@ public partial class TransportRules
     [Test]
     public async Task Every_action_names_a_policy_or_allows_anonymous()
     {
-        var offenders = Actions()
+        var offenders = ListActions()
             .Where(a => !DeclaresAccess(a.Attributes, a.File))
-            .Select(a => $"{Relative(a.File)}: {a.Signature}");
+            .Select(a => $"{GetRelativePath(a.File)}: {a.Signature}");
 
         await Assert
             .That(offenders)
@@ -132,9 +132,9 @@ public partial class TransportRules
     [Test]
     public async Task No_controller_resolves_the_caller_itself()
     {
-        var offenders = ControllerSources()
+        var offenders = ReadControllerSources()
             .Where(f => ResolvesCaller(File.ReadAllText(f)))
-            .Select(Relative);
+            .Select(GetRelativePath);
 
         await Assert
             .That(offenders)
@@ -209,9 +209,9 @@ public partial class TransportRules
     [Test]
     public async Task The_web_project_never_names_the_database()
     {
-        var offenders = WebSources()
-            .Where(f => DatabaseUsing().IsMatch(File.ReadAllText(f)))
-            .Select(Relative);
+        var offenders = ReadWebSources()
+            .Where(f => MatchDatabaseUsing().IsMatch(File.ReadAllText(f)))
+            .Select(GetRelativePath);
 
         await Assert
             .That(offenders)
@@ -224,13 +224,13 @@ public partial class TransportRules
     [Test]
     public async Task The_detectors_recognise_what_they_look_for()
     {
-        await Assert.That(MinimalApiVerb().IsMatch("app.MapGet(\"/x\", () => 1);")).IsTrue();
-        await Assert.That(MinimalApiVerb().IsMatch("app.MapControllers();")).IsFalse();
-        await Assert.That(DatabaseUsing().IsMatch("using Npgsql;")).IsTrue();
+        await Assert.That(MatchMinimalApiVerb().IsMatch("app.MapGet(\"/x\", () => 1);")).IsTrue();
+        await Assert.That(MatchMinimalApiVerb().IsMatch("app.MapControllers();")).IsFalse();
+        await Assert.That(MatchDatabaseUsing().IsMatch("using Npgsql;")).IsTrue();
         await Assert
-            .That(DatabaseUsing().IsMatch("using Microsoft.EntityFrameworkCore.Design;"))
+            .That(MatchDatabaseUsing().IsMatch("using Microsoft.EntityFrameworkCore.Design;"))
             .IsTrue();
-        await Assert.That(ActionAttribute().IsMatch("[HttpGet(Name = \"X\")]")).IsTrue();
+        await Assert.That(MatchActionAttribute().IsMatch("[HttpGet(Name = \"X\")]")).IsTrue();
     }
 
     private static bool TakesHouseholdId(string signature) =>
@@ -239,18 +239,18 @@ public partial class TransportRules
     private static bool ResolvesCaller(string text) => Regex.IsMatch(text, @"\bResolveCaller\b");
 
     private static bool CarriesPolicy(string actionAttributes, string fileOrClassText) =>
-        (actionAttributes + ClassAttributes(fileOrClassText)).Contains(
+        (actionAttributes + ExtractClassAttributes(fileOrClassText)).Contains(
             "HouseholdMemberPolicy.Name"
         );
 
     private static bool DeclaresAccess(string actionAttributes, string fileOrClassText) =>
         Regex.IsMatch(
-            actionAttributes + ClassAttributes(fileOrClassText),
+            actionAttributes + ExtractClassAttributes(fileOrClassText),
             @"\[Authorize\(Policy = |\[AllowAnonymous\]"
         );
 
     /// <summary>Gets the controller's attributes: the text before the class keyword.</summary>
-    private static string ClassAttributes(string fileOrClassText)
+    private static string ExtractClassAttributes(string fileOrClassText)
     {
         var text = File.Exists(fileOrClassText)
             ? File.ReadAllText(fileOrClassText)
@@ -258,7 +258,7 @@ public partial class TransportRules
         return text[..Math.Max(0, text.IndexOf("sealed class", StringComparison.Ordinal))];
     }
 
-    private static IReadOnlyList<string> WebSources() =>
+    private static IReadOnlyList<string> ReadWebSources() =>
         [
             .. Directory
                 .EnumerateFiles(WebDirectory, "*.cs", SearchOption.AllDirectories)
@@ -269,22 +269,22 @@ public partial class TransportRules
                 .Order(),
         ];
 
-    private static IReadOnlyList<string> ControllerSources() =>
+    private static IReadOnlyList<string> ReadControllerSources() =>
         [
-            .. WebSources()
+            .. ReadWebSources()
                 .Where(f => Path.GetDirectoryName(f) == Path.Combine(WebDirectory, "Controllers")),
         ];
 
     /// <summary>Reads each action with the attribute and doc lines around its [Http...] attribute.</summary>
-    private static List<(string File, string Signature, string Attributes)> Actions()
+    private static List<(string File, string Signature, string Attributes)> ListActions()
     {
         var actions = new List<(string, string, string)>();
-        foreach (var file in ControllerSources())
+        foreach (var file in ReadControllerSources())
         {
             var lines = File.ReadAllLines(file);
             for (var i = 0; i < lines.Length; i++)
             {
-                if (!ActionAttribute().IsMatch(lines[i]))
+                if (!MatchActionAttribute().IsMatch(lines[i]))
                     continue;
 
                 var start = i;
@@ -308,5 +308,6 @@ public partial class TransportRules
         return trimmed.StartsWith('[') || trimmed.StartsWith("///");
     }
 
-    private static string Relative(string path) => Path.GetRelativePath(SourceTree.Root, path);
+    private static string GetRelativePath(string path) =>
+        Path.GetRelativePath(SourceTree.Root, path);
 }

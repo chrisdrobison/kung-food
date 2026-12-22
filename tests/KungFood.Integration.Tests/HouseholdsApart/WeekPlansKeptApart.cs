@@ -37,7 +37,7 @@ public class WeekPlansKeptApart
         var recipe = Guid.NewGuid();
         var tuesday = ThisMonday.AddDays(1);
         await plans.UpdateAsync(seeded.HouseholdA, ThisMonday, plan =>
-            WeekPlanRules.Add(plan, Meal(tuesday, recipe, Guid.NewGuid()))
+            WeekPlanRules.Add(plan, CreatePlannedMeal(tuesday, recipe, Guid.NewGuid()))
         );
 
         await Assert.That((await plans.GetAsync(seeded.HouseholdB, ThisMonday)).Meals).IsEmpty();
@@ -45,7 +45,7 @@ public class WeekPlansKeptApart
             .That(await plans.FindNextPlannedDateAsync(seeded.HouseholdB, recipe, ThisMonday))
             .IsNull();
         await plans.UpdateAsync(seeded.HouseholdB, ThisMonday, plan =>
-            WeekPlanRules.Add(plan, Out(tuesday))
+            WeekPlanRules.Add(plan, CreateEatingOutMeal(tuesday))
         );
 
         var a = (await plans.GetAsync(seeded.HouseholdA, ThisMonday)).Meals.Single();
@@ -63,7 +63,7 @@ public class WeekPlansKeptApart
         var plans = scope.ServiceProvider.GetRequiredService<IWeekPlanRepository>();
         foreach (var household in new[] { seeded.HouseholdA, seeded.HouseholdB })
             await plans.UpdateAsync(household, ThisMonday, plan =>
-                WeekPlanRules.Add(plan, Out(ThisMonday))
+                WeekPlanRules.Add(plan, CreateEatingOutMeal(ThisMonday))
             );
 
         await using var admin = await Databases.Open(System, Databases.AdminResource);
@@ -77,15 +77,15 @@ public class WeekPlansKeptApart
         {
             var sql = $"SELECT count(*) FROM \"{table}\" WHERE \"HouseholdId\" = @id";
             await Assert
-                .That(await Databases.Scalar<long>(admin, sql, ("id", seeded.HouseholdA)))
+                .That(await Databases.QueryScalarAsync<long>(admin, sql, ("id", seeded.HouseholdA)))
                 .IsEqualTo(0L);
             await Assert
-                .That(await Databases.Scalar<long>(admin, sql, ("id", seeded.HouseholdB)))
+                .That(await Databases.QueryScalarAsync<long>(admin, sql, ("id", seeded.HouseholdB)))
                 .IsEqualTo(1L);
         }
     }
 
-    private static PlannedMeal Meal(DateOnly day, Guid recipe, Guid eater) =>
+    private static PlannedMeal CreatePlannedMeal(DateOnly day, Guid recipe, Guid eater) =>
         new(
             Guid.NewGuid(),
             day,
@@ -98,6 +98,6 @@ public class WeekPlansKeptApart
             "for guests"
         );
 
-    private static PlannedMeal Out(DateOnly day) =>
+    private static PlannedMeal CreateEatingOutMeal(DateOnly day) =>
         new(Guid.NewGuid(), day, 0, PlannedMealKind.EatingOut, null, null, Rational.One, [], null);
 }

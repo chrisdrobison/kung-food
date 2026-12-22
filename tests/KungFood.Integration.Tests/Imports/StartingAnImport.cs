@@ -19,9 +19,9 @@ public class StartingAnImport
     public async Task A_member_starts_an_import_that_is_recorded_as_queued_for_the_household_and_can_be_read()
     {
         App.Clock.Set(Afternoon);
-        var sam = await App.NewHouseholdAsync();
-        var url = App.Pages.NewUrl();
-        App.Pages.ServeHtml(url, ImportFlows.PancakesHtml());
+        var sam = await App.CreateHouseholdAsync();
+        var url = App.Pages.CreateUrl();
+        App.Pages.ServeHtml(url, ImportScenes.CreatePancakesHtml());
         var release = App.Pages.Hold(url);
 
         var started = await App.Send<Result<Import>>(new StartImport(sam, url.AbsoluteUri));
@@ -39,21 +39,21 @@ public class StartingAnImport
     [Test]
     public async Task The_fetch_runs_after_the_request_and_keeps_the_page_with_its_address_time_and_hash()
     {
-        var sam = await App.NewHouseholdAsync();
-        var url = App.Pages.NewUrl();
+        var sam = await App.CreateHouseholdAsync();
+        var url = App.Pages.CreateUrl();
         var final = new Uri($"https://www.recipes.example/{Guid.NewGuid():N}/pancakes");
         var page = new FetchedPage(
-            System.Text.Encoding.UTF8.GetBytes(ImportFlows.PancakesHtml()),
+            System.Text.Encoding.UTF8.GetBytes(ImportScenes.CreatePancakesHtml()),
             final,
             "text/html"
         );
         App.Pages.Serve(url, page);
         var release = App.Pages.Hold(url);
 
-        var started = await ImportFlows.StartedAsync(App, sam, url);
+        var started = await ImportScenes.StartImportAsync(App, sam, url);
         var whileWaiting = await App.Send<Result<Import>>(new GetImport(sam, started.Id));
         release();
-        var settled = await ImportFlows.SettledAsync(App, sam, started.Id);
+        var settled = await ImportScenes.WaitUntilSettledAsync(App, sam, started.Id);
 
         await Assert.That(whileWaiting.Value.Status).IsEqualTo(ImportStatus.Queued);
         await Assert.That(settled.Status).IsEqualTo(ImportStatus.Drafted);
@@ -67,7 +67,7 @@ public class StartingAnImport
             .IsEqualTo(Convert.ToHexStringLower(SHA256.HashData(page.Content)));
         await Assert.That(snapshot.ContentType).IsEqualTo("text/html");
         await Assert.That(snapshot.Size).IsEqualTo(page.Content.Length);
-        var stored = await App.Through<IBlobStore, Blob?>(blobs =>
+        var stored = await App.UsePortAsync<IBlobStore, Blob?>(blobs =>
             blobs.ReadAsync(sam.HouseholdId, snapshot.Blob)
         );
         await Assert.That(stored!.Content).IsEquivalentTo(page.Content);
@@ -84,17 +84,17 @@ public class StartingAnImport
         ImportFailure failure
     )
     {
-        var sam = await App.NewHouseholdAsync();
-        var url = App.Pages.NewUrl();
+        var sam = await App.CreateHouseholdAsync();
+        var url = App.Pages.CreateUrl();
         App.Pages.Refuse(url, failure);
 
-        var started = await ImportFlows.StartedAsync(App, sam, url);
-        var settled = await ImportFlows.SettledAsync(App, sam, started.Id);
+        var started = await ImportScenes.StartImportAsync(App, sam, url);
+        var settled = await ImportScenes.WaitUntilSettledAsync(App, sam, started.Id);
 
         await Assert.That(settled.Status).IsEqualTo(ImportStatus.Failed);
         await Assert.That(settled.Failure).IsEqualTo(failure);
         await Assert.That(settled.Snapshot).IsNull();
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(0);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(0);
     }
 
     [Test]
@@ -111,51 +111,51 @@ public class StartingAnImport
         string? url
     )
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var started = await App.Send<Result<Import>>(new StartImport(sam, url));
 
         await Assert.That(started.HasError<ImportUrlInvalid>()).IsTrue();
         if (url is not null && Uri.TryCreate(url, UriKind.Absolute, out var address))
-            await Assert.That(App.Pages.PageRequests(address)).IsEqualTo(0);
+            await Assert.That(App.Pages.CountPageRequests(address)).IsEqualTo(0);
         await Assert.That(await App.Send<IReadOnlyList<Import>>(new ListImports(sam))).IsEmpty();
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(0);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(0);
     }
 
     [Test]
     public async Task Fetching_the_same_import_twice_fetches_and_stores_the_page_once()
     {
-        var sam = await App.NewHouseholdAsync();
-        var url = App.Pages.NewUrl();
-        App.Pages.ServeHtml(url, ImportFlows.PancakesHtml());
-        var started = await ImportFlows.StartedAsync(App, sam, url);
-        await ImportFlows.SettledAsync(App, sam, started.Id);
+        var sam = await App.CreateHouseholdAsync();
+        var url = App.Pages.CreateUrl();
+        App.Pages.ServeHtml(url, ImportScenes.CreatePancakesHtml());
+        var started = await ImportScenes.StartImportAsync(App, sam, url);
+        await ImportScenes.WaitUntilSettledAsync(App, sam, started.Id);
 
         await App.Send(new FetchImport(sam, started.Id));
 
-        await Assert.That(App.Pages.PageRequests(url)).IsEqualTo(1);
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(1);
+        await Assert.That(App.Pages.CountPageRequests(url)).IsEqualTo(1);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(1);
     }
 
     [Test]
     public async Task Fetching_an_import_that_does_not_exist_fetches_nothing()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         await App.Send(new FetchImport(sam, Guid.NewGuid()));
 
-        await Assert.That(App.Blobs.CountOf(sam.HouseholdId)).IsEqualTo(0);
+        await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(0);
         await Assert.That(await App.Send<IReadOnlyList<Import>>(new ListImports(sam))).IsEmpty();
     }
 
     [Test]
     public async Task A_member_of_another_household_cannot_read_the_import_or_make_it_fetch()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
-        var url = App.Pages.NewUrl();
-        App.Pages.ServeHtml(url, ImportFlows.PancakesHtml());
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+        var url = App.Pages.CreateUrl();
+        App.Pages.ServeHtml(url, ImportScenes.CreatePancakesHtml());
         var release = App.Pages.Hold(url);
-        var started = await ImportFlows.StartedAsync(App, sam, url);
+        var started = await ImportScenes.StartImportAsync(App, sam, url);
 
         var alexReads = await App.Send<Result<Import>>(new GetImport(alex, started.Id));
         await App.Send(new FetchImport(alex, started.Id));

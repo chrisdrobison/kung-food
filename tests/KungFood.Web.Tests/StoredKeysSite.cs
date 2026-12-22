@@ -13,17 +13,20 @@ namespace KungFood.Web.Tests;
 /// </summary>
 internal sealed class StoredKeysSite : IDisposable
 {
-    private readonly BuiltSite _built;
+    private readonly StubbedWebRootSite _built;
     private readonly WebApplicationFactory<Program> _site;
 
     public StoredKeysSite(
         IEnumerable<string>? keptBefore = null,
-        string dataProtectionKeySecret = BuiltSite.DataProtectionKeySecret
+        string dataProtectionKeySecret = StubbedWebRootSite.DataProtectionKeySecret
     )
     {
         Bus.WhenInvokedMessageOf<ListDataProtectionKeys>()
             .RespondWith(new KeptDataProtectionKeys([.. keptBefore ?? []]));
-        _built = new BuiltSite(storedKeys: true, dataProtectionKeySecret: dataProtectionKeySecret);
+        _built = new StubbedWebRootSite(
+            storedKeys: true,
+            dataProtectionKeySecret: dataProtectionKeySecret
+        );
         _site = _built.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
             {

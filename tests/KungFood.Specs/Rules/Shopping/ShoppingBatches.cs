@@ -21,8 +21,9 @@ public class ShoppingBatches
         params ShoppingChange[] changes
     ) => ShoppingBatch.Apply(list, changes, Catalogue, Noon);
 
-    private static ShoppingChangeStatus[] Statuses(IReadOnlyList<ShoppingChangeOutcome> outcomes) =>
-        [.. outcomes.Select(o => o.Status)];
+    private static ShoppingChangeStatus[] GetStatuses(
+        IReadOnlyList<ShoppingChangeOutcome> outcomes
+    ) => [.. outcomes.Select(o => o.Status)];
 
     [Test]
     public async Task Entries_are_added_as_a_member_would_type_them_and_each_outcome_says_what_it_became()
@@ -34,20 +35,20 @@ public class ShoppingBatches
         );
 
         await Assert
-            .That(Statuses(outcomes))
+            .That(GetStatuses(outcomes))
             .IsEquivalentTo(
                 [ShoppingChangeStatus.Added, ShoppingChangeStatus.Added],
                 CollectionOrdering.Matching
             );
         await Assert.That(outcomes[0].Item!.FoodId).IsEqualTo("oat-milk");
         await Assert.That(outcomes[1].Item!.Text).IsEqualTo("unicorn glitter");
-        await Assert.That(FoodIds(list)).IsEquivalentTo(["none", "oat-milk"]);
+        await Assert.That(GetFoodIds(list)).IsEquivalentTo(["none", "oat-milk"]);
     }
 
     [Test]
     public async Task An_entry_of_a_food_already_on_the_list_joins_that_item_and_says_so()
     {
-        var existing = OfTyped("oat milk");
+        var existing = CreateListFromTyped("oat milk");
 
         var (list, outcomes) = Apply(existing, Add("1 cup oat milk"));
 
@@ -60,7 +61,7 @@ public class ShoppingBatches
     [Test]
     public async Task Entries_are_applied_in_order()
     {
-        var existing = OfTyped("oat milk");
+        var existing = CreateListFromTyped("oat milk");
         var id = existing.Items.Single().Id.ToString();
 
         var (afterUncheck, _) = Apply(existing, Check(id), Uncheck(id));
@@ -69,7 +70,7 @@ public class ShoppingBatches
         await Assert.That(afterUncheck.Items.Single().Checked).IsFalse();
         await Assert.That(afterCheck.Items.Single().Checked).IsTrue();
         await Assert
-            .That(Statuses(outcomes))
+            .That(GetStatuses(outcomes))
             .IsEquivalentTo(
                 [ShoppingChangeStatus.Unchecked, ShoppingChangeStatus.Checked],
                 CollectionOrdering.Matching
@@ -79,7 +80,7 @@ public class ShoppingBatches
     [Test]
     public async Task One_entry_that_fails_does_not_stop_the_others_and_each_says_why()
     {
-        var existing = OfTyped("oat milk");
+        var existing = CreateListFromTyped("oat milk");
         var id = existing.Items.Single().Id.ToString();
 
         var (list, outcomes) = Apply(
@@ -94,7 +95,7 @@ public class ShoppingBatches
         );
 
         await Assert
-            .That(Statuses(outcomes))
+            .That(GetStatuses(outcomes))
             .IsEquivalentTo(
                 [
                     ShoppingChangeStatus.TextMissing,
@@ -114,13 +115,13 @@ public class ShoppingBatches
     [Test]
     public async Task A_removal_takes_the_item_off_and_removing_it_again_is_refused()
     {
-        var existing = OfTyped("oat milk");
+        var existing = CreateListFromTyped("oat milk");
         var id = existing.Items.Single().Id.ToString();
 
         var (list, outcomes) = Apply(existing, Add("unicorn glitter"), Remove(id), Remove(id));
 
         await Assert
-            .That(Statuses(outcomes))
+            .That(GetStatuses(outcomes))
             .IsEquivalentTo(
                 [
                     ShoppingChangeStatus.Added,
@@ -130,13 +131,13 @@ public class ShoppingBatches
                 CollectionOrdering.Matching
             );
         await Assert.That(outcomes[1].Item!.Text).IsEqualTo("Oat milk");
-        await Assert.That(FoodIds(list)).IsEquivalentTo(["none"]);
+        await Assert.That(GetFoodIds(list)).IsEquivalentTo(["none"]);
     }
 
     [Test]
     public async Task The_items_a_batch_would_remove_are_the_distinct_ones_it_names_that_the_list_has()
     {
-        var existing = OfTyped("oat milk", "flour");
+        var existing = CreateListFromTyped("oat milk", "flour");
         var oat = existing.Items[0].Id.ToString();
         ShoppingChange[] changes =
         [

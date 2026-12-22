@@ -19,7 +19,7 @@ public class StepLinksKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Dressing();
+        var recipe = CreateDressingRecipe();
         var oil = recipe.IngredientGroups[0].Lines[0];
         var lemon = recipe.IngredientGroups[0].Lines[1];
 
@@ -65,7 +65,7 @@ public class StepLinksKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Dressing();
+        var recipe = CreateDressingRecipe();
         await recipes.AddAsync(seeded.HouseholdB, recipe, seeded.AccountB);
 
         var readByA = await recipes.FindAsync(seeded.HouseholdA, recipe.Id);
@@ -80,7 +80,7 @@ public class StepLinksKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Dressing();
+        var recipe = CreateDressingRecipe();
         var oil = recipe.IngredientGroups[0].Lines[0];
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
 
@@ -106,12 +106,12 @@ public class StepLinksKeptApart
         await using var services = await ApplicationHost.Build(System);
         await using var scope = services.CreateAsyncScope();
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
-        var recipe = Dressing();
+        var recipe = CreateDressingRecipe();
         await recipes.AddAsync(seeded.HouseholdA, recipe, seeded.AccountA);
 
         await using var admin = await Databases.Open(System, Databases.AdminResource);
         var snapshot = JsonNode.Parse(
-            await Databases.Scalar<string>(
+            await Databases.QueryScalarAsync<string>(
                 admin,
                 "SELECT \"Snapshot\"::text FROM \"RecipeVersions\" WHERE \"RecipeId\" = @id",
                 ("id", recipe.Id)
@@ -135,7 +135,7 @@ public class StepLinksKeptApart
         await Assert.That(old.StepGroups[0].Steps[0].Links).IsEmpty();
     }
 
-    private static Recipe Dressing()
+    private static Recipe CreateDressingRecipe()
     {
         var oil = new IngredientLine(Guid.NewGuid(), "olive oil", null, "oil", null);
         var lemon = new IngredientLine(Guid.NewGuid(), "lemon", null, "lemon", null);

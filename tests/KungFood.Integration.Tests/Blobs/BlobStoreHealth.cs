@@ -26,7 +26,7 @@ public class BlobStoreHealth
 
     private async Task<HealthReport> CheckAsync(string bucket)
     {
-        using var host = RunningBlobStore.Host(System, bucket);
+        using var host = S3BlobStoreHosts.CreateHost(System, bucket);
         return await host.Services.GetRequiredService<HealthCheckService>().CheckHealthAsync();
     }
 }

@@ -24,7 +24,7 @@ public static class ScaleModeFixtures
                 new ScaleModeFixtureRow(
                     row.GetProperty("id").GetString()!,
                     ParseQuantity(row.GetProperty("input")),
-                    Fraction(row.GetProperty("scale")),
+                    ParseFraction(row.GetProperty("scale")),
                     Enum.Parse<ScaleMode>(row.GetProperty("mode").GetString()!, true),
                     row.TryGetProperty("view", out var view) ? view.GetString()! : "us",
                     row.TryGetProperty("names", out var names)
@@ -35,7 +35,7 @@ public static class ScaleModeFixtures
                         : null,
                     row.TryGetProperty("weight", out var weight)
                         ? new FoodWeight(
-                            Fraction(weight.GetProperty("grams")),
+                            ParseFraction(weight.GetProperty("grams")),
                             null,
                             Estimated: true
                         )
@@ -59,20 +59,20 @@ public static class ScaleModeFixtures
         var unit = input.TryGetProperty("unit", out var code)
             ? Unit.Find(code.GetString()!)!
             : null;
-        var amount = Fraction(input.GetProperty("amount"));
+        var amount = ParseFraction(input.GetProperty("amount"));
         return kind switch
         {
             "exact" => Quantity.Exact(amount, unit),
             "approximate" => Quantity.Approximate(amount, unit),
-            "range" => Quantity.Range(amount, Fraction(input.GetProperty("to")), unit),
+            "range" => Quantity.Range(amount, ParseFraction(input.GetProperty("to")), unit),
             _ => throw new InvalidDataException($"Unknown quantity kind '{kind}'."),
         };
     }
 
-    private static Rational Fraction(JsonElement fraction) =>
-        new(Integer(fraction.GetProperty("n")), Integer(fraction.GetProperty("d")));
+    private static Rational ParseFraction(JsonElement fraction) =>
+        new(ParseInteger(fraction.GetProperty("n")), ParseInteger(fraction.GetProperty("d")));
 
-    private static BigInteger Integer(JsonElement value) =>
+    private static BigInteger ParseInteger(JsonElement value) =>
         BigInteger.Parse(
             value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText()
         );

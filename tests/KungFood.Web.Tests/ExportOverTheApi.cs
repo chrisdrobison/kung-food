@@ -28,14 +28,14 @@ public class ExportOverTheApi
         $"/api/households/{Household}/recipes/{RecipeId}/export";
     private static readonly string HouseholdPath = $"/api/households/{Household}/export";
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
         return site;
     }
 
-    private static string Header(HttpResponseMessage response, string name) =>
+    private static string GetHeader(HttpResponseMessage response, string name) =>
         (
             response.Headers.TryGetValues(name, out var values)
                 ? values
@@ -43,7 +43,7 @@ public class ExportOverTheApi
         ).Single();
 
     /// <summary>Answers ExportHousehold by handing the writer the archive, as the handler does, while the request runs.</summary>
-    private static void Writing(EdgeOnlySite site, HouseholdArchive archive) =>
+    private static void StubHouseholdExport(EdgeOnlySite site, HouseholdArchive archive) =>
         site
             .Bus.WhenInvokedMessageOf<ExportHousehold>(c =>
             {
@@ -55,7 +55,7 @@ public class ExportOverTheApi
     [Test]
     public async Task One_recipe_is_a_200_attachment_with_the_content_type_and_name_the_handler_gave()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var bytes = "{\"@type\":\"Recipe\"}"u8.ToArray();
         site.Bus.WhenInvokedMessageOf<ExportRecipe>(q =>
                 q.Caller.HouseholdId == Household
@@ -66,17 +66,17 @@ public class ExportOverTheApi
                 Result.Ok(new ExportedRecipeFile("apple-pie.jsonld", "application/ld+json", bytes))
             );
 
-        var response = await site.Client(Sam).GetAsync(RecipePath);
+        var response = await site.CreateClient(Sam).GetAsync(RecipePath);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
             .That(response.Content.Headers.ContentType?.MediaType)
             .IsEqualTo("application/ld+json");
         await Assert
-            .That(Header(response, "Content-Disposition"))
+            .That(GetHeader(response, "Content-Disposition"))
             .IsEqualTo("attachment; filename=\"apple-pie.jsonld\"");
         await Assert.That(response.Headers.CacheControl!.NoStore).IsTrue();
-        await Assert.That(Header(response, "X-Content-Type-Options")).IsEqualTo("nosniff");
+        await Assert.That(GetHeader(response, "X-Content-Type-Options")).IsEqualTo("nosniff");
         await Assert
             .That(await response.Content.ReadAsByteArrayAsync())
             .IsEquivalentTo(bytes, CollectionOrdering.Matching);
@@ -85,11 +85,11 @@ public class ExportOverTheApi
     [Test]
     public async Task A_recipe_the_handler_does_not_find_is_a_404_no_such_recipe()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ExportRecipe>()
             .RespondWith(Result.Fail<ExportedRecipeFile>(new NoSuchRecipe()));
 
-        var response = await site.Client(Sam).GetAsync(RecipePath);
+        var response = await site.CreateClient(Sam).GetAsync(RecipePath);
 
         var problem = await AssertProblem(response, 404, "no-such-recipe");
         await Assert
@@ -100,26 +100,29 @@ public class ExportOverTheApi
     [Test]
     public async Task The_household_is_a_200_zip_attachment_written_as_the_archive_is_read_to_a_body_that_refuses_synchronous_writes()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var entries = new List<ArchiveEntry>
         {
             ArchiveEntry.FromBytes("README.txt", Day, "Read me."u8.ToArray()),
             ArchiveEntry.FromBytes("photos/pie.jpg", Day, [0xFF, 0xD8, 1, 2, 3], compress: false),
             ArchiveEntry.FromBytes("manifest.json", Day, "{}"u8.ToArray()),
         };
-        Writing(site, new HouseholdArchive("kung-food-2026-12-09.zip", Enumerate(entries)));
+        StubHouseholdExport(
+            site,
+            new HouseholdArchive("kung-food-2026-12-09.zip", Enumerate(entries))
+        );
 
-        var response = await site.Client(Sam).GetAsync(HouseholdPath);
+        var response = await site.CreateClient(Sam).GetAsync(HouseholdPath);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
             .That(response.Content.Headers.ContentType?.MediaType)
             .IsEqualTo("application/zip");
         await Assert
-            .That(Header(response, "Content-Disposition"))
+            .That(GetHeader(response, "Content-Disposition"))
             .IsEqualTo("attachment; filename=\"kung-food-2026-12-09.zip\"");
         await Assert.That(response.Headers.CacheControl!.NoStore).IsTrue();
-        await Assert.That(Header(response, "X-Content-Type-Options")).IsEqualTo("nosniff");
+        await Assert.That(GetHeader(response, "X-Content-Type-Options")).IsEqualTo("nosniff");
         using var zip = new ZipArchive(await response.Content.ReadAsStreamAsync());
         await Assert
             .That(zip.Entries.Select(e => e.FullName))
@@ -158,36 +161,36 @@ public class ExportOverTheApi
     [Test]
     public async Task A_household_the_handler_does_not_find_is_a_404_no_such_household()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<ExportHousehold>()
             .RespondWith(Result.Fail(new NoSuchHousehold()));
 
-        var response = await site.Client(Sam).GetAsync(HouseholdPath);
+        var response = await site.CreateClient(Sam).GetAsync(HouseholdPath);
 
         await AssertProblem(response, 404, "no-such-household");
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_export_endpoint_refuses_a_signed_out_request(string path)
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().GetAsync(path);
+        var response = await site.CreateClient().GetAsync(path);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_export_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_only_who_the_caller_is(
         string path
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Stranger).GetAsync(path);
+        var response = await site.CreateClient(Stranger).GetAsync(path);
 
         await AssertProblem(response, 404, "no-such-household");
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
@@ -196,7 +199,7 @@ public class ExportOverTheApi
             .IsTypeOf<ResolveCaller>();
     }
 
-    public static IEnumerable<string> Endpoints() => [RecipePath, HouseholdPath];
+    public static IEnumerable<string> ListEndpoints() => [RecipePath, HouseholdPath];
 
     private static async IAsyncEnumerable<ArchiveEntry> Enumerate(IEnumerable<ArchiveEntry> entries)
     {

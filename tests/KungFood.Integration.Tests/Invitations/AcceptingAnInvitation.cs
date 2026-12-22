@@ -19,8 +19,8 @@ public class AcceptingAnInvitation
     [Test]
     public async Task A_signed_in_person_who_accepts_becomes_a_member_not_an_owner_and_sees_the_household()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         var issued = await sam.InviteAsync(App);
 
         var accepted = await App.Send<Result<Household>>(
@@ -47,9 +47,9 @@ public class AcceptingAnInvitation
     [Test]
     public async Task A_token_works_once_so_the_second_person_to_use_it_is_refused()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
-        var robin = await SignedUp.RegisterAsync(App, "Quinn");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
+        var robin = await RegisteredAccount.RegisterAsync(App, "Quinn");
         var issued = await sam.InviteAsync(App);
 
         var first = await App.Send<Result<Household>>(
@@ -72,9 +72,9 @@ public class AcceptingAnInvitation
     [Test]
     public async Task A_token_works_until_it_expires_and_not_at_the_moment_it_does()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
-        var robin = await SignedUp.RegisterAsync(App, "Quinn");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
+        var robin = await RegisteredAccount.RegisterAsync(App, "Quinn");
         var early = await sam.InviteAsync(App);
         var late = await sam.InviteAsync(App);
 
@@ -94,9 +94,9 @@ public class AcceptingAnInvitation
     [Test]
     public async Task Expired_used_revoked_and_unknown_tokens_all_get_the_same_refusal()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
-        var robin = await SignedUp.RegisterAsync(App, "Quinn");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
+        var robin = await RegisteredAccount.RegisterAsync(App, "Quinn");
         var used = await sam.InviteAsync(App);
         var revoked = await sam.InviteAsync(App);
         var expired = await sam.InviteAsync(App);
@@ -133,7 +133,7 @@ public class AcceptingAnInvitation
     [Test]
     public async Task Accepting_without_an_account_is_refused()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
         var issued = await sam.InviteAsync(App);
 
         var refused = await App.Send<Result<Household>>(
@@ -146,8 +146,8 @@ public class AcceptingAnInvitation
     [Test]
     public async Task A_person_who_already_belongs_keeps_their_role_and_the_invitation_stays_open()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         var issued = await sam.InviteAsync(App);
 
         var ownerAccepts = await App.Send<Result<Household>>(
@@ -174,8 +174,8 @@ public class AcceptingAnInvitation
     [Test]
     public async Task A_used_invitation_is_no_longer_listed()
     {
-        var sam = await SignedUp.RegisterAsync(App, "Sam");
-        var alex = await SignedUp.RegisterAsync(App, "Alex");
+        var sam = await RegisteredAccount.RegisterAsync(App, "Sam");
+        var alex = await RegisteredAccount.RegisterAsync(App, "Alex");
         var issued = await sam.InviteAsync(App);
 
         await App.Send<Result<Household>>(new AcceptInvitation(alex.AccountId, issued.Token));

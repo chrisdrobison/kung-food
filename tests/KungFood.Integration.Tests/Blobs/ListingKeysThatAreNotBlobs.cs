@@ -13,7 +13,7 @@ public class ListingKeysThatAreNotBlobs
     [Test]
     public async Task A_key_that_is_not_a_household_blob_s_is_skipped_and_the_rest_are_listed()
     {
-        var services = RunningBlobStore.Host(System, "blobs").Services;
+        var services = S3BlobStoreHosts.CreateHost(System, "blobs").Services;
         var household = Guid.NewGuid();
         var id = await services
             .GetRequiredService<IBlobStore>()

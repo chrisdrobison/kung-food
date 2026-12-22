@@ -19,8 +19,8 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task A_first_sign_in_creates_an_account_with_its_first_household_owned_by_it()
     {
-        var email = NewEmail();
-        var subject = NewSubject();
+        var email = CreateEmail();
+        var subject = CreateSubject();
 
         var signedIn = await SignIn(subject, email.ToUpperInvariant(), true, " Sam Cook ");
 
@@ -41,8 +41,8 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task A_second_sign_in_with_the_same_subject_finds_the_same_account_and_starts_no_household()
     {
-        var email = NewEmail();
-        var subject = NewSubject();
+        var email = CreateEmail();
+        var subject = CreateSubject();
         var first = await SignIn(subject, email, true, "Sam");
 
         var second = await SignIn(subject, email, true, "Sam");
@@ -57,11 +57,11 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task The_login_is_keyed_on_the_subject_so_a_changed_email_still_finds_the_account()
     {
-        var email = NewEmail();
-        var subject = NewSubject();
+        var email = CreateEmail();
+        var subject = CreateSubject();
         var first = await SignIn(subject, email, true, "Sam");
 
-        var later = await SignIn(subject, NewEmail("sam.new"), true, "Sam");
+        var later = await SignIn(subject, CreateEmail("sam.new"), true, "Sam");
 
         await Assert.That(later.Value.Id).IsEqualTo(first.Value.Id);
         await Assert.That(later.Value.Email).IsEqualTo(email);
@@ -70,10 +70,10 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task A_different_subject_with_the_same_email_is_refused_as_a_collision()
     {
-        var email = NewEmail();
-        var first = await SignIn(NewSubject(), email, true, "Sam");
+        var email = CreateEmail();
+        var first = await SignIn(CreateSubject(), email, true, "Sam");
 
-        var otherSubject = NewSubject();
+        var otherSubject = CreateSubject();
         var other = await SignIn(otherSubject, email, true, "Sam");
 
         var logins = await App.Send<Result<IReadOnlyList<ExternalLogin>>>(
@@ -81,7 +81,7 @@ public class SigningInWithAnExternalLogin
         );
         await Assert.That(other.HasError<ExternalLoginEmailTaken>()).IsTrue();
         await Assert.That(logins.Value).HasSingleItem();
-        var retry = await SignIn(otherSubject, NewEmail(), true, "Sam");
+        var retry = await SignIn(otherSubject, CreateEmail(), true, "Sam");
         await Assert.That(retry.IsSuccess).IsTrue();
         await Assert.That(retry.Value.Id).IsNotEqualTo(first.Value.Id);
     }
@@ -89,9 +89,9 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task A_new_visitor_whose_email_a_passkey_account_uses_is_refused_and_nothing_is_merged()
     {
-        var email = NewEmail();
-        var existing = await App.Registered(email);
-        var subject = NewSubject();
+        var email = CreateEmail();
+        var existing = await App.RegisterAccountAsync(email);
+        var subject = CreateSubject();
 
         var signedIn = await SignIn(subject, email.ToUpperInvariant(), true, "Sam");
 
@@ -107,8 +107,8 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task An_unverified_email_creates_no_account()
     {
-        var email = NewEmail();
-        var subject = NewSubject();
+        var email = CreateEmail();
+        var subject = CreateSubject();
 
         var signedIn = await SignIn(subject, email, false, "Sam");
 
@@ -122,10 +122,10 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task An_unverified_email_never_matches_an_existing_account()
     {
-        var email = NewEmail();
-        var existing = await App.Registered(email);
+        var email = CreateEmail();
+        var existing = await App.RegisterAccountAsync(email);
 
-        var signedIn = await SignIn(NewSubject(), email, false, "Sam");
+        var signedIn = await SignIn(CreateSubject(), email, false, "Sam");
 
         var logins = await App.Send<Result<IReadOnlyList<ExternalLogin>>>(
             new ListExternalLogins(existing)
@@ -140,11 +140,11 @@ public class SigningInWithAnExternalLogin
     [Arguments("not-an-email")]
     public async Task A_new_visitor_without_a_usable_email_is_refused(string? email)
     {
-        var subject = NewSubject();
+        var subject = CreateSubject();
 
         var signedIn = await SignIn(subject, email, true, "Sam");
 
-        var good = NewEmail();
+        var good = CreateEmail();
         var later = await SignIn(subject, good, true, "Sam");
         await Assert.That(signedIn.HasError<EmailInvalid>()).IsTrue();
         await Assert.That(later.Value.Email).IsEqualTo(good);
@@ -153,7 +153,7 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task A_visitor_with_no_subject_is_refused()
     {
-        var signedIn = await SignIn("", NewEmail(), true, "Sam");
+        var signedIn = await SignIn("", CreateEmail(), true, "Sam");
 
         await Assert.That(signedIn.HasError<ExternalLoginIncomplete>()).IsTrue();
     }
@@ -161,9 +161,9 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task A_visitor_with_no_name_is_called_by_the_start_of_their_email()
     {
-        var email = NewEmail("sam.cook");
+        var email = CreateEmail("sam.cook");
 
-        var signedIn = await SignIn(NewSubject(), email, true, null);
+        var signedIn = await SignIn(CreateSubject(), email, true, null);
 
         await Assert.That(signedIn.Value.DisplayName).IsEqualTo(email[..email.IndexOf('@')]);
     }
@@ -171,11 +171,11 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task Linking_gives_the_account_the_login_and_signing_in_with_it_finds_that_account()
     {
-        var existing = await App.Registered(NewEmail());
-        var subject = NewSubject();
+        var existing = await App.RegisterAccountAsync(CreateEmail());
+        var subject = CreateSubject();
 
         var linked = await App.Send<Result>(new LinkExternalLogin(existing, Google, subject));
-        var signedIn = await SignIn(subject, NewEmail("other"), true, "Sam");
+        var signedIn = await SignIn(subject, CreateEmail("other"), true, "Sam");
 
         await Assert.That(linked.IsSuccess).IsTrue();
         await Assert.That(signedIn.Value.Id).IsEqualTo(existing);
@@ -184,13 +184,13 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task A_login_already_linked_to_another_account_cannot_be_linked_again()
     {
-        var first = await App.Registered(NewEmail());
-        var second = await App.Registered(NewEmail("alex"));
-        var subject = NewSubject();
+        var first = await App.RegisterAccountAsync(CreateEmail());
+        var second = await App.RegisterAccountAsync(CreateEmail("alex"));
+        var subject = CreateSubject();
         await App.Send<Result>(new LinkExternalLogin(first, Google, subject));
 
         var stolen = await App.Send<Result>(new LinkExternalLogin(second, Google, subject));
-        var signedIn = await SignIn(subject, NewEmail(), true, "Sam");
+        var signedIn = await SignIn(subject, CreateEmail(), true, "Sam");
 
         var logins = await App.Send<Result<IReadOnlyList<ExternalLogin>>>(
             new ListExternalLogins(second)
@@ -203,8 +203,8 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task Linking_a_login_the_account_already_has_succeeds_and_changes_nothing()
     {
-        var existing = await App.Registered(NewEmail());
-        var subject = NewSubject();
+        var existing = await App.RegisterAccountAsync(CreateEmail());
+        var subject = CreateSubject();
         await App.Send<Result>(new LinkExternalLogin(existing, Google, subject));
 
         var again = await App.Send<Result>(new LinkExternalLogin(existing, Google, subject));
@@ -220,7 +220,7 @@ public class SigningInWithAnExternalLogin
     public async Task Linking_to_an_account_that_does_not_exist_is_refused()
     {
         var linked = await App.Send<Result>(
-            new LinkExternalLogin(Guid.NewGuid(), Google, NewSubject())
+            new LinkExternalLogin(Guid.NewGuid(), Google, CreateSubject())
         );
 
         await Assert.That(linked.HasError<NoSuchAccount>()).IsTrue();
@@ -229,9 +229,9 @@ public class SigningInWithAnExternalLogin
     [Test]
     public async Task An_account_lists_the_logins_it_has()
     {
-        var subject = NewSubject();
-        var google = await SignIn(subject, NewEmail(), true, "Sam");
-        var passkey = await App.Registered(NewEmail("alex"));
+        var subject = CreateSubject();
+        var google = await SignIn(subject, CreateEmail(), true, "Sam");
+        var passkey = await App.RegisterAccountAsync(CreateEmail("alex"));
 
         var googleLogins = await App.Send<Result<IReadOnlyList<ExternalLogin>>>(
             new ListExternalLogins(google.Value.Id)

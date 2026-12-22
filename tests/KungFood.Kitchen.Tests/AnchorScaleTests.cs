@@ -2,17 +2,17 @@ namespace KungFood.Kitchen.Tests;
 
 public class AnchorScaleTests
 {
-    public static IEnumerable<AnchorFixtureRow> Rows() =>
+    public static IEnumerable<AnchorFixtureRow> GetRows() =>
         AnchorFixtures.Rows.Where(r => r.By == "unit");
 
-    public static IEnumerable<AnchorFixtureRow> WeightRows() =>
+    public static IEnumerable<AnchorFixtureRow> GetWeightRows() =>
         AnchorFixtures.Rows.Where(r => r.By == "weight");
 
-    public static IEnumerable<AnchorFixtureRow> EachRows() =>
+    public static IEnumerable<AnchorFixtureRow> GetEachRows() =>
         AnchorFixtures.Rows.Where(r => r.By == "each");
 
     [Test]
-    [MethodDataSource(nameof(Rows))]
+    [MethodDataSource(nameof(GetRows))]
     public async Task Every_row_scales_as_the_golden_table_says(AnchorFixtureRow row)
     {
         var factor = AnchorScale.CalculateFactor(row.Line, row.Have, row.HaveUnit);
@@ -32,7 +32,7 @@ public class AnchorScaleTests
     }
 
     [Test]
-    [MethodDataSource(nameof(WeightRows))]
+    [MethodDataSource(nameof(GetWeightRows))]
     public async Task Every_by_weight_row_scales_as_the_golden_table_says(AnchorFixtureRow row)
     {
         var factor = AnchorScale.CalculateFactorByWeight(
@@ -46,7 +46,7 @@ public class AnchorScaleTests
     }
 
     [Test]
-    [MethodDataSource(nameof(EachRows))]
+    [MethodDataSource(nameof(GetEachRows))]
     public async Task Every_by_each_row_scales_as_the_golden_table_says(AnchorFixtureRow row)
     {
         var factor = AnchorScale.CalculateFactorByEach(row.Line, row.Have, row.PerLine!.Value);
@@ -73,6 +73,6 @@ public class AnchorScaleTests
     [Test]
     public async Task The_golden_table_has_its_rows()
     {
-        await Assert.That(Rows().Count()).IsGreaterThanOrEqualTo(30);
+        await Assert.That(GetRows().Count()).IsGreaterThanOrEqualTo(30);
     }
 }

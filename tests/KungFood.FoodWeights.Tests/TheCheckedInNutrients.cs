@@ -7,9 +7,14 @@ namespace KungFood.FoodWeights.Tests;
 /// <summary>Checks that the checked-in nutrient files agree; the USDA files are not in the repository.</summary>
 public class TheCheckedInNutrients
 {
-    private static readonly string Data = Path.Combine(Root(), "src", "KungFood.Domain", "Data");
+    private static readonly string Data = Path.Combine(
+        FindRepositoryRoot(),
+        "src",
+        "KungFood.Domain",
+        "Data"
+    );
 
-    private static string Root()
+    private static string FindRepositoryRoot()
     {
         for (
             var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -21,7 +26,7 @@ public class TheCheckedInNutrients
         throw new InvalidOperationException("The repository root was not found.");
     }
 
-    private static IReadOnlyList<(string Id, Dictionary<string, string> Nutrients)> Nutrients()
+    private static IReadOnlyList<(string Id, Dictionary<string, string> Nutrients)> ReadNutrients()
     {
         using var document = JsonDocument.Parse(
             File.ReadAllText(Path.Combine(Data, "food-nutrients.json"))
@@ -52,7 +57,7 @@ public class TheCheckedInNutrients
             .ToList();
 
         await Assert
-            .That(Nutrients().Select(n => n.Id).ToList())
+            .That(ReadNutrients().Select(n => n.Id).ToList())
             .IsEquivalentTo(mapping, CollectionOrdering.Matching);
         await Assert.That(mapping.Count).IsGreaterThanOrEqualTo(200);
     }
@@ -71,7 +76,7 @@ public class TheCheckedInNutrients
             "sodium",
         };
 
-        foreach (var (id, nutrients) in Nutrients())
+        foreach (var (id, nutrients) in ReadNutrients())
         {
             await Assert.That(nutrients.Keys.Except(keys)).IsEmpty().Because(id);
             await Assert.That(always.Except(nutrients.Keys)).IsEmpty().Because(id);

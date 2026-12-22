@@ -16,9 +16,9 @@ public class OpenApiContract
     [Test]
     public async Task The_served_document_matches_the_committed_one()
     {
-        using var site = new BuiltSite();
+        using var site = new StubbedWebRootSite();
         using var client = site.CreateClient();
-        var served = Canonical(
+        var served = Canonicalize(
             JsonNode.Parse(await client.GetStringAsync("/openapi/v1.json"))!.AsObject()
         );
 
@@ -42,7 +42,7 @@ public class OpenApiContract
             );
     }
 
-    private static string Canonical(JsonObject document) =>
+    private static string Canonicalize(JsonObject document) =>
         document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
 
     private static string FindRoot()

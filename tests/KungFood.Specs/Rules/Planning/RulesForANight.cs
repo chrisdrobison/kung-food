@@ -11,24 +11,26 @@ public class RulesForANight
 {
     private static readonly Guid RecipeId = Guid.NewGuid();
 
-    private static Eater Eating(string name, params EaterFoodExclusion[] foods) =>
+    private static Eater CreateEater(string name, params EaterFoodExclusion[] foods) =>
         new(Guid.NewGuid(), name, null, []) { FoodExclusions = foods };
 
-    private static EaterFoodExclusion Allergy(string food) => new(food, FoodExclusionKind.Allergy);
+    private static EaterFoodExclusion CreateAllergy(string food) =>
+        new(food, FoodExclusionKind.Allergy);
 
-    private static EaterFoodExclusion Avoids(string food) => new(food, FoodExclusionKind.Avoids);
+    private static EaterFoodExclusion CreateAvoidedFood(string food) =>
+        new(food, FoodExclusionKind.Avoids);
 
-    private static LineFood Line(string food) =>
+    private static LineFood CreateLine(string food) =>
         new(Guid.NewGuid(), new Food(food, food, [], FoodCategory.Vegetable, FoodAisle.Produce));
 
-    private static ProposalVerdict Said(
+    private static ProposalVerdict CreateVerdict(
         Eater eater,
         Verdict latest,
         Verdict? before = null,
         Guid? recipe = null
     ) => new(recipe ?? RecipeId, eater.Id, eater.Name, latest, before);
 
-    private static IReadOnlyList<NightFault> Faults(
+    private static IReadOnlyList<NightFault> FindFaults(
         IReadOnlyList<Eater> eaters,
         int? budget = null,
         IReadOnlyList<LineFood>? foods = null,
@@ -36,13 +38,18 @@ public class RulesForANight
         IReadOnlyList<ProposalVerdict>? verdicts = null
     ) => NightRules.FindFaults(eaters, budget, foods ?? [], minutes, verdicts ?? []);
 
-    private static string[] Kinds(IReadOnlyList<NightFault> faults) =>
+    private static string[] GetFaultKinds(IReadOnlyList<NightFault> faults) =>
         [.. faults.Select(f => f.Kind.ToString())];
 
     [Test]
     public async Task A_recipe_with_no_fault_passes()
     {
-        var faults = Faults([Eating("Sam", Allergy("peanut"))], 30, [Line("apple")], 20);
+        var faults = FindFaults(
+            [CreateEater("Sam", CreateAllergy("peanut"))],
+            30,
+            [CreateLine("apple")],
+            20
+        );
 
         await Assert.That(faults).IsEmpty();
     }
@@ -50,9 +57,9 @@ public class RulesForANight
     [Test]
     public async Task An_allergy_names_the_eater_and_the_food()
     {
-        var sam = Eating("Sam", Allergy("peanut"));
+        var sam = CreateEater("Sam", CreateAllergy("peanut"));
 
-        var faults = Faults([sam], foods: [Line("peanut")]);
+        var faults = FindFaults([sam], foods: [CreateLine("peanut")]);
 
         var fault = faults.Single();
         await Assert.That(fault.Kind).IsEqualTo(NightFaultKind.Allergy);
@@ -64,7 +71,10 @@ public class RulesForANight
     [Test]
     public async Task A_food_avoided_is_its_own_fault()
     {
-        var faults = Faults([Eating("Sam", Avoids("mushroom"))], foods: [Line("mushroom")]);
+        var faults = FindFaults(
+            [CreateEater("Sam", CreateAvoidedFood("mushroom"))],
+            foods: [CreateLine("mushroom")]
+        );
 
         await Assert.That(faults.Single().Kind).IsEqualTo(NightFaultKind.Avoided);
         await Assert.That(faults.Single().FoodName).IsEqualTo("mushroom");
@@ -73,10 +83,10 @@ public class RulesForANight
     [Test]
     public async Task A_food_only_an_eater_who_is_not_eating_that_night_keeps_is_no_fault()
     {
-        var faults = Faults(
-            [Eating("Robin")],
-            foods: [Line("peanut")],
-            verdicts: [Said(Eating("Sam"), Verdict.Refused, Verdict.Refused)]
+        var faults = FindFaults(
+            [CreateEater("Robin")],
+            foods: [CreateLine("peanut")],
+            verdicts: [CreateVerdict(CreateEater("Sam"), Verdict.Refused, Verdict.Refused)]
         );
 
         await Assert.That(faults).IsEmpty();
@@ -85,7 +95,7 @@ public class RulesForANight
     [Test]
     public async Task Over_the_budget_names_the_minutes_and_the_budget()
     {
-        var faults = Faults([Eating("Sam")], 30, minutes: 31);
+        var faults = FindFaults([CreateEater("Sam")], 30, minutes: 31);
 
         var fault = faults.Single();
         await Assert.That(fault.Kind).IsEqualTo(NightFaultKind.OverTime);
@@ -96,22 +106,25 @@ public class RulesForANight
     [Test]
     public async Task Exactly_the_budget_passes_and_so_does_a_recipe_with_no_time()
     {
-        await Assert.That(Faults([Eating("Sam")], 30, minutes: 30)).IsEmpty();
-        await Assert.That(Faults([Eating("Sam")], 30, minutes: null)).IsEmpty();
+        await Assert.That(FindFaults([CreateEater("Sam")], 30, minutes: 30)).IsEmpty();
+        await Assert.That(FindFaults([CreateEater("Sam")], 30, minutes: null)).IsEmpty();
     }
 
     [Test]
     public async Task With_no_budget_no_time_is_too_long()
     {
-        await Assert.That(Faults([Eating("Sam")], null, minutes: 600)).IsEmpty();
+        await Assert.That(FindFaults([CreateEater("Sam")], null, minutes: 600)).IsEmpty();
     }
 
     [Test]
     public async Task Refused_at_both_of_the_two_latest_verdicts_by_an_eater_of_the_night_is_a_fault()
     {
-        var sam = Eating("Sam");
+        var sam = CreateEater("Sam");
 
-        var faults = Faults([sam], verdicts: [Said(sam, Verdict.Refused, Verdict.Refused)]);
+        var faults = FindFaults(
+            [sam],
+            verdicts: [CreateVerdict(sam, Verdict.Refused, Verdict.Refused)]
+        );
 
         var fault = faults.Single();
         await Assert.That(fault.Kind).IsEqualTo(NightFaultKind.RefusedTwice);
@@ -122,12 +135,16 @@ public class RulesForANight
     [Test]
     public async Task Refused_once_is_not_a_fault_and_nor_is_a_refusal_followed_by_better()
     {
-        var sam = Eating("Sam");
-        var robin = Eating("Robin");
+        var sam = CreateEater("Sam");
+        var robin = CreateEater("Robin");
 
-        var faults = Faults(
+        var faults = FindFaults(
             [sam, robin],
-            verdicts: [Said(sam, Verdict.Refused), Said(robin, Verdict.Liked, Verdict.Refused)]
+            verdicts:
+            [
+                CreateVerdict(sam, Verdict.Refused),
+                CreateVerdict(robin, Verdict.Liked, Verdict.Refused),
+            ]
         );
 
         await Assert.That(faults).IsEmpty();
@@ -136,9 +153,12 @@ public class RulesForANight
     [Test]
     public async Task A_refusal_before_the_latest_alone_is_not_a_fault()
     {
-        var sam = Eating("Sam");
+        var sam = CreateEater("Sam");
 
-        var faults = Faults([sam], verdicts: [Said(sam, Verdict.Tolerated, Verdict.Refused)]);
+        var faults = FindFaults(
+            [sam],
+            verdicts: [CreateVerdict(sam, Verdict.Tolerated, Verdict.Refused)]
+        );
 
         await Assert.That(faults).IsEmpty();
     }
@@ -146,19 +166,19 @@ public class RulesForANight
     [Test]
     public async Task Faults_come_allergy_then_avoided_then_time_then_refused_twice()
     {
-        var sam = Eating("Sam", Allergy("peanut"), Avoids("mushroom"));
-        var robin = Eating("Robin");
+        var sam = CreateEater("Sam", CreateAllergy("peanut"), CreateAvoidedFood("mushroom"));
+        var robin = CreateEater("Robin");
 
-        var faults = Faults(
+        var faults = FindFaults(
             [robin, sam],
             20,
-            [Line("mushroom"), Line("peanut")],
+            [CreateLine("mushroom"), CreateLine("peanut")],
             45,
-            [Said(robin, Verdict.Refused, Verdict.Refused)]
+            [CreateVerdict(robin, Verdict.Refused, Verdict.Refused)]
         );
 
         await Assert
-            .That(Kinds(faults))
+            .That(GetFaultKinds(faults))
             .IsEquivalentTo(
                 ["Allergy", "Avoided", "OverTime", "RefusedTwice"],
                 CollectionOrdering.Matching
@@ -168,15 +188,15 @@ public class RulesForANight
     [Test]
     public async Task Several_refusers_are_named_in_name_order()
     {
-        var sam = Eating("sam");
-        var ada = Eating("Ada");
+        var sam = CreateEater("sam");
+        var ada = CreateEater("Ada");
 
-        var faults = Faults(
+        var faults = FindFaults(
             [sam, ada],
             verdicts:
             [
-                Said(sam, Verdict.Refused, Verdict.Refused),
-                Said(ada, Verdict.Refused, Verdict.Refused),
+                CreateVerdict(sam, Verdict.Refused, Verdict.Refused),
+                CreateVerdict(ada, Verdict.Refused, Verdict.Refused),
             ]
         );
 

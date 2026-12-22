@@ -29,14 +29,14 @@ public class RecipePhotosOverTheApi
     private static readonly string Root = $"/api/households/{Household}/recipes/{RecipeId}";
     private static readonly string PhotoPath = $"{Root}/photo";
 
-    private static EdgeOnlySite Site()
+    private static EdgeOnlySite CreateSite()
     {
         var site = new EdgeOnlySite();
-        site.Member(Sam, Household);
+        site.AddMember(Sam, Household);
         return site;
     }
 
-    private static RecipePhoto Photo(
+    private static RecipePhoto CreatePhoto(
         RecipePhotoState state = RecipePhotoState.Processing,
         RecipePhotoFailure? failure = null,
         string? placeholder = null,
@@ -57,14 +57,17 @@ public class RecipePhotosOverTheApi
             failure
         );
 
-    private static PhotoVariant Variant(
+    private static PhotoVariant CreatePhotoVariant(
         int edge,
         int width,
         int height,
         PhotoVariantFormat format
     ) => new(edge, width, height, format, new BlobId(Guid.NewGuid()), 1000);
 
-    private static MultipartFormDataContent Upload(byte[] bytes, string name = "photo.jpg")
+    private static MultipartFormDataContent BuildUploadContent(
+        byte[] bytes,
+        string name = "photo.jpg"
+    )
     {
         var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
@@ -72,7 +75,10 @@ public class RecipePhotosOverTheApi
     }
 
     /// <summary>Answers every AddRecipePhoto as given and keeps the commands it got.</summary>
-    private static List<AddRecipePhoto> Answering(EdgeOnlySite site, Result<RecipePhoto> answer)
+    private static List<AddRecipePhoto> CaptureAddRecipePhotoCommands(
+        EdgeOnlySite site,
+        Result<RecipePhoto> answer
+    )
     {
         var got = new List<AddRecipePhoto>();
         site.Bus.WhenInvokedMessageOf<AddRecipePhoto>(c =>
@@ -87,7 +93,7 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_photo_is_a_202_at_the_recipe_with_the_photo_processing_and_the_file_reaching_the_command()
     {
-        using var site = Site();
+        using var site = CreateSite();
         var bytes = new byte[] { 1, 2, 3, 4 };
         site.Bus.WhenInvokedMessageOf<AddRecipePhoto>(c =>
                 c.Caller.HouseholdId == Household
@@ -95,9 +101,10 @@ public class RecipePhotosOverTheApi
                 && c.RecipeId == RecipeId
                 && c.Content.SequenceEqual(bytes)
             )
-            .RespondWith(Result.Ok(Photo()));
+            .RespondWith(Result.Ok(CreatePhoto()));
 
-        var response = await site.Client(Sam).PutAsync(PhotoPath, Upload(bytes, "IMG_0001.HEIC"));
+        var response = await site.CreateClient(Sam)
+            .PutAsync(PhotoPath, BuildUploadContent(bytes, "IMG_0001.HEIC"));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
         await Assert.That(response.Headers.Location!.AbsolutePath).IsEqualTo(Root);
@@ -117,14 +124,14 @@ public class RecipePhotosOverTheApi
         string contentType
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         var bytes = new byte[] { 9, 8, 7, 6, 5 };
         site.Bus.WhenInvokedMessageOf<GetRecipePhotoImage>(q =>
                 q.Caller.HouseholdId == Household && q.RecipeId == RecipeId && q.Variant == variant
             )
             .RespondWith(Result.Ok(new Blob(bytes, contentType)));
 
-        var response = await site.Client(Sam).GetAsync($"{PhotoPath}/{variant}?v=abc");
+        var response = await site.CreateClient(Sam).GetAsync($"{PhotoPath}/{variant}?v=abc");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo(contentType);
@@ -143,13 +150,13 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task Removing_a_photo_is_a_204()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<RemoveRecipePhoto>(c =>
                 c.Caller.HouseholdId == Household && c.RecipeId == RecipeId
             )
             .RespondWith(Result.Ok());
 
-        var response = await site.Client(Sam).DeleteAsync(PhotoPath);
+        var response = await site.CreateClient(Sam).DeleteAsync(PhotoPath);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
     }
@@ -166,7 +173,7 @@ public class RecipePhotosOverTheApi
         int status
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         IError refusal = slug == "no-such-recipe" ? new NoSuchRecipe() : new NoSuchRecipePhoto();
         switch (endpoint)
         {
@@ -184,7 +191,7 @@ public class RecipePhotosOverTheApi
                 break;
         }
 
-        var response = await site.Client(Sam).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
 
         await AssertProblem(response, status, slug);
     }
@@ -207,11 +214,12 @@ public class RecipePhotosOverTheApi
         string detail
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AddRecipePhoto>()
             .RespondWith(Result.Fail<RecipePhoto>(new RecipePhotoInvalid(reason)));
 
-        var response = await site.Client(Sam).PutAsync(PhotoPath, Upload([1, 2, 3]));
+        var response = await site.CreateClient(Sam)
+            .PutAsync(PhotoPath, BuildUploadContent([1, 2, 3]));
 
         var problem = await AssertProblem(response, 400, "recipe-photo-invalid");
         await Assert.That(problem.GetProperty("detail").GetString()).IsEqualTo(detail);
@@ -220,11 +228,12 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_photo_too_large_for_the_handler_is_a_413_recipe_photo_too_large()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AddRecipePhoto>()
             .RespondWith(Result.Fail<RecipePhoto>(new RecipePhotoTooLarge()));
 
-        var response = await site.Client(Sam).PutAsync(PhotoPath, Upload([1, 2, 3]));
+        var response = await site.CreateClient(Sam)
+            .PutAsync(PhotoPath, BuildUploadContent([1, 2, 3]));
 
         await AssertProblem(response, 413, "recipe-photo-too-large");
     }
@@ -232,11 +241,12 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_household_at_its_storage_quota_is_a_409_storage_quota_reached()
     {
-        using var site = Site();
+        using var site = CreateSite();
         site.Bus.WhenInvokedMessageOf<AddRecipePhoto>()
             .RespondWith(Result.Fail<RecipePhoto>(new StorageQuotaReached()));
 
-        var response = await site.Client(Sam).PutAsync(PhotoPath, Upload([1, 2, 3]));
+        var response = await site.CreateClient(Sam)
+            .PutAsync(PhotoPath, BuildUploadContent([1, 2, 3]));
 
         var problem = await AssertProblem(response, 409, "storage-quota-reached");
         await Assert
@@ -247,18 +257,18 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_missing_part_and_an_empty_part_reach_the_command_as_no_content()
     {
-        using var site = Site();
-        var got = Answering(
+        using var site = CreateSite();
+        var got = CaptureAddRecipePhotoCommands(
             site,
             Result.Fail<RecipePhoto>(new RecipePhotoInvalid(RecipePhotoReason.Empty))
         );
 
-        await site.Client(Sam)
+        await site.CreateClient(Sam)
             .PutAsync(
                 PhotoPath,
                 new MultipartFormDataContent { { new StringContent("x"), "other" } }
             );
-        await site.Client(Sam).PutAsync(PhotoPath, Upload([]));
+        await site.CreateClient(Sam).PutAsync(PhotoPath, BuildUploadContent([]));
 
         await Assert
             .That(got.Select(c => c.Content.Length))
@@ -268,10 +278,14 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_file_over_fifteen_megabytes_reaches_the_command_as_a_file_one_byte_over_the_limit()
     {
-        using var site = Site();
-        var got = Answering(site, Result.Fail<RecipePhoto>(new RecipePhotoTooLarge()));
+        using var site = CreateSite();
+        var got = CaptureAddRecipePhotoCommands(
+            site,
+            Result.Fail<RecipePhoto>(new RecipePhotoTooLarge())
+        );
 
-        await site.Client(Sam).PutAsync(PhotoPath, Upload(new byte[RecipePhotoRules.MaxBytes + 1]));
+        await site.CreateClient(Sam)
+            .PutAsync(PhotoPath, BuildUploadContent(new byte[RecipePhotoRules.MaxBytes + 1]));
 
         await Assert.That(got.Single().Content.LongLength).IsEqualTo(RecipePhotoRules.MaxBytes + 1);
     }
@@ -279,12 +293,15 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_request_declaring_a_body_over_the_limit_is_a_413_before_it_is_read()
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var got = Answering(site, Result.Ok(Photo()));
+        var got = CaptureAddRecipePhotoCommands(site, Result.Ok(CreatePhoto()));
 
-        var response = await site.Client(Sam)
-            .PutAsync(PhotoPath, Upload(new byte[RecipePhotoRules.MaxBytes + 128 * 1024]));
+        var response = await site.CreateClient(Sam)
+            .PutAsync(
+                PhotoPath,
+                BuildUploadContent(new byte[RecipePhotoRules.MaxBytes + 128 * 1024])
+            );
         await AssertProblem(response, 413, "recipe-photo-too-large");
         await Assert.That(got).IsEmpty();
     }
@@ -292,16 +309,16 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_recipe_with_a_ready_photo_carries_it_on_the_wire_and_one_without_has_no_photo_member()
     {
-        using var site = Site();
-        var ready = Photo(
+        using var site = CreateSite();
+        var ready = CreatePhoto(
             RecipePhotoState.Ready,
             placeholder: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
             variants:
             [
-                Variant(1920, 1440, 1920, PhotoVariantFormat.WebP),
-                Variant(320, 240, 320, PhotoVariantFormat.Avif),
-                Variant(320, 240, 320, PhotoVariantFormat.WebP),
-                Variant(1920, 1440, 1920, PhotoVariantFormat.Avif),
+                CreatePhotoVariant(1920, 1440, 1920, PhotoVariantFormat.WebP),
+                CreatePhotoVariant(320, 240, 320, PhotoVariantFormat.Avif),
+                CreatePhotoVariant(320, 240, 320, PhotoVariantFormat.WebP),
+                CreatePhotoVariant(1920, 1440, 1920, PhotoVariantFormat.Avif),
             ]
         );
         var bare = new Recipe(RecipeId, "Toast", [], [], Day, Day, 1);
@@ -315,8 +332,8 @@ public class RecipePhotosOverTheApi
                 ])
             );
 
-        var one = await site.Client(Sam).GetAsync(Root);
-        var many = await site.Client(Sam).GetAsync($"/api/households/{Household}/recipes");
+        var one = await site.CreateClient(Sam).GetAsync(Root);
+        var many = await site.CreateClient(Sam).GetAsync($"/api/households/{Household}/recipes");
 
         var detail = (await one.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("photo");
         await Assert
@@ -355,12 +372,14 @@ public class RecipePhotosOverTheApi
         string sentence
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
         var bare = new Recipe(RecipeId, "Toast", [], [], Day, Day, 1);
         site.Bus.WhenInvokedMessageOf<GetRecipe>()
-            .RespondWith(Result.Ok(bare with { Photo = Photo(RecipePhotoState.Failed, failure) }));
+            .RespondWith(
+                Result.Ok(bare with { Photo = CreatePhoto(RecipePhotoState.Failed, failure) })
+            );
 
-        var response = await site.Client(Sam).GetAsync(Root);
+        var response = await site.CreateClient(Sam).GetAsync(Root);
         var photo = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("photo");
         await Assert.That(photo.GetProperty("state").GetString()).IsEqualTo("Failed");
         await Assert.That(photo.GetProperty("failureReason").GetString()).IsEqualTo(sentence);
@@ -368,26 +387,26 @@ public class RecipePhotosOverTheApi
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_photo_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client().SendAsync(Request(endpoint));
+        var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(site.Bus.Invoked).IsEmpty();
     }
 
     [Test]
-    [MethodDataSource(nameof(Endpoints))]
+    [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_photo_endpoint_answers_an_account_that_is_not_a_member_as_no_such_household_and_asks_only_who_the_caller_is(
         string endpoint
     )
     {
-        using var site = Site();
+        using var site = CreateSite();
 
-        var response = await site.Client(Stranger).SendAsync(Request(endpoint));
+        var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
         await AssertProblem(response, 404, "no-such-household");
         await Assert.That(site.Bus.Invoked.Count).IsEqualTo(1);
         await Assert
@@ -395,15 +414,15 @@ public class RecipePhotosOverTheApi
             .IsTypeOf<ResolveCaller>();
     }
 
-    public static IEnumerable<string> Endpoints() =>
+    public static IEnumerable<string> ListEndpoints() =>
         ["PutRecipePhoto", "DeleteRecipePhoto", "GetRecipePhotoImage"];
 
-    private static HttpRequestMessage Request(string endpoint) =>
+    private static HttpRequestMessage BuildRequest(string endpoint) =>
         endpoint switch
         {
             "PutRecipePhoto" => new HttpRequestMessage(HttpMethod.Put, PhotoPath)
             {
-                Content = Upload([1, 2, 3]),
+                Content = BuildUploadContent([1, 2, 3]),
             },
             "DeleteRecipePhoto" => new HttpRequestMessage(HttpMethod.Delete, PhotoPath),
             "GetRecipePhotoImage" => new HttpRequestMessage(

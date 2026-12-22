@@ -15,7 +15,7 @@ public class TurningTheCalendarFeedOnAndOff
     [Test]
     public async Task A_household_starts_with_its_feed_off()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var status = await App.Send<Result<CalendarFeed?>>(new GetCalendarFeedStatus(sam));
 
@@ -26,7 +26,7 @@ public class TurningTheCalendarFeedOnAndOff
     [Test]
     public async Task Turning_it_on_makes_an_address_that_reads_and_the_feed_is_then_on_since_now()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
 
         var mine = await App.Send<Result<IssuedCalendarFeed>>(new TurnOnCalendarFeed(sam));
         var theirs = await App.Send<Result<IssuedCalendarFeed>>(new TurnOnCalendarFeed(alex));
@@ -45,7 +45,7 @@ public class TurningTheCalendarFeedOnAndOff
     [Test]
     public async Task Turning_it_on_when_it_is_on_is_refused_and_leaves_the_address_working()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await App.TurnOn(sam);
 
         var again = await App.Send<Result<IssuedCalendarFeed>>(new TurnOnCalendarFeed(sam));
@@ -58,7 +58,7 @@ public class TurningTheCalendarFeedOnAndOff
     [Test]
     public async Task Making_a_new_address_stops_the_old_one_at_once_works_for_the_new_one_and_keeps_the_time_it_was_turned_on()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await App.Send<Result<IssuedCalendarFeed>>(new TurnOnCalendarFeed(sam));
         App.Clock.Advance(TimeSpan.FromDays(3));
 
@@ -77,7 +77,7 @@ public class TurningTheCalendarFeedOnAndOff
     [Test]
     public async Task Making_a_new_address_for_a_feed_that_is_off_is_refused_and_leaves_it_off()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
 
         var replaced = await App.Send<Result<IssuedCalendarFeed>>(new ReplaceCalendarFeed(sam));
 
@@ -89,7 +89,7 @@ public class TurningTheCalendarFeedOnAndOff
     [Test]
     public async Task Turning_it_off_stops_the_address_and_turning_it_on_again_makes_a_different_address()
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await App.TurnOn(sam);
 
         var off = await App.Send<Result>(new TurnOffCalendarFeed(sam));
@@ -112,7 +112,7 @@ public class TurningTheCalendarFeedOnAndOff
     [Test]
     public async Task Another_household_neither_sees_turns_off_nor_replaces_our_feed()
     {
-        var (sam, alex) = await App.TwoHouseholdsAsync();
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
         var ours = await App.TurnOn(sam);
 
         var theirStatus = await App.Send<Result<CalendarFeed?>>(new GetCalendarFeedStatus(alex));
@@ -135,7 +135,7 @@ public class TurningTheCalendarFeedOnAndOff
         string? secret
     )
     {
-        var sam = await App.NewHouseholdAsync();
+        var sam = await App.CreateHouseholdAsync();
         var first = await App.TurnOn(sam);
         await App.Send<Result<IssuedCalendarFeed>>(new ReplaceCalendarFeed(sam));
 

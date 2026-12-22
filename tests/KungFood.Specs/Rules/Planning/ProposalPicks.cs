@@ -6,7 +6,7 @@ namespace KungFood.Specs.Rules.Planning;
 
 public class ProposalPicks
 {
-    private static Guid[] Recipes(int count) =>
+    private static Guid[] CreateRecipeIds(int count) =>
         [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())];
 
     [Test]
@@ -28,14 +28,16 @@ public class ProposalPicks
     [Test]
     public async Task More_picks_than_the_most_are_too_many_and_the_most_can_be_lowered()
     {
-        await Assert.That(WeekProposer.ProblemWithPicks(Recipes(WeekProposer.MaxPicks))).IsNull();
         await Assert
-            .That(WeekProposer.ProblemWithPicks(Recipes(WeekProposer.MaxPicks + 1)))
+            .That(WeekProposer.ProblemWithPicks(CreateRecipeIds(WeekProposer.MaxPicks)))
+            .IsNull();
+        await Assert
+            .That(WeekProposer.ProblemWithPicks(CreateRecipeIds(WeekProposer.MaxPicks + 1)))
             .IsEqualTo(ProposalPicksProblem.TooMany);
         await Assert
-            .That(WeekProposer.ProblemWithPicks(Recipes(22), 21))
+            .That(WeekProposer.ProblemWithPicks(CreateRecipeIds(22), 21))
             .IsEqualTo(ProposalPicksProblem.TooMany);
-        await Assert.That(WeekProposer.ProblemWithPicks(Recipes(21), 21)).IsNull();
+        await Assert.That(WeekProposer.ProblemWithPicks(CreateRecipeIds(21), 21)).IsNull();
     }
 
     [Test]
