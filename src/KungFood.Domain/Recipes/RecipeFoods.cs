@@ -84,6 +84,18 @@ public static class RecipeFoods
                 .Select(l => new LineFood(l.LineId, l.Known!)),
         ];
 
+    /// <summary>Matches the lines of several recipes, giving each recipe's known lines in the order given.</summary>
+    public static Dictionary<Guid, IReadOnlyList<LineFood>> MatchLinesByRecipe(
+        IEnumerable<RecipeLineText> lines,
+        FoodCatalogue catalogue
+    ) =>
+        lines
+            .GroupBy(l => l.RecipeId)
+            .ToDictionary(
+                g => g.Key,
+                g => MatchLines(g.Select(l => (l.LineId, l.Text, l.Food)), catalogue)
+            );
+
     /// <summary>How many lines of each recipe have text and a food the catalogue does not know.</summary>
     public static Dictionary<Guid, int> CountUnrecognisedLines(
         IEnumerable<RecipeLineText> lines,

@@ -208,4 +208,21 @@ public class CheckingAPlan
         await Assert.That(other.IsSuccess).IsTrue();
         await Assert.That(other.Value.Meals.Count).IsEqualTo(2);
     }
+
+    [Test]
+    public async Task Accepting_a_recipe_that_links_to_a_recipe_with_an_allergy_is_refused_and_adds_nothing()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        await SetExcludedFoodAsync(sam, sam.AccountId, "peanut", FoodExclusionKind.Allergy);
+        var sauce = await App.CreateRecipeAsync(sam, "Peanut sauce", "1/2 cup peanuts");
+        var satay = await App.CreateLinkingRecipeAsync(sam, "Satay", "1 cup dipping sauce", sauce);
+
+        var accepted = await Accept(sam, new ProposalPick(GetDay(1), satay.Id));
+
+        await Assert.That(accepted.IsFailed).IsTrue();
+        var refused = ((ProposalPicksRefused)accepted.Errors[0]).Refusals.Single();
+        var meal = ((PickHasAllergyConflict)refused.Error).Meal;
+        await Assert.That(meal.Faults.Single().Fault.FoodName).IsEqualTo("Peanut");
+        await Assert.That((await App.Read(sam)).Meals).IsEmpty();
+    }
 }

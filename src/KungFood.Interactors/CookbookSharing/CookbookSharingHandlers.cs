@@ -603,12 +603,14 @@ public static class CookbookSharingHandlers
             eaters,
             cancellationToken
         );
+        var catalogue = await foods.GetAsync(cancellationToken);
         return SharedRecipe.HidePrivateParts(
             RecipeReading.AnnotateFoods(
                 recipe,
-                await foods.GetAsync(cancellationToken),
+                catalogue,
                 roster,
-                []
+                [],
+                recipe.MatchLines(catalogue)
             ) with
             {
                 Photo = await photos.FindAsync(ownerHouseholdId, recipe.Id, cancellationToken),

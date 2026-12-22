@@ -6,7 +6,7 @@ namespace KungFood.Contracts;
 /// <param name="Food">The catalogue food's id.</param>
 /// <param name="FoodName">The food's name in the catalogue.</param>
 /// <param name="Kind">Why they do not eat it.</param>
-/// <param name="LineIds">The recipe's ingredient lines the catalogue matched to the food, in recipe order.</param>
+/// <param name="LineIds">The recipe's ingredient lines the catalogue matched to the food, or that link to a recipe with the food in it, in recipe order.</param>
 public sealed record RecipeFoodConflictDetail(
     Guid EaterId,
     string EaterName,

@@ -139,7 +139,7 @@ const leftOutWords = computed(() => {
       <div v-if="pantryHasFood" class="flex items-center gap-1" data-plan-shop-pantry>
         <AppCheckbox v-model="leaveOutPantry" label="Leave out what the pantry has" />
         <AppInfo label="About leaving out what the pantry has"
-          ><p>So you do not buy what you already have. Foods in your pantry stay off the list. So do staples such as salt and oil, unless your pantry says they are out. It does not check that you have enough, and ingredients of a linked recipe go on the list even if you have them.</p></AppInfo
+          ><p>So you do not buy what you already have. Foods in your pantry stay off the list. So do staples such as salt and oil, unless your pantry says they are out. It does not check that you have enough.</p></AppInfo
         >
       </div>
       <p v-if="onList === null && !checkFailed" class="text-ink-muted">Checking what is on the shopping list…</p>

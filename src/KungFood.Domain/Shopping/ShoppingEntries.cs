@@ -9,7 +9,7 @@ public static class ShoppingEntries
 {
     /// <summary>
     /// Builds an entry for each line of the recipe not in <paramref name="leftOut"/>, scaled exactly. A line that links a recipe in
-    /// <paramref name="linked"/> gives that recipe's lines instead, one level only.
+    /// <paramref name="linked"/> gives that recipe's lines instead, one level only, less those in <paramref name="leftOut"/>.
     /// </summary>
     public static IReadOnlyList<ShoppingEntry> FromRecipe(
         Recipe recipe,
@@ -23,14 +23,30 @@ public static class ShoppingEntries
                 .IngredientGroups.SelectMany(g => g.Lines)
                 .Where(line => !leftOut.Contains(line.Id))
                 .SelectMany(line =>
-                    line is { SubRecipeId: { } id, SubRecipeScale: { } factor }
-                    && linked.TryGetValue(id, out var inner)
+                    FindLinkedRecipe(line, linked) is { } inner
                         ? inner
                             .IngredientGroups.SelectMany(g => g.Lines)
-                            .Select(l => CreateOwnEntry(l, recipe, scale * factor, catalogue))
+                            .Where(l => !leftOut.Contains(l.Id))
+                            .Select(l =>
+                                CreateOwnEntry(
+                                    l,
+                                    recipe,
+                                    scale * line.SubRecipeScale!.Value,
+                                    catalogue
+                                )
+                            )
                         : [CreateOwnEntry(line, recipe, scale, catalogue)]
                 ),
         ];
+
+    /// <summary>The recipe whose lines stand for this one: the line links to it with a factor and it is among <paramref name="linked"/>.</summary>
+    internal static Recipe? FindLinkedRecipe(
+        IngredientLine line,
+        IReadOnlyDictionary<Guid, Recipe> linked
+    ) =>
+        line is { SubRecipeId: { } id, SubRecipeScale: not null }
+            ? linked.GetValueOrDefault(id)
+            : null;
 
     private static ShoppingEntry CreateOwnEntry(
         IngredientLine line,

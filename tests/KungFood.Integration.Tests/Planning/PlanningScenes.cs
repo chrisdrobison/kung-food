@@ -89,6 +89,20 @@ internal static class PlanningScenes
         params IngredientLineInput[] lines
     ) => Shopping.ShoppingScenes.MakeRecipe(app, who, title, lines);
 
+    /// <summary>Creates a recipe whose one line links to another recipe and states no amount.</summary>
+    public static Task<Recipe> CreateLinkingRecipeAsync(
+        this UseCaseSystem app,
+        Caller who,
+        string title,
+        string line,
+        Recipe linked
+    ) =>
+        app.MakeRecipeWith(
+            who,
+            title,
+            new IngredientLineInput(line, null, null, null, null, null, SubRecipeId: linked.Id)
+        );
+
     public static async Task<Eater> AddEaterAsync(
         this UseCaseSystem app,
         Caller who,

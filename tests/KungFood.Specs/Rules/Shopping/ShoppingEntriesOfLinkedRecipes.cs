@@ -158,4 +158,17 @@ public class ShoppingEntriesOfLinkedRecipes
                 Quantity.Exact(new Rational(125), Unit.Gram),
             ]);
     }
+
+    [Test]
+    public async Task A_left_out_line_of_a_linked_recipe_is_not_an_entry()
+    {
+        var pizza = CreatePizzaUsing(CreateDoughLine(Dough));
+        var flour = Dough.IngredientGroups[0].Lines[0];
+
+        var entries = CreateShoppingEntries(pizza, [Dough], Rational.One, flour.Id);
+
+        await Assert
+            .That(entries.Select(e => e.Contribution.LineText))
+            .IsEquivalentTo(["1 tsp salt"]);
+    }
 }

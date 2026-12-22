@@ -364,4 +364,40 @@ public class AddingAWeekToTheShoppingList
             .That(list.FindItem("flour").GetRecipeTitles())
             .IsEquivalentTo(["Pizza Margherita"]);
     }
+
+    [Test]
+    public async Task A_linked_recipes_line_the_pantry_covers_stays_off_the_list_and_is_named()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var dough = (
+            await App.Send<Result<Recipe>>(
+                new CreateRecipe(
+                    sam,
+                    "Pizza dough",
+                    [
+                        new IngredientGroupInput(
+                            null,
+                            [
+                                Shop.CreateLine("500 g flour", 500, "g", "flour"),
+                                Shop.CreateLine("1 cup milk", 1, "cup", "milk"),
+                            ]
+                        ),
+                    ],
+                    [],
+                    Facts: new RecipeFactsInput(new YieldInput(4, 1, null, null, "cups"))
+                )
+            )
+        ).Value;
+        var pizza = await Shop.MakePizzaOn(App, sam, dough);
+        await App.Plan(sam, pizza, GetDay(1));
+        var cupboard = (await App.AddLocation(sam, "Cupboard")).Value.Locations.Single();
+        await App.Stock(sam, cupboard.Id, "flour");
+
+        var added = await AddWeek(sam, await GetMealIdsAsync(sam), leaveOutPantry: true);
+
+        await Assert
+            .That((await Shop.GetShoppingListAsync(App, sam)).GetFoodIds())
+            .IsEquivalentTo(["milk"]);
+        await Assert.That(added.Value.LeftOut).IsEquivalentTo([new LeftOutFood("Flour", false)]);
+    }
 }

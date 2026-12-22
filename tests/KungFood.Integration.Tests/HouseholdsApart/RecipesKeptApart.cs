@@ -500,11 +500,11 @@ public class RecipesKeptApart
         await recipes.AddAsync(seeded.HouseholdA, other, seeded.AccountA);
         await recipes.AddAsync(seeded.HouseholdB, theirs, seeded.AccountB);
 
-        var lines = await recipes.ListIngredientLinesByRecipeIdsAsync(
+        var lines = await recipes.ListIngredientLinesWithLinkedAsync(
             seeded.HouseholdA,
             [asked.Id, theirs.Id]
         );
-        var none = await recipes.ListIngredientLinesByRecipeIdsAsync(seeded.HouseholdA, []);
+        var none = await recipes.ListIngredientLinesWithLinkedAsync(seeded.HouseholdA, []);
 
         await Assert.That(lines.Select(l => l.RecipeId).Distinct()).IsEquivalentTo([asked.Id]);
         await Assert
