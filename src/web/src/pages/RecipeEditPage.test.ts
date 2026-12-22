@@ -558,8 +558,7 @@ describe('yield, times and notes', () => {
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
     await chooseFromMenu(noteMenu(2), 'Remove')
-    await app.settle()
-    expect(notes()).toEqual(['C', 'B'])
+    await vi.waitFor(() => expect(notes()).toEqual(['C', 'B']))
   })
 
   it('stops adding at 20 notes', async () => {

@@ -54,10 +54,10 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
     <PackageVersion Include="Serilog.AspNetCore" Version="11.0.1" />
     <PackageVersion Include="Serilog.Sinks.OpenTelemetry" Version="4.3.1" />
-    <PackageVersion Include="WolverineFx" Version="7.1.1" />
-    <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="7.1.1" />
-    <PackageVersion Include="WolverineFx.Postgresql" Version="7.1.1" />
-    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.1.1" />
+    <PackageVersion Include="WolverineFx" Version="7.3.0" />
+    <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="7.3.0" />
+    <PackageVersion Include="WolverineFx.Postgresql" Version="7.3.0" />
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.3.0" />
     <PackageVersion Include="CsCheck" Version="5.0.2" />
     <PackageVersion Include="TUnit" Version="1.90.6" />
     <PackageVersion Include="Reqnroll.TUnit" Version="3.3.4" />
