@@ -1,39 +1,45 @@
 import { ref, watch } from 'vue'
-import { type UnitView, type WeightUnit, isScale, unitOptions, weightUnitOptions } from './recipeView'
+import { type UnitView, type WeightUnit, amountViews, isScale } from './recipeView'
 
 const keyFor = (recipeId: string) => `kf-recipe-view:${recipeId}`
+const LAST_UNITS_KEY = 'kf-recipe-units'
 
-function restore(recipeId: string) {
-  let scale = '1'
-  let units: UnitView = 'us'
-  let weightUnit: WeightUnit = 'g'
+function read(key: string): Record<string, unknown> {
   try {
-    const stored = JSON.parse(localStorage.getItem(keyFor(recipeId)) ?? '{}') as { scale?: string; units?: string; weightUnit?: string }
-    if (isScale(stored.scale)) scale = stored.scale
-    const known = unitOptions.find((o) => o.value === stored.units)
-    if (known) units = known.value
-    const knownWeightUnit = weightUnitOptions.find((o) => o.value === stored.weightUnit)
-    if (knownWeightUnit) weightUnit = knownWeightUnit.value
+    return (JSON.parse(localStorage.getItem(key) ?? '{}') ?? {}) as Record<string, unknown>
   } catch {
     // Unreadable or unavailable storage means the defaults.
+    return {}
   }
-  return { scale, units, weightUnit }
+}
+
+function keep(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // The choice then lasts only until the page closes.
+  }
+}
+
+const unitsIn = (stored: Record<string, unknown>) => amountViews.find((view) => view.units === stored.units)?.units
+const weightUnitIn = (stored: Record<string, unknown>) => amountViews.find((view) => view.weightUnit && view.weightUnit === stored.weightUnit)?.weightUnit
+
+/** The units last chosen for any recipe on this device, which a recipe not opened before starts in. */
+export function lastUnits(): { units: UnitView; weightUnit: WeightUnit } {
+  const stored = read(LAST_UNITS_KEY)
+  return { units: unitsIn(stored) ?? 'us', weightUnit: weightUnitIn(stored) ?? 'g' }
 }
 
 /** The scale (any factor above zero, as text) and units chosen for one recipe, and grams or ounces for its weight view, kept on this device. */
 export function useRecipeView(recipeId: string) {
-  const start = restore(recipeId)
-  const scale = ref(start.scale)
+  const stored = read(keyFor(recipeId))
+  const start = 'units' in stored ? { units: unitsIn(stored) ?? 'us', weightUnit: weightUnitIn(stored) ?? 'g' } : lastUnits()
+  const scale = ref(isScale(stored.scale) ? stored.scale : '1')
   const units = ref<UnitView>(start.units)
   const weightUnit = ref<WeightUnit>(start.weightUnit)
 
-  watch([scale, units, weightUnit], () => {
-    try {
-      localStorage.setItem(keyFor(recipeId), JSON.stringify({ scale: scale.value, units: units.value, weightUnit: weightUnit.value }))
-    } catch {
-      // The choice then lasts only until the page closes.
-    }
-  })
+  watch([scale, units, weightUnit], () => keep(keyFor(recipeId), { scale: scale.value, units: units.value, weightUnit: weightUnit.value }))
+  watch([units, weightUnit], () => keep(LAST_UNITS_KEY, { units: units.value, weightUnit: weightUnit.value }))
 
   return { scale, units, weightUnit }
 }

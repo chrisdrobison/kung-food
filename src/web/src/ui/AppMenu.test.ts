@@ -48,6 +48,16 @@ describe('AppMenu', () => {
     expect(document.body.querySelector('[role="separator"]')).not.toBeNull()
   })
 
+  it('draws a line above an item that starts a group', async () => {
+    const { trigger } = mountMenu([{ label: '1×' }, { label: 'Scale to your pan', startsGroup: true }])
+
+    await openByKeyboard(trigger())
+
+    const line = document.body.querySelector('[role="menu"] [role="separator"]')!
+    const pan = [...document.body.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent?.includes('pan'))!
+    expect(line.compareDocumentPosition(pan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('moves with the arrow keys, chooses with Enter and closes', async () => {
     const onSelect = vi.fn()
     const other = vi.fn()

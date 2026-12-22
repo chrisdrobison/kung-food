@@ -257,6 +257,13 @@ public sealed class ImportScreen(Device device)
     public Task ShouldShowTheFactAsync(string fact, string text) =>
         Expect(Main.Locator($"[data-recipe-facts] [data-fact='{fact}'] dd")).ToHaveTextAsync(text);
 
+    public async Task ShouldBeForAsync(int servings, string unit)
+    {
+        var stepper = Main.Locator("[data-servings]");
+        await Expect(stepper.GetByRole(AriaRole.Spinbutton)).ToHaveValueAsync($"{servings}");
+        await Expect(stepper).ToContainTextAsync(unit);
+    }
+
     public Task ShouldShowTheAmountOfAsync(string food, string amount) =>
         Expect(
                 Main.Locator("[data-ingredient]")

@@ -210,7 +210,7 @@ describe('a shared recipe', () => {
     expect(app.root.querySelectorAll('[data-ingredient]').length).toBeGreaterThan(0)
     expect(text(app.root)).toContain('Warm the oil.')
     expect(text(app.root.querySelector('[data-notes]'))).toBe('Keeps three days.')
-    expect(text(app.root)).toMatch(/Ingredients.*Metric/)
+    expect(text(app.root)).toMatch(/Ingredients.*US/)
   })
 
   it('has none of the household recipe page\'s controls and no pantry marks', async () => {

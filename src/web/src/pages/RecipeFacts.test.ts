@@ -5,7 +5,9 @@ import type { RecipeDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
+import { chooseFromMenu, menuEntriesOf } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { chooseFactor, scaleMenuButton, scaleWords } from '@/test/recipeToolbar'
 import { frac, household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
@@ -49,17 +51,8 @@ const press = async (app: Mounted, attribute: string) => {
   app.root.querySelector<HTMLButtonElement>(`[${attribute}]`)!.click()
   await flushPromises()
 }
-const choose = async (app: Mounted, label: string) => {
-  const radio = [...app.root.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="Scale"] [role="radio"]')].find(
-    (r) => r.closest('label')?.textContent?.trim() === label,
-  )
-  radio!.click()
-  await flushPromises()
-}
-const checked = (app: Mounted) =>
-  [...app.root.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="Scale"] [role="radio"]')]
-    .filter((r) => r.getAttribute('aria-checked') === 'true')
-    .map((r) => r.closest('label')?.textContent?.trim())
+const factorOn = async (app: Mounted) => (await menuEntriesOf(scaleMenuButton(app.root))).filter((e) => e.getAttribute('aria-checked') === 'true').map((e) => e.textContent!.trim())
+const servingsUnit = (app: Mounted) => text(app, '[data-stepper-unit]')
 const typeServings = async (app: Mounted, value: string) => {
   const input = stepper(app)!
   input.value = value
@@ -79,11 +72,10 @@ afterEach(() => {
 })
 
 describe('the facts of a recipe', () => {
-  it('shows the yield, prep, cook and total as a description list with real labels, near the title', async () => {
+  it('shows prep, cook and total as a description list with real labels, near the title, and leaves the servings to their field', async () => {
     const app = await openRecipe(withFacts({ totalMinutes: 45 }))
 
     expect(facts(app)).toEqual([
-      ['yield', 'Yield', '6 servings'],
       ['prep', 'Prep', '10 min'],
       ['cook', 'Cook', '30 min'],
       ['total', 'Total', '45 min'],
@@ -102,7 +94,7 @@ describe('the facts of a recipe', () => {
   it('shows no total when only one of prep and cook is given', async () => {
     const app = await openRecipe(withFacts({ prepMinutes: 10, cookMinutes: null }))
 
-    expect(facts(app).map(([key]) => key)).toEqual(['yield', 'prep'])
+    expect(facts(app).map(([key]) => key)).toEqual(['prep'])
   })
 
   it('shows hours without minutes as "2 hr"', async () => {
@@ -118,16 +110,13 @@ describe('the facts of a recipe', () => {
     expect(stepper(app)).toBeNull()
   })
 
-  it('shows a yield with no unit as "Servings"', async () => {
-    const app = await openRecipe(withFacts({ yield: { amount: frac(6), amountTo: null, unit: null } }))
+  it.each([
+    ['servings', ['yield', 'Yield', '4 to 6 servings']],
+    [null, ['yield', 'Servings', '4 to 6']],
+  ])('shows a range with the unit %s as the page gave it, as the servings field has only its low end', async (unit, shown) => {
+    const app = await openRecipe(withFacts({ yield: { amount: frac(4), amountTo: frac(6), unit } }))
 
-    expect(facts(app)[0]).toEqual(['yield', 'Servings', '6'])
-  })
-
-  it('shows a range as the page gave it', async () => {
-    const app = await openRecipe(withFacts({ yield: { amount: frac(4), amountTo: frac(6), unit: 'servings' } }))
-
-    expect(facts(app)[0]).toEqual(['yield', 'Yield', '4 to 6 servings'])
+    expect(facts(app)[0]).toEqual(shown)
   })
 })
 
@@ -150,29 +139,31 @@ describe('the notes of a recipe', () => {
 })
 
 describe('scaling by servings', () => {
-  it('offers a labelled Servings stepper that starts at the yield and beside the factor choices', async () => {
+  it('offers a Servings stepper that starts at the yield, with the factors in the menu beside it', async () => {
     const app = await openRecipe(withFacts())
 
     expect(stepper(app)!.value).toBe('6')
-    const label = [...app.root.querySelectorAll('label')].find((l) => l.getAttribute('for') === stepper(app)!.id)
-    expect(label!.textContent!.trim()).toBe('Servings')
-    expect(app.root.querySelector('[data-servings-fewer]')!.getAttribute('aria-label')).toBe('Fewer servings')
-    expect(app.root.querySelector('[data-servings-more]')!.getAttribute('aria-label')).toBe('More servings')
-    expect(checked(app)).toEqual(['1×'])
+    expect(stepper(app)!.getAttribute('aria-label')).toBe('Servings')
+    expect(servingsUnit(app)).toBe('servings')
+    expect(app.root.querySelector('[data-stepper-fewer]')!.getAttribute('aria-label')).toBe('Fewer servings')
+    expect(app.root.querySelector('[data-stepper-more]')!.getAttribute('aria-label')).toBe('More servings')
+    const entries = await menuEntriesOf(scaleMenuButton(app.root))
+    expect(entries.map((e) => e.textContent!.trim())).toEqual(['½×', '1×', '2×', '3×', 'Scale from what you have'])
+    expect(await factorOn(app)).toEqual(['1×'])
   })
 
-  it('takes its label from the yield, and "Servings" when the yield has no unit', async () => {
+  it('takes its name from the yield, and "Servings" when the yield has no unit', async () => {
     const cookies = await openRecipe(withFacts({ yield: { amount: frac(24), amountTo: null, unit: 'cookies' } }))
-    const label = (app: Mounted) => [...app.root.querySelectorAll('label')].find((l) => l.getAttribute('for') === stepper(app)!.id)!.textContent!.trim()
-    expect(label(cookies)).toBe('Cookies')
+    const names = (app: Mounted) => [stepper(app)!.getAttribute('aria-label'), servingsUnit(app)]
+    expect(names(cookies)).toEqual(['Cookies', 'cookies'])
     cookies.stop()
     cookies.root.remove()
 
     const bare = await openRecipe(withFacts({ yield: { amount: frac(6), amountTo: null, unit: null } }))
-    expect(label(bare)).toBe('Servings')
+    expect(names(bare)).toEqual(['Servings', 'servings'])
   })
 
-  it('makes every amount one and a half times its base when the servings are set from 6 to 9, and the yield reads 9 servings', async () => {
+  it('makes every amount one and a half times its base when the servings are set from 6 to 9', async () => {
     const app = await openRecipe(withFacts())
     const before = amounts(app)
 
@@ -181,32 +172,49 @@ describe('scaling by servings', () => {
     expect(before[1]).toBe('4')
     expect(amounts(app)[1]).toBe('6')
     expect(amounts(app)[0]).toBe('½ cup')
-    expect(facts(app)[0]).toEqual(['yield', 'Yield', '9 servings'])
     expect(stepper(app)!.value).toBe('9')
   })
 
-  it('selects no factor choice and says nothing more when 9 servings is not one of the choices', async () => {
+  it('says the factor with a way back whenever the recipe is scaled, and nothing when it is not', async () => {
     const app = await openRecipe(withFacts())
+    expect(scaleWords(app.root)).toBeUndefined()
 
     await typeServings(app, '9')
+    expect(await factorOn(app)).toEqual([])
+    expect(scaleWords(app.root)).toContain('1½×')
 
-    expect(checked(app)).toEqual([])
-    expect(app.root.querySelector('[data-scale-words]')).toBeNull()
+    const reset = app.root.querySelector<HTMLButtonElement>('[data-scale-reset]')!
+    expect(reset.textContent!.trim()).toBe('Reset')
+    reset.focus()
+    reset.click()
+    await flushPromises()
+    expect(stepper(app)!.value).toBe('6')
+    expect(amounts(app)[1]).toBe('4')
+    expect(scaleWords(app.root)).toBeUndefined()
+    expect(document.activeElement).toBe(scaleMenuButton(app.root))
   })
 
-  it('says "Scaled by" when a factor no choice stands for is kept on a recipe with no servings field', async () => {
+  it('has a Scale button in place of the stepper on a recipe with no yield, and still says the factor', async () => {
     localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale: '3/2' }))
     const app = await openRecipe(withFacts({ yield: undefined }))
 
     expect(stepper(app)).toBeNull()
-    expect(checked(app)).toEqual([])
-    expect(app.root.querySelector('[data-scale-words]')!.textContent!.trim()).toBe('Scaled by 1½×')
+    expect(scaleMenuButton(app.root).textContent!.trim()).toBe('Scale')
+    expect(scaleWords(app.root)).toContain('1½×')
   })
 
-  it('says nothing of the scale on a recipe with no servings field when a choice stands for it', async () => {
-    const app = await openRecipe(withFacts({ yield: undefined }))
+  it('opens the dialog of Scale from what you have from the menu', async () => {
+    const app = await openRecipe(withFacts())
 
-    expect(app.root.querySelector('[data-scale-words]')).toBeNull()
+    await chooseFromMenu(scaleMenuButton(app.root), 'Scale from what you have')
+
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Scale from what you have'))
+  })
+
+  it('says "serving" for one', async () => {
+    const app = await openRecipe(withFacts({ yield: { amount: frac(1), amountTo: null, unit: 'servings' } }))
+
+    expect(servingsUnit(app)).toBe('serving')
   })
 
   it('selects the matching factor choice when the servings make one', async () => {
@@ -214,39 +222,35 @@ describe('scaling by servings', () => {
 
     await typeServings(app, '12')
 
-    expect(checked(app)).toEqual(['2×'])
-    expect(app.root.querySelector('[data-scale-words]')).toBeNull()
-    expect(facts(app)[0]![2]).toBe('12 servings')
+    expect(await factorOn(app)).toEqual(['2×'])
   })
 
   it('sets the servings when a factor is chosen, base times factor', async () => {
     const app = await openRecipe(withFacts())
 
-    await choose(app, '3×')
+    await chooseFactor(app.root, '3×')
 
     expect(stepper(app)!.value).toBe('18')
-    expect(facts(app)[0]![2]).toBe('18 servings')
-    await choose(app, '½×')
+    await chooseFactor(app.root, '½×')
     expect(stepper(app)!.value).toBe('3')
   })
 
   it('steps by whole servings with the plus and minus buttons', async () => {
     const app = await openRecipe(withFacts())
 
-    await press(app, 'data-servings-more')
+    await press(app, 'data-stepper-more')
     expect(stepper(app)!.value).toBe('7')
-    await press(app, 'data-servings-fewer')
-    await press(app, 'data-servings-fewer')
+    await press(app, 'data-stepper-fewer')
+    await press(app, 'data-stepper-fewer')
     expect(stepper(app)!.value).toBe('5')
-    expect(facts(app)[0]![2]).toBe('5 servings')
   })
 
   it('cannot go below 1 serving', async () => {
     const app = await openRecipe(withFacts({ yield: { amount: frac(2), amountTo: null, unit: 'servings' } }))
 
-    await press(app, 'data-servings-fewer')
+    await press(app, 'data-stepper-fewer')
     expect(stepper(app)!.value).toBe('1')
-    expect(app.root.querySelector<HTMLButtonElement>('[data-servings-fewer]')!.disabled).toBe(true)
+    expect(app.root.querySelector<HTMLButtonElement>('[data-stepper-fewer]')!.disabled).toBe(true)
   })
 
   it('puts back the servings when what is typed is not at least 1', async () => {
@@ -270,10 +274,9 @@ describe('scaling by servings', () => {
   it('works from a base that is not a whole number, such as 1 1/2 dozen', async () => {
     const app = await openRecipe(withFacts({ yield: { amount: frac(3, 2), amountTo: null, unit: 'dozen' } }))
 
-    expect(facts(app)[0]![2]).toBe('1½ dozen')
-    await press(app, 'data-servings-more')
+    expect([stepper(app)!.value, servingsUnit(app)]).toEqual(['1.5', 'dozen'])
+    await press(app, 'data-stepper-more')
     expect(stepper(app)!.value).toBe('2')
-    expect(facts(app)[0]![2]).toBe('2 dozen')
   })
 
   it('offers only the factor choices for a yield in words, which cannot drive servings', async () => {
@@ -281,7 +284,7 @@ describe('scaling by servings', () => {
 
     expect(facts(app)[0]).toEqual(['yield', 'Yield', 'one 9-inch pie'])
     expect(stepper(app)).toBeNull()
-    await choose(app, '2×')
+    await chooseFactor(app.root, '2×')
     expect(facts(app)[0]![2]).toBe('one 9-inch pie')
     expect(amounts(app)[1]).toBe('8')
   })
@@ -312,10 +315,9 @@ describe('the facts offline', () => {
     localStorage.setItem('kf-signed-in', '1')
     const second = await openRecipe(withFacts(), { 'GET /api/auth/me': offline, 'GET /api/households': offline, [recipePath]: offline })
     expect(second.root.querySelector('main')!.textContent).toContain('saved on this device')
-    expect(facts(second)[0]).toEqual(['yield', 'Yield', '6 servings'])
+    expect(stepper(second)!.value).toBe('6')
 
     await typeServings(second, '9')
-    expect(facts(second)[0]![2]).toBe('9 servings')
     expect(amounts(second)[1]).toBe('6')
     expect(text(second, '[data-notes]')).toContain('Better the next day.')
   })

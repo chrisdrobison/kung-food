@@ -235,23 +235,20 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     public Task ThenTheDraftHasFacts(string amount, string unit, int prep, int cook, int total) =>
         screens.Import.ShouldPrefillTheFactsAsync(amount, unit, prep, cook, total);
 
-    [Then("the recipe shows the yield {string} and the times {string}, {string} and {string}")]
+    [Then("the recipe is for {int} {string} with the times {string}, {string} and {string}")]
     public async Task ThenTheRecipeShowsTheFacts(
-        string yield,
+        int servings,
+        string unit,
         string prep,
         string cook,
         string total
     )
     {
-        await screens.Import.ShouldShowTheFactAsync("yield", yield);
+        await screens.Import.ShouldBeForAsync(servings, unit);
         await screens.Import.ShouldShowTheFactAsync("prep", prep);
         await screens.Import.ShouldShowTheFactAsync("cook", cook);
         await screens.Import.ShouldShowTheFactAsync("total", total);
     }
-
-    [Then("the recipe shows the yield {string}")]
-    public Task ThenTheRecipeShowsTheYield(string yield) =>
-        screens.Import.ShouldShowTheFactAsync("yield", yield);
 
     [Then("the amount of {string} is {string}")]
     public Task ThenTheAmountOfIs(string food, string amount) =>

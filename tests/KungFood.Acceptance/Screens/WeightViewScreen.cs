@@ -10,25 +10,17 @@ public sealed class WeightViewScreen(Device device)
 
     public async Task ChooseUnitsAsync(string label)
     {
-        var option = device
-            .Page.Locator("[role=radiogroup][aria-label=Units] label")
-            .Filter(new() { HasText = label });
-        await option.ClickAsync();
-        await Expect(option.GetByRole(AriaRole.Radio)).ToHaveAttributeAsync("aria-checked", "true");
-    }
-
-    public async Task ChooseWeightUnitAsync(string label)
-    {
-        var option = device
-            .Page.Locator("[role=radiogroup][aria-label='Weight in'] label")
-            .Filter(new() { HasText = label });
-        await option.ClickAsync();
-        await Expect(option.GetByRole(AriaRole.Radio)).ToHaveAttributeAsync("aria-checked", "true");
+        var units = Main.Locator("[data-units-menu]");
+        await units.ClickAsync();
+        await device
+            .Page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = label, Exact = true })
+            .ClickAsync();
+        await Expect(units).ToHaveTextAsync(label);
     }
 
     public async Task SetServingsAsync(int servings)
     {
-        var field = Main.GetByLabel("Servings");
+        var field = Main.GetByRole(AriaRole.Spinbutton, new() { Name = "Servings" });
         await field.FillAsync(servings.ToString());
         await field.BlurAsync();
         await Expect(field).ToHaveValueAsync(servings.ToString());
@@ -49,10 +41,6 @@ public sealed class WeightViewScreen(Device device)
         }
     }
 
-    public async Task ShouldExplainAsync(string note)
-    {
-        await Main.GetByRole(AriaRole.Button, new() { Name = "About estimated weights" })
-            .ClickAsync();
-        await Expect(device.Page.Locator("[data-weight-note]")).ToHaveTextAsync(note);
-    }
+    public async Task ShouldExplainAsync(string note) =>
+        await Expect(Main.Locator("[data-weight-note]")).ToHaveTextAsync(note);
 }

@@ -10,6 +10,8 @@ export interface MenuItem {
   icon?: AppIconName
   danger?: boolean
   disabled?: boolean
+  /** Draws a line above the item. */
+  startsGroup?: boolean
   /** Makes the item a menu item checkbox that says whether it is on; choosing the one that is on does nothing. */
   checked?: boolean
   to?: string
@@ -56,7 +58,7 @@ const entries = computed<DropdownMenuItem[]>(() => {
           }
         : undefined,
   })
-  const plain = props.items.filter((item) => !item.danger).map(toEntry)
+  const plain = props.items.filter((item) => !item.danger).flatMap((item): DropdownMenuItem[] => (item.startsGroup ? [{ type: 'separator' }, toEntry(item)] : [toEntry(item)]))
   const danger = props.items.filter((item) => item.danger).map(toEntry)
   return plain.length > 0 && danger.length > 0 ? [...plain, { type: 'separator' }, ...danger] : [...plain, ...danger]
 })

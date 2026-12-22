@@ -89,7 +89,7 @@ const correctButtons = (app: Mounted) => [...app.root.querySelectorAll<HTMLButto
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
 const inDialog = (selector: string) => dialog()!.querySelector<HTMLElement>(selector)!
 const dialogButtons = () => [...dialog()!.querySelectorAll('button')].map((b) => b.textContent!.trim())
-const infoButton = (app: Mounted) => app.root.querySelector('main button[aria-label="About estimated weights"]')
+const pageNote = (app: Mounted) => app.root.querySelector('main [data-weight-note]')
 
 async function openDialog(app: Mounted, at = 0) {
   correctButtons(app)[at]!.click()
@@ -221,12 +221,12 @@ describe('correcting a weight on the recipe page', () => {
   it('shows the note about estimates only while a line is still a USDA estimate', async () => {
     flour = own(240, 'cup', 120)
     const app = await open()
-    expect(infoButton(app)).not.toBeNull()
+    expect(pageNote(app)).not.toBeNull()
 
     eggs = own(168, 'large', 56)
     const all = await open(`/recipes/${soupId}`, false)
     expect(amounts(all).slice(0, 2)).toEqual(['240 g', '170 g'])
-    expect(all.root.querySelector('main button[aria-label="About estimated weights"]')).toBeNull()
+    expect(pageNote(all)).toBeNull()
   })
 
   it('shows a household weight in cook mode and offers no correction there', async () => {

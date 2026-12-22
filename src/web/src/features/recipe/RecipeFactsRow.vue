@@ -14,7 +14,7 @@ const facts = computed(() => {
   const rows: { key: string; label: string; text: string; derived?: boolean }[] = []
   if (props.recipe.yield) {
     const shown = yieldFact(props.recipe.yield, props.factor)
-    if (shown.text) rows.push({ key: 'yield', ...shown })
+    if (shown?.text) rows.push({ key: 'yield', ...shown })
   }
   for (const time of timeFacts(props.recipe))
     rows.push({ key: time.key, label: time.label, text: formatMinutes(time.minutes), derived: time.derived })

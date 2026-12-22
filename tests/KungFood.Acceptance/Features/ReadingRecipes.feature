@@ -32,6 +32,21 @@ Feature: Reading recipes
     Then the recipe shows its photo
     And the ingredient "red lentils" is inside the window and above the tab bar
 
+  @phone
+  Scenario: Six ingredients in two groups are above the tab bar on a phone
+    Given "Casey Cook" has created an account and is signed in
+    And my household has a recipe "Lemon cake" with the ingredients
+      | group   | ingredient        |
+      | Cake    | 2 cups flour      |
+      | Cake    | 1 cup sugar       |
+      | Cake    | 3 eggs            |
+      | Topping | 1 cup yogurt      |
+      | Topping | 1 tbsp honey      |
+      | Topping | 1 tsp lemon juice |
+    When I open my recipes
+    And I open the recipe "Lemon cake"
+    Then the ingredient "lemon juice" is inside the window and above the tab bar
+
   Scenario: The ingredients stay in the window while a long method is read
     Given "Casey Cook" has created an account and is signed in
     And my window is 1280 by 800 pixels

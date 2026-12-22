@@ -2,6 +2,7 @@ import {
   type Ratio,
   compare,
   displayQuantity,
+  equals,
   exact,
   floor,
   isInteger,
@@ -45,12 +46,19 @@ export const servingsBase = (recipeYield: RecipeYield | undefined): Ratio | null
 
 const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** What the stepper is called: the yield's unit, or "Servings" when it has none. */
+/** What the servings field is called: the yield's unit, or "Servings" when it has none. */
 export const servingsLabel = (recipeYield: RecipeYield) => (recipeYield.unit ? capitalised(recipeYield.unit) : 'Servings')
 
-/** The yield for the facts row at a scale: its label and text. Words only when it has no amount. */
-export function yieldFact(recipeYield: RecipeYield, factor: Ratio): { label: string; text: string } {
+/** What is counted, as shown after the number: "servings", "cookies", or "serving" for one. */
+export function servingsUnit(recipeYield: RecipeYield, servings: Ratio): string {
+  const unit = recipeYield.unit || 'servings'
+  return unit === 'servings' && equals(servings, ratio(1n)) ? 'serving' : unit
+}
+
+/** The yield for the facts row at a scale, when the servings field does not say it all: a range, or words with no amount. */
+export function yieldFact(recipeYield: RecipeYield, factor: Ratio): { label: string; text: string } | null {
   if (!recipeYield.amount) return { label: 'Yield', text: recipeYield.unit ?? '' }
+  if (!recipeYield.amountTo) return null
   const amount = yieldText(scaleYield(recipeYield.amount, recipeYield.amountTo, factor))
   return recipeYield.unit ? { label: 'Yield', text: `${amount} ${recipeYield.unit}` } : { label: 'Servings', text: amount }
 }
