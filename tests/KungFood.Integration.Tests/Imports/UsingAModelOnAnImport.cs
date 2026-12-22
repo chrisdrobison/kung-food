@@ -78,7 +78,7 @@ public class UsingAModelOnAnImport
     private async Task<int> RecipeCountAsync(Caller who) =>
         (await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who))).Value.Count;
 
-    private static CreateRecipe Reviewed(Caller sam, Guid importId, bool aiReviewed) =>
+    private static CreateRecipe Reviewed(Caller sam, Guid importId) =>
         new(
             sam,
             "Smoky Lentil Stew",
@@ -89,8 +89,7 @@ public class UsingAModelOnAnImport
                 ),
             ],
             [new StepGroupDraft(null, [new("Heat the oil in a pot.")])],
-            importId,
-            aiReviewed
+            importId
         );
 
     [Test]
@@ -433,7 +432,7 @@ public class UsingAModelOnAnImport
             RecipePageHtml.Of("Stew", Doubtful(ImportFlows.Tag()), ["Cook."])
         );
 
-        var saved = await App.Send<Result<Recipe>>(Reviewed(sam, import.Id, false));
+        var saved = await App.Send<Result<Recipe>>(Reviewed(sam, import.Id));
 
         await Assert.That(saved.IsSuccess).IsTrue();
     }
@@ -519,31 +518,14 @@ public class UsingAModelOnAnImport
     }
 
     [Test]
-    public async Task A_draft_with_anything_from_the_model_is_not_saved_until_the_member_confirms_it()
+    public async Task A_recipe_saved_from_an_ai_filled_draft_says_a_model_filled_gaps_and_which()
     {
         var sam = await App.NewHouseholdAsync();
         var title = $"Smoky Lentil Stew {ImportFlows.Tag()}";
         App.Models.Answer(ModelAsk.Mentioning(title), WholePage(title), Used());
         var import = await ImportedAsync(sam, BareHtml(BareLines(title)));
 
-        var refused = await App.Send<Result<Recipe>>(Reviewed(sam, import.Id, false));
-
-        await Assert.That(refused.IsFailed).IsTrue();
-        await Assert.That(refused.Errors.Single()).IsTypeOf<ImportNeedsAiReview>();
-        await Assert.That(await RecipeCountAsync(sam)).IsEqualTo(0);
-        var kept = await ImportFlows.ReadAsync(App, sam, import.Id);
-        await Assert.That(kept.Status).IsEqualTo(ImportStatus.Drafted);
-    }
-
-    [Test]
-    public async Task A_confirmed_draft_saves_and_the_recipe_says_a_model_filled_gaps_and_which()
-    {
-        var sam = await App.NewHouseholdAsync();
-        var title = $"Smoky Lentil Stew {ImportFlows.Tag()}";
-        App.Models.Answer(ModelAsk.Mentioning(title), WholePage(title), Used());
-        var import = await ImportedAsync(sam, BareHtml(BareLines(title)));
-
-        var saved = await App.Send<Result<Recipe>>(Reviewed(sam, import.Id, true));
+        var saved = await App.Send<Result<Recipe>>(Reviewed(sam, import.Id));
 
         await Assert.That(saved.IsSuccess).IsTrue();
         var provenance = (await App.Send<Result<Recipe>>(new GetRecipe(sam, saved.Value.Id)))
@@ -554,7 +536,7 @@ public class UsingAModelOnAnImport
     }
 
     [Test]
-    public async Task A_draft_with_nothing_from_the_model_saves_without_the_confirmation_and_names_no_model()
+    public async Task A_recipe_saved_from_a_draft_with_nothing_from_the_model_names_no_model()
     {
         var sam = await App.NewHouseholdAsync();
         var import = await ImportedAsync(
@@ -562,7 +544,7 @@ public class UsingAModelOnAnImport
             RecipePageHtml.Of($"Buttermilk Pancakes {ImportFlows.Tag()}", Eggs, Steps, image: Photo)
         );
 
-        var saved = await App.Send<Result<Recipe>>(Reviewed(sam, import.Id, false));
+        var saved = await App.Send<Result<Recipe>>(Reviewed(sam, import.Id));
 
         await Assert.That(saved.IsSuccess).IsTrue();
         await Assert.That(saved.Value.Provenance!.AiModel).IsNull();
@@ -637,7 +619,7 @@ public class UsingAModelOnAnImport
         var sam = await App.NewHouseholdAsync();
         var title = $"Buttermilk Pancakes {ImportFlows.Tag()}";
         var first = await ImportedAsync(sam, RecipePageHtml.Of(title, Eggs, Steps));
-        await App.Send<Result<Recipe>>(Reviewed(sam, first.Id, false));
+        await App.Send<Result<Recipe>>(Reviewed(sam, first.Id));
 
         var read = await App.Send<Result>(new ReadImportWithAi(sam, first.Id));
 

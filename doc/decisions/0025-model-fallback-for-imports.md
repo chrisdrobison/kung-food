@@ -75,3 +75,7 @@ A page's data can be complete and still poor: a flat ingredient list where the p
 Added later: see [ADR 0162](0162-an-import-ignores-robots-txt.md) for a page whose text is its description.
 
 Added later: see [ADR 0164](0164-youtube-videos-are-read-with-yt-dlp.md) for a YouTube video, whose text is its description and captions.
+
+## Addendum, 2026-12-22: saving is the confirmation
+
+This replaces decision 7. The member reads the draft on the review screen, where every AI part is still marked, and pressing Save is the approval. So there is no box to tick, no `aiReviewed` in the request and no `import-needs-ai-review` refusal, and the notice says only "AI filled in part of this recipe". `needsAiReview` stays on the draft, to show the notice. This holds for scans too ([ADR 0031](0031-reading-scans-and-photos-with-a-model.md)).

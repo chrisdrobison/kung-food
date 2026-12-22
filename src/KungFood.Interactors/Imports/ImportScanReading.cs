@@ -10,7 +10,7 @@ namespace KungFood.Interactors.Imports;
 /// <summary>
 /// Reads a file that has no text with a vision model: a scanned PDF (sent as the PDF), a photo, or the pictures of a Word file.
 /// It runs only when code found no text. Any refusal fails the import with a plain reason and no draft; the draft is a proposal
-/// that is marked in full as given by the model, so the member confirms it before saving.
+/// that is marked in full as given by the model, so the review screen marks it before the member saves.
 /// </summary>
 internal static class ImportScanReading
 {

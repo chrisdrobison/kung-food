@@ -816,13 +816,6 @@ internal static class Problems
         "`POST .../imports/{importId}/ai-reading` named an import with no text of its own: a scan or photo, which a model has read already, a Paprika recipe, or a page with nothing visible. No model was asked and the draft is unchanged."
     );
 
-    internal static readonly Problem ImportNeedsAiReview = new(
-        "urn:kungfood:problem:import-needs-ai-review",
-        "The parts a model filled in must be confirmed before saving",
-        StatusCodes.Status409Conflict,
-        "A recipe was to be saved from an import whose draft has parts a model filled in or ingredient lines a model read (`needsAiReview`), and the request did not say `aiReviewed: true`. Nothing is saved and the import stays drafted."
-    );
-
     internal static readonly Problem ImportChoiceInvalid = new(
         "urn:kungfood:problem:import-choice-invalid",
         "That is not a choice among the recipes found",

@@ -15,7 +15,7 @@ public sealed record ImportDraftLine(
     bool Unsure
 )
 {
-    /// <summary>True when a model read this line and the checks passed; the member must confirm it. The line's text is still the page's.</summary>
+    /// <summary>True when a model read this line and the checks passed; the review screen marks it. The line's text is still the page's.</summary>
     public bool SuggestedByAi { get; init; }
 
     /// <summary>True when the parser read this line but it still looks read wrongly (see <see cref="LineDoubt"/>). The line is not unsure and needs no confirmation.</summary>

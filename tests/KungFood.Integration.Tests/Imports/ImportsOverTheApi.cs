@@ -110,22 +110,10 @@ public class ImportsOverTheApi
                 new { name = (string?)null, steps = new[] { new { text = "Mix and knead." } } },
             },
         };
-        var unconfirmed = await browser.Post($"/api/households/{household}/recipes", body);
-        var confirmed = await browser.Post(
-            $"/api/households/{household}/recipes",
-            new
-            {
-                body.title,
-                body.importId,
-                body.ingredientGroups,
-                body.stepGroups,
-                aiReviewed = true,
-            }
-        );
+        var saved = await browser.Post($"/api/households/{household}/recipes", body);
 
-        await AssertProblem(unconfirmed, HttpStatusCode.Conflict, "import-needs-ai-review");
-        await Assert.That(confirmed.StatusCode).IsEqualTo(HttpStatusCode.Created);
-        var provenance = (await confirmed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(
+        await Assert.That(saved.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        var provenance = (await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty(
             "provenance"
         );
         await Assert.That(provenance.GetProperty("method").GetString()).IsEqualTo("PageText");
@@ -242,22 +230,12 @@ public class ImportsOverTheApi
         await Assert.That(draft.GetProperty("needsAiReview").GetBoolean()).IsTrue();
         await Assert.That(draft.GetProperty("aiFilled").GetProperty("steps").GetBoolean()).IsTrue();
 
-        var unconfirmed = await browser.Post(
+        var saved = await browser.Post(
             $"/api/households/{household}/recipes",
             new { title = "Photographed Soup", importId }
         );
-        var confirmed = await browser.Post(
-            $"/api/households/{household}/recipes",
-            new
-            {
-                title = "Photographed Soup",
-                importId,
-                aiReviewed = true,
-            }
-        );
-        await AssertProblem(unconfirmed, HttpStatusCode.Conflict, "import-needs-ai-review");
-        await Assert.That(confirmed.StatusCode).IsEqualTo(HttpStatusCode.Created);
-        var recipeId = (await confirmed.Content.ReadFromJsonAsync<JsonElement>())
+        await Assert.That(saved.StatusCode).IsEqualTo(HttpStatusCode.Created);
+        var recipeId = (await saved.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("id")
             .GetGuid();
         var provenance = (

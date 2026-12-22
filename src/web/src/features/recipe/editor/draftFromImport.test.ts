@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ImportDraftDetail, ImportDraftLineDetail } from '@/api'
 import { createRecipeEditor } from './recipeEditor'
-import { aiReviewOf } from './aiReview'
 import { draftFromImport } from './draftFromImport'
 
 const importLine = (over: Partial<ImportDraftLineDetail> = {}): ImportDraftLineDetail => ({
@@ -141,25 +140,6 @@ describe('what a model filled in', () => {
     const lines = draftFromImport(marked()).ingredientGroups[0]!.lines
 
     expect(lines.map((l) => l.imported!.suggestedByAi)).toEqual([false, true])
-  })
-
-  it('sends the confirmation only when something was filled in, and as what the member ticked', () => {
-    const detail = marked()
-    const editor = createRecipeEditor({ importId: 'import-1', draft: draftFromImport(detail), ai: aiReviewOf(detail) })
-
-    expect(editor.toNewRecipe().aiReviewed).toBe(false)
-    editor.aiConfirmed.value = true
-    expect(editor.toNewRecipe().aiReviewed).toBe(true)
-    expect(createRecipeEditor({ importId: 'import-1', draft: draftFromImport(imported()) }).toNewRecipe()).not.toHaveProperty('aiReviewed')
-  })
-
-  it('does not count the confirmation as a change that would be lost on leaving', () => {
-    const detail = marked()
-    const editor = createRecipeEditor({ importId: 'import-1', draft: draftFromImport(detail), ai: aiReviewOf(detail) })
-
-    editor.aiConfirmed.value = true
-
-    expect(editor.dirty.value).toBe(false)
   })
 
   it('marks the lines of pasted text as pasted so the editor says "As pasted"', () => {

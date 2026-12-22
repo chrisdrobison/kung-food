@@ -242,7 +242,6 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
   const detail = source && !imported ? (source as RecipeDetail) : undefined
   const importId = imported?.importId
   const ai = imported?.ai
-  const aiConfirmed = ref(false)
   const draft = reactive<RecipeDraft>(imported ? imported.draft : detail ? draftOf(detail) : blankDraft())
   const baseline = ref(snapshotOf(draft))
   let version: RecipeDetail['version'] | null = detail?.version ?? null
@@ -492,7 +491,6 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
       })),
       ...factsBody(draft),
       ...(importId === undefined ? {} : { importId }),
-      ...(ai === undefined ? {} : { aiReviewed: aiConfirmed.value }),
       ...(keepPhoto === undefined ? {} : { keepPhoto }),
     }
   }
@@ -575,7 +573,6 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     draft,
     dirty,
     ai,
-    aiConfirmed,
     set,
     setLineText,
     setChip,
