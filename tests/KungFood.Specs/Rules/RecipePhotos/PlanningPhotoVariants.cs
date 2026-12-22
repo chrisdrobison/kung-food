@@ -21,7 +21,7 @@ public class PlanningPhotoVariants
         int[] expected
     )
     {
-        await Assert.That(RecipePhotoRules.EdgesFor(longest)).IsEquivalentTo(expected);
+        await Assert.That(RecipePhotoRules.ChooseEdges(longest)).IsEquivalentTo(expected);
     }
 
     [Test]
@@ -33,7 +33,7 @@ public class PlanningPhotoVariants
             [.. Enumerable.Range(0, 64).SelectMany(_ => new byte[] { 255, 0, 0 })]
         );
 
-        var hash = Blurhash.Of(red);
+        var hash = Blurhash.EncodeAutoComponents(red);
 
         await Assert.That(hash.Length).IsEqualTo(4 + 2 * 4 * 3);
         await Assert.That(hash[0]).IsEqualTo('L');
@@ -46,7 +46,7 @@ public class PlanningPhotoVariants
     {
         var picture = new ImagePreview(4, 8, new byte[4 * 8 * 3]);
 
-        var hash = Blurhash.Of(picture);
+        var hash = Blurhash.EncodeAutoComponents(picture);
 
         await Assert.That(hash.Length).IsEqualTo(4 + 2 * 3 * 4);
         await Assert.That(hash[..1]).IsEqualTo("T");
@@ -65,7 +65,7 @@ public class PlanningPhotoVariants
             ]
         );
 
-        var hash = Blurhash.Of(gradient);
+        var hash = Blurhash.EncodeAutoComponents(gradient);
 
         await Assert.That(hash).IsEqualTo("L?GdZ9b*bJo_HQbpfkbZGUj@jtbG");
         await Assert

@@ -36,13 +36,13 @@ public class EditingASharedCookbook
                     a,
                     "Pie",
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
-                            [new IngredientLineDraft("2 cups flour", 2, 1, "cup", "flour", null)]
+                            [new IngredientLineInput("2 cups flour", 2, 1, "cup", "flour", null)]
                         ),
                     ],
-                    [new StepGroupDraft(null, [new StepDraft("Bake it.")])],
-                    Facts: new RecipeFactsDraft(Tags: ["dessert", "Sunday"]),
+                    [new StepGroupInput(null, [new StepInput("Bake it.")])],
+                    Facts: new RecipeFactsInput(Tags: ["dessert", "Sunday"]),
                     Provenance: new RecipeProvenance(
                         new Uri("https://example.com/pie"),
                         ExtractionSource.JsonLd,
@@ -73,7 +73,7 @@ public class EditingASharedCookbook
         Cookbook cookbook,
         Recipe seen,
         string text,
-        RecipeFactsDraft? facts = null
+        RecipeFactsInput? facts = null
     ) =>
         await App.Send<Result<Recipe>>(
             new UpdateSharedRecipe(
@@ -83,10 +83,10 @@ public class EditingASharedCookbook
                 seen.Version,
                 seen.Title,
                 [
-                    new IngredientGroupDraft(
+                    new IngredientGroupInput(
                         null,
                         [
-                            new IngredientLineDraft(
+                            new IngredientLineInput(
                                 text,
                                 null,
                                 null,
@@ -100,9 +100,9 @@ public class EditingASharedCookbook
                     ),
                 ],
                 [
-                    new StepGroupDraft(
+                    new StepGroupInput(
                         null,
-                        [new StepDraft("Bake it.", seen.StepGroups[0].Steps[0].Id)],
+                        [new StepInput("Bake it.", seen.StepGroups[0].Steps[0].Id)],
                         seen.StepGroups[0].Id
                     ),
                 ],
@@ -175,7 +175,7 @@ public class EditingASharedCookbook
             new RecordCookLogEntry(
                 a,
                 pie.Id,
-                new CookLogDraft(new DateOnly(2026, 12, 8), 1, 1, null, [])
+                new CookLogEntryInput(new DateOnly(2026, 12, 8), 1, 1, null, [])
             )
         );
         await App.Send<Result<RecipePhoto>>(
@@ -196,7 +196,7 @@ public class EditingASharedCookbook
             cookbook,
             await SharedReadAsync(b, cookbook, pie.Id),
             "3 cups flour",
-            tagsInTheRequest ? new RecipeFactsDraft(Tags: ["quick", "vegan"]) : null
+            tagsInTheRequest ? new RecipeFactsInput(Tags: ["quick", "vegan"]) : null
         );
 
         var after = await OwnReadAsync(a, pie.Id);
@@ -233,13 +233,13 @@ public class EditingASharedCookbook
                 "Apple pie",
                 [],
                 [],
-                new RecipeFactsDraft(Tags: ["dessert"])
+                new RecipeFactsInput(Tags: ["dessert"])
             )
         );
 
         var refused = await ChangeFlourAsync(b, cookbook, seen, "3 cups flour");
 
-        await Assert.That(refused.HasError<RecipeChanged>()).IsTrue();
+        await Assert.That(refused.HasError<RecipeVersionConflict>()).IsTrue();
         await Assert.That((await OwnReadAsync(a, pie.Id)).Title).IsEqualTo("Apple pie");
         await Assert.That((await HistoryAsync(a, pie.Id)).Count).IsEqualTo(2);
     }

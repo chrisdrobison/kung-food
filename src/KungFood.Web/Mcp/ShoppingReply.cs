@@ -10,33 +10,33 @@ internal static class ShoppingReply
 {
     public static CallToolResult From(ShoppingListView list)
     {
-        var output = Output(list);
-        return McpReply.Success(Text(output), output);
+        var output = BuildOutput(list);
+        return McpReply.Success(FormatText(output), output);
     }
 
-    public static ShoppingListOutput Output(ShoppingListView list)
+    public static ShoppingListOutput BuildOutput(ShoppingListView list)
     {
         var aisles = list
             .Aisles.Select(a => new ShoppingAisleOutput(
-                a.Aisle is { } aisle ? Words(aisle.ToString()) : null,
-                [.. a.Items.Select(Item)]
+                a.Aisle is { } aisle ? SplitPascalCase(aisle.ToString()) : null,
+                [.. a.Items.Select(ToItemOutput)]
             ))
             .ToList();
         var items = aisles.SelectMany(a => a.Items).ToList();
         return new ShoppingListOutput(items.Count, items.Count(i => i.Checked), aisles);
     }
 
-    private static ShoppingItemOutput Item(ShoppingItemView view) =>
+    private static ShoppingItemOutput ToItemOutput(ShoppingItemView view) =>
         new(
             view.Item.Id,
             view.Item.Text,
             view.Item.Checked,
-            Amount(view.Amount),
+            FormatAmount(view.Amount),
             view.Amount.Estimate,
             [.. view.Item.Contributions.Select(c => c.RecipeTitle).OfType<string>().Distinct()]
         );
 
-    private static string? Amount(ShoppingAmount amount) =>
+    private static string? FormatAmount(ShoppingAmount amount) =>
         amount.Parts.Count == 0
             ? null
             : (amount.Estimate ? "~" : "")
@@ -49,10 +49,10 @@ internal static class ShoppingReply
                     )
                 );
 
-    private static string Words(string name) =>
+    private static string SplitPascalCase(string name) =>
         string.Concat(name.Select((c, i) => i > 0 && char.IsUpper(c) ? $" {c}" : c.ToString()));
 
-    public static string Text(ShoppingListOutput list)
+    public static string FormatText(ShoppingListOutput list)
     {
         if (list.ItemCount == 0)
             return "The shopping list is empty.";

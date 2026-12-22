@@ -22,7 +22,9 @@ internal sealed class ArchiveSizeLimitAttribute : Attribute, IResourceFilter
         if (request.ContentLength > BodyLimit)
         {
             context.Result = new ObjectResult(
-                Problems.ArchiveTooLarge.Refusing(ArchiveSentences.Of(ArchiveProblem.TooLarge))
+                Problems.ArchiveTooLarge.CreateProblemDetails(
+                    ArchiveSentences.DescribeProblem(ArchiveProblem.TooLarge)
+                )
             )
             {
                 StatusCode = Problems.ArchiveTooLarge.Status,

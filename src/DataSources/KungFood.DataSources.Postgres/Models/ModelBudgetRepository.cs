@@ -9,7 +9,7 @@ namespace KungFood.DataSources.Postgres.Models;
 
 internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudgetRepository
 {
-    public async Task<StoredModelBudgets> ForHouseholdAsync(
+    public async Task<StoredModelBudgets> GetForHouseholdAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
@@ -24,10 +24,10 @@ internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudget
                         .FirstOrDefaultAsync(cancellationToken),
                 cancellationToken
             ),
-            await SavedDefaultAsync(cancellationToken)
+            await FindSavedDefaultAsync(cancellationToken)
         );
 
-    public Task<decimal?> SavedDefaultAsync(CancellationToken cancellationToken = default) =>
+    public Task<decimal?> FindSavedDefaultAsync(CancellationToken cancellationToken = default) =>
         db
             .ServerSettings.AsNoTracking()
             .Where(s => s.Id == 1)
@@ -40,7 +40,7 @@ internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudget
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 await LockAsync(cancellationToken);
@@ -62,7 +62,7 @@ internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudget
                     AdminActionNames.Server,
                     Guid.Empty,
                     "Model budget",
-                    Dollars(usd),
+                    FormatDollars(usd),
                     at,
                     cancellationToken
                 );
@@ -101,7 +101,7 @@ internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudget
                     AdminActionNames.Household,
                     household.Id,
                     household.Name,
-                    usd is { } amount ? Dollars(amount) : null,
+                    usd is { } amount ? FormatDollars(amount) : null,
                     at,
                     cancellationToken
                 );
@@ -150,6 +150,6 @@ internal sealed class ModelBudgetRepository(KungFoodDbContext db) : IModelBudget
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static string Dollars(decimal usd) =>
+    private static string FormatDollars(decimal usd) =>
         "$" + usd.ToString("0.00", CultureInfo.InvariantCulture);
 }

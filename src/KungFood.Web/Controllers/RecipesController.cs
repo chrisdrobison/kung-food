@@ -48,12 +48,12 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     )
     {
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<RecipeListing>>>(
-            new ListRecipes(HttpContext.Caller(), q, tag, cookbook),
+            new ListRecipes(HttpContext.GetCaller(), q, tag, cookbook),
             cancellationToken
         );
         return listed.IsSuccess
             ? Ok((IReadOnlyList<RecipeListItem>)[.. listed.Value.Select(r => r.ToListItem())])
-            : Refused(listed);
+            : ToRefusal(listed);
     }
 
     /// <summary>Lists the tags in use on the household's recipes.</summary>
@@ -75,7 +75,7 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     )
     {
         var tags = await bus.InvokeAsync<IReadOnlyList<RecipeTagCount>>(
-            new ListRecipeTags(HttpContext.Caller()),
+            new ListRecipeTags(HttpContext.GetCaller()),
             cancellationToken
         );
         return Ok(
@@ -109,12 +109,12 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     )
     {
         var renamed = await bus.InvokeAsync<Result<RecipeTagCount>>(
-            new RenameTag(HttpContext.Caller(), request.From ?? "", request.To ?? ""),
+            new RenameTag(HttpContext.GetCaller(), request.From ?? "", request.To ?? ""),
             cancellationToken
         );
         return renamed.IsSuccess
             ? Ok(new RecipeTagItem(renamed.Value.Label, renamed.Value.Count))
-            : Refused(renamed);
+            : ToRefusal(renamed);
     }
 
     /// <summary>Reads one recipe with its groups, lines and steps.</summary>
@@ -134,10 +134,10 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     )
     {
         var read = await bus.InvokeAsync<Result<Recipe>>(
-            new GetRecipe(HttpContext.Caller(), recipeId),
+            new GetRecipe(HttpContext.GetCaller(), recipeId),
             cancellationToken
         );
-        return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
+        return read.IsSuccess ? Ok(read.Value.ToDetail()) : ToRefusal(read);
     }
 
     /// <summary>Creates a recipe from parts the caller has already structured.</summary>
@@ -166,7 +166,7 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     )
     {
         var created = await bus.InvokeAsync<Result<Recipe>>(
-            request.ToCommand(HttpContext.Caller()),
+            request.ToCommand(HttpContext.GetCaller()),
             cancellationToken
         );
         return created.IsSuccess
@@ -175,7 +175,7 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
                 new { householdId, recipeId = created.Value.Id },
                 created.Value.ToDetail()
             )
-            : Refused(created);
+            : ToRefusal(created);
     }
 
     /// <summary>Replaces a recipe's title, ingredient groups, lines and steps, in the order given.</summary>
@@ -200,15 +200,15 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult<RecipeDetail>> Update(
         Guid householdId,
         Guid recipeId,
-        UpdatedRecipe request,
+        RecipeUpdate request,
         CancellationToken cancellationToken
     )
     {
         var updated = await bus.InvokeAsync<Result<Recipe>>(
-            request.ToCommand(HttpContext.Caller(), recipeId),
+            request.ToCommand(HttpContext.GetCaller(), recipeId),
             cancellationToken
         );
-        return updated.IsSuccess ? Ok(updated.Value.ToDetail()) : Refused(updated);
+        return updated.IsSuccess ? Ok(updated.Value.ToDetail()) : ToRefusal(updated);
     }
 
     /// <summary>Lists the saves of a recipe, newest first.</summary>
@@ -229,12 +229,12 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     )
     {
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<RecipeVersionListing>>>(
-            new ListRecipeVersions(HttpContext.Caller(), recipeId),
+            new ListRecipeVersions(HttpContext.GetCaller(), recipeId),
             cancellationToken
         );
         return listed.IsSuccess
             ? Ok((IReadOnlyList<RecipeVersionSummary>)[.. listed.Value.Select(v => v.ToSummary())])
-            : Refused(listed);
+            : ToRefusal(listed);
     }
 
     /// <summary>Tells what changed in a recipe from one saved version to another, in recipe terms.</summary>
@@ -260,12 +260,12 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     )
     {
         var compared = await bus.InvokeAsync<Result<IReadOnlyList<RecipeChange>>>(
-            new CompareRecipeVersions(HttpContext.Caller(), recipeId, since, version),
+            new CompareRecipeVersions(HttpContext.GetCaller(), recipeId, since, version),
             cancellationToken
         );
         return compared.IsSuccess
             ? Ok((IReadOnlyList<RecipeChangeDetail>)[.. compared.Value.Select(c => c.ToDetail())])
-            : Refused(compared);
+            : ToRefusal(compared);
     }
 
     /// <summary>Makes a recipe match one of its saved versions and saves that as a new version.</summary>
@@ -289,15 +289,15 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
         Guid householdId,
         Guid recipeId,
         int version,
-        RestoreRecipe request,
+        RecipeRestore request,
         CancellationToken cancellationToken
     )
     {
         var restored = await bus.InvokeAsync<Result<Recipe>>(
-            new RestoreRecipeVersion(HttpContext.Caller(), recipeId, version, request.Version),
+            new RestoreRecipeVersion(HttpContext.GetCaller(), recipeId, version, request.Version),
             cancellationToken
         );
-        return restored.IsSuccess ? Ok(restored.Value.ToDetail()) : Refused(restored);
+        return restored.IsSuccess ? Ok(restored.Value.ToDetail()) : ToRefusal(restored);
     }
 
     /// <summary>Deletes a recipe with its history.</summary>
@@ -321,83 +321,85 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
     )
     {
         var deleted = await bus.InvokeAsync<Result>(
-            new DeleteRecipe(HttpContext.Caller(), recipeId),
+            new DeleteRecipe(HttpContext.GetCaller(), recipeId),
             cancellationToken
         );
-        return deleted.IsSuccess ? NoContent() : Refused(deleted);
+        return deleted.IsSuccess ? NoContent() : ToRefusal(deleted);
     }
 
-    private ActionResult Refused(ResultBase result)
+    private ActionResult ToRefusal(ResultBase result)
     {
         switch (result.Errors[0])
         {
-            case RecipeInvalid or RecipeTagInvalid or RecipeChanged:
+            case RecipeInvalid or RecipeTagInvalid or RecipeVersionConflict:
                 var saving = RecipeRefusals.ToProblem(result.Errors[0])!;
                 return StatusCode(saving.Status!.Value, saving);
             case TagNameInvalid refusal:
-                var nameProblem = Problems.TagNameInvalid.Refusing(
-                    $"The new tag name is not valid: {RecipeRefusals.TagWords(refusal.Problem)}."
+                var nameProblem = Problems.TagNameInvalid.CreateProblemDetails(
+                    $"The new tag name is not valid: {RecipeRefusals.DescribeTagProblem(refusal.Problem)}."
                 );
-                nameProblem.Extensions["reason"] = RecipeRefusals.TagReason(refusal.Problem);
+                nameProblem.Extensions["reason"] = RecipeRefusals.GetTagReasonCode(refusal.Problem);
                 return StatusCode(Problems.TagNameInvalid.Status, nameProblem);
             case NoSuchTag:
                 return StatusCode(
                     Problems.NoSuchTag.Status,
-                    Problems.NoSuchTag.Refusing("No recipe in this household has that tag.")
+                    Problems.NoSuchTag.CreateProblemDetails(
+                        "No recipe in this household has that tag."
+                    )
                 );
             case TooManyTagFilters:
                 return StatusCode(
                     Problems.RecipeTagFilterTooMany.Status,
-                    Problems.RecipeTagFilterTooMany.Refusing(
+                    Problems.RecipeTagFilterTooMany.CreateProblemDetails(
                         $"A list can be filtered by at most {RecipeTags.FilterMax} tags."
                     )
                 );
             case NoSuchCookbook:
                 return StatusCode(
                     Problems.NoSuchCookbook.Status,
-                    Problems.NoSuchCookbook.Refusing(
+                    Problems.NoSuchCookbook.CreateProblemDetails(
                         "There is no cookbook with that id in this household."
                     )
                 );
             case NoSuchRecipe:
                 return StatusCode(
                     Problems.NoSuchRecipe.Status,
-                    Problems.NoSuchRecipe.Refusing(
+                    Problems.NoSuchRecipe.CreateProblemDetails(
                         "There is no recipe with that id in this household."
                     )
                 );
             case NoSuchImport:
                 return StatusCode(
                     Problems.NoSuchImport.Status,
-                    Problems.NoSuchImport.Refusing(
+                    Problems.NoSuchImport.CreateProblemDetails(
                         "There is no import with that id in this household."
                     )
                 );
             case ImportHasNoDraft:
                 return StatusCode(
                     Problems.ImportHasNoDraft.Status,
-                    Problems.ImportHasNoDraft.Refusing(
+                    Problems.ImportHasNoDraft.CreateProblemDetails(
                         "The import has no draft to save a recipe from."
                     )
                 );
             case ImportAlreadySaved:
                 return StatusCode(
                     Problems.ImportAlreadySaved.Status,
-                    Problems.ImportAlreadySaved.Refusing(
+                    Problems.ImportAlreadySaved.CreateProblemDetails(
                         "A recipe was already saved from that import."
                     )
                 );
             case NoSuchRecipeVersion:
                 return StatusCode(
                     Problems.NoSuchRecipeVersion.Status,
-                    Problems.NoSuchRecipeVersion.Refusing(
+                    Problems.NoSuchRecipeVersion.CreateProblemDetails(
                         "The recipe has no saved version with that number."
                     )
                 );
             case SearchTooLong:
                 return StatusCode(
                     Problems.RecipeSearchTooLong.Status,
-                    Problems.RecipeSearchTooLong.Refusing(
+                    Problems.RecipeSearchTooLong.CreateProblemDetails(
                         $"A search can be at most {RecipeRules.SearchMaxLength} characters."
                     )
                 );

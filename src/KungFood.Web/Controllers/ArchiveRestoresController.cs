@@ -20,7 +20,7 @@ public sealed class ArchiveRestoresController(IMessageBus bus) : ControllerBase
 {
     /// <summary>Starts bringing an uploaded archive into the household. Its recipes, photos and cookbooks are added in the background.</summary>
     /// <remarks>
-    /// Send one `multipart/form-data` part named `file`: the zip that `GET .../export` made, up to 100 MB. The zip is checked before anything is kept: it must be a Kung Food archive (a `manifest.json` of format version 1) and stay within the guards of ADR 0043. Only the layout of ADR 0042 is read. Every recipe becomes a new recipe with new ids, a restored recipe starts at version 1 and kept versions are not restored. A recipe the household already has with the same title and content is skipped, so bringing the same archive in twice adds nothing. The answer is the queued restore; read it from the `Location` address until its state is done or failed.
+    /// Send one `multipart/form-data` part named `file`: the zip that `GET .../export` made, up to 100 MB. The zip is checked before anything is kept: it must be a Kung Food archive (a `manifest.json` of format version 1) and stay within the size and entry limits. Every recipe becomes a new recipe with new ids, a restored recipe starts at version 1 and kept versions are not restored. A recipe the household already has with the same title and content is skipped, so bringing the same archive in twice adds nothing. The answer is the queued restore; read it from the `Location` address until its state is done or failed.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="file">The archive to bring in.</param>
@@ -50,11 +50,11 @@ public sealed class ArchiveRestoresController(IMessageBus bus) : ControllerBase
     )
     {
         if (file is { Length: > ArchiveRules.UploadMaxBytes })
-            return Refused(Result.Fail(new ArchiveRefused(ArchiveProblem.TooLarge)));
+            return ToRefusal(Result.Fail(new ArchiveRefused(ArchiveProblem.TooLarge)));
 
         var started = await bus.InvokeAsync<Result<ArchiveRestore>>(
             new StartArchiveRestore(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 file?.FileName,
                 await ReadAsync(file, cancellationToken)
             ),
@@ -66,7 +66,7 @@ public sealed class ArchiveRestoresController(IMessageBus bus) : ControllerBase
                 new { householdId, restoreId = started.Value.Id },
                 started.Value.ToDetail()
             )
-            : Refused(started);
+            : ToRefusal(started);
     }
 
     /// <summary>Reads an archive being brought in: its state, progress and, once done, what was added.</summary>
@@ -87,10 +87,10 @@ public sealed class ArchiveRestoresController(IMessageBus bus) : ControllerBase
     )
     {
         var read = await bus.InvokeAsync<Result<ArchiveRestore>>(
-            new GetArchiveRestore(HttpContext.Caller(), restoreId),
+            new GetArchiveRestore(HttpContext.GetCaller(), restoreId),
             cancellationToken
         );
-        return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
+        return read.IsSuccess ? Ok(read.Value.ToDetail()) : ToRefusal(read);
     }
 
     /// <summary>Lists the archives most recently brought into the household, so a member who left the page can find the result.</summary>
@@ -110,7 +110,7 @@ public sealed class ArchiveRestoresController(IMessageBus bus) : ControllerBase
         Ok(
             (
                 await bus.InvokeAsync<IReadOnlyList<ArchiveRestore>>(
-                    new ListArchiveRestores(HttpContext.Caller()),
+                    new ListArchiveRestores(HttpContext.GetCaller()),
                     cancellationToken
                 )
             )
@@ -132,16 +132,20 @@ public sealed class ArchiveRestoresController(IMessageBus bus) : ControllerBase
         return content;
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             ArchiveRefused { Problem: ArchiveProblem.TooLarge } => StatusCode(
                 Problems.ArchiveTooLarge.Status,
-                Problems.ArchiveTooLarge.Refusing(ArchiveSentences.Of(ArchiveProblem.TooLarge))
+                Problems.ArchiveTooLarge.CreateProblemDetails(
+                    ArchiveSentences.DescribeProblem(ArchiveProblem.TooLarge)
+                )
             ),
             ArchiveRefused refused => StatusCode(
                 Problems.ArchiveInvalid.Status,
-                Problems.ArchiveInvalid.Refusing(ArchiveSentences.Of(refused.Problem))
+                Problems.ArchiveInvalid.CreateProblemDetails(
+                    ArchiveSentences.DescribeProblem(refused.Problem)
+                )
             ),
             StorageQuotaReached reached => StatusCode(
                 Problems.StorageQuotaReached.Status,
@@ -149,7 +153,7 @@ public sealed class ArchiveRestoresController(IMessageBus bus) : ControllerBase
             ),
             NoSuchArchiveRestore => StatusCode(
                 Problems.NoSuchArchiveRestore.Status,
-                Problems.NoSuchArchiveRestore.Refusing(
+                Problems.NoSuchArchiveRestore.CreateProblemDetails(
                     "There is no archive with that id in this household."
                 )
             ),

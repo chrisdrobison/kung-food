@@ -8,6 +8,6 @@ namespace KungFood.Contracts;
 public sealed record PantryBarcodeLookupDetail(
     string Barcode,
     PantryBarcodeSource Source,
-    PantryPhotoFoodDetail? Food,
+    ProposedPantryFoodDetail? Food,
     string? ProductName
 );

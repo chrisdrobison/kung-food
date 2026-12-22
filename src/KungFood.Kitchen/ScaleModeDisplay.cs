@@ -34,7 +34,8 @@ public static class ScaleModeDisplay
             }
         }
         var scaled = quantity.Scale(factor);
-        return Discrete(scaled, factor, mode) ?? QuantityDisplay.Display(scaled, view, tolerance);
+        return DisplayDiscrete(scaled, factor, mode)
+            ?? QuantityDisplay.Display(scaled, view, tolerance);
     }
 
     public static bool ShouldTasteAndAdjust(Quantity quantity, Rational factor, ScaleMode mode)
@@ -46,7 +47,7 @@ public static class ScaleModeDisplay
             && (quantity.Hi ?? quantity.Lo).Sign > 0;
     }
 
-    public static bool NotScaled(Quantity quantity, Rational factor, ScaleMode mode)
+    public static bool IsNotScaled(Quantity quantity, Rational factor, ScaleMode mode)
     {
         ArgumentNullException.ThrowIfNull(quantity);
         return mode == ScaleMode.Fixed
@@ -55,7 +56,11 @@ public static class ScaleModeDisplay
             && (quantity.Hi ?? quantity.Lo).Sign > 0;
     }
 
-    internal static DisplayedQuantity? Discrete(Quantity scaled, Rational factor, ScaleMode mode)
+    internal static DisplayedQuantity? DisplayDiscrete(
+        Quantity scaled,
+        Rational factor,
+        ScaleMode mode
+    )
     {
         if (
             mode != ScaleMode.Discrete
@@ -75,12 +80,12 @@ public static class ScaleModeDisplay
         var highEnd = scaled.Hi ?? scaled.Lo;
         var high = IsWhole(highEnd) ? highEnd : new Rational(RationalRounding.Ceiling(highEnd));
         return low == high
-            ? new DisplayedQuantity(QuantityKind.Exact, Whole(low), null)
-            : new DisplayedQuantity(QuantityKind.Range, Whole(low), Whole(high));
+            ? new DisplayedQuantity(QuantityKind.Exact, ToWholeAmount(low), null)
+            : new DisplayedQuantity(QuantityKind.Range, ToWholeAmount(low), ToWholeAmount(high));
     }
 
     private static bool IsWhole(Rational amount) => amount.Denominator.IsOne;
 
-    private static DisplayAmount Whole(Rational amount) =>
+    private static DisplayAmount ToWholeAmount(Rational amount) =>
         new(DisplayForm.Measure, [new DisplayTerm(amount, null)], true);
 }

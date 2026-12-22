@@ -29,7 +29,7 @@ public class FittingARecipeToThePantry
         ]);
 
     private static RecipePantryFit FitOf(HouseholdPantry pantry, params RecipeLineText[] lines) =>
-        RecipePantryFit.Of(
+        RecipePantryFit.AssessRecipe(
             lines,
             Catalogue,
             PantryRules.FindOnHandFoods(pantry),
@@ -162,7 +162,7 @@ public class FittingARecipeToThePantry
         var other = Guid.NewGuid();
         var pantry = Pantry(("rice", StockState.Have));
 
-        var fits = PantryRecipeFits.Of(
+        var fits = PantryRecipeFits.AssessRecipes(
             [Line("1 leek"), new RecipeLineText(other, Guid.NewGuid(), " ", null)],
             Catalogue,
             PantryRules.FindOnHandFoods(pantry),

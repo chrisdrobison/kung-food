@@ -87,12 +87,12 @@ public class ImportingSeveralRecipes
             sam,
             title,
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     null,
-                    [new IngredientLineDraft("1 tbsp salt", 1, 1, "tbsp", "salt", null)]
+                    [new IngredientLineInput("1 tbsp salt", 1, 1, "tbsp", "salt", null)]
                 ),
             ],
-            [new StepGroupDraft(null, [new("Mix everything together.")])],
+            [new StepGroupInput(null, [new("Mix everything together.")])],
             importId
         );
 

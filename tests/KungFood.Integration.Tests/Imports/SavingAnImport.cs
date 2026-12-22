@@ -36,12 +36,12 @@ public class SavingAnImport
             sam,
             title,
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     null,
-                    [new IngredientLineDraft("2 eggs, beaten", 2, 1, null, "eggs", "beaten")]
+                    [new IngredientLineInput("2 eggs, beaten", 2, 1, null, "eggs", "beaten")]
                 ),
             ],
-            [new StepGroupDraft(null, [new("Whisk.")])],
+            [new StepGroupInput(null, [new("Whisk.")])],
             importId
         );
 
@@ -74,8 +74,8 @@ public class SavingAnImport
         var saved = await App.Send<Result<Recipe>>(
             Reviewed(sam, import.Id) with
             {
-                Facts = new RecipeFactsDraft(
-                    new YieldDraft(6, 1, null, null, "servings"),
+                Facts = new RecipeFactsInput(
+                    new YieldInput(6, 1, null, null, "servings"),
                     10,
                     30,
                     null,

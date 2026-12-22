@@ -19,7 +19,7 @@ public static class AnchorScale
     /// The amount on hand over the line's amount (the low end of a range), within one dimension. Null for a to-taste line, two dimensions,
     /// or an amount of zero or less.
     /// </summary>
-    public static Rational? Factor(Quantity line, Rational have, Unit? haveUnit)
+    public static Rational? CalculateFactor(Quantity line, Rational have, Unit? haveUnit)
     {
         if (line.Kind == QuantityKind.ToTaste || line.Lo.Sign <= 0 || have.Sign <= 0)
         {
@@ -38,13 +38,13 @@ public static class AnchorScale
     /// The weight on hand over the line's weight in grams, for a line written as a count or a volume. Null for any other line, or a weight
     /// of zero or less.
     /// </summary>
-    public static Rational? FactorByWeight(
+    public static Rational? CalculateFactorByWeight(
         Quantity line,
         Rational have,
         Unit haveUnit,
         Rational lineGrams
     ) =>
-        Countable(line)
+        IsCountable(line)
         && have.Sign > 0
         && haveUnit.Dimension == Dimension.Mass
         && lineGrams.Sign > 0
@@ -53,31 +53,31 @@ public static class AnchorScale
 
     /// <summary>
     /// A weight on hand over the line's low end times the weight of one, both in the same weight unit, for a line written as a count or a volume.
-    /// Nothing for the cases <see cref="FactorByWeight"/> refuses, or a weight of one of zero or less.
+    /// Nothing for the cases <see cref="CalculateFactorByWeight"/> refuses, or a weight of one of zero or less.
     /// </summary>
-    public static Rational? FactorByEach(Quantity line, Rational have, Rational each) =>
-        Countable(line) && have.Sign > 0 && each.Sign > 0 ? have / (line.Lo * each) : null;
+    public static Rational? CalculateFactorByEach(Quantity line, Rational have, Rational each) =>
+        IsCountable(line) && have.Sign > 0 && each.Sign > 0 ? have / (line.Lo * each) : null;
 
-    private static bool Countable(Quantity line) =>
+    private static bool IsCountable(Quantity line) =>
         line.Kind != QuantityKind.ToTaste && line.Lo.Sign > 0 && line.Dimension != Dimension.Mass;
 
     /// <summary>
     /// The multiplier to offer for a factor: the nearest of ¼, ⅓, ½, ⅔, ¾ and every half from 1 to 10, when it is not the factor itself and is within a tenth of it. Two equally near give the smaller.
     /// </summary>
-    public static Rational? Offer(Rational factor)
+    public static Rational? OfferMultiplier(Rational factor)
     {
         var nearest = Multipliers[0];
         foreach (var multiplier in Multipliers)
         {
-            if (Distance(multiplier, factor) < Distance(nearest, factor))
+            if (MeasureDistance(multiplier, factor) < MeasureDistance(nearest, factor))
             {
                 nearest = multiplier;
             }
         }
-        return nearest != factor && Distance(nearest, factor) / factor <= Tolerance
+        return nearest != factor && MeasureDistance(nearest, factor) / factor <= Tolerance
             ? nearest
             : null;
     }
 
-    private static Rational Distance(Rational a, Rational b) => a > b ? a - b : b - a;
+    private static Rational MeasureDistance(Rational a, Rational b) => a > b ? a - b : b - a;
 }

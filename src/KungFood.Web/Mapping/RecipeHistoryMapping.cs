@@ -11,22 +11,22 @@ internal static class RecipeHistoryMapping
     public static RecipeChangeDetail ToDetail(this RecipeChange change) =>
         change switch
         {
-            TitleChanged c => Of(RecipeChangeKind.TitleChanged) with
+            TitleChanged c => CreateChange(RecipeChangeKind.TitleChanged) with
             {
                 Title = c.To,
                 PreviousTitle = c.From,
             },
-            IngredientGroupAdded c => Group(
+            IngredientGroupAdded c => CreateGroupChange(
                 RecipeChangeKind.IngredientGroupAdded,
                 c.GroupId,
                 c.Name
             ),
-            IngredientGroupRemoved c => Group(
+            IngredientGroupRemoved c => CreateGroupChange(
                 RecipeChangeKind.IngredientGroupRemoved,
                 c.GroupId,
                 c.Name
             ),
-            IngredientGroupRenamed c => Group(
+            IngredientGroupRenamed c => CreateGroupChange(
                 RecipeChangeKind.IngredientGroupRenamed,
                 c.GroupId,
                 c.To
@@ -34,7 +34,7 @@ internal static class RecipeHistoryMapping
             {
                 PreviousGroupName = c.From,
             },
-            IngredientLineAdded c => Group(
+            IngredientLineAdded c => CreateGroupChange(
                 RecipeChangeKind.IngredientLineAdded,
                 c.GroupId,
                 c.GroupName
@@ -42,7 +42,7 @@ internal static class RecipeHistoryMapping
             {
                 Line = c.Line.ToDetail(),
             },
-            IngredientLineRemoved c => Group(
+            IngredientLineRemoved c => CreateGroupChange(
                 RecipeChangeKind.IngredientLineRemoved,
                 c.GroupId,
                 c.GroupName
@@ -50,7 +50,7 @@ internal static class RecipeHistoryMapping
             {
                 Line = c.Line.ToDetail(),
             },
-            IngredientLineMoved c => Group(
+            IngredientLineMoved c => CreateGroupChange(
                 RecipeChangeKind.IngredientLineMoved,
                 c.ToGroupId,
                 c.ToGroupName
@@ -59,61 +59,85 @@ internal static class RecipeHistoryMapping
                 Line = c.Line.ToDetail(),
                 PreviousGroupName = c.FromGroupName,
             },
-            IngredientAmountChanged c => Line(
+            IngredientAmountChanged c => CreateLineChange(
                 RecipeChangeKind.IngredientAmountChanged,
                 c.Before,
                 c.After
             ),
-            IngredientFoodChanged c => Line(
+            IngredientFoodChanged c => CreateLineChange(
                 RecipeChangeKind.IngredientFoodChanged,
                 c.Before,
                 c.After
             ),
-            IngredientSubRecipeChanged c => Line(
+            IngredientSubRecipeChanged c => CreateLineChange(
                 RecipeChangeKind.IngredientSubRecipeChanged,
                 c.Before,
                 c.After
             ),
-            IngredientNoteChanged c => Line(
+            IngredientNoteChanged c => CreateLineChange(
                 RecipeChangeKind.IngredientNoteChanged,
                 c.Before,
                 c.After
             ),
-            IngredientTextChanged c => Line(
+            IngredientTextChanged c => CreateLineChange(
                 RecipeChangeKind.IngredientTextChanged,
                 c.Before,
                 c.After
             ),
-            StepGroupAdded c => Group(RecipeChangeKind.StepGroupAdded, c.GroupId, c.Name),
-            StepGroupRemoved c => Group(RecipeChangeKind.StepGroupRemoved, c.GroupId, c.Name),
-            StepGroupRenamed c => Group(RecipeChangeKind.StepGroupRenamed, c.GroupId, c.To) with
+            StepGroupAdded c => CreateGroupChange(
+                RecipeChangeKind.StepGroupAdded,
+                c.GroupId,
+                c.Name
+            ),
+            StepGroupRemoved c => CreateGroupChange(
+                RecipeChangeKind.StepGroupRemoved,
+                c.GroupId,
+                c.Name
+            ),
+            StepGroupRenamed c => CreateGroupChange(
+                RecipeChangeKind.StepGroupRenamed,
+                c.GroupId,
+                c.To
+            ) with
             {
                 PreviousGroupName = c.From,
             },
-            StepAdded c => Group(RecipeChangeKind.StepAdded, c.GroupId, c.GroupName) with
+            StepAdded c => CreateGroupChange(
+                RecipeChangeKind.StepAdded,
+                c.GroupId,
+                c.GroupName
+            ) with
             {
                 Step = c.Step.ToDetail(),
             },
-            StepRemoved c => Group(RecipeChangeKind.StepRemoved, c.GroupId, c.GroupName) with
+            StepRemoved c => CreateGroupChange(
+                RecipeChangeKind.StepRemoved,
+                c.GroupId,
+                c.GroupName
+            ) with
             {
                 Step = c.Step.ToDetail(),
             },
-            StepMoved c => Group(RecipeChangeKind.StepMoved, c.ToGroupId, c.ToGroupName) with
+            StepMoved c => CreateGroupChange(
+                RecipeChangeKind.StepMoved,
+                c.ToGroupId,
+                c.ToGroupName
+            ) with
             {
                 Step = c.Step.ToDetail(),
                 PreviousGroupName = c.FromGroupName,
             },
-            StepTextChanged c => Of(RecipeChangeKind.StepTextChanged) with
+            StepTextChanged c => CreateChange(RecipeChangeKind.StepTextChanged) with
             {
                 Step = c.After.ToDetail(),
                 PreviousStep = c.Before.ToDetail(),
             },
-            StepLinksChanged c => Of(RecipeChangeKind.StepLinksChanged) with
+            StepLinksChanged c => CreateChange(RecipeChangeKind.StepLinksChanged) with
             {
                 Step = c.After.ToDetail(),
                 PreviousStep = c.Before.ToDetail(),
             },
-            RecipePartsReordered c => Group(
+            RecipePartsReordered c => CreateGroupChange(
                 RecipeChangeKind.PartsReordered,
                 c.GroupId,
                 c.GroupName
@@ -128,12 +152,12 @@ internal static class RecipeHistoryMapping
                     _ => RecipePartKind.Steps,
                 },
             },
-            YieldChanged c => Of(RecipeChangeKind.YieldChanged) with
+            YieldChanged c => CreateChange(RecipeChangeKind.YieldChanged) with
             {
                 Yield = c.To?.ToDetail(),
                 PreviousYield = c.From?.ToDetail(),
             },
-            TimeChanged c => Of(
+            TimeChanged c => CreateChange(
                 c.Time switch
                 {
                     RecipeTime.Prep => RecipeChangeKind.PrepTimeChanged,
@@ -145,31 +169,30 @@ internal static class RecipeHistoryMapping
                 Minutes = c.ToMinutes,
                 PreviousMinutes = c.FromMinutes,
             },
-            NoteAdded c => Of(RecipeChangeKind.NoteAdded) with { Note = c.Text },
-            NoteRemoved c => Of(RecipeChangeKind.NoteRemoved) with { Note = c.Text },
-            NoteChanged c => Of(RecipeChangeKind.NoteChanged) with
+            NoteAdded c => CreateChange(RecipeChangeKind.NoteAdded) with { Note = c.Text },
+            NoteRemoved c => CreateChange(RecipeChangeKind.NoteRemoved) with { Note = c.Text },
+            NoteChanged c => CreateChange(RecipeChangeKind.NoteChanged) with
             {
                 Note = c.To,
                 PreviousNote = c.From,
             },
-            TagAdded c => Of(RecipeChangeKind.TagAdded) with { Tag = c.Label },
-            TagRemoved c => Of(RecipeChangeKind.TagRemoved) with { Tag = c.Label },
+            TagAdded c => CreateChange(RecipeChangeKind.TagAdded) with { Tag = c.Label },
+            TagRemoved c => CreateChange(RecipeChangeKind.TagRemoved) with { Tag = c.Label },
             _ => throw new InvalidOperationException($"No contract for {change.GetType().Name}."),
         };
 
-    private static RecipeChangeDetail Of(RecipeChangeKind kind) =>
+    private static RecipeChangeDetail CreateChange(RecipeChangeKind kind) =>
         new(kind, null, null, null, null, null, null, null, null, null, null);
 
-    private static RecipeChangeDetail Group(RecipeChangeKind kind, Guid? groupId, string? name) =>
-        Of(kind) with
-        {
-            GroupId = groupId,
-            GroupName = name,
-        };
+    private static RecipeChangeDetail CreateGroupChange(
+        RecipeChangeKind kind,
+        Guid? groupId,
+        string? name
+    ) => CreateChange(kind) with { GroupId = groupId, GroupName = name };
 
-    private static RecipeChangeDetail Line(
+    private static RecipeChangeDetail CreateLineChange(
         RecipeChangeKind kind,
         IngredientLine before,
         IngredientLine after
-    ) => Of(kind) with { Line = after.ToDetail(), PreviousLine = before.ToDetail() };
+    ) => CreateChange(kind) with { Line = after.ToDetail(), PreviousLine = before.ToDetail() };
 }

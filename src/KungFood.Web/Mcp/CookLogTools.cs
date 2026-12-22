@@ -61,13 +61,13 @@ internal sealed class CookLogTools(IMessageBus bus, IHttpContextAccessor http, T
                 "date must be a calendar date written yyyy-MM-dd, such as 2026-12-14. Nothing was logged."
             );
 
-        var exact = CookLogRules.ScaleOf(string.IsNullOrWhiteSpace(scale) ? null : scale);
+        var exact = CookLogRules.ParseScale(string.IsNullOrWhiteSpace(scale) ? null : scale);
         if (exact is not { } factor)
             return McpReply.Error(
                 "scale must be an exact fraction or decimal above 0, such as 1/2, 2 or 1.5, with no part over 1,000,000. Nothing was logged."
             );
 
-        List<CookLogVerdictDraft> drafts = [];
+        List<CookLogVerdictInput> drafts = [];
         foreach (var (verdict, index) in (verdicts ?? []).Select((v, i) => (v, i)))
         {
             if (!Guid.TryParse(verdict.EaterId, out var eater))
@@ -81,14 +81,14 @@ internal sealed class CookLogTools(IMessageBus bus, IHttpContextAccessor http, T
                 return McpReply.Error(
                     $"verdicts[{index}].verdict must be Loved, Liked, Tolerated or Refused. Nothing was logged."
                 );
-            drafts.Add(new CookLogVerdictDraft(eater, kind, verdict.Note));
+            drafts.Add(new CookLogVerdictInput(eater, kind, verdict.Note));
         }
 
         var recorded = await bus.InvokeAsync<Result<CookLogEntry>>(
             new RecordCookLogEntry(
-                http.HttpContext!.Caller(),
+                http.HttpContext!.GetCaller(),
                 recipe,
-                new CookLogDraft(
+                new CookLogEntryInput(
                     cookedOn,
                     (long)factor.Numerator,
                     (long)factor.Denominator,
@@ -100,10 +100,10 @@ internal sealed class CookLogTools(IMessageBus bus, IHttpContextAccessor http, T
         );
         return recorded.IsSuccess
             ? CookLoggedReply.From(recorded.Value)
-            : McpReply.Error(Refusal(recorded.Errors[0]));
+            : McpReply.Error(DescribeRefusal(recorded.Errors[0]));
     }
 
-    private static string Refusal(IError error) =>
+    private static string DescribeRefusal(IError error) =>
         error switch
         {
             NoSuchRecipe =>

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { HouseholdSummary } from '@/api'
+import type { HouseholdDetail } from '@/api'
 import { chooseHousehold } from './householdChoice'
 
-const summary = (id: string, role: 'Owner' | 'Member', suspended = false): HouseholdSummary => ({ id, name: id, role, members: [], suspended })
+const summary = (id: string, role: 'Owner' | 'Member', suspended = false): HouseholdDetail => ({ id, name: id, role, members: [], suspended })
 
 describe('choosing the household to work in', () => {
   it('passes over a suspended chosen household for one that is not', () => {

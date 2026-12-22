@@ -39,12 +39,12 @@ public class ImportingPastedText
             sam,
             "Smoky Lentil Stew",
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     null,
-                    [new IngredientLineDraft("2 tbsp olive oil", 2, 1, "tbsp", "olive oil", null)]
+                    [new IngredientLineInput("2 tbsp olive oil", 2, 1, "tbsp", "olive oil", null)]
                 ),
             ],
-            [new StepGroupDraft(null, [new("Heat the oil in a pot.")])],
+            [new StepGroupInput(null, [new("Heat the oil in a pot.")])],
             importId
         );
 
@@ -142,7 +142,11 @@ public class ImportingPastedText
         var text = $"{title}\nIngredients\n2 tbsp olive oil\nHeat the oil in a pot.";
         App.Models.Answer(
             ModelAsk.Mentioning(title),
-            new PageGapsAnswer(null, [], [new(null, ["Heat the oil in a pot.", "Invented step."])]),
+            new ModelRecipeAnswer(
+                null,
+                [],
+                [new(null, ["Heat the oil in a pot.", "Invented step."])]
+            ),
             Used(500, 100)
         );
 
@@ -168,7 +172,7 @@ public class ImportingPastedText
         var text = $"{title}\nSimmer 1 cup lentils with 2 tbsp olive oil for 25 minutes.";
         App.Models.Answer(
             ModelAsk.Mentioning(title),
-            new PageGapsAnswer(
+            new ModelRecipeAnswer(
                 null,
                 [new(null, ["1 cup lentils", "2 tbsp olive oil", "3 bay leaves"])],
                 [new(null, ["Simmer 1 cup lentils with 2 tbsp olive oil for 25 minutes."])]
@@ -255,7 +259,7 @@ public class ImportingPastedText
         var import = await PastedAsync(sam, Stew(NewTitle()));
 
         var alexReads = await App.Send<Result<Import>>(new GetImport(alex, import.Id));
-        await App.Send(new DraftImport(alex, import.Id));
+        await App.Send(new BuildImportDraft(alex, import.Id));
 
         await Assert.That(alexReads.HasError<NoSuchImport>()).IsTrue();
     }

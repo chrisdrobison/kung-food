@@ -35,14 +35,14 @@ public sealed class PrintedCookbooksController(IMessageBus bus, PublicPageRender
         CancellationToken cancellationToken = default
     )
     {
-        var read = await bus.InvokeAsync<Result<PrintedCookbook>>(
-            new PrintCookbook(HttpContext.Caller(), cookbookId),
+        var read = await bus.InvokeAsync<Result<PrintableCookbook>>(
+            new GetPrintableCookbook(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
         if (read.IsFailed)
             return StatusCode(
                 Problems.NoSuchCookbook.Status,
-                Problems.NoSuchCookbook.Refusing(
+                Problems.NoSuchCookbook.CreateProblemDetails(
                     "There is no cookbook with that id in this household."
                 )
             );
@@ -52,7 +52,7 @@ public sealed class PrintedCookbooksController(IMessageBus bus, PublicPageRender
             await renderer.RenderAsync<PrintCookbookPage>(
                 new()
                 {
-                    [nameof(PrintCookbookPage.Model)] = PrintPageViews.Cookbook(
+                    [nameof(PrintCookbookPage.Model)] = PrintPageViews.BuildPrintCookbook(
                         read.Value,
                         householdId,
                         photos

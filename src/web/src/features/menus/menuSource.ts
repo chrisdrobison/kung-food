@@ -9,7 +9,7 @@ import {
   removeMenuDish,
   type Fraction,
   type MenuDetail,
-  type MenuSummaryDetail,
+  type MenuListItem,
   type NewMenu,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
@@ -18,7 +18,7 @@ export { failureOf } from '@/features/recipe/recipeSource'
 
 /** Loads the household's menus from the server; they are not kept offline. */
 
-export async function loadMenus(signal?: AbortSignal): Promise<MenuSummaryDetail[]> {
+export async function loadMenus(signal?: AbortSignal): Promise<MenuListItem[]> {
   const householdId = await useHouseholdStore().resolve()
   return (await listMenus({ path: { householdId }, signal })).data
 }

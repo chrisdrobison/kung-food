@@ -46,7 +46,7 @@ public class CanonicalSourceAddresses
         string canonical
     )
     {
-        await Assert.That(SourceUrls.Canonical(new Uri(given))).IsEqualTo(canonical);
+        await Assert.That(SourceUrls.Canonicalise(new Uri(given))).IsEqualTo(canonical);
     }
 
     [Test]
@@ -59,7 +59,7 @@ public class CanonicalSourceAddresses
     public async Task Different_pages_keep_different_canonical_forms(string a, string b)
     {
         await Assert
-            .That(SourceUrls.Canonical(new Uri(a)))
-            .IsNotEqualTo(SourceUrls.Canonical(new Uri(b)));
+            .That(SourceUrls.Canonicalise(new Uri(a)))
+            .IsNotEqualTo(SourceUrls.Canonicalise(new Uri(b)));
     }
 }

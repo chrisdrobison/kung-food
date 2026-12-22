@@ -8,21 +8,21 @@ namespace KungFood.DataSources.Postgres.Accounts;
 
 internal sealed class AccountRepository(KungFoodDbContext db) : IAccountRepository
 {
-    public Task<bool> EmailInUseAsync(
+    public Task<bool> IsEmailInUseAsync(
         string email,
         CancellationToken cancellationToken = default
     ) => db.Accounts.AnyAsync(a => a.Email == email, cancellationToken);
 
-    public Task<Domain.Accounts.AccountRegistration> RegisterAsync(
+    public Task<Domain.Accounts.AccountRegistrationResult> RegisterAsync(
         Domain.Accounts.Account account,
         Domain.Accounts.Passkey passkey,
-        Domain.Accounts.FirstHousehold household,
+        Domain.Accounts.FirstHouseholdSource household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     )
     {
-        var row = NewAccount(account, createdAt);
+        var row = CreateAccountRow(account, createdAt);
         row.Passkeys.Add(passkey.ToRow(account.Id));
         return SaveNewAccountAsync(
             row,
@@ -35,16 +35,16 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         );
     }
 
-    public Task<Domain.Accounts.AccountRegistration> RegisterAsync(
+    public Task<Domain.Accounts.AccountRegistrationResult> RegisterAsync(
         Domain.Accounts.Account account,
         Domain.Accounts.ExternalLogin login,
-        Domain.Accounts.FirstHousehold household,
+        Domain.Accounts.FirstHouseholdSource household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     )
     {
-        var row = NewAccount(account, createdAt);
+        var row = CreateAccountRow(account, createdAt);
         row.ExternalLogins.Add(login.ToRow(account.Id));
         return SaveNewAccountAsync(
             row,
@@ -57,16 +57,16 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         );
     }
 
-    public Task<Domain.Accounts.AccountRegistration> RegisterAsync(
+    public Task<Domain.Accounts.AccountRegistrationResult> RegisterAsync(
         Domain.Accounts.Account account,
         Domain.Accounts.StoredPassword password,
-        Domain.Accounts.FirstHousehold household,
+        Domain.Accounts.FirstHouseholdSource household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
     ) =>
         SaveNewAccountAsync(
-            NewAccount(account, createdAt),
+            CreateAccountRow(account, createdAt),
             new AccountPassword
             {
                 AccountId = account.Id,
@@ -80,7 +80,10 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             cancellationToken
         );
 
-    private static Account NewAccount(Domain.Accounts.Account account, DateTimeOffset createdAt) =>
+    private static Account CreateAccountRow(
+        Domain.Accounts.Account account,
+        DateTimeOffset createdAt
+    ) =>
         new()
         {
             Id = account.Id,
@@ -89,10 +92,10 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             CreatedAt = createdAt,
         };
 
-    private async Task<Domain.Accounts.AccountRegistration> SaveNewAccountAsync(
+    private async Task<Domain.Accounts.AccountRegistrationResult> SaveNewAccountAsync(
         Account row,
         AccountPassword? password,
-        Domain.Accounts.FirstHousehold first,
+        Domain.Accounts.FirstHouseholdSource first,
         DateTimeOffset now,
         bool mayBeFirstAdmin,
         string[] refusedConstraints,
@@ -122,14 +125,14 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             invitationId = invitation.Id;
         }
         else
-            return Domain.Accounts.AccountRegistration.InvitationNotUsable;
+            return Domain.Accounts.AccountRegistrationResult.InvitationNotUsable;
 
         try
         {
             return await db.RunInHouseholdAsync(
                 householdId,
                 () =>
-                    db.InTransactionAsync(
+                    db.RunInTransactionAsync(
                         async () =>
                         {
                             // The claim comes first, so a lost race writes nothing; the row lock makes a second claim wait, then match nothing.
@@ -150,7 +153,10 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                                         cancellationToken
                                     ) == 0
                             )
-                                return Domain.Accounts.AccountRegistration.InvitationNotUsable;
+                                return Domain
+                                    .Accounts
+                                    .AccountRegistrationResult
+                                    .InvitationNotUsable;
 
                             if (
                                 first.SignUpInviteHash is { } inviteHash
@@ -169,7 +175,10 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                                         cancellationToken
                                     ) == 0
                             )
-                                return Domain.Accounts.AccountRegistration.InvitationNotUsable;
+                                return Domain
+                                    .Accounts
+                                    .AccountRegistrationResult
+                                    .InvitationNotUsable;
 
                             db.Accounts.Add(row);
                             if (password is not null)
@@ -189,7 +198,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                             await db.SaveChangesAsync(cancellationToken);
                             if (mayBeFirstAdmin)
                                 await db.GrantFirstInstanceAdminAsync(row.Id, cancellationToken);
-                            return Domain.Accounts.AccountRegistration.Registered;
+                            return Domain.Accounts.AccountRegistrationResult.Registered;
                         },
                         cancellationToken
                     ),
@@ -206,7 +215,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                 && refusedConstraints.Contains(constraint)
             )
         {
-            return Domain.Accounts.AccountRegistration.EmailTaken;
+            return Domain.Accounts.AccountRegistrationResult.EmailTaken;
         }
     }
 
@@ -219,7 +228,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
             .Accounts.Where(a => a.Id == accountId)
             .ExecuteUpdateAsync(a => a.SetProperty(x => x.LastSignInAt, at), cancellationToken);
 
-    public async Task<Domain.Accounts.AccountStatus> StatusAsync(
+    public async Task<Domain.Accounts.AccountStatus> GetStatusAsync(
         Guid accountId,
         CancellationToken cancellationToken = default
     )
@@ -317,7 +326,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         return true;
     }
 
-    public Task<Domain.Accounts.SignInMethodRemoval> RemovePasskeyAsync(
+    public Task<Domain.Accounts.SignInMethodRemovalResult> RemovePasskeyAsync(
         Guid accountId,
         byte[] credentialId,
         CancellationToken cancellationToken = default
@@ -381,7 +390,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         }
     }
 
-    public Task<Domain.Accounts.SignInMethodRemoval> RemoveExternalLoginAsync(
+    public Task<Domain.Accounts.SignInMethodRemovalResult> RemoveExternalLoginAsync(
         Guid accountId,
         string provider,
         string subject,
@@ -439,7 +448,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
         DateTimeOffset now,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 var rows = db.AccountPasswords.Where(p => p.AccountId == accountId);
@@ -461,7 +470,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                 if (count is not { } wrong)
                     return null;
 
-                var until = Domain.Accounts.PasswordRules.LockedUntil(wrong, now);
+                var until = Domain.Accounts.PasswordRules.GetLockoutEnd(wrong, now);
                 if (until is not null)
                     await rows.ExecuteUpdateAsync(
                         set => set.SetProperty(p => p.LockedUntil, until),
@@ -488,7 +497,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                 cancellationToken
             ) > 0;
 
-    public Task<Domain.Accounts.SignInMethodRemoval> RemovePasswordAsync(
+    public Task<Domain.Accounts.SignInMethodRemovalResult> RemovePasswordAsync(
         Guid accountId,
         CancellationToken cancellationToken = default
     ) =>
@@ -501,13 +510,13 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
     /// <summary>
     /// Removes a sign-in method under the account's lock, so two removals at once cannot both go. Never removes the last one.
     /// </summary>
-    private Task<Domain.Accounts.SignInMethodRemoval> RemoveSignInMethodAsync<T>(
+    private Task<Domain.Accounts.SignInMethodRemovalResult> RemoveSignInMethodAsync<T>(
         Guid accountId,
         IQueryable<T> target,
         CancellationToken cancellationToken
     )
         where T : class =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 var key = $"sign-in-methods:{accountId}";
@@ -516,7 +525,7 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                     cancellationToken
                 );
                 if (!await target.AnyAsync(cancellationToken))
-                    return Domain.Accounts.SignInMethodRemoval.NotFound;
+                    return Domain.Accounts.SignInMethodRemovalResult.NotFound;
 
                 var ways =
                     await db.Passkeys.CountAsync(p => p.AccountId == accountId, cancellationToken)
@@ -529,10 +538,10 @@ internal sealed class AccountRepository(KungFoodDbContext db) : IAccountReposito
                         cancellationToken
                     );
                 if (ways <= 1)
-                    return Domain.Accounts.SignInMethodRemoval.WouldLeaveNone;
+                    return Domain.Accounts.SignInMethodRemovalResult.WouldLeaveNone;
 
                 await target.ExecuteDeleteAsync(cancellationToken);
-                return Domain.Accounts.SignInMethodRemoval.Removed;
+                return Domain.Accounts.SignInMethodRemovalResult.Removed;
             },
             cancellationToken
         );

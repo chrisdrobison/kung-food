@@ -1,4 +1,4 @@
-import type { MenuDetail, MenuSummaryDetail, MenuTimelineEntryDetail } from '@/api'
+import type { MenuDetail, MenuListItem, MenuTimelineEntryDetail } from '@/api'
 import { dayInWords, dayMonthShort } from '@/features/planning/weekDates'
 
 export const needsConnection = 'Menus need a connection.'
@@ -14,10 +14,10 @@ export const menuWhen = (date: string, time: string, today: string) =>
 /** "Friday 25 December at 17:00". */
 export const menuWhenInWords = (date: string, time: string) => `${dayInWords(date)} at ${time}`
 
-const byWhen = (a: MenuSummaryDetail, b: MenuSummaryDetail) => a.date.localeCompare(b.date) || a.serveTime.localeCompare(b.serveTime)
+const byWhen = (a: MenuListItem, b: MenuListItem) => a.date.localeCompare(b.date) || a.serveTime.localeCompare(b.serveTime)
 
 /** Menus on or after the device's today, soonest first, and older ones, newest first. */
-export function splitMenus(menus: MenuSummaryDetail[], today: string) {
+export function splitMenus(menus: MenuListItem[], today: string) {
   return {
     comingUp: menus.filter((menu) => menu.date >= today).sort(byWhen),
     past: menus.filter((menu) => menu.date < today).sort((a, b) => byWhen(b, a)),

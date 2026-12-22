@@ -10,7 +10,7 @@ public sealed record ArchiveEntry(
     bool Compress = true
 )
 {
-    public static ArchiveEntry Of(
+    public static ArchiveEntry FromBytes(
         string path,
         DateTimeOffset lastModified,
         byte[] content,

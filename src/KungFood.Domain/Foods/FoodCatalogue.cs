@@ -64,7 +64,7 @@ public sealed class FoodCatalogue
         return
         [
             .. _names
-                .Select(n => (n.Food, Rank: RankOf(n.Key, query)))
+                .Select(n => (n.Food, Rank: RankName(n.Key, query)))
                 .Where(n => n.Rank >= 0)
                 .GroupBy(n => n.Food.Id)
                 .Select(g => (Food: g.First().Food, Rank: g.Min(n => n.Rank)))
@@ -76,7 +76,7 @@ public sealed class FoodCatalogue
         ];
     }
 
-    private static int RankOf(string key, string query) =>
+    private static int RankName(string key, string query) =>
         key == query ? 0
         : key.StartsWith(query, StringComparison.Ordinal) ? 1
         : key.Contains(' ' + query, StringComparison.Ordinal) ? 2
@@ -92,7 +92,7 @@ public sealed class FoodCatalogue
         var head = FoodKey.WithoutParentheses(foodText);
         var cut = head.IndexOfAny([',', ';']);
         var words = FoodDescriptors.WithoutTrailingPhrases(
-            FoodKey.Words(cut < 0 ? head : head[..cut])
+            FoodKey.SplitWords(cut < 0 ? head : head[..cut])
         );
         if (words.Count == 0)
             return null;

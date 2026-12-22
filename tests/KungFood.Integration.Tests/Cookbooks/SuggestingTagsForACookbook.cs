@@ -27,7 +27,7 @@ public class SuggestingTagsForACookbook
         App.Send<Result<IReadOnlyList<SuggestedTag>>>(new SuggestCookbookTags(who, cookbook.Id));
 
     private Task<Result<int>> Accept(Caller who, Cookbook cookbook, params AcceptedTag[] tags) =>
-        App.Send<Result<int>>(new AddSuggestedTags(who, cookbook.Id, tags));
+        App.Send<Result<int>>(new AddSuggestedCookbookTags(who, cookbook.Id, tags));
 
     private async Task<Recipe> Read(Caller who, Recipe recipe) =>
         (await App.Send<Result<Recipe>>(new GetRecipe(who, recipe.Id))).Value;
@@ -234,7 +234,7 @@ public class SuggestingTagsForACookbook
         var none = await Accept(sam, cookbook);
 
         foreach (var refused in new[] { out_, atTwenty, empty, none })
-            await Assert.That(refused.HasError<CookbookTagsMismatch>()).IsTrue();
+            await Assert.That(refused.HasError<SuggestedTagsMismatch>()).IsTrue();
         await Assert.That(await TagsOf(sam, plain)).IsEqualTo("");
         await Assert.That((await Read(sam, plain)).Version).IsEqualTo(1);
     }

@@ -17,7 +17,7 @@ internal sealed class AdminAccountRepository(KungFoodDbContext db) : IAdminAccou
         var matching = db.Accounts.AsNoTracking();
         if (search.Length > 0)
         {
-            var pattern = $"%{Escaped(search)}%";
+            var pattern = $"%{EscapeLikePattern(search)}%";
             matching = matching.Where(a =>
                 EF.Functions.ILike(a.Email, pattern, "\\")
                 || EF.Functions.ILike(a.DisplayName, pattern, "\\")
@@ -82,7 +82,7 @@ internal sealed class AdminAccountRepository(KungFoodDbContext db) : IAdminAccou
                     a.DisplayName,
                     a.CreatedAt,
                     a.LastSignInAt,
-                    MethodsOf(a.HasPasskey, a.HasPassword, a.HasGoogle),
+                    ListSignInMethods(a.HasPasskey, a.HasPassword, a.HasGoogle),
                     households.GetValueOrDefault(a.Id, []),
                     a.IsInstanceAdmin,
                     a.IsDisabled
@@ -96,10 +96,10 @@ internal sealed class AdminAccountRepository(KungFoodDbContext db) : IAdminAccou
 
     private const string GoogleProvider = "google";
 
-    private static string Escaped(string text) =>
+    private static string EscapeLikePattern(string text) =>
         text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
-    private static IReadOnlyList<SignInMethod> MethodsOf(
+    private static IReadOnlyList<SignInMethod> ListSignInMethods(
         bool passkey,
         bool password,
         bool google

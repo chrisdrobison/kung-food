@@ -36,10 +36,10 @@ public class AccountDetails
     public async Task A_person_with_no_name_from_the_provider_is_called_by_the_start_of_their_email()
     {
         await Assert
-            .That(AccountRules.DisplayNameFor(null, "sam.cook@example.com"))
+            .That(AccountRules.ChooseDisplayName(null, "sam.cook@example.com"))
             .IsEqualTo("sam.cook");
         await Assert
-            .That(AccountRules.DisplayNameFor(" Sam Cook ", "sam.cook@example.com"))
+            .That(AccountRules.ChooseDisplayName(" Sam Cook ", "sam.cook@example.com"))
             .IsEqualTo("Sam Cook");
     }
 }

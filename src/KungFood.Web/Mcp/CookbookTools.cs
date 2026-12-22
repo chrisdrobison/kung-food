@@ -28,10 +28,10 @@ internal sealed class CookbookTools(IMessageBus bus, IHttpContextAccessor http)
     public async Task<CallToolResult> ListCookbooks(CancellationToken cancellationToken = default)
     {
         var listed = await bus.InvokeAsync<IReadOnlyList<CookbookListing>>(
-            new ListCookbooks(http.HttpContext!.Caller()),
+            new ListCookbooks(http.HttpContext!.GetCaller()),
             cancellationToken
         );
-        return CookbookReply.List(listed);
+        return CookbookReply.FromList(listed);
     }
 
     [McpServerTool(
@@ -58,11 +58,11 @@ internal sealed class CookbookTools(IMessageBus bus, IHttpContextAccessor http)
             );
 
         var read = await bus.InvokeAsync<Result<CookbookContents>>(
-            new GetCookbook(http.HttpContext!.Caller(), cookbookId),
+            new GetCookbook(http.HttpContext!.GetCaller(), cookbookId),
             cancellationToken
         );
         return read.IsFailed
-            ? McpReply.Error(CookbookWords.Refusal(read.Errors[0]))
+            ? McpReply.Error(CookbookRefusals.DescribeRefusal(read.Errors[0]))
             : CookbookReply.From(read.Value);
     }
 }

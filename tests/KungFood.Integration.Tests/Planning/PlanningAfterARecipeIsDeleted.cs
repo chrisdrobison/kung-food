@@ -55,7 +55,7 @@ public class PlanningAfterARecipeIsDeleted
         await App.Send<Result>(new DeleteRecipe(sam, chili.Id));
 
         var planned = await App.Plan(sam, chili, Day(2));
-        var next = await App.Send<Result<DateOnly?>>(new GetNextPlanned(sam, chili.Id, Week));
+        var next = await App.Send<Result<DateOnly?>>(new GetNextPlannedDay(sam, chili.Id, Week));
 
         await Assert.That(planned.HasError<NoSuchRecipe>()).IsTrue();
         await Assert.That(next.HasError<NoSuchRecipe>()).IsTrue();

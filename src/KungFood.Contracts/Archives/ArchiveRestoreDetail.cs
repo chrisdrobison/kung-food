@@ -24,5 +24,5 @@ public sealed record ArchiveRestoreDetail(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         ArchiveRestoreFailureDetail? Failure = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        ArchiveRestoreSummaryDetail? Summary = null
+        ArchiveRestoreResultDetail? Summary = null
 );

@@ -11,7 +11,7 @@ public static class ShoppingBatch
         changes.Any(c => c.Kind == ShoppingChangeKind.Remove);
 
     /// <summary>The distinct items on the list that the removals in the batch name.</summary>
-    public static IReadOnlyList<ShoppingItem> ItemsToRemove(
+    public static IReadOnlyList<ShoppingItem> FindItemsToRemove(
         ShoppingList list,
         IEnumerable<ShoppingChange> changes
     )
@@ -37,8 +37,8 @@ public static class ShoppingBatch
             var (next, outcome) = change.Kind switch
             {
                 ShoppingChangeKind.Add => AddOne(list, change, catalogue, now),
-                ShoppingChangeKind.Check => Set(list, change, true),
-                ShoppingChangeKind.Uncheck => Set(list, change, false),
+                ShoppingChangeKind.Check => SetChecked(list, change, true),
+                ShoppingChangeKind.Uncheck => SetChecked(list, change, false),
                 _ => RemoveOne(list, change),
             };
             list = next;
@@ -54,7 +54,7 @@ public static class ShoppingBatch
         DateTimeOffset now
     )
     {
-        if (ShoppingListRules.TextProblem(change.Text) is { } problem)
+        if (ShoppingListRules.FindTextProblem(change.Text) is { } problem)
             return (
                 list,
                 Refused(
@@ -79,7 +79,7 @@ public static class ShoppingBatch
         );
     }
 
-    private static (ShoppingList, ShoppingChangeOutcome) Set(
+    private static (ShoppingList, ShoppingChangeOutcome) SetChecked(
         ShoppingList list,
         ShoppingChange change,
         bool isChecked

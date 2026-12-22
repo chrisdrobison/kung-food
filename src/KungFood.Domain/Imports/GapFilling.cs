@@ -12,12 +12,12 @@ public static class GapFilling
     public const int MaxSteps = 150;
 
     /// <summary>The parts an extraction lacks: a title, any ingredient line, any step. A missing image alone is no gap.</summary>
-    public static AiFilledParts Missing(ExtractedRecipe? recipe)
+    public static AiFilledParts FindMissingParts(ExtractedRecipe? recipe)
     {
         if (recipe is null)
             return new(true, true, true);
 
-        var score = CompletenessScore.Of(recipe);
+        var score = CompletenessScore.Assess(recipe);
         return new(
             !score.HasName,
             !recipe.Ingredients.Any(line => !string.IsNullOrWhiteSpace(line)),
@@ -28,14 +28,14 @@ public static class GapFilling
     /// <param name="recipe">What the structured data gave, or null when the page had none.</param>
     /// <param name="readableText">The text that was sent to the model.</param>
     /// <param name="pageUrl">Where the page came from, kept as the draft's source when there was no extraction.</param>
-    public static GapFill Apply(
+    public static GapFill FillGaps(
         ExtractedRecipe? recipe,
-        PageGapsAnswer answer,
+        ModelRecipeAnswer answer,
         string readableText,
         Uri? pageUrl
     )
     {
-        var missing = Missing(recipe);
+        var missing = FindMissingParts(recipe);
         var filled = recipe
             ?? new ExtractedRecipe
             {
@@ -46,7 +46,7 @@ public static class GapFilling
         var title = false;
         var ingredients = false;
         var steps = false;
-        string? Quote(string? part, int maxLength) => Quoted(part, maxLength, text);
+        string? Quote(string? part, int maxLength) => FindQuoted(part, maxLength, text);
 
         if (missing.Title && Quote(answer.Title, RecipeRules.TitleMaxLength) is { } quotedTitle)
         {
@@ -56,7 +56,7 @@ public static class GapFilling
 
         if (missing.Ingredients)
         {
-            var groups = QuotedGroups.Of(
+            var groups = QuotedGroups.KeepQuotedGroups(
                 (answer.Ingredients ?? []).Select(group => (group.Heading, group.Lines)),
                 RecipeRules.LineTextMaxLength,
                 MaxLines,
@@ -81,7 +81,7 @@ public static class GapFilling
 
         if (missing.Steps)
         {
-            var groups = QuotedGroups.Of(
+            var groups = QuotedGroups.KeepQuotedGroups(
                 (answer.Steps ?? []).Select(group => (group.Heading, group.Steps)),
                 RecipeRules.StepTextMaxLength,
                 MaxSteps,
@@ -119,17 +119,17 @@ public static class GapFilling
     /// Takes the ingredients and the steps from the answer also where the extraction had them. A part the answer does not
     /// give keeps the extraction's, and a title the extraction had is kept.
     /// </summary>
-    public static GapFill Replace(
+    public static GapFill ReplaceIngredientsAndSteps(
         ExtractedRecipe? recipe,
-        PageGapsAnswer answer,
+        ModelRecipeAnswer answer,
         string readableText,
         Uri? pageUrl
     )
     {
         if (recipe is null)
-            return Apply(null, answer, readableText, pageUrl);
+            return FillGaps(null, answer, readableText, pageUrl);
 
-        var fill = Apply(
+        var fill = FillGaps(
             recipe with
             {
                 Ingredients = [],
@@ -157,7 +157,7 @@ public static class GapFilling
         };
     }
 
-    private static string? Quoted(string? part, int maxLength, string text) =>
+    private static string? FindQuoted(string? part, int maxLength, string text) =>
         part is not null
         && ReadableText.Tidy(part) is { Length: > 0 } tidy
         && tidy.Length <= maxLength

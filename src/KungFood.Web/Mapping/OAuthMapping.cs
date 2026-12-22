@@ -5,7 +5,7 @@ namespace KungFood.Web.Mapping;
 
 internal static class OAuthMapping
 {
-    public static OAuthConsentDetails ToDetails(this OAuthConsent consent) =>
+    public static OAuthConsentDetail ToDetails(this OAuthConsent consent) =>
         new(
             consent.ClientHost,
             consent.ClientName,
@@ -15,7 +15,7 @@ internal static class OAuthMapping
             [.. consent.Households.Select(h => new OAuthHouseholdOption(h.Id, h.Name))]
         );
 
-    public static OAuthConnectionDetail ToDetail(this OAuthConnectionListing listing) =>
+    public static OAuthConnectionDetail ToDetail(this OAuthConnectionWithHousehold listing) =>
         new(
             listing.Connection.Id,
             new Uri(listing.Connection.ClientId).Host,

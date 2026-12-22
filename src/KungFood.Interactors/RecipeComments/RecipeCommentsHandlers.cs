@@ -25,7 +25,7 @@ public static class RecipeCommentsHandlers
         CancellationToken cancellationToken
     )
     {
-        var readable = await SharedCookbookAccess.InCookbookAsync(
+        var readable = await SharedCookbookAccess.FindSharedCookbookAsync(
             query.Caller,
             query.CookbookId,
             query.RecipeId,
@@ -64,7 +64,7 @@ public static class RecipeCommentsHandlers
         CancellationToken cancellationToken
     )
     {
-        var readable = await SharedCookbookAccess.InCookbookAsync(
+        var readable = await SharedCookbookAccess.FindSharedCookbookAsync(
             command.Caller,
             command.CookbookId,
             command.RecipeId,
@@ -77,7 +77,7 @@ public static class RecipeCommentsHandlers
         if (readable.Value.Role == CookbookShareRole.Viewer)
             return Result.Fail<RecipeCommentView>(new CommentsNotAllowed());
 
-        return await WriteAsync(
+        return await AddCommentAsync(
             readable.Value.OwnerHouseholdId,
             command.Caller,
             command.CookbookId,
@@ -100,7 +100,7 @@ public static class RecipeCommentsHandlers
         CancellationToken cancellationToken
     )
     {
-        var readable = await SharedCookbookAccess.InCookbookAsync(
+        var readable = await SharedCookbookAccess.FindSharedCookbookAsync(
             command.Caller,
             command.CookbookId,
             command.RecipeId,
@@ -111,7 +111,7 @@ public static class RecipeCommentsHandlers
         if (readable.IsFailed)
             return readable.ToResult();
 
-        return await RemoveAsync(
+        return await RemoveCommentAsync(
             readable.Value.OwnerHouseholdId,
             command.Caller,
             command.CookbookId,
@@ -184,7 +184,7 @@ public static class RecipeCommentsHandlers
         CancellationToken cancellationToken
     )
     {
-        var held = await HeldAsync(
+        var held = await CheckRecipeInCookbookAsync(
             command.Caller.HouseholdId,
             command.CookbookId,
             command.RecipeId,
@@ -194,7 +194,7 @@ public static class RecipeCommentsHandlers
         if (held.IsFailed)
             return held.ToResult<RecipeCommentView>();
 
-        return await WriteAsync(
+        return await AddCommentAsync(
             command.Caller.HouseholdId,
             command.Caller,
             command.CookbookId,
@@ -216,7 +216,7 @@ public static class RecipeCommentsHandlers
         CancellationToken cancellationToken
     )
     {
-        var held = await HeldAsync(
+        var held = await CheckRecipeInCookbookAsync(
             command.Caller.HouseholdId,
             command.CookbookId,
             command.RecipeId,
@@ -226,7 +226,7 @@ public static class RecipeCommentsHandlers
         if (held.IsFailed)
             return held;
 
-        return await RemoveAsync(
+        return await RemoveCommentAsync(
             command.Caller.HouseholdId,
             command.Caller,
             command.CookbookId,
@@ -238,7 +238,7 @@ public static class RecipeCommentsHandlers
         );
     }
 
-    private static async Task<Result> HeldAsync(
+    private static async Task<Result> CheckRecipeInCookbookAsync(
         Guid householdId,
         Guid cookbookId,
         Guid recipeId,
@@ -256,7 +256,7 @@ public static class RecipeCommentsHandlers
             : Result.Fail(new NoSuchRecipe());
     }
 
-    private static async Task<Result<RecipeCommentView>> WriteAsync(
+    private static async Task<Result<RecipeCommentView>> AddCommentAsync(
         Guid ownerHouseholdId,
         Caller caller,
         Guid cookbookId,
@@ -271,8 +271,8 @@ public static class RecipeCommentsHandlers
     )
     {
         var text = RecipeCommentRules.CleanText(typed);
-        if (RecipeCommentRules.TextProblem(text) is { } problem)
-            return Result.Fail<RecipeCommentView>(new CommentInvalid(problem));
+        if (RecipeCommentRules.FindTextProblem(text) is { } problem)
+            return Result.Fail<RecipeCommentView>(new RecipeCommentInvalid(problem));
 
         var comment = new RecipeComment(
             Guid.CreateVersion7(),
@@ -298,7 +298,7 @@ public static class RecipeCommentsHandlers
         );
     }
 
-    private static async Task<Result> RemoveAsync(
+    private static async Task<Result> RemoveCommentAsync(
         Guid ownerHouseholdId,
         Caller caller,
         Guid cookbookId,
@@ -319,11 +319,11 @@ public static class RecipeCommentsHandlers
             )
             is not { } found
         )
-            return Result.Fail(new NoSuchComment());
+            return Result.Fail(new NoSuchRecipeComment());
         if (!RecipeCommentRules.MayDelete(found, caller.AccountId, callerHasCookbook))
             return Result.Fail(new CommentNotYours());
 
-        return await comments.DeleteAsync(
+        return await comments.RemoveAsync(
             ownerHouseholdId,
             cookbookId,
             recipeId,
@@ -331,6 +331,6 @@ public static class RecipeCommentsHandlers
             cancellationToken
         )
             ? Result.Ok()
-            : Result.Fail(new NoSuchComment());
+            : Result.Fail(new NoSuchRecipeComment());
     }
 }

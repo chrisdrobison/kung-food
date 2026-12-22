@@ -18,7 +18,7 @@ namespace KungFood.Web.Tests;
 /// </summary>
 public class McpPlanningOverTheApi
 {
-    private static readonly DateOnly Monday = WeekPlanRules.MondayOf(new DateOnly(2090, 6, 4));
+    private static readonly DateOnly Monday = WeekPlanRules.GetMonday(new DateOnly(2090, 6, 4));
 
     private static readonly Guid Robin = Guid.NewGuid();
 
@@ -475,7 +475,7 @@ public class McpPlanningOverTheApi
     {
         using var site = new McpSite();
         var token = site.Token(AccessTokenPermissions.ReadOnly);
-        var soup = new WeekPreference(PreferenceKind.Nights, MealKind.OfTag("Soup"), 1);
+        var soup = new WeekPreference(PreferenceKind.Nights, MealKind.FromTag("Soup"), 1);
         site.Answer<ProposeWeek>(
             Result.Ok(new WeekProposal([], 0, [new PreferenceOutcome(soup, true, 1)]))
         );
@@ -512,7 +512,7 @@ public class McpPlanningOverTheApi
                 soup,
                 new WeekPreference(
                     PreferenceKind.Day,
-                    MealKind.OfGroup(FoodCategory.Seafood),
+                    MealKind.FromGroup(FoodCategory.Seafood),
                     Day: Monday.AddDays(4)
                 ),
                 new WeekPreference(PreferenceKind.AvoidFood, FoodId: "mushroom"),
@@ -598,7 +598,7 @@ public class McpPlanningOverTheApi
                 ])
             )
         );
-        site.Answer<CheckPlan>(Result.Ok<IReadOnlyList<CheckedMeal>>([]));
+        site.Answer<CheckMealPicks>(Result.Ok<IReadOnlyList<CheckedMeal>>([]));
 
         var committed = await Commit(
             site,
@@ -620,7 +620,7 @@ public class McpPlanningOverTheApi
         );
         var checkedPlan = await site.CallAsync(
             write,
-            "validate_plan",
+            "validate_week_plan",
             new
             {
                 meals = new[]
@@ -638,7 +638,7 @@ public class McpPlanningOverTheApi
         await Assert
             .That(site.Sent<AcceptWeekProposal>().Single().Picks.All(p => p.Leftovers))
             .IsTrue();
-        await Assert.That(site.Sent<CheckPlan>().Single().Picks.Single().Leftovers).IsTrue();
+        await Assert.That(site.Sent<CheckMealPicks>().Single().Picks.Single().Leftovers).IsTrue();
         await Assert.That(checkedPlan.IsToolError).IsFalse().Because(checkedPlan.Body);
         var reasons = committed
             .Structured.GetProperty("refused")
@@ -912,7 +912,7 @@ public class McpPlanningOverTheApi
         var tool = listed
             .Result.GetProperty("tools")
             .EnumerateArray()
-            .Single(t => t.GetProperty("name").GetString() == "validate_plan");
+            .Single(t => t.GetProperty("name").GetString() == "validate_week_plan");
         await Assert
             .That(tool.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean())
             .IsTrue();
@@ -929,7 +929,7 @@ public class McpPlanningOverTheApi
         var satay = Guid.NewGuid();
         var roast = Guid.NewGuid();
         PlanCheckMeal Eating(int day, Guid recipe) => new(Monday.AddDays(day), recipe, []);
-        site.Answer<CheckPlan>(
+        site.Answer<CheckMealPicks>(
             Result.Ok<IReadOnlyList<CheckedMeal>>([
                 new CheckedMeal(
                     0,
@@ -962,7 +962,7 @@ public class McpPlanningOverTheApi
 
         var answer = await site.CallAsync(
             token,
-            "validate_plan",
+            "validate_week_plan",
             new
             {
                 meals = new[] { Meal(Day(0), satay), Meal(Day(1), roast) },
@@ -971,7 +971,7 @@ public class McpPlanningOverTheApi
         );
 
         await Assert.That(answer.IsToolError).IsFalse().Because(answer.Body);
-        var sent = site.Sent<CheckPlan>().Single();
+        var sent = site.Sent<CheckMealPicks>().Single();
         await Assert.That(sent.Picks.Select(p => p.RecipeId)).IsEquivalentTo([satay, roast]);
         await Assert.That(sent.Budgets).IsEquivalentTo([new PlanDayBudget(Monday.AddDays(1), 45)]);
         await Assert.That(answer.Structured.GetProperty("wouldBeRefused").GetBoolean()).IsTrue();
@@ -997,7 +997,7 @@ public class McpPlanningOverTheApi
         using var site = new McpSite();
         var token = site.Token(AccessTokenPermissions.ReadOnly);
         var dal = Guid.NewGuid();
-        site.Answer<CheckPlan>(
+        site.Answer<CheckMealPicks>(
             Result.Ok<IReadOnlyList<CheckedMeal>>([
                 new CheckedMeal(0, new PlanCheckMeal(Monday, dal, []), "Dal", []),
             ])
@@ -1005,7 +1005,7 @@ public class McpPlanningOverTheApi
 
         var answer = await site.CallAsync(
             token,
-            "validate_plan",
+            "validate_week_plan",
             new { meals = new[] { Meal(Day(0), dal) } }
         );
 

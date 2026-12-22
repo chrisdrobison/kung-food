@@ -33,13 +33,13 @@ internal static class DisplayText
         low is { Form: DisplayForm.Measure, Terms: [var only] }
         && high is { Form: DisplayForm.Measure, Terms: [var other] }
         && only.Unit == other.Unit
-            ? Amount(only)
+            ? FormatAmount(only)
             : Render(low);
 
     private static string Render(DisplayTerm term) =>
-        term.Unit is null ? Amount(term) : $"{Amount(term)} {UnitName(term)}";
+        term.Unit is null ? FormatAmount(term) : $"{FormatAmount(term)} {FormatUnitName(term)}";
 
-    private static string UnitName(DisplayTerm term) =>
+    private static string FormatUnitName(DisplayTerm term) =>
         term.Unit switch
         {
             { Code: "cup" } when term.Amount > Rational.One => "cups",
@@ -48,12 +48,12 @@ internal static class DisplayText
             var unit => unit!.Code,
         };
 
-    private static string Amount(DisplayTerm term) =>
+    private static string FormatAmount(DisplayTerm term) =>
         term.Unit == Unit.Liter || term.Unit == Unit.Kilogram
-            ? Decimal(term.Amount)
-            : Fraction(term.Amount);
+            ? FormatDecimal(term.Amount)
+            : FormatFraction(term.Amount);
 
-    private static string Decimal(Rational amount)
+    private static string FormatDecimal(Rational amount)
     {
         var whole = RationalRounding.Floor(amount);
         var thousandths = (amount - new Rational(whole)) * 1000;
@@ -65,7 +65,7 @@ internal static class DisplayText
         return digits.Length == 0 ? whole.ToString() : $"{whole}.{digits}";
     }
 
-    private static string Fraction(Rational amount)
+    private static string FormatFraction(Rational amount)
     {
         var whole = BigInteger.Divide(amount.Numerator, amount.Denominator);
         var remainder = amount - new Rational(whole);

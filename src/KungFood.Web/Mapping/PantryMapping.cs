@@ -63,7 +63,7 @@ internal static class PantryMapping
                 r.Before.ToDetail(),
                 r.After.ToDetail(),
                 r.Estimate,
-                r.Used is { } used ? ToDetail(Shown(used)) : null
+                r.Used is { } used ? ToDetail(RoundForDisplay(used)) : null
             )),
         ]);
 
@@ -75,15 +75,15 @@ internal static class PantryMapping
         );
 
     /// <summary>The used quantity, rounded when too large for an amount.</summary>
-    private static Quantity Shown(Quantity used) =>
+    private static Quantity RoundForDisplay(Quantity used) =>
         used.Lo.Numerator <= long.MaxValue && used.Lo.Denominator <= long.MaxValue
             ? used
-            : Quantity.Exact(PantryUse.Rounded(used.Lo), used.Unit);
+            : Quantity.Exact(PantryUseCalculator.RoundToThousandth(used.Lo), used.Unit);
 
     public static PantryPhotoProposalDetail ToDetail(this PantryPhotoProposal proposal) =>
         new(
             [
-                .. proposal.Foods.Select(f => new PantryPhotoFoodDetail(
+                .. proposal.Foods.Select(f => new ProposedPantryFoodDetail(
                     f.FoodId,
                     f.Name,
                     f.StockedIn
@@ -97,7 +97,7 @@ internal static class PantryMapping
             lookup.Barcode,
             Enum.Parse<Contracts.PantryBarcodeSource>(lookup.Source.ToString()),
             lookup.Food is { } food
-                ? new PantryPhotoFoodDetail(food.FoodId, food.Name, food.StockedIn)
+                ? new ProposedPantryFoodDetail(food.FoodId, food.Name, food.StockedIn)
                 : null,
             lookup.ProductName
         );
@@ -128,7 +128,7 @@ internal static class PantryMapping
             request.Amount?.Unit
         );
 
-    public static StockFoodsInPantry ToCommand(
+    public static MarkPantryFoodsOnHand ToCommand(
         this PantryPlacements request,
         Domain.Households.Caller caller
     ) =>
@@ -150,7 +150,7 @@ internal static class PantryMapping
         new(
             caller,
             [
-                .. (request.Entries ?? []).Select(e => new PantryStockSetting(
+                .. (request.Entries ?? []).Select(e => new PantryStockInput(
                     e.StockId,
                     e.State.ToDomain(),
                     e.Amount?.Quantity?.Numerator,
@@ -162,7 +162,7 @@ internal static class PantryMapping
         );
 
     public static SetPantryStockAmount ToCommand(
-        this PantryStockAmount request,
+        this PantryStockAmountChange request,
         Domain.Households.Caller caller,
         Guid stockId
     ) =>

@@ -79,7 +79,7 @@ public class SigningInWithAnExternalLogin
         var logins = await App.Send<Result<IReadOnlyList<ExternalLogin>>>(
             new ListExternalLogins(first.Value.Id)
         );
-        await Assert.That(other.HasError<ExternalEmailInUse>()).IsTrue();
+        await Assert.That(other.HasError<ExternalLoginEmailTaken>()).IsTrue();
         await Assert.That(logins.Value).HasSingleItem();
         var retry = await SignIn(otherSubject, NewEmail(), true, "Sam");
         await Assert.That(retry.IsSuccess).IsTrue();
@@ -99,9 +99,9 @@ public class SigningInWithAnExternalLogin
             new ListExternalLogins(existing)
         );
         var again = await SignIn(subject, email, true, "Sam");
-        await Assert.That(signedIn.HasError<ExternalEmailInUse>()).IsTrue();
+        await Assert.That(signedIn.HasError<ExternalLoginEmailTaken>()).IsTrue();
         await Assert.That(logins.Value).IsEmpty();
-        await Assert.That(again.HasError<ExternalEmailInUse>()).IsTrue();
+        await Assert.That(again.HasError<ExternalLoginEmailTaken>()).IsTrue();
     }
 
     [Test]
@@ -114,7 +114,7 @@ public class SigningInWithAnExternalLogin
 
         var emailStillFree = await App.Send<Result<Account>>(new StartRegistration(email, "Sam"));
         var later = await SignIn(subject, email, true, "Sam");
-        await Assert.That(signedIn.HasError<ExternalEmailUnverified>()).IsTrue();
+        await Assert.That(signedIn.HasError<ExternalLoginEmailUnverified>()).IsTrue();
         await Assert.That(emailStillFree.IsSuccess).IsTrue();
         await Assert.That(later.IsSuccess).IsTrue();
     }
@@ -130,7 +130,7 @@ public class SigningInWithAnExternalLogin
         var logins = await App.Send<Result<IReadOnlyList<ExternalLogin>>>(
             new ListExternalLogins(existing)
         );
-        await Assert.That(signedIn.HasError<ExternalEmailUnverified>()).IsTrue();
+        await Assert.That(signedIn.HasError<ExternalLoginEmailUnverified>()).IsTrue();
         await Assert.That(logins.Value).IsEmpty();
     }
 

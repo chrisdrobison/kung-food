@@ -20,7 +20,7 @@ internal static class RecipeReading
             .WithHouseholdWeights(await weights.ListAsync(householdId, cancellationToken));
 
     /// <summary>The recipe with the catalogue's foods on its lines, weighed by <paramref name="weights"/>, and the foods that an eater of the roster does not eat marked.</summary>
-    public static Recipe Marked(
+    public static Recipe AnnotateFoods(
         Recipe recipe,
         FoodCatalogue catalogue,
         IReadOnlyList<Eater> roster,
@@ -28,6 +28,6 @@ internal static class RecipeReading
     ) =>
         recipe.WithKnownFoods(catalogue).WithHouseholdWeights(weights) with
         {
-            FoodConflicts = FoodConflicts.FindConflicts(recipe.MatchedLines(catalogue), roster),
+            FoodConflicts = FoodConflicts.FindConflicts(recipe.MatchLines(catalogue), roster),
         };
 }

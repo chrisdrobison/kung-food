@@ -8,12 +8,12 @@ internal sealed class SignUpInviteRepository(KungFoodDbContext db) : ISignUpInvi
 {
     private const string Anyone = "Anyone";
 
-    public Task SaveAsync(
+    public Task AddAsync(
         Domain.Admin.SignUpInvite invite,
         byte[] tokenHash,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 db.SignUpInvites.Add(
@@ -28,7 +28,7 @@ internal sealed class SignUpInviteRepository(KungFoodDbContext db) : ISignUpInvi
                     }
                 );
                 db.AdminActions.Add(
-                    await ActionAsync(
+                    await BuildAdminActionAsync(
                         invite.CreatedBy,
                         AdminActionNames.SignUpInviteMade,
                         invite.Id,
@@ -81,7 +81,7 @@ internal sealed class SignUpInviteRepository(KungFoodDbContext db) : ISignUpInvi
         DateTimeOffset now,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 if (
@@ -105,7 +105,7 @@ internal sealed class SignUpInviteRepository(KungFoodDbContext db) : ISignUpInvi
                     .SingleAsync(cancellationToken);
 
                 db.AdminActions.Add(
-                    await ActionAsync(
+                    await BuildAdminActionAsync(
                         adminId,
                         AdminActionNames.SignUpInviteRevoked,
                         inviteId,
@@ -136,7 +136,7 @@ internal sealed class SignUpInviteRepository(KungFoodDbContext db) : ISignUpInvi
             .Select(i => new UsableSignUpInvite(i.Email))
             .FirstOrDefaultAsync(cancellationToken);
 
-    private async Task<AdminAction> ActionAsync(
+    private async Task<AdminAction> BuildAdminActionAsync(
         Guid adminId,
         string action,
         Guid inviteId,

@@ -107,7 +107,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MadeAccessToken"
+                  "$ref": "#/components/schemas/CreatedAccessToken"
                 }
               }
             }
@@ -464,17 +464,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdminHouseholdDeletion"
+                "$ref": "#/components/schemas/AdminHouseholdDeletionRequest"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdminHouseholdDeletion"
+                "$ref": "#/components/schemas/AdminHouseholdDeletionRequest"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/AdminHouseholdDeletion"
+                "$ref": "#/components/schemas/AdminHouseholdDeletionRequest"
               }
             }
           },
@@ -1043,17 +1043,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AccountDeletion"
+                "$ref": "#/components/schemas/AccountDeletionRequest"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/AccountDeletion"
+                "$ref": "#/components/schemas/AccountDeletionRequest"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/AccountDeletion"
+                "$ref": "#/components/schemas/AccountDeletionRequest"
               }
             }
           },
@@ -1199,7 +1199,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SignUps"
+                  "$ref": "#/components/schemas/SignUpSettings"
                 }
               }
             }
@@ -1227,17 +1227,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SignUps"
+                "$ref": "#/components/schemas/SignUpSettings"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/SignUps"
+                "$ref": "#/components/schemas/SignUpSettings"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/SignUps"
+                "$ref": "#/components/schemas/SignUpSettings"
               }
             }
           },
@@ -1393,7 +1393,7 @@
           "ArchiveRestores"
         ],
         "summary": "Starts bringing an uploaded archive into the household. Its recipes, photos and cookbooks are added in the background.",
-        "description": "Send one \u0060multipart/form-data\u0060 part named \u0060file\u0060: the zip that \u0060GET .../export\u0060 made, up to 100 MB. The zip is checked before anything is kept: it must be a Kung Food archive (a \u0060manifest.json\u0060 of format version 1) and stay within the guards of ADR 0043. Only the layout of ADR 0042 is read. Every recipe becomes a new recipe with new ids, a restored recipe starts at version 1 and kept versions are not restored. A recipe the household already has with the same title and content is skipped, so bringing the same archive in twice adds nothing. The answer is the queued restore; read it from the \u0060Location\u0060 address until its state is done or failed.",
+        "description": "Send one \u0060multipart/form-data\u0060 part named \u0060file\u0060: the zip that \u0060GET .../export\u0060 made, up to 100 MB. The zip is checked before anything is kept: it must be a Kung Food archive (a \u0060manifest.json\u0060 of format version 1) and stay within the size and entry limits. Every recipe becomes a new recipe with new ids, a restored recipe starts at version 1 and kept versions are not restored. A recipe the household already has with the same title and content is skipped, so bringing the same archive in twice adds nothing. The answer is the queued restore; read it from the \u0060Location\u0060 address until its state is done or failed.",
         "operationId": "StartArchiveRestore",
         "parameters": [
           {
@@ -1618,17 +1618,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewAccount"
+                "$ref": "#/components/schemas/PasskeyRegistration"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewAccount"
+                "$ref": "#/components/schemas/PasskeyRegistration"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/NewAccount"
+                "$ref": "#/components/schemas/PasskeyRegistration"
               }
             }
           },
@@ -2104,17 +2104,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasswordResetChange"
+                "$ref": "#/components/schemas/PasswordResetCompletion"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasswordResetChange"
+                "$ref": "#/components/schemas/PasswordResetCompletion"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/PasswordResetChange"
+                "$ref": "#/components/schemas/PasswordResetCompletion"
               }
             }
           },
@@ -2339,17 +2339,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AccountDeletion"
+                "$ref": "#/components/schemas/AccountDeletionRequest"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/AccountDeletion"
+                "$ref": "#/components/schemas/AccountDeletionRequest"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/AccountDeletion"
+                "$ref": "#/components/schemas/AccountDeletionRequest"
               }
             }
           },
@@ -2446,7 +2446,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ExternalProviders"
+                  "$ref": "#/components/schemas/SignInAvailability"
                 }
               }
             }
@@ -2604,49 +2604,6 @@
           },
           "409": {
             "description": "It is the account\u0027s only way to sign in.",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/calendar/{secret}.ics": {
-      "get": {
-        "tags": [
-          "Calendar"
-        ],
-        "summary": "Reads a household\u0027s planned meals as an iCalendar feed.",
-        "description": "Holds the meals from four weeks before the current week to twelve weeks after it, as all-day events; weeks start on Monday and\nthe current week is the one of today\u0027s date in UTC. A meal marked not cooked is left out.",
-        "operationId": "ReadCalendarFeed",
-        "parameters": [
-          {
-            "name": "secret",
-            "in": "path",
-            "description": "The secret of the address, as given when the feed was turned on or replaced.",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The feed, as \u0060text/calendar; charset=utf-8\u0060.",
-            "content": {
-              "text/calendar": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No feed has that address: it is unknown, was replaced or the feed was turned off. All of these give this one response.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -3005,7 +2962,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CookbookActivityItem"
+                  "$ref": "#/components/schemas/CookbookActivityDetail"
                 }
               }
             }
@@ -3791,17 +3748,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewCookbookSection"
+                "$ref": "#/components/schemas/CookbookSectionName"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewCookbookSection"
+                "$ref": "#/components/schemas/CookbookSectionName"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/NewCookbookSection"
+                "$ref": "#/components/schemas/CookbookSectionName"
               }
             }
           },
@@ -4390,17 +4347,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewCookbookSection"
+                "$ref": "#/components/schemas/CookbookSectionName"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewCookbookSection"
+                "$ref": "#/components/schemas/CookbookSectionName"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/NewCookbookSection"
+                "$ref": "#/components/schemas/CookbookSectionName"
               }
             }
           },
@@ -4721,7 +4678,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CookbookShareCreated"
+                  "$ref": "#/components/schemas/CreatedCookbookShare"
                 }
               }
             }
@@ -4804,17 +4761,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChangedCookbookShare"
+                "$ref": "#/components/schemas/CookbookShareChanges"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChangedCookbookShare"
+                "$ref": "#/components/schemas/CookbookShareChanges"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/ChangedCookbookShare"
+                "$ref": "#/components/schemas/CookbookShareChanges"
               }
             }
           },
@@ -5307,7 +5264,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/EaterSummary"
+                    "$ref": "#/components/schemas/EaterDetail"
                   }
                 }
               }
@@ -5380,7 +5337,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EaterSummary"
+                  "$ref": "#/components/schemas/EaterDetail"
                 }
               }
             }
@@ -5453,7 +5410,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EaterSummary"
+                  "$ref": "#/components/schemas/EaterDetail"
                 }
               }
             }
@@ -5535,7 +5492,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EaterSummary"
+                  "$ref": "#/components/schemas/EaterDetail"
                 }
               }
             }
@@ -5714,7 +5671,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EaterSummary"
+                  "$ref": "#/components/schemas/EaterDetail"
                 }
               }
             }
@@ -5823,7 +5780,7 @@
           "Export"
         ],
         "summary": "Downloads everything the household keeps of its recipes as one zip.",
-        "description": "The zip holds every recipe (a JSON-LD file), every kept version, every recipe photo, the cookbooks with their order, a README and a manifest with the counts.\nIt is written to the response as it is read, so a large household does not wait for the whole archive, and it holds only this household\u0027s data. The layout is in ADR 0042.",
+        "description": "The zip holds every recipe (a JSON-LD file), every kept version, every recipe photo, the cookbooks with their order, a README and a manifest with the counts.\nIt is written to the response as it is read, so a large household does not wait for the whole archive, and it holds only this household\u0027s data.",
         "operationId": "ExportHousehold",
         "parameters": [
           {
@@ -5971,17 +5928,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/HouseholdFoodWeightChange"
+                "$ref": "#/components/schemas/HouseholdFoodWeightChanges"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/HouseholdFoodWeightChange"
+                "$ref": "#/components/schemas/HouseholdFoodWeightChanges"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/HouseholdFoodWeightChange"
+                "$ref": "#/components/schemas/HouseholdFoodWeightChanges"
               }
             }
           },
@@ -6401,7 +6358,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InvitationCreated"
+                  "$ref": "#/components/schemas/CreatedInvitation"
                 }
               }
             }
@@ -6604,7 +6561,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/HouseholdSummary"
+                    "$ref": "#/components/schemas/HouseholdDetail"
                   }
                 }
               }
@@ -6636,7 +6593,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/HouseholdSummary"
+                    "$ref": "#/components/schemas/HouseholdDetail"
                   }
                 }
               }
@@ -6680,7 +6637,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HouseholdSummary"
+                  "$ref": "#/components/schemas/HouseholdDetail"
                 }
               }
             }
@@ -6752,7 +6709,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HouseholdSummary"
+                  "$ref": "#/components/schemas/HouseholdDetail"
                 }
               }
             }
@@ -6835,7 +6792,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HouseholdSummary"
+                  "$ref": "#/components/schemas/HouseholdDetail"
                 }
               }
             }
@@ -6898,7 +6855,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HouseholdSummary"
+                  "$ref": "#/components/schemas/HouseholdDetail"
                 }
               }
             }
@@ -7101,17 +7058,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/HouseholdDeletion"
+                "$ref": "#/components/schemas/HouseholdDeletionRequest"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/HouseholdDeletion"
+                "$ref": "#/components/schemas/HouseholdDeletionRequest"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/HouseholdDeletion"
+                "$ref": "#/components/schemas/HouseholdDeletionRequest"
               }
             }
           },
@@ -8105,7 +8062,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HouseholdSummary"
+                  "$ref": "#/components/schemas/HouseholdDetail"
                 }
               }
             }
@@ -8170,7 +8127,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/MenuSummaryDetail"
+                    "$ref": "#/components/schemas/MenuListItem"
                   }
                 }
               }
@@ -8969,7 +8926,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OAuthConsentDetails"
+                  "$ref": "#/components/schemas/OAuthConsentDetail"
                 }
               }
             }
@@ -9279,7 +9236,7 @@
           "Pantry"
         ],
         "summary": "Asks a model what on hand could stand in for the foods a recipe has to buy.",
-        "description": "A POST because it costs money: it changes nothing but the household\u0027s recorded model usage, and keeps nothing. The model is asked once, only for the lines whose fit is to buy (not a line with a substitute, a staple, on hand or unrecognised), and is given only foods that are have or low and that every eater eats; it names no id and no amount. Each food it names is matched to one catalogue food by code and must be one of those given, 1 to 3 of them. A suggestion that fails is left out whole; a sentence that is empty, over 90 characters, holds a digit or does not end in a full stop is left out and the foods are kept. When no line is to buy or no food is left to suggest, the model is not asked and the answer is empty. The recipe\u0027s fit does not change.",
+        "description": "It costs money and changes nothing but the household\u0027s recorded model usage, and keeps nothing. The model is asked once, only for the lines whose fit is to buy (not a line with a substitute, a staple, on hand or unrecognised), and is given only foods that are have or low and that every eater eats; it names no id and no amount. Each food it names is matched to one catalogue food by code and must be one of those given, 1 to 3 of them. A suggestion that fails is left out whole; a sentence that is empty, over 90 characters, holds a digit or does not end in a full stop is left out and the foods are kept. When no line is to buy or no food is left to suggest, the model is not asked and the answer is empty. The recipe\u0027s fit does not change.",
         "operationId": "SuggestRecipeSubstitutes",
         "parameters": [
           {
@@ -9679,17 +9636,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PantryLocationName"
+                "$ref": "#/components/schemas/PantryLocationRename"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PantryLocationName"
+                "$ref": "#/components/schemas/PantryLocationRename"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/PantryLocationName"
+                "$ref": "#/components/schemas/PantryLocationRename"
               }
             }
           },
@@ -10450,17 +10407,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockState"
+                "$ref": "#/components/schemas/PantryStockStateChange"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockState"
+                "$ref": "#/components/schemas/PantryStockStateChange"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockState"
+                "$ref": "#/components/schemas/PantryStockStateChange"
               }
             }
           },
@@ -10544,17 +10501,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockAmount"
+                "$ref": "#/components/schemas/PantryStockAmountChange"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockAmount"
+                "$ref": "#/components/schemas/PantryStockAmountChange"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockAmount"
+                "$ref": "#/components/schemas/PantryStockAmountChange"
               }
             }
           },
@@ -10639,17 +10596,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockUseBy"
+                "$ref": "#/components/schemas/PantryStockUseByChange"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockUseBy"
+                "$ref": "#/components/schemas/PantryStockUseByChange"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockUseBy"
+                "$ref": "#/components/schemas/PantryStockUseByChange"
               }
             }
           },
@@ -10733,17 +10690,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockLocation"
+                "$ref": "#/components/schemas/PantryStockMove"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockLocation"
+                "$ref": "#/components/schemas/PantryStockMove"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/PantryStockLocation"
+                "$ref": "#/components/schemas/PantryStockMove"
               }
             }
           },
@@ -10938,6 +10895,49 @@
           },
           "404": {
             "description": "There is no such household, or no such cookbook in it. A cookbook shared with the household is not in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/{secret}.ics": {
+      "get": {
+        "tags": [
+          "PublicCalendarFeed"
+        ],
+        "summary": "Reads a household\u0027s planned meals as an iCalendar feed.",
+        "description": "Holds the meals from four weeks before the current week to twelve weeks after it, as all-day events; weeks start on Monday and\nthe current week is the one of today\u0027s date in UTC. A meal marked not cooked is left out.",
+        "operationId": "ReadCalendarFeed",
+        "parameters": [
+          {
+            "name": "secret",
+            "in": "path",
+            "description": "The secret of the address, as given when the feed was turned on or replaced.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The feed, as \u0060text/calendar; charset=utf-8\u0060.",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No feed has that address: it is unknown, was replaced or the feed was turned off. All of these give this one response.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -12095,17 +12095,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdatedRecipe"
+                "$ref": "#/components/schemas/RecipeUpdate"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdatedRecipe"
+                "$ref": "#/components/schemas/RecipeUpdate"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/UpdatedRecipe"
+                "$ref": "#/components/schemas/RecipeUpdate"
               }
             }
           },
@@ -12434,17 +12434,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RestoreRecipe"
+                "$ref": "#/components/schemas/RecipeRestore"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RestoreRecipe"
+                "$ref": "#/components/schemas/RecipeRestore"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/RestoreRecipe"
+                "$ref": "#/components/schemas/RecipeRestore"
               }
             }
           },
@@ -12899,17 +12899,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdatedRecipe"
+                "$ref": "#/components/schemas/RecipeUpdate"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdatedRecipe"
+                "$ref": "#/components/schemas/RecipeUpdate"
               }
             },
             "application/*\u002Bjson": {
               "schema": {
-                "$ref": "#/components/schemas/UpdatedRecipe"
+                "$ref": "#/components/schemas/RecipeUpdate"
               }
             }
           },
@@ -13642,7 +13642,7 @@
     "/api/households/{householdId}/shopping-list": {
       "get": {
         "tags": [
-          "Shopping"
+          "ShoppingList"
         ],
         "summary": "Reads the shopping list.",
         "description": "The list is made on first use, so a household that never used it reads an empty one.",
@@ -13696,7 +13696,7 @@
     "/api/households/{householdId}/shopping-list/recipes/{recipeId}": {
       "put": {
         "tags": [
-          "Shopping"
+          "ShoppingList"
         ],
         "summary": "Puts a recipe\u0027s ingredient lines on the list.",
         "description": "Each line is matched to a catalogue food by code. Lines of the same food become one item, keeping what each line added, and an\nitem\u0027s amount is worked out when it is read. Putting a recipe on the list again replaces its earlier lines, so it is never counted twice.",
@@ -13789,7 +13789,7 @@
       },
       "delete": {
         "tags": [
-          "Shopping"
+          "ShoppingList"
         ],
         "summary": "Takes a recipe\u0027s share off the list.",
         "description": "Only what the recipe added goes; an item left with nothing goes too.",
@@ -13863,7 +13863,7 @@
     "/api/households/{householdId}/shopping-list/items": {
       "post": {
         "tags": [
-          "Shopping"
+          "ShoppingList"
         ],
         "summary": "Adds an item by hand.",
         "description": "The text is read by the ingredient line parser and matched to the catalogue by code; no model is used. When the request has an \u0060id\u0060\nand the household\u0027s list already has an item or a line with it, nothing changes and the list is returned as it is, so sending the\nsame item again (after a lost answer, or when a device replays what it kept offline) adds it once.",
@@ -13948,7 +13948,7 @@
     "/api/households/{householdId}/shopping-list/items/{itemId}/checked": {
       "put": {
         "tags": [
-          "Shopping"
+          "ShoppingList"
         ],
         "summary": "Checks or unchecks an item.",
         "operationId": "SetShoppingItemChecked",
@@ -14042,7 +14042,7 @@
     "/api/households/{householdId}/shopping-list/items/{itemId}": {
       "delete": {
         "tags": [
-          "Shopping"
+          "ShoppingList"
         ],
         "summary": "Deletes an item with everything it holds.",
         "operationId": "DeleteShoppingItem",
@@ -14115,7 +14115,7 @@
     "/api/households/{householdId}/shopping-list/checked": {
       "delete": {
         "tags": [
-          "Shopping"
+          "ShoppingList"
         ],
         "summary": "Takes every checked item off the list.",
         "operationId": "ClearCheckedShoppingItems",
@@ -14926,7 +14926,7 @@
           "WeekPlans"
         ],
         "summary": "Proposes recipes for days of a week.",
-        "description": "Chosen by code from the household\u0027s recipes, what each eater last said of them, when each was last cooked and what the week and\nthe week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an\nanswer. A recipe already planned in the week is never proposed, nor one in \u0060without\u0060, nor on a day when someone eating that day is allergic to or avoids\na food in it, when it takes longer than that day\u0027s time limit, or when someone eating that day refused it at both of their last two verdicts. \u0060nights\u0060 say who eats and the\nlimit for some days; the rest are for everyone with no limit. \u0060locked\u0060 keeps picks of an earlier answer: they stay on their days, count for the week\u0027s variety and overlap, are never proposed for another day and have no alternates, and only\nthe other days are chosen; a kept pick is checked against the rules of its night as it is now. \u0060leftoversNights\u0060 gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;\nfewer are given when too few days have such a pick. \u0060preferences\u0060 are wishes for the week, at most 12, kept by points that outweigh the others, so they never break a night\u0027s rules: \u0060nights\u0060 (between \u0060min\u0060 and \u0060max\u0060 meals of a \u0060meal\u0060 kind: a tag, a protein group or meatless), \u0060day\u0060 (that day\u0027s pick is of the kind), \u0060use-food\u0060 (recipes with a catalogue food are preferred) and \u0060avoid-food\u0060 (a recipe with the food is never proposed or offered as an alternate). Each comes back in \u0060preferences\u0060 in the order asked, with whether the week meets it. \u0060pantryFirst\u0060 (\u0060off\u0060, \u0060some\u0060 or \u0060most\u0060; \u0060off\u0060 when left out) prefers recipes with less to buy given the household\u0027s pantry: a food counts as on hand when it is have or low in some location, spices, oils and baking staples are never to buy, and the setting only moves picks by a few points, so it never removes a recipe, breaks a night\u0027s rules or outweighs a wish; a pick says so when the pantry has its main foods. Except when \u0060off\u0060, a food of the pantry dated from today to the week\u0027s Sunday is to be used up: the first meal that uses it on or before its date earns week points (6 for \u0060some\u0060, 20 for \u0060most\u0060, for at most 3 foods a meal), still never above a wish, and says \u0022Uses the chicken thigh by Thursday\u0022; a food counts as on hand on a night only up to its last date. The same facts always give the same answer.\nIt changes nothing, and is a POST only because of its body. The client passes its own date as \u0060today\u0060.",
+        "description": "Chosen by code from the household\u0027s recipes, what each eater last said of them, when each was last cooked and what the week and\nthe week before already hold; no model is asked. Each day gets one pick and up to two alternates, and a recipe appears once in an\nanswer. A recipe already planned in the week is never proposed, nor one in \u0060without\u0060, nor on a day when someone eating that day is allergic to or avoids\na food in it, when it takes longer than that day\u0027s time limit, or when someone eating that day refused it at both of their last two verdicts. \u0060nights\u0060 say who eats and the\nlimit for some days; the rest are for everyone with no limit. \u0060locked\u0060 keeps picks of an earlier answer: they stay on their days, count for the week\u0027s variety and overlap, are never proposed for another day and have no alternates, and only\nthe other days are chosen; a kept pick is checked against the rules of its night as it is now. \u0060leftoversNights\u0060 gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;\nfewer are given when too few days have such a pick. \u0060preferences\u0060 are wishes for the week, at most 12, kept by points that outweigh the others, so they never break a night\u0027s rules: \u0060nights\u0060 (between \u0060min\u0060 and \u0060max\u0060 meals of a \u0060meal\u0060 kind: a tag, a protein group or meatless), \u0060day\u0060 (that day\u0027s pick is of the kind), \u0060use-food\u0060 (recipes with a catalogue food are preferred) and \u0060avoid-food\u0060 (a recipe with the food is never proposed or offered as an alternate). Each comes back in \u0060preferences\u0060 in the order asked, with whether the week meets it. \u0060pantryFirst\u0060 (\u0060off\u0060, \u0060some\u0060 or \u0060most\u0060; \u0060off\u0060 when left out) prefers recipes with less to buy given the household\u0027s pantry: a food counts as on hand when it is have or low in some location, spices, oils and baking staples are never to buy, and the setting only moves picks by a few points, so it never removes a recipe, breaks a night\u0027s rules or outweighs a wish; a pick says so when the pantry has its main foods. Except when \u0060off\u0060, a food of the pantry dated from today to the week\u0027s Sunday is to be used up: the first meal that uses it on or before its date earns week points (6 for \u0060some\u0060, 20 for \u0060most\u0060, for at most 3 foods a meal), still never above a wish, and says \u0022Uses the chicken thigh by Thursday\u0022; a food counts as on hand on a night only up to its last date. The same facts always give the same answer.\nIt changes nothing. The client passes its own date as \u0060today\u0060.",
         "operationId": "ProposeWeek",
         "parameters": [
           {
@@ -15031,7 +15031,7 @@
           "WeekPlans"
         ],
         "summary": "Reads a member\u0027s wishes for a week, written in their own words, into preferences to accept.",
-        "description": "A model reads the text; it changes nothing and keeps nothing, and no preference applies until the member sends it with a proposal request.\nThe answer gives, in the shape a proposal request takes, the \u0060preferences\u0060 that were understood (a tag is the household\u0027s spelling, a food is a catalogue food), the time limits for nights, the parts of the text that could not be placed\nin the member\u0027s own words, and the wishes that disagree. An allergy, a person, a cost or anything else outside those kinds is never turned into a preference: it comes back in \u0060notUnderstood\u0060. At most 12 preferences; a tag the household has no recipe with, a food the catalogue does not know or a day not in \u0060days\u0060 is left out and its words come back.\nA POST only because of its body.",
+        "description": "A model reads the text; it changes nothing and keeps nothing, and no preference applies until the member sends it with a proposal request.\nThe answer gives, in the shape a proposal request takes, the \u0060preferences\u0060 that were understood (a tag is the household\u0027s spelling, a food is a catalogue food), the time limits for nights, the parts of the text that could not be placed\nin the member\u0027s own words, and the wishes that disagree. An allergy, a person, a cost or anything else outside those kinds is never turned into a preference: it comes back in \u0060notUnderstood\u0060. At most 12 preferences; a tag the household has no recipe with, a food the catalogue does not know or a day not in \u0060days\u0060 is left out and its words come back.",
         "operationId": "ReadWeekWishes",
         "parameters": [
           {
@@ -15300,7 +15300,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecipePlannedDetail"
+                  "$ref": "#/components/schemas/NextPlannedDayDetail"
                 }
               }
             }
@@ -15472,19 +15472,6 @@
         },
         "description": "An access token a member made. It never carries the secret."
       },
-      "AccountDeletion": {
-        "required": [
-          "email"
-        ],
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string",
-            "description": "The account\u0027s email, to confirm. Spaces round it and capital letters do not matter."
-          }
-        },
-        "description": "Asks to delete an account."
-      },
       "AccountDeletionPreview": {
         "required": [
           "households"
@@ -15500,6 +15487,19 @@
           }
         },
         "description": "What deleting an account would delete besides the account."
+      },
+      "AccountDeletionRequest": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The account\u0027s email, to confirm. Spaces round it and capital letters do not matter."
+          }
+        },
+        "description": "Asks to delete an account."
       },
       "AccountSummary": {
         "required": [
@@ -16009,7 +16009,7 @@
         },
         "description": "A household\u0027s own monthly model budget."
       },
-      "AdminHouseholdDeletion": {
+      "AdminHouseholdDeletionRequest": {
         "required": [
           "name"
         ],
@@ -16397,7 +16397,7 @@
               },
               {
                 "description": "What was added. Present only when the state is done.",
-                "$ref": "#/components/schemas/ArchiveRestoreSummaryDetail"
+                "$ref": "#/components/schemas/ArchiveRestoreResultDetail"
               }
             ]
           }
@@ -16439,17 +16439,7 @@
         },
         "description": "Why an archive was not brought in."
       },
-      "ArchiveRestoreState": {
-        "enum": [
-          "Queued",
-          "Running",
-          "Done",
-          "Failed"
-        ],
-        "type": "string",
-        "description": "Where bringing an archive in stands."
-      },
-      "ArchiveRestoreSummaryDetail": {
+      "ArchiveRestoreResultDetail": {
         "required": [
           "added",
           "alreadyHere",
@@ -16510,6 +16500,16 @@
           }
         },
         "description": "What bringing an archive in did."
+      },
+      "ArchiveRestoreState": {
+        "enum": [
+          "Queued",
+          "Running",
+          "Done",
+          "Failed"
+        ],
+        "type": "string",
+        "description": "Where bringing an archive in stands."
       },
       "ArchiveUnreadableDetail": {
         "required": [
@@ -16575,19 +16575,6 @@
         },
         "description": "Whether the household\u0027s calendar feed is on. It never carries the secret of the address."
       },
-      "ChangedCookbookShare": {
-        "required": [
-          "role"
-        ],
-        "type": "object",
-        "properties": {
-          "role": {
-            "description": "What the household that reads the cookbook may do from its next request: \u0060Viewer\u0060, \u0060Commenter\u0060 or \u0060Editor\u0060.",
-            "$ref": "#/components/schemas/CookbookShareRole"
-          }
-        },
-        "description": "A new role for a share."
-      },
       "CookbookActivityCountItem": {
         "required": [
           "cookbookId",
@@ -16612,7 +16599,23 @@
         },
         "description": "How much of a cookbook\u0027s activity is new for the signed-in person."
       },
-      "CookbookActivityEntryItem": {
+      "CookbookActivityDetail": {
+        "required": [
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CookbookActivityEntry"
+            },
+            "description": "The newest 50 entries, newest first."
+          }
+        },
+        "description": "What happened in a cookbook."
+      },
+      "CookbookActivityEntry": {
         "required": [
           "kind",
           "recipeId",
@@ -16667,22 +16670,6 @@
           }
         },
         "description": "One entry of a cookbook\u0027s activity."
-      },
-      "CookbookActivityItem": {
-        "required": [
-          "entries"
-        ],
-        "type": "object",
-        "properties": {
-          "entries": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CookbookActivityEntryItem"
-            },
-            "description": "The newest 50 entries, newest first."
-          }
-        },
-        "description": "What happened in a cookbook."
       },
       "CookbookActivityKind": {
         "enum": [
@@ -16940,6 +16927,22 @@
         },
         "description": "A section of a cookbook."
       },
+      "CookbookSectionName": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name, 1 to 80 characters once trimmed, and not the name of another section of the cookbook, ignoring case and accents."
+          }
+        },
+        "description": "A section to make in a cookbook, or the new name of one."
+      },
       "CookbookSectionSuggestions": {
         "required": [
           "sections"
@@ -16956,30 +16959,18 @@
         },
         "description": "What a model suggests for a cookbook\u0027s recipes in no section. Nothing is saved."
       },
-      "CookbookShareCreated": {
+      "CookbookShareChanges": {
         "required": [
-          "id",
-          "token",
-          "expiresAt"
+          "role"
         ],
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "The share\u0027s id, used to withdraw the link.",
-            "format": "uuid"
-          },
-          "token": {
-            "type": "string",
-            "description": "The secret to share, 43 URL-safe characters. Whoever holds it can add the cookbook to one household until it expires or is used."
-          },
-          "expiresAt": {
-            "type": "string",
-            "description": "When it stops working, seven days after it was made.",
-            "format": "date-time"
+          "role": {
+            "description": "What the household that reads the cookbook may do from its next request: \u0060Viewer\u0060, \u0060Commenter\u0060 or \u0060Editor\u0060.",
+            "$ref": "#/components/schemas/CookbookShareRole"
           }
         },
-        "description": "A new link to a cookbook. The token is shown here once and cannot be read again."
+        "description": "A new role for a share."
       },
       "CookbookShareItem": {
         "required": [
@@ -17344,6 +17335,102 @@
         },
         "description": "An eater\u0027s verdict on an entry."
       },
+      "CreatedAccessToken": {
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "permissions",
+          "secret"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The token\u0027s id, used to revoke it.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the member called it."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was made.",
+            "format": "date-time"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060, \u0060ChangeRecipes\u0060 and \u0060ChangeCookLog\u0060; none when it only reads."
+          },
+          "secret": {
+            "type": "string",
+            "description": "The token, \u0060kf_\u0060 and 43 URL-safe characters. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member, and do what its permissions add."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it stops working. Absent for a token that never does.",
+            "format": "date-time"
+          }
+        },
+        "description": "An access token just made, with its secret, shown once. It cannot be read again."
+      },
+      "CreatedCookbookShare": {
+        "required": [
+          "id",
+          "token",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The share\u0027s id, used to withdraw the link.",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string",
+            "description": "The secret to share, 43 URL-safe characters. Whoever holds it can add the cookbook to one household until it expires or is used."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When it stops working, seven days after it was made.",
+            "format": "date-time"
+          }
+        },
+        "description": "A new link to a cookbook. The token is shown here once and cannot be read again."
+      },
+      "CreatedInvitation": {
+        "required": [
+          "id",
+          "token",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The invitation\u0027s id, used to revoke it.",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string",
+            "description": "The secret to share, 43 URL-safe characters. Whoever holds it can join until it expires or is used."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When it stops working, seven days after it was made.",
+            "format": "date-time"
+          }
+        },
+        "description": "A new invitation. The token is shown here once and cannot be read again."
+      },
       "CreatedSignUpInvite": {
         "required": [
           "id",
@@ -17442,6 +17529,46 @@
         },
         "description": "What an eater becomes: both fields replace what is there."
       },
+      "EaterDetail": {
+        "required": [
+          "id",
+          "name",
+          "hasLogin",
+          "dietaryFlags",
+          "foods"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The eater\u0027s id. For a member it is their account id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the household calls them."
+          },
+          "hasLogin": {
+            "type": "boolean",
+            "description": "Whether they are a member with an account, as opposed to an eater such as a child with none."
+          },
+          "dietaryFlags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DietaryFlag"
+            },
+            "description": "The diets and avoidances they keep, without repeats."
+          },
+          "foods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EaterFoodDetail"
+            },
+            "description": "The catalogue foods they do not eat: allergies first, then by name."
+          }
+        },
+        "description": "Someone who eats in a household."
+      },
       "EaterFoodDetail": {
         "required": [
           "food",
@@ -17505,46 +17632,6 @@
         },
         "description": "The foods an eater does not eat. The list replaces what is there."
       },
-      "EaterSummary": {
-        "required": [
-          "id",
-          "name",
-          "hasLogin",
-          "dietaryFlags",
-          "foods"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The eater\u0027s id. For a member it is their account id.",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "description": "What the household calls them."
-          },
-          "hasLogin": {
-            "type": "boolean",
-            "description": "Whether they are a member with an account, as opposed to an eater such as a child with none."
-          },
-          "dietaryFlags": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DietaryFlag"
-            },
-            "description": "The diets and avoidances they keep, without repeats."
-          },
-          "foods": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EaterFoodDetail"
-            },
-            "description": "The catalogue foods they do not eat: allergies first, then by name."
-          }
-        },
-        "description": "Someone who eats in a household."
-      },
       "ExternalLoginSummary": {
         "required": [
           "provider",
@@ -17568,24 +17655,6 @@
           }
         },
         "description": "An outside identity an account can sign in with."
-      },
-      "ExternalProviders": {
-        "required": [
-          "google",
-          "passwordReset"
-        ],
-        "type": "object",
-        "properties": {
-          "google": {
-            "type": "boolean",
-            "description": "Whether the Google endpoints work. When false they answer with a not-configured problem."
-          },
-          "passwordReset": {
-            "type": "boolean",
-            "description": "Whether the server can send email. When false the password reset request answers with a not-configured problem."
-          }
-        },
-        "description": "Which outside sign-in providers this server has been set up for, and whether it can email a password reset."
       },
       "FoodDueSoonDetail": {
         "required": [
@@ -17709,19 +17778,6 @@
         },
         "description": "What a household becomes."
       },
-      "HouseholdDeletion": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "The household\u0027s name, to confirm, letter for letter and case included."
-          }
-        },
-        "description": "Asks to delete the household."
-      },
       "HouseholdDeletionNotice": {
         "required": [
           "id",
@@ -17805,7 +17861,57 @@
         },
         "description": "What deleting the household would delete."
       },
-      "HouseholdFoodWeightChange": {
+      "HouseholdDeletionRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The household\u0027s name, to confirm, letter for letter and case included."
+          }
+        },
+        "description": "Asks to delete the household."
+      },
+      "HouseholdDetail": {
+        "required": [
+          "id",
+          "name",
+          "role",
+          "members",
+          "suspended"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The household\u0027s id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The household\u0027s name."
+          },
+          "role": {
+            "description": "The signed-in account\u0027s role in it.",
+            "$ref": "#/components/schemas/HouseholdRole"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseholdMember"
+            },
+            "description": "Everyone in it, owners first."
+          },
+          "suspended": {
+            "type": "boolean",
+            "description": "Whether an instance admin has suspended it: its members cannot open it until it is resumed."
+          }
+        },
+        "description": "A household the signed-in account belongs to."
+      },
+      "HouseholdFoodWeightChanges": {
         "required": [
           "measure",
           "preparation",
@@ -17893,43 +17999,6 @@
         ],
         "type": "string",
         "description": "What a member may do in a household."
-      },
-      "HouseholdSummary": {
-        "required": [
-          "id",
-          "name",
-          "role",
-          "members",
-          "suspended"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The household\u0027s id.",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "description": "The household\u0027s name."
-          },
-          "role": {
-            "description": "The signed-in account\u0027s role in it.",
-            "$ref": "#/components/schemas/HouseholdRole"
-          },
-          "members": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HouseholdMember"
-            },
-            "description": "Everyone in it, owners first."
-          },
-          "suspended": {
-            "type": "boolean",
-            "description": "Whether an instance admin has suspended it: its members cannot open it until it is resumed."
-          }
-        },
-        "description": "A household the signed-in account belongs to."
       },
       "IFormFile": {
         "type": "string",
@@ -18790,6 +18859,41 @@
           }
         }
       },
+      "IngredientGroupUpdate": {
+        "required": [
+          "id",
+          "name",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of an ingredient group of this recipe, to keep it. Omitted for a new group.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A section name such as Marinade, up to 100 characters. Omitted for an unnamed group."
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/IngredientLineUpdate"
+            },
+            "description": "The ingredient lines in order. Omitted means none."
+          }
+        }
+      },
       "IngredientLineDetail": {
         "required": [
           "id",
@@ -18889,6 +18993,93 @@
           }
         }
       },
+      "IngredientLineUpdate": {
+        "required": [
+          "id",
+          "text",
+          "quantity",
+          "unit",
+          "food",
+          "note",
+          "quantityTo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a line of this recipe, in any of its groups, to keep it. Omitted for a new line.",
+            "format": "uuid"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The original text, such as \u00221 1/2 cups flour, sifted\u0022. It is kept as given and returned unchanged."
+          },
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The exact amount, or the lower bound of a range. Omitted when the line has none.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A unit code such as cup, tbsp or g. Needs a quantity."
+          },
+          "food": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The food as plain text, such as flour."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A preparation note, such as sifted."
+          },
+          "quantityTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The upper bound when the amount is a range such as 1-2, with \u0060quantity\u0060 as the lower bound. Needs a quantity and may not be below it.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "ref": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A name for this line in this request, unique within it, so a step\u0027s link can point at the line by \u0060lineRef\u0060 before it has an id."
+          },
+          "subRecipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.",
+            "format": "uuid"
+          }
+        }
+      },
       "IngredientLinkDetail": {
         "required": [
           "lineId",
@@ -18962,31 +19153,6 @@
           }
         },
         "description": "What an ingredient line\u0027s amount weighs, worked out from the weights of the line\u0027s known food: the household\u0027s own where it set one, otherwise USDA\u0027s averages."
-      },
-      "InvitationCreated": {
-        "required": [
-          "id",
-          "token",
-          "expiresAt"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The invitation\u0027s id, used to revoke it.",
-            "format": "uuid"
-          },
-          "token": {
-            "type": "string",
-            "description": "The secret to share, 43 URL-safe characters. Whoever holds it can join until it expires or is used."
-          },
-          "expiresAt": {
-            "type": "string",
-            "description": "When it stops working, seven days after it was made.",
-            "format": "date-time"
-          }
-        },
-        "description": "A new invitation. The token is shown here once and cannot be read again."
       },
       "InvitationSummary": {
         "required": [
@@ -19112,52 +19278,6 @@
         ],
         "type": "string",
         "description": "What the pantry says of one ingredient line of a recipe."
-      },
-      "MadeAccessToken": {
-        "required": [
-          "id",
-          "name",
-          "createdAt",
-          "permissions",
-          "secret"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The token\u0027s id, used to revoke it.",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "description": "What the member called it."
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "When it was made.",
-            "format": "date-time"
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "What it may do besides reading: any of \u0060ChangeShoppingList\u0060, \u0060ChangeWeekPlan\u0060, \u0060ChangeRecipes\u0060 and \u0060ChangeCookLog\u0060; none when it only reads."
-          },
-          "secret": {
-            "type": "string",
-            "description": "The token, \u0060kf_\u0060 and 43 URL-safe characters. Whoever holds it can read the household\u0027s recipes, plan and shopping list as this member, and do what its permissions add."
-          },
-          "expiresAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "When it stops working. Absent for a token that never does.",
-            "format": "date-time"
-          }
-        },
-        "description": "An access token just made, with its secret, shown once. It cannot be read again."
       },
       "MenuChanges": {
         "required": [
@@ -19303,7 +19423,7 @@
         },
         "description": "A recipe on a menu."
       },
-      "MenuSummaryDetail": {
+      "MenuListItem": {
         "required": [
           "id",
           "name",
@@ -19479,37 +19599,6 @@
         },
         "description": "An access token to make."
       },
-      "NewAccount": {
-        "required": [
-          "email",
-          "displayName"
-        ],
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The address to register under."
-          },
-          "displayName": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What the household calls them."
-          },
-          "invitation": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The token of a household invitation, to join that household, or of a sign-up invite, to make a household of their own on an invite-only server. Leave out to start a household of their own."
-          }
-        },
-        "description": "Who is registering."
-      },
       "NewCookbook": {
         "required": [
           "name",
@@ -19533,22 +19622,6 @@
           }
         },
         "description": "A cookbook to start in the household. It starts with no recipes."
-      },
-      "NewCookbookSection": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Its name, 1 to 80 characters once trimmed, and not the name of another section of the cookbook, ignoring case and accents."
-          }
-        },
-        "description": "A section to make in a cookbook, or the new name of one."
       },
       "NewCookbookShare": {
         "required": [
@@ -20225,6 +20298,23 @@
           }
         }
       },
+      "NextPlannedDayDetail": {
+        "required": [
+          "on"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day on or after the given date on which any week plan of the household has the recipe, \u0060yyyy-MM-dd\u0060. Null when there is none.",
+            "format": "date"
+          }
+        },
+        "description": "When a recipe is next planned."
+      },
       "NutrientDetail": {
         "required": [
           "key",
@@ -20413,7 +20503,7 @@
         },
         "description": "The member\u0027s answer to a client\u0027s request to connect."
       },
-      "OAuthConsentDetails": {
+      "OAuthConsentDetail": {
         "required": [
           "clientHost",
           "clientName",
@@ -20527,7 +20617,7 @@
               },
               {
                 "description": "The catalogue food proposed, or none.",
-                "$ref": "#/components/schemas/PantryPhotoFoodDetail"
+                "$ref": "#/components/schemas/ProposedPantryFoodDetail"
               }
             ]
           },
@@ -20603,22 +20693,6 @@
         },
         "description": "A place the household keeps food, with its stock."
       },
-      "PantryLocationName": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "1 to 40 characters once trimmed, and not the name of another location of the household ignoring case."
-          }
-        },
-        "description": "The new name of a location."
-      },
       "PantryLocationOrder": {
         "required": [
           "locationIds"
@@ -20639,32 +20713,21 @@
         },
         "description": "The household\u0027s locations in the order they are to be shown."
       },
-      "PantryPhotoFoodDetail": {
+      "PantryLocationRename": {
         "required": [
-          "foodId",
-          "name",
-          "stockedIn"
+          "name"
         ],
         "type": "object",
         "properties": {
-          "foodId": {
-            "type": "string",
-            "description": "The catalogue food\u0027s id."
-          },
           "name": {
-            "type": "string",
-            "description": "The food\u0027s name."
-          },
-          "stockedIn": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The first location in the household\u0027s order that already stocks the food, or none.",
-            "format": "uuid"
+            "description": "1 to 40 characters once trimmed, and not the name of another location of the household ignoring case."
           }
         },
-        "description": "A catalogue food a model saw in the photos."
+        "description": "The new name of a location."
       },
       "PantryPhotoProposalDetail": {
         "required": [
@@ -20676,7 +20739,7 @@
           "foods": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PantryPhotoFoodDetail"
+              "$ref": "#/components/schemas/ProposedPantryFoodDetail"
             },
             "description": "The catalogue foods the model named, each once."
           },
@@ -20738,7 +20801,7 @@
         },
         "description": "Foods to have in locations, in one change."
       },
-      "PantryStockAmount": {
+      "PantryStockAmountChange": {
         "required": [
           "amount"
         ],
@@ -20806,7 +20869,7 @@
         },
         "description": "A food in a location."
       },
-      "PantryStockLocation": {
+      "PantryStockMove": {
         "required": [
           "locationId"
         ],
@@ -20820,7 +20883,7 @@
         },
         "description": "The location to move a stock to."
       },
-      "PantryStockState": {
+      "PantryStockStateChange": {
         "required": [
           "state"
         ],
@@ -20890,7 +20953,7 @@
         },
         "description": "Stocks to set, in one change."
       },
-      "PantryStockUseBy": {
+      "PantryStockUseByChange": {
         "required": [
           "useBy"
         ],
@@ -20989,6 +21052,37 @@
         },
         "description": "One stock a cooked recipe may have used, with what is proposed for it."
       },
+      "PasskeyRegistration": {
+        "required": [
+          "email",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address to register under."
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the household calls them."
+          },
+          "invitation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The token of a household invitation, to join that household, or of a sign-up invite, to make a household of their own on an invite-only server. Leave out to start a household of their own."
+          }
+        },
+        "description": "Who is registering."
+      },
       "PasswordChange": {
         "required": [
           "currentPassword",
@@ -21076,7 +21170,7 @@
         },
         "description": "Who is registering with a password."
       },
-      "PasswordResetChange": {
+      "PasswordResetCompletion": {
         "required": [
           "token",
           "newPassword"
@@ -21896,6 +21990,33 @@
           }
         },
         "description": "The meal a leftovers night is of."
+      },
+      "ProposedPantryFoodDetail": {
+        "required": [
+          "foodId",
+          "name",
+          "stockedIn"
+        ],
+        "type": "object",
+        "properties": {
+          "foodId": {
+            "type": "string",
+            "description": "The catalogue food\u0027s id."
+          },
+          "name": {
+            "type": "string",
+            "description": "The food\u0027s name."
+          },
+          "stockedIn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first location in the household\u0027s order that already stocks the food, or none.",
+            "format": "uuid"
+          }
+        },
+        "description": "A catalogue food a model saw in the photos."
       },
       "ProposedRecipeDetail": {
         "required": [
@@ -22868,23 +22989,6 @@
         },
         "description": "A recipe\u0027s photo. It is kept beside the recipe and is not part of its versions."
       },
-      "RecipePlannedDetail": {
-        "required": [
-          "on"
-        ],
-        "type": "object",
-        "properties": {
-          "on": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The first day on or after the given date on which any week plan of the household has the recipe, \u0060yyyy-MM-dd\u0060. Null when there is none.",
-            "format": "date"
-          }
-        },
-        "description": "When a recipe is next planned."
-      },
       "RecipeProvenanceDetail": {
         "required": [
           "sourceUrl",
@@ -22963,6 +23067,25 @@
         },
         "description": "Where a recipe saved from an import, or written by an assistant, came from and how it was read. Set when the recipe is saved; later edits never change it."
       },
+      "RecipeRestore": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The version of the recipe the caller last saw. A recipe changed since then is refused. Required.",
+            "format": "int32"
+          }
+        },
+        "description": "Asks for a recipe to be made to match one of its saved versions."
+      },
       "RecipeSourceKind": {
         "enum": [
           "Url",
@@ -22996,6 +23119,116 @@
           }
         },
         "description": "A tag in use in a household."
+      },
+      "RecipeUpdate": {
+        "required": [
+          "version",
+          "title",
+          "ingredientGroups",
+          "stepGroups"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The version of the recipe this edit started from. A recipe changed since then is refused. Required.",
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The recipe\u0027s name, up to 200 characters."
+          },
+          "ingredientGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/IngredientGroupUpdate"
+            },
+            "description": "The ingredient groups in order. Omitted means none."
+          },
+          "stepGroups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StepGroupUpdate"
+            },
+            "description": "The step groups in order. Omitted means none."
+          },
+          "yield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the recipe makes. Omitted means none. A yield with neither amount nor unit is none.",
+                "$ref": "#/components/schemas/YieldDetail"
+              }
+            ]
+          },
+          "prepMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Preparation time, a whole number of minutes from 1 to 10080. Omitted means none.",
+            "format": "int32"
+          },
+          "cookMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Cooking time, a whole number of minutes from 1 to 10080. Omitted means none.",
+            "format": "int32"
+          },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Total time, a whole number of minutes from 1 to 10080. Omitted means none.",
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none."
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Tags in order, at most 20 of 1 to 40 characters each after trimming and collapsing inner whitespace; empty ones are dropped. No comma or control character, and no two that differ only in case or accents. Omitted means none."
+          }
+        },
+        "description": "What a recipe becomes: its title, groups, lines and steps in full, in the order given. Whatever is left out is removed, the yield, times and notes included."
       },
       "RecipeVersionSummary": {
         "required": [
@@ -23034,25 +23267,6 @@
           }
         },
         "description": "One save of a recipe in its history."
-      },
-      "RestoreRecipe": {
-        "required": [
-          "version"
-        ],
-        "type": "object",
-        "properties": {
-          "version": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The version of the recipe the caller last saw. A recipe changed since then is refused. Required.",
-            "format": "int32"
-          }
-        },
-        "description": "Asks for a recipe to be made to match one of its saved versions."
       },
       "SharedCookbookDetail": {
         "required": [
@@ -23380,6 +23594,24 @@
         },
         "description": "The household\u0027s shopping list."
       },
+      "SignInAvailability": {
+        "required": [
+          "google",
+          "passwordReset"
+        ],
+        "type": "object",
+        "properties": {
+          "google": {
+            "type": "boolean",
+            "description": "Whether the Google endpoints work. When false they answer with a not-configured problem."
+          },
+          "passwordReset": {
+            "type": "boolean",
+            "description": "Whether the server can send email. When false the password reset request answers with a not-configured problem."
+          }
+        },
+        "description": "Which outside sign-in providers this server has been set up for, and whether it can email a password reset."
+      },
       "SignInMethods": {
         "required": [
           "passkeys",
@@ -23495,7 +23727,7 @@
         "type": "string",
         "description": "Who may create an account on this server."
       },
-      "SignUps": {
+      "SignUpSettings": {
         "required": [
           "mode"
         ],
@@ -23594,6 +23826,41 @@
           }
         }
       },
+      "StepGroupUpdate": {
+        "required": [
+          "id",
+          "name",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a step group of this recipe, to keep it. Omitted for a new group.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A section name such as Sauce, up to 100 characters. Omitted for an unnamed group."
+          },
+          "steps": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StepUpdate"
+            },
+            "description": "The steps in order. Omitted means none."
+          }
+        }
+      },
       "StepLinkRequest": {
         "required": [
           "lineId",
@@ -23640,6 +23907,41 @@
           }
         },
         "description": "A span of a step\u0027s text that links an ingredient line. Name the line by exactly one of \u0060lineId\u0060 and \u0060lineRef\u0060."
+      },
+      "StepUpdate": {
+        "required": [
+          "id",
+          "text",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of a step of this recipe, in any of its groups, to keep it. Omitted for a new step.",
+            "format": "uuid"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What to do, up to 5000 characters."
+          },
+          "links": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StepLinkRequest"
+            },
+            "description": "Spans of the text that link ingredient lines of this recipe. Omitted means none; a link is never dropped silently."
+          }
+        }
       },
       "StockState": {
         "enum": [
@@ -23857,308 +24159,6 @@
           }
         },
         "description": "Which tag to rename and what it becomes."
-      },
-      "UpdatedIngredientGroup": {
-        "required": [
-          "id",
-          "name",
-          "lines"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id of an ingredient group of this recipe, to keep it. Omitted for a new group.",
-            "format": "uuid"
-          },
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "A section name such as Marinade, up to 100 characters. Omitted for an unnamed group."
-          },
-          "lines": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/UpdatedIngredientLine"
-            },
-            "description": "The ingredient lines in order. Omitted means none."
-          }
-        }
-      },
-      "UpdatedIngredientLine": {
-        "required": [
-          "id",
-          "text",
-          "quantity",
-          "unit",
-          "food",
-          "note",
-          "quantityTo"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id of a line of this recipe, in any of its groups, to keep it. Omitted for a new line.",
-            "format": "uuid"
-          },
-          "text": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The original text, such as \u00221 1/2 cups flour, sifted\u0022. It is kept as given and returned unchanged."
-          },
-          "quantity": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The exact amount, or the lower bound of a range. Omitted when the line has none.",
-                "$ref": "#/components/schemas/Fraction"
-              }
-            ]
-          },
-          "unit": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "A unit code such as cup, tbsp or g. Needs a quantity."
-          },
-          "food": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The food as plain text, such as flour."
-          },
-          "note": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "A preparation note, such as sifted."
-          },
-          "quantityTo": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "The upper bound when the amount is a range such as 1-2, with \u0060quantity\u0060 as the lower bound. Needs a quantity and may not be below it.",
-                "$ref": "#/components/schemas/Fraction"
-              }
-            ]
-          },
-          "ref": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "A name for this line in this request, unique within it, so a step\u0027s link can point at the line by \u0060lineRef\u0060 before it has an id."
-          },
-          "subRecipeId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id of a recipe of this household that the line uses, such as the recipe for a batch of pizza dough. It may not be this recipe, nor one that uses this recipe.",
-            "format": "uuid"
-          }
-        }
-      },
-      "UpdatedRecipe": {
-        "required": [
-          "version",
-          "title",
-          "ingredientGroups",
-          "stepGroups"
-        ],
-        "type": "object",
-        "properties": {
-          "version": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The version of the recipe this edit started from. A recipe changed since then is refused. Required.",
-            "format": "int32"
-          },
-          "title": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The recipe\u0027s name, up to 200 characters."
-          },
-          "ingredientGroups": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/UpdatedIngredientGroup"
-            },
-            "description": "The ingredient groups in order. Omitted means none."
-          },
-          "stepGroups": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/UpdatedStepGroup"
-            },
-            "description": "The step groups in order. Omitted means none."
-          },
-          "yield": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "description": "What the recipe makes. Omitted means none. A yield with neither amount nor unit is none.",
-                "$ref": "#/components/schemas/YieldDetail"
-              }
-            ]
-          },
-          "prepMinutes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Preparation time, a whole number of minutes from 1 to 10080. Omitted means none.",
-            "format": "int32"
-          },
-          "cookMinutes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Cooking time, a whole number of minutes from 1 to 10080. Omitted means none.",
-            "format": "int32"
-          },
-          "totalMinutes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Total time, a whole number of minutes from 1 to 10080. Omitted means none.",
-            "format": "int32"
-          },
-          "notes": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            },
-            "description": "Plain-text notes in order, at most 20 of up to 2000 characters each after trimming; empty ones are dropped. Omitted means none."
-          },
-          "tags": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            },
-            "description": "Tags in order, at most 20 of 1 to 40 characters each after trimming and collapsing inner whitespace; empty ones are dropped. No comma or control character, and no two that differ only in case or accents. Omitted means none."
-          }
-        },
-        "description": "What a recipe becomes: its title, groups, lines and steps in full, in the order given. Whatever is left out is removed, the yield, times and notes included."
-      },
-      "UpdatedStep": {
-        "required": [
-          "id",
-          "text",
-          "links"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id of a step of this recipe, in any of its groups, to keep it. Omitted for a new step.",
-            "format": "uuid"
-          },
-          "text": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What to do, up to 5000 characters."
-          },
-          "links": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/StepLinkRequest"
-            },
-            "description": "Spans of the text that link ingredient lines of this recipe. Omitted means none; a link is never dropped silently."
-          }
-        }
-      },
-      "UpdatedStepGroup": {
-        "required": [
-          "id",
-          "name",
-          "steps"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The id of a step group of this recipe, to keep it. Omitted for a new group.",
-            "format": "uuid"
-          },
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "A section name such as Sauce, up to 100 characters. Omitted for an unnamed group."
-          },
-          "steps": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/UpdatedStep"
-            },
-            "description": "The steps in order. Omitted means none."
-          }
-        }
       },
       "WeekAddedToShoppingListDetail": {
         "required": [
@@ -24572,9 +24572,6 @@
       "name": "Auth"
     },
     {
-      "name": "Calendar"
-    },
-    {
       "name": "CalendarFeed"
     },
     {
@@ -24635,6 +24632,9 @@
       "name": "PrintedCookbooks"
     },
     {
+      "name": "PublicCalendarFeed"
+    },
+    {
       "name": "PublicCookbookLinks"
     },
     {
@@ -24653,7 +24653,7 @@
       "name": "SharedRecipeComments"
     },
     {
-      "name": "Shopping"
+      "name": "ShoppingList"
     },
     {
       "name": "Storage"

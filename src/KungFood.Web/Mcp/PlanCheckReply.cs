@@ -17,11 +17,11 @@ internal static class PlanCheckReply
                     m.Meal.Day.ToString("yyyy-MM-dd"),
                     m.Meal.RecipeId,
                     m.Title,
-                    [.. m.Faults.Select(Fault)]
+                    [.. m.Faults.Select(ToFaultOutput)]
                 )),
             ]
         );
-        return McpReply.Success(Text(output), output);
+        return McpReply.Success(FormatText(output), output);
     }
 
     public static string Describe(NightFault fault) =>
@@ -34,7 +34,7 @@ internal static class PlanCheckReply
             _ => $"{fault.EaterName} refused it at their last two verdicts",
         };
 
-    private static PlanFaultOutput Fault(PlanFault found) =>
+    private static PlanFaultOutput ToFaultOutput(PlanFault found) =>
         new(
             found.Fault.Kind switch
             {
@@ -52,7 +52,7 @@ internal static class PlanCheckReply
             Describe(found.Fault)
         );
 
-    private static string Text(PlanCheckOutput check)
+    private static string FormatText(PlanCheckOutput check)
     {
         var text = new StringBuilder("Nothing was saved. ");
         text.AppendLine(

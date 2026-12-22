@@ -47,17 +47,17 @@ public sealed record PaprikaRecipe(
     }
 
     /// <summary>The recipe's fields as plain text, for a member to read beside the draft: title, ingredients, directions, then the rest.</summary>
-    public string ReadableText()
+    public string BuildReadableText()
     {
         var text = new StringBuilder(Name.Trim());
-        Add(text, "Ingredients", Ingredients);
-        Add(text, "Directions", Directions);
-        Add(text, "Description", Description);
-        Add(text, "Notes", Notes);
-        Add(text, "Source", Source);
+        AppendSection(text, "Ingredients", Ingredients);
+        AppendSection(text, "Directions", Directions);
+        AppendSection(text, "Description", Description);
+        AppendSection(text, "Notes", Notes);
+        AppendSection(text, "Source", Source);
         return text.ToString();
 
-        static void Add(StringBuilder text, string heading, string? body)
+        static void AppendSection(StringBuilder text, string heading, string? body)
         {
             if (!string.IsNullOrWhiteSpace(body))
                 text.Append("\n\n").Append(heading).Append('\n').Append(body.Trim());

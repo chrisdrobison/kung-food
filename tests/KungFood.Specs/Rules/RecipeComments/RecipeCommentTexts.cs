@@ -28,16 +28,16 @@ public class RecipeCommentTexts
     public async Task Nothing_but_white_space_is_blank()
     {
         await Assert
-            .That(RecipeCommentRules.TextProblem(RecipeCommentRules.CleanText(" \r\n\t ")))
+            .That(RecipeCommentRules.FindTextProblem(RecipeCommentRules.CleanText(" \r\n\t ")))
             .IsEqualTo(RecipeCommentProblem.Blank);
     }
 
     [Test]
     public async Task One_thousand_characters_are_fine_and_one_more_is_too_long()
     {
-        await Assert.That(RecipeCommentRules.TextProblem(new string('a', 1000))).IsNull();
+        await Assert.That(RecipeCommentRules.FindTextProblem(new string('a', 1000))).IsNull();
         await Assert
-            .That(RecipeCommentRules.TextProblem(new string('a', 1001)))
+            .That(RecipeCommentRules.FindTextProblem(new string('a', 1001)))
             .IsEqualTo(RecipeCommentProblem.TooLong);
     }
 
@@ -47,7 +47,7 @@ public class RecipeCommentTexts
         var typed = "  " + new string('a', 499) + "\r\n" + new string('b', 500) + "  ";
 
         await Assert
-            .That(RecipeCommentRules.TextProblem(RecipeCommentRules.CleanText(typed)))
+            .That(RecipeCommentRules.FindTextProblem(RecipeCommentRules.CleanText(typed)))
             .IsNull();
     }
 

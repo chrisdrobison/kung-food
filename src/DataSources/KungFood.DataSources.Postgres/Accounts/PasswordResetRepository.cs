@@ -5,14 +5,14 @@ namespace KungFood.DataSources.Postgres.Accounts;
 
 internal sealed class PasswordResetRepository(KungFoodDbContext db) : IPasswordResetRepository
 {
-    public Task<bool> KeepAsync(
+    public Task<bool> AddAsync(
         Domain.Accounts.PasswordReset reset,
         byte[] tokenHash,
         DateTimeOffset since,
         int limit,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 var key = $"password-resets:{reset.AccountId}";
@@ -53,7 +53,7 @@ internal sealed class PasswordResetRepository(KungFoodDbContext db) : IPasswordR
         DateTimeOffset now,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 var found = await db

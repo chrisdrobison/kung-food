@@ -118,7 +118,7 @@ public class PantryOverTheApi
     public async Task The_fits_of_the_recipes_are_a_200_of_whether_stocked_and_each_recipes_missing_foods()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<GetRecipePantryFits>(q =>
+        site.Bus.WhenInvokedMessageOf<ListRecipePantryFits>(q =>
                 q.Caller.HouseholdId == Household && q.Today == Today
             )
             .RespondWith(
@@ -441,7 +441,7 @@ public class PantryOverTheApi
     public async Task A_barcode_on_a_stocked_entry_reaches_the_command()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<StockFoodsInPantry>(c =>
+        site.Bus.WhenInvokedMessageOf<MarkPantryFoodsOnHand>(c =>
                 c.Entries.SequenceEqual(
                     new[] { new PantryPlacement(LocationId, "rice", "5000157024671") }
                 )
@@ -612,12 +612,12 @@ public class PantryOverTheApi
     public async Task Stocking_foods_sends_each_food_and_location_on_and_no_entries_as_none()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<StockFoodsInPantry>(c =>
+        site.Bus.WhenInvokedMessageOf<MarkPantryFoodsOnHand>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Entries.SequenceEqual(new[] { new PantryPlacement(LocationId, "rice") })
             )
             .RespondWith(Result.Ok(Listed));
-        site.Bus.WhenInvokedMessageOf<StockFoodsInPantry>(c => c.Entries.Count == 0)
+        site.Bus.WhenInvokedMessageOf<MarkPantryFoodsOnHand>(c => c.Entries.Count == 0)
             .RespondWith(Result.Fail<PantryView>(new PantryEntriesInvalid()));
 
         var sent = await site.Client(Sam)
@@ -998,7 +998,7 @@ public class PantryOverTheApi
                 site.Bus.WhenInvokedMessageOf<StockPantryFood>().RespondWith(answer);
                 break;
             case "StockFoods":
-                site.Bus.WhenInvokedMessageOf<StockFoodsInPantry>().RespondWith(answer);
+                site.Bus.WhenInvokedMessageOf<MarkPantryFoodsOnHand>().RespondWith(answer);
                 break;
             case "SetState":
                 site.Bus.WhenInvokedMessageOf<SetPantryStockState>().RespondWith(answer);

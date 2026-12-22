@@ -15,5 +15,5 @@ public sealed class StorageOptions
         configuration.GetSection(Section).Get<StorageOptions>() ?? new StorageOptions();
 
     /// <summary>The configured quota; a value out of range stops the start.</summary>
-    public StorageQuota Quota() => StorageQuota.FromSaved(HouseholdQuotaMb);
+    public StorageQuota GetQuota() => StorageQuota.FromSaved(HouseholdQuotaMb);
 }

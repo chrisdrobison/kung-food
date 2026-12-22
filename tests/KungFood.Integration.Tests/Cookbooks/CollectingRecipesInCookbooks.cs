@@ -70,7 +70,7 @@ public class CollectingRecipesInCookbooks
                     "Chili",
                     [],
                     [],
-                    Facts: new RecipeFactsDraft(PrepMinutes: 10, CookMinutes: 30, Tags: ["spicy"])
+                    Facts: new RecipeFactsInput(PrepMinutes: 10, CookMinutes: 30, Tags: ["spicy"])
                 )
             )
         ).Value;

@@ -9,7 +9,7 @@ internal static class ArchiveEntryReader
 {
     public static async Task<byte[]> ReadAsync(
         ZipArchiveEntry entry,
-        ReadBudget budget,
+        UnpackBudget budget,
         CancellationToken cancellationToken
     )
     {
@@ -20,14 +20,14 @@ internal static class ArchiveEntryReader
 
     public static Task DrainAsync(
         ZipArchiveEntry entry,
-        ReadBudget budget,
+        UnpackBudget budget,
         CancellationToken cancellationToken
     ) => CopyAsync(entry, Stream.Null, budget, cancellationToken);
 
     private static async Task CopyAsync(
         ZipArchiveEntry entry,
         Stream destination,
-        ReadBudget budget,
+        UnpackBudget budget,
         CancellationToken cancellationToken
     )
     {

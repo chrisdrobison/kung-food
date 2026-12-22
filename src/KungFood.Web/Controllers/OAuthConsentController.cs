@@ -28,10 +28,10 @@ public sealed class OAuthConsentController(IMessageBus bus, OAuthConsentTickets 
     /// <response code="400">The app is not accepted (`oauth-client-not-accepted`).</response>
     /// <response code="401">Nobody is signed in.</response>
     [HttpGet(Name = "GetOAuthConsent")]
-    [ProducesResponseType<OAuthConsentDetails>(StatusCodes.Status200OK)]
+    [ProducesResponseType<OAuthConsentDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
-    public async Task<ActionResult<OAuthConsentDetails>> Get(
+    public async Task<ActionResult<OAuthConsentDetail>> Get(
         string clientId,
         string redirectUri,
         string? scope,
@@ -39,10 +39,10 @@ public sealed class OAuthConsentController(IMessageBus bus, OAuthConsentTickets 
     )
     {
         var consent = await bus.InvokeAsync<Result<OAuthConsent>>(
-            new GetOAuthConsent(User.AccountId(), clientId, redirectUri, scope),
+            new GetOAuthConsent(User.GetAccountId(), clientId, redirectUri, scope),
             cancellationToken
         );
-        return consent.IsSuccess ? Ok(consent.Value.ToDetails()) : NotAccepted();
+        return consent.IsSuccess ? Ok(consent.Value.ToDetails()) : RefuseClient();
     }
 
     /// <summary>Answers an app's request to connect.</summary>
@@ -66,16 +66,20 @@ public sealed class OAuthConsentController(IMessageBus bus, OAuthConsentTickets 
     )
     {
         var query = QueryHelpers.ParseQuery(answer.Query ?? "");
-        string? Value(string name) => query.TryGetValue(name, out var v) ? v.ToString() : null;
-        if (Value("client_id") is not { } clientId || Value("redirect_uri") is not { } redirectUri)
-            return NotAccepted();
+        string? ReadQueryValue(string name) =>
+            query.TryGetValue(name, out var v) ? v.ToString() : null;
+        if (
+            ReadQueryValue("client_id") is not { } clientId
+            || ReadQueryValue("redirect_uri") is not { } redirectUri
+        )
+            return RefuseClient();
 
         var decided = await bus.InvokeAsync<Result<OAuthDecision>>(
             new DecideOAuthConsent(
-                User.AccountId(),
+                User.GetAccountId(),
                 clientId,
                 redirectUri,
-                Value("scope"),
+                ReadQueryValue("scope"),
                 answer.Allow,
                 answer.HouseholdId,
                 answer.Permissions.ToDomain()
@@ -86,28 +90,28 @@ public sealed class OAuthConsentController(IMessageBus bus, OAuthConsentTickets 
             return decided.Errors[0] switch
             {
                 NoSuchHousehold => NotFound(
-                    Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)
+                    Problems.NoSuchHousehold.CreateProblemDetails(Problems.NoSuchHouseholdDetail)
                 ),
                 AccessTokenPermissionInvalid => BadRequest(
-                    Problems.AccessTokenPermissionInvalid.Refusing(
+                    Problems.AccessTokenPermissionInvalid.CreateProblemDetails(
                         "The permissions are any of ChangeShoppingList, ChangeWeekPlan, ChangeRecipes and ChangeCookLog, each once."
                     )
                 ),
-                _ => NotAccepted(),
+                _ => RefuseClient(),
             };
 
         var decision = decided.Value;
-        var binding = OAuthConsentTickets.BindingOf(
+        var binding = OAuthConsentTickets.ComputeBinding(
             clientId,
             redirectUri,
-            Value("code_challenge"),
-            Value("scope"),
+            ReadQueryValue("code_challenge"),
+            ReadQueryValue("scope"),
             query.TryGetValue("resource", out var resources) ? resources.OfType<string>() : []
         );
         Response.Cookies.Append(
             OAuthConsentTickets.CookieName,
             tickets.Issue(
-                User.AccountId(),
+                User.GetAccountId(),
                 binding,
                 new OAuthConsentTickets.Answer(
                     decision.Allowed,
@@ -128,9 +132,9 @@ public sealed class OAuthConsentController(IMessageBus bus, OAuthConsentTickets 
         return NoContent();
     }
 
-    private ActionResult NotAccepted() =>
+    private ActionResult RefuseClient() =>
         BadRequest(
-            Problems.OAuthClientNotAccepted.Refusing(
+            Problems.OAuthClientNotAccepted.CreateProblemDetails(
                 "This app cannot be connected. It may be gone, or not one this server accepts."
             )
         );

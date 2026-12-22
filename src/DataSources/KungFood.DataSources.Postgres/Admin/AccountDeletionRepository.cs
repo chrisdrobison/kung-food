@@ -35,22 +35,22 @@ internal sealed class AccountDeletionRepository(
         return new AccountDeletionPreview(names);
     }
 
-    public Task<AccountDeletion> DeleteAsync(
+    public Task<AccountDeletionResult> DeleteAsync(
         Guid actorId,
         Guid accountId,
         string email,
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 await db.LockInstanceAdminsAsync(cancellationToken);
-                var storedEmail = await EmailOfAsync(accountId, cancellationToken);
+                var storedEmail = await FindEmailAsync(accountId, cancellationToken);
                 if (storedEmail is null)
-                    return Refused(AdminActionResult.NoSuchAccount);
-                if (!AccountRules.SameEmail(email, storedEmail))
-                    return Refused(AdminActionResult.EmailMismatch);
+                    return CreateRefusedDeletion(AdminActionResult.NoSuchAccount);
+                if (!AccountRules.IsSameEmail(email, storedEmail))
+                    return CreateRefusedDeletion(AdminActionResult.EmailMismatch);
                 if (
                     await db.InstanceAdmins.AnyAsync(
                         a => a.AccountId == accountId,
@@ -67,12 +67,12 @@ internal sealed class AccountDeletionRepository(
                         cancellationToken
                     )
                 )
-                    return Refused(AdminActionResult.LastAdmin);
+                    return CreateRefusedDeletion(AdminActionResult.LastAdmin);
 
                 var actorEmail =
                     actorId == accountId
                         ? storedEmail
-                        : await EmailOfAsync(actorId, cancellationToken) ?? "";
+                        : await FindEmailAsync(actorId, cancellationToken) ?? "";
                 var deleting = new List<Guid>();
                 var memberships = await db
                     .HouseholdMembers.IgnoreQueryFilters()
@@ -85,7 +85,8 @@ internal sealed class AccountDeletionRepository(
                     if (
                         await db.RunInHouseholdAsync(
                             householdId,
-                            () => LeaveAsync(householdId, accountId, at, cancellationToken),
+                            () =>
+                                LeaveHouseholdAsync(householdId, accountId, at, cancellationToken),
                             cancellationToken
                         )
                     )
@@ -117,13 +118,13 @@ internal sealed class AccountDeletionRepository(
                     }
                 );
                 await db.SaveChangesAsync(cancellationToken);
-                return new AccountDeletion(AdminActionResult.Changed, deleting, actorEmail);
+                return new AccountDeletionResult(AdminActionResult.Changed, deleting, actorEmail);
             },
             cancellationToken
         );
 
     /// <summary>Takes the account out of the household; true when the household is deleted too.</summary>
-    private async Task<bool> LeaveAsync(
+    private async Task<bool> LeaveHouseholdAsync(
         Guid householdId,
         Guid accountId,
         DateTimeOffset at,
@@ -183,9 +184,10 @@ internal sealed class AccountDeletionRepository(
         return false;
     }
 
-    private static AccountDeletion Refused(AdminActionResult change) => new(change, [], "");
+    private static AccountDeletionResult CreateRefusedDeletion(AdminActionResult change) =>
+        new(change, [], "");
 
-    private Task<string?> EmailOfAsync(Guid accountId, CancellationToken cancellationToken) =>
+    private Task<string?> FindEmailAsync(Guid accountId, CancellationToken cancellationToken) =>
         db
             .Accounts.AsNoTracking()
             .Where(a => a.Id == accountId)

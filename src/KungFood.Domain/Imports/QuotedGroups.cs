@@ -11,7 +11,7 @@ internal static class QuotedGroups
     private static readonly char[] HeadingEdges = [' ', ':', '：', '\u200B', '\u200D', '\uFEFF'];
 
     /// <param name="quoted">An entry as it is kept, or null when it fails the check, given its longest length.</param>
-    public static IReadOnlyList<(string? Heading, IReadOnlyList<string> Entries)> Of(
+    public static IReadOnlyList<(string? Heading, IReadOnlyList<string> Entries)> KeepQuotedGroups(
         IEnumerable<(string? Heading, IReadOnlyList<string>? Entries)> groups,
         int maxLength,
         int maxEntries,
@@ -32,7 +32,7 @@ internal static class QuotedGroups
 
             left -= entries.Count;
             var heading = quoted(
-                PastedTextReader.PlainOf((group.Heading ?? "").Trim(HeadingEdges)),
+                PastedTextReader.StripHeadingMarks((group.Heading ?? "").Trim(HeadingEdges)),
                 RecipeRules.GroupNameMaxLength
             );
             if (heading is null && kept.Count > 0 && kept[^1].Heading is null)

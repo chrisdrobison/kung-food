@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { ApiProblem, type EaterSummary } from '@/api'
+import { ApiProblem, type EaterDetail } from '@/api'
 import AccountNameForm from '@/features/account/AccountNameForm.vue'
 import AccountRow from '@/features/account/AccountRow.vue'
 import AccountRows from '@/features/account/AccountRows.vue'
@@ -30,7 +30,7 @@ const newName = ref('')
 const addError = ref<string | undefined>()
 const renameName = ref('')
 const renameError = ref<string | undefined>()
-const removing = ref<EaterSummary | null>(null)
+const removing = ref<EaterDetail | null>(null)
 const removeOpen = ref(false)
 const foodsFor = ref<string | null>(null)
 const foodsOpen = ref(false)
@@ -95,7 +95,7 @@ async function add() {
   await focus('[data-eater-add-name]')
 }
 
-function startRename(eater: EaterSummary) {
+function startRename(eater: EaterDetail) {
   problem.value = null
   openForm.value = formKey.renameEater(eater.id)
   renameName.value = eater.name
@@ -110,7 +110,7 @@ function stopRename() {
   if (id) void focus(menuOf(id))
 }
 
-async function saveRename(eater: EaterSummary) {
+async function saveRename(eater: EaterDetail) {
   if (working.value) return
   const name = renameName.value.trim()
   renameError.value = nameRefusal(name) ?? undefined
@@ -129,7 +129,7 @@ async function saveRename(eater: EaterSummary) {
   }
 }
 
-function askRemove(eater: EaterSummary) {
+function askRemove(eater: EaterDetail) {
   problem.value = null
   removing.value = eater
   removeOpen.value = true
@@ -152,7 +152,7 @@ async function confirmRemove() {
   await focus('[data-eater-add-open]')
 }
 
-function menuOfEater(eater: EaterSummary): MenuItem[] {
+function menuOfEater(eater: EaterDetail): MenuItem[] {
   const foods: MenuItem = {
     label: `Foods ${eater.name} does not eat`,
     data: { 'data-eater-foods': '' },

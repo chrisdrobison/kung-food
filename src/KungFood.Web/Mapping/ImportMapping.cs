@@ -18,7 +18,7 @@ internal static class ImportMapping
             import.Failure is { } failure
                 ? new ImportFailureDetail(
                     Enum.Parse<ImportFailureCode>(failure.ToString()),
-                    failure.Sentence(import.Kind)
+                    failure.DescribeFailure(import.Kind)
                 )
                 : null,
             import.Snapshot is { } snapshot
@@ -80,11 +80,11 @@ internal static class ImportMapping
             image.Height,
             (image.Preview ?? image.Original)?.Value.ToString("N") ?? "",
             image.Failure is { } failure
-                ? (ofFile ? FileReasonOf(failure) : ReasonOf(failure))
+                ? (ofFile ? DescribeFileImageFailure(failure) : DescribePageImageFailure(failure))
                 : null
         );
 
-    private static string FileReasonOf(ImportImageFailure failure) =>
+    private static string DescribeFileImageFailure(ImportImageFailure failure) =>
         failure switch
         {
             ImportImageFailure.TooLarge => "The photo in the file is too large to use.",
@@ -95,7 +95,7 @@ internal static class ImportMapping
             _ => "The photo in the file could not be copied.",
         };
 
-    internal static string ReasonOf(ImportImageFailure failure) =>
+    internal static string DescribePageImageFailure(ImportImageFailure failure) =>
         failure switch
         {
             ImportImageFailure.TooSmall =>
@@ -120,7 +120,7 @@ internal static class ImportMapping
             import.Failure is { } failure
                 ? new ImportFailureDetail(
                     Enum.Parse<ImportFailureCode>(failure.ToString()),
-                    failure.Sentence(import.Kind)
+                    failure.DescribeFailure(import.Kind)
                 )
                 : null,
             import.ParentId,
@@ -145,9 +145,9 @@ internal static class ImportMapping
             ],
             [.. draft.Notes],
             draft.Yield,
-            Seconds(draft.PrepTime),
-            Seconds(draft.CookTime),
-            Seconds(draft.TotalTime),
+            ToSeconds(draft.PrepTime),
+            ToSeconds(draft.CookTime),
+            ToSeconds(draft.TotalTime),
             draft.ImageUrl,
             draft.Author,
             draft.SourceUrl,
@@ -166,9 +166,9 @@ internal static class ImportMapping
             draft.HasAiMarks,
             draft.Unsplit,
             YieldReader.Read(draft.Yield)?.ToDetail(),
-            RecipeRules.MinutesFromSeconds(Seconds(draft.PrepTime)),
-            RecipeRules.MinutesFromSeconds(Seconds(draft.CookTime)),
-            RecipeRules.MinutesFromSeconds(Seconds(draft.TotalTime)),
+            RecipeRules.MinutesFromSeconds(ToSeconds(draft.PrepTime)),
+            RecipeRules.MinutesFromSeconds(ToSeconds(draft.CookTime)),
+            RecipeRules.MinutesFromSeconds(ToSeconds(draft.TotalTime)),
             [.. draft.SuggestedTags]
         );
 
@@ -188,10 +188,10 @@ internal static class ImportMapping
     private static Fraction ToFraction(Rational amount) =>
         new((long)amount.Numerator, (long)amount.Denominator);
 
-    private static long? Seconds(TimeSpan? time) =>
+    private static long? ToSeconds(TimeSpan? time) =>
         time is { } span ? (long)Math.Round(span.TotalSeconds) : null;
 
-    internal static string Sentence(
+    internal static string DescribeFailure(
         this ImportFailure failure,
         Domain.Imports.ImportSourceKind kind = Domain.Imports.ImportSourceKind.Url
     ) =>

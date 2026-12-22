@@ -33,10 +33,16 @@ public static class PantryPhotoReading
             if (catalogue.Match(name) is { } food)
             {
                 if (foods.All(f => f.FoodId != food.Id))
-                    foods.Add(new PantryPhotoFood(food.Id, food.Name, StockedIn(pantry, food.Id)));
+                    foods.Add(
+                        new PantryPhotoFood(
+                            food.Id,
+                            food.Name,
+                            FindStockingLocation(pantry, food.Id)
+                        )
+                    );
             }
             else if (
-                PlainText(name) is { Length: > 0 } plain
+                ToPlainText(name) is { Length: > 0 } plain
                 && notMatched.Count < MaxNotMatched
                 && !notMatched.Contains(plain, StringComparer.OrdinalIgnoreCase)
             )
@@ -46,11 +52,11 @@ public static class PantryPhotoReading
         return new PantryPhotoProposal(foods, notMatched);
     }
 
-    public static Guid? StockedIn(HouseholdPantry pantry, string foodId) =>
+    public static Guid? FindStockingLocation(HouseholdPantry pantry, string foodId) =>
         pantry.Locations.FirstOrDefault(l => l.Stock.Any(s => s.FoodId == foodId))?.Id;
 
     /// <summary>Keeps only letters, digits, spaces and hyphens, with runs of spaces made one.</summary>
-    public static string PlainText(string name)
+    public static string ToPlainText(string name)
     {
         var plain = new StringBuilder(name.Length);
         foreach (var c in name)

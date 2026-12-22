@@ -19,19 +19,19 @@ internal static class RecipeHistoryFixtures
                     caller,
                     "Pancakes",
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             "Batter",
                             [
-                                new IngredientLineDraft("2 cups flour", 2, 1, "cup", "flour", null),
-                                new IngredientLineDraft("2 eggs", 2, 1, null, "egg", null),
+                                new IngredientLineInput("2 cups flour", 2, 1, "cup", "flour", null),
+                                new IngredientLineInput("2 eggs", 2, 1, null, "egg", null),
                             ]
                         ),
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             "Topping",
                             [new("syrup", null, null, null, null, null)]
                         ),
                     ],
-                    [new StepGroupDraft(null, [new("Whisk."), new("Fry.")])]
+                    [new StepGroupInput(null, [new("Whisk."), new("Fry.")])]
                 )
             )
         ).Value;
@@ -42,8 +42,8 @@ internal static class RecipeHistoryFixtures
         Caller caller,
         Recipe current,
         string title,
-        IReadOnlyList<IngredientGroupDraft>? ingredients = null,
-        IReadOnlyList<StepGroupDraft>? steps = null
+        IReadOnlyList<IngredientGroupInput>? ingredients = null,
+        IReadOnlyList<StepGroupInput>? steps = null
     ) =>
         app.Send<Result<Recipe>>(
             new UpdateRecipe(
@@ -56,23 +56,23 @@ internal static class RecipeHistoryFixtures
             )
         );
 
-    public static IngredientGroupDraft Keep(IngredientGroup group) =>
+    public static IngredientGroupInput Keep(IngredientGroup group) =>
         new(group.Name, [.. group.Lines.Select(Keep)], group.Id);
 
-    public static StepGroupDraft Keep(StepGroup group) =>
+    public static StepGroupInput Keep(StepGroup group) =>
         new(
             group.Name,
             [
-                .. group.Steps.Select(s => new StepDraft(
+                .. group.Steps.Select(s => new StepInput(
                     s.Text,
                     s.Id,
-                    [.. s.Links.Select(l => new StepLinkDraft(l.LineId, null, l.Start, l.Length))]
+                    [.. s.Links.Select(l => new StepLinkInput(l.LineId, null, l.Start, l.Length))]
                 )),
             ],
             group.Id
         );
 
-    public static IngredientLineDraft Keep(IngredientLine line) =>
+    public static IngredientLineInput Keep(IngredientLine line) =>
         new(
             line.Text,
             (long?)line.Quantity?.Lo.Numerator,
@@ -85,7 +85,7 @@ internal static class RecipeHistoryFixtures
             line.Id
         );
 
-    public static IngredientLineDraft WithAmount(
+    public static IngredientLineInput WithAmount(
         IngredientLine line,
         long numerator,
         long denominator

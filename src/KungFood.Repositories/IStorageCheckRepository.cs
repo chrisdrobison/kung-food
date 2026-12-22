@@ -8,13 +8,13 @@ public interface IStorageCheckRepository
     Task AddAsync(StorageCheck check, CancellationToken cancellationToken = default);
 
     /// <summary>When the latest check of this kind ran, or null when none has.</summary>
-    Task<DateTimeOffset?> LastRanAsync(
+    Task<DateTimeOffset?> FindLastRunTimeAsync(
         StorageCheckKind kind,
         CancellationToken cancellationToken = default
     );
 
     /// <summary>The latest check of this kind, or null when none has run.</summary>
-    Task<StorageCheck?> LatestAsync(
+    Task<StorageCheck?> FindLatestAsync(
         StorageCheckKind kind,
         CancellationToken cancellationToken = default
     );

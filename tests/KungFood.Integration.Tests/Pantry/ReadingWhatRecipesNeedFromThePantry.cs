@@ -29,7 +29,7 @@ public class ReadingWhatRecipesNeedFromThePantry
         await App.Stock(sam, shelf.Id, "rice");
 
         var all = (
-            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
+            await App.Send<Result<PantryRecipeFits>>(new ListRecipePantryFits(sam, Today))
         ).Value;
         var one = (
             await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, supper.Id, Today))
@@ -59,7 +59,7 @@ public class ReadingWhatRecipesNeedFromThePantry
         var supper = await App.Recipe(sam, "Leek rice", "1 cup rice", "2 leeks");
 
         var all = (
-            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
+            await App.Send<Result<PantryRecipeFits>>(new ListRecipePantryFits(sam, Today))
         ).Value;
         var one = (
             await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, supper.Id, Today))
@@ -88,7 +88,7 @@ public class ReadingWhatRecipesNeedFromThePantry
             new GetRecipePantryFit(sam, theirs.Id, Today)
         );
         var ours = (
-            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
+            await App.Send<Result<PantryRecipeFits>>(new ListRecipePantryFits(sam, Today))
         ).Value;
 
         await Assert.That(unknown.HasError<NoSuchRecipe>()).IsTrue();
@@ -107,7 +107,7 @@ public class ReadingWhatRecipesNeedFromThePantry
         await App.Stock(sam, shelf.Id, "lemon");
 
         var all = (
-            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
+            await App.Send<Result<PantryRecipeFits>>(new ListRecipePantryFits(sam, Today))
         ).Value;
         var one = (
             await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id, Today))
@@ -117,7 +117,7 @@ public class ReadingWhatRecipesNeedFromThePantry
             new SetEaterFoods(sam, robin.Id, [new("milk", FoodExclusionKind.Avoids)])
         );
         var allAfter = (
-            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
+            await App.Send<Result<PantryRecipeFits>>(new ListRecipePantryFits(sam, Today))
         ).Value;
         var oneAfter = (
             await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id, Today))
@@ -184,14 +184,14 @@ public class ReadingWhatRecipesNeedFromThePantry
         await App.Send<Result<PantryView>>(new SetPantryStockUseBy(sam, yogurt, friday));
 
         var all = (
-            await App.Send<Result<PantryRecipeFits>>(new GetRecipePantryFits(sam, Today))
+            await App.Send<Result<PantryRecipeFits>>(new ListRecipePantryFits(sam, Today))
         ).Value;
         var one = (
             await App.Send<Result<RecipePantryFit>>(new GetRecipePantryFit(sam, recipe.Id, Today))
         ).Value;
         var later = (
             await App.Send<Result<PantryRecipeFits>>(
-                new GetRecipePantryFits(sam, friday.AddDays(1))
+                new ListRecipePantryFits(sam, friday.AddDays(1))
             )
         ).Value;
 

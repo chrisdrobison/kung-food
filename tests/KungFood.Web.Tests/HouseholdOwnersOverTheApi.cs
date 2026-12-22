@@ -70,7 +70,7 @@ public class HouseholdOwnersOverTheApi
     public async Task Stepping_down_sends_the_command_and_answers_the_household()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<StepDown>(c =>
+        site.Bus.WhenInvokedMessageOf<StepDownAsOwner>(c =>
                 c.Caller.AccountId == Ana && c.Caller.HouseholdId == HouseholdId
             )
             .RespondWith(Result.Ok(Home(HouseholdRole.Member)));
@@ -100,7 +100,7 @@ public class HouseholdOwnersOverTheApi
         if (method == "PUT")
             site.Bus.WhenInvokedMessageOf<MakeOwner>(_ => true).RespondWith(Refusal(refusal));
         else
-            site.Bus.WhenInvokedMessageOf<StepDown>(_ => true).RespondWith(Refusal(refusal));
+            site.Bus.WhenInvokedMessageOf<StepDownAsOwner>(_ => true).RespondWith(Refusal(refusal));
         var client = site.Client(Ana);
 
         var response =
@@ -143,6 +143,6 @@ public class HouseholdOwnersOverTheApi
         await Assert.That(put.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(delete.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(site.Bus.Invoked.OfType<MakeOwner>()).IsEmpty();
-        await Assert.That(site.Bus.Invoked.OfType<StepDown>()).IsEmpty();
+        await Assert.That(site.Bus.Invoked.OfType<StepDownAsOwner>()).IsEmpty();
     }
 }

@@ -29,7 +29,7 @@ public static class TagSuggestionReading
         var groups = new List<(string Key, string Label, bool IsNew, SortedSet<int> Numbers)>();
         foreach (var tag in answer.Tags)
         {
-            if (RecipeTags.NameFault(tag.Label) is not null)
+            if (RecipeTags.FindNameFault(tag.Label) is not null)
                 continue;
             var label = RecipeTags.Clean(tag.Label)!;
             var key = TagKey.BuildTagKey(label);

@@ -44,7 +44,7 @@ public sealed class Substitutes
             s.Replaces == foodId
             && s.With.All(id =>
                 catalogue.Find(id) is { } food
-                && PantryRules.LineFitOf(food, onHand, outOfStock)
+                && PantryRules.JudgeLineFit(food, onHand, outOfStock)
                     is LineFit.OnHand
                         or LineFit.Staple
             )

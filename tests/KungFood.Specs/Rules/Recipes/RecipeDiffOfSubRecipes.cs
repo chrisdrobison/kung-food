@@ -44,7 +44,7 @@ public class RecipeDiffOfSubRecipes
                 },
             ],
         };
-        return RecipeDiff.Between(old, now);
+        return RecipeDiff.Compare(old, now);
     }
 
     [Test]

@@ -16,7 +16,7 @@ public static class RecipeScaling
             recipe,
             factor,
             units,
-            YieldText(recipe.Yield, factor),
+            FormatYield(recipe.Yield, factor),
             [
                 .. recipe.IngredientGroups.Select(group => new ScaledIngredientGroup(
                     group.Name,
@@ -61,7 +61,7 @@ public static class RecipeScaling
     }
 
     /// <summary>The yield as shown at the factor, as scaling shows it; a factor of one is the recipe's own.</summary>
-    public static string? YieldText(RecipeYield? yield, Rational factor) =>
+    public static string? FormatYield(RecipeYield? yield, Rational factor) =>
         yield switch
         {
             null => null,
@@ -69,7 +69,9 @@ public static class RecipeScaling
                 ' ',
                 new[]
                 {
-                    ServingsScale.FormatYield(ServingsScale.Scale(amount, yield.AmountTo, factor)),
+                    ServingsScale.FormatYield(
+                        ServingsScale.ScaleYield(amount, yield.AmountTo, factor)
+                    ),
                     yield.Unit,
                 }.Where(part => !string.IsNullOrWhiteSpace(part))
             ),

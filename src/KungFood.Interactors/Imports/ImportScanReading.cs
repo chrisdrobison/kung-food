@@ -32,10 +32,10 @@ internal static class ImportScanReading
                 (ImportFileKind.Docx, ImportFailure.NothingReadable);
 
     /// <summary>What the fetch step checks before any call: the file's pages or pictures against the limits. Null when the file may be read.</summary>
-    public static ImportFailure? Check(
+    public static ImportFailure? CheckPictureLimits(
         byte[] content,
         ImportFileKind kind,
-        IDocumentPictures pictures
+        IDocumentPictureReader pictures
     )
     {
         if (kind.IsPicture())
@@ -49,7 +49,7 @@ internal static class ImportScanReading
         Caller caller,
         byte[] content,
         ImportFileKind kind,
-        IDocumentPictures pictures,
+        IDocumentPictureReader pictures,
         IImageProcessor images,
         ModelCaller models,
         CancellationToken cancellationToken
@@ -58,7 +58,7 @@ internal static class ImportScanReading
         List<ModelAttachment> attachments = [];
         if (kind == ImportFileKind.Pdf)
         {
-            if (Check(content, kind, pictures) is { } failure)
+            if (CheckPictureLimits(content, kind, pictures) is { } failure)
                 return (null, failure);
             attachments.Add(new ModelAttachment(content, ImportFileTypes.PdfContentType));
         }
@@ -66,7 +66,7 @@ internal static class ImportScanReading
         {
             IReadOnlyList<ModelAttachment> originals;
             if (kind.IsPicture())
-                originals = [new ModelAttachment(content, ImportFileTypes.ContentTypeOf(kind))];
+                originals = [new ModelAttachment(content, ImportFileTypes.GetContentType(kind))];
             else
             {
                 var found = pictures.ReadPictures(content, kind);
@@ -80,7 +80,7 @@ internal static class ImportScanReading
             foreach (var original in originals)
             {
                 if (
-                    await UprightJpegAsync(original.Content, images, cancellationToken)
+                    await RenderUprightJpegAsync(original.Content, images, cancellationToken)
                     is not { } jpeg
                 )
                     return (null, ImportFailure.Unreadable);
@@ -88,7 +88,7 @@ internal static class ImportScanReading
             }
         }
 
-        var asked = await models.AskAsync<PageGapsAnswer>(
+        var asked = await models.AskAsync<ModelRecipeAnswer>(
             caller,
             ModelCapability.ReadRecipeFromImage,
             Instructions,
@@ -110,7 +110,7 @@ internal static class ImportScanReading
             : (null, ImportFailure.NothingReadable);
     }
 
-    internal static async Task<byte[]?> UprightJpegAsync(
+    internal static async Task<byte[]?> RenderUprightJpegAsync(
         byte[] original,
         IImageProcessor images,
         CancellationToken cancellationToken

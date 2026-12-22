@@ -23,10 +23,10 @@ internal static class RecipePhotoMapping
                     .OrderBy(v => v.Edge)
                     .Select(v => new PhotoVariantDetail(v.Edge, v.Width, v.Height)),
             ],
-            photo.Failure is { } failure ? ReasonOf(failure) : null
+            photo.Failure is { } failure ? DescribePhotoFailure(failure) : null
         );
 
-    internal static string ReasonOf(RecipePhotoFailure failure) =>
+    internal static string DescribePhotoFailure(RecipePhotoFailure failure) =>
         failure switch
         {
             RecipePhotoFailure.Unsupported =>

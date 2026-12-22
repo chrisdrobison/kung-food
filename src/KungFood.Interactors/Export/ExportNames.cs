@@ -11,7 +11,7 @@ internal sealed class ExportNames
     private readonly HashSet<string> _taken = new(StringComparer.Ordinal);
 
     /// <summary>Lower-case ASCII letters, digits and single hyphens from the title, accents folded; at most 60 characters; <c>recipe</c> when nothing is left.</summary>
-    public static string Slug(string? title)
+    public static string MakeSlug(string? title)
     {
         var slug = new StringBuilder();
         var gap = false;
@@ -36,9 +36,9 @@ internal sealed class ExportNames
     /// <c>&lt;slug&gt;-&lt;first 8 hex digits of the id&gt;</c>. When another recipe already holds that name (a version 7 id starts with a timestamp, so two
     /// made within a minute can share their first 8 digits) the id part grows by two digits at a time until the name is free.
     /// </summary>
-    public string Next(Guid id, string title)
+    public string ClaimFileName(Guid id, string title)
     {
-        var slug = Slug(title);
+        var slug = MakeSlug(title);
         var hex = id.ToString("N");
         for (var length = 8; ; length += 2)
         {

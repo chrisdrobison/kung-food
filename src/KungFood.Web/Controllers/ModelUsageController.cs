@@ -31,7 +31,7 @@ public sealed class ModelUsageController(IMessageBus bus) : ControllerBase
         Ok(
             (
                 await bus.InvokeAsync<ModelUsageSummary>(
-                    new GetModelUsage(HttpContext.Caller()),
+                    new GetModelUsage(HttpContext.GetCaller()),
                     cancellationToken
                 )
             ).ToDetail()

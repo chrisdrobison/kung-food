@@ -42,7 +42,7 @@ public class WeekPlansKeptApart
 
         await Assert.That((await plans.GetAsync(seeded.HouseholdB, ThisMonday)).Meals).IsEmpty();
         await Assert
-            .That(await plans.NextPlannedAsync(seeded.HouseholdB, recipe, ThisMonday))
+            .That(await plans.FindNextPlannedDateAsync(seeded.HouseholdB, recipe, ThisMonday))
             .IsNull();
         await plans.UpdateAsync(seeded.HouseholdB, ThisMonday, plan =>
             WeekPlanRules.Add(plan, Out(tuesday))

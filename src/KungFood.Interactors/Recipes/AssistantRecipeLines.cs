@@ -8,12 +8,12 @@ namespace KungFood.Interactors.Recipes;
 internal static class AssistantRecipeLines
 {
     public static (
-        IReadOnlyList<IngredientGroupDraft> Drafts,
+        IReadOnlyList<IngredientGroupInput> Drafts,
         IReadOnlyList<ImportDraftIngredientGroup> Read,
         IReadOnlyList<UnsureLine> Unsure
     ) Read(IReadOnlyList<AssistantIngredientGroup> groups)
     {
-        var drafts = new List<IngredientGroupDraft>();
+        var drafts = new List<IngredientGroupInput>();
         var read = new List<ImportDraftIngredientGroup>();
         var unsure = new List<UnsureLine>();
         for (var g = 0; g < groups.Count; g++)
@@ -23,13 +23,13 @@ internal static class AssistantRecipeLines
                 .Select(text => text.Length == 0 ? null : ImportDraftLine.From(text))
                 .ToList();
             drafts.Add(
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     groups[g].Name,
                     [
                         .. lines.Select(line =>
                             line is null
-                                ? new IngredientLineDraft("", null, null, null, null, null)
-                                : DraftOf(line)
+                                ? new IngredientLineInput("", null, null, null, null, null)
+                                : ToLineDraft(line)
                         ),
                     ]
                 )
@@ -47,12 +47,12 @@ internal static class AssistantRecipeLines
         return (drafts, read, unsure);
     }
 
-    private static IngredientLineDraft DraftOf(ImportDraftLine line)
+    private static IngredientLineInput ToLineDraft(ImportDraftLine line)
     {
         if (line.Quantity is not { Kind: QuantityKind.Exact or QuantityKind.Range } quantity)
-            return new IngredientLineDraft(line.Text, null, null, null, line.Food, line.Note);
+            return new IngredientLineInput(line.Text, null, null, null, line.Food, line.Note);
 
-        return new IngredientLineDraft(
+        return new IngredientLineInput(
             line.Text,
             (long)quantity.Lo.Numerator,
             (long)quantity.Lo.Denominator,

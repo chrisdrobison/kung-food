@@ -28,19 +28,19 @@ internal static class RecipeSaving
         if (version is null)
             return Result.Fail<Recipe>(new RecipeInvalid("version", "is missing"));
         if (version != current.Version)
-            return Result.Fail<Recipe>(new RecipeChanged());
+            return Result.Fail<Recipe>(new RecipeVersionConflict());
 
         var built = RecipeBuilder.Build(
             current.Id,
             content.Title,
             content.IngredientGroups,
             content.StepGroups,
-            RecipeIdentities.Of(current),
+            RecipeIdentities.CreateForExisting(current),
             current.CreatedAt,
             clock.GetUtcNow(),
             current.Version + 1,
             keepTags
-                ? (content.Facts ?? new RecipeFactsDraft()) with
+                ? (content.Facts ?? new RecipeFactsInput()) with
                 {
                     Tags = current.Tags,
                 }
@@ -49,7 +49,7 @@ internal static class RecipeSaving
         if (built.IsFailed)
             return built;
 
-        var checkedLinks = await SubRecipeLinks.CheckAsync(
+        var checkedLinks = await SubRecipeLinkChecker.CheckAsync(
             householdId,
             built.Value,
             isNew: false,
@@ -72,6 +72,6 @@ internal static class RecipeSaving
             cancellationToken
         )
             ? Result.Ok(updated)
-            : Result.Fail<Recipe>(new RecipeChanged());
+            : Result.Fail<Recipe>(new RecipeVersionConflict());
     }
 }

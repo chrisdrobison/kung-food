@@ -23,21 +23,21 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
     [HttpGet(Name = "ListEaters")]
-    [ProducesResponseType<IReadOnlyList<EaterSummary>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<IReadOnlyList<EaterDetail>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<IReadOnlyList<EaterSummary>>> List(
+    public async Task<ActionResult<IReadOnlyList<EaterDetail>>> List(
         Guid householdId,
         CancellationToken cancellationToken
     )
     {
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<Eater>>>(
-            new ListEaters(HttpContext.Caller()),
+            new ListEaters(HttpContext.GetCaller()),
             cancellationToken
         );
         return listed.IsSuccess
-            ? Ok((IReadOnlyList<EaterSummary>)[.. listed.Value.Select(e => e.ToSummary())])
-            : Refused(listed);
+            ? Ok((IReadOnlyList<EaterDetail>)[.. listed.Value.Select(e => e.ToSummary())])
+            : ToRefusal(listed);
     }
 
     /// <summary>Reads one eater.</summary>
@@ -47,20 +47,20 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household or eater in it.</response>
     [HttpGet("{eaterId:guid}", Name = "GetEater")]
-    [ProducesResponseType<EaterSummary>(StatusCodes.Status200OK)]
+    [ProducesResponseType<EaterDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<EaterSummary>> Get(
+    public async Task<ActionResult<EaterDetail>> Get(
         Guid householdId,
         Guid eaterId,
         CancellationToken cancellationToken
     )
     {
         var read = await bus.InvokeAsync<Result<Eater>>(
-            new GetEater(HttpContext.Caller(), eaterId),
+            new GetEater(HttpContext.GetCaller(), eaterId),
             cancellationToken
         );
-        return read.IsSuccess ? Ok(read.Value.ToSummary()) : Refused(read);
+        return read.IsSuccess ? Ok(read.Value.ToSummary()) : ToRefusal(read);
     }
 
     /// <summary>Adds an eater with no login, such as a child.</summary>
@@ -71,18 +71,22 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
     [HttpPost(Name = "AddEater")]
-    [ProducesResponseType<EaterSummary>(StatusCodes.Status201Created)]
+    [ProducesResponseType<EaterDetail>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<EaterSummary>> Add(
+    public async Task<ActionResult<EaterDetail>> Add(
         Guid householdId,
         NewEater request,
         CancellationToken cancellationToken
     )
     {
         var added = await bus.InvokeAsync<Result<Eater>>(
-            new AddEater(HttpContext.Caller(), request.Name ?? "", request.DietaryFlags.ToDomain()),
+            new AddEater(
+                HttpContext.GetCaller(),
+                request.Name ?? "",
+                request.DietaryFlags.ToDomain()
+            ),
             cancellationToken
         );
         return added.IsSuccess
@@ -91,7 +95,7 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
                 new { householdId, eaterId = added.Value.Id },
                 added.Value.ToSummary()
             )
-            : Refused(added);
+            : ToRefusal(added);
     }
 
     /// <summary>Replaces an eater's name and dietary flags.</summary>
@@ -104,12 +108,12 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     /// <response code="404">There is no such household or eater in it.</response>
     /// <response code="409">The eater is a member and the name is not their display name.</response>
     [HttpPut("{eaterId:guid}", Name = "UpdateEater")]
-    [ProducesResponseType<EaterSummary>(StatusCodes.Status200OK)]
+    [ProducesResponseType<EaterDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
-    public async Task<ActionResult<EaterSummary>> Update(
+    public async Task<ActionResult<EaterDetail>> Update(
         Guid householdId,
         Guid eaterId,
         EaterChanges request,
@@ -118,14 +122,14 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     {
         var updated = await bus.InvokeAsync<Result<Eater>>(
             new UpdateEater(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 eaterId,
                 request.Name ?? "",
                 request.DietaryFlags.ToDomain()
             ),
             cancellationToken
         );
-        return updated.IsSuccess ? Ok(updated.Value.ToSummary()) : Refused(updated);
+        return updated.IsSuccess ? Ok(updated.Value.ToSummary()) : ToRefusal(updated);
     }
 
     /// <summary>Replaces the foods an eater does not eat.</summary>
@@ -142,11 +146,11 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household or eater in it.</response>
     [HttpPut("{eaterId:guid}/foods", Name = "SetEaterFoods")]
-    [ProducesResponseType<EaterSummary>(StatusCodes.Status200OK)]
+    [ProducesResponseType<EaterDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<EaterSummary>> SetFoods(
+    public async Task<ActionResult<EaterDetail>> SetFoods(
         Guid householdId,
         Guid eaterId,
         EaterFoodsChanges request,
@@ -154,10 +158,10 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     )
     {
         var set = await bus.InvokeAsync<Result<Eater>>(
-            new SetEaterFoods(HttpContext.Caller(), eaterId, request.Foods.ToDomain()),
+            new SetEaterFoods(HttpContext.GetCaller(), eaterId, request.Foods.ToDomain()),
             cancellationToken
         );
-        return set.IsSuccess ? Ok(set.Value.ToSummary()) : Refused(set);
+        return set.IsSuccess ? Ok(set.Value.ToSummary()) : ToRefusal(set);
     }
 
     /// <summary>Removes an eater who has no login.</summary>
@@ -181,46 +185,48 @@ public sealed class EatersController(IMessageBus bus) : ControllerBase
     )
     {
         var removed = await bus.InvokeAsync<Result>(
-            new RemoveEater(HttpContext.Caller(), eaterId),
+            new RemoveEater(HttpContext.GetCaller(), eaterId),
             cancellationToken
         );
-        return removed.IsSuccess ? NoContent() : Refused(removed);
+        return removed.IsSuccess ? NoContent() : ToRefusal(removed);
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             EaterNameMissing => StatusCode(
                 Problems.EaterNameMissing.Status,
-                Problems.EaterNameMissing.Refusing("An eater needs a name.")
+                Problems.EaterNameMissing.CreateProblemDetails("An eater needs a name.")
             ),
             EaterNameTooLong refusal => StatusCode(
                 Problems.EaterNameTooLong.Status,
-                Problems.EaterNameTooLong.Refusing(
+                Problems.EaterNameTooLong.CreateProblemDetails(
                     $"An eater's name is at most {refusal.Limit} characters."
                 )
             ),
-            EaterFoodsInvalid refusal => FoodsRefused(refusal),
+            EaterFoodsInvalid refusal => RefuseFoods(refusal),
             NoSuchEater => StatusCode(
                 Problems.NoSuchEater.Status,
-                Problems.NoSuchEater.Refusing("There is no eater with that id in this household.")
+                Problems.NoSuchEater.CreateProblemDetails(
+                    "There is no eater with that id in this household."
+                )
             ),
             EaterIsAMember => StatusCode(
                 Problems.EaterIsAMember.Status,
-                Problems.EaterIsAMember.Refusing(
+                Problems.EaterIsAMember.CreateProblemDetails(
                     "The eater is a member of the household, so their name is their display name and they cannot be removed here."
                 )
             ),
             NoSuchHousehold => StatusCode(
                 Problems.NoSuchHousehold.Status,
-                Problems.NoSuchHousehold.Refusing(Problems.NoSuchHouseholdDetail)
+                Problems.NoSuchHousehold.CreateProblemDetails(Problems.NoSuchHouseholdDetail)
             ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };
 
-    private ObjectResult FoodsRefused(EaterFoodsInvalid refusal)
+    private ObjectResult RefuseFoods(EaterFoodsInvalid refusal)
     {
-        var problem = Problems.EaterFoodsInvalid.Refusing(
+        var problem = Problems.EaterFoodsInvalid.CreateProblemDetails(
             refusal.Problem switch
             {
                 EaterFoodsProblem.TooMany =>

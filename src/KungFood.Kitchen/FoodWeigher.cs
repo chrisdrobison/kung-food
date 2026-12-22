@@ -23,37 +23,44 @@ public static class FoodWeigher
 
         return quantity.Dimension switch
         {
-            Dimension.Mass => Stated(quantity),
-            Dimension.Volume => ByVolume(quantity, LineReader.Read(lineText), portions),
-            Dimension.Count => ByCount(quantity, LineReader.Read(lineText), portions, unsizedCount),
+            Dimension.Mass => WeighStated(quantity),
+            Dimension.Volume => WeighByVolume(quantity, LineReader.Read(lineText), portions),
+            Dimension.Count => WeighByCount(
+                quantity,
+                LineReader.Read(lineText),
+                portions,
+                unsizedCount
+            ),
             _ => null,
         };
     }
 
-    private static FoodWeight Stated(Quantity quantity)
+    private static FoodWeight WeighStated(Quantity quantity)
     {
         var grams = quantity.ConvertTo(Unit.Gram);
         return new FoodWeight(grams.Lo, grams.Hi, false);
     }
 
-    private static FoodWeight? ByVolume(
+    private static FoodWeight? WeighByVolume(
         Quantity quantity,
         LineReading reading,
         IReadOnlyList<WeightPortion> portions
     )
     {
-        var volume = Usable(portions).Where(p => PortionMeasures.IsVolume(p.Measure)).ToList();
-        var candidates = VolumeCandidates(volume, reading.Preparations);
+        var volume = SelectUsable(portions)
+            .Where(p => PortionMeasures.IsVolume(p.Measure))
+            .ToList();
+        var candidates = ListVolumeCandidates(volume, reading.Preparations);
         if (candidates.Count == 0)
             return null;
 
         var own = candidates.FirstOrDefault(p => p.Measure == quantity.Unit!.Code);
-        var portion = own ?? candidates.MaxBy(p => PortionMeasures.UnitOf(p.Measure)!.ToBase)!;
-        var amount = quantity.ConvertTo(PortionMeasures.UnitOf(portion.Measure)!);
-        return Scaled(amount, portion);
+        var portion = own ?? candidates.MaxBy(p => PortionMeasures.FindUnit(p.Measure)!.ToBase)!;
+        var amount = quantity.ConvertTo(PortionMeasures.FindUnit(portion.Measure)!);
+        return ScaleWeight(amount, portion);
     }
 
-    private static List<WeightPortion> VolumeCandidates(
+    private static List<WeightPortion> ListVolumeCandidates(
         List<WeightPortion> volume,
         IReadOnlyList<string> named
     )
@@ -73,24 +80,24 @@ public static class FoodWeigher
         return named.Count == 0 && preparations.Count == 1 ? volume : [];
     }
 
-    private static FoodWeight? ByCount(
+    private static FoodWeight? WeighByCount(
         Quantity quantity,
         LineReading reading,
         IReadOnlyList<WeightPortion> portions,
         string? unsizedCount
     )
     {
-        var counts = Usable(portions).Where(p => PortionMeasures.IsCount(p.Measure)).ToList();
+        var counts = SelectUsable(portions).Where(p => PortionMeasures.IsCount(p.Measure)).ToList();
         var named = reading.Piece ?? reading.Size;
         var portion = named is not null
             ? counts.FirstOrDefault(p => p.Measure == named)
             : counts.FirstOrDefault(p => p.Measure == unsizedCount)
                 ?? counts.FirstOrDefault(p => p.Measure == "medium")
                 ?? (counts.Count == 1 ? counts[0] : null);
-        return portion is null ? null : Scaled(quantity, portion);
+        return portion is null ? null : ScaleWeight(quantity, portion);
     }
 
-    private static FoodWeight Scaled(Quantity amount, WeightPortion portion)
+    private static FoodWeight ScaleWeight(Quantity amount, WeightPortion portion)
     {
         var perOne = portion.GramsPerOne;
         return new FoodWeight(
@@ -102,6 +109,6 @@ public static class FoodWeigher
         );
     }
 
-    private static IEnumerable<WeightPortion> Usable(IReadOnlyList<WeightPortion> portions) =>
+    private static IEnumerable<WeightPortion> SelectUsable(IReadOnlyList<WeightPortion> portions) =>
         portions.Where(p => p.Amount.Sign > 0 && p.Grams.Sign > 0);
 }

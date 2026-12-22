@@ -25,7 +25,7 @@ public class ScoringExtractedRecipes
     [Test]
     public async Task A_recipe_with_a_name_two_ingredients_a_step_and_an_image_has_every_part()
     {
-        var score = CompletenessScore.Of(Recipe());
+        var score = CompletenessScore.Assess(Recipe());
 
         await Assert.That(score.Parts).IsEqualTo(4);
         await Assert.That(score.IsGoodEnough).IsTrue();
@@ -34,7 +34,7 @@ public class ScoringExtractedRecipes
     [Test]
     public async Task A_missing_image_lowers_the_score_but_the_recipe_is_still_good_enough()
     {
-        var score = CompletenessScore.Of(Recipe(image: null));
+        var score = CompletenessScore.Assess(Recipe(image: null));
 
         await Assert.That(score.HasImage).IsFalse();
         await Assert.That(score.Parts).IsEqualTo(3);
@@ -44,7 +44,7 @@ public class ScoringExtractedRecipes
     [Test]
     public async Task One_ingredient_is_not_enough()
     {
-        var score = CompletenessScore.Of(Recipe(ingredients: 1));
+        var score = CompletenessScore.Assess(Recipe(ingredients: 1));
 
         await Assert.That(score.HasIngredients).IsFalse();
         await Assert.That(score.IsGoodEnough).IsFalse();
@@ -53,7 +53,7 @@ public class ScoringExtractedRecipes
     [Test]
     public async Task A_recipe_without_steps_is_not_good_enough()
     {
-        var score = CompletenessScore.Of(Recipe(steps: 0));
+        var score = CompletenessScore.Assess(Recipe(steps: 0));
 
         await Assert.That(score.HasSteps).IsFalse();
         await Assert.That(score.IsGoodEnough).IsFalse();
@@ -65,7 +65,7 @@ public class ScoringExtractedRecipes
     [Arguments("   ")]
     public async Task A_recipe_without_a_name_is_not_good_enough(string? title)
     {
-        var score = CompletenessScore.Of(Recipe(title: title));
+        var score = CompletenessScore.Assess(Recipe(title: title));
 
         await Assert.That(score.HasName).IsFalse();
         await Assert.That(score.IsGoodEnough).IsFalse();
@@ -74,7 +74,7 @@ public class ScoringExtractedRecipes
     [Test]
     public async Task A_recipe_with_nothing_scores_zero()
     {
-        var score = CompletenessScore.Of(
+        var score = CompletenessScore.Assess(
             Recipe(title: null, ingredients: 0, steps: 0, image: null)
         );
 
@@ -89,6 +89,6 @@ public class ScoringExtractedRecipes
             StepSections = [new("Mix", []), new("Bake", ["Bake."])],
         };
 
-        await Assert.That(CompletenessScore.Of(recipe).HasSteps).IsTrue();
+        await Assert.That(CompletenessScore.Assess(recipe).HasSteps).IsTrue();
     }
 }

@@ -20,7 +20,7 @@ public static class ShoppingHandlers
         CancellationToken cancellationToken
     ) =>
         Result.Ok(
-            ShoppingListRules.View(
+            ShoppingListRules.BuildView(
                 await lists.GetAsync(query.Caller.HouseholdId, cancellationToken),
                 await foods.GetAsync(cancellationToken)
             )
@@ -37,7 +37,10 @@ public static class ShoppingHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (CookLogRules.ScaleOf(command.ScaleNumerator, command.ScaleDenominator) is not { } scale)
+        if (
+            CookLogRules.ParseScale(command.ScaleNumerator, command.ScaleDenominator)
+            is not { } scale
+        )
             return Result.Fail<ShoppingListView>(
                 new ShoppingScaleInvalid(CookLogRules.ScalePartMax)
             );
@@ -67,7 +70,7 @@ public static class ShoppingHandlers
             kept!.Version,
             cancellationToken
         );
-        return Result.Ok(ShoppingListRules.View(kept, catalogue));
+        return Result.Ok(ShoppingListRules.BuildView(kept, catalogue));
     }
 
     public static async Task<Result<ShoppingListView>> Handle(
@@ -86,7 +89,7 @@ public static class ShoppingHandlers
                 return Result.Fail<ShoppingListView>(new ShoppingItemIdInvalid());
             itemId = parsed;
         }
-        if (ShoppingListRules.TextProblem(command.Text) is { } problem)
+        if (ShoppingListRules.FindTextProblem(command.Text) is { } problem)
             return Result.Fail<ShoppingListView>(
                 new ShoppingTextInvalid(problem, ShoppingListRules.TextMaxLength)
             );
@@ -104,7 +107,7 @@ public static class ShoppingHandlers
         );
         if (kept is null)
             return Result.Ok(
-                ShoppingListRules.View(
+                ShoppingListRules.BuildView(
                     await lists.GetAsync(command.Caller.HouseholdId, cancellationToken),
                     catalogue
                 )
@@ -115,7 +118,7 @@ public static class ShoppingHandlers
             kept!.Version,
             cancellationToken
         );
-        return Result.Ok(ShoppingListRules.View(kept, catalogue));
+        return Result.Ok(ShoppingListRules.BuildView(kept, catalogue));
     }
 
     public static Task<Result<ShoppingListView>> Handle(
@@ -210,8 +213,8 @@ public static class ShoppingHandlers
                 new ShoppingListUpdate(
                     false,
                     [],
-                    ShoppingBatch.ItemsToRemove(current, command.Changes),
-                    ShoppingListRules.View(current, catalogue)
+                    ShoppingBatch.FindItemsToRemove(current, command.Changes),
+                    ShoppingListRules.BuildView(current, catalogue)
                 )
             );
         }
@@ -243,7 +246,7 @@ public static class ShoppingHandlers
                     true,
                     outcomes,
                     [],
-                    ShoppingListRules.View(
+                    ShoppingListRules.BuildView(
                         await lists.GetAsync(householdId, cancellationToken),
                         catalogue
                     )
@@ -257,7 +260,7 @@ public static class ShoppingHandlers
             cancellationToken
         );
         return Result.Ok(
-            new ShoppingListUpdate(true, outcomes, [], ShoppingListRules.View(kept, catalogue))
+            new ShoppingListUpdate(true, outcomes, [], ShoppingListRules.BuildView(kept, catalogue))
         );
     }
 
@@ -282,6 +285,8 @@ public static class ShoppingHandlers
             kept.Version,
             cancellationToken
         );
-        return Result.Ok(ShoppingListRules.View(kept, await foods.GetAsync(cancellationToken)));
+        return Result.Ok(
+            ShoppingListRules.BuildView(kept, await foods.GetAsync(cancellationToken))
+        );
     }
 }

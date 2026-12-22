@@ -31,7 +31,7 @@ internal sealed class ShoppingTools(IMessageBus bus, IHttpContextAccessor http)
     public async Task<CallToolResult> GetShoppingList(CancellationToken cancellationToken = default)
     {
         var read = await bus.InvokeAsync<Result<ShoppingListView>>(
-            new GetShoppingList(http.HttpContext!.Caller()),
+            new GetShoppingList(http.HttpContext!.GetCaller()),
             cancellationToken
         );
         return read.IsFailed
@@ -69,7 +69,7 @@ internal sealed class ShoppingTools(IMessageBus bus, IHttpContextAccessor http)
     {
         var update = await bus.InvokeAsync<Result<ShoppingListUpdate>>(
             new UpdateShoppingList(
-                http.HttpContext!.Caller(),
+                http.HttpContext!.GetCaller(),
                 [
                     .. (changes ?? []).Select(c => new ShoppingChange(
                         c.Action switch

@@ -30,7 +30,7 @@ internal static class AdminActionNames
     public const string SignUpInvite = "sign-up-invite";
     public const string Household = "household";
 
-    public static AdminActionKind KindOf(string action) =>
+    public static AdminActionKind ParseActionKind(string action) =>
         action switch
         {
             Granted => AdminActionKind.AdminGranted,
@@ -56,7 +56,7 @@ internal static class AdminActionNames
             _ => throw new InvalidOperationException($"Unknown admin action '{action}'."),
         };
 
-    public static AdminTargetKind TargetKindOf(string kind) =>
+    public static AdminTargetKind ParseTargetKind(string kind) =>
         kind switch
         {
             Account => AdminTargetKind.Account,

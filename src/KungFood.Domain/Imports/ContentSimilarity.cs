@@ -26,12 +26,12 @@ public static class ContentSimilarity
         "an",
     ];
 
-    public static IReadOnlySet<string> TitleWords(string? title) =>
-        Words(title).Where(word => !NoiseWords.Contains(word)).ToHashSet();
+    public static IReadOnlySet<string> ExtractTitleWords(string? title) =>
+        SplitWords(title).Where(word => !NoiseWords.Contains(word)).ToHashSet();
 
-    public static IReadOnlySet<string> FoodSet(IEnumerable<string?> foods) =>
+    public static IReadOnlySet<string> BuildFoodSet(IEnumerable<string?> foods) =>
         foods
-            .Select(food => string.Join(' ', Words(food).Select(Singular)))
+            .Select(food => string.Join(' ', SplitWords(food).Select(ToSingular)))
             .Where(food => food.Length > 0)
             .ToHashSet();
 
@@ -48,10 +48,10 @@ public static class ContentSimilarity
             return null;
         if (foodsA.Count < MinimumFoods || foodsB.Count < MinimumFoods)
             return null;
-        var titles = Jaccard(titleA, titleB);
+        var titles = ComputeJaccardIndex(titleA, titleB);
         if (titles < titleThreshold)
             return null;
-        var foods = Jaccard(foodsA, foodsB);
+        var foods = ComputeJaccardIndex(foodsA, foodsB);
         return foods >= FoodThreshold ? (titles, foods) : null;
     }
 
@@ -61,16 +61,21 @@ public static class ContentSimilarity
         string? titleB,
         IEnumerable<string?> foodsB
     ) =>
-        Compare(TitleWords(titleA), FoodSet(foodsA), TitleWords(titleB), FoodSet(foodsB))
+        Compare(
+            ExtractTitleWords(titleA),
+            BuildFoodSet(foodsA),
+            ExtractTitleWords(titleB),
+            BuildFoodSet(foodsB)
+        )
             is not null;
 
-    private static double Jaccard(IReadOnlySet<string> a, IReadOnlySet<string> b)
+    private static double ComputeJaccardIndex(IReadOnlySet<string> a, IReadOnlySet<string> b)
     {
         var shared = a.Count(b.Contains);
         return (double)shared / (a.Count + b.Count - shared);
     }
 
-    private static string[] Words(string? text)
+    private static string[] SplitWords(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
             return [];
@@ -86,7 +91,7 @@ public static class ContentSimilarity
         return folded.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    private static string Singular(string word) =>
+    private static string ToSingular(string word) =>
         word switch
         {
             { Length: > 4 } when word.EndsWith("ies", StringComparison.Ordinal) => word[..^3] + "y",

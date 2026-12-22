@@ -17,7 +17,8 @@ namespace KungFood.Web.Controllers;
 [ApiController]
 [Route("/api/households/{householdId:guid}/imports")]
 [Authorize(Policy = HouseholdMemberPolicy.Name)]
-public sealed class ImportsController(IMessageBus bus, DriveSources drive) : ControllerBase
+public sealed class ImportsController(IMessageBus bus, DriveImportAvailability drive)
+    : ControllerBase
 {
     /// <summary>Starts an import of a web page or of pasted text. Either is read in the background.</summary>
     /// <remarks>
@@ -41,7 +42,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     )
     {
         var started = await bus.InvokeAsync<Result<Import>>(
-            new StartImport(HttpContext.Caller(), request.Url, request.Text),
+            new StartImport(HttpContext.GetCaller(), request.Url, request.Text),
             cancellationToken
         );
         return started.IsSuccess
@@ -50,7 +51,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
                 new { householdId, importId = started.Value.Id },
                 started.Value.ToDetail()
             )
-            : Refused(started);
+            : ToRefusal(started);
     }
 
     /// <summary>Starts an import of an uploaded PDF, Word file, photo or Paprika export. Its text is read in the background; a scan or a photo is read by an AI model, and a Paprika file by code alone.</summary>
@@ -86,7 +87,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     {
         var started = await bus.InvokeAsync<Result<Import>>(
             new StartFileImport(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 file?.FileName,
                 await ReadAsync(file, cancellationToken)
             ),
@@ -98,7 +99,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
                 new { householdId, importId = started.Value.Id },
                 started.Value.ToDetail()
             )
-            : Refused(started);
+            : ToRefusal(started);
     }
 
     /// <summary>Starts an import of a file the member picked in Google Drive, read by the server as if it had been uploaded.</summary>
@@ -134,12 +135,14 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
         if (drive.Picker is null)
             return StatusCode(
                 Problems.DriveNotConfigured.Status,
-                Problems.DriveNotConfigured.Refusing("Google Drive is not set up on this server.")
+                Problems.DriveNotConfigured.CreateProblemDetails(
+                    "Google Drive is not set up on this server."
+                )
             );
 
         var started = await bus.InvokeAsync<Result<Import>>(
             new StartDriveImport(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 request.AccessToken ?? "",
                 request.FileId ?? ""
             ),
@@ -151,7 +154,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
                 new { householdId, importId = started.Value.Id },
                 started.Value.ToDetail()
             )
-            : Refused(started);
+            : ToRefusal(started);
     }
 
     /// <summary>Starts an import of the page a member's browser sent, with no fetch by the server.</summary>
@@ -185,7 +188,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     {
         var started = await bus.InvokeAsync<Result<Import>>(
             new StartPageImport(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 request.Url,
                 await ReadAsync(request.Page, cancellationToken)
             ),
@@ -197,7 +200,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
                 new { householdId, importId = started.Value.Id },
                 started.Value.ToDetail()
             )
-            : Refused(started);
+            : ToRefusal(started);
     }
 
     /// <summary>Reads an import: its state, why it failed, the facts of the page that was kept, and the draft read from it.</summary>
@@ -218,10 +221,10 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     )
     {
         var read = await bus.InvokeAsync<Result<Import>>(
-            new GetImport(HttpContext.Caller(), importId),
+            new GetImport(HttpContext.GetCaller(), importId),
             cancellationToken
         );
-        return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
+        return read.IsSuccess ? Ok(read.Value.ToDetail()) : ToRefusal(read);
     }
 
     /// <summary>Reads the preview of the photo copied from an imported web page.</summary>
@@ -247,11 +250,11 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     )
     {
         var read = await bus.InvokeAsync<Result<Blob>>(
-            new GetImportImage(HttpContext.Caller(), importId),
+            new GetImportImage(HttpContext.GetCaller(), importId),
             cancellationToken
         );
         if (read.IsFailed)
-            return Refused(read);
+            return ToRefusal(read);
 
         Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         Response.Headers.XContentTypeOptions = "nosniff";
@@ -275,7 +278,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
         Ok(
             (
                 await bus.InvokeAsync<IReadOnlyList<Import>>(
-                    new ListImports(HttpContext.Caller()),
+                    new ListImports(HttpContext.GetCaller()),
                     cancellationToken
                 )
             )
@@ -307,12 +310,17 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     )
     {
         var chosen = await bus.InvokeAsync<Result<IReadOnlyList<Import>>>(
-            new ChooseRecipes(HttpContext.Caller(), importId, request.Indexes ?? [], request.Whole),
+            new ChooseRecipes(
+                HttpContext.GetCaller(),
+                importId,
+                request.Indexes ?? [],
+                request.Whole
+            ),
             cancellationToken
         );
         return chosen.IsSuccess
             ? Accepted(chosen.Value.Select(import => import.ToDetail()).ToList())
-            : Refused(chosen);
+            : ToRefusal(chosen);
     }
 
     /// <summary>Has a model read a drafted import's page or text again.</summary>
@@ -352,10 +360,10 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     )
     {
         var read = await bus.InvokeAsync<Result>(
-            new ReadImportWithAi(HttpContext.Caller(), importId),
+            new ReadImportWithAi(HttpContext.GetCaller(), importId),
             cancellationToken
         );
-        return read.IsSuccess ? NoContent() : Refused(read);
+        return read.IsSuccess ? NoContent() : ToRefusal(read);
     }
 
     /// <summary>Discards an import that is waiting for a choice, waiting for review or failed.</summary>
@@ -378,10 +386,10 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
     )
     {
         var discarded = await bus.InvokeAsync<Result>(
-            new DiscardImport(HttpContext.Caller(), importId),
+            new DiscardImport(HttpContext.GetCaller(), importId),
             cancellationToken
         );
-        return discarded.IsSuccess ? NoContent() : Refused(discarded);
+        return discarded.IsSuccess ? NoContent() : ToRefusal(discarded);
     }
 
     private static async Task<byte[]> ReadAsync(
@@ -398,7 +406,7 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
         return content;
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             StorageQuotaReached reached => StatusCode(
@@ -407,25 +415,25 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
             ),
             ImportUrlInvalid => StatusCode(
                 Problems.ImportUrlInvalid.Status,
-                Problems.ImportUrlInvalid.Refusing(
+                Problems.ImportUrlInvalid.CreateProblemDetails(
                     "Give the full address of a web page, starting with http:// or https://, with no user name or password."
                 )
             ),
             ImportTextInvalid => StatusCode(
                 Problems.ImportTextInvalid.Status,
-                Problems.ImportTextInvalid.Refusing(
+                Problems.ImportTextInvalid.CreateProblemDetails(
                     "Paste the recipe's text: it cannot be blank or longer than 100,000 characters."
                 )
             ),
             ImportSourceAmbiguous => StatusCode(
                 Problems.ImportSourceAmbiguous.Status,
-                Problems.ImportSourceAmbiguous.Refusing(
+                Problems.ImportSourceAmbiguous.CreateProblemDetails(
                     "Give a web address or pasted text to import, not both."
                 )
             ),
             ImportFileInvalid invalid => StatusCode(
                 Problems.ImportFileInvalid.Status,
-                Problems.ImportFileInvalid.Refusing(
+                Problems.ImportFileInvalid.CreateProblemDetails(
                     invalid.Reason switch
                     {
                         ImportFileReason.Empty =>
@@ -439,75 +447,85 @@ public sealed class ImportsController(IMessageBus bus, DriveSources drive) : Con
             ),
             ImportFileTooLarge => StatusCode(
                 Problems.ImportFileTooLarge.Status,
-                Problems.ImportFileTooLarge.Refusing(ImportFileSizeLimitAttribute.TooLargeDetail)
+                Problems.ImportFileTooLarge.CreateProblemDetails(
+                    ImportFileSizeLimitAttribute.TooLargeDetail
+                )
             ),
             DriveFileUnavailable => StatusCode(
                 Problems.DriveFileUnavailable.Status,
-                Problems.DriveFileUnavailable.Refusing(
+                Problems.DriveFileUnavailable.CreateProblemDetails(
                     "This file is not in your Google Drive, or Kung Food was not allowed to open it. Pick it again."
                 )
             ),
             DriveAccessExpired => StatusCode(
                 Problems.DriveAccessExpired.Status,
-                Problems.DriveAccessExpired.Refusing(
+                Problems.DriveAccessExpired.CreateProblemDetails(
                     "Google Drive did not accept the permission. Choose the files again."
                 )
             ),
             DriveUnavailable => StatusCode(
                 Problems.DriveUnavailable.Status,
-                Problems.DriveUnavailable.Refusing(
+                Problems.DriveUnavailable.CreateProblemDetails(
                     "Google Drive did not answer. Try again in a moment."
                 )
             ),
             ImportPageInvalid => StatusCode(
                 Problems.ImportPageInvalid.Status,
-                Problems.ImportPageInvalid.Refusing(
+                Problems.ImportPageInvalid.CreateProblemDetails(
                     "The page is empty. Open the recipe's page and try again."
                 )
             ),
             ImportPageTooLarge => StatusCode(
                 Problems.ImportPageTooLarge.Status,
-                Problems.ImportPageTooLarge.Refusing(ImportPageSizeLimitAttribute.TooLargeDetail)
+                Problems.ImportPageTooLarge.CreateProblemDetails(
+                    ImportPageSizeLimitAttribute.TooLargeDetail
+                )
             ),
             ImportChoiceInvalid => StatusCode(
                 Problems.ImportChoiceInvalid.Status,
-                Problems.ImportChoiceInvalid.Refusing(
+                Problems.ImportChoiceInvalid.CreateProblemDetails(
                     "Choose at least one of the recipes found, each at most once."
                 )
             ),
             ImportHasNoChoice => StatusCode(
                 Problems.ImportHasNoChoice.Status,
-                Problems.ImportHasNoChoice.Refusing(
+                Problems.ImportHasNoChoice.CreateProblemDetails(
                     "This import is not waiting for a choice of recipes."
                 )
             ),
             ImportAlreadySaved => StatusCode(
                 Problems.ImportAlreadySaved.Status,
-                Problems.ImportAlreadySaved.Refusing(
+                Problems.ImportAlreadySaved.CreateProblemDetails(
                     "A recipe was already saved from this import. Change or delete the recipe instead."
                 )
             ),
             ImportHasNoDraft => StatusCode(
                 Problems.ImportHasNoDraft.Status,
-                Problems.ImportHasNoDraft.Refusing("This import has no draft to read again.")
+                Problems.ImportHasNoDraft.CreateProblemDetails(
+                    "This import has no draft to read again."
+                )
             ),
             ImportHasNoText => StatusCode(
                 Problems.ImportHasNoText.Status,
-                Problems.ImportHasNoText.Refusing("This import has no text for AI to read.")
+                Problems.ImportHasNoText.CreateProblemDetails(
+                    "This import has no text for AI to read."
+                )
             ),
             ImportNotDiscardable => StatusCode(
                 Problems.ImportNotDiscardable.Status,
-                Problems.ImportNotDiscardable.Refusing(
+                Problems.ImportNotDiscardable.CreateProblemDetails(
                     "Only an import that is waiting for a choice, waiting for review or failed can be discarded."
                 )
             ),
             NoSuchImportImage => StatusCode(
                 Problems.NoSuchImportImage.Status,
-                Problems.NoSuchImportImage.Refusing("The import holds no copied photo.")
+                Problems.NoSuchImportImage.CreateProblemDetails("The import holds no copied photo.")
             ),
             NoSuchImport => StatusCode(
                 Problems.NoSuchImport.Status,
-                Problems.NoSuchImport.Refusing("There is no import with that id in this household.")
+                Problems.NoSuchImport.CreateProblemDetails(
+                    "There is no import with that id in this household."
+                )
             ),
             var error => ModelRefusals.ToProblem(error) is { Status: { } status } model
                 ? StatusCode(status, model)

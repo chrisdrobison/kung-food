@@ -82,13 +82,13 @@ internal static class RecipeMapping
     public static Domain.Recipes.RecipeYield? ToYield(this Recipe row) =>
         row is { YieldNumerator: not null } or { YieldUnit: not null }
             ? new Domain.Recipes.RecipeYield(
-                Fraction(row.YieldNumerator, row.YieldDenominator),
-                Fraction(row.YieldNumeratorTo, row.YieldDenominatorTo),
+                ToRational(row.YieldNumerator, row.YieldDenominator),
+                ToRational(row.YieldNumeratorTo, row.YieldDenominatorTo),
                 row.YieldUnit
             )
             : null;
 
-    private static Rational? Fraction(BigInteger? numerator, BigInteger? denominator) =>
+    private static Rational? ToRational(BigInteger? numerator, BigInteger? denominator) =>
         numerator is { } n && denominator is { } d ? new Rational(n, d) : null;
 
     public static Recipe ToRow(this Domain.Recipes.Recipe recipe, Guid householdId) =>
@@ -125,7 +125,7 @@ internal static class RecipeMapping
             TotalMinutes = recipe.TotalMinutes,
             Notes = [.. recipe.Notes],
             Tags = [.. recipe.Tags],
-            TagKeys = [.. Domain.Recipes.RecipeTags.Keys(recipe.Tags)],
+            TagKeys = [.. Domain.Recipes.RecipeTags.ToKeys(recipe.Tags)],
             IngredientGroups =
             [
                 .. recipe.IngredientGroups.Select(
@@ -221,7 +221,7 @@ internal static class RecipeMapping
             row.Id,
             row.Text,
             row is { QuantityNumerator: { } numerator, QuantityDenominator: { } denominator }
-                ? QuantityOf(row, new Rational(numerator, denominator))
+                ? ToQuantity(row, new Rational(numerator, denominator))
                 : null,
             row.Food,
             row.Note
@@ -230,7 +230,7 @@ internal static class RecipeMapping
             SubRecipeId = row.SubRecipeId,
         };
 
-    private static Quantity QuantityOf(IngredientLine row, Rational lo)
+    private static Quantity ToQuantity(IngredientLine row, Rational lo)
     {
         var unit = row.Unit is null ? null : Unit.Find(row.Unit);
         return row is { QuantityToNumerator: { } to, QuantityToDenominator: { } toDenominator }

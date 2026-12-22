@@ -11,15 +11,16 @@ public static class PasswordResetRules
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(60);
 
     public static IssuedPasswordReset Issue(Guid id, Guid accountId, DateTimeOffset now) =>
-        new(new PasswordReset(id, accountId, now, now + Lifetime), UrlSafeToken.New());
+        new(new PasswordReset(id, accountId, now, now + Lifetime), UrlSafeToken.Generate());
 
     /// <summary>The SHA-256 of the token, which is all that is stored. Null for text that cannot be a token we issued.</summary>
-    public static byte[]? HashOf(string? token) => UrlSafeToken.HashOf(token);
+    public static byte[]? HashToken(string? token) => UrlSafeToken.HashToken(token);
 
     /// <summary>Builds the reset link, with the token after a <c>#</c>.</summary>
-    public static string LinkTo(string pageAddress, string token) => $"{pageAddress}#{token}";
+    public static string BuildResetLink(string pageAddress, string token) =>
+        $"{pageAddress}#{token}";
 
-    public static EmailMessage MailFor(string to, string link) =>
+    public static EmailMessage BuildResetMail(string to, string link) =>
         new(
             to,
             "Reset your Kung Food password",

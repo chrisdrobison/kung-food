@@ -33,18 +33,18 @@ public class PrintingACookbook
                 b.Version,
                 "Beans on toast",
                 [
-                    new IngredientGroupDraft(
+                    new IngredientGroupInput(
                         null,
-                        [new IngredientLineDraft("2 slices bread", null, null, null, null, null)]
+                        [new IngredientLineInput("2 slices bread", null, null, null, null, null)]
                     ),
                 ],
-                [new StepGroupDraft(null, [new StepDraft("Toast it.")])],
-                new RecipeFactsDraft(Notes: ["Best warm."])
+                [new StepGroupInput(null, [new StepInput("Toast it.")])],
+                new RecipeFactsInput(Notes: ["Best warm."])
             )
         );
 
         var printed = (
-            await App.Send<Result<PrintedCookbook>>(new PrintCookbook(sam, cookbook.Id))
+            await App.Send<Result<PrintableCookbook>>(new GetPrintableCookbook(sam, cookbook.Id))
         ).Value;
 
         await Assert.That(printed.Cookbook.Name).IsEqualTo("Weeknights");
@@ -69,8 +69,12 @@ public class PrintingACookbook
         var theirs = await App.MakeCookbook(alex, "Alex's");
         var shared = await App.SharedAsync(alex, sam, "Shared with Sam", "Rice");
 
-        var apart = await App.Send<Result<PrintedCookbook>>(new PrintCookbook(sam, theirs.Id));
-        var read = await App.Send<Result<PrintedCookbook>>(new PrintCookbook(sam, shared.Id));
+        var apart = await App.Send<Result<PrintableCookbook>>(
+            new GetPrintableCookbook(sam, theirs.Id)
+        );
+        var read = await App.Send<Result<PrintableCookbook>>(
+            new GetPrintableCookbook(sam, shared.Id)
+        );
 
         await Assert.That(apart.HasError<NoSuchCookbook>()).IsTrue();
         await Assert.That(read.HasError<NoSuchCookbook>()).IsTrue();

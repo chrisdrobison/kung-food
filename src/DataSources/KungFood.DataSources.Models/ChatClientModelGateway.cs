@@ -84,7 +84,7 @@ internal sealed class ChatClientModelGateway(
             MaxOutputTokens = options.MaxOutputTokens,
             ResponseFormat = ChatResponseFormat.ForJsonSchema(
                 schema,
-                SchemaName(typeof(T)),
+                BuildSchemaName(typeof(T)),
                 $"The {typeof(T).Name} to answer with."
             ),
         };
@@ -97,7 +97,7 @@ internal sealed class ChatClientModelGateway(
             response = await client.GetResponseAsync(
                 [
                     new ChatMessage(ChatRole.System, instructions),
-                    new ChatMessage(ChatRole.User, UserContents(input, attachments)),
+                    new ChatMessage(ChatRole.User, BuildUserContents(input, attachments)),
                 ],
                 chatOptions,
                 timeout.Token
@@ -135,7 +135,7 @@ internal sealed class ChatClientModelGateway(
         }
         catch (JsonException exception)
         {
-            return ModelOutcome<T>.NonConforming(Brief(exception.Message), usage);
+            return ModelOutcome<T>.NonConforming(TruncateMessage(exception.Message), usage);
         }
     }
 
@@ -158,7 +158,7 @@ internal sealed class ChatClientModelGateway(
 
     private const string Pdf = "application/pdf";
 
-    private static List<AIContent> UserContents(
+    private static List<AIContent> BuildUserContents(
         string input,
         IReadOnlyList<ModelAttachment> attachments
     ) =>
@@ -167,8 +167,9 @@ internal sealed class ChatClientModelGateway(
             new TextContent(input),
         ];
 
-    private static string SchemaName(Type type) =>
+    private static string BuildSchemaName(Type type) =>
         new([.. type.Name.Where(char.IsAsciiLetterOrDigit)]);
 
-    private static string Brief(string message) => message.Length <= 300 ? message : message[..300];
+    private static string TruncateMessage(string message) =>
+        message.Length <= 300 ? message : message[..300];
 }

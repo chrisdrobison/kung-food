@@ -83,7 +83,7 @@ public class WarningOfFoodsOnTheWeekPlan
             ["place"] = (await App.Place(sam, meal.Id, Day(2), 0)).Value,
             ["skip"] = (
                 await App.Send<Result<WeekPlanView>>(
-                    new SkipPlannedMeal(sam, Week, meal.Id, true, Day(5))
+                    new SetPlannedMealSkipped(sam, Week, meal.Id, true, Day(5))
                 )
             ).Value,
             ["accept"] = (

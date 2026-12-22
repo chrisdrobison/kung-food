@@ -23,12 +23,12 @@ internal static class ExportScenes
                     who,
                     title,
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
-                            [new IngredientLineDraft("1/3 cup oil", 1, 3, "cup", "oil", null)]
+                            [new IngredientLineInput("1/3 cup oil", 1, 3, "cup", "oil", null)]
                         ),
                     ],
-                    [new StepGroupDraft(null, [new("Heat.")])]
+                    [new StepGroupInput(null, [new("Heat.")])]
                 )
             )
         ).Value;
@@ -78,9 +78,9 @@ internal static class ExportScenes
         return read!;
     }
 
-    public static async Task<RecipeFile> Download(
+    public static async Task<ExportedRecipeFile> Download(
         this UseCaseSystem app,
         Caller who,
         Guid recipeId
-    ) => (await app.Send<Result<RecipeFile>>(new ExportRecipe(who, recipeId))).Value;
+    ) => (await app.Send<Result<ExportedRecipeFile>>(new ExportRecipe(who, recipeId))).Value;
 }

@@ -14,7 +14,7 @@ public class PantryUseTests
         Quantity held,
         IReadOnlyList<ShoppingLine> lines,
         params WeightPortion[] portions
-    ) => PantryUse.Calculate(held, lines, portions);
+    ) => PantryUseCalculator.Calculate(held, lines, portions);
 
     [Test]
     public async Task The_same_unit_takes_the_amount_off()

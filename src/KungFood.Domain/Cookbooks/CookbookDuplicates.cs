@@ -22,27 +22,27 @@ public static class CookbookDuplicates
         var recipes = recipeIds
             .Where(byId.ContainsKey)
             .Distinct()
-            .Select(id => Prepared.Of(byId[id]))
+            .Select(id => Prepared.FromFingerprint(byId[id]))
             .ToArray();
 
         var parent = Enumerable.Range(0, recipes.Length).ToArray();
         var linked = new List<(int A, int B, LookalikeReason Reason)>();
         for (var a = 0; a < recipes.Length; a++)
         for (var b = a + 1; b < recipes.Length; b++)
-            if (Why(recipes[a], recipes[b]) is { } reason)
+            if (FindLookalikeReason(recipes[a], recipes[b]) is { } reason)
             {
                 linked.Add((a, b, reason));
-                parent[Root(parent, a)] = Root(parent, b);
+                parent[FindRoot(parent, a)] = FindRoot(parent, b);
             }
 
         var reasons = linked
-            .GroupBy(l => Root(parent, l.A))
+            .GroupBy(l => FindRoot(parent, l.A))
             .ToDictionary(g => g.Key, g => g.Select(l => l.Reason).Distinct().Order().ToArray());
         return
         [
             .. Enumerable
                 .Range(0, recipes.Length)
-                .GroupBy(i => Root(parent, i))
+                .GroupBy(i => FindRoot(parent, i))
                 .Where(members => members.Count() > 1)
                 .Select(members => new DuplicateGroup(
                     [.. members.Select(i => recipes[i].Id)],
@@ -51,7 +51,7 @@ public static class CookbookDuplicates
         ];
     }
 
-    private static LookalikeReason? Why(Prepared a, Prepared b)
+    private static LookalikeReason? FindLookalikeReason(Prepared a, Prepared b)
     {
         if (a.Source is not null && a.Source == b.Source)
             return LookalikeReason.SameSource;
@@ -64,7 +64,7 @@ public static class CookbookDuplicates
             : null;
     }
 
-    private static int Root(int[] parent, int i)
+    private static int FindRoot(int[] parent, int i)
     {
         while (parent[i] != i)
             i = parent[i] = parent[parent[i]];
@@ -78,12 +78,12 @@ public static class CookbookDuplicates
         IReadOnlySet<string> Foods
     )
     {
-        public static Prepared Of(RecipeFingerprint f) =>
+        public static Prepared FromFingerprint(RecipeFingerprint f) =>
             new(
                 f.Id,
-                f.SourceUrl is { } url ? SourceUrls.Canonical(url) : null,
-                ContentSimilarity.TitleWords(f.Title),
-                ContentSimilarity.FoodSet(f.Foods)
+                f.SourceUrl is { } url ? SourceUrls.Canonicalise(url) : null,
+                ContentSimilarity.ExtractTitleWords(f.Title),
+                ContentSimilarity.BuildFoodSet(f.Foods)
             );
     }
 }

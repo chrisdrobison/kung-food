@@ -20,7 +20,7 @@ public static class PlanningContextRules
         var eaters = facts
             .Eaters.OrderBy(e => e.Name, StringComparer.InvariantCultureIgnoreCase)
             .ThenBy(e => e.Id)
-            .Select(e => e.Named(facts.Foods))
+            .Select(e => e.NameFoods(facts.Foods))
             .ToList();
 
         var titles = facts
@@ -34,16 +34,16 @@ public static class PlanningContextRules
             .ToList();
         var recipes = cooked
             .Take(MaxRecipes)
-            .Select(c => Recipe(c, titles[c.RecipeId], eaters, facts))
+            .Select(c => BuildRecipe(c, titles[c.RecipeId], eaters, facts))
             .ToList();
 
-        var food = Pantry(facts);
+        var food = ListPantryFoods(facts);
         var pantry = food.Take(MaxPantry).ToList();
 
         return new PlanningContext(
             facts.Plan.Monday,
             facts.Today,
-            WeekProposer.EmptyDays(facts.Plan, facts.Today),
+            WeekProposer.FindEmptyDays(facts.Plan, facts.Today),
             eaters,
             recipes,
             cooked.Count - recipes.Count,
@@ -59,7 +59,7 @@ public static class PlanningContextRules
         );
     }
 
-    private static PlanningRecipe Recipe(
+    private static PlanningRecipe BuildRecipe(
         RecipeLastCooked cooked,
         string title,
         IReadOnlyList<Eater> eaters,
@@ -101,9 +101,9 @@ public static class PlanningContextRules
         );
     }
 
-    private static List<PlanningFood> Pantry(PlanningContextFacts facts)
+    private static List<PlanningFood> ListPantryFoods(PlanningContextFacts facts)
     {
-        var useBy = PantryRules.UseByDates(facts.Pantry, facts.Today);
+        var useBy = PantryRules.FindUseByDates(facts.Pantry, facts.Today);
         var stock = facts.Pantry.Locations.SelectMany(l => l.Stock).ToList();
         return PantryRules
             .FindOnHandFoods(facts.Pantry)

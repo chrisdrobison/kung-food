@@ -7,7 +7,7 @@ public static class BlobKeys
 {
     public const string Prefix = "households/";
 
-    public static string PrefixOf(Guid householdId) => $"{Prefix}{householdId:N}/";
+    public static string GetHouseholdPrefix(Guid householdId) => $"{Prefix}{householdId:N}/";
 
     public static string ComposeKey(Guid householdId, BlobId id) =>
         $"{Prefix}{householdId:N}/blobs/{id.Value:N}";

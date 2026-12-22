@@ -64,9 +64,9 @@ public class MakingAndChangingMenus
         var menu = Dinner(Dish("Soup", recipe));
 
         await Assert
-            .That(MenuRules.ProblemWithAdding(menu, recipe))
+            .That(MenuRules.FindAddDishProblem(menu, recipe))
             .IsEqualTo(MenuDishProblem.RecipeOnMenu);
-        await Assert.That(MenuRules.ProblemWithAdding(menu, Guid.NewGuid())).IsNull();
+        await Assert.That(MenuRules.FindAddDishProblem(menu, Guid.NewGuid())).IsNull();
     }
 
     [Test]
@@ -78,9 +78,9 @@ public class MakingAndChangingMenus
         ]);
 
         await Assert
-            .That(MenuRules.ProblemWithAdding(full, Guid.NewGuid()))
+            .That(MenuRules.FindAddDishProblem(full, Guid.NewGuid()))
             .IsEqualTo(MenuDishProblem.Full);
-        await Assert.That(MenuRules.ProblemWithAdding(almost, Guid.NewGuid())).IsNull();
+        await Assert.That(MenuRules.FindAddDishProblem(almost, Guid.NewGuid())).IsNull();
     }
 
     [Test]
@@ -116,7 +116,7 @@ public class MakingAndChangingMenus
         var soup = Dish("Soup");
         var menu = Dinner(soup);
 
-        var view = MenuRules.View(menu, new Dictionary<Guid, RecipeListing>());
+        var view = MenuRules.BuildView(menu, new Dictionary<Guid, RecipeListing>());
 
         await Assert.That(view.Dishes.Single().RecipeGone).IsTrue();
         await Assert.That(view.Dishes.Single().Title).IsEqualTo("Soup");
@@ -138,7 +138,7 @@ public class MakingAndChangingMenus
             TotalMinutes: 300
         );
 
-        var view = MenuRules.View(
+        var view = MenuRules.BuildView(
             menu,
             new Dictionary<Guid, RecipeListing> { [listing.Id] = listing }
         );
@@ -162,9 +162,9 @@ public class MakingAndChangingMenus
         );
         var listings = new Dictionary<Guid, RecipeListing> { [listing.Id] = listing };
 
-        var doubled = MenuRules.View(Dinner(turkey), listings).Timeline;
+        var doubled = MenuRules.BuildView(Dinner(turkey), listings).Timeline;
         var single = MenuRules
-            .View(Dinner(turkey with { Scale = Rational.One }), listings)
+            .BuildView(Dinner(turkey with { Scale = Rational.One }), listings)
             .Timeline;
 
         await Assert

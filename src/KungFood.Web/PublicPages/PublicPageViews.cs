@@ -8,19 +8,19 @@ namespace KungFood.Web.PublicPages;
 /// <summary>What a page shows, made from what the use case read. No amount is worked out: the yield is the recipe's own and every line is as it was written.</summary>
 internal static class PublicPageViews
 {
-    public static (PageHead Head, CookbookView Model) Cookbook(
+    public static (PageHead Head, CookbookView Model) BuildCookbookPage(
         PublicCookbookPage page,
         string token,
         string origin
     )
     {
-        var count = PublicPageText.Recipes(page.Recipes.Count);
+        var count = PublicPageText.FormatRecipeCount(page.Recipes.Count);
         var card = page.Recipes.ToDictionary(
             r => r.Id,
-            r => new CardView(
+            r => new RecipeCardView(
                 r.Title,
-                PublicCookbookRules.RecipePath(token, r.Id),
-                PhotoOf(r.Photo, token, r.Id)
+                PublicCookbookRules.BuildRecipePath(token, r.Id),
+                BuildPhotoView(r.Photo, token, r.Id)
             )
         );
         var sectioned = page.Sections.SelectMany(s => s.RecipeIds).ToHashSet();
@@ -35,15 +35,15 @@ internal static class PublicPageViews
             ))
             .ToList();
         var cover = page
-            .Recipes.Where(r => PublicCookbookRules.PreviewVariant(r.Photo) is not null)
-            .Select(r => PreviewOf(r.Photo!, token, r.Id, origin))
+            .Recipes.Where(r => PublicCookbookRules.FindPreviewVariant(r.Photo) is not null)
+            .Select(r => BuildPreviewImage(r.Photo!, token, r.Id, origin))
             .FirstOrDefault();
         var description = string.IsNullOrWhiteSpace(page.Description) ? null : page.Description;
         return (
             new PageHead(
                 page.Name,
                 description ?? count,
-                origin + PublicCookbookRules.CookbookPath(token),
+                origin + PublicCookbookRules.BuildCookbookPath(token),
                 "website",
                 cover,
                 null
@@ -52,36 +52,36 @@ internal static class PublicPageViews
         );
     }
 
-    public static (PageHead Head, RecipeView Model) Recipe(
+    public static (PageHead Head, RecipeView Model) BuildRecipePage(
         PublicRecipePage page,
         string token,
         string origin
     )
     {
         var recipe = page.Recipe;
-        var yield = RecipeParts.Yield(recipe);
-        var total = RecipeParts.Total(recipe);
+        var yield = RecipeParts.FormatYield(recipe);
+        var total = RecipeParts.CalculateTotalMinutes(recipe);
         var ingredients = recipe.IngredientGroups.Sum(g => g.Lines.Count);
 
         var summary = new List<string>();
         if (!string.IsNullOrWhiteSpace(yield))
             summary.Add($"Makes {yield}");
         if (total is > 0 and var totalForSummary)
-            summary.Add(PublicPageText.Minutes(totalForSummary));
+            summary.Add(PublicPageText.FormatMinutes(totalForSummary));
         if (ingredients > 0)
-            summary.Add(PublicPageText.Ingredients(ingredients));
+            summary.Add(PublicPageText.FormatIngredientCount(ingredients));
 
-        var source = RecipeParts.Source(recipe);
-        var cookbookHref = PublicCookbookRules.CookbookPath(token);
+        var source = RecipeParts.GetSourceUrl(recipe);
+        var cookbookHref = PublicCookbookRules.BuildCookbookPath(token);
         return (
             new PageHead(
                 recipe.Title,
                 summary.Count > 0 ? string.Join(" · ", summary) : $"From {page.CookbookName}",
-                origin + PublicCookbookRules.RecipePath(token, recipe.Id),
+                origin + PublicCookbookRules.BuildRecipePath(token, recipe.Id),
                 "article",
                 recipe.Photo is not null
-                && PublicCookbookRules.PreviewVariant(recipe.Photo) is not null
-                    ? PreviewOf(recipe.Photo, token, recipe.Id, origin)
+                && PublicCookbookRules.FindPreviewVariant(recipe.Photo) is not null
+                    ? BuildPreviewImage(recipe.Photo, token, recipe.Id, origin)
                     : null,
                 page.JsonLd
             ),
@@ -89,10 +89,10 @@ internal static class PublicPageViews
                 recipe.Title,
                 page.CookbookName,
                 cookbookHref,
-                PhotoOf(recipe.Photo, token, recipe.Id),
-                RecipeParts.Facts(recipe),
-                RecipeParts.Ingredients(recipe),
-                RecipeParts.Steps(recipe),
+                BuildPhotoView(recipe.Photo, token, recipe.Id),
+                RecipeParts.BuildFacts(recipe),
+                RecipeParts.BuildIngredientSections(recipe),
+                RecipeParts.BuildStepSections(recipe),
                 recipe.Notes,
                 source?.AbsoluteUri,
                 source?.Host
@@ -100,24 +100,24 @@ internal static class PublicPageViews
         );
     }
 
-    private static PreviewImage PreviewOf(
+    private static PreviewImage BuildPreviewImage(
         RecipePhoto photo,
         string token,
         Guid recipeId,
         string origin
     )
     {
-        var variant = PublicCookbookRules.PreviewVariant(photo)!;
+        var variant = PublicCookbookRules.FindPreviewVariant(photo)!;
         return new PreviewImage(
-            origin + PublicCookbookRules.PhotoPath(token, recipeId, photo, variant),
+            origin + PublicCookbookRules.BuildPhotoPath(token, recipeId, photo, variant),
             variant.Width,
             variant.Height
         );
     }
 
-    private static PhotoView? PhotoOf(RecipePhoto? photo, string token, Guid recipeId)
+    private static PhotoView? BuildPhotoView(RecipePhoto? photo, string token, Guid recipeId)
     {
-        if (photo is null || PublicCookbookRules.PreviewVariant(photo) is not { } fallback)
+        if (photo is null || PublicCookbookRules.FindPreviewVariant(photo) is not { } fallback)
             return null;
 
         var sources = new List<PhotoSource>();
@@ -140,7 +140,7 @@ internal static class PublicPageViews
                         string.Join(
                             ", ",
                             variants.Select(v =>
-                                $"{PublicCookbookRules.PhotoPath(token, recipeId, photo, v)} {v.Width}w"
+                                $"{PublicCookbookRules.BuildPhotoPath(token, recipeId, photo, v)} {v.Width}w"
                             )
                         )
                     )
@@ -149,7 +149,7 @@ internal static class PublicPageViews
 
         return new PhotoView(
             sources,
-            PublicCookbookRules.PhotoPath(token, recipeId, photo, fallback),
+            PublicCookbookRules.BuildPhotoPath(token, recipeId, photo, fallback),
             photo.Width,
             photo.Height
         );

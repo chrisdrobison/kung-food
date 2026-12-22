@@ -13,10 +13,10 @@ public class SkippingPlannedMeals
         foreach (var meal in new[] { EatingOut(Day(1)), LeftoversOf(dal, Day(2)) })
         {
             await Assert
-                .That(WeekPlanRules.ProblemWithSkipping(meal, true, Day(6)))
+                .That(WeekPlanRules.FindSkipProblem(meal, true, Day(6)))
                 .IsEqualTo(SkipProblem.NotRecipeMeal);
             await Assert
-                .That(WeekPlanRules.ProblemWithSkipping(meal, false, Day(6)))
+                .That(WeekPlanRules.FindSkipProblem(meal, false, Day(6)))
                 .IsEqualTo(SkipProblem.NotRecipeMeal);
         }
     }
@@ -27,10 +27,10 @@ public class SkippingPlannedMeals
         var dal = RecipeMeal(Day(1), "Dal");
 
         await Assert
-            .That(WeekPlanRules.ProblemWithSkipping(dal, true, Day(0)))
+            .That(WeekPlanRules.FindSkipProblem(dal, true, Day(0)))
             .IsEqualTo(SkipProblem.Future);
-        await Assert.That(WeekPlanRules.ProblemWithSkipping(dal, true, Day(1))).IsNull();
-        await Assert.That(WeekPlanRules.ProblemWithSkipping(dal, true, Day(2))).IsNull();
+        await Assert.That(WeekPlanRules.FindSkipProblem(dal, true, Day(1))).IsNull();
+        await Assert.That(WeekPlanRules.FindSkipProblem(dal, true, Day(2))).IsNull();
     }
 
     [Test]
@@ -38,7 +38,7 @@ public class SkippingPlannedMeals
     {
         var dal = RecipeMeal(Day(1), "Dal");
 
-        await Assert.That(WeekPlanRules.ProblemWithSkipping(dal, false, Day(0))).IsNull();
+        await Assert.That(WeekPlanRules.FindSkipProblem(dal, false, Day(0))).IsNull();
     }
 
     [Test]
@@ -81,7 +81,7 @@ public class SkippingPlannedMeals
     [Test]
     public async Task A_week_remembers_when_it_was_added_to_the_shopping_list()
     {
-        var plan = WeekPlanRules.AddedToShopping(Planned(EatingOut(Day(1))), Noon);
+        var plan = WeekPlanRules.MarkAddedToShopping(Planned(EatingOut(Day(1))), Noon);
 
         await Assert.That(plan.AddedToShoppingAt).IsEqualTo(Noon);
         await Assert.That(plan.Meals.Count).IsEqualTo(1);

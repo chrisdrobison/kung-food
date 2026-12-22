@@ -29,8 +29,8 @@ public sealed class OAuthConnectionsController(IMessageBus bus) : ControllerBase
             (IReadOnlyList<OAuthConnectionDetail>)
                 [
                     .. (
-                        await bus.InvokeAsync<Result<IReadOnlyList<OAuthConnectionListing>>>(
-                            new ListOAuthConnections(User.AccountId()),
+                        await bus.InvokeAsync<Result<IReadOnlyList<OAuthConnectionWithHousehold>>>(
+                            new ListOAuthConnections(User.GetAccountId()),
                             cancellationToken
                         )
                     ).Value.Select(l => l.ToDetail()),
@@ -52,13 +52,15 @@ public sealed class OAuthConnectionsController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult> End(Guid connectionId, CancellationToken cancellationToken)
     {
         var ended = await bus.InvokeAsync<Result>(
-            new EndOAuthConnection(User.AccountId(), connectionId),
+            new EndOAuthConnection(User.GetAccountId(), connectionId),
             cancellationToken
         );
         return ended.IsSuccess
             ? NoContent()
             : NotFound(
-                Problems.NoSuchOAuthConnection.Refusing("You have no connection with that id.")
+                Problems.NoSuchOAuthConnection.CreateProblemDetails(
+                    "You have no connection with that id."
+                )
             );
     }
 }

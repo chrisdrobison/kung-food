@@ -28,9 +28,9 @@ internal static class RecipeJsonLd
                 writer.WriteString("url", source.AbsoluteUri);
                 writer.WriteString("isBasedOn", source.AbsoluteUri);
             }
-            writer.WriteString("datePublished", ExportJson.Instant(recipe.CreatedAt));
-            writer.WriteString("dateModified", ExportJson.Instant(recipe.UpdatedAt));
-            if (recipe.Yield is { } yield && YieldText(yield) is { } yieldText)
+            writer.WriteString("datePublished", ExportJson.FormatInstant(recipe.CreatedAt));
+            writer.WriteString("dateModified", ExportJson.FormatInstant(recipe.UpdatedAt));
+            if (recipe.Yield is { } yield && FormatYield(yield) is { } yieldText)
                 writer.WriteString("recipeYield", yieldText);
             WriteDuration(writer, "prepTime", recipe.PrepMinutes);
             WriteDuration(writer, "cookTime", recipe.CookMinutes);
@@ -108,7 +108,7 @@ internal static class RecipeJsonLd
             writer.WriteString("method", provenance.Method.ToString());
             if (provenance.ImportId is { } importId)
                 writer.WriteString("importId", importId);
-            writer.WriteString("importedAt", ExportJson.Instant(provenance.ImportedAt));
+            writer.WriteString("importedAt", ExportJson.FormatInstant(provenance.ImportedAt));
             writer.WriteNumber("parserVersion", provenance.ParserVersion);
             if (provenance.AiModel is { } model)
                 writer.WriteString("aiModel", model);
@@ -127,7 +127,7 @@ internal static class RecipeJsonLd
             writer.WriteString("cookbookId", copiedFrom.CookbookId);
             writer.WriteString("recipeId", copiedFrom.RecipeId);
             writer.WriteNumber("version", copiedFrom.Version);
-            writer.WriteString("copiedAt", ExportJson.Instant(copiedFrom.CopiedAt));
+            writer.WriteString("copiedAt", ExportJson.FormatInstant(copiedFrom.CopiedAt));
             writer.WriteEndObject();
         }
         writer.WriteEndObject();
@@ -147,18 +147,18 @@ internal static class RecipeJsonLd
     }
 
     /// <summary>Writes the yield as words, such as "1 1/2 cups", without rounding.</summary>
-    private static string? YieldText(RecipeYield yield)
+    private static string? FormatYield(RecipeYield yield)
     {
         var amount = yield.Amount is { } low
             ? yield.AmountTo is { } high
-                ? $"{Mixed(low)} to {Mixed(high)}"
-                : Mixed(low)
+                ? $"{FormatMixedNumber(low)} to {FormatMixedNumber(high)}"
+                : FormatMixedNumber(low)
             : null;
         var text = string.Join(" ", new[] { amount, yield.Unit }.Where(part => part is not null));
         return text.Length == 0 ? null : text;
     }
 
-    private static string Mixed(Rational amount)
+    private static string FormatMixedNumber(Rational amount)
     {
         var whole = BigInteger.Divide(amount.Numerator, amount.Denominator);
         var rest = amount.Numerator - whole * amount.Denominator;

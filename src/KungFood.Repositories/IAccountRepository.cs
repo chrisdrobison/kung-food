@@ -6,16 +6,16 @@ namespace KungFood.Repositories;
 public interface IAccountRepository
 {
     /// <summary>Whether an account already uses this email, whatever its case.</summary>
-    Task<bool> EmailInUseAsync(string email, CancellationToken cancellationToken = default);
+    Task<bool> IsEmailInUseAsync(string email, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Keeps a new account with its first passkey and the household it starts, or the one its invitation opens, in one transaction. Nothing
-    /// is kept unless the answer is <see cref="AccountRegistration.Registered"/>.
+    /// is kept unless the answer is <see cref="AccountRegistrationResult.Registered"/>.
     /// </summary>
-    Task<AccountRegistration> RegisterAsync(
+    Task<AccountRegistrationResult> RegisterAsync(
         Account account,
         Passkey passkey,
-        FirstHousehold household,
+        FirstHouseholdSource household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
@@ -23,12 +23,12 @@ public interface IAccountRepository
 
     /// <summary>
     /// Keeps a new account with its first external login and the household it starts, or the one its invitation opens, in one transaction.
-    /// Nothing is kept unless the answer is <see cref="AccountRegistration.Registered"/>.
+    /// Nothing is kept unless the answer is <see cref="AccountRegistrationResult.Registered"/>.
     /// </summary>
-    Task<AccountRegistration> RegisterAsync(
+    Task<AccountRegistrationResult> RegisterAsync(
         Account account,
         ExternalLogin login,
-        FirstHousehold household,
+        FirstHouseholdSource household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
@@ -36,12 +36,12 @@ public interface IAccountRepository
 
     /// <summary>
     /// Keeps a new account with its password and the household it starts, or the one its invitation opens, in one transaction. Nothing is
-    /// kept unless the answer is <see cref="AccountRegistration.Registered"/>.
+    /// kept unless the answer is <see cref="AccountRegistrationResult.Registered"/>.
     /// </summary>
-    Task<AccountRegistration> RegisterAsync(
+    Task<AccountRegistrationResult> RegisterAsync(
         Account account,
         StoredPassword password,
-        FirstHousehold household,
+        FirstHouseholdSource household,
         DateTimeOffset createdAt,
         bool mayBeFirstAdmin,
         CancellationToken cancellationToken = default
@@ -55,7 +55,10 @@ public interface IAccountRepository
     );
 
     /// <summary>Whether the account may sign in: it does not exist, is enabled, or an admin has disabled it. One read by primary key.</summary>
-    Task<AccountStatus> StatusAsync(Guid accountId, CancellationToken cancellationToken = default);
+    Task<AccountStatus> GetStatusAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>The account with this id, or null when there is none.</summary>
     Task<Account?> FindAsync(Guid id, CancellationToken cancellationToken = default);
@@ -90,7 +93,7 @@ public interface IAccountRepository
     );
 
     /// <summary>Removes the passkey, unless it is the account's only way to sign in.</summary>
-    Task<SignInMethodRemoval> RemovePasskeyAsync(
+    Task<SignInMethodRemovalResult> RemovePasskeyAsync(
         Guid accountId,
         byte[] credentialId,
         CancellationToken cancellationToken = default
@@ -117,7 +120,7 @@ public interface IAccountRepository
     );
 
     /// <summary>Removes the login, unless it is the account's only way to sign in. The check and the removal cannot interleave with another removal for the same account.</summary>
-    Task<SignInMethodRemoval> RemoveExternalLoginAsync(
+    Task<SignInMethodRemovalResult> RemoveExternalLoginAsync(
         Guid accountId,
         string provider,
         string subject,
@@ -159,7 +162,7 @@ public interface IAccountRepository
     );
 
     /// <summary>Removes the password, unless it is the account's only way to sign in. Takes the same lock as the other removals.</summary>
-    Task<SignInMethodRemoval> RemovePasswordAsync(
+    Task<SignInMethodRemovalResult> RemovePasswordAsync(
         Guid accountId,
         CancellationToken cancellationToken = default
     );

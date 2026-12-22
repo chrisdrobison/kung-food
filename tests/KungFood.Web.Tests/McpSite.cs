@@ -20,13 +20,13 @@ internal sealed class McpSite : IDisposable
         Bus.WhenInvokedMessageOf<ResolveAccessToken>(asked =>
                 !_secrets.Contains(asked.Secret ?? "")
             )
-            .RespondWith(Result.Fail<AccessTokenOwner>(new InvalidAccessToken()));
+            .RespondWith(Result.Fail<AccessTokenOwner>(new AccessTokenInvalid()));
         Bus.WhenInvokedMessageOf<CheckAccessTokenPermission>(check =>
-                AccessTokenRules.Holds(check.Held, check.Needed)
+                AccessTokenRules.HasPermissions(check.Held, check.Needed)
             )
             .RespondWith(Result.Ok());
         Bus.WhenInvokedMessageOf<CheckAccessTokenPermission>(check =>
-                !AccessTokenRules.Holds(check.Held, check.Needed)
+                !AccessTokenRules.HasPermissions(check.Held, check.Needed)
             )
             .RespondWith(Result.Fail(new AccessTokenPermissionMissing()));
         Client = _site.Client();
@@ -72,7 +72,7 @@ internal sealed class McpSite : IDisposable
 
     private string Issue(AccessTokenOwner owner)
     {
-        var secret = AccessTokenRules.NewSecret();
+        var secret = AccessTokenRules.GenerateSecret();
         _secrets.Add(secret);
         Bus.WhenInvokedMessageOf<ResolveAccessToken>(asked => asked.Secret == secret)
             .RespondWith(Result.Ok(owner));

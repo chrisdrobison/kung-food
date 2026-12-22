@@ -38,7 +38,7 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var listed = await bus.InvokeAsync<IReadOnlyList<CookbookListing>>(
-            new ListCookbooks(HttpContext.Caller()),
+            new ListCookbooks(HttpContext.GetCaller()),
             cancellationToken
         );
         return Ok((IReadOnlyList<CookbookListItem>)[.. listed.Select(c => c.ToListItem())]);
@@ -61,10 +61,10 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var read = await bus.InvokeAsync<Result<CookbookContents>>(
-            new GetCookbook(HttpContext.Caller(), cookbookId),
+            new GetCookbook(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
-        return read.IsSuccess ? Ok(read.Value.ToDetail()) : Refused(read);
+        return read.IsSuccess ? Ok(read.Value.ToDetail()) : ToRefusal(read);
     }
 
     /// <summary>Starts an empty cookbook.</summary>
@@ -88,7 +88,7 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var created = await bus.InvokeAsync<Result<Cookbook>>(
-            new CreateCookbook(HttpContext.Caller(), request.Name ?? "", request.Description),
+            new CreateCookbook(HttpContext.GetCaller(), request.Name ?? "", request.Description),
             cancellationToken
         );
         return created.IsSuccess
@@ -97,7 +97,7 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
                 new { householdId, cookbookId = created.Value.Id },
                 created.Value.ToListItem()
             )
-            : Refused(created);
+            : ToRefusal(created);
     }
 
     /// <summary>Renames a cookbook and replaces its description.</summary>
@@ -124,14 +124,14 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     {
         var updated = await bus.InvokeAsync<Result<Cookbook>>(
             new UpdateCookbook(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 cookbookId,
                 request.Name ?? "",
                 request.Description
             ),
             cancellationToken
         );
-        return updated.IsSuccess ? Ok(updated.Value.ToListItem()) : Refused(updated);
+        return updated.IsSuccess ? Ok(updated.Value.ToListItem()) : ToRefusal(updated);
     }
 
     /// <summary>Deletes a cookbook. Its recipes are kept.</summary>
@@ -153,10 +153,10 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var deleted = await bus.InvokeAsync<Result>(
-            new DeleteCookbook(HttpContext.Caller(), cookbookId),
+            new DeleteCookbook(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
-        return deleted.IsSuccess ? NoContent() : Refused(deleted);
+        return deleted.IsSuccess ? NoContent() : ToRefusal(deleted);
     }
 
     /// <summary>Puts a recipe at the end of a cookbook.</summary>
@@ -183,10 +183,10 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var added = await bus.InvokeAsync<Result>(
-            new AddRecipeToCookbook(HttpContext.Caller(), cookbookId, recipeId),
+            new AddRecipeToCookbook(HttpContext.GetCaller(), cookbookId, recipeId),
             cancellationToken
         );
-        return added.IsSuccess ? NoContent() : Refused(added);
+        return added.IsSuccess ? NoContent() : ToRefusal(added);
     }
 
     /// <summary>Takes a recipe out of a cookbook. The recipe itself is kept.</summary>
@@ -211,10 +211,10 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var removed = await bus.InvokeAsync<Result>(
-            new RemoveRecipeFromCookbook(HttpContext.Caller(), cookbookId, recipeId),
+            new RemoveRecipeFromCookbook(HttpContext.GetCaller(), cookbookId, recipeId),
             cancellationToken
         );
-        return removed.IsSuccess ? NoContent() : Refused(removed);
+        return removed.IsSuccess ? NoContent() : ToRefusal(removed);
     }
 
     /// <summary>Sets the order of a cookbook's recipes and sections.</summary>
@@ -241,14 +241,14 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     {
         var ordered = await bus.InvokeAsync<Result>(
             new SetCookbookOrder(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 cookbookId,
                 request.RecipeIds ?? [],
                 request.ToDomain()
             ),
             cancellationToken
         );
-        return ordered.IsSuccess ? NoContent() : Refused(ordered);
+        return ordered.IsSuccess ? NoContent() : ToRefusal(ordered);
     }
 
     /// <summary>Makes an empty section at the end of a cookbook.</summary>
@@ -269,17 +269,17 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult<CookbookSectionItem>> AddSection(
         Guid householdId,
         Guid cookbookId,
-        NewCookbookSection request,
+        CookbookSectionName request,
         CancellationToken cancellationToken
     )
     {
         var added = await bus.InvokeAsync<Result<CookbookSection>>(
-            new AddCookbookSection(HttpContext.Caller(), cookbookId, request.Name ?? ""),
+            new AddCookbookSection(HttpContext.GetCaller(), cookbookId, request.Name ?? ""),
             cancellationToken
         );
         return added.IsSuccess
             ? CreatedAtRoute("GetCookbook", new { householdId, cookbookId }, added.Value.ToItem())
-            : Refused(added);
+            : ToRefusal(added);
     }
 
     /// <summary>Finds the recipes of a cookbook that look like the same dish.</summary>
@@ -304,10 +304,10 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var found = await bus.InvokeAsync<Result<IReadOnlyList<DuplicateGroup>>>(
-            new FindCookbookDuplicates(HttpContext.Caller(), cookbookId),
+            new FindCookbookDuplicates(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
-        return found.IsSuccess ? Ok(found.Value.ToDuplicates()) : Refused(found);
+        return found.IsSuccess ? Ok(found.Value.ToDuplicates()) : ToRefusal(found);
     }
 
     /// <summary>Suggests sections for the recipes of a cookbook that are in no section.</summary>
@@ -345,10 +345,10 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var suggested = await bus.InvokeAsync<Result<IReadOnlyList<SuggestedSection>>>(
-            new SuggestCookbookSections(HttpContext.Caller(), cookbookId),
+            new SuggestCookbookSections(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
-        return suggested.IsSuccess ? Ok(suggested.Value.ToSuggestions()) : Refused(suggested);
+        return suggested.IsSuccess ? Ok(suggested.Value.ToSuggestions()) : ToRefusal(suggested);
     }
 
     /// <summary>Puts recipes in no section into sections of a cookbook, making new sections at its end.</summary>
@@ -378,12 +378,16 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var added = await bus.InvokeAsync<Result<IReadOnlyList<CookbookSection>>>(
-            new AddSuggestedCookbookSections(HttpContext.Caller(), cookbookId, request.ToDomain()),
+            new AddSuggestedCookbookSections(
+                HttpContext.GetCaller(),
+                cookbookId,
+                request.ToDomain()
+            ),
             cancellationToken
         );
         return added.IsSuccess
             ? Ok((IReadOnlyList<CookbookSectionItem>)[.. added.Value.Select(x => x.ToItem())])
-            : Refused(added);
+            : ToRefusal(added);
     }
 
     /// <summary>Suggests tags for the recipes of a cookbook.</summary>
@@ -421,10 +425,10 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var suggested = await bus.InvokeAsync<Result<IReadOnlyList<SuggestedTag>>>(
-            new SuggestCookbookTags(HttpContext.Caller(), cookbookId),
+            new SuggestCookbookTags(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
-        return suggested.IsSuccess ? Ok(suggested.Value.ToSuggestions()) : Refused(suggested);
+        return suggested.IsSuccess ? Ok(suggested.Value.ToSuggestions()) : ToRefusal(suggested);
     }
 
     /// <summary>Puts suggested tags on recipes of a cookbook.</summary>
@@ -454,10 +458,10 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var added = await bus.InvokeAsync<Result<int>>(
-            new AddSuggestedTags(HttpContext.Caller(), cookbookId, request.ToDomain()),
+            new AddSuggestedCookbookTags(HttpContext.GetCaller(), cookbookId, request.ToDomain()),
             cancellationToken
         );
-        return added.IsSuccess ? Ok(new CookbookTagsAdded(added.Value)) : Refused(added);
+        return added.IsSuccess ? Ok(new CookbookTagsAdded(added.Value)) : ToRefusal(added);
     }
 
     /// <summary>Renames a section.</summary>
@@ -480,20 +484,20 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
         Guid householdId,
         Guid cookbookId,
         Guid sectionId,
-        NewCookbookSection request,
+        CookbookSectionName request,
         CancellationToken cancellationToken
     )
     {
         var renamed = await bus.InvokeAsync<Result<CookbookSection>>(
             new RenameCookbookSection(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 cookbookId,
                 sectionId,
                 request.Name ?? ""
             ),
             cancellationToken
         );
-        return renamed.IsSuccess ? Ok(renamed.Value.ToItem()) : Refused(renamed);
+        return renamed.IsSuccess ? Ok(renamed.Value.ToItem()) : ToRefusal(renamed);
     }
 
     /// <summary>Removes a section. Its recipes stay in the cookbook, at the end of those in no section.</summary>
@@ -517,10 +521,10 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var removed = await bus.InvokeAsync<Result>(
-            new RemoveCookbookSection(HttpContext.Caller(), cookbookId, sectionId),
+            new RemoveCookbookSection(HttpContext.GetCaller(), cookbookId, sectionId),
             cancellationToken
         );
-        return removed.IsSuccess ? NoContent() : Refused(removed);
+        return removed.IsSuccess ? NoContent() : ToRefusal(removed);
     }
 
     /// <summary>Lists the cookbooks a recipe is in.</summary>
@@ -540,7 +544,7 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
     )
     {
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<CookbookRef>>>(
-            new ListCookbooksOfRecipe(HttpContext.Caller(), recipeId),
+            new ListCookbooksOfRecipe(HttpContext.GetCaller(), recipeId),
             cancellationToken
         );
         return listed.IsSuccess
@@ -548,15 +552,15 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
                 (IReadOnlyList<RecipeCookbookItem>)
                     [.. listed.Value.Select(c => new RecipeCookbookItem(c.Id, c.Name))]
             )
-            : Refused(listed);
+            : ToRefusal(listed);
     }
 
-    private ActionResult Refused(ResultBase result)
+    private ActionResult ToRefusal(ResultBase result)
     {
         switch (result.Errors[0])
         {
             case CookbookNameInvalid refusal:
-                var invalid = Problems.CookbookNameInvalid.Refusing(
+                var invalid = Problems.CookbookNameInvalid.CreateProblemDetails(
                     refusal.Problem == CookbookNameProblem.Blank
                         ? "A cookbook needs a name."
                         : $"A cookbook's name is at most {CookbookRules.NameMaxLength} characters."
@@ -565,7 +569,7 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
                     refusal.Problem == CookbookNameProblem.Blank ? "blank" : "too-long";
                 return StatusCode(Problems.CookbookNameInvalid.Status, invalid);
             case CookbookSectionNameInvalid refusal:
-                var sectionInvalid = Problems.CookbookSectionNameInvalid.Refusing(
+                var sectionInvalid = Problems.CookbookSectionNameInvalid.CreateProblemDetails(
                     refusal.Problem == CookbookNameProblem.Blank
                         ? "A section needs a name."
                         : $"A section's name is at most {CookbookRules.NameMaxLength} characters."
@@ -576,86 +580,86 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
             case CookbookSectionNameTaken:
                 return StatusCode(
                     Problems.CookbookSectionNameTaken.Status,
-                    Problems.CookbookSectionNameTaken.Refusing(
+                    Problems.CookbookSectionNameTaken.CreateProblemDetails(
                         "Another section of the cookbook has that name, ignoring case and accents."
                     )
                 );
             case CookbookSectionsFull refusal:
                 return StatusCode(
                     Problems.CookbookSectionsFull.Status,
-                    Problems.CookbookSectionsFull.Refusing(
+                    Problems.CookbookSectionsFull.CreateProblemDetails(
                         $"A cookbook has at most {refusal.Limit} sections."
                     )
                 );
-            case CookbookSectionsMismatch:
+            case SuggestedSectionsMismatch:
                 return StatusCode(
                     Problems.CookbookSectionsMismatch.Status,
-                    Problems.CookbookSectionsMismatch.Refusing(
+                    Problems.CookbookSectionsMismatch.CreateProblemDetails(
                         "Those sections no longer fit the cookbook. Read it again."
                     )
                 );
-            case CookbookTagsMismatch:
+            case SuggestedTagsMismatch:
                 return StatusCode(
                     Problems.CookbookTagsMismatch.Status,
-                    Problems.CookbookTagsMismatch.Refusing(
+                    Problems.CookbookTagsMismatch.CreateProblemDetails(
                         "Those tags no longer fit the cookbook. Read it again."
                     )
                 );
             case TagNameInvalid refusal:
-                var nameProblem = Problems.TagNameInvalid.Refusing(
-                    $"A tag name is not valid: {RecipeRefusals.TagWords(refusal.Problem)}."
+                var nameProblem = Problems.TagNameInvalid.CreateProblemDetails(
+                    $"A tag name is not valid: {RecipeRefusals.DescribeTagProblem(refusal.Problem)}."
                 );
-                nameProblem.Extensions["reason"] = RecipeRefusals.TagReason(refusal.Problem);
+                nameProblem.Extensions["reason"] = RecipeRefusals.GetTagReasonCode(refusal.Problem);
                 return StatusCode(Problems.TagNameInvalid.Status, nameProblem);
-            case RecipeChanged:
+            case RecipeVersionConflict:
                 var changed = RecipeRefusals.ToProblem(result.Errors[0])!;
                 return StatusCode(changed.Status!.Value, changed);
             case NoSuchCookbookSection:
                 return StatusCode(
                     Problems.NoSuchCookbookSection.Status,
-                    Problems.NoSuchCookbookSection.Refusing(
+                    Problems.NoSuchCookbookSection.CreateProblemDetails(
                         "There is no section with that id in this cookbook."
                     )
                 );
             case CookbookNameTaken:
                 return StatusCode(
                     Problems.CookbookNameTaken.Status,
-                    Problems.CookbookNameTaken.Refusing(
+                    Problems.CookbookNameTaken.CreateProblemDetails(
                         "Another cookbook of the household has that name, ignoring case and accents."
                     )
                 );
             case CookbookDescriptionTooLong refusal:
                 return StatusCode(
                     Problems.CookbookDescriptionTooLong.Status,
-                    Problems.CookbookDescriptionTooLong.Refusing(
+                    Problems.CookbookDescriptionTooLong.CreateProblemDetails(
                         $"A cookbook's description is at most {refusal.Limit} characters."
                     )
                 );
             case CookbookOrderMismatch:
                 return StatusCode(
                     Problems.CookbookOrderMismatch.Status,
-                    Problems.CookbookOrderMismatch.Refusing(
+                    Problems.CookbookOrderMismatch.CreateProblemDetails(
                         "The order must hold exactly the recipes and sections the cookbook has now, each once."
                     )
                 );
             case CookbookFull refusal:
                 return StatusCode(
                     Problems.CookbookFull.Status,
-                    Problems.CookbookFull.Refusing(
+                    Problems.CookbookFull.CreateProblemDetails(
                         $"A cookbook holds at most {refusal.Limit} recipes."
                     )
                 );
             case NoSuchCookbook:
                 return StatusCode(
                     Problems.NoSuchCookbook.Status,
-                    Problems.NoSuchCookbook.Refusing(
+                    Problems.NoSuchCookbook.CreateProblemDetails(
                         "There is no cookbook with that id in this household."
                     )
                 );
             case NoSuchRecipe:
                 return StatusCode(
                     Problems.NoSuchRecipe.Status,
-                    Problems.NoSuchRecipe.Refusing(
+                    Problems.NoSuchRecipe.CreateProblemDetails(
                         "There is no recipe with that id in this household."
                     )
                 );

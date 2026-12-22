@@ -30,13 +30,13 @@ public interface IAccessTokenRepository
     );
 
     /// <summary>Whose token has this secret hash, or null. Nothing else is reachable by a hash alone.</summary>
-    Task<AccessTokenOwner?> FindAsync(
+    Task<AccessTokenOwner?> FindOwnerBySecretHashAsync(
         byte[] secretHash,
         CancellationToken cancellationToken = default
     );
 
     /// <summary>Sets when the token was last used, unless that was already set within <paramref name="interval"/> of <paramref name="now"/>.</summary>
-    Task TouchAsync(
+    Task RecordUseAsync(
         Guid householdId,
         Guid tokenId,
         DateTimeOffset now,

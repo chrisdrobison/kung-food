@@ -47,7 +47,7 @@ public class NamingASimilarFood
         HouseholdPantry pantry,
         params RecipeLineText[] lines
     ) =>
-        RecipePantryFit.Of(
+        RecipePantryFit.AssessRecipe(
             lines,
             Catalogue,
             PantryRules.FindOnHandFoods(pantry),
@@ -203,7 +203,7 @@ public class NamingASimilarFood
     {
         var pantry = Pantry(("trout", StockState.Have));
 
-        var fits = PantryRecipeFits.Of(
+        var fits = PantryRecipeFits.AssessRecipes(
             [Line("1 lb salmon")],
             Catalogue,
             PantryRules.FindOnHandFoods(pantry),

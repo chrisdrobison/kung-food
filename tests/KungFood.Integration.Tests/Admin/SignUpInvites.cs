@@ -280,11 +280,11 @@ public class SignUpInvites
     {
         var ana = await App.Registered(NewEmail("ana"), "Ana");
 
-        var malformed = await App.Send<Result<MadeSignUpInvite>>(
-            new MakeSignUpInvite(ana, "not an email", false, Page)
+        var malformed = await App.Send<Result<CreateSignUpInviteResult>>(
+            new CreateSignUpInvite(ana, "not an email", false, Page)
         );
-        var nowhere = await App.Send<Result<MadeSignUpInvite>>(
-            new MakeSignUpInvite(ana, "  ", true, Page)
+        var nowhere = await App.Send<Result<CreateSignUpInviteResult>>(
+            new CreateSignUpInvite(ana, "  ", true, Page)
         );
 
         await Assert.That(malformed.HasError<EmailInvalid>()).IsTrue();
@@ -352,14 +352,14 @@ public class SignUpInvites
         await Assert.That(await App.Inbox.MailTo(cy)).IsEmpty();
     }
 
-    private async Task<MadeSignUpInvite> MakeAsync(
+    private async Task<CreateSignUpInviteResult> MakeAsync(
         Guid admin,
         string? email,
         bool sendEmail = false
     )
     {
-        var made = await App.Send<Result<MadeSignUpInvite>>(
-            new MakeSignUpInvite(admin, email, sendEmail, Page)
+        var made = await App.Send<Result<CreateSignUpInviteResult>>(
+            new CreateSignUpInvite(admin, email, sendEmail, Page)
         );
         await Assert.That(made.IsSuccess).IsTrue();
         return made.Value;
@@ -406,7 +406,7 @@ public class SignUpInvites
 
     private Task<bool> EmailInUseAsync(string email) =>
         App.Through<IAccountRepository, bool>(accounts =>
-            accounts.EmailInUseAsync(AccountRules.CleanEmail(email))
+            accounts.IsEmailInUseAsync(AccountRules.CleanEmail(email))
         );
 
     public enum Way

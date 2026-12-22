@@ -97,7 +97,7 @@ public static class IngredientLineParser
             end = first.End;
             Reading? second = null;
             if (
-                RangeSeparatorEnd(line, end) is { } afterSeparator
+                FindRangeSeparatorEnd(line, end) is { } afterSeparator
                 && ReadNumber(line, afterSeparator) is { } high
             )
             {
@@ -126,7 +126,7 @@ public static class IngredientLineParser
             }
         }
 
-        var rest = StripOf(line[end..].Trim());
+        var rest = StripLeadingOf(line[end..].Trim());
         string? leadingNote = null;
         if (quantity is { Unit: null } && ReadPack(rest) is { } pack)
         {
@@ -137,25 +137,25 @@ public static class IngredientLineParser
             var close = rest.IndexOf(')');
             leadingNote = rest[1..(close < 0 ? rest.Length : close)].Trim();
             rest = close < 0 ? "" : rest[(close + 1)..].Trim();
-            var word = LeadingWord(rest);
+            var word = ReadLeadingWord(rest);
             if (PackageWords.Contains(word))
             {
                 leadingNote = leadingNote.Length == 0 ? word : $"{leadingNote} {word}";
-                rest = StripOf(rest[word.Length..].Trim());
+                rest = StripLeadingOf(rest[word.Length..].Trim());
             }
         }
 
         var (food, trailingNote) = SplitFoodAndNote(rest);
         if (food.EndsWith(" to taste", StringComparison.OrdinalIgnoreCase))
         {
-            trailingNote = Join(food[^8..], trailingNote);
+            trailingNote = JoinNotes(food[^8..], trailingNote);
             food = food[..^9].Trim();
         }
         if (!Substance.IsMatch(food) || food[0] is '-' or '–' or '—')
         {
             return null;
         }
-        return (quantity, food, Join(leadingNote, trailingNote));
+        return (quantity, food, JoinNotes(leadingNote, trailingNote));
     }
 
     /// <summary>Reads a pack size after a count ("x 400g tins") as a note, never multiplied.</summary>
@@ -177,11 +177,11 @@ public static class IngredientLineParser
         }
         var note = rest[start..end];
         var after = rest[end..].Trim();
-        var word = LeadingWord(after);
+        var word = ReadLeadingWord(after);
         if (PackageWords.Contains(word))
         {
             note = $"{note} {word}";
-            after = StripOf(after[word.Length..].Trim());
+            after = StripLeadingOf(after[word.Length..].Trim());
         }
         return (note, after);
     }
@@ -196,15 +196,15 @@ public static class IngredientLineParser
         var food = text[..at].Trim();
         if (text[at] == ',')
         {
-            return (food, Join(text[(at + 1)..].Trim(), null));
+            return (food, JoinNotes(text[(at + 1)..].Trim(), null));
         }
         var close = text.IndexOf(')', at);
         var inner = text[(at + 1)..(close < 0 ? text.Length : close)].Trim();
         var after = close < 0 ? "" : text[(close + 1)..].Trim().TrimStart(',').Trim();
-        return (food, Join(inner, after));
+        return (food, JoinNotes(inner, after));
     }
 
-    private static string? Join(string? first, string? second) =>
+    private static string? JoinNotes(string? first, string? second) =>
         (first, second) switch
         {
             (null or "", null or "") => null,
@@ -213,10 +213,10 @@ public static class IngredientLineParser
             _ => $"{first}, {second}",
         };
 
-    private static string StripOf(string text) =>
+    private static string StripLeadingOf(string text) =>
         text.StartsWith("of ", StringComparison.OrdinalIgnoreCase) ? text[3..].Trim() : text;
 
-    private static string LeadingWord(string text)
+    private static string ReadLeadingWord(string text)
     {
         var length = 0;
         while (length < text.Length && char.IsAsciiLetter(text[length]))
@@ -226,7 +226,7 @@ public static class IngredientLineParser
         return text[..length];
     }
 
-    private static int? RangeSeparatorEnd(string line, int from)
+    private static int? FindRangeSeparatorEnd(string line, int from)
     {
         var i = from;
         if (i < line.Length && line[i] == ' ')
@@ -284,16 +284,16 @@ public static class IngredientLineParser
 
     private static Reading? ReadNumber(string s, int start)
     {
-        var whole = Digits(s, start);
+        var whole = ReadDigits(s, start);
         var i = start + whole.Length;
         if (whole.Length == 0)
         {
             if (i < s.Length && Glyphs.TryGetValue(s[i], out var glyph))
             {
-                return Bounded(s, glyph, i + 1);
+                return ReadIfTerminated(s, glyph, i + 1);
             }
-            return DecimalPoint(s, i) is { } point
-                ? Bounded(s, FromDecimal("", point.Fraction), point.End)
+            return ReadDecimalPoint(s, i) is { } point
+                ? ReadIfTerminated(s, FromDecimal("", point.Fraction), point.End)
                 : null;
         }
 
@@ -302,7 +302,7 @@ public static class IngredientLineParser
         {
             if (i + 1 < s.Length && Glyphs.TryGetValue(s[i + 1], out var hyphenGlyph))
             {
-                if (Bounded(s, new Rational(w) + hyphenGlyph, i + 2) is { } hyphenated)
+                if (ReadIfTerminated(s, new Rational(w) + hyphenGlyph, i + 2) is { } hyphenated)
                 {
                     return hyphenated;
                 }
@@ -310,7 +310,8 @@ public static class IngredientLineParser
             else if (
                 ReadFraction(s, i + 1) is { Valid: true } part
                 && part.Value < Rational.One
-                && Bounded(s, new Rational(w) + part.Value, part.End) is { } hyphenatedFraction
+                && ReadIfTerminated(s, new Rational(w) + part.Value, part.End)
+                    is { } hyphenatedFraction
             )
             {
                 return hyphenatedFraction;
@@ -319,7 +320,7 @@ public static class IngredientLineParser
         var glyphAt = i < s.Length && s[i] == ' ' ? i + 1 : i;
         if (glyphAt < s.Length && Glyphs.TryGetValue(s[glyphAt], out var mixedGlyph))
         {
-            if (Bounded(s, new Rational(w) + mixedGlyph, glyphAt + 1) is { } mixed)
+            if (ReadIfTerminated(s, new Rational(w) + mixedGlyph, glyphAt + 1) is { } mixed)
             {
                 return mixed;
             }
@@ -327,37 +328,38 @@ public static class IngredientLineParser
         if (i < s.Length && s[i] == ' ' && ReadFraction(s, i + 1) is { } mixedFraction)
         {
             return mixedFraction.Valid
-                ? Bounded(s, new Rational(w) + mixedFraction.Value, mixedFraction.End)
+                ? ReadIfTerminated(s, new Rational(w) + mixedFraction.Value, mixedFraction.End)
                 : mixedFraction;
         }
         if (i < s.Length && s[i] == '/' && ReadFraction(s, start) is { } simple)
         {
-            return simple.Valid ? Bounded(s, simple.Value, simple.End) : simple;
+            return simple.Valid ? ReadIfTerminated(s, simple.Value, simple.End) : simple;
         }
         if (
-            DecimalPoint(s, i) is { } fraction
-            && Bounded(s, FromDecimal(whole, fraction.Fraction), fraction.End) is { } number
+            ReadDecimalPoint(s, i) is { } fraction
+            && ReadIfTerminated(s, FromDecimal(whole, fraction.Fraction), fraction.End)
+                is { } number
         )
         {
             return number;
         }
-        return Bounded(s, new Rational(w), i);
+        return ReadIfTerminated(s, new Rational(w), i);
     }
 
-    private static Reading? Bounded(string s, Rational value, int end) =>
+    private static Reading? ReadIfTerminated(string s, Rational value, int end) =>
         end < s.Length && (char.IsAsciiDigit(s[end]) || s[end] == '/')
             ? null
             : new Reading(value, end);
 
     private static Reading? ReadFraction(string s, int start)
     {
-        var numerator = Digits(s, start);
+        var numerator = ReadDigits(s, start);
         var slash = start + numerator.Length;
         if (numerator.Length == 0 || slash >= s.Length || s[slash] != '/')
         {
             return null;
         }
-        var denominator = Digits(s, slash + 1);
+        var denominator = ReadDigits(s, slash + 1);
         if (denominator.Length == 0)
         {
             return null;
@@ -369,20 +371,20 @@ public static class IngredientLineParser
             : new Reading(new Rational(BigInteger.Parse(numerator), d), end);
     }
 
-    private static (string Fraction, int End)? DecimalPoint(string s, int at)
+    private static (string Fraction, int End)? ReadDecimalPoint(string s, int at)
     {
         if (at >= s.Length || s[at] != '.')
         {
             return null;
         }
-        var digits = Digits(s, at + 1);
+        var digits = ReadDigits(s, at + 1);
         return digits.Length == 0 ? null : (digits, at + 1 + digits.Length);
     }
 
     private static Rational FromDecimal(string whole, string fraction) =>
         new(BigInteger.Parse("0" + whole + fraction), BigInteger.Pow(10, fraction.Length));
 
-    private static string Digits(string s, int start)
+    private static string ReadDigits(string s, int start)
     {
         var end = start;
         while (end < s.Length && char.IsAsciiDigit(s[end]))

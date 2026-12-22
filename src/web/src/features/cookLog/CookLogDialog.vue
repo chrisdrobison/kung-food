@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { CookLogEntryDetail, CookLogPlannedMeal, CookLogVerdictKind, CookLogVerdictRequest, EaterSummary, Fraction, PantryUseRowDetail } from '@/api'
+import type { CookLogEntryDetail, CookLogPlannedMeal, CookLogVerdictKind, CookLogVerdictRequest, EaterDetail, Fraction, PantryUseRowDetail } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
@@ -65,7 +65,7 @@ async function prepare() {
   others.value = []
   addedEater.value = ''
   loadingEaters.value = true
-  let eaters: EaterSummary[] = []
+  let eaters: EaterDetail[] = []
   try {
     eaters = await loadEaters()
   } catch (error) {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import type { OAuthConsentDetails } from '@/api'
+import type { OAuthConsentDetail } from '@/api'
 import { failureOf } from '@/features/recipe/recipeSource'
 import { readPermission, tokenPermissions } from '@/features/mcp/connectClaudeText'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -22,7 +22,7 @@ const request = computed<ConsentRequest>(() => ({
   query: route.fullPath.split('?')[1] ?? '',
 }))
 
-const details = ref<OAuthConsentDetails | null>(null)
+const details = ref<OAuthConsentDetail | null>(null)
 const failure = ref<string | null>(null)
 useErrorToast(() => (details.value ? failure.value : null))
 const household = ref('')

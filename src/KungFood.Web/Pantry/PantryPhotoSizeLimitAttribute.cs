@@ -21,7 +21,9 @@ internal sealed class PantryPhotoSizeLimitAttribute : Attribute, IResourceFilter
     {
         if (context.HttpContext.Request.ContentLength > BodyLimit)
         {
-            context.Result = new ObjectResult(Problems.PantryPhotoTooLarge.Refusing(TooLargeDetail))
+            context.Result = new ObjectResult(
+                Problems.PantryPhotoTooLarge.CreateProblemDetails(TooLargeDetail)
+            )
             {
                 StatusCode = Problems.PantryPhotoTooLarge.Status,
             };

@@ -28,7 +28,7 @@ public class UnlinkingAnExternalLogin
         );
         await Assert.That(removed.IsSuccess).IsTrue();
         await Assert.That(await Logins(id)).IsEmpty();
-        await Assert.That(signedIn.HasError<ExternalEmailUnverified>()).IsTrue();
+        await Assert.That(signedIn.HasError<ExternalLoginEmailUnverified>()).IsTrue();
     }
 
     [Test]

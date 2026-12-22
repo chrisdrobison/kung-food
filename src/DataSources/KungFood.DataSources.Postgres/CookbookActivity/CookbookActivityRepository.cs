@@ -8,7 +8,7 @@ internal sealed class CookbookActivityRepository(KungFoodDbContext db) : ICookbo
 {
     private const int PerKind = 200;
 
-    public Task<IReadOnlyList<CookbookHappening>> ListAsync(
+    public Task<IReadOnlyList<CookbookHappening>> ListHappeningsAsync(
         Guid householdId,
         Guid cookbookId,
         DateTimeOffset? since,

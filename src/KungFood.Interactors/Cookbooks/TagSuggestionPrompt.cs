@@ -23,7 +23,7 @@ internal static class TagSuggestionPrompt
     };
 
     /// <summary>The recipes are numbered from 1 in the order given. No ids, ingredients, notes or photos are sent.</summary>
-    internal static string Input(
+    internal static string BuildInput(
         Cookbook cookbook,
         IReadOnlyList<RecipeListing> listed,
         IReadOnlyList<RecipeTagCount> household
@@ -38,7 +38,7 @@ internal static class TagSuggestionPrompt
                         new
                         {
                             number = at + 1,
-                            title = Cut(r.Title),
+                            title = TruncateTitle(r.Title),
                             tags = r.Tags ?? [],
                         }
                 ),
@@ -46,7 +46,7 @@ internal static class TagSuggestionPrompt
             Plain
         );
 
-    private static string Cut(string title) =>
+    private static string TruncateTitle(string title) =>
         title.Length <= TagSuggestionReading.MaxTitleLength
             ? title
             : title[..TagSuggestionReading.MaxTitleLength];

@@ -43,7 +43,7 @@ internal sealed class TestAccountAuthentication(
     {
         var properties = new AuthenticationProperties();
         if (Request.Headers[SignedInAtHeader].ToString() is { Length: > 0 } at)
-            properties.Items[SessionSignIn.Key] = at;
+            properties.Items[SessionSignInTime.Key] = at;
         return properties;
     }
 }

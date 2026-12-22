@@ -64,8 +64,8 @@ public class CookbookActivityKeptApart
         var (seeded, cookbook, recipe) = (set.Seeded, set.Cookbook, set.Recipe);
         var activity = set.Get<ICookbookActivityRepository>();
 
-        var own = await activity.ListAsync(seeded.HouseholdA, cookbook, null);
-        var other = await activity.ListAsync(seeded.HouseholdB, cookbook, null);
+        var own = await activity.ListHappeningsAsync(seeded.HouseholdA, cookbook, null);
+        var other = await activity.ListHappeningsAsync(seeded.HouseholdB, cookbook, null);
 
         var added = own.Single();
         await Assert.That(added.Kind).IsEqualTo(CookbookActivityKind.Added);
@@ -104,7 +104,7 @@ public class CookbookActivityKeptApart
             At.AddMinutes(2)
         );
 
-        var times = (await activity.ListAsync(seeded.HouseholdA, cookbook, null))
+        var times = (await activity.ListHappeningsAsync(seeded.HouseholdA, cookbook, null))
             .Select(h => (h.RecipeId, h.At))
             .ToList();
         await Assert.That(times).IsEquivalentTo([(recipe, At), (second, At.AddMinutes(1))]);
@@ -199,7 +199,7 @@ public class CookbookActivityKeptApart
         var (seeded, cookbook) = (set.Seeded, set.Cookbook);
         var shares = set.Get<ICookbookShareRepository>();
         var issued = CookbookShareRules.Issue(Guid.NewGuid(), cookbook, seeded.AccountA, At);
-        var hash = CookbookShareRules.HashOf(issued.Token)!;
+        var hash = CookbookShareRules.HashToken(issued.Token)!;
         await shares.AddAsync(seeded.HouseholdA, issued.Share, hash);
 
         await Assert.That(await shares.ListAcceptedCookbookIdsAsync(seeded.HouseholdA)).IsEmpty();
@@ -211,7 +211,7 @@ public class CookbookActivityKeptApart
             .IsEquivalentTo([cookbook]);
         await Assert.That(await shares.ListAcceptedCookbookIdsAsync(seeded.HouseholdB)).IsEmpty();
         await Assert
-            .That((await shares.FindAsync(seeded.HouseholdB, cookbook))!.AcceptedAt)
+            .That((await shares.FindAccessAsync(seeded.HouseholdB, cookbook))!.AcceptedAt)
             .IsEqualTo(At);
     }
 }

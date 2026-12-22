@@ -4,7 +4,7 @@ namespace KungFood.Web.Mapping;
 
 internal static class EaterMapping
 {
-    public static EaterSummary ToSummary(this Domain.Eaters.Eater eater) =>
+    public static EaterDetail ToSummary(this Domain.Eaters.Eater eater) =>
         new(
             eater.Id,
             eater.Name,

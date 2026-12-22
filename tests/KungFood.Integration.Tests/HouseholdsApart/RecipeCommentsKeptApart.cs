@@ -39,7 +39,7 @@ public class RecipeCommentsKeptApart
         var found = await comments.FindAsync(seeded.HouseholdB, cookbook.Id, recipe, comment.Id);
         var listed = await comments.ListAsync(seeded.HouseholdB, cookbook.Id, recipe);
         var listedForRecipe = await comments.ListForRecipeAsync(seeded.HouseholdB, recipe);
-        var deleted = await comments.DeleteAsync(
+        var deleted = await comments.RemoveAsync(
             seeded.HouseholdB,
             cookbook.Id,
             recipe,

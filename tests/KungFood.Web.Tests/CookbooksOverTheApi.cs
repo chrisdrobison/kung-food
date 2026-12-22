@@ -458,7 +458,7 @@ public class CookbooksOverTheApi
         using var site = Site();
         site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookSections>(c => c.Sections.Count == 0)
             .RespondWith(
-                Result.Fail<IReadOnlyList<CookbookSection>>(new CookbookSectionsMismatch())
+                Result.Fail<IReadOnlyList<CookbookSection>>(new SuggestedSectionsMismatch())
             );
 
         var response = await site.Client(Sam)
@@ -502,7 +502,7 @@ public class CookbooksOverTheApi
     {
         using var site = Site();
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
-        site.Bus.WhenInvokedMessageOf<AddSuggestedTags>(c =>
+        site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookTags>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
                 && c.Tags.Count == 2
@@ -536,8 +536,8 @@ public class CookbooksOverTheApi
     public async Task A_body_without_tags_is_sent_on_as_none_for_the_rules_to_refuse()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<AddSuggestedTags>(c => c.Tags.Count == 0)
-            .RespondWith(Result.Fail<int>(new CookbookTagsMismatch()));
+        site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookTags>(c => c.Tags.Count == 0)
+            .RespondWith(Result.Fail<int>(new SuggestedTagsMismatch()));
 
         var response = await site.Client(Sam)
             .PostAsJsonAsync($"{Root}/cookbooks/{CookbookId}/tags/accepted", new { });
@@ -822,7 +822,7 @@ public class CookbooksOverTheApi
                     .RespondWith(Result.Fail<IReadOnlyList<SuggestedTag>>(refusal!));
                 break;
             case "AddSuggestedCookbookTags":
-                site.Bus.WhenInvokedMessageOf<AddSuggestedTags>()
+                site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookTags>()
                     .RespondWith(Result.Fail<int>(refusal!));
                 break;
             case "FindCookbookDuplicates":
@@ -862,10 +862,10 @@ public class CookbooksOverTheApi
             ),
             "cookbook-section-name-taken" => new CookbookSectionNameTaken(),
             "cookbook-sections-full" => new CookbookSectionsFull(CookbookRules.MaxSections),
-            "cookbook-sections-mismatch" => new CookbookSectionsMismatch(),
-            "cookbook-tags-mismatch" => new CookbookTagsMismatch(),
+            "cookbook-sections-mismatch" => new SuggestedSectionsMismatch(),
+            "cookbook-tags-mismatch" => new SuggestedTagsMismatch(),
             "tag-name-invalid" => new TagNameInvalid(TagProblem.Blank),
-            "recipe-changed" => new RecipeChanged(),
+            "recipe-changed" => new RecipeVersionConflict(),
             "model-budget-spent" => new ModelBudgetSpent(1.5m, 1m),
             "model-answer-not-usable" => new ModelAnswerNotUsable("not json"),
             "model-unavailable" => new ModelUnavailable("no model"),

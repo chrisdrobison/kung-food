@@ -12,8 +12,8 @@ internal static class RecipeCommentRefusals
     {
         switch (error)
         {
-            case CommentInvalid invalid:
-                var problem = Problems.CommentInvalid.Refusing(
+            case RecipeCommentInvalid invalid:
+                var problem = Problems.CommentInvalid.CreateProblemDetails(
                     invalid.Problem == RecipeCommentProblem.Blank
                         ? "Write a comment first."
                         : $"A comment can be up to {RecipeCommentRules.TextMaxLength} characters."
@@ -23,7 +23,7 @@ internal static class RecipeCommentRefusals
                 return new ObjectResult(problem) { StatusCode = Problems.CommentInvalid.Status };
             case CommentsNotAllowed:
                 return new ObjectResult(
-                    Problems.CommentsNotAllowed.Refusing(
+                    Problems.CommentsNotAllowed.CreateProblemDetails(
                         "Your household can read this cookbook, not comment on it."
                     )
                 )
@@ -32,16 +32,16 @@ internal static class RecipeCommentRefusals
                 };
             case CommentNotYours:
                 return new ObjectResult(
-                    Problems.CommentNotYours.Refusing(
+                    Problems.CommentNotYours.CreateProblemDetails(
                         "Only the person who wrote a comment, or the household that has the cookbook, can delete it."
                     )
                 )
                 {
                     StatusCode = Problems.CommentNotYours.Status,
                 };
-            case NoSuchComment:
+            case NoSuchRecipeComment:
                 return new ObjectResult(
-                    Problems.NoSuchComment.Refusing("There is no such comment.")
+                    Problems.NoSuchComment.CreateProblemDetails("There is no such comment.")
                 )
                 {
                     StatusCode = Problems.NoSuchComment.Status,

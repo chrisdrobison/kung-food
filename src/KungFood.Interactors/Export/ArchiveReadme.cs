@@ -4,7 +4,7 @@ namespace KungFood.Interactors.Export;
 
 internal static class ArchiveReadme
 {
-    public static byte[] Bytes() => new UTF8Encoding(false).GetBytes(Text);
+    public static byte[] GetBytes() => new UTF8Encoding(false).GetBytes(Text);
 
     private const string Text = """
         Kung Food export, format version 1

@@ -35,7 +35,7 @@ internal static class ExportJson
         return buffer.WrittenSpan.ToArray();
     }
 
-    public static string Instant(DateTimeOffset at) =>
+    public static string FormatInstant(DateTimeOffset at) =>
         at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture);
 
     public static void WriteFraction(this Utf8JsonWriter writer, string name, Rational value)

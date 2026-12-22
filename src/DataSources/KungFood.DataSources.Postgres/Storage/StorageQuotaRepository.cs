@@ -8,7 +8,7 @@ namespace KungFood.DataSources.Postgres.Storage;
 
 internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuotaRepository
 {
-    public async Task<StoredStorageQuotas> ForHouseholdAsync(
+    public async Task<StoredStorageQuotas> GetForHouseholdAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
@@ -23,10 +23,10 @@ internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuo
                         .FirstOrDefaultAsync(cancellationToken),
                 cancellationToken
             ),
-            await SavedDefaultAsync(cancellationToken)
+            await FindSavedDefaultAsync(cancellationToken)
         );
 
-    public Task<int?> SavedDefaultAsync(CancellationToken cancellationToken = default) =>
+    public Task<int?> FindSavedDefaultAsync(CancellationToken cancellationToken = default) =>
         db
             .ServerSettings.AsNoTracking()
             .Where(s => s.Id == 1)
@@ -39,7 +39,7 @@ internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuo
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InTransactionAsync(
+        db.RunInTransactionAsync(
             async () =>
             {
                 await LockAsync(cancellationToken);
@@ -63,7 +63,7 @@ internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuo
                     AdminActionNames.Server,
                     Guid.Empty,
                     "Storage quota",
-                    Words(megabytes),
+                    FormatQuota(megabytes),
                     at,
                     cancellationToken
                 );
@@ -102,7 +102,7 @@ internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuo
                     AdminActionNames.Household,
                     household.Id,
                     household.Name,
-                    megabytes is { } mb ? Words(mb) : null,
+                    megabytes is { } mb ? FormatQuota(mb) : null,
                     at,
                     cancellationToken
                 );
@@ -151,5 +151,6 @@ internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuo
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static string Words(int megabytes) => megabytes == 0 ? "No limit" : $"{megabytes} MB";
+    private static string FormatQuota(int megabytes) =>
+        megabytes == 0 ? "No limit" : $"{megabytes} MB";
 }

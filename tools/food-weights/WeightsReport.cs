@@ -13,7 +13,7 @@ public sealed record WeightsReport(
 {
     public int RowsKept => RowsRead - Dropped.Values.Sum();
 
-    public string Text()
+    public string FormatText()
     {
         var text = new StringBuilder();
         text.Append("foods mapped: ").Append(MappedFoods).Append('\n');

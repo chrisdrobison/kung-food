@@ -21,7 +21,9 @@ public static class CalendarHandlers
         ICalendarFeedRepository feeds,
         CancellationToken cancellationToken
     ) =>
-        Result.Ok<CalendarFeed?>(await feeds.GetAsync(query.Caller.HouseholdId, cancellationToken));
+        Result.Ok<CalendarFeed?>(
+            await feeds.FindAsync(query.Caller.HouseholdId, cancellationToken)
+        );
 
     public static async Task<Result<IssuedCalendarFeed>> Handle(
         TurnOnCalendarFeed command,
@@ -33,7 +35,7 @@ public static class CalendarHandlers
         var issued = CalendarFeedRules.Issue(command.Caller.HouseholdId, clock.GetUtcNow());
         return await feeds.TurnOnAsync(
             command.Caller.HouseholdId,
-            CalendarFeedRules.HashOf(issued.Secret)!,
+            CalendarFeedRules.HashSecret(issued.Secret)!,
             issued.Feed.TurnedOnAt,
             cancellationToken
         )
@@ -47,11 +49,11 @@ public static class CalendarHandlers
         CancellationToken cancellationToken
     )
     {
-        var secret = CalendarFeedRules.NewSecret();
+        var secret = CalendarFeedRules.GenerateSecret();
         return
-            await feeds.ReplaceAsync(
+            await feeds.ReplaceSecretAsync(
                 command.Caller.HouseholdId,
-                CalendarFeedRules.HashOf(secret)!,
+                CalendarFeedRules.HashSecret(secret)!,
                 cancellationToken
             )
                 is { } feed
@@ -81,15 +83,15 @@ public static class CalendarHandlers
     )
     {
         if (
-            CalendarFeedRules.HashOf(query.Secret) is not { } hash
+            CalendarFeedRules.HashSecret(query.Secret) is not { } hash
             || await feeds.FindHouseholdAsync(hash, cancellationToken) is not { } householdId
             || await households.FindAsync(householdId, cancellationToken) is not { } household
         )
             return Result.Fail<string>(new NoSuchCalendarFeed());
 
         var now = clock.GetUtcNow();
-        var window = CalendarFeedRules.WindowOf(DateOnly.FromDateTime(now.UtcDateTime));
-        var roster = EaterRules.Roster(
+        var window = CalendarFeedRules.GetWindow(DateOnly.FromDateTime(now.UtcDateTime));
+        var roster = EaterRules.BuildRoster(
             household,
             await eaters.ListAsync(householdId, cancellationToken)
         );
@@ -107,9 +109,9 @@ public static class CalendarHandlers
             ).ToDictionary(r => r.Id)
             : [];
         var views = weeks.SelectMany(plan =>
-            WeekPlanRules.View(plan, roster, listings, NoAnswers, NoFoods).Meals
+            WeekPlanRules.BuildView(plan, roster, listings, NoAnswers, NoFoods).Meals
         );
 
-        return Result.Ok(CalendarFeedText.Write(now, [.. views], roster));
+        return Result.Ok(CalendarFeedWriter.Write(now, [.. views], roster));
     }
 }

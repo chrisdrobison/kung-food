@@ -353,8 +353,8 @@ public class OAuthOverTheApi
         var id = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ListOAuthConnections>(q => q.AccountId == Sam)
             .RespondWith(
-                Result.Ok<IReadOnlyList<OAuthConnectionListing>>([
-                    new OAuthConnectionListing(
+                Result.Ok<IReadOnlyList<OAuthConnectionWithHousehold>>([
+                    new OAuthConnectionWithHousehold(
                         new OAuthConnection(
                             id,
                             ClientId,
@@ -366,7 +366,7 @@ public class OAuthOverTheApi
                         ),
                         "Home"
                     ),
-                    new OAuthConnectionListing(
+                    new OAuthConnectionWithHousehold(
                         new OAuthConnection(
                             Guid.NewGuid(),
                             "https://chatgpt.com/oauth/client.json",

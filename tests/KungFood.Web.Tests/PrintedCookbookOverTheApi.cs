@@ -100,13 +100,13 @@ public partial class PrintedCookbookOverTheApi
     private static PhotoVariant Variant(int edge, int height, PhotoVariantFormat format) =>
         new(edge, edge, height, format, new BlobId(Guid.NewGuid()), 10);
 
-    private static PrintedCookbook Weeknights(string name = "Weeknights", params Recipe[] recipes)
+    private static PrintableCookbook Weeknights(string name = "Weeknights", params Recipe[] recipes)
     {
         var all =
             recipes.Length > 0
                 ? recipes
                 : [Dish(AntsId, "Ants"), Dish(BeansId, "Beans"), Dish(ChiliId, "Chili")];
-        return new PrintedCookbook(
+        return new PrintableCookbook(
             new Cookbook(
                 CookbookId,
                 name,
@@ -122,9 +122,9 @@ public partial class PrintedCookbookOverTheApi
         );
     }
 
-    private static void PrintIs(EdgeOnlySite site, PrintedCookbook printed) =>
+    private static void PrintIs(EdgeOnlySite site, PrintableCookbook printed) =>
         site
-            .Bus.WhenInvokedMessageOf<PrintCookbook>(q =>
+            .Bus.WhenInvokedMessageOf<GetPrintableCookbook>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
             )
             .RespondWith(Result.Ok(printed));
@@ -303,8 +303,8 @@ public partial class PrintedCookbookOverTheApi
     public async Task No_such_cookbook_is_a_404_problem()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<PrintCookbook>()
-            .RespondWith(Result.Fail<PrintedCookbook>(new NoSuchCookbook()));
+        site.Bus.WhenInvokedMessageOf<GetPrintableCookbook>()
+            .RespondWith(Result.Fail<PrintableCookbook>(new NoSuchCookbook()));
 
         var response = await site.Client(Sam).GetAsync(Address);
 

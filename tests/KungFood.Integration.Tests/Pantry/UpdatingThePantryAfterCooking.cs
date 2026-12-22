@@ -19,7 +19,7 @@ public class UpdatingThePantryAfterCooking
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static PantryStockSetting Setting(PantryUseRow row, PantryStockValues values) =>
+    private static PantryStockInput Setting(PantryUseRow row, PantryStockValues values) =>
         new(
             row.StockId,
             values.State,
@@ -47,11 +47,11 @@ public class UpdatingThePantryAfterCooking
                     sam,
                     "Eggs and thighs",
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
                             [
-                                new IngredientLineDraft("2 eggs", 2, 1, null, "egg", null),
-                                new IngredientLineDraft(
+                                new IngredientLineInput("2 eggs", 2, 1, null, "egg", null),
+                                new IngredientLineInput(
                                     "4 chicken thighs",
                                     4,
                                     1,
@@ -59,7 +59,7 @@ public class UpdatingThePantryAfterCooking
                                     "chicken-thigh",
                                     null
                                 ),
-                                new IngredientLineDraft("1 cup rice", 1, 1, "cup", "rice", null),
+                                new IngredientLineInput("1 cup rice", 1, 1, "cup", "rice", null),
                             ]
                         ),
                     ],

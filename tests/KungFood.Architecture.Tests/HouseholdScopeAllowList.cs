@@ -39,10 +39,10 @@ public static class HouseholdScopeAllowList
             [typeof(LinkExternalLogin)] = AccountBelongsToAPerson,
             [typeof(ListExternalLogins)] = AccountBelongsToAPerson,
             [typeof(UnlinkExternalLogin)] = AccountBelongsToAPerson,
-            [typeof(FindPasswordByEmail)] = AccountBelongsToAPerson,
-            [typeof(FindPasswordOfAccount)] = AccountBelongsToAPerson,
+            [typeof(FindPasswordHashByEmail)] = AccountBelongsToAPerson,
+            [typeof(FindPasswordHashByAccount)] = AccountBelongsToAPerson,
             [typeof(RecordPasswordAttempt)] = AccountBelongsToAPerson,
-            [typeof(SetPassword)] = AccountBelongsToAPerson,
+            [typeof(SetPasswordHash)] = AccountBelongsToAPerson,
             [typeof(RemovePassword)] = AccountBelongsToAPerson,
             [typeof(RequestPasswordReset)] =
                 "Made by someone who cannot sign in; the email names an account, which belongs to a person, not to a household.",
@@ -108,7 +108,7 @@ public static class HouseholdScopeAllowList
                 "Sets who may create an account on the whole server, which is above every household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(ListSignUpInvites)] =
                 "Lists the sign-up invites of the whole server for an instance admin, who works above every household; an invite makes an account and a household of its own and belongs to none.",
-            [typeof(MakeSignUpInvite)] =
+            [typeof(CreateSignUpInvite)] =
                 "Makes a sign-up invite, which lets a person with no account make one and a household of their own and so belongs to no household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(RevokeSignUpInvite)] =
                 "Withdraws a sign-up invite, which belongs to no household; the admin who does it is the account that signed in, not a member of a household.",
@@ -130,9 +130,9 @@ public static class HouseholdScopeAllowList
                 "Suspends the household it names, for an instance admin, who is not a member of it and never reads its content.",
             [typeof(ResumeHousehold)] =
                 "Resumes the household it names, for an instance admin, who is not a member of it and never reads its content.",
-            [typeof(DeleteHousehold)] =
+            [typeof(DeleteSuspendedHousehold)] =
                 "Deletes the household it names, for an instance admin, who is not a member of it and never reads its content.",
-            [typeof(DeleteHouseholdData)] =
+            [typeof(PurgeHousehold)] =
                 "The job that deletes the household an instance admin asked to delete; it runs above the household, which has no members who may act in it, and removes its content without reading it.",
             [typeof(DeleteAccount)] =
                 "Deletes the account it names, the caller's own or, for an instance admin, another's; an account belongs to no one household, and the households it leaves or takes with it are settled in the transaction.",
@@ -150,7 +150,7 @@ public static class HouseholdScopeAllowList
                 "Made when a person signs in, whatever the method; the account belongs to a person, not to a household.",
             [typeof(BackfillStoredBlobs)] = RunByTheServerAboveEveryHousehold,
             [typeof(ReconcileStoredBlobs)] = RunByTheServerAboveEveryHousehold,
-            [typeof(RunStorageChecks)] = RunByTheServerAboveEveryHousehold,
+            [typeof(SendDueStorageChecks)] = RunByTheServerAboveEveryHousehold,
         };
 
     public static IReadOnlyList<PortExemption> Ports { get; } =
@@ -172,7 +172,7 @@ public static class HouseholdScopeAllowList
             "Deletes an account and settles the households it belonged to, in one transaction, so it reads and writes across households by design; it keeps what the account made and reads no household content."
         ),
         new(
-            typeof(IHouseholdDeletionNotices),
+            typeof(IHouseholdDeletionNoticeRepository),
             null,
             "Keeps what accounts are told about households that no longer exist; each notice belongs to an account, not to a household."
         ),
@@ -232,7 +232,7 @@ public static class HouseholdScopeAllowList
             "The food catalogue is reference data shared by every household and holds no household data."
         ),
         new(
-            typeof(IDriveFiles),
+            typeof(IDriveFileReader),
             null,
             "Reads a file from the member's Google Drive with the token it is handed and keeps nothing, so it has no household data to scope."
         ),
@@ -282,22 +282,22 @@ public static class HouseholdScopeAllowList
             "Keeps the consents of an account; each names its household, and an account's connections are listed and ended across all of them."
         ),
         new(
-            typeof(IReadableText),
+            typeof(IReadableTextExtractor),
             null,
             "Turns the HTML it is handed into text and keeps nothing, so it has no household data to scope."
         ),
         new(
-            typeof(IDocumentText),
+            typeof(IDocumentTextReader),
             null,
             "Reads the bytes it is handed and keeps nothing, so it has no household data to scope."
         ),
         new(
-            typeof(IPaprikaRecipes),
+            typeof(IPaprikaRecipeReader),
             null,
             "Reads the bytes it is handed and keeps nothing, so it has no household data to scope."
         ),
         new(
-            typeof(IDocumentPictures),
+            typeof(IDocumentPictureReader),
             null,
             "Finds the pages or pictures of the bytes it is handed and keeps nothing, so it has no household data to scope."
         ),
@@ -358,7 +358,7 @@ public static class HouseholdScopeAllowList
         ),
         new(
             typeof(IAccessTokenRepository),
-            nameof(IAccessTokenRepository.FindAsync),
+            nameof(IAccessTokenRepository.FindOwnerBySecretHashAsync),
             "Finds the token by the hash of its secret, which names the member and household, for an assistant that is not signed in."
         ),
     ];

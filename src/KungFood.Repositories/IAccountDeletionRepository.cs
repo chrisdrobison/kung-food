@@ -15,7 +15,7 @@ public interface IAccountDeletionRepository
     /// Deletes the account in one transaction, handing on or marking for deletion the households it owns. Refuses, in order, an unknown
     /// account, a wrong <paramref name="email"/> and the last admin.
     /// </summary>
-    Task<AccountDeletion> DeleteAsync(
+    Task<AccountDeletionResult> DeleteAsync(
         Guid actorId,
         Guid accountId,
         string email,

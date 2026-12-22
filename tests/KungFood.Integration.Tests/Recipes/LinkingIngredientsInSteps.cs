@@ -23,7 +23,7 @@ public class LinkingIngredientsInSteps
             await SaveStep(
                 sam,
                 made,
-                [new StepLinkDraft(made.IngredientGroups[0].Lines[0].Id, null, 10, 4)]
+                [new StepLinkInput(made.IngredientGroups[0].Lines[0].Id, null, 10, 4)]
             )
         ).Value;
 
@@ -43,7 +43,7 @@ public class LinkingIngredientsInSteps
         var refused = await SaveStep(
             sam,
             made,
-            [new StepLinkDraft(theirs.IngredientGroups[0].Lines[0].Id, null, 10, 4)]
+            [new StepLinkInput(theirs.IngredientGroups[0].Lines[0].Id, null, 10, 4)]
         );
 
         await Assert
@@ -58,7 +58,7 @@ public class LinkingIngredientsInSteps
         var made = await CreatePancakes(sam);
         var batter = made.IngredientGroups[0];
         var linked = (
-            await SaveStep(sam, made, [new StepLinkDraft(batter.Lines[0].Id, null, 10, 4)])
+            await SaveStep(sam, made, [new StepLinkInput(batter.Lines[0].Id, null, 10, 4)])
         ).Value;
 
         var refused = await Save(
@@ -66,7 +66,7 @@ public class LinkingIngredientsInSteps
             sam,
             linked,
             "Pancakes",
-            [new IngredientGroupDraft("Batter", [Keep(batter.Lines[1])], batter.Id)]
+            [new IngredientGroupInput("Batter", [Keep(batter.Lines[1])], batter.Id)]
         );
 
         await Assert
@@ -81,7 +81,7 @@ public class LinkingIngredientsInSteps
         var made = await CreatePancakes(sam);
         var batter = made.IngredientGroups[0];
         var linked = (
-            await SaveStep(sam, made, [new StepLinkDraft(batter.Lines[0].Id, null, 10, 4)])
+            await SaveStep(sam, made, [new StepLinkInput(batter.Lines[0].Id, null, 10, 4)])
         ).Value;
 
         var saved = await Save(
@@ -89,9 +89,9 @@ public class LinkingIngredientsInSteps
             sam,
             linked,
             "Pancakes",
-            [new IngredientGroupDraft("Batter", [Keep(batter.Lines[1])], batter.Id)],
+            [new IngredientGroupInput("Batter", [Keep(batter.Lines[1])], batter.Id)],
             [
-                new StepGroupDraft(
+                new StepGroupInput(
                     null,
                     [new(Whisk, linked.StepGroups[0].Steps[0].Id, [])],
                     linked.StepGroups[0].Id
@@ -124,7 +124,7 @@ public class LinkingIngredientsInSteps
         var made = await CreatePancakes(sam);
         var eggs = made.IngredientGroups[0].Lines[0].Id;
         var flour = made.IngredientGroups[0].Lines[1].Id;
-        StepLinkDraft[] links = kind switch
+        StepLinkInput[] links = kind switch
         {
             "both" => [new(eggs, "x", 10, 4)],
             "neither" => [new(null, null, 10, 4)],
@@ -152,7 +152,7 @@ public class LinkingIngredientsInSteps
             new CreateRecipe(
                 sam,
                 "Pancakes",
-                [new IngredientGroupDraft(null, [Line("2 eggs", "x"), Line("flour", "x")])],
+                [new IngredientGroupInput(null, [Line("2 eggs", "x"), Line("flour", "x")])],
                 []
             )
         );
@@ -168,7 +168,7 @@ public class LinkingIngredientsInSteps
         var sam = await App.NewHouseholdAsync();
         var made = await CreatePancakes(sam);
         var eggs = made.IngredientGroups[0].Lines[0].Id;
-        var linked = (await SaveStep(sam, made, [new StepLinkDraft(eggs, null, 10, 4)])).Value;
+        var linked = (await SaveStep(sam, made, [new StepLinkInput(eggs, null, 10, 4)])).Value;
         var cleared = (await SaveStep(sam, linked, [])).Value;
 
         var restored = await App.Send<Result<Recipe>>(
@@ -191,7 +191,7 @@ public class LinkingIngredientsInSteps
         var saved = await SaveStep(
             sam,
             made,
-            [new StepLinkDraft(flour, null, 19, 5), new StepLinkDraft(eggs, null, 10, 4)]
+            [new StepLinkInput(flour, null, 19, 5), new StepLinkInput(eggs, null, 10, 4)]
         );
 
         await Assert
@@ -205,7 +205,7 @@ public class LinkingIngredientsInSteps
     private Task<Result<Recipe>> SaveStep(
         Caller account,
         Recipe current,
-        IReadOnlyList<StepLinkDraft> links
+        IReadOnlyList<StepLinkInput> links
     ) =>
         Save(
             App,
@@ -214,7 +214,7 @@ public class LinkingIngredientsInSteps
             "Pancakes",
             null,
             [
-                new StepGroupDraft(
+                new StepGroupInput(
                     null,
                     [new(Whisk, current.StepGroups[0].Steps[0].Id, links)],
                     current.StepGroups[0].Id
@@ -228,8 +228,8 @@ public class LinkingIngredientsInSteps
                 new CreateRecipe(
                     account,
                     "Pancakes",
-                    [new IngredientGroupDraft("Batter", [Line("2 eggs"), Line("1 cup flour")])],
-                    [new StepGroupDraft(null, [new(Whisk)])]
+                    [new IngredientGroupInput("Batter", [Line("2 eggs"), Line("1 cup flour")])],
+                    [new StepGroupInput(null, [new(Whisk)])]
                 )
             )
         ).Value;
@@ -240,15 +240,15 @@ public class LinkingIngredientsInSteps
                 new CreateRecipe(
                     account,
                     "Waffles",
-                    [new IngredientGroupDraft(null, [Line("1 cup batter")])],
-                    [new StepGroupDraft(null, [new("Cook the batter.")])]
+                    [new IngredientGroupInput(null, [Line("1 cup batter")])],
+                    [new StepGroupInput(null, [new("Cook the batter.")])]
                 )
             )
         ).Value;
 
-    private StepLinkDraft ByRef(string reference, int start, int length) =>
+    private StepLinkInput ByRef(string reference, int start, int length) =>
         new(null, reference, start, length);
 
-    private IngredientLineDraft Line(string text, string? reference = null) =>
+    private IngredientLineInput Line(string text, string? reference = null) =>
         new(text, null, null, null, null, null, Ref: reference);
 }

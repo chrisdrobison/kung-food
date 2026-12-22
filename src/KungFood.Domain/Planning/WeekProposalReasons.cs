@@ -46,15 +46,15 @@ public static class WeekProposalReasons
                 .Order(StringComparer.OrdinalIgnoreCase)
                 .ToList();
             if (names.Count > 0)
-                reasons.Add($"{Who(names)} {words}");
+                reasons.Add($"{JoinEaterNames(names)} {words}");
         }
         if (readyInMinutes is { } minutes)
             reasons.Add(minutes == 1 ? "Ready in 1 minute" : $"Ready in {minutes} minutes");
         if (links is { SharedFoods.Count: > 0, SharedWith: { } other })
-            reasons.Add($"Shares {Foods(links.SharedFoods)} with {other.DayOfWeek}");
+            reasons.Add($"Shares {JoinFoodNames(links.SharedFoods)} with {other.DayOfWeek}");
         if (links is { NewGroups.Count: > 0 })
-            reasons.Add($"No {Group(links.NewGroups[0])} yet this week");
-        if (Recency(lastCooked, today) is { } recency)
+            reasons.Add($"No {NameProteinGroup(links.NewGroups[0])} yet this week");
+        if (DescribeRecency(lastCooked, today) is { } recency)
             reasons.Add(recency);
         if (plannedLastWeek)
             reasons.Add("Planned last week");
@@ -62,18 +62,18 @@ public static class WeekProposalReasons
     }
 
     /// <summary>The phrase for a pick that earned the points of a preference.</summary>
-    public static string Asked(WeekPreference preference) =>
+    public static string DescribePreference(WeekPreference preference) =>
         preference.Kind == PreferenceKind.UseFood
             ? $"Uses the {preference.FoodName?.ToLowerInvariant()} you asked for"
             : preference.Meal!.Type switch
             {
                 MealKindType.Tag => $"You asked for {preference.Meal.Tag!.ToLowerInvariant()}",
                 MealKindType.Meatless => "You asked for a meatless meal",
-                _ => $"You asked for {Group(preference.Meal.Group!.Value)}",
+                _ => $"You asked for {NameProteinGroup(preference.Meal.Group!.Value)}",
             };
 
     /// <summary>The words for a pick that uses up food in time: the soonest two, or null when it uses none.</summary>
-    public static string? UsesBy(IReadOnlyList<(string Name, DateOnly Date)> foods) =>
+    public static string? DescribeFoodsUsedUp(IReadOnlyList<(string Name, DateOnly Date)> foods) =>
         foods.Count == 0
             ? null
             : "Uses "
@@ -87,16 +87,18 @@ public static class WeekProposalReasons
                 );
 
     /// <summary>The words for the pick, or null when they would not be true or helpful.</summary>
-    public static string? PantryWords(PantryFit fit)
+    public static string? DescribePantryFit(PantryFit fit)
     {
         if (fit.Unrecognised > 0 || fit.Counted == 0 || fit.ToBuy.Count > PantryNamesMax)
             return null;
         if (fit.ToBuy.Count == 0)
             return "Pantry has the main foods";
-        return fit.Counted > fit.ToBuy.Count ? $"Pantry has all but {Foods(fit.ToBuy)}" : null;
+        return fit.Counted > fit.ToBuy.Count
+            ? $"Pantry has all but {JoinFoodNames(fit.ToBuy)}"
+            : null;
     }
 
-    internal static string Foods(IReadOnlyList<string> foods)
+    internal static string JoinFoodNames(IReadOnlyList<string> foods)
     {
         var names = foods.Select(f => f.ToLowerInvariant()).ToList();
         return names.Count == 1
@@ -104,7 +106,7 @@ public static class WeekProposalReasons
             : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
     }
 
-    private static string Group(FoodCategory group) =>
+    private static string NameProteinGroup(FoodCategory group) =>
         group switch
         {
             FoodCategory.Meat => "meat",
@@ -114,7 +116,7 @@ public static class WeekProposalReasons
             _ => "eggs",
         };
 
-    private static string Who(IReadOnlyList<string> names) =>
+    private static string JoinEaterNames(IReadOnlyList<string> names) =>
         names.Count switch
         {
             1 => names[0],
@@ -123,7 +125,7 @@ public static class WeekProposalReasons
             _ => $"{names.Count} people",
         };
 
-    private static string? Recency(DateOnly? lastCooked, DateOnly today)
+    private static string? DescribeRecency(DateOnly? lastCooked, DateOnly today)
     {
         if (lastCooked is not { } cooked)
             return "Never cooked";

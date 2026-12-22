@@ -7,11 +7,11 @@ namespace KungFood.Domain.Recipes;
 public static class RecipeFoods
 {
     /// <summary>The food text of a line: the line's own food when it has one, otherwise what the line parser reads from its text.</summary>
-    public static string? FoodText(string text, string? food) =>
+    public static string? ReadFoodText(string text, string? food) =>
         string.IsNullOrWhiteSpace(food) ? IngredientLineParser.Parse(text).Food : food;
 
     public static Food? Match(this FoodCatalogue catalogue, string text, string? food) =>
-        catalogue.Match(FoodText(text, food));
+        catalogue.Match(ReadFoodText(text, food));
 
     /// <summary>The recipe with <see cref="IngredientLine.KnownFood"/> set on each line the catalogue knows.</summary>
     public static Recipe WithKnownFoods(this Recipe recipe, FoodCatalogue catalogue) =>
@@ -67,16 +67,13 @@ public static class RecipeFoods
             };
 
     /// <summary>The lines of the recipe the catalogue knows, in recipe order, each with its food.</summary>
-    public static IReadOnlyList<LineFood> MatchedLines(
-        this Recipe recipe,
-        FoodCatalogue catalogue
-    ) =>
-        MatchedLines(
+    public static IReadOnlyList<LineFood> MatchLines(this Recipe recipe, FoodCatalogue catalogue) =>
+        MatchLines(
             recipe.IngredientGroups.SelectMany(g => g.Lines).Select(l => (l.Id, l.Text, l.Food)),
             catalogue
         );
 
-    public static IReadOnlyList<LineFood> MatchedLines(
+    public static IReadOnlyList<LineFood> MatchLines(
         IEnumerable<(Guid LineId, string Text, string? Food)> lines,
         FoodCatalogue catalogue
     ) =>
@@ -88,7 +85,7 @@ public static class RecipeFoods
         ];
 
     /// <summary>How many lines of each recipe have text and a food the catalogue does not know.</summary>
-    public static Dictionary<Guid, int> UnrecognisedCounts(
+    public static Dictionary<Guid, int> CountUnrecognisedLines(
         IEnumerable<RecipeLineText> lines,
         FoodCatalogue catalogue
     ) =>

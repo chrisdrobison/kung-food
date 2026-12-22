@@ -184,7 +184,7 @@ public class BuildingAnImportDraft
         await Assert.That(draft.Author).IsEqualTo("Marta Holloway");
         await Assert.That(draft.SourceUrl).IsEqualTo("https://example.com/stew");
         await Assert.That(draft.Method).IsEqualTo(ExtractionSource.Microdata);
-        await Assert.That(draft.Completeness).IsEqualTo(CompletenessScore.Of(recipe));
+        await Assert.That(draft.Completeness).IsEqualTo(CompletenessScore.Assess(recipe));
     }
 
     [Test]

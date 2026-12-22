@@ -13,15 +13,16 @@ public static class SignUpInviteRules
         string? email,
         Guid createdBy,
         DateTimeOffset now
-    ) => new(new SignUpInvite(id, email, createdBy, now, now + Lifetime), UrlSafeToken.New());
+    ) => new(new SignUpInvite(id, email, createdBy, now, now + Lifetime), UrlSafeToken.Generate());
 
     /// <summary>The SHA-256 of the token, which is all that is stored. Null for text that cannot be a token we issued.</summary>
-    public static byte[]? HashOf(string? token) => UrlSafeToken.HashOf(token);
+    public static byte[]? HashToken(string? token) => UrlSafeToken.HashToken(token);
 
     /// <summary>Builds the invite link, with the token after a <c>#</c>.</summary>
-    public static string LinkTo(string pageAddress, string token) => $"{pageAddress}#{token}";
+    public static string BuildInviteLink(string pageAddress, string token) =>
+        $"{pageAddress}#{token}";
 
-    public static EmailMessage MailFor(
+    public static EmailMessage BuildInviteMail(
         string to,
         string adminName,
         string link,

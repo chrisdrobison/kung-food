@@ -11,7 +11,7 @@ public class StepLinkRules
     [Test]
     public async Task Links_inside_the_text_that_do_not_overlap_are_fine_even_when_they_touch()
     {
-        var problem = RecipeRules.FirstLinkProblem(
+        var problem = RecipeRules.FindFirstLinkProblem(
             "Whisk eggs flour",
             [new(Eggs, 6, 4), new(Flour, 10, 6)],
             Known
@@ -23,7 +23,9 @@ public class StepLinkRules
     [Test]
     public async Task A_link_may_cover_the_whole_text()
     {
-        await Assert.That(RecipeRules.FirstLinkProblem("eggs", [new(Eggs, 0, 4)], Known)).IsNull();
+        await Assert
+            .That(RecipeRules.FindFirstLinkProblem("eggs", [new(Eggs, 0, 4)], Known))
+            .IsNull();
     }
 
     [Test]
@@ -38,7 +40,7 @@ public class StepLinkRules
         string member
     )
     {
-        var problem = RecipeRules.FirstLinkProblem("abcd", [new(Eggs, start, length)], Known);
+        var problem = RecipeRules.FindFirstLinkProblem("abcd", [new(Eggs, start, length)], Known);
 
         await Assert.That(problem!.Member).IsEqualTo(member);
         await Assert.That(problem.Index).IsEqualTo(0);
@@ -47,7 +49,7 @@ public class StepLinkRules
     [Test]
     public async Task A_line_that_is_not_in_the_recipe_is_a_problem_before_the_span_is_looked_at()
     {
-        var problem = RecipeRules.FirstLinkProblem("abcd", [new(Guid.NewGuid(), -5, 0)], Known);
+        var problem = RecipeRules.FindFirstLinkProblem("abcd", [new(Guid.NewGuid(), -5, 0)], Known);
 
         await Assert.That(problem!.Member).IsEqualTo("lineId");
     }
@@ -55,7 +57,7 @@ public class StepLinkRules
     [Test]
     public async Task Overlapping_spans_are_a_problem_whatever_order_they_come_in()
     {
-        var later = RecipeRules.FirstLinkProblem(
+        var later = RecipeRules.FindFirstLinkProblem(
             "abcdefgh",
             [new(Eggs, 4, 3), new(Flour, 2, 3)],
             Known
@@ -85,12 +87,12 @@ public class StepLinkRules
         var id = Guid.NewGuid();
         var before = Recipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]));
 
-        var same = RecipeDiff.Between(
+        var same = RecipeDiff.Compare(
             before,
             Recipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]))
         );
-        var dropped = RecipeDiff.Between(before, Recipe(new Step(id, "Whisk eggs", [])));
-        var moved = RecipeDiff.Between(
+        var dropped = RecipeDiff.Compare(before, Recipe(new Step(id, "Whisk eggs", [])));
+        var moved = RecipeDiff.Compare(
             before,
             Recipe(new Step(id, "Whisk eggs eggs", [new(Eggs, 11, 4)]))
         );
@@ -107,7 +109,7 @@ public class StepLinkRules
         var before = Recipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]));
         var after = Recipe(new Step(id, "Gently whisk eggs", [new(Eggs, 13, 4)]));
 
-        var changes = RecipeDiff.Between(before, after);
+        var changes = RecipeDiff.Compare(before, after);
 
         await Assert.That(changes.Single()).IsTypeOf<StepTextChanged>();
     }
@@ -119,7 +121,7 @@ public class StepLinkRules
         var before = Recipe(new Step(id, "Whisk eggs", [new(Eggs, 6, 4)]));
         var after = Recipe(new Step(id, "Whisk flour", [new(Flour, 6, 5)]));
 
-        var changes = RecipeDiff.Between(before, after);
+        var changes = RecipeDiff.Compare(before, after);
 
         await Assert
             .That(changes.Select(c => c.GetType()))

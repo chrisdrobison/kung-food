@@ -34,8 +34,8 @@ public class EaterDetails
             FoodExclusions = [new EaterFoodExclusion("peanut", FoodExclusionKind.Allergy)],
         };
 
-        var withNothingKept = Eater.Of(sam, null);
-        var withFlags = Eater.Of(sam, kept);
+        var withNothingKept = Eater.FromMember(sam, null);
+        var withFlags = Eater.FromMember(sam, kept);
 
         await Assert.That(withNothingKept.Id).IsEqualTo(sam.AccountId);
         await Assert.That(withNothingKept.AccountId).IsEqualTo(sam.AccountId);
@@ -58,7 +58,7 @@ public class EaterDetails
         var wren = new Eater(Guid.NewGuid(), "Wren", null, []);
         var ash = new Eater(Guid.NewGuid(), "Ash", null, []);
 
-        var roster = EaterRules.Roster(household, [wren, ash]);
+        var roster = EaterRules.BuildRoster(household, [wren, ash]);
 
         await Assert
             .That(string.Join(",", roster.Select(e => e.Name)))

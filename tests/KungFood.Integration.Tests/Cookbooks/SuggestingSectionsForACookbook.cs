@@ -254,7 +254,7 @@ public class SuggestingSectionsForACookbook
         var added = await App.Through<
             ICookbookActivityRepository,
             IReadOnlyList<KungFood.Domain.CookbookActivity.CookbookHappening>
-        >(activity => activity.ListAsync(sam.HouseholdId, cookbook.Id, null));
+        >(activity => activity.ListHappeningsAsync(sam.HouseholdId, cookbook.Id, null));
         await Assert.That(added.Select(a => a.At).Distinct()).IsEquivalentTo([Noon]);
         await Assert
             .That(added.Select(a => a.AccountId).Distinct())
@@ -342,7 +342,7 @@ public class SuggestingSectionsForACookbook
         var mismatchFirst = await Accept(sam, cookbook, Of(null, " ", [r[2].Id]));
 
         foreach (var refused in new[] { sectioned, removed, gonesSection, mismatchFirst })
-            await Assert.That(refused.HasError<CookbookSectionsMismatch>()).IsTrue();
+            await Assert.That(refused.HasError<SuggestedSectionsMismatch>()).IsTrue();
         await Assert.That((await App.Stored(sam, cookbook)).Layout()).IsEqualTo(before.Layout());
     }
 }

@@ -1,13 +1,13 @@
 import { reactive, ref } from 'vue'
-import type { HouseholdSummary } from '@/api'
+import type { HouseholdDetail } from '@/api'
 import { failureOf } from '@/features/recipe/recipeSource'
 import { useHouseholdStore } from './useHouseholdStore'
 import { loadHouseholds } from './householdSource'
 
 /** The household the account page shows: its name and the signed-in account's role in it. */
 export function useHousehold() {
-  const household = ref<HouseholdSummary | null>(null)
-  const households = ref<HouseholdSummary[]>([])
+  const household = ref<HouseholdDetail | null>(null)
+  const households = ref<HouseholdDetail[]>([])
   const failure = ref<string | null>(null)
 
   async function load() {
@@ -21,7 +21,7 @@ export function useHousehold() {
     }
   }
 
-  const put = (saved: HouseholdSummary) => {
+  const put = (saved: HouseholdDetail) => {
     household.value = saved
     households.value = households.value.map((h) => (h.id === saved.id ? saved : h))
   }

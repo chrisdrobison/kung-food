@@ -1,7 +1,7 @@
-import { countNewCookbookActivity, getCookbookActivity, markCookbookActivitySeen, type CookbookActivityEntryItem } from '@/api'
+import { countNewCookbookActivity, getCookbookActivity, markCookbookActivitySeen, type CookbookActivityEntry } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 
-export type { CookbookActivityEntryItem }
+export type { CookbookActivityEntry }
 
 // Activity is read from the server each time and kept nowhere on the device.
 
@@ -12,7 +12,7 @@ export async function loadActivityCounts(): Promise<Record<string, number>> {
   return Object.fromEntries(data.map((c) => [c.cookbookId, Number(c.newCount)]))
 }
 
-export async function loadActivity(cookbookId: string): Promise<CookbookActivityEntryItem[]> {
+export async function loadActivity(cookbookId: string): Promise<CookbookActivityEntry[]> {
   const householdId = await useHouseholdStore().resolve()
   return (await getCookbookActivity({ path: { householdId, cookbookId } })).data.entries
 }

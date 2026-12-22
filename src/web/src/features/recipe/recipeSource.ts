@@ -15,7 +15,7 @@ import {
   type NewRecipe,
   type RecipeDetail,
   type RecipeListItem,
-  type UpdatedRecipe,
+  type RecipeUpdate,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { offlineEpoch, readOffline, readOfflineWithPrefix, removeOffline, writeOffline } from '@/features/offline/offlineStore'
@@ -158,7 +158,7 @@ export async function keepMadeRecipe(detail: RecipeDetail, since: number) {
   announceRecipesChanged()
 }
 
-export async function saveRecipeChanges(recipeId: string, body: UpdatedRecipe) {
+export async function saveRecipeChanges(recipeId: string, body: RecipeUpdate) {
   const householdId = await useHouseholdStore().resolve()
   const since = offlineEpoch()
   const { data } = await updateRecipe({ path: { householdId, recipeId }, body })

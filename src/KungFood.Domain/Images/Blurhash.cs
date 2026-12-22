@@ -12,7 +12,7 @@ public static class Blurhash
         "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~";
 
     /// <summary>The hash of the preview, using more horizontal components for a wide picture and more vertical ones for a tall one.</summary>
-    public static string Of(ImagePreview preview)
+    public static string EncodeAutoComponents(ImagePreview preview)
     {
         var wide = preview.Width >= preview.Height;
         return Encode(preview, wide ? 4 : 3, wide ? 3 : 4);
@@ -31,7 +31,7 @@ public static class Blurhash
         var factors = new double[componentsX * componentsY][];
         for (var y = 0; y < componentsY; y++)
         for (var x = 0; x < componentsX; x++)
-            factors[y * componentsX + x] = Factor(preview, x, y);
+            factors[y * componentsX + x] = ComputeFactor(preview, x, y);
 
         var hash = new StringBuilder();
         Append(hash, (componentsX - 1) + (componentsY - 1) * 9, 1);
@@ -61,7 +61,7 @@ public static class Blurhash
         return hash.ToString();
     }
 
-    private static double[] Factor(ImagePreview preview, int xComponent, int yComponent)
+    private static double[] ComputeFactor(ImagePreview preview, int xComponent, int yComponent)
     {
         double r = 0,
             g = 0,

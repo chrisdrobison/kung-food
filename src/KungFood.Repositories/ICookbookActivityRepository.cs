@@ -10,7 +10,7 @@ public interface ICookbookActivityRepository
     /// (not a tag rename), and the comments, each kind newest first and no more than 200 of it. Only what happened at or after
     /// <paramref name="since"/> when it is given. A recipe's title is as it is now.
     /// </summary>
-    Task<IReadOnlyList<CookbookHappening>> ListAsync(
+    Task<IReadOnlyList<CookbookHappening>> ListHappeningsAsync(
         Guid householdId,
         Guid cookbookId,
         DateTimeOffset? since,

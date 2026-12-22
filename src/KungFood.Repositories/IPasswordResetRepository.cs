@@ -6,7 +6,7 @@ namespace KungFood.Repositories;
 public interface IPasswordResetRepository
 {
     /// <summary>Keeps a new reset and spends the account's earlier unused ones, unless the account has already asked <paramref name="limit"/> times since <paramref name="since"/>. False, with nothing changed, then. Requests for one account cannot interleave, so those at the same moment are all counted.</summary>
-    Task<bool> KeepAsync(
+    Task<bool> AddAsync(
         PasswordReset reset,
         byte[] tokenHash,
         DateTimeOffset since,

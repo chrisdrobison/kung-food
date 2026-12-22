@@ -58,7 +58,7 @@ public sealed class OAuthTokenController(
             return Refuse(Errors.InvalidGrant, "The member no longer belongs to the household.");
         }
 
-        principal.SetDestinations(OAuthAuthorizationController.DestinationsOf);
+        principal.SetDestinations(OAuthAuthorizationController.GetClaimDestinations);
         return SignIn(principal, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 

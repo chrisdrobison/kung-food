@@ -226,7 +226,7 @@ public class DependencyRules
             .That(forbidden)
             .IsEmpty()
             .Because(
-                "Only KungFood.DataSources.Documents may reference the PDF and Word libraries. Everything else uses IDocumentText and IDocumentPictures."
+                "Only KungFood.DataSources.Documents may reference the PDF and Word libraries. Everything else uses IDocumentTextReader and IDocumentPictureReader."
             );
     }
 

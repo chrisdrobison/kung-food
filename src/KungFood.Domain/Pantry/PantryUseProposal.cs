@@ -19,7 +19,7 @@ public sealed record PantryUseProposal(IReadOnlyList<PantryUseRow> Rows)
         FoodCategory.Seafood,
     };
 
-    public static PantryUseProposal Of(
+    public static PantryUseProposal Propose(
         IEnumerable<IngredientLine> lines,
         Rational scale,
         HouseholdPantry pantry,
@@ -44,7 +44,7 @@ public sealed record PantryUseProposal(IReadOnlyList<PantryUseRow> Rows)
                     .Cast<(PantryLocation Location, PantryStock Stock)?>()
                     .FirstOrDefault();
                 return chosen is { } found
-                    ? RowOf(
+                    ? BuildRow(
                         found.Stock,
                         found.Location.Name,
                         g.First().Food!,
@@ -65,7 +65,7 @@ public sealed record PantryUseProposal(IReadOnlyList<PantryUseRow> Rows)
         ]);
     }
 
-    private static PantryUseRow RowOf(
+    private static PantryUseRow BuildRow(
         PantryStock stock,
         string locationName,
         Food food,
@@ -84,7 +84,7 @@ public sealed record PantryUseProposal(IReadOnlyList<PantryUseRow> Rows)
                 false
             );
 
-        var use = PantryUse.Calculate(
+        var use = PantryUseCalculator.Calculate(
             held,
             lines,
             [.. food.Portions.Select(p => p.ToWeightPortion())],

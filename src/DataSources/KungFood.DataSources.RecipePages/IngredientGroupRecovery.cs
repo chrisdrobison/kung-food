@@ -55,8 +55,12 @@ internal static class IngredientGroupRecovery
     }
 
     private static bool SameLine(string pageLine, string structuredLine) =>
-        string.Equals(Plain(pageLine), Plain(structuredLine), StringComparison.OrdinalIgnoreCase);
+        string.Equals(
+            NormalizeDashes(pageLine),
+            NormalizeDashes(structuredLine),
+            StringComparison.OrdinalIgnoreCase
+        );
 
     /// <summary>Replaces en dashes with hyphens, as a page and its JSON-LD can differ.</summary>
-    private static string Plain(string line) => line.Replace('–', '-');
+    private static string NormalizeDashes(string line) => line.Replace('–', '-');
 }

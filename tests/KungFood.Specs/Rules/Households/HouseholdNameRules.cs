@@ -17,10 +17,12 @@ public class HouseholdNameRules
     {
         var longest = new string('a', HouseholdRules.NameMaxLength);
 
-        await Assert.That(HouseholdRules.NameProblem("")).IsEqualTo(HouseholdNameProblem.Missing);
-        await Assert.That(HouseholdRules.NameProblem(longest)).IsNull();
         await Assert
-            .That(HouseholdRules.NameProblem(longest + "a"))
+            .That(HouseholdRules.FindNameProblem(""))
+            .IsEqualTo(HouseholdNameProblem.Missing);
+        await Assert.That(HouseholdRules.FindNameProblem(longest)).IsNull();
+        await Assert
+            .That(HouseholdRules.FindNameProblem(longest + "a"))
             .IsEqualTo(HouseholdNameProblem.TooLong);
     }
 
@@ -34,7 +36,7 @@ public class HouseholdNameRules
             [new Member(owner, "Sam", HouseholdRole.Owner)]
         );
 
-        var renamed = household.Renamed("  New  ");
+        var renamed = household.WithName("  New  ");
 
         await Assert.That(renamed.Name).IsEqualTo("New");
         await Assert.That(renamed.Id).IsEqualTo(household.Id);
@@ -46,7 +48,11 @@ public class HouseholdNameRules
     {
         var owner = new Account(Guid.NewGuid(), "sam@example.com", "Sam");
 
-        var household = Household.StartedBy(owner, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
+        var household = Household.CreateStartingHousehold(
+            owner,
+            Guid.NewGuid(),
+            DateTimeOffset.UnixEpoch
+        );
 
         await Assert.That(household.Name).IsEqualTo("Sam's household");
     }
@@ -61,9 +67,13 @@ public class HouseholdNameRules
     {
         var owner = new Account(Guid.NewGuid(), "sam@example.com", new string('a', length));
 
-        var household = Household.StartedBy(owner, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
+        var household = Household.CreateStartingHousehold(
+            owner,
+            Guid.NewGuid(),
+            DateTimeOffset.UnixEpoch
+        );
 
-        await Assert.That(HouseholdRules.NameProblem(household.Name)).IsNull();
+        await Assert.That(HouseholdRules.FindNameProblem(household.Name)).IsNull();
         await Assert.That(household.Name).EndsWith("'s household");
         await Assert.That(household.Name.Length).IsEqualTo(Math.Min(length, 88) + 12);
     }
@@ -77,7 +87,11 @@ public class HouseholdNameRules
             new string('a', 87) + "\U0001F600\U0001F600"
         );
 
-        var household = Household.StartedBy(owner, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
+        var household = Household.CreateStartingHousehold(
+            owner,
+            Guid.NewGuid(),
+            DateTimeOffset.UnixEpoch
+        );
 
         await Assert.That(household.Name).IsEqualTo(new string('a', 87) + "'s household");
     }

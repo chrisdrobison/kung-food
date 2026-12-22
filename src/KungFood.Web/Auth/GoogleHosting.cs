@@ -62,7 +62,7 @@ internal static class GoogleHosting
                     );
                     var linking = session.Succeeded;
                     context.Response.Redirect(
-                        GoogleReturn.PathFor(Problems.ExternalSignInFailed, linking)
+                        GoogleReturn.BuildProblemPath(Problems.ExternalSignInFailed, linking)
                     );
                     return;
                 }

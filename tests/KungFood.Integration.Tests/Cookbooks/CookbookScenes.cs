@@ -19,7 +19,7 @@ internal static class CookbookScenes
     ) =>
         (
             await app.Send<Result<Recipe>>(
-                new CreateRecipe(who, title, [], [], Facts: new RecipeFactsDraft(Tags: tags))
+                new CreateRecipe(who, title, [], [], Facts: new RecipeFactsInput(Tags: tags))
             )
         ).Value;
 

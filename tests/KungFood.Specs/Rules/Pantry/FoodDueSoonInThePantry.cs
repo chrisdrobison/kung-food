@@ -40,14 +40,14 @@ public class FoodDueSoonInThePantry
         ]);
 
     private static RecipePantryFit FitOf(HouseholdPantry pantry, params string[] lines) =>
-        RecipePantryFit.Of(
+        RecipePantryFit.AssessRecipe(
             [.. lines.Select(t => new RecipeLineText(Recipe, Guid.NewGuid(), t, null))],
             Catalogue,
             PantryRules.FindOnHandFoods(pantry),
             PantryRules.FindOutOfStockFoods(pantry),
             Substitutes.None,
             SimilarFoods.None,
-            PantryRules.DueSoon(pantry, Today)
+            PantryRules.FindDueSoonFoods(pantry, Today)
         );
 
     [Test]
@@ -60,7 +60,7 @@ public class FoodDueSoonInThePantry
             ("lemon", StockState.Have, -1)
         );
 
-        var due = PantryRules.DueSoon(pantry, Today);
+        var due = PantryRules.FindDueSoonFoods(pantry, Today);
 
         await Assert.That(due.Keys).IsEquivalentTo(["yogurt", "milk"]);
         await Assert.That(due["yogurt"]).IsEqualTo(Today);
@@ -72,7 +72,9 @@ public class FoodDueSoonInThePantry
     {
         var pantry = Pantry(("yogurt", StockState.Low, 1), ("milk", StockState.Out, 1));
 
-        await Assert.That(PantryRules.DueSoon(pantry, Today).Keys).IsEquivalentTo(["yogurt"]);
+        await Assert
+            .That(PantryRules.FindDueSoonFoods(pantry, Today).Keys)
+            .IsEquivalentTo(["yogurt"]);
     }
 
     [Test]
@@ -91,7 +93,9 @@ public class FoodDueSoonInThePantry
             ),
         ]);
 
-        await Assert.That(PantryRules.DueSoon(pantry, Today)["milk"]).IsEqualTo(Today.AddDays(2));
+        await Assert
+            .That(PantryRules.FindDueSoonFoods(pantry, Today)["milk"])
+            .IsEqualTo(Today.AddDays(2));
     }
 
     [Test]
@@ -99,7 +103,7 @@ public class FoodDueSoonInThePantry
     {
         var pantry = Pantry(("milk", StockState.Have, -1), ("yogurt", StockState.Have, null));
 
-        await Assert.That(PantryRules.DueSoon(pantry, Today)).IsEmpty();
+        await Assert.That(PantryRules.FindDueSoonFoods(pantry, Today)).IsEmpty();
     }
 
     [Test]
@@ -114,7 +118,7 @@ public class FoodDueSoonInThePantry
             ),
         ]);
 
-        await Assert.That(PantryRules.DueSoon(pantry, last)["milk"]).IsEqualTo(last);
+        await Assert.That(PantryRules.FindDueSoonFoods(pantry, last)["milk"]).IsEqualTo(last);
     }
 
     [Test]
@@ -169,14 +173,14 @@ public class FoodDueSoonInThePantry
         ]);
         var pantry = Pantry(("milk", StockState.Have, 2), ("lemon", StockState.Have, 2));
 
-        var fit = RecipePantryFit.Of(
+        var fit = RecipePantryFit.AssessRecipe(
             [new RecipeLineText(Recipe, Guid.NewGuid(), "1 cup buttermilk", null)],
             Catalogue,
             PantryRules.FindOnHandFoods(pantry),
             PantryRules.FindOutOfStockFoods(pantry),
             table,
             SimilarFoods.None,
-            PantryRules.DueSoon(pantry, Today)
+            PantryRules.FindDueSoonFoods(pantry, Today)
         );
 
         await Assert.That(fit.Substituted).IsNotEmpty();
@@ -189,7 +193,7 @@ public class FoodDueSoonInThePantry
         var other = Guid.NewGuid();
         var pantry = Pantry(("yogurt", StockState.Have, 1), ("milk", StockState.Have, 40));
 
-        var fits = PantryRecipeFits.Of(
+        var fits = PantryRecipeFits.AssessRecipes(
             [
                 new RecipeLineText(Recipe, Guid.NewGuid(), "1 cup yogurt", null),
                 new RecipeLineText(other, Guid.NewGuid(), "1 cup milk", null),
@@ -198,7 +202,7 @@ public class FoodDueSoonInThePantry
             PantryRules.FindOnHandFoods(pantry),
             PantryRules.FindOutOfStockFoods(pantry),
             Substitutes.None,
-            PantryRules.DueSoon(pantry, Today)
+            PantryRules.FindDueSoonFoods(pantry, Today)
         );
 
         await Assert

@@ -19,21 +19,22 @@ public static class QuantityDisplay
         }
         return (quantity.Dimension, view) switch
         {
-            (Dimension.Count, _) => Ends(quantity, CountDisplay.Amount),
+            (Dimension.Count, _) => DisplayRangeEnds(quantity, CountDisplay.RoundCount),
             (Dimension.Volume, UnitSystem.Us) => UsVolumeDisplay.Display(
                 quantity.ConvertTo(Unit.Teaspoon),
                 tolerance
             ),
-            (Dimension.Volume, UnitSystem.Metric) => Ends(quantity.ConvertTo(Unit.Milliliter), ml =>
-                MetricDisplay.Volume(ml, tolerance)
+            (Dimension.Volume, UnitSystem.Metric) => DisplayRangeEnds(
+                quantity.ConvertTo(Unit.Milliliter),
+                ml => MetricDisplay.RoundVolume(ml, tolerance)
             ),
-            (Dimension.Mass, UnitSystem.Us) => Ends(
+            (Dimension.Mass, UnitSystem.Us) => DisplayRangeEnds(
                 quantity.ConvertTo(Unit.Ounce),
-                UsWeightDisplay.Amount
+                UsWeightDisplay.RoundOunces
             ),
-            (Dimension.Mass, UnitSystem.Metric) => Ends(
+            (Dimension.Mass, UnitSystem.Metric) => DisplayRangeEnds(
                 quantity.ConvertTo(Unit.Gram),
-                MetricDisplay.Mass
+                MetricDisplay.RoundMass
             ),
             _ => throw new ArgumentException(
                 $"{quantity.Dimension} quantities cannot be displayed.",
@@ -42,7 +43,7 @@ public static class QuantityDisplay
         };
     }
 
-    private static DisplayedQuantity Ends(
+    private static DisplayedQuantity DisplayRangeEnds(
         Quantity quantity,
         Func<Rational, DisplayAmount> display
     ) => new(quantity.Kind, display(quantity.Lo), quantity.Hi is { } hi ? display(hi) : null);

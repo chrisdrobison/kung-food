@@ -94,7 +94,7 @@ public class RecognisingAPaprikaFile
     public async Task A_paprika_file_has_its_own_content_type_and_extension()
     {
         await Assert
-            .That(ImportFileTypes.KindOf(ImportFileTypes.ContentTypeOf(ImportFileKind.Paprika)))
+            .That(ImportFileTypes.FindKind(ImportFileTypes.GetContentType(ImportFileKind.Paprika)))
             .IsEqualTo(ImportFileKind.Paprika);
         await Assert
             .That(ImportFileTypes.CleanName("", ImportFileKind.Paprika))

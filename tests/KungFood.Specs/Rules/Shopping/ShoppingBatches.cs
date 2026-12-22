@@ -151,7 +151,7 @@ public class ShoppingBatches
         await Assert.That(ShoppingBatch.HasRemoval(changes)).IsTrue();
         await Assert.That(ShoppingBatch.HasRemoval([Add("lemons"), Check(oat)])).IsFalse();
         await Assert
-            .That(ShoppingBatch.ItemsToRemove(existing, changes).Select(i => i.Text))
+            .That(ShoppingBatch.FindItemsToRemove(existing, changes).Select(i => i.Text))
             .IsEquivalentTo(["Oat milk"]);
     }
 }

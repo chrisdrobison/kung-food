@@ -47,7 +47,7 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
             var identified = Identify(image);
             return identified.IsRefused
                 ? ImageOutcome<ImageFacts>.Refused(identified.Refusal.Value)
-                : ImageOutcome<ImageFacts>.Succeeded(FactsOf(identified.Value));
+                : ImageOutcome<ImageFacts>.Succeeded(ToImageFacts(identified.Value));
         }
         catch (Exception exception) when (IsRefusable(exception))
         {
@@ -68,7 +68,7 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
                 return ImageOutcome<ImagePreview>.Refused(identified.Refusal.Value);
 
             using var picture = Decode(image, identified.Value, maxEdge, cancellationToken);
-            Upright(picture, maxEdge, cancellationToken);
+            TurnUpright(picture, maxEdge, cancellationToken);
 
             using var flat = picture.CloneAs<Rgb24>(
                 new PixelConversionOptions { BackgroundColor = Colors.White }
@@ -113,7 +113,7 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
             ImagingMetrics.Decode.Record(clock.Elapsed.TotalMilliseconds, input);
 
             clock.Restart();
-            Upright(picture, largest, cancellationToken);
+            TurnUpright(picture, largest, cancellationToken);
             ImagingMetrics.Transform.Record(clock.Elapsed.TotalMilliseconds, input);
 
             var made = new ImageVariant[requests.Count];
@@ -136,7 +136,7 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
 
                 clock.Restart();
                 using var encoded = new MemoryStream();
-                await picture.SaveAsync(encoded, EncoderFor(request), cancellationToken);
+                await picture.SaveAsync(encoded, CreateEncoder(request), cancellationToken);
                 ImagingMetrics.Encode.Record(clock.Elapsed.TotalMilliseconds, tags);
 
                 made[index] = new ImageVariant(
@@ -205,12 +205,12 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
             {
                 Configuration = _configuration,
                 FrameLimit = 1,
-                TargetSize = DecodeTarget(info, maxEdge),
+                TargetSize = CalculateDecodeSize(info, maxEdge),
             },
             cancellationToken
         );
 
-    private static Size? DecodeTarget(ImageInfo info, int maxEdge)
+    private static Size? CalculateDecodeSize(ImageInfo info, int maxEdge)
     {
         var longest = Math.Max(info.Width, info.Height);
         if (longest <= maxEdge)
@@ -223,7 +223,7 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
         );
     }
 
-    private static void Upright(Image picture, int maxEdge, CancellationToken cancellationToken)
+    private static void TurnUpright(Image picture, int maxEdge, CancellationToken cancellationToken)
     {
         picture.AutoOrient();
         Shrink(picture, maxEdge, cancellationToken);
@@ -258,7 +258,7 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
         return true;
     }
 
-    private ImageEncoder EncoderFor(ImageVariantRequest request) =>
+    private ImageEncoder CreateEncoder(ImageVariantRequest request) =>
         request.Format switch
         {
             ImageVariantFormat.Avif => new AvifEncoder
@@ -284,7 +284,7 @@ internal sealed class MeziantouImageProcessor : IImageProcessor
             },
         };
 
-    private static ImageFacts FactsOf(ImageInfo info) =>
+    private static ImageFacts ToImageFacts(ImageInfo info) =>
         new(
             MapFormat(info.Format)!.Value,
             info.Width,

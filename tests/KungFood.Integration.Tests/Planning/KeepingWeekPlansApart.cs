@@ -26,7 +26,9 @@ public class KeepingWeekPlansApart
         var theirChange = await App.Change(alex, meal, 2, 1, null, "mine");
         var theirMove = await App.Place(alex, meal, Day(2), 0);
         var theirRemove = await App.Remove(alex, meal);
-        var theirNext = await App.Send<Result<DateOnly?>>(new GetNextPlanned(alex, chili.Id, Week));
+        var theirNext = await App.Send<Result<DateOnly?>>(
+            new GetNextPlannedDay(alex, chili.Id, Week)
+        );
 
         await Assert.That(theirRead.Meals).IsEmpty();
         await Assert.That(theirPlan.HasError<NoSuchRecipe>()).IsTrue();

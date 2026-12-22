@@ -1,17 +1,17 @@
 import 'fake-indexeddb/auto'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, listEaters, type HouseholdSummary } from '@/api'
+import { api, listEaters, type HouseholdDetail } from '@/api'
 import { clearOffline, readOffline } from '@/features/offline/offlineStore'
 import { onHouseholdChanged } from './householdChange'
 import { useHouseholdStore } from './useHouseholdStore'
 
-const summary = (id: string, name: string, role: 'Owner' | 'Member', suspended = false): HouseholdSummary => ({ id, name, role, members: [], suspended })
+const summary = (id: string, name: string, role: 'Owner' | 'Member', suspended = false): HouseholdDetail => ({ id, name, role, members: [], suspended })
 const own = summary('00000000-0000-4000-8000-00000000000a', 'Casey household', 'Owner')
 const joined = summary('00000000-0000-4000-8000-00000000000b', 'Alex household', 'Member')
 
-let listed: HouseholdSummary[]
-let started: HouseholdSummary[]
+let listed: HouseholdDetail[]
+let started: HouseholdDetail[]
 let calls: string[]
 let reachable: boolean
 let suspendedAnswer = false

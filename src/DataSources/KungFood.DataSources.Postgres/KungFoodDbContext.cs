@@ -1276,7 +1276,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
         modelBuilder.Entity<Household>().HasQueryFilter(h => h.Id == CurrentHouseholdId);
         foreach (var type in modelBuilder.Model.GetEntityTypes())
-            if (type.BaseType is null && HouseholdScope.PropertyOf(type) is { Name: "HouseholdId" })
+            if (
+                type.BaseType is null
+                && HouseholdScopeProperties.FindHouseholdProperty(type) is { Name: "HouseholdId" }
+            )
                 FilterMethod.MakeGenericMethod(type.ClrType).Invoke(this, [modelBuilder]);
     }
 
@@ -1316,7 +1319,7 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)
             )
                 continue;
-            if (HouseholdScope.PropertyOf(entry.Metadata) is not { } property)
+            if (HouseholdScopeProperties.FindHouseholdProperty(entry.Metadata) is not { } property)
                 continue;
 
             var member = entry.Property(property.Name);

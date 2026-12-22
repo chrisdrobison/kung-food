@@ -60,8 +60,10 @@ public class SignUpInvitesOverTheApi
         using var site = new EdgeOnlySite(sendsEmail: true);
         site.InstanceAdmin(Ana);
         var id = Guid.NewGuid();
-        site.Bus.WhenInvokedMessageOf<MakeSignUpInvite>()
-            .RespondWith(Result.Ok(new MadeSignUpInvite(id, "a-token", Made.AddDays(14), true)));
+        site.Bus.WhenInvokedMessageOf<CreateSignUpInvite>()
+            .RespondWith(
+                Result.Ok(new CreateSignUpInviteResult(id, "a-token", Made.AddDays(14), true))
+            );
 
         var response = await site.Client(Ana)
             .PostAsJsonAsync(
@@ -78,9 +80,14 @@ public class SignUpInvitesOverTheApi
         await Assert.That(body.GetProperty("token").GetString()).IsEqualTo("a-token");
         await Assert.That(body.GetProperty("emailed").GetBoolean()).IsTrue();
         await Assert
-            .That(Sent<MakeSignUpInvite>(site))
+            .That(Sent<CreateSignUpInvite>(site))
             .IsEquivalentTo([
-                new MakeSignUpInvite(Ana, "cy@example.test", true, $"{BuiltSite.Origin}/register"),
+                new CreateSignUpInvite(
+                    Ana,
+                    "cy@example.test",
+                    true,
+                    $"{BuiltSite.Origin}/register"
+                ),
             ]);
     }
 
@@ -98,7 +105,7 @@ public class SignUpInvitesOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert.That(await SlugOf(response)).IsEqualTo("sign-up-invite-not-emailable");
-        await Assert.That(Sent<MakeSignUpInvite>(site)).IsEmpty();
+        await Assert.That(Sent<CreateSignUpInvite>(site)).IsEmpty();
     }
 
     [Test]
@@ -112,8 +119,10 @@ public class SignUpInvitesOverTheApi
     {
         using var site = new EdgeOnlySite(sendsEmail: true);
         site.InstanceAdmin(Ana);
-        site.Bus.WhenInvokedMessageOf<MakeSignUpInvite>()
-            .RespondWith(Result.Fail<MadeSignUpInvite>((IError)Activator.CreateInstance(error)!));
+        site.Bus.WhenInvokedMessageOf<CreateSignUpInvite>()
+            .RespondWith(
+                Result.Fail<CreateSignUpInviteResult>((IError)Activator.CreateInstance(error)!)
+            );
 
         var response = await site.Client(Ana)
             .PostAsJsonAsync(
@@ -172,7 +181,7 @@ public class SignUpInvitesOverTheApi
         await Assert.That(make.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(revoke.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(Sent<ListSignUpInvites>(site)).IsEmpty();
-        await Assert.That(Sent<MakeSignUpInvite>(site)).IsEmpty();
+        await Assert.That(Sent<CreateSignUpInvite>(site)).IsEmpty();
         await Assert.That(Sent<RevokeSignUpInvite>(site)).IsEmpty();
     }
 

@@ -25,7 +25,7 @@ internal static class CookbookSharingMapping
         Enum.Parse<Domain.CookbookSharing.CookbookShareRole>(role.ToString());
 
     public static UpdateSharedRecipe ToSharedCommand(
-        this UpdatedRecipe request,
+        this RecipeUpdate request,
         Domain.Households.Caller caller,
         Guid cookbookId,
         Guid recipeId
@@ -44,7 +44,7 @@ internal static class CookbookSharingMapping
         );
     }
 
-    public static CookbookShareCreated ToCreated(
+    public static CreatedCookbookShare ToCreated(
         this Domain.CookbookSharing.IssuedCookbookShare issued
     ) => new(issued.Share.Id, issued.Token, issued.Share.ExpiresAt!.Value);
 

@@ -34,7 +34,7 @@ public class RulesForANight
         IReadOnlyList<LineFood>? foods = null,
         int? minutes = null,
         IReadOnlyList<ProposalVerdict>? verdicts = null
-    ) => NightRules.Faults(eaters, budget, foods ?? [], minutes, verdicts ?? []);
+    ) => NightRules.FindFaults(eaters, budget, foods ?? [], minutes, verdicts ?? []);
 
     private static string[] Kinds(IReadOnlyList<NightFault> faults) =>
         [.. faults.Select(f => f.Kind.ToString())];

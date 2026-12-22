@@ -9,7 +9,7 @@ internal static class SearchReply
 {
     public static CallToolResult From(string? query, IReadOnlyList<RecipeListing> listings)
     {
-        var hits = listings.Select(Hit).ToList();
+        var hits = listings.Select(ToHit).ToList();
         var text = new StringBuilder();
         text.AppendLine(
             hits.Count == 0
@@ -36,7 +36,7 @@ internal static class SearchReply
         );
     }
 
-    private static RecipeHit Hit(RecipeListing listing) =>
+    private static RecipeHitOutput ToHit(RecipeListing listing) =>
         new(
             listing.Id,
             listing.Title,

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { MenuDetail, MenuSummaryDetail, MenuTimelineEntryDetail } from '@/api'
+import type { MenuDetail, MenuListItem, MenuTimelineEntryDetail } from '@/api'
 import { dishCountWords, menuWhen, menuWhenInWords, splitMenus, timelineDays, untimedDishes } from './menus'
 
-const summary = (name: string, date: string, serveTime = '17:00'): MenuSummaryDetail => ({ id: name, name, date, serveTime, dishCount: 0 })
+const summary = (name: string, date: string, serveTime = '17:00'): MenuListItem => ({ id: name, name, date, serveTime, dishCount: 0 })
 const entry = (at: string, kind: MenuTimelineEntryDetail['kind'], title?: string, dishId?: string): MenuTimelineEntryDetail => ({ at, kind, title, dishId })
 
 describe('splitMenus', () => {

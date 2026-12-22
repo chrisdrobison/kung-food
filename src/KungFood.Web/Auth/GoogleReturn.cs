@@ -7,6 +7,6 @@ internal static class GoogleReturn
         request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The app page showing a refusal; holds nothing the request supplied.</summary>
-    public static string PathFor(Problem problem, bool linking) =>
+    public static string BuildProblemPath(Problem problem, bool linking) =>
         $"{(linking ? "/account" : "/sign-in")}?problem={problem.Slug}";
 }

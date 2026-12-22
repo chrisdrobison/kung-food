@@ -15,7 +15,7 @@ public class CalendarFeedLines
             note: "one\r\ntwo\nthree\rfour"
         );
 
-        var text = CalendarFeedText.Write(Stamp, [meal], Roster);
+        var text = CalendarFeedWriter.Write(Stamp, [meal], Roster);
 
         await Assert.That(Unfold(text)).Contains("SUMMARY:Mac\\; cheese\\, with \\\\ more\r\n");
         await Assert.That(Unfold(text)).Contains("Note: one\\ntwo\\nthree\\nfour\r\n");
@@ -29,7 +29,7 @@ public class CalendarFeedLines
         var title = string.Concat(Enumerable.Repeat("Slow-cooked chili with beans ", 8)).Trim();
         var meal = RecipeMeal(title, new DateOnly(2026, 12, 15));
 
-        var text = CalendarFeedText.Write(Stamp, [meal], Roster);
+        var text = CalendarFeedWriter.Write(Stamp, [meal], Roster);
 
         await Assert
             .That(PhysicalLines(text).Max(l => Encoding.UTF8.GetByteCount(l)))
@@ -52,7 +52,7 @@ public class CalendarFeedLines
                 new string('a', 60 + shift) + string.Concat(Enumerable.Repeat(character, 30));
             var meal = RecipeMeal(title, new DateOnly(2026, 12, 15));
 
-            var text = CalendarFeedText.Write(Stamp, [meal], Roster);
+            var text = CalendarFeedWriter.Write(Stamp, [meal], Roster);
 
             await Assert
                 .That(PhysicalLines(text).Max(l => Encoding.UTF8.GetByteCount(l)))

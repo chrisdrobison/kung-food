@@ -4,7 +4,7 @@ namespace KungFood.Specs.Rules.Foods;
 
 public class SearchingFoods
 {
-    private static readonly FoodCatalogue Catalogue = FoodSeed.Catalogue();
+    private static readonly FoodCatalogue Catalogue = FoodSeed.BuildCatalogue();
 
     private static IReadOnlyList<Food> Found(string text) => Catalogue.Search(text);
 

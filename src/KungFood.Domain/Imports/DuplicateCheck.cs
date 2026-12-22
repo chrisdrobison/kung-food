@@ -21,16 +21,16 @@ public static class DuplicateCheck
         IReadOnlyList<RecipeFingerprint> recipes
     )
     {
-        var sources = sourceUrls.Select(SourceUrls.Canonical).ToHashSet();
-        var title = ContentSimilarity.TitleWords(draft.Title);
-        var foods = ContentSimilarity.FoodSet(
+        var sources = sourceUrls.Select(SourceUrls.Canonicalise).ToHashSet();
+        var title = ContentSimilarity.ExtractTitleWords(draft.Title);
+        var foods = ContentSimilarity.BuildFoodSet(
             draft.IngredientGroups.SelectMany(group => group.Lines).Select(line => line.Food)
         );
 
         var found = new List<(ImportDuplicate Duplicate, double Titles, double Foods)>();
         foreach (var recipe in recipes)
         {
-            if (recipe.SourceUrl is { } url && sources.Contains(SourceUrls.Canonical(url)))
+            if (recipe.SourceUrl is { } url && sources.Contains(SourceUrls.Canonicalise(url)))
             {
                 found.Add((new(recipe.Id, recipe.Title, DuplicateReason.SameSource), 1, 1));
                 continue;
@@ -40,8 +40,8 @@ public static class DuplicateCheck
                 ContentSimilarity.Compare(
                     title,
                     foods,
-                    ContentSimilarity.TitleWords(recipe.Title),
-                    ContentSimilarity.FoodSet(recipe.Foods)
+                    ContentSimilarity.ExtractTitleWords(recipe.Title),
+                    ContentSimilarity.BuildFoodSet(recipe.Foods)
                 )
                 is var (titles, shared)
             )

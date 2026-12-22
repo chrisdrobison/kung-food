@@ -161,7 +161,7 @@ public class RecipesOverTheApi
                 IngredientGroups = [new IngredientGroup(Guid.NewGuid(), null, [line])],
             }
         )
-            .WithKnownFoods(FoodSeed.Catalogue())
+            .WithKnownFoods(FoodSeed.BuildCatalogue())
             .WithHouseholdWeights([new HouseholdFoodWeight("onion", "cup", null, 150)]);
         site.Bus.WhenInvokedMessageOf<GetRecipe>().RespondWith(Result.Ok(recipe));
 
@@ -212,7 +212,7 @@ public class RecipesOverTheApi
                 ],
                 Yield = new RecipeYield(new Rational(4), null, "servings"),
             }
-        ).WithKnownFoods(FoodSeed.Catalogue());
+        ).WithKnownFoods(FoodSeed.BuildCatalogue());
         site.Bus.WhenInvokedMessageOf<GetRecipe>().RespondWith(Result.Ok(recipe));
 
         var read = await site.Client(Sam).GetFromJsonAsync<JsonElement>($"{Root}/{RecipeId}");
@@ -320,7 +320,7 @@ public class RecipesOverTheApi
                 Notes = ["Better the next day."],
                 Tags = ["breakfast"],
             }
-        ).WithKnownFoods(FoodSeed.Catalogue());
+        ).WithKnownFoods(FoodSeed.BuildCatalogue());
         site.Bus.WhenInvokedMessageOf<GetRecipe>(q =>
                 q.Caller.HouseholdId == Household && q.RecipeId == RecipeId
             )
@@ -996,7 +996,7 @@ public class RecipesOverTheApi
         {
             "no-such-recipe" => new NoSuchRecipe(),
             "no-such-recipe-version" => new NoSuchRecipeVersion(),
-            "recipe-changed" => new RecipeChanged(),
+            "recipe-changed" => new RecipeVersionConflict(),
             "recipe-search-too-long" => new SearchTooLong(),
             "recipe-tag-filter-too-many" => new TooManyTagFilters(),
             "no-such-cookbook" => new NoSuchCookbook(),

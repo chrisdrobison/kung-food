@@ -4,6 +4,6 @@ namespace KungFood.Contracts;
 /// <param name="Foods">The catalogue foods the model named, each once.</param>
 /// <param name="NotMatched">What the model named that is no catalogue food, as plain text of letters, digits, spaces and hyphens, each once.</param>
 public sealed record PantryPhotoProposalDetail(
-    IReadOnlyList<PantryPhotoFoodDetail> Foods,
+    IReadOnlyList<ProposedPantryFoodDetail> Foods,
     IReadOnlyList<string> NotMatched
 );

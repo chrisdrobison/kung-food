@@ -48,7 +48,7 @@ public class ProposingWhatIsLeftAfterCooking
         HouseholdPantry pantry,
         Rational scale,
         params IngredientLine[] lines
-    ) => PantryUseProposal.Of(lines, scale, pantry, Catalogue).Rows;
+    ) => PantryUseProposal.Propose(lines, scale, pantry, Catalogue).Rows;
 
     private static Quantity Count(long n) => Quantity.Exact(n);
 

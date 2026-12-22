@@ -27,14 +27,14 @@ public static class PantryHandlers
         CancellationToken cancellationToken
     ) =>
         Result.Ok(
-            PantryRules.View(
+            PantryRules.BuildView(
                 await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken),
                 await foods.GetAsync(cancellationToken)
             )
         );
 
     public static async Task<Result<PantryRecipeFits>> Handle(
-        GetRecipePantryFits query,
+        ListRecipePantryFits query,
         IPantryRepository pantry,
         IRecipeRepository recipes,
         IEaterRepository eaters,
@@ -47,15 +47,19 @@ public static class PantryHandlers
         if (onHand.Count == 0)
             return Result.Ok(PantryRecipeFits.NotStocked);
         return Result.Ok(
-            PantryRecipeFits.Of(
+            PantryRecipeFits.AssessRecipes(
                 await recipes.ListIngredientLinesAsync(query.Caller.HouseholdId, cancellationToken),
                 await foods.GetAsync(cancellationToken),
                 onHand,
                 PantryRules.FindOutOfStockFoods(stocked),
                 Substitutes.Curated.Without(
-                    await ExcludedFoodsAsync(query.Caller.HouseholdId, eaters, cancellationToken)
+                    await ListExcludedFoodsAsync(
+                        query.Caller.HouseholdId,
+                        eaters,
+                        cancellationToken
+                    )
                 ),
-                PantryRules.DueSoon(stocked, query.Today)
+                PantryRules.FindDueSoonFoods(stocked, query.Today)
             )
         );
     }
@@ -78,7 +82,7 @@ public static class PantryHandlers
         var onHand = PantryRules.FindOnHandFoods(stocked);
         if (onHand.Count == 0)
             return Result.Ok(RecipePantryFit.NotStocked);
-        var excluded = await ExcludedFoodsAsync(
+        var excluded = await ListExcludedFoodsAsync(
             query.Caller.HouseholdId,
             eaters,
             cancellationToken
@@ -86,7 +90,7 @@ public static class PantryHandlers
         var substitutes = Substitutes.Curated.Without(excluded);
         var similar = SimilarFoods.Curated.Without(excluded);
         return Result.Ok(
-            RecipePantryFit.Of(
+            RecipePantryFit.AssessRecipe(
                 recipe
                     .IngredientGroups.SelectMany(g => g.Lines)
                     .Select(l => new RecipeLineText(recipe.Id, l.Id, l.Text, l.Food)),
@@ -95,7 +99,7 @@ public static class PantryHandlers
                 PantryRules.FindOutOfStockFoods(stocked),
                 substitutes,
                 similar,
-                PantryRules.DueSoon(stocked, query.Today)
+                PantryRules.FindDueSoonFoods(stocked, query.Today)
             )
         );
     }
@@ -113,13 +117,13 @@ public static class PantryHandlers
             is not { } recipe
         )
             return Result.Fail<PantryUseProposal>(new NoSuchRecipe());
-        if (CookLogRules.ScaleOf(query.ScaleNumerator, query.ScaleDenominator) is not { } scale)
+        if (CookLogRules.ParseScale(query.ScaleNumerator, query.ScaleDenominator) is not { } scale)
             return Result.Fail<PantryUseProposal>(
                 new CookLogScaleInvalid(CookLogRules.ScalePartMax)
             );
 
         return Result.Ok(
-            PantryUseProposal.Of(
+            PantryUseProposal.Propose(
                 recipe.IngredientGroups.SelectMany(g => g.Lines),
                 scale,
                 await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken),
@@ -128,7 +132,7 @@ public static class PantryHandlers
         );
     }
 
-    private static async Task<IReadOnlySet<string>> ExcludedFoodsAsync(
+    private static async Task<IReadOnlySet<string>> ListExcludedFoodsAsync(
         Guid householdId,
         IEaterRepository eaters,
         CancellationToken cancellationToken
@@ -208,7 +212,7 @@ public static class PantryHandlers
         foreach (var photo in photos)
         {
             if (
-                await ImportScanReading.UprightJpegAsync(photo, images, cancellationToken)
+                await ImportScanReading.RenderUprightJpegAsync(photo, images, cancellationToken)
                 is not { } jpeg
             )
                 return Result.Fail<PantryPhotoProposal>(new PantryPhotosInvalid());
@@ -250,18 +254,18 @@ public static class PantryHandlers
         var catalogue = await foods.GetAsync(cancellationToken);
         var current = await pantry.GetAsync(householdId, cancellationToken);
 
-        PantryPhotoFood? Proposed(Food food) =>
-            new(food.Id, food.Name, PantryPhotoReading.StockedIn(current, food.Id));
+        PantryPhotoFood? ToPhotoFood(Food food) =>
+            new(food.Id, food.Name, PantryPhotoReading.FindStockingLocation(current, food.Id));
 
         if (
-            await pantry.FoodOfBarcodeAsync(householdId, barcode, cancellationToken) is { } id
+            await pantry.FindFoodByBarcodeAsync(householdId, barcode, cancellationToken) is { } id
             && catalogue.Find(id) is { } remembered
         )
             return Result.Ok(
                 new PantryBarcodeLookup(
                     barcode.Digits,
                     PantryBarcodeSource.Household,
-                    Proposed(remembered),
+                    ToPhotoFood(remembered),
                     null
                 )
             );
@@ -274,12 +278,12 @@ public static class PantryHandlers
                 new PantryBarcodeLookup(barcode.Digits, PantryBarcodeSource.None, null, null)
             );
 
-        var match = BarcodeProductMatch.Of(outcome.Product, catalogue);
+        var match = BarcodeProductMatcher.MatchProduct(outcome.Product, catalogue);
         return Result.Ok(
             new PantryBarcodeLookup(
                 barcode.Digits,
                 PantryBarcodeSource.OpenFoodFacts,
-                match.Food is null ? null : Proposed(match.Food),
+                match.Food is null ? null : ToPhotoFood(match.Food),
                 match.ProductName
             )
         );
@@ -302,7 +306,7 @@ public static class PantryHandlers
             return Result.Fail<IReadOnlyList<SubstituteSuggestion>>(new NoSuchRecipe());
 
         var stocked = await pantry.GetAsync(query.Caller.HouseholdId, cancellationToken);
-        var excluded = await ExcludedFoodsAsync(
+        var excluded = await ListExcludedFoodsAsync(
             query.Caller.HouseholdId,
             eaters,
             cancellationToken
@@ -313,7 +317,7 @@ public static class PantryHandlers
             .IngredientGroups.SelectMany(g => g.Lines)
             .Select(l => new RecipeLineText(recipe.Id, l.Id, l.Text, l.Food))
             .ToList();
-        var fit = RecipePantryFit.Of(
+        var fit = RecipePantryFit.AssessRecipe(
             lines,
             catalogue,
             onHand,
@@ -322,7 +326,7 @@ public static class PantryHandlers
             SimilarFoods.None,
             new Dictionary<string, DateOnly>()
         );
-        var toBuy = SubstituteSuggestions.ToBuy(lines, fit, catalogue);
+        var toBuy = SubstituteSuggestions.SelectLinesToBuy(lines, fit, catalogue);
         var usable = onHand.Where(id => !excluded.Contains(id)).ToHashSet();
         List<string> names =
         [
@@ -339,7 +343,7 @@ public static class PantryHandlers
             query.Caller,
             ModelCapability.SuggestSubstitutes,
             SubstitutePrompt.Instructions,
-            SubstitutePrompt.Input(recipe, toBuy, names),
+            SubstitutePrompt.BuildInput(recipe, toBuy, names),
             cancellationToken
         );
         return asked.IsFailed
@@ -420,7 +424,7 @@ public static class PantryHandlers
     )
     {
         if (
-            !PantryRules.TryAmount(
+            !PantryRules.TryParseAmount(
                 command.AmountNumerator,
                 command.AmountDenominator,
                 command.AmountUnit,
@@ -450,7 +454,7 @@ public static class PantryHandlers
     }
 
     public static async Task<Result<PantryView>> Handle(
-        StockFoodsInPantry command,
+        MarkPantryFoodsOnHand command,
         IPantryRepository pantry,
         ILiveNotices notices,
         IFoodCatalogue foods,
@@ -493,7 +497,7 @@ public static class PantryHandlers
         foreach (var setting in command.Entries)
         {
             if (
-                !PantryRules.TryAmount(
+                !PantryRules.TryParseAmount(
                     setting.AmountNumerator,
                     setting.AmountDenominator,
                     setting.AmountUnit,
@@ -541,7 +545,7 @@ public static class PantryHandlers
     )
     {
         if (
-            !PantryRules.TryAmount(
+            !PantryRules.TryParseAmount(
                 command.AmountNumerator,
                 command.AmountDenominator,
                 command.AmountUnit,
@@ -632,12 +636,12 @@ public static class PantryHandlers
             cancellationToken
         );
         if (refused is { } problem)
-            return Result.Fail<PantryView>(ErrorOf(problem));
+            return Result.Fail<PantryView>(ToError(problem));
 
         var catalogue = await foods.GetAsync(cancellationToken);
         if (kept is null)
             return Result.Ok(
-                PantryRules.View(
+                PantryRules.BuildView(
                     await pantry.GetAsync(caller.HouseholdId, cancellationToken),
                     catalogue
                 )
@@ -649,10 +653,10 @@ public static class PantryHandlers
             kept.Version,
             cancellationToken
         );
-        return Result.Ok(PantryRules.View(kept, catalogue));
+        return Result.Ok(PantryRules.BuildView(kept, catalogue));
     }
 
-    private static Error ErrorOf(PantryProblem problem) =>
+    private static Error ToError(PantryProblem problem) =>
         problem switch
         {
             PantryProblem.NameMissing or PantryProblem.NameTooLong => new PantryNameInvalid(

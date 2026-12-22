@@ -204,7 +204,7 @@ public class DisablingAnAccount
     {
         var (ana, ben) = await AdminAndMemberAsync();
         var made = (
-            await App.Send<Result<IssuedAccessToken>>(new MakeAccessToken(ben.Caller, "Laptop"))
+            await App.Send<Result<IssuedAccessToken>>(new CreateAccessToken(ben.Caller, "Laptop"))
         ).Value;
 
         await App.Send<Result>(new DisableAccount(ana, ben.AccountId));
@@ -212,7 +212,7 @@ public class DisablingAnAccount
         await App.Send<Result>(new EnableAccount(ana, ben.AccountId));
         var after = await App.Send<Result<AccessTokenOwner>>(new ResolveAccessToken(made.Secret));
 
-        await Assert.That(during.HasError<InvalidAccessToken>()).IsTrue();
+        await Assert.That(during.HasError<AccessTokenInvalid>()).IsTrue();
         await Assert.That(after.IsSuccess).IsTrue();
         await Assert.That(after.Value.AccountId).IsEqualTo(ben.AccountId);
     }

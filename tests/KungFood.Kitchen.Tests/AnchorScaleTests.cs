@@ -15,13 +15,13 @@ public class AnchorScaleTests
     [MethodDataSource(nameof(Rows))]
     public async Task Every_row_scales_as_the_golden_table_says(AnchorFixtureRow row)
     {
-        var factor = AnchorScale.Factor(row.Line, row.Have, row.HaveUnit);
+        var factor = AnchorScale.CalculateFactor(row.Line, row.Have, row.HaveUnit);
 
         await Assert.That(factor).IsEqualTo(row.ExpectedFactor).Because($"row '{row.Id}' factor");
         if (factor is { } found)
         {
             await Assert
-                .That(AnchorScale.Offer(found))
+                .That(AnchorScale.OfferMultiplier(found))
                 .IsEqualTo(row.ExpectedOffer)
                 .Because($"row '{row.Id}' offer");
         }
@@ -35,7 +35,7 @@ public class AnchorScaleTests
     [MethodDataSource(nameof(WeightRows))]
     public async Task Every_by_weight_row_scales_as_the_golden_table_says(AnchorFixtureRow row)
     {
-        var factor = AnchorScale.FactorByWeight(
+        var factor = AnchorScale.CalculateFactorByWeight(
             row.Line,
             row.Have,
             row.HaveUnit!,
@@ -49,7 +49,7 @@ public class AnchorScaleTests
     [MethodDataSource(nameof(EachRows))]
     public async Task Every_by_each_row_scales_as_the_golden_table_says(AnchorFixtureRow row)
     {
-        var factor = AnchorScale.FactorByEach(row.Line, row.Have, row.PerLine!.Value);
+        var factor = AnchorScale.CalculateFactorByEach(row.Line, row.Have, row.PerLine!.Value);
 
         await AssertRow(row, factor);
     }
@@ -60,7 +60,7 @@ public class AnchorScaleTests
         if (factor is { } found)
         {
             await Assert
-                .That(AnchorScale.Offer(found))
+                .That(AnchorScale.OfferMultiplier(found))
                 .IsEqualTo(row.ExpectedOffer)
                 .Because($"row '{row.Id}' offer");
         }

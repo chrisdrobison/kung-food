@@ -9,7 +9,7 @@ Everything is in `Rules/<Slice>/`, one folder per slice (`Rules/Cookbooks/Cookbo
 ## Writing one
 
 1. Name it as behaviour: `An_update_with_a_bad_name_changes_nothing`.
-2. Call the domain's public API and assert on what it returns. A rule that takes the food catalogue uses `FoodSeed.Catalogue()`, the seed the migrator loads.
+2. Call the domain's public API and assert on what it returns. A rule that takes the food catalogue uses `FoodSeed.BuildCatalogue()`, the seed the migrator loads.
 3. Write the failing test first, and test each behaviour once.
 
 A fixture file a rule reads is linked into the output in `KungFood.Specs.csproj` (`Rules/Foods/ingredient-foods.tsv`, invented food texts with the expected food or `-`, that must match at least 85 percent of the texts with a food and none to a wrong food, [ADR 0044](../../doc/decisions/0044-food-catalogue.md)).

@@ -39,7 +39,7 @@ public interface IRecipeCommentRepository
     );
 
     /// <summary>False when the recipe has no comment with that id in the cookbook.</summary>
-    Task<bool> DeleteAsync(
+    Task<bool> RemoveAsync(
         Guid householdId,
         Guid cookbookId,
         Guid recipeId,

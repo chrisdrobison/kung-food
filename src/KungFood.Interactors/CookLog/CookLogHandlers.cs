@@ -26,7 +26,7 @@ public static class CookLogHandlers
             return Result.Fail<IReadOnlyList<CookLogEntry>>(new NoSuchRecipe());
 
         var entries = await cookLog.ListAsync(householdId, query.RecipeId, cancellationToken);
-        return Result.Ok(CookLogRules.NewestFirst(entries.Select(Tidy)));
+        return Result.Ok(CookLogRules.SortNewestFirst(entries.Select(SortVerdicts)));
     }
 
     public static async Task<Result<CookLogEntry>> Handle(
@@ -96,7 +96,7 @@ public static class CookLogHandlers
     }
 
     public static async Task<Result<CookLogEntry>> Handle(
-        ChangeCookLogEntry command,
+        UpdateCookLogEntry command,
         ICookLogRepository cookLog,
         IRecipeRepository recipes,
         IHouseholdRepository households,
@@ -167,7 +167,7 @@ public static class CookLogHandlers
         CancellationToken cancellationToken
     )
     {
-        if (WeekPlanRules.ProblemWithWeek(reference.Week) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(reference.Week) is { } problem)
             return Result.Fail<PlannedMeal>(new WeekInvalid(problem));
 
         var plan = await plans.GetAsync(householdId, reference.Week, cancellationToken);
@@ -176,7 +176,7 @@ public static class CookLogHandlers
         if (meal.Kind != PlannedMealKind.Recipe)
             return Result.Fail<PlannedMeal>(new PlannedMealNotRecipeMeal());
         if (meal.RecipeId != recipeId)
-            return Result.Fail<PlannedMeal>(new PlannedMealOtherRecipe());
+            return Result.Fail<PlannedMeal>(new PlannedMealRecipeMismatch());
         if (
             (
                 await cookLog.ListForPlannedMealsAsync(householdId, [meal.Id], cancellationToken)
@@ -189,7 +189,7 @@ public static class CookLogHandlers
     /// <summary>Builds the entry from the draft, keeping the id, recipe, recorder and time of <paramref name="basis"/>.</summary>
     private static async Task<Result<CookLogEntry>> BuildAsync(
         CookLogEntry basis,
-        CookLogDraft draft,
+        CookLogEntryInput draft,
         Guid householdId,
         IHouseholdRepository households,
         IEaterRepository eaters,
@@ -198,9 +198,9 @@ public static class CookLogHandlers
     )
     {
         var today = DateOnly.FromDateTime(now.UtcDateTime);
-        if (CookLogRules.DateProblem(draft.CookedOn, today) is { } dateProblem)
+        if (CookLogRules.FindDateProblem(draft.CookedOn, today) is { } dateProblem)
             return Result.Fail<CookLogEntry>(new CookLogDateInvalid(dateProblem));
-        if (CookLogRules.ScaleOf(draft.ScaleNumerator, draft.ScaleDenominator) is not { } scale)
+        if (CookLogRules.ParseScale(draft.ScaleNumerator, draft.ScaleDenominator) is not { } scale)
             return Result.Fail<CookLogEntry>(new CookLogScaleInvalid(CookLogRules.ScalePartMax));
 
         var note = CookLogRules.CleanNote(draft.Note);
@@ -208,7 +208,10 @@ public static class CookLogHandlers
             return Result.Fail<CookLogEntry>(new CookLogNoteTooLong(CookLogRules.NoteMaxLength));
 
         var roster = await households.FindAsync(householdId, cancellationToken) is { } household
-            ? EaterRules.Roster(household, await eaters.ListAsync(householdId, cancellationToken))
+            ? EaterRules.BuildRoster(
+                household,
+                await eaters.ListAsync(householdId, cancellationToken)
+            )
             : [];
         List<EaterVerdict> verdicts = [];
         foreach (var given in draft.Verdicts)
@@ -235,7 +238,7 @@ public static class CookLogHandlers
         }
 
         return Result.Ok(
-            Tidy(
+            SortVerdicts(
                 basis with
                 {
                     CookedOn = draft.CookedOn!.Value,
@@ -247,7 +250,7 @@ public static class CookLogHandlers
         );
     }
 
-    private static CookLogEntry Tidy(CookLogEntry entry) =>
+    private static CookLogEntry SortVerdicts(CookLogEntry entry) =>
         entry with
         {
             Verdicts =

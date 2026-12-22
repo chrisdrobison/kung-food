@@ -140,7 +140,7 @@ public class TurningTheCalendarFeedOnAndOff
         await App.Send<Result<IssuedCalendarFeed>>(new ReplaceCalendarFeed(sam));
 
         var read = await App.ReadFeed(secret);
-        var guess = await App.ReadFeed(CalendarFeedRules.NewSecret());
+        var guess = await App.ReadFeed(CalendarFeedRules.GenerateSecret());
         var replaced = await App.ReadFeed(first);
 
         await Assert.That(read.HasError<NoSuchCalendarFeed>()).IsTrue();

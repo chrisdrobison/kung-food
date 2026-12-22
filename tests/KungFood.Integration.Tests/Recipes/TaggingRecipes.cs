@@ -13,7 +13,7 @@ public class TaggingRecipes
 
     private Task<Result<Recipe>> Create(Caller who, string title, params string[] tags) =>
         App.Send<Result<Recipe>>(
-            new CreateRecipe(who, title, [], [], Facts: new RecipeFactsDraft(Tags: tags))
+            new CreateRecipe(who, title, [], [], Facts: new RecipeFactsInput(Tags: tags))
         );
 
     private Task<Result<Recipe>> Change(Caller who, Recipe current, params string[]? tags) =>
@@ -25,7 +25,7 @@ public class TaggingRecipes
                 current.Title,
                 [],
                 [],
-                tags is null ? null : new RecipeFactsDraft(Tags: tags)
+                tags is null ? null : new RecipeFactsInput(Tags: tags)
             )
         );
 

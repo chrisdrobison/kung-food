@@ -225,7 +225,7 @@ export const listArchiveRestores = <ThrowOnError extends boolean = true>(options
 /**
  * Starts bringing an uploaded archive into the household. Its recipes, photos and cookbooks are added in the background.
  *
- * Send one `multipart/form-data` part named `file`: the zip that `GET .../export` made, up to 100 MB. The zip is checked before anything is kept: it must be a Kung Food archive (a `manifest.json` of format version 1) and stay within the guards of ADR 0043. Only the layout of ADR 0042 is read. Every recipe becomes a new recipe with new ids, a restored recipe starts at version 1 and kept versions are not restored. A recipe the household already has with the same title and content is skipped, so bringing the same archive in twice adds nothing. The answer is the queued restore; read it from the `Location` address until its state is done or failed.
+ * Send one `multipart/form-data` part named `file`: the zip that `GET .../export` made, up to 100 MB. The zip is checked before anything is kept: it must be a Kung Food archive (a `manifest.json` of format version 1) and stay within the size and entry limits. Every recipe becomes a new recipe with new ids, a restored recipe starts at version 1 and kept versions are not restored. A recipe the household already has with the same title and content is skipped, so bringing the same archive in twice adds nothing. The answer is the queued restore; read it from the `Location` address until its state is done or failed.
  */
 export const startArchiveRestore = <ThrowOnError extends boolean = true>(options: Options<StartArchiveRestoreData, ThrowOnError>): RequestResult<StartArchiveRestoreResponses, StartArchiveRestoreErrors, ThrowOnError> => (options.client ?? client).post<StartArchiveRestoreResponses, StartArchiveRestoreErrors, ThrowOnError>({
     ...formDataBodySerializer,
@@ -408,14 +408,6 @@ export const getSignInMethods = <ThrowOnError extends boolean = true>(options?: 
  * Removes a linked outside login from the signed-in account. An account keeps at least one way to sign in.
  */
 export const unlinkExternalLogin = <ThrowOnError extends boolean = true>(options: Options<UnlinkExternalLoginData, ThrowOnError>): RequestResult<UnlinkExternalLoginResponses, UnlinkExternalLoginErrors, ThrowOnError> => (options.client ?? client).delete<UnlinkExternalLoginResponses, UnlinkExternalLoginErrors, ThrowOnError>({ url: '/api/auth/external-logins/{provider}/{subject}', ...options });
-
-/**
- * Reads a household's planned meals as an iCalendar feed.
- *
- * Holds the meals from four weeks before the current week to twelve weeks after it, as all-day events; weeks start on Monday and
- * the current week is the one of today's date in UTC. A meal marked not cooked is left out.
- */
-export const readCalendarFeed = <ThrowOnError extends boolean = true>(options: Options<ReadCalendarFeedData, ThrowOnError>): RequestResult<ReadCalendarFeedResponses, ReadCalendarFeedErrors, ThrowOnError> => (options.client ?? client).get<ReadCalendarFeedResponses, ReadCalendarFeedErrors, ThrowOnError>({ url: '/api/calendar/{secret}.ics', ...options });
 
 /**
  * Turns the feed off; its address stops working and is forgotten.
@@ -774,7 +766,7 @@ export const exportRecipe = <ThrowOnError extends boolean = true>(options: Optio
  * Downloads everything the household keeps of its recipes as one zip.
  *
  * The zip holds every recipe (a JSON-LD file), every kept version, every recipe photo, the cookbooks with their order, a README and a manifest with the counts.
- * It is written to the response as it is read, so a large household does not wait for the whole archive, and it holds only this household's data. The layout is in ADR 0042.
+ * It is written to the response as it is read, so a large household does not wait for the whole archive, and it holds only this household's data.
  */
 export const exportHousehold = <ThrowOnError extends boolean = true>(options: Options<ExportHouseholdData, ThrowOnError>): RequestResult<ExportHouseholdResponses, ExportHouseholdErrors, ThrowOnError> => (options.client ?? client).get<ExportHouseholdResponses, ExportHouseholdErrors, ThrowOnError>({ url: '/api/households/{householdId}/export', ...options });
 
@@ -1190,7 +1182,7 @@ export const getRecipePantryFit = <ThrowOnError extends boolean = true>(options:
 /**
  * Asks a model what on hand could stand in for the foods a recipe has to buy.
  *
- * A POST because it costs money: it changes nothing but the household's recorded model usage, and keeps nothing. The model is asked once, only for the lines whose fit is to buy (not a line with a substitute, a staple, on hand or unrecognised), and is given only foods that are have or low and that every eater eats; it names no id and no amount. Each food it names is matched to one catalogue food by code and must be one of those given, 1 to 3 of them. A suggestion that fails is left out whole; a sentence that is empty, over 90 characters, holds a digit or does not end in a full stop is left out and the foods are kept. When no line is to buy or no food is left to suggest, the model is not asked and the answer is empty. The recipe's fit does not change.
+ * It costs money and changes nothing but the household's recorded model usage, and keeps nothing. The model is asked once, only for the lines whose fit is to buy (not a line with a substitute, a staple, on hand or unrecognised), and is given only foods that are have or low and that every eater eats; it names no id and no amount. Each food it names is matched to one catalogue food by code and must be one of those given, 1 to 3 of them. A suggestion that fails is left out whole; a sentence that is empty, over 90 characters, holds a digit or does not end in a full stop is left out and the foods are kept. When no line is to buy or no food is left to suggest, the model is not asked and the answer is empty. The recipe's fit does not change.
  */
 export const suggestRecipeSubstitutes = <ThrowOnError extends boolean = true>(options: Options<SuggestRecipeSubstitutesData, ThrowOnError>): RequestResult<SuggestRecipeSubstitutesResponses, SuggestRecipeSubstitutesErrors, ThrowOnError> => (options.client ?? client).post<SuggestRecipeSubstitutesResponses, SuggestRecipeSubstitutesErrors, ThrowOnError>({ url: '/api/households/{householdId}/pantry/recipes/{recipeId}/suggestions', ...options });
 
@@ -1384,6 +1376,14 @@ export const removePantryStock = <ThrowOnError extends boolean = true>(options: 
  * A title page, a contents list, then each recipe on its own page, as HTML for the browser's print dialog. Every line is as it was written.
  */
 export const printCookbook = <ThrowOnError extends boolean = true>(options: Options<PrintCookbookData, ThrowOnError>): RequestResult<PrintCookbookResponses, PrintCookbookErrors, ThrowOnError> => (options.client ?? client).get<PrintCookbookResponses, PrintCookbookErrors, ThrowOnError>({ url: '/api/households/{householdId}/cookbooks/{cookbookId}/print', ...options });
+
+/**
+ * Reads a household's planned meals as an iCalendar feed.
+ *
+ * Holds the meals from four weeks before the current week to twelve weeks after it, as all-day events; weeks start on Monday and
+ * the current week is the one of today's date in UTC. A meal marked not cooked is left out.
+ */
+export const readCalendarFeed = <ThrowOnError extends boolean = true>(options: Options<ReadCalendarFeedData, ThrowOnError>): RequestResult<ReadCalendarFeedResponses, ReadCalendarFeedErrors, ThrowOnError> => (options.client ?? client).get<ReadCalendarFeedResponses, ReadCalendarFeedErrors, ThrowOnError>({ url: '/api/calendar/{secret}.ics', ...options });
 
 /**
  * Turns the cookbook's public page off.
@@ -1851,7 +1851,7 @@ export const addWeekToShoppingList = <ThrowOnError extends boolean = true>(optio
  * limit for some days; the rest are for everyone with no limit. `locked` keeps picks of an earlier answer: they stay on their days, count for the week's variety and overlap, are never proposed for another day and have no alternates, and only
  * the other days are chosen; a kept pick is checked against the rules of its night as it is now. `leftoversNights` gives that many days to leftovers: each is of the earliest pick one to three days before it that no other leftovers night is of, and that pick comes back at scale 2;
  * fewer are given when too few days have such a pick. `preferences` are wishes for the week, at most 12, kept by points that outweigh the others, so they never break a night's rules: `nights` (between `min` and `max` meals of a `meal` kind: a tag, a protein group or meatless), `day` (that day's pick is of the kind), `use-food` (recipes with a catalogue food are preferred) and `avoid-food` (a recipe with the food is never proposed or offered as an alternate). Each comes back in `preferences` in the order asked, with whether the week meets it. `pantryFirst` (`off`, `some` or `most`; `off` when left out) prefers recipes with less to buy given the household's pantry: a food counts as on hand when it is have or low in some location, spices, oils and baking staples are never to buy, and the setting only moves picks by a few points, so it never removes a recipe, breaks a night's rules or outweighs a wish; a pick says so when the pantry has its main foods. Except when `off`, a food of the pantry dated from today to the week's Sunday is to be used up: the first meal that uses it on or before its date earns week points (6 for `some`, 20 for `most`, for at most 3 foods a meal), still never above a wish, and says "Uses the chicken thigh by Thursday"; a food counts as on hand on a night only up to its last date. The same facts always give the same answer.
- * It changes nothing, and is a POST only because of its body. The client passes its own date as `today`.
+ * It changes nothing. The client passes its own date as `today`.
  */
 export const proposeWeek = <ThrowOnError extends boolean = true>(options: Options<ProposeWeekData, ThrowOnError>): RequestResult<ProposeWeekResponses, ProposeWeekErrors, ThrowOnError> => (options.client ?? client).post<ProposeWeekResponses, ProposeWeekErrors, ThrowOnError>({
     url: '/api/households/{householdId}/week-plans/{monday}/proposal',
@@ -1868,7 +1868,6 @@ export const proposeWeek = <ThrowOnError extends boolean = true>(options: Option
  * A model reads the text; it changes nothing and keeps nothing, and no preference applies until the member sends it with a proposal request.
  * The answer gives, in the shape a proposal request takes, the `preferences` that were understood (a tag is the household's spelling, a food is a catalogue food), the time limits for nights, the parts of the text that could not be placed
  * in the member's own words, and the wishes that disagree. An allergy, a person, a cost or anything else outside those kinds is never turned into a preference: it comes back in `notUnderstood`. At most 12 preferences; a tag the household has no recipe with, a food the catalogue does not know or a day not in `days` is left out and its words come back.
- * A POST only because of its body.
  */
 export const readWeekWishes = <ThrowOnError extends boolean = true>(options: Options<ReadWeekWishesData, ThrowOnError>): RequestResult<ReadWeekWishesResponses, ReadWeekWishesErrors, ThrowOnError> => (options.client ?? client).post<ReadWeekWishesResponses, ReadWeekWishesErrors, ThrowOnError>({
     url: '/api/households/{householdId}/week-plans/{monday}/wishes',

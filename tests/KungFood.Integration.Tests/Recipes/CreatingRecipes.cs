@@ -21,7 +21,7 @@ public class CreatingRecipes
             new CreateRecipe(
                 sam,
                 "Salad",
-                [new IngredientGroupDraft(null, [Line("a handful of leaves")])],
+                [new IngredientGroupInput(null, [Line("a handful of leaves")])],
                 []
             )
         );
@@ -58,30 +58,30 @@ public class CreatingRecipes
         var blankLine = await Refusal(sam, [Group(Line(" "))], []);
         var badUnit = await Refusal(
             sam,
-            [Group(Line("x"), new IngredientLineDraft("1 pinch salt", 1, 1, "pinch", null, null))],
+            [Group(Line("x"), new IngredientLineInput("1 pinch salt", 1, 1, "pinch", null, null))],
             []
         );
         var unitWithoutAmount = await Refusal(
             sam,
-            [Group(new IngredientLineDraft("cups", null, null, "cup", null, null))],
+            [Group(new IngredientLineInput("cups", null, null, "cup", null, null))],
             []
         );
         var zeroDenominator = await Refusal(
             sam,
-            [Group(new IngredientLineDraft("x", 1, 0, null, null, null))],
+            [Group(new IngredientLineInput("x", 1, 0, null, null, null))],
             []
         );
         var halfAQuantity = await Refusal(
             sam,
-            [Group(new IngredientLineDraft("x", 1, null, null, null, null))],
+            [Group(new IngredientLineInput("x", 1, null, null, null, null))],
             []
         );
         var blankStep = await Refusal(
             sam,
             [],
             [
-                new StepGroupDraft(null, [new("Fine."), new("Fine.")]),
-                new StepGroupDraft(null, [new("Fine."), new(null)]),
+                new StepGroupInput(null, [new("Fine."), new("Fine.")]),
+                new StepGroupInput(null, [new("Fine."), new(null)]),
             ]
         );
         var longTitle = await App.Send<Result<Recipe>>(
@@ -104,17 +104,17 @@ public class CreatingRecipes
 
         var below = await Refusal(
             sam,
-            [Group(new IngredientLineDraft("x", 2, 1, "cup", null, null, 1, 1))],
+            [Group(new IngredientLineInput("x", 2, 1, "cup", null, null, 1, 1))],
             []
         );
         var withoutLower = await Refusal(
             sam,
-            [Group(new IngredientLineDraft("x", null, null, null, null, null, 2, 1))],
+            [Group(new IngredientLineInput("x", null, null, null, null, null, 2, 1))],
             []
         );
         var halfBound = await Refusal(
             sam,
-            [Group(new IngredientLineDraft("x", 1, 1, null, null, null, 2, null))],
+            [Group(new IngredientLineInput("x", 1, 1, null, null, null, 2, null))],
             []
         );
 
@@ -141,8 +141,8 @@ public class CreatingRecipes
 
     private async Task<string> Refusal(
         Caller account,
-        IReadOnlyList<IngredientGroupDraft> ingredients,
-        IReadOnlyList<StepGroupDraft> steps
+        IReadOnlyList<IngredientGroupInput> ingredients,
+        IReadOnlyList<StepGroupInput> steps
     )
     {
         var refused = await App.Send<Result<Recipe>>(
@@ -151,7 +151,7 @@ public class CreatingRecipes
         return ((RecipeInvalid)refused.Errors.Single()).Field;
     }
 
-    private IngredientGroupDraft Group(params IngredientLineDraft[] lines) => new(null, lines);
+    private IngredientGroupInput Group(params IngredientLineInput[] lines) => new(null, lines);
 
-    private IngredientLineDraft Line(string text) => new(text, null, null, null, null, null);
+    private IngredientLineInput Line(string text) => new(text, null, null, null, null, null);
 }

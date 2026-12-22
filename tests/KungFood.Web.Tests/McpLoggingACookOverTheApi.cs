@@ -79,7 +79,7 @@ public class McpLoggingACookOverTheApi
         await Assert.That(sent.Entry.Note).IsEqualTo("Added chili flakes");
         await Assert
             .That(sent.Entry.Verdicts.Single())
-            .IsEqualTo(new CookLogVerdictDraft(Sam, Verdict.Loved, "Seconds"));
+            .IsEqualTo(new CookLogVerdictInput(Sam, Verdict.Loved, "Seconds"));
         await Assert.That(logged.IsToolError).IsFalse().Because(logged.Body);
         await Assert.That(logged.Structured.GetProperty("id").GetGuid()).IsEqualTo(entry.Id);
         await Assert.That(logged.Structured.GetProperty("recipeId").GetGuid()).IsEqualTo(Recipe);

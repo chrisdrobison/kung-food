@@ -11,7 +11,7 @@ internal static class PlanningExamples
 
     public static DateOnly Day(int fromMonday) => Week.AddDays(fromMonday);
 
-    public static WeekPlan Empty => WeekPlanRules.Empty(Week);
+    public static WeekPlan Empty => WeekPlanRules.CreateEmptyPlan(Week);
 
     public static PlannedMeal RecipeMeal(
         DateOnly day,

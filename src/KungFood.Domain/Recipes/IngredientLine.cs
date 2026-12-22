@@ -34,7 +34,7 @@ public sealed record IngredientLine(
     public Rational? SubRecipeScale =>
         SubRecipeTitle is null
             ? null
-            : Kitchen.SubRecipeScale.Factor(
+            : Kitchen.SubRecipeScale.CalculateFactor(
                 Quantity,
                 Food,
                 SubRecipeYield?.Amount,

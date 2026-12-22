@@ -18,7 +18,7 @@ import {
   type CookbookShareRole,
   type RecipeDetail,
   type RecipeListItem,
-  type UpdatedRecipe,
+  type RecipeUpdate,
 } from '@/api'
 import type { SectionIds } from '@/features/cookbook/cookbookLayout'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
@@ -166,7 +166,7 @@ export async function loadSharedRecipeDetail(cookbookId: string, recipeId: strin
   return (await getSharedRecipe({ path: { householdId, cookbookId, recipeId } })).data
 }
 
-export async function saveSharedRecipe(cookbookId: string, recipeId: string, body: UpdatedRecipe): Promise<RecipeDetail> {
+export async function saveSharedRecipe(cookbookId: string, recipeId: string, body: RecipeUpdate): Promise<RecipeDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await updateSharedRecipe({ path: { householdId, cookbookId, recipeId }, body })).data
 }

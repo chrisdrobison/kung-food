@@ -11,8 +11,12 @@ public static class InvitationRules
         Guid householdId,
         Guid createdBy,
         DateTimeOffset now
-    ) => new(new Invitation(id, householdId, createdBy, now, now + Lifetime), UrlSafeToken.New());
+    ) =>
+        new(
+            new Invitation(id, householdId, createdBy, now, now + Lifetime),
+            UrlSafeToken.Generate()
+        );
 
     /// <summary>The SHA-256 of the token, which is all that is stored. Null for text that cannot be a token we issued.</summary>
-    public static byte[]? HashOf(string? token) => UrlSafeToken.HashOf(token);
+    public static byte[]? HashToken(string? token) => UrlSafeToken.HashToken(token);
 }

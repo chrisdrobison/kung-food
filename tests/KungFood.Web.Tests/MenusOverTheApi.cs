@@ -28,7 +28,7 @@ public class MenusOverTheApi
     {
         var turkey = new MenuDish(DishId, RecipeId, "Roast turkey", new Rational(3, 2));
         var menu = new Menu(MenuId, "Christmas dinner", Christmas, new TimeOnly(17, 0), [turkey]);
-        return MenuRules.View(
+        return MenuRules.BuildView(
             menu,
             new Dictionary<Guid, Domain.Recipes.RecipeListing>
             {
@@ -155,7 +155,7 @@ public class MenusOverTheApi
     public async Task Changing_a_menu_sends_the_name_day_and_time_and_is_a_200_of_the_menu()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<ChangeMenu>(c =>
+        site.Bus.WhenInvokedMessageOf<UpdateMenu>(c =>
                 c.MenuId == MenuId
                 && c.Name == "Boxing day"
                 && c.Date == Christmas.AddDays(1)
@@ -213,7 +213,7 @@ public class MenusOverTheApi
     public async Task Changing_a_dishs_scale_is_a_200_of_the_menu()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<ChangeMenuDish>(c =>
+        site.Bus.WhenInvokedMessageOf<UpdateMenuDish>(c =>
                 c.MenuId == MenuId
                 && c.DishId == DishId
                 && c.ScaleNumerator == 2

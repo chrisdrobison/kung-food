@@ -15,18 +15,18 @@ internal static class McpHosting
             .Services.AddAuthentication()
             .AddScheme<
                 Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
-                AccessTokenAuthentication
-            >(AccessTokenAuthentication.SchemeName, _ => { });
+                AccessTokenAuthenticationHandler
+            >(AccessTokenAuthenticationHandler.SchemeName, _ => { });
         builder
             .Services.AddAuthorizationBuilder()
             .AddPolicy(McpAccessPolicy.Name, policy =>
                 policy
-                    .AddAuthenticationSchemes(AccessTokenAuthentication.SchemeName)
+                    .AddAuthenticationSchemes(AccessTokenAuthenticationHandler.SchemeName)
                     .RequireAuthenticatedUser()
             )
             .AddPolicy(McpAccessPolicy.ChangeShoppingList, policy =>
                 policy
-                    .AddAuthenticationSchemes(AccessTokenAuthentication.SchemeName)
+                    .AddAuthenticationSchemes(AccessTokenAuthenticationHandler.SchemeName)
                     .RequireAuthenticatedUser()
                     .AddRequirements(
                         new McpPermissionRequirement(AccessTokenPermissions.ChangeShoppingList)
@@ -34,7 +34,7 @@ internal static class McpHosting
             )
             .AddPolicy(McpAccessPolicy.ChangeWeekPlan, policy =>
                 policy
-                    .AddAuthenticationSchemes(AccessTokenAuthentication.SchemeName)
+                    .AddAuthenticationSchemes(AccessTokenAuthenticationHandler.SchemeName)
                     .RequireAuthenticatedUser()
                     .AddRequirements(
                         new McpPermissionRequirement(AccessTokenPermissions.ChangeWeekPlan)
@@ -42,7 +42,7 @@ internal static class McpHosting
             )
             .AddPolicy(McpAccessPolicy.ChangeRecipes, policy =>
                 policy
-                    .AddAuthenticationSchemes(AccessTokenAuthentication.SchemeName)
+                    .AddAuthenticationSchemes(AccessTokenAuthenticationHandler.SchemeName)
                     .RequireAuthenticatedUser()
                     .AddRequirements(
                         new McpPermissionRequirement(AccessTokenPermissions.ChangeRecipes)
@@ -50,7 +50,7 @@ internal static class McpHosting
             )
             .AddPolicy(McpAccessPolicy.ChangeCookLog, policy =>
                 policy
-                    .AddAuthenticationSchemes(AccessTokenAuthentication.SchemeName)
+                    .AddAuthenticationSchemes(AccessTokenAuthenticationHandler.SchemeName)
                     .RequireAuthenticatedUser()
                     .AddRequirements(
                         new McpPermissionRequirement(AccessTokenPermissions.ChangeCookLog)
@@ -67,9 +67,9 @@ internal static class McpHosting
                     Version = "1",
                 };
                 options.ServerInstructions =
-                    "Kung Food is a household's recipes, cookbooks, meal plan and shopping list. Most tools only read and change nothing; get_planning_context, propose_week_plan and validate_plan read and save nothing. "
+                    "Kung Food is a household's recipes, cookbooks, meal plan and shopping list. Most tools only read and change nothing; get_planning_context, propose_week_plan and validate_week_plan read and save nothing. "
                     + "update_shopping_list, listed only for a token made to change the shopping list, adds, checks off and removes items; it removes only when the person has agreed. "
-                    + "commit_week_plan, listed only for a token made to change the meal plan, adds meals to a week and never moves or removes one, and refuses a meal with an allergy conflict, so check a plan with validate_plan first; add only what the person has agreed to. "
+                    + "commit_week_plan, listed only for a token made to change the meal plan, adds meals to a week and never moves or removes one, and refuses a meal with an allergy conflict, so check a plan with validate_week_plan first; add only what the person has agreed to. "
                     + "save_recipe, listed only for a token made to add and change recipes, makes a recipe from ingredient lines as a cook would write them, which the server reads, or replaces a whole recipe you read with get_recipe; every change is kept as a version the person can restore, and it never deletes a recipe or touches its photo. "
                     + "import_recipe, listed only for a token made to add and change recipes, sends a web address or recipe text to the app's import and waits briefly for the draft; it saves no recipe, because the member reviews and saves the draft in the app. "
                     + "log_cook, listed only for a token made to change the cook log, records one cook of a recipe with a date, an exact scale, a note and a verdict per eater (ids from get_week_plan); it adds an entry and never changes or deletes one. "

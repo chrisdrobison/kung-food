@@ -14,10 +14,11 @@ internal sealed class JsonLdRecipeMapper(
 
     public ExtractedRecipe? Map(JsonElement node)
     {
-        var title = Text(Get(node, "name")) ?? Text(Get(node, "headline"));
-        var ingredients = Ingredients(node);
+        var title = ReadText(ResolveProperty(node, "name"))
+            ?? ReadText(ResolveProperty(node, "headline"));
+        var ingredients = ReadIngredients(node);
         var steps = new StepSectionsBuilder();
-        AddInstructions(Get(node, "recipeInstructions"), steps, 0);
+        AddInstructions(ResolveProperty(node, "recipeInstructions"), steps, 0);
         var sections = steps.Build();
         if (title is null && ingredients.Count == 0 && sections.Count == 0)
             return null;
@@ -28,31 +29,31 @@ internal sealed class JsonLdRecipeMapper(
             Ingredients = ingredients,
             StepSections = sections,
             Notes = steps.Notes,
-            Keywords = Words(Get(node, "keywords")),
-            Categories = Words(Get(node, "recipeCategory")),
-            Cuisines = Words(Get(node, "recipeCuisine")),
-            Yield = Yield(Get(node, "recipeYield")),
-            PrepTime = IsoDuration.Parse(Text(Get(node, "prepTime"))),
-            CookTime = IsoDuration.Parse(Text(Get(node, "cookTime"))),
-            TotalTime = IsoDuration.Parse(Text(Get(node, "totalTime"))),
-            ImageUrl = Image(Get(node, "image"), 0),
-            Author = Text(Get(node, "author")),
+            Keywords = ReadWords(ResolveProperty(node, "keywords")),
+            Categories = ReadWords(ResolveProperty(node, "recipeCategory")),
+            Cuisines = ReadWords(ResolveProperty(node, "recipeCuisine")),
+            Yield = ReadYield(ResolveProperty(node, "recipeYield")),
+            PrepTime = IsoDuration.Parse(ReadText(ResolveProperty(node, "prepTime"))),
+            CookTime = IsoDuration.Parse(ReadText(ResolveProperty(node, "cookTime"))),
+            TotalTime = IsoDuration.Parse(ReadText(ResolveProperty(node, "totalTime"))),
+            ImageUrl = ReadImage(ResolveProperty(node, "image"), 0),
+            Author = ReadText(ResolveProperty(node, "author")),
             SourceUrl = canonical
-                ?? PageUrls.Absolute(Text(Get(node, "url")), pageUrl)
+                ?? PageUrls.ResolveAbsolute(ReadText(ResolveProperty(node, "url")), pageUrl)
                 ?? pageUrl.ToString(),
-            Description = Text(Get(node, "description")),
+            Description = ReadText(ResolveProperty(node, "description")),
             Method = ExtractionSource.JsonLd,
         };
     }
 
-    private JsonElement? Get(JsonElement node, string name) =>
+    private JsonElement? ResolveProperty(JsonElement node, string name) =>
         node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out var value)
             ? JsonLdNodes.Resolve(value, ids)
             : null;
 
-    private string? Text(JsonElement? value) => Text(value, 0);
+    private string? ReadText(JsonElement? value) => ReadText(value, 0);
 
-    private string? Text(JsonElement? value, int depth)
+    private string? ReadText(JsonElement? value, int depth)
     {
         if (value is not { } element || depth > MaxDepth)
             return null;
@@ -66,17 +67,17 @@ internal sealed class JsonLdRecipeMapper(
             case JsonValueKind.Array:
                 return element
                     .EnumerateArray()
-                    .Select(item => Text(item, depth + 1))
+                    .Select(item => ReadText(item, depth + 1))
                     .FirstOrDefault(item => item is not null);
             case JsonValueKind.Object:
-                return Text(Get(element, "name"), depth + 1)
-                    ?? Text(Get(element, "@value"), depth + 1);
+                return ReadText(ResolveProperty(element, "name"), depth + 1)
+                    ?? ReadText(ResolveProperty(element, "@value"), depth + 1);
             default:
                 return null;
         }
     }
 
-    private List<string> Words(JsonElement? value)
+    private List<string> ReadWords(JsonElement? value)
     {
         var found = new List<string>();
         CollectWords(value, found, 0);
@@ -92,16 +93,16 @@ internal sealed class JsonLdRecipeMapper(
         if (element.ValueKind == JsonValueKind.Array)
             foreach (var item in element.EnumerateArray())
                 CollectWords(item, found, depth + 1);
-        else if (Text(element) is { } text)
+        else if (ReadText(element) is { } text)
             found.Add(text);
     }
 
-    private IReadOnlyList<string> Ingredients(JsonElement node)
+    private IReadOnlyList<string> ReadIngredients(JsonElement node)
     {
         var lines = new List<string>();
-        AddIngredients(Get(node, "recipeIngredient"), lines, 0);
+        AddIngredients(ResolveProperty(node, "recipeIngredient"), lines, 0);
         if (lines.Count == 0)
-            AddIngredients(Get(node, "ingredients"), lines, 0);
+            AddIngredients(ResolveProperty(node, "ingredients"), lines, 0);
 
         return lines;
     }
@@ -113,11 +114,11 @@ internal sealed class JsonLdRecipeMapper(
 
         element = JsonLdNodes.Resolve(element, ids);
         if (element.ValueKind == JsonValueKind.String && depth == 0)
-            lines.AddRange(TextCleaner.Lines(element.GetString()));
+            lines.AddRange(TextCleaner.CleanLines(element.GetString()));
         else if (element.ValueKind == JsonValueKind.Array)
             foreach (var item in element.EnumerateArray())
                 AddIngredients(item, lines, depth + 1);
-        else if (Text(element) is { } line)
+        else if (ReadText(element) is { } line)
             lines.Add(line);
     }
 
@@ -130,7 +131,7 @@ internal sealed class JsonLdRecipeMapper(
         switch (element.ValueKind)
         {
             case JsonValueKind.String:
-                foreach (var line in TextCleaner.Lines(element.GetString()))
+                foreach (var line in TextCleaner.CleanLines(element.GetString()))
                     steps.Add(line);
                 break;
             case JsonValueKind.Array:
@@ -147,30 +148,37 @@ internal sealed class JsonLdRecipeMapper(
     {
         if (JsonLdNodes.IsOfType(node, "HowToTip"))
         {
-            if ((Text(Get(node, "text")) ?? Text(Get(node, "name"))) is { } tip)
+            if (
+                (
+                    ReadText(ResolveProperty(node, "text"))
+                    ?? ReadText(ResolveProperty(node, "name"))
+                ) is
+                { } tip
+            )
                 steps.Notes.Add(tip);
         }
         else if (JsonLdNodes.IsOfType(node, "HowToSection"))
         {
-            steps.BeginSection(Text(Get(node, "name")));
-            AddInstructions(Get(node, "itemListElement"), steps, depth + 1);
+            steps.BeginSection(ReadText(ResolveProperty(node, "name")));
+            AddInstructions(ResolveProperty(node, "itemListElement"), steps, depth + 1);
             steps.EndSection();
         }
         else
         {
-            var step = Text(Get(node, "text")) ?? Text(Get(node, "name"));
+            var step = ReadText(ResolveProperty(node, "text"))
+                ?? ReadText(ResolveProperty(node, "name"));
             if (step is not null)
             {
                 steps.Add(step);
                 return;
             }
 
-            AddInstructions(Get(node, "itemListElement"), steps, depth + 1);
-            AddInstructions(Get(node, "item"), steps, depth + 1);
+            AddInstructions(ResolveProperty(node, "itemListElement"), steps, depth + 1);
+            AddInstructions(ResolveProperty(node, "item"), steps, depth + 1);
         }
     }
 
-    private string? Image(JsonElement? value, int depth)
+    private string? ReadImage(JsonElement? value, int depth)
     {
         if (value is not { } element || depth > MaxDepth)
             return null;
@@ -179,21 +187,21 @@ internal sealed class JsonLdRecipeMapper(
         switch (element.ValueKind)
         {
             case JsonValueKind.String:
-                return PageUrls.Absolute(element.GetString(), pageUrl);
+                return PageUrls.ResolveAbsolute(element.GetString(), pageUrl);
             case JsonValueKind.Array:
                 return element
                     .EnumerateArray()
-                    .Select(item => Image(item, depth + 1))
+                    .Select(item => ReadImage(item, depth + 1))
                     .FirstOrDefault(url => url is not null);
             case JsonValueKind.Object:
-                return Image(Get(element, "url"), depth + 1)
-                    ?? Image(Get(element, "contentUrl"), depth + 1);
+                return ReadImage(ResolveProperty(element, "url"), depth + 1)
+                    ?? ReadImage(ResolveProperty(element, "contentUrl"), depth + 1);
             default:
                 return null;
         }
     }
 
-    private string? Yield(JsonElement? value)
+    private string? ReadYield(JsonElement? value)
     {
         var candidates = new List<string>();
         CollectYield(value, candidates, 0);
@@ -216,7 +224,7 @@ internal sealed class JsonLdRecipeMapper(
                     CollectYield(item, candidates, depth + 1);
                 break;
             default:
-                if (Text(element) is { } text)
+                if (ReadText(element) is { } text)
                     candidates.Add(text);
                 break;
         }

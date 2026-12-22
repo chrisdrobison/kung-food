@@ -19,7 +19,7 @@ namespace KungFood.Web.Controllers;
 [Authorize(Policy = InstanceAdminPolicy.Name)]
 public sealed class AdminController(
     IMessageBus bus,
-    ExternalProviders providers,
+    SignInAvailability providers,
     IConfiguration configuration
 ) : ControllerBase
 {
@@ -29,7 +29,9 @@ public sealed class AdminController(
     [HttpGet("overview", Name = "GetAdminOverview")]
     [ProducesResponseType<AdminOverview>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<AdminOverview>> Overview(CancellationToken cancellationToken) =>
+    public async Task<ActionResult<AdminOverview>> GetOverview(
+        CancellationToken cancellationToken
+    ) =>
         Ok(
             (
                 await bus.InvokeAsync<Result<AdminOverviewSummary>>(
@@ -47,7 +49,7 @@ public sealed class AdminController(
     [HttpGet("accounts", Name = "ListAdminAccounts")]
     [ProducesResponseType<AdminAccountList>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<AdminAccountList>> Accounts(
+    public async Task<ActionResult<AdminAccountList>> ListAccounts(
         [FromQuery] string? search,
         [FromQuery] int page = 1,
         CancellationToken cancellationToken = default
@@ -58,7 +60,7 @@ public sealed class AdminController(
                     new ListAdminAccounts(search, page),
                     cancellationToken
                 )
-            ).Value.ToList()
+            ).Value.ToAccountList()
         );
 
     /// <summary>Lists the server's households with their size and what they spent on models this month, 50 to a page. Never shows a household's content.</summary>
@@ -70,7 +72,7 @@ public sealed class AdminController(
     [HttpGet("households", Name = "ListAdminHouseholds")]
     [ProducesResponseType<AdminHouseholdList>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<AdminHouseholdList>> Households(
+    public async Task<ActionResult<AdminHouseholdList>> ListHouseholds(
         [FromQuery] string? search,
         [FromQuery] string? sort,
         [FromQuery] int page = 1,
@@ -91,7 +93,7 @@ public sealed class AdminController(
                     ),
                     cancellationToken
                 )
-            ).Value.ToList()
+            ).Value.ToHouseholdList()
         );
 
     /// <summary>Suspends a household: its members cannot open it, and its share links, public cookbooks, cookbook shares, calendar feed and MCP connections stop answering. Nothing is deleted. A household already suspended changes and records nothing.</summary>
@@ -104,10 +106,10 @@ public sealed class AdminController(
     public async Task<ActionResult> SuspendHousehold(Guid id, CancellationToken cancellationToken)
     {
         var result = await bus.InvokeAsync<Result>(
-            new SuspendHousehold(User.AccountId(), id),
+            new SuspendHousehold(User.GetAccountId(), id),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
     /// <summary>Resumes a suspended household: its members open it again and everything it shared works again. A household that is not suspended changes and records nothing.</summary>
@@ -120,10 +122,10 @@ public sealed class AdminController(
     public async Task<ActionResult> ResumeHousehold(Guid id, CancellationToken cancellationToken)
     {
         var result = await bus.InvokeAsync<Result>(
-            new ResumeHousehold(User.AccountId(), id),
+            new ResumeHousehold(User.GetAccountId(), id),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
     /// <summary>Deletes a suspended household and everything in it: its recipes, photos, files, cookbooks, plans, lists and pantry. Its members keep their accounts, and copies other households saved stay. It cannot be undone. The household is marked as being deleted and a background job does the work; asking again for one being deleted starts the job again. Needs a sign-in of the last 5 minutes.</summary>
@@ -142,20 +144,20 @@ public sealed class AdminController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult> DeleteHousehold(
         Guid id,
-        AdminHouseholdDeletion request,
+        AdminHouseholdDeletionRequest request,
         CancellationToken cancellationToken
     )
     {
         var result = await bus.InvokeAsync<Result>(
-            new DeleteHousehold(
-                User.AccountId(),
+            new DeleteSuspendedHousehold(
+                User.GetAccountId(),
                 id,
                 request.Name,
-                await HttpContext.SignedInAtAsync()
+                await HttpContext.ReadSignedInAtAsync()
             ),
             cancellationToken
         );
-        return result.IsSuccess ? Accepted() : Refused(result);
+        return result.IsSuccess ? Accepted() : ToRefusal(result);
     }
 
     /// <summary>Gives a household its own monthly model budget. 0 turns built-in AI off for it. Saving the budget it already has changes and records nothing.</summary>
@@ -175,10 +177,10 @@ public sealed class AdminController(
     )
     {
         var result = await bus.InvokeAsync<Result>(
-            new SetHouseholdModelBudget(User.AccountId(), id, request.Usd),
+            new SetHouseholdModelBudget(User.GetAccountId(), id, request.Usd),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
     /// <summary>Takes a household's own budget away, so it has the server's default. A household with none changes and records nothing.</summary>
@@ -194,10 +196,10 @@ public sealed class AdminController(
     )
     {
         var result = await bus.InvokeAsync<Result>(
-            new SetHouseholdModelBudget(User.AccountId(), id, null),
+            new SetHouseholdModelBudget(User.GetAccountId(), id, null),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
     /// <summary>Gives a household its own storage quota, or no limit. Saving the quota it already has changes and records nothing.</summary>
@@ -217,10 +219,10 @@ public sealed class AdminController(
     )
     {
         var result = await bus.InvokeAsync<Result>(
-            new SetHouseholdStorageQuota(User.AccountId(), id, request.Mb),
+            new SetHouseholdStorageQuota(User.GetAccountId(), id, request.Mb),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
     /// <summary>Takes a household's own storage quota away, so it has the server's default. A household with none changes and records nothing.</summary>
@@ -236,10 +238,10 @@ public sealed class AdminController(
     )
     {
         var result = await bus.InvokeAsync<Result>(
-            new ClearHouseholdStorageQuota(User.AccountId(), id),
+            new ClearHouseholdStorageQuota(User.GetAccountId(), id),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
     /// <summary>Reads the settings of the whole server that an admin can change.</summary>
@@ -276,14 +278,14 @@ public sealed class AdminController(
     {
         var result = await bus.InvokeAsync<Result>(
             new SetServerSettings(
-                User.AccountId(),
+                User.GetAccountId(),
                 request.ModelBudgetUsd,
                 request.StorageQuotaMb,
                 request.ModelCeilingUsd
             ),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
     /// <summary>Lists what instance admins did, newest first, 50 to a page.</summary>
@@ -295,7 +297,7 @@ public sealed class AdminController(
     [HttpGet("activity", Name = "ListAdminActions")]
     [ProducesResponseType<AdminActionList>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<AdminActionList>> Activity(
+    public async Task<ActionResult<AdminActionList>> ListActions(
         [FromQuery] Guid? admin,
         [FromQuery] Guid? target,
         [FromQuery] int page = 1,
@@ -307,7 +309,7 @@ public sealed class AdminController(
                     new ListAdminActions(admin, target, page),
                     cancellationToken
                 )
-            ).Value.ToList()
+            ).Value.ToActionList()
         );
 
     /// <summary>Makes an account an instance admin. Needs a sign-in of the last 5 minutes.</summary>
@@ -322,10 +324,10 @@ public sealed class AdminController(
     public async Task<ActionResult> Grant(Guid id, CancellationToken cancellationToken)
     {
         var result = await bus.InvokeAsync<Result>(
-            new GrantAdmin(User.AccountId(), id, await HttpContext.SignedInAtAsync()),
+            new GrantAdmin(User.GetAccountId(), id, await HttpContext.ReadSignedInAtAsync()),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
     /// <summary>Takes instance admin from an account, the caller's own included. Needs a sign-in of the last 5 minutes.</summary>
@@ -342,10 +344,10 @@ public sealed class AdminController(
     public async Task<ActionResult> Revoke(Guid id, CancellationToken cancellationToken)
     {
         var result = await bus.InvokeAsync<Result>(
-            new RevokeAdmin(User.AccountId(), id, await HttpContext.SignedInAtAsync()),
+            new RevokeAdmin(User.GetAccountId(), id, await HttpContext.ReadSignedInAtAsync()),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
     /// <summary>Names the households that deleting the account would delete too, because it is their only member.</summary>
@@ -355,7 +357,7 @@ public sealed class AdminController(
     [HttpGet("accounts/{id:guid}/deletion", Name = "GetAccountDeletionPreview")]
     [ProducesResponseType<AccountDeletionPreview>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<AccountDeletionPreview>> DeletionPreview(
+    public async Task<ActionResult<AccountDeletionPreview>> PreviewAccountDeletion(
         Guid id,
         CancellationToken cancellationToken
     )
@@ -366,7 +368,7 @@ public sealed class AdminController(
         );
         return result.IsSuccess
             ? Ok(new AccountDeletionPreview(result.Value.HouseholdNames))
-            : Refused(result);
+            : ToRefusal(result);
     }
 
     /// <summary>Deletes an account, the caller's own included: its sign-ins, access tokens, OAuth connections and sessions go, and each household it was the only member of is suspended and deleted. What it made in other households stays. It cannot be undone. Needs a sign-in of the last 5 minutes. A caller deleting their own account is signed out.</summary>
@@ -385,18 +387,18 @@ public sealed class AdminController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
     public async Task<ActionResult> DeleteAccount(
         Guid id,
-        AccountDeletion request,
+        AccountDeletionRequest request,
         [FromServices] SignInManager<SessionAccount> signIn,
         CancellationToken cancellationToken
     )
     {
-        var actor = User.AccountId();
+        var actor = User.GetAccountId();
         var result = await bus.InvokeAsync<Result>(
-            new DeleteAccount(actor, id, request.Email, await HttpContext.SignedInAtAsync()),
+            new DeleteAccount(actor, id, request.Email, await HttpContext.ReadSignedInAtAsync()),
             cancellationToken
         );
         if (result.IsFailed)
-            return Refused(result);
+            return ToRefusal(result);
 
         if (actor == id)
             await signIn.SignOutAsync();
@@ -415,10 +417,10 @@ public sealed class AdminController(
     public async Task<ActionResult> Disable(Guid id, CancellationToken cancellationToken)
     {
         var result = await bus.InvokeAsync<Result>(
-            new DisableAccount(User.AccountId(), id),
+            new DisableAccount(User.GetAccountId(), id),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
     /// <summary>Enables a disabled account: it signs in again and its access tokens and OAuth connections work again.</summary>
@@ -431,21 +433,23 @@ public sealed class AdminController(
     public async Task<ActionResult> Enable(Guid id, CancellationToken cancellationToken)
     {
         var result = await bus.InvokeAsync<Result>(
-            new EnableAccount(User.AccountId(), id),
+            new EnableAccount(User.GetAccountId(), id),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
     /// <summary>Reads who may create an account on this server.</summary>
     /// <response code="200">The mode.</response>
     /// <response code="404">The caller is not an instance admin, or nobody is signed in. The cases are the same response.</response>
     [HttpGet("sign-ups", Name = "GetSignUps")]
-    [ProducesResponseType<SignUps>(StatusCodes.Status200OK)]
+    [ProducesResponseType<SignUpSettings>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<SignUps>> GetSignUps(CancellationToken cancellationToken) =>
+    public async Task<ActionResult<SignUpSettings>> GetSignUps(
+        CancellationToken cancellationToken
+    ) =>
         Ok(
-            new SignUps(
+            new SignUpSettings(
                 (
                     await bus.InvokeAsync<Result<Domain.Admin.SignUpMode>>(
                         new GetSignUpMode(),
@@ -462,10 +466,13 @@ public sealed class AdminController(
     [HttpPut("sign-ups", Name = "SetSignUps")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult> SetSignUps(SignUps request, CancellationToken cancellationToken)
+    public async Task<ActionResult> SetSignUps(
+        SignUpSettings request,
+        CancellationToken cancellationToken
+    )
     {
         await bus.InvokeAsync<Result>(
-            new SetSignUpMode(User.AccountId(), request.Mode.ToDomain()),
+            new SetSignUpMode(User.GetAccountId(), request.Mode.ToDomain()),
             cancellationToken
         );
         return NoContent();
@@ -486,7 +493,7 @@ public sealed class AdminController(
                     new ListSignUpInvites(),
                     cancellationToken
                 )
-            ).Value.ToList(canEmail: providers.PasswordReset)
+            ).Value.ToInviteList(canEmail: providers.PasswordReset)
         );
 
     /// <summary>Makes a sign-up invite: one person with its link can make an account and a household of their own, even when sign-ups are invite only. It works once, for 14 days, and is bound to an email when one is given. The token is in the answer once and is not kept.</summary>
@@ -504,11 +511,11 @@ public sealed class AdminController(
     )
     {
         if (request.SendEmail && !providers.PasswordReset)
-            return Refused(Result.Fail(new SignUpInviteNotEmailable()));
+            return ToRefusal(Result.Fail(new SignUpInviteNotEmailable()));
 
-        var made = await bus.InvokeAsync<Result<MadeSignUpInvite>>(
-            new MakeSignUpInvite(
-                User.AccountId(),
+        var made = await bus.InvokeAsync<Result<CreateSignUpInviteResult>>(
+            new CreateSignUpInvite(
+                User.GetAccountId(),
                 request.Email,
                 request.SendEmail,
                 $"{PublicOrigin.From(configuration)}/register"
@@ -517,7 +524,7 @@ public sealed class AdminController(
         );
         return made.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, made.Value.ToContract())
-            : Refused(made);
+            : ToRefusal(made);
     }
 
     /// <summary>Withdraws a sign-up invite that has not been used. Nothing is asked first.</summary>
@@ -530,72 +537,82 @@ public sealed class AdminController(
     public async Task<ActionResult> RevokeSignUpInvite(Guid id, CancellationToken cancellationToken)
     {
         var result = await bus.InvokeAsync<Result>(
-            new RevokeSignUpInvite(User.AccountId(), id),
+            new RevokeSignUpInvite(User.GetAccountId(), id),
             cancellationToken
         );
-        return result.IsSuccess ? NoContent() : Refused(result);
+        return result.IsSuccess ? NoContent() : ToRefusal(result);
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             EmailInvalid => StatusCode(
                 Problems.EmailInvalid.Status,
-                Problems.EmailInvalid.Refusing("Enter an email address such as name@example.com.")
+                Problems.EmailInvalid.CreateProblemDetails(
+                    "Enter an email address such as name@example.com."
+                )
             ),
             SignUpInviteNotEmailable => StatusCode(
                 Problems.SignUpInviteNotEmailable.Status,
-                Problems.SignUpInviteNotEmailable.Refusing(
+                Problems.SignUpInviteNotEmailable.CreateProblemDetails(
                     "Give an email, and check that this server sends email."
                 )
             ),
             NoSuchSignUpInvite => StatusCode(
                 Problems.SignUpInviteNotFound.Status,
-                Problems.SignUpInviteNotFound.Refusing(
+                Problems.SignUpInviteNotFound.CreateProblemDetails(
                     "There is no open sign-up invite with that id."
                 )
             ),
             RecentSignInRequired => StatusCode(
                 Problems.SignInAgain.Status,
-                Problems.SignInAgain.Refusing("Sign in again to continue.")
+                Problems.SignInAgain.CreateProblemDetails("Sign in again to continue.")
             ),
             HouseholdNotSuspended => StatusCode(
                 Problems.HouseholdNotSuspended.Status,
-                Problems.HouseholdNotSuspended.Refusing("Suspend the household first.")
+                Problems.HouseholdNotSuspended.CreateProblemDetails("Suspend the household first.")
             ),
             HouseholdNameMismatch => StatusCode(
                 Problems.HouseholdNameMismatch.Status,
-                Problems.HouseholdNameMismatch.Refusing("That is not the household's name.")
+                Problems.HouseholdNameMismatch.CreateProblemDetails(
+                    "That is not the household's name."
+                )
             ),
             AccountEmailMismatch => StatusCode(
                 Problems.AccountEmailMismatch.Status,
-                Problems.AccountEmailMismatch.Refusing("That is not the account's email.")
+                Problems.AccountEmailMismatch.CreateProblemDetails(
+                    "That is not the account's email."
+                )
             ),
             LastAdmin => StatusCode(
                 Problems.LastAdmin.Status,
-                Problems.LastAdmin.Refusing("The server needs at least one admin.")
+                Problems.LastAdmin.CreateProblemDetails("The server needs at least one admin.")
             ),
             CannotDisableOwnAccount => StatusCode(
                 Problems.DisableOwnAccount.Status,
-                Problems.DisableOwnAccount.Refusing("You can't disable your own account.")
+                Problems.DisableOwnAccount.CreateProblemDetails(
+                    "You can't disable your own account."
+                )
             ),
             BudgetInvalid => StatusCode(
                 Problems.BudgetInvalid.Status,
-                Problems.BudgetInvalid.Refusing("A budget is from $0 to $10,000, in whole cents.")
+                Problems.BudgetInvalid.CreateProblemDetails(
+                    "A budget is from $0 to $10,000, in whole cents."
+                )
             ),
             StorageQuotaInvalid => StatusCode(
                 Problems.StorageQuotaInvalid.Status,
-                Problems.StorageQuotaInvalid.Refusing(
+                Problems.StorageQuotaInvalid.CreateProblemDetails(
                     "A storage quota is from 1 MB to 1,048,576 MB, in whole megabytes, or no limit."
                 )
             ),
             NoSuchHousehold => StatusCode(
                 Problems.NoSuchHousehold.Status,
-                Problems.NoSuchHousehold.Refusing("There is no household with that id.")
+                Problems.NoSuchHousehold.CreateProblemDetails("There is no household with that id.")
             ),
             NoSuchAccount => StatusCode(
                 Problems.NoSuchAccount.Status,
-                Problems.NoSuchAccount.Refusing("There is no account with that id.")
+                Problems.NoSuchAccount.CreateProblemDetails("There is no account with that id.")
             ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };

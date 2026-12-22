@@ -34,9 +34,9 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         Guid householdId,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                new GetPantry(HttpContext.Caller()),
+                new GetPantry(HttpContext.GetCaller()),
                 cancellationToken
             )
         );
@@ -63,10 +63,10 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     )
     {
         var result = await bus.InvokeAsync<Result<PantryRecipeFits>>(
-            new GetRecipePantryFits(HttpContext.Caller(), today),
+            new ListRecipePantryFits(HttpContext.GetCaller(), today),
             cancellationToken
         );
-        return result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+        return result.IsSuccess ? Ok(result.Value.ToDetail()) : ToRefusal(result.Errors[0]);
     }
 
     /// <summary>Reads what the pantry says of one recipe, line by line.</summary>
@@ -91,15 +91,15 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     )
     {
         var result = await bus.InvokeAsync<Result<RecipePantryFit>>(
-            new GetRecipePantryFit(HttpContext.Caller(), recipeId, today),
+            new GetRecipePantryFit(HttpContext.GetCaller(), recipeId, today),
             cancellationToken
         );
-        return result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+        return result.IsSuccess ? Ok(result.Value.ToDetail()) : ToRefusal(result.Errors[0]);
     }
 
     /// <summary>Asks a model what on hand could stand in for the foods a recipe has to buy.</summary>
     /// <remarks>
-    /// A POST because it costs money: it changes nothing but the household's recorded model usage, and keeps nothing. The model is asked once, only for the lines whose fit is to buy (not a line with a substitute, a staple, on hand or unrecognised), and is given only foods that are have or low and that every eater eats; it names no id and no amount. Each food it names is matched to one catalogue food by code and must be one of those given, 1 to 3 of them. A suggestion that fails is left out whole; a sentence that is empty, over 90 characters, holds a digit or does not end in a full stop is left out and the foods are kept. When no line is to buy or no food is left to suggest, the model is not asked and the answer is empty. The recipe's fit does not change.
+    /// It costs money and changes nothing but the household's recorded model usage, and keeps nothing. The model is asked once, only for the lines whose fit is to buy (not a line with a substitute, a staple, on hand or unrecognised), and is given only foods that are have or low and that every eater eats; it names no id and no amount. Each food it names is matched to one catalogue food by code and must be one of those given, 1 to 3 of them. A suggestion that fails is left out whole; a sentence that is empty, over 90 characters, holds a digit or does not end in a full stop is left out and the foods are kept. When no line is to buy or no food is left to suggest, the model is not asked and the answer is empty. The recipe's fit does not change.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="recipeId">The recipe's id.</param>
@@ -129,10 +129,12 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     )
     {
         var suggested = await bus.InvokeAsync<Result<IReadOnlyList<SubstituteSuggestion>>>(
-            new SuggestRecipeSubstitutes(HttpContext.Caller(), recipeId),
+            new SuggestRecipeSubstitutes(HttpContext.GetCaller(), recipeId),
             cancellationToken
         );
-        return suggested.IsSuccess ? Ok(suggested.Value.ToDetail()) : Refused(suggested.Errors[0]);
+        return suggested.IsSuccess
+            ? Ok(suggested.Value.ToDetail())
+            : ToRefusal(suggested.Errors[0]);
     }
 
     /// <summary>Reads what the pantry might hold after a recipe is cooked, for the member to confirm.</summary>
@@ -162,14 +164,14 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     {
         var result = await bus.InvokeAsync<Result<PantryUseProposal>>(
             new GetRecipePantryUse(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 recipeId,
                 scaleNumerator,
                 scaleDenominator
             ),
             cancellationToken
         );
-        return result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+        return result.IsSuccess ? Ok(result.Value.ToDetail()) : ToRefusal(result.Errors[0]);
     }
 
     /// <summary>Adds a location, last in the household's order.</summary>
@@ -191,9 +193,9 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         NewPantryLocation request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                new AddPantryLocation(HttpContext.Caller(), request.Name),
+                new AddPantryLocation(HttpContext.GetCaller(), request.Name),
                 cancellationToken
             )
         );
@@ -215,9 +217,9 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         PantryLocationOrder request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                new ReorderPantryLocations(HttpContext.Caller(), request.LocationIds ?? []),
+                new ReorderPantryLocations(HttpContext.GetCaller(), request.LocationIds ?? []),
                 cancellationToken
             )
         );
@@ -240,12 +242,12 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult<PantryDetail>> RenameLocation(
         Guid householdId,
         Guid locationId,
-        PantryLocationName request,
+        PantryLocationRename request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                new RenamePantryLocation(HttpContext.Caller(), locationId, request.Name),
+                new RenamePantryLocation(HttpContext.GetCaller(), locationId, request.Name),
                 cancellationToken
             )
         );
@@ -267,9 +269,9 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         Guid locationId,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                new RemovePantryLocation(HttpContext.Caller(), locationId),
+                new RemovePantryLocation(HttpContext.GetCaller(), locationId),
                 cancellationToken
             )
         );
@@ -296,9 +298,9 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         NewPantryStock request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                request.ToCommand(HttpContext.Caller(), locationId),
+                request.ToCommand(HttpContext.GetCaller(), locationId),
                 cancellationToken
             )
         );
@@ -321,9 +323,9 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         PantryPlacements request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                request.ToCommand(HttpContext.Caller()),
+                request.ToCommand(HttpContext.GetCaller()),
                 cancellationToken
             )
         );
@@ -346,9 +348,9 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         PantryStockUpdates request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                request.ToCommand(HttpContext.Caller()),
+                request.ToCommand(HttpContext.GetCaller()),
                 cancellationToken
             )
         );
@@ -405,10 +407,10 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         }
 
         var proposed = await bus.InvokeAsync<Result<PantryPhotoProposal>>(
-            new ProposePantryFoodsFromPhotos(HttpContext.Caller(), photos),
+            new ProposePantryFoodsFromPhotos(HttpContext.GetCaller(), photos),
             cancellationToken
         );
-        return proposed.IsSuccess ? Ok(proposed.Value.ToDetail()) : Refused(proposed.Errors[0]);
+        return proposed.IsSuccess ? Ok(proposed.Value.ToDetail()) : ToRefusal(proposed.Errors[0]);
     }
 
     /// <summary>Reads photos of a shop receipt and proposes the catalogue foods on it, for the member to confirm.</summary>
@@ -463,10 +465,10 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         }
 
         var proposed = await bus.InvokeAsync<Result<PantryPhotoProposal>>(
-            new ProposePantryFoodsFromReceipt(HttpContext.Caller(), photos),
+            new ProposePantryFoodsFromReceipt(HttpContext.GetCaller(), photos),
             cancellationToken
         );
-        return proposed.IsSuccess ? Ok(proposed.Value.ToDetail()) : Refused(proposed.Errors[0]);
+        return proposed.IsSuccess ? Ok(proposed.Value.ToDetail()) : ToRefusal(proposed.Errors[0]);
     }
 
     /// <summary>Looks up a scanned barcode and proposes the catalogue food it is, for the member to confirm.</summary>
@@ -496,10 +498,10 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     )
     {
         var found = await bus.InvokeAsync<Result<PantryBarcodeLookup>>(
-            new LookUpPantryBarcode(HttpContext.Caller(), code),
+            new LookUpPantryBarcode(HttpContext.GetCaller(), code),
             cancellationToken
         );
-        return found.IsSuccess ? Ok(found.Value.ToDetail()) : Refused(found.Errors[0]);
+        return found.IsSuccess ? Ok(found.Value.ToDetail()) : ToRefusal(found.Errors[0]);
     }
 
     /// <summary>Sets a stock to have, low or out.</summary>
@@ -518,12 +520,12 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult<PantryDetail>> SetStockState(
         Guid householdId,
         Guid stockId,
-        PantryStockState request,
+        PantryStockStateChange request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                new SetPantryStockState(HttpContext.Caller(), stockId, request.State.ToDomain()),
+                new SetPantryStockState(HttpContext.GetCaller(), stockId, request.State.ToDomain()),
                 cancellationToken
             )
         );
@@ -544,12 +546,12 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult<PantryDetail>> SetStockAmount(
         Guid householdId,
         Guid stockId,
-        PantryStockAmount request,
+        PantryStockAmountChange request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                request.ToCommand(HttpContext.Caller(), stockId),
+                request.ToCommand(HttpContext.GetCaller(), stockId),
                 cancellationToken
             )
         );
@@ -571,12 +573,12 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult<PantryDetail>> SetStockUseBy(
         Guid householdId,
         Guid stockId,
-        PantryStockUseBy request,
+        PantryStockUseByChange request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                new SetPantryStockUseBy(HttpContext.Caller(), stockId, request.UseBy),
+                new SetPantryStockUseBy(HttpContext.GetCaller(), stockId, request.UseBy),
                 cancellationToken
             )
         );
@@ -599,12 +601,12 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     public async Task<ActionResult<PantryDetail>> MoveStock(
         Guid householdId,
         Guid stockId,
-        PantryStockLocation request,
+        PantryStockMove request,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                new MovePantryStock(HttpContext.Caller(), stockId, request.LocationId),
+                new MovePantryStock(HttpContext.GetCaller(), stockId, request.LocationId),
                 cancellationToken
             )
         );
@@ -626,62 +628,64 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         Guid stockId,
         CancellationToken cancellationToken
     ) =>
-        Answer(
+        ToResponse(
             await bus.InvokeAsync<Result<PantryView>>(
-                new RemovePantryStock(HttpContext.Caller(), stockId),
+                new RemovePantryStock(HttpContext.GetCaller(), stockId),
                 cancellationToken
             )
         );
 
-    private ActionResult<PantryDetail> Answer(Result<PantryView> result) =>
-        result.IsSuccess ? Ok(result.Value.ToDetail()) : Refused(result.Errors[0]);
+    private ActionResult<PantryDetail> ToResponse(Result<PantryView> result) =>
+        result.IsSuccess ? Ok(result.Value.ToDetail()) : ToRefusal(result.Errors[0]);
 
-    private ActionResult Refused(IError error)
+    private ActionResult ToRefusal(IError error)
     {
         switch (error)
         {
             case PantryPhotosInvalid:
                 return StatusCode(
                     Problems.PantryPhotosInvalid.Status,
-                    Problems.PantryPhotosInvalid.Refusing(
+                    Problems.PantryPhotosInvalid.CreateProblemDetails(
                         "Choose 1 to 3 photos, each a JPEG, PNG or HEIC picture."
                     )
                 );
             case PantryBarcodeInvalid:
                 return StatusCode(
                     Problems.PantryBarcodeInvalid.Status,
-                    Problems.PantryBarcodeInvalid.Refusing("That is not a valid barcode number.")
+                    Problems.PantryBarcodeInvalid.CreateProblemDetails(
+                        "That is not a valid barcode number."
+                    )
                 );
             case BarcodeLookupUnavailable:
                 return StatusCode(
                     Problems.BarcodeLookupUnavailable.Status,
-                    Problems.BarcodeLookupUnavailable.Refusing(
+                    Problems.BarcodeLookupUnavailable.CreateProblemDetails(
                         "Open Food Facts could not be reached. Choose the food yourself."
                     )
                 );
             case PantryPhotoTooLarge:
                 return StatusCode(
                     Problems.PantryPhotoTooLarge.Status,
-                    Problems.PantryPhotoTooLarge.Refusing(
+                    Problems.PantryPhotoTooLarge.CreateProblemDetails(
                         PantryPhotoSizeLimitAttribute.TooLargeDetail
                     )
                 );
             case CookLogScaleInvalid refusal:
                 return StatusCode(
                     Problems.CookLogScaleInvalid.Status,
-                    Problems.CookLogScaleInvalid.Refusing(
+                    Problems.CookLogScaleInvalid.CreateProblemDetails(
                         $"The scale must be above 0, with a numerator and a denominator of at most {refusal.Limit}."
                     )
                 );
             case NoSuchRecipe:
                 return StatusCode(
                     Problems.NoSuchRecipe.Status,
-                    Problems.NoSuchRecipe.Refusing(
+                    Problems.NoSuchRecipe.CreateProblemDetails(
                         "There is no recipe with that id in this household."
                     )
                 );
             case PantryNameInvalid refusal:
-                var name = Problems.PantryNameInvalid.Refusing(
+                var name = Problems.PantryNameInvalid.CreateProblemDetails(
                     refusal.Problem == PantryProblem.NameMissing
                         ? "Say what to call the location."
                         : $"A location's name is at most {PantryRules.NameMaxLength} characters."
@@ -692,61 +696,63 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
             case PantryNameTaken:
                 return StatusCode(
                     Problems.PantryNameTaken.Status,
-                    Problems.PantryNameTaken.Refusing(
+                    Problems.PantryNameTaken.CreateProblemDetails(
                         "Another location of this household's pantry has that name."
                     )
                 );
             case NoSuchPantryLocation:
                 return StatusCode(
                     Problems.NoSuchPantryLocation.Status,
-                    Problems.NoSuchPantryLocation.Refusing(
+                    Problems.NoSuchPantryLocation.CreateProblemDetails(
                         "There is no location with that id in this household's pantry."
                     )
                 );
             case NoSuchPantryStock:
                 return StatusCode(
                     Problems.NoSuchPantryStock.Status,
-                    Problems.NoSuchPantryStock.Refusing(
+                    Problems.NoSuchPantryStock.CreateProblemDetails(
                         "There is no stock with that id in this household's pantry."
                     )
                 );
             case PantryFoodUnknown:
                 return StatusCode(
                     Problems.PantryFoodUnknown.Status,
-                    Problems.PantryFoodUnknown.Refusing("Name a food of the catalogue by its id.")
+                    Problems.PantryFoodUnknown.CreateProblemDetails(
+                        "Name a food of the catalogue by its id."
+                    )
                 );
             case PantryFoodAlreadyStocked:
                 return StatusCode(
                     Problems.PantryFoodAlreadyStocked.Status,
-                    Problems.PantryFoodAlreadyStocked.Refusing(
+                    Problems.PantryFoodAlreadyStocked.CreateProblemDetails(
                         "That food is already in the location."
                     )
                 );
             case PantryAmountInvalid:
                 return StatusCode(
                     Problems.PantryAmountInvalid.Status,
-                    Problems.PantryAmountInvalid.Refusing(
+                    Problems.PantryAmountInvalid.CreateProblemDetails(
                         "The amount must be an exact fraction above 0, with a unit we know or none."
                     )
                 );
             case PantryUseByInvalid:
                 return StatusCode(
                     Problems.PantryUseByInvalid.Status,
-                    Problems.PantryUseByInvalid.Refusing(
+                    Problems.PantryUseByInvalid.CreateProblemDetails(
                         "Give a day from 2000 to 2100 for a stock that is have or low, or none to clear it."
                     )
                 );
             case PantryEntriesInvalid:
                 return StatusCode(
                     Problems.PantryEntriesInvalid.Status,
-                    Problems.PantryEntriesInvalid.Refusing(
+                    Problems.PantryEntriesInvalid.CreateProblemDetails(
                         "Give 1 to 100 entries, each food at most once per location."
                     )
                 );
             case PantryOrderInvalid:
                 return StatusCode(
                     Problems.PantryOrderInvalid.Status,
-                    Problems.PantryOrderInvalid.Refusing(
+                    Problems.PantryOrderInvalid.CreateProblemDetails(
                         "Give the id of every location of the household once."
                     )
                 );

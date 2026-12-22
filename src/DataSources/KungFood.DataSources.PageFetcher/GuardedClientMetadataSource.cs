@@ -14,14 +14,14 @@ internal sealed class GuardedClientMetadataSource : IClientMetadataSource, IDisp
 {
     private const int CacheLimit = 1000;
 
-    private sealed record Cached(ClientMetadataDocument Document, DateTimeOffset Until);
+    private sealed record CachedDocument(ClientMetadataDocument Document, DateTimeOffset Until);
 
     private readonly ClientMetadataOptions _options;
     private readonly bool _allowLoopback;
     private readonly string? _loopbackOrigin;
     private readonly TimeProvider _clock;
     private readonly HttpClient _http;
-    private readonly ConcurrentDictionary<string, Cached> _cache = new();
+    private readonly ConcurrentDictionary<string, CachedDocument> _cache = new();
 
     public GuardedClientMetadataSource(
         ClientMetadataOptions options,
@@ -44,7 +44,7 @@ internal sealed class GuardedClientMetadataSource : IClientMetadataSource, IDisp
                 AutomaticDecompression = DecompressionMethods.All,
                 PooledConnectionLifetime = TimeSpan.FromMinutes(2),
                 ConnectCallback = (context, token) =>
-                    PublicAddresses.ConnectAsync(context.DnsEndPoint, _allowLoopback, token),
+                    PublicAddressConnector.ConnectAsync(context.DnsEndPoint, _allowLoopback, token),
             },
             disposeHandler: true
         )
@@ -69,7 +69,7 @@ internal sealed class GuardedClientMetadataSource : IClientMetadataSource, IDisp
         deadline.CancelAfter(_options.Timeout);
         try
         {
-            var target = TargetOf(url);
+            var target = ResolveTarget(url);
             using var request = new HttpRequestMessage(HttpMethod.Get, target);
             request.Headers.TryAddWithoutValidation("Accept", "application/json");
             request.Headers.TryAddWithoutValidation("User-Agent", "KungFoodOAuth/1.0");
@@ -101,7 +101,7 @@ internal sealed class GuardedClientMetadataSource : IClientMetadataSource, IDisp
                     reading.Problem
                 );
 
-            Keep(clientId, document, response, now);
+            CacheDocument(clientId, document, response, now);
             return ClientMetadataOutcome.Found(document);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -123,7 +123,7 @@ internal sealed class GuardedClientMetadataSource : IClientMetadataSource, IDisp
 
     public void Dispose() => _http.Dispose();
 
-    private Uri TargetOf(Uri url) =>
+    private Uri ResolveTarget(Uri url) =>
         _allowLoopback && _loopbackOrigin is { Length: > 0 } origin
             ? new Uri(new Uri(origin), url.PathAndQuery)
             : url;
@@ -147,7 +147,7 @@ internal sealed class GuardedClientMetadataSource : IClientMetadataSource, IDisp
         return body.ToArray();
     }
 
-    private void Keep(
+    private void CacheDocument(
         string clientId,
         ClientMetadataDocument document,
         HttpResponseMessage response,
@@ -170,6 +170,6 @@ internal sealed class GuardedClientMetadataSource : IClientMetadataSource, IDisp
             foreach (var expired in _cache.Where(e => e.Value.Until <= now).ToList())
                 _cache.TryRemove(expired.Key, out _);
         if (_cache.Count < CacheLimit)
-            _cache[clientId] = new Cached(document, now + lifetime);
+            _cache[clientId] = new CachedDocument(document, now + lifetime);
     }
 }

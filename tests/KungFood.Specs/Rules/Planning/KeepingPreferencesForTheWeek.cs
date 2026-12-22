@@ -51,7 +51,7 @@ public class KeepingPreferencesForTheWeek
     private static WeekPreference Avoid(string food) =>
         new(PreferenceKind.AvoidFood, FoodId: food, FoodName: food);
 
-    private static readonly MealKind SoupKind = MealKind.OfTag("soup");
+    private static readonly MealKind SoupKind = MealKind.FromTag("soup");
 
     private static WeekProposal Propose(
         IEnumerable<Dish> dishes,
@@ -140,7 +140,7 @@ public class KeepingPreferencesForTheWeek
 
         var proposal = Propose(
             [.. chickens, fish],
-            [OnDay(2, MealKind.OfGroup(FoodCategory.Seafood))],
+            [OnDay(2, MealKind.FromGroup(FoodCategory.Seafood))],
             days: 3,
             verdicts: verdicts.ToList()
         );
@@ -159,7 +159,7 @@ public class KeepingPreferencesForTheWeek
 
         var proposal = Propose(
             [.. fish, .. library],
-            [OnDay(1, MealKind.OfGroup(FoodCategory.Seafood))],
+            [OnDay(1, MealKind.FromGroup(FoodCategory.Seafood))],
             verdicts: verdicts.ToList()
         );
 
@@ -312,7 +312,11 @@ public class KeepingPreferencesForTheWeek
 
         var proposal = Propose(
             [soup, fish, greens, .. plain],
-            [Nights(SoupKind, 1), OnDay(2, MealKind.OfGroup(FoodCategory.Seafood)), Use("spinach")],
+            [
+                Nights(SoupKind, 1),
+                OnDay(2, MealKind.FromGroup(FoodCategory.Seafood)),
+                Use("spinach"),
+            ],
             days: 3,
             verdicts: verdicts.Append(Said(soup, Verdict.Loved)).ToList()
         );
@@ -328,13 +332,19 @@ public class KeepingPreferencesForTheWeek
     public async Task The_reason_for_a_meatless_pick_and_a_group_are_worded_for_people()
     {
         await Assert
-            .That(WeekProposalReasons.Asked(Nights(MealKind.Meatless, 1)))
+            .That(WeekProposalReasons.DescribePreference(Nights(MealKind.Meatless, 1)))
             .IsEqualTo("You asked for a meatless meal");
         await Assert
-            .That(WeekProposalReasons.Asked(Nights(MealKind.OfTag("Slow Cooker"), 1)))
+            .That(
+                WeekProposalReasons.DescribePreference(Nights(MealKind.FromTag("Slow Cooker"), 1))
+            )
             .IsEqualTo("You asked for slow cooker");
         await Assert
-            .That(WeekProposalReasons.Asked(Nights(MealKind.OfGroup(FoodCategory.Legume), 1)))
+            .That(
+                WeekProposalReasons.DescribePreference(
+                    Nights(MealKind.FromGroup(FoodCategory.Legume), 1)
+                )
+            )
             .IsEqualTo("You asked for legumes");
     }
 
@@ -360,23 +370,25 @@ public class KeepingPreferencesForTheWeek
         DateOnly[] days = [Day(1), Day(2)];
         var twelve = Enumerable.Repeat(Use("leek"), 12).ToList();
 
-        await Assert.That(WeekPreferences.Problem(twelve, days, [])).IsNull();
+        await Assert.That(WeekPreferenceRules.FindProblem(twelve, days, [])).IsNull();
         await Assert
-            .That(WeekPreferences.Problem([.. twelve, Use("leek")], days, []))
+            .That(WeekPreferenceRules.FindProblem([.. twelve, Use("leek")], days, []))
             .IsEqualTo(PreferenceProblem.TooMany);
         await Assert
-            .That(WeekPreferences.Problem([new(PreferenceKind.Nights)], days, []))
+            .That(WeekPreferenceRules.FindProblem([new(PreferenceKind.Nights)], days, []))
             .IsEqualTo(PreferenceProblem.Shape);
         await Assert
-            .That(WeekPreferences.Problem([new(PreferenceKind.UseFood)], days, []))
+            .That(WeekPreferenceRules.FindProblem([new(PreferenceKind.UseFood)], days, []))
             .IsEqualTo(PreferenceProblem.Shape);
         await Assert
-            .That(WeekPreferences.Problem([Nights(SoupKind, 8)], days, []))
+            .That(WeekPreferenceRules.FindProblem([Nights(SoupKind, 8)], days, []))
             .IsEqualTo(PreferenceProblem.Counts);
         await Assert
-            .That(WeekPreferences.Problem([Nights(SoupKind, 2, 1)], days, []))
+            .That(WeekPreferenceRules.FindProblem([Nights(SoupKind, 2, 1)], days, []))
             .IsEqualTo(PreferenceProblem.Counts);
-        await Assert.That(WeekPreferences.Problem([Nights(SoupKind, 0, 0)], days, [])).IsNull();
+        await Assert
+            .That(WeekPreferenceRules.FindProblem([Nights(SoupKind, 0, 0)], days, []))
+            .IsNull();
     }
 
     [Test]
@@ -385,13 +397,13 @@ public class KeepingPreferencesForTheWeek
         DateOnly[] days = [Day(1), Day(2)];
 
         await Assert
-            .That(WeekPreferences.Problem([OnDay(1, MealKind.Meatless)], days, [Day(2)]))
+            .That(WeekPreferenceRules.FindProblem([OnDay(1, MealKind.Meatless)], days, [Day(2)]))
             .IsNull();
         await Assert
-            .That(WeekPreferences.Problem([OnDay(2, MealKind.Meatless)], days, [Day(2)]))
+            .That(WeekPreferenceRules.FindProblem([OnDay(2, MealKind.Meatless)], days, [Day(2)]))
             .IsEqualTo(PreferenceProblem.DayKept);
         await Assert
-            .That(WeekPreferences.Problem([OnDay(5, MealKind.Meatless)], days, []))
+            .That(WeekPreferenceRules.FindProblem([OnDay(5, MealKind.Meatless)], days, []))
             .IsEqualTo(PreferenceProblem.DayNotProposed);
     }
 }

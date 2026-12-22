@@ -6,7 +6,7 @@ namespace KungFood.Repositories;
 public interface IInvitationRepository
 {
     /// <summary>Keeps a new invitation with the hash of its token.</summary>
-    Task SaveAsync(
+    Task AddAsync(
         Guid householdId,
         Invitation invitation,
         byte[] tokenHash,

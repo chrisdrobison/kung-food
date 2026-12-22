@@ -23,7 +23,7 @@ public static class PlanCheck
                     var recipe = facts.Recipes.FirstOrDefault(r => r.Id == meal.RecipeId);
                     if (recipe is null)
                         return new CheckedMeal(index, meal, "", []);
-                    var faults = NightRules.Faults(
+                    var faults = NightRules.FindFaults(
                         meal.Eaters,
                         budgets.TryGetValue(meal.Day, out var budget) ? budget : null,
                         facts.FoodsByRecipe.TryGetValue(recipe.Id, out var foods) ? foods : [],

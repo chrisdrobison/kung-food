@@ -14,15 +14,15 @@ internal static class MicrodataRecipeReader
         if (scope is null)
             return null;
 
-        var props = Properties(scope);
-        var title = Text(props, "name");
-        var ingredients = Ingredients(props);
+        var props = ListProperties(scope);
+        var title = ReadText(props, "name");
+        var ingredients = ReadIngredients(props);
         var steps = new StepSectionsBuilder();
-        foreach (var element in Elements(props, "recipeInstructions"))
+        foreach (var element in SelectElements(props, "recipeInstructions"))
             AddInstruction(element, steps, 0);
         var sections = steps.Build();
         if (sections.Count == 0)
-            sections = MicroformatInstructions(scope);
+            sections = ReadMicroformatInstructions(scope);
         if (title is null && ingredients.Count == 0 && sections.Count == 0)
             return null;
 
@@ -31,48 +31,52 @@ internal static class MicrodataRecipeReader
             Title = title,
             Ingredients = ingredients,
             StepSections = sections,
-            Yield = Elements(props, "recipeYield")
-                .Select(element => Clean(Value(element)))
+            Yield = SelectElements(props, "recipeYield")
+                .Select(element => Clean(ReadValue(element)))
                 .Where(text => text.Length > 0)
                 .OrderByDescending(text => text.Length)
                 .FirstOrDefault(),
-            Keywords = Words(props, "keywords"),
-            Categories = Words(props, "recipeCategory"),
-            Cuisines = Words(props, "recipeCuisine"),
-            PrepTime = Duration(props, "prepTime"),
-            CookTime = Duration(props, "cookTime"),
-            TotalTime = Duration(props, "totalTime"),
-            ImageUrl = Elements(props, "image")
-                .Select(element => Image(element, pageUrl))
+            Keywords = ReadWords(props, "keywords"),
+            Categories = ReadWords(props, "recipeCategory"),
+            Cuisines = ReadWords(props, "recipeCuisine"),
+            PrepTime = ReadDuration(props, "prepTime"),
+            CookTime = ReadDuration(props, "cookTime"),
+            TotalTime = ReadDuration(props, "totalTime"),
+            ImageUrl = SelectElements(props, "image")
+                .Select(element => ReadImage(element, pageUrl))
                 .FirstOrDefault(url => url is not null),
-            Author = Elements(props, "author")
-                .Select(Author)
+            Author = SelectElements(props, "author")
+                .Select(ReadAuthor)
                 .FirstOrDefault(name => name is not null),
             SourceUrl = canonical
-                ?? PageUrls.Absolute(
-                    Elements(props, "url").Select(Address).FirstOrDefault(url => url is not null),
+                ?? PageUrls.ResolveAbsolute(
+                    SelectElements(props, "url")
+                        .Select(ReadUrlAttribute)
+                        .FirstOrDefault(url => url is not null),
                     pageUrl
                 )
                 ?? pageUrl.ToString(),
-            Description = Text(props, "description"),
+            Description = ReadText(props, "description"),
             Method = ExtractionSource.Microdata,
         };
     }
 
-    private static List<string> Words(
+    private static List<string> ReadWords(
         IReadOnlyList<(string Name, IElement Element)> props,
         string name
     ) =>
         [
-            .. Elements(props, name)
-                .Select(element => Clean(Value(element)))
+            .. SelectElements(props, name)
+                .Select(element => Clean(ReadValue(element)))
                 .Where(text => text.Length > 0),
         ];
 
     /// <summary>Reads Jetpack directions, which are marked only by the h-recipe class.</summary>
-    private static IReadOnlyList<ExtractedStepSection> MicroformatInstructions(IElement scope) =>
+    private static IReadOnlyList<ExtractedStepSection> ReadMicroformatInstructions(
+        IElement scope
+    ) =>
         scope.QuerySelector(".e-instructions, .instructions") is { } directions
-        && TextCleaner.Lines(directions.InnerHtml) is { Count: > 0 } steps
+        && TextCleaner.CleanLines(directions.InnerHtml) is { Count: > 0 } steps
             ? [new ExtractedStepSection(null, steps)]
             : [];
 
@@ -85,7 +89,7 @@ internal static class MicrodataRecipeReader
                     .EndsWith("schema.org/" + type, StringComparison.OrdinalIgnoreCase)
             );
 
-    private static IReadOnlyList<(string Name, IElement Element)> Properties(IElement scope)
+    private static IReadOnlyList<(string Name, IElement Element)> ListProperties(IElement scope)
     {
         var found = new List<(string, IElement)>();
         var pending = new Stack<IElement>(scope.Children.Reverse());
@@ -109,7 +113,7 @@ internal static class MicrodataRecipeReader
         return found;
     }
 
-    private static IEnumerable<IElement> Elements(
+    private static IEnumerable<IElement> SelectElements(
         IReadOnlyList<(string Name, IElement Element)> props,
         string name
     ) =>
@@ -117,27 +121,27 @@ internal static class MicrodataRecipeReader
             .Where(prop => string.Equals(prop.Name, name, StringComparison.OrdinalIgnoreCase))
             .Select(prop => prop.Element);
 
-    private static string? Text(
+    private static string? ReadText(
         IReadOnlyList<(string Name, IElement Element)> props,
         string name
     ) =>
-        Elements(props, name)
-            .Select(element => Clean(Value(element)))
+        SelectElements(props, name)
+            .Select(element => Clean(ReadValue(element)))
             .FirstOrDefault(text => text.Length > 0);
 
     private static string Clean(string? text) => TextCleaner.Clean(text);
 
-    private static TimeSpan? Duration(
+    private static TimeSpan? ReadDuration(
         IReadOnlyList<(string Name, IElement Element)> props,
         string name
-    ) => IsoDuration.Parse(Text(props, name));
+    ) => IsoDuration.Parse(ReadText(props, name));
 
-    private static IReadOnlyList<string> Ingredients(
+    private static IReadOnlyList<string> ReadIngredients(
         IReadOnlyList<(string Name, IElement Element)> props
     )
     {
-        var lines = Elements(props, "recipeIngredient")
-            .Select(element => Clean(Value(element)))
+        var lines = SelectElements(props, "recipeIngredient")
+            .Select(element => Clean(ReadValue(element)))
             .Where(line => line.Length > 0)
             .ToList();
 
@@ -145,8 +149,8 @@ internal static class MicrodataRecipeReader
             ? lines
             :
             [
-                .. Elements(props, "ingredients")
-                    .Select(e => Clean(Value(e)))
+                .. SelectElements(props, "ingredients")
+                    .Select(e => Clean(ReadValue(e)))
                     .Where(l => l.Length > 0),
             ];
     }
@@ -158,19 +162,22 @@ internal static class MicrodataRecipeReader
 
         if (element.HasAttribute("itemscope"))
         {
-            var props = Properties(element);
+            var props = ListProperties(element);
             if (IsType(element, "HowToSection"))
             {
-                steps.BeginSection(Text(props, "name"));
+                steps.BeginSection(ReadText(props, "name"));
                 foreach (
-                    var child in Elements(props, "itemListElement").Concat(Elements(props, "step"))
+                    var child in SelectElements(props, "itemListElement")
+                        .Concat(SelectElements(props, "step"))
                 )
                     AddInstruction(child, steps, depth + 1);
                 steps.EndSection();
             }
             else
             {
-                var step = Text(props, "text") ?? Text(props, "name") ?? Clean(element.TextContent);
+                var step = ReadText(props, "text")
+                    ?? ReadText(props, "name")
+                    ?? Clean(element.TextContent);
                 if (step.Length > 0)
                     steps.Add(step);
             }
@@ -183,26 +190,26 @@ internal static class MicrodataRecipeReader
         }
         else
         {
-            foreach (var line in TextCleaner.Lines(element.InnerHtml))
+            foreach (var line in TextCleaner.CleanLines(element.InnerHtml))
                 steps.Add(line);
         }
     }
 
-    private static string? Image(IElement element, Uri pageUrl)
+    private static string? ReadImage(IElement element, Uri pageUrl)
     {
         if (element.HasAttribute("itemscope"))
         {
-            var props = Properties(element);
-            return Elements(props, "url")
-                .Concat(Elements(props, "contentUrl"))
-                .Select(inner => Image(inner, pageUrl))
+            var props = ListProperties(element);
+            return SelectElements(props, "url")
+                .Concat(SelectElements(props, "contentUrl"))
+                .Select(inner => ReadImage(inner, pageUrl))
                 .FirstOrDefault(url => url is not null);
         }
 
-        return PageUrls.Absolute(Address(element), pageUrl);
+        return PageUrls.ResolveAbsolute(ReadUrlAttribute(element), pageUrl);
     }
 
-    private static string? Address(IElement element) =>
+    private static string? ReadUrlAttribute(IElement element) =>
         element.LocalName switch
         {
             "img" or "source" or "audio" or "video" or "embed" or "iframe" or "track" =>
@@ -213,7 +220,7 @@ internal static class MicrodataRecipeReader
             _ => null,
         };
 
-    private static string? Author(IElement element)
+    private static string? ReadAuthor(IElement element)
     {
         if (!element.HasAttribute("itemscope"))
             return
@@ -226,10 +233,10 @@ internal static class MicrodataRecipeReader
                 ? name
                 : null;
 
-        return Text(Properties(element), "name");
+        return ReadText(ListProperties(element), "name");
     }
 
-    private static string? Value(IElement element) =>
+    private static string? ReadValue(IElement element) =>
         element.LocalName switch
         {
             "meta" => element.GetAttribute("content"),

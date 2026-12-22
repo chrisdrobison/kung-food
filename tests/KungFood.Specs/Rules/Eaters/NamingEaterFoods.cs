@@ -9,9 +9,9 @@ public class NamingEaterFoods
     [Test]
     public async Task Allergies_come_first_then_the_rest_by_the_catalogues_name_ignoring_case()
     {
-        var catalogue = FoodSeed.Catalogue();
+        var catalogue = FoodSeed.BuildCatalogue();
 
-        var named = EaterFoodRules.Named(
+        var named = EaterFoodRules.NameFoods(
             [
                 new EaterFoodExclusion("green-onion", FoodExclusionKind.Avoids),
                 new EaterFoodExclusion("peanut", FoodExclusionKind.Allergy),

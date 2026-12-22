@@ -23,7 +23,7 @@ internal static class RecipeSnapshots
             SavedByHouseholdId = savedBy.OtherHouseholdId,
             TagsOnly = savedBy.TagsOnly,
             SavedAt = recipe.UpdatedAt,
-            Snapshot = JsonSerializer.Serialize(Snapshot(recipe), Options),
+            Snapshot = JsonSerializer.Serialize(ToSnapshot(recipe), Options),
         };
 
     public static Domain.Recipes.Recipe ToRecipe(this RecipeVersion version)
@@ -37,7 +37,7 @@ internal static class RecipeSnapshots
                 .. snapshot.IngredientGroups.Select(g => new Domain.Recipes.IngredientGroup(
                     g.Id,
                     g.Name,
-                    [.. g.Lines.Select(Line)]
+                    [.. g.Lines.Select(ToLine)]
                 )),
             ],
             [
@@ -64,7 +64,7 @@ internal static class RecipeSnapshots
             version.Version
         )
         {
-            Yield = snapshot.Yield is { } yield ? Yield(yield) : null,
+            Yield = snapshot.Yield is { } yield ? ToYield(yield) : null,
             PrepMinutes = snapshot.PrepMinutes,
             CookMinutes = snapshot.CookMinutes,
             TotalMinutes = snapshot.TotalMinutes,
@@ -73,19 +73,19 @@ internal static class RecipeSnapshots
         };
     }
 
-    private static Domain.Recipes.RecipeYield Yield(YieldSnapshot yield) =>
+    private static Domain.Recipes.RecipeYield ToYield(YieldSnapshot yield) =>
         new(
-            Fraction(yield.Numerator, yield.Denominator),
-            Fraction(yield.NumeratorTo, yield.DenominatorTo),
+            ParseFraction(yield.Numerator, yield.Denominator),
+            ParseFraction(yield.NumeratorTo, yield.DenominatorTo),
             yield.Unit
         );
 
-    private static Rational? Fraction(string? numerator, string? denominator) =>
+    private static Rational? ParseFraction(string? numerator, string? denominator) =>
         numerator is not null && denominator is not null
             ? new Rational(BigInteger.Parse(numerator), BigInteger.Parse(denominator))
             : null;
 
-    private static YieldSnapshot? Snapshot(Domain.Recipes.RecipeYield? yield) =>
+    private static YieldSnapshot? ToSnapshot(Domain.Recipes.RecipeYield? yield) =>
         yield is null
             ? null
             : new(
@@ -96,7 +96,7 @@ internal static class RecipeSnapshots
                 yield.Unit
             );
 
-    private static RecipeSnapshot Snapshot(Domain.Recipes.Recipe recipe) =>
+    private static RecipeSnapshot ToSnapshot(Domain.Recipes.Recipe recipe) =>
         new(
             recipe.Title,
             recipe.CreatedAt,
@@ -104,7 +104,7 @@ internal static class RecipeSnapshots
                 .. recipe.IngredientGroups.Select(g => new IngredientGroupSnapshot(
                     g.Id,
                     g.Name,
-                    [.. g.Lines.Select(Snapshot)]
+                    [.. g.Lines.Select(ToSnapshot)]
                 )),
             ],
             [
@@ -126,7 +126,7 @@ internal static class RecipeSnapshots
                     ]
                 )),
             ],
-            Snapshot(recipe.Yield),
+            ToSnapshot(recipe.Yield),
             recipe.PrepMinutes,
             recipe.CookMinutes,
             recipe.TotalMinutes,
@@ -134,7 +134,7 @@ internal static class RecipeSnapshots
             [.. recipe.Tags]
         );
 
-    private static IngredientLineSnapshot Snapshot(Domain.Recipes.IngredientLine line)
+    private static IngredientLineSnapshot ToSnapshot(Domain.Recipes.IngredientLine line)
     {
         if (line.Quantity is { Kind: not (QuantityKind.Exact or QuantityKind.Range) })
             throw new InvalidOperationException("Only exact amounts and ranges are stored.");
@@ -153,7 +153,7 @@ internal static class RecipeSnapshots
         );
     }
 
-    private static Domain.Recipes.IngredientLine Line(IngredientLineSnapshot line)
+    private static Domain.Recipes.IngredientLine ToLine(IngredientLineSnapshot line)
     {
         Quantity? quantity = null;
         if (line.Numerator is not null && line.Denominator is not null)

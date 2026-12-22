@@ -9,10 +9,10 @@ namespace KungFood.Application.Recipes;
 public sealed record CreateRecipe(
     Caller Caller,
     string? Title,
-    IReadOnlyList<IngredientGroupDraft> IngredientGroups,
-    IReadOnlyList<StepGroupDraft> StepGroups,
+    IReadOnlyList<IngredientGroupInput> IngredientGroups,
+    IReadOnlyList<StepGroupInput> StepGroups,
     Guid? ImportId = null,
     bool KeepPhoto = true,
-    RecipeFactsDraft? Facts = null,
+    RecipeFactsInput? Facts = null,
     RecipeProvenance? Provenance = null
 ) : IHouseholdScoped;

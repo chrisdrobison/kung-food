@@ -65,7 +65,7 @@ public static partial class PastedTextReader
         var part = Part.Preamble;
         foreach (var line in lines)
         {
-            if (Heading(line) is { } heading)
+            if (ClassifyHeading(line) is { } heading)
             {
                 part = heading;
                 seen.Add(heading);
@@ -78,14 +78,14 @@ public static partial class PastedTextReader
             return ReadUnsplit(lines);
 
         var preamble = parts[Part.Preamble].Where(line => line.Length > 0).ToList();
-        var groups = IngredientGroups(parts[Part.Ingredients]);
+        var groups = BuildIngredientGroups(parts[Part.Ingredients]);
         return new ExtractedRecipe
         {
-            Title = preamble.Count > 0 ? Plain(preamble[0]).Text : null,
+            Title = preamble.Count > 0 ? StripMarks(preamble[0]).Text : null,
             Description = preamble.Count > 1 ? string.Join('\n', preamble.Skip(1)) : null,
             Ingredients = [.. groups.SelectMany(group => group.Lines)],
             IngredientGroups = groups,
-            StepSections = StepSections(parts[Part.Method]),
+            StepSections = BuildStepSections(parts[Part.Method]),
             Notes =
             [
                 .. parts[Part.Notes]
@@ -100,7 +100,7 @@ public static partial class PastedTextReader
     private static ExtractedRecipe ReadUnsplit(List<string> lines)
     {
         var first = lines.FindIndex(line => line.Length > 0);
-        var title = first >= 0 ? Plain(lines[first]).Text : "";
+        var title = first >= 0 ? StripMarks(lines[first]).Text : "";
         var rest = first >= 0 ? string.Join('\n', lines.Skip(first + 1)).Trim() : "";
         var hasTitle = title.Length is > 0 and <= RecipeRules.TitleMaxLength && rest.Length > 0;
         var block = hasTitle ? rest : string.Join('\n', lines).Trim();
@@ -116,17 +116,17 @@ public static partial class PastedTextReader
 
     /// <summary>True when the line is an ingredients heading such as "Ingredients", "INGREDIENTS:" or "## Ingredients".</summary>
     public static bool IsIngredientsHeading(string line) =>
-        Heading(line.Trim()) == Part.Ingredients;
+        ClassifyHeading(line.Trim()) == Part.Ingredients;
 
     /// <summary>True when the line is any heading this reader knows: ingredients, method or notes.</summary>
-    public static bool IsHeading(string line) => Heading(line.Trim()) is not null;
+    public static bool IsHeading(string line) => ClassifyHeading(line.Trim()) is not null;
 
     /// <summary>The line without markdown heading marks, bold marks and trailing colons.</summary>
-    public static string PlainOf(string line) => Plain(line).Text;
+    public static string StripHeadingMarks(string line) => StripMarks(line).Text;
 
-    private static Part? Heading(string line)
+    private static Part? ClassifyHeading(string line)
     {
-        var name = Plain(line).Text;
+        var name = StripMarks(line).Text;
         if (name.Length == 0)
             return null;
         if (IngredientHeadings.Contains(name))
@@ -137,7 +137,7 @@ public static partial class PastedTextReader
     }
 
     /// <summary>Strips heading marks, bold marks and trailing colons; reports whether heading marks were there.</summary>
-    private static (string Text, bool Marked) Plain(string line)
+    private static (string Text, bool Marked) StripMarks(string line)
     {
         var text = line.Trim();
         var marked = text.StartsWith('#');
@@ -150,13 +150,13 @@ public static partial class PastedTextReader
         return (text, marked);
     }
 
-    private static List<ExtractedIngredientGroup> IngredientGroups(List<string> lines)
+    private static List<ExtractedIngredientGroup> BuildIngredientGroups(List<string> lines)
     {
         var groups = new List<ExtractedIngredientGroup>();
         string? name = null;
         List<string> current = [];
 
-        void Close()
+        void CloseGroup()
         {
             if (current.Count > 0)
                 groups.Add(new ExtractedIngredientGroup(name, current));
@@ -165,22 +165,22 @@ public static partial class PastedTextReader
 
         foreach (var line in lines.Where(line => line.Length > 0))
         {
-            if (SubHeading(line) is { } heading)
+            if (ReadSubHeading(line) is { } heading)
             {
-                Close();
+                CloseGroup();
                 name = heading;
                 continue;
             }
             if (Bullet().Replace(line, "").Trim() is { Length: > 0 } ingredient)
                 current.Add(ingredient);
         }
-        Close();
+        CloseGroup();
         return groups;
     }
 
-    private static string? SubHeading(string line)
+    private static string? ReadSubHeading(string line)
     {
-        var (text, marked) = Plain(line);
+        var (text, marked) = StripMarks(line);
         if (text.Length == 0 || Bullet().IsMatch(line))
             return null;
         if (marked || line.TrimEnd().EndsWith(':') || line.EndsWith(":**"))
@@ -188,7 +188,7 @@ public static partial class PastedTextReader
         return ForGroup().IsMatch(text) ? text : null;
     }
 
-    private static List<ExtractedStepSection> StepSections(List<string> lines)
+    private static List<ExtractedStepSection> BuildStepSections(List<string> lines)
     {
         var blankSeparated = false;
         var seenText = false;
@@ -204,7 +204,7 @@ public static partial class PastedTextReader
                 pendingBlank = false;
             }
         }
-        var joins = blankSeparated || lines.Any(line => Number(line) is not null);
+        var joins = blankSeparated || lines.Any(line => ReadNumberedStep(line) is not null);
 
         var sections = new List<ExtractedStepSection>();
         string? name = null;
@@ -218,7 +218,7 @@ public static partial class PastedTextReader
             open = null;
         }
 
-        void Close()
+        void CloseGroup()
         {
             Finish();
             if (steps.Count > 0)
@@ -234,16 +234,16 @@ public static partial class PastedTextReader
                 closed = true;
                 continue;
             }
-            if (line.StartsWith('#') && Plain(line).Text is { Length: > 0 } section)
+            if (line.StartsWith('#') && StripMarks(line).Text is { Length: > 0 } section)
             {
-                Close();
+                CloseGroup();
                 name = section;
                 closed = true;
                 continue;
             }
 
             var text = Bullet().Replace(line, "").Trim();
-            if (Number(text) is { } numbered)
+            if (ReadNumberedStep(text) is { } numbered)
             {
                 Finish();
                 open = new StringBuilder(numbered);
@@ -258,12 +258,12 @@ public static partial class PastedTextReader
                 closed = false;
             }
         }
-        Close();
+        CloseGroup();
         return sections;
     }
 
     /// <summary>Reads the step text after a number such as "1." or "Step 3:"; null when unnumbered.</summary>
-    private static string? Number(string line)
+    private static string? ReadNumberedStep(string line)
     {
         var text = Bullet().Replace(line, "").Trim();
         if (StepOnly().IsMatch(text))

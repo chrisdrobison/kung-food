@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { ApiProblem, listHouseholds, onHouseholdSuspended, startHouseholdIfNone, type HouseholdSummary } from '@/api'
+import { ApiProblem, listHouseholds, onHouseholdSuspended, startHouseholdIfNone, type HouseholdDetail } from '@/api'
 import { offlineEpoch, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import { announceHouseholdChanged } from './householdChange'
@@ -13,7 +13,7 @@ const seenKey = 'households-seen'
 export const useHouseholdStore = defineStore('household', () => {
   const session = useSessionStore()
   const householdId = ref<string | null>(null)
-  const households = ref<HouseholdSummary[]>([])
+  const households = ref<HouseholdDetail[]>([])
   let offered: string | null = null
   let pending: Promise<string> | null = null
 
@@ -37,12 +37,12 @@ export const useHouseholdStore = defineStore('household', () => {
   )
 
   /** Reads the account's households; the server makes a new one if the only one was deleted. */
-  async function read(): Promise<HouseholdSummary[]> {
+  async function read(): Promise<HouseholdDetail[]> {
     const listed = (await listHouseholds()).data
     return listed.length > 0 ? listed : (await startHouseholdIfNone()).data
   }
 
-  async function settle(list: HouseholdSummary[], since: number) {
+  async function settle(list: HouseholdDetail[], since: number) {
     if (list.length === 0) throw new Error('This account belongs to no household.')
     const [saved, seen] = await Promise.all([readOffline<string>(chosenKey), readOffline<string[]>(seenKey)])
     const before = householdId.value ?? offered
@@ -56,7 +56,7 @@ export const useHouseholdStore = defineStore('household', () => {
   }
 
   /** Reads the account's households again and moves to another if the one in use is gone or a new one has joined. */
-  async function refresh(): Promise<HouseholdSummary[]> {
+  async function refresh(): Promise<HouseholdDetail[]> {
     const since = offlineEpoch()
     await settle(await read(), since)
     return households.value
@@ -64,7 +64,7 @@ export const useHouseholdStore = defineStore('household', () => {
 
   async function start(): Promise<string> {
     const since = offlineEpoch()
-    let list: HouseholdSummary[]
+    let list: HouseholdDetail[]
     try {
       list = await read()
     } catch (error) {

@@ -13,7 +13,7 @@ public static class SourceUrls
         "ref",
     ];
 
-    public static string Canonical(Uri url)
+    public static string Canonicalise(Uri url)
     {
         var scheme = url.Scheme is "http" or "https" ? "https" : url.Scheme;
         var host = url.Host.ToLowerInvariant();

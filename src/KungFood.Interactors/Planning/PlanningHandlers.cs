@@ -33,12 +33,12 @@ public static class PlanningHandlers
         CancellationToken cancellationToken
     )
     {
-        if (WeekPlanRules.ProblemWithWeek(query.Monday) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(query.Monday) is { } problem)
             return Result.Fail<WeekPlanView>(new WeekInvalid(problem));
 
         var householdId = query.Caller.HouseholdId;
         return Result.Ok(
-            await ViewAsync(
+            await BuildWeekPlanViewAsync(
                 await plans.GetAsync(householdId, query.Monday, cancellationToken),
                 householdId,
                 households,
@@ -65,7 +65,7 @@ public static class PlanningHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (WeekPlanRules.ProblemWithWeek(command.Monday) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(command.Monday) is { } problem)
             return Result.Fail<WeekPlanView>(new WeekInvalid(problem));
         if (!WeekPlanRules.IsInWeek(command.Monday, command.Day))
             return Result.Fail<WeekPlanView>(new PlannedPlaceInvalid(true));
@@ -73,14 +73,17 @@ public static class PlanningHandlers
             command.SourceScaleNumerator is not null || command.SourceScaleDenominator is not null;
         if (!KindFits(command, sourceScaleGiven))
             return Result.Fail<WeekPlanView>(new PlannedMealKindInvalid());
-        if (CookLogRules.ScaleOf(command.ScaleNumerator, command.ScaleDenominator) is not { } scale)
+        if (
+            CookLogRules.ParseScale(command.ScaleNumerator, command.ScaleDenominator)
+            is not { } scale
+        )
             return Result.Fail<WeekPlanView>(
                 new PlannedMealScaleInvalid(CookLogRules.ScalePartMax)
             );
         Kitchen.Rational? sourceScale = null;
         if (sourceScaleGiven)
         {
-            sourceScale = CookLogRules.ScaleOf(
+            sourceScale = CookLogRules.ParseScale(
                 command.SourceScaleNumerator,
                 command.SourceScaleDenominator
             );
@@ -103,8 +106,8 @@ public static class PlanningHandlers
                 return Result.Fail<WeekPlanView>(new NoSuchRecipe());
         }
 
-        var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
-        var eating = Eating(command.EaterIds, roster);
+        var roster = await ReadRosterAsync(householdId, households, eaters, cancellationToken);
+        var eating = ResolveEaters(command.EaterIds, roster);
         if (eating.IsFailed)
             return eating.ToResult<WeekPlanView>();
 
@@ -126,7 +129,7 @@ public static class PlanningHandlers
             command.Monday,
             plan =>
             {
-                if (WeekPlanRules.CountOn(plan, command.Day) >= WeekPlanRules.MaxMealsPerDay)
+                if (WeekPlanRules.CountMealsOn(plan, command.Day) >= WeekPlanRules.MaxMealsPerDay)
                 {
                     refusal = new PlanDayFull(WeekPlanRules.MaxMealsPerDay);
                     return null;
@@ -134,9 +137,9 @@ public static class PlanningHandlers
                 var added = WeekPlanRules.Add(plan, meal);
                 if (command.Kind != PlannedMealKind.Leftovers)
                     return added;
-                if (WeekPlanRules.ProblemWithLeftovers(added) is { } problem)
+                if (WeekPlanRules.FindLeftoversProblem(added) is { } problem)
                 {
-                    refusal = Refusing(problem, false);
+                    refusal = ToLeftoversError(problem, false);
                     return null;
                 }
                 return sourceScale is { } raised
@@ -148,7 +151,7 @@ public static class PlanningHandlers
         return kept is null
             ? Result.Fail<WeekPlanView>(refusal!)
             : Result.Ok(
-                await ViewAsync(
+                await BuildWeekPlanViewAsync(
                     kept,
                     householdId,
                     households,
@@ -163,7 +166,7 @@ public static class PlanningHandlers
     }
 
     public static async Task<Result<WeekPlanView>> Handle(
-        ChangePlannedMeal command,
+        UpdatePlannedMeal command,
         IWeekPlanRepository plans,
         IHouseholdRepository households,
         IEaterRepository eaters,
@@ -175,9 +178,12 @@ public static class PlanningHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (WeekPlanRules.ProblemWithWeek(command.Monday) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(command.Monday) is { } problem)
             return Result.Fail<WeekPlanView>(new WeekInvalid(problem));
-        if (CookLogRules.ScaleOf(command.ScaleNumerator, command.ScaleDenominator) is not { } scale)
+        if (
+            CookLogRules.ParseScale(command.ScaleNumerator, command.ScaleDenominator)
+            is not { } scale
+        )
             return Result.Fail<WeekPlanView>(
                 new PlannedMealScaleInvalid(CookLogRules.ScalePartMax)
             );
@@ -187,8 +193,8 @@ public static class PlanningHandlers
                 new PlannedMealNoteTooLong(WeekPlanRules.NoteMaxLength)
             );
 
-        var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
-        var eating = Eating(command.EaterIds, roster);
+        var roster = await ReadRosterAsync(householdId, households, eaters, cancellationToken);
+        var eating = ResolveEaters(command.EaterIds, roster);
         if (eating.IsFailed)
             return eating.ToResult<WeekPlanView>();
 
@@ -201,7 +207,7 @@ public static class PlanningHandlers
         return kept is null
             ? Result.Fail<WeekPlanView>(new NoSuchPlannedMeal())
             : Result.Ok(
-                await ViewAsync(
+                await BuildWeekPlanViewAsync(
                     kept,
                     householdId,
                     households,
@@ -216,7 +222,7 @@ public static class PlanningHandlers
     }
 
     public static async Task<Result<WeekPlanView>> Handle(
-        PlacePlannedMeal command,
+        MovePlannedMeal command,
         IWeekPlanRepository plans,
         IHouseholdRepository households,
         IEaterRepository eaters,
@@ -228,7 +234,7 @@ public static class PlanningHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (WeekPlanRules.ProblemWithWeek(command.Monday) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(command.Monday) is { } problem)
             return Result.Fail<WeekPlanView>(new WeekInvalid(problem));
         if (!WeekPlanRules.IsInWeek(command.Monday, command.Day))
             return Result.Fail<WeekPlanView>(new PlannedPlaceInvalid(true));
@@ -245,7 +251,7 @@ public static class PlanningHandlers
                     return null;
                 if (
                     meal.Day != command.Day
-                    && WeekPlanRules.CountOn(plan, command.Day) >= WeekPlanRules.MaxMealsPerDay
+                    && WeekPlanRules.CountMealsOn(plan, command.Day) >= WeekPlanRules.MaxMealsPerDay
                 )
                 {
                     refusal = new PlanDayFull(WeekPlanRules.MaxMealsPerDay);
@@ -257,9 +263,9 @@ public static class PlanningHandlers
                     command.Day,
                     command.Position
                 );
-                if (placed is not null && WeekPlanRules.ProblemWithLeftovers(placed) is { } problem)
+                if (placed is not null && WeekPlanRules.FindLeftoversProblem(placed) is { } problem)
                 {
-                    refusal = Refusing(problem, meal.Kind != PlannedMealKind.Leftovers);
+                    refusal = ToLeftoversError(problem, meal.Kind != PlannedMealKind.Leftovers);
                     return null;
                 }
                 return placed;
@@ -269,7 +275,7 @@ public static class PlanningHandlers
         if (kept is null)
             return Result.Fail<WeekPlanView>(refusal);
         return Result.Ok(
-            await ViewAsync(
+            await BuildWeekPlanViewAsync(
                 kept,
                 householdId,
                 households,
@@ -296,7 +302,7 @@ public static class PlanningHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (WeekPlanRules.ProblemWithWeek(command.Monday) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(command.Monday) is { } problem)
             return Result.Fail<WeekPlanView>(new WeekInvalid(problem));
 
         var kept = await plans.UpdateAsync(
@@ -308,7 +314,7 @@ public static class PlanningHandlers
         return kept is null
             ? Result.Fail<WeekPlanView>(new NoSuchPlannedMeal())
             : Result.Ok(
-                await ViewAsync(
+                await BuildWeekPlanViewAsync(
                     kept,
                     householdId,
                     households,
@@ -323,7 +329,7 @@ public static class PlanningHandlers
     }
 
     public static async Task<Result<WeekPlanView>> Handle(
-        SkipPlannedMeal command,
+        SetPlannedMealSkipped command,
         IWeekPlanRepository plans,
         IHouseholdRepository households,
         IEaterRepository eaters,
@@ -336,13 +342,13 @@ public static class PlanningHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (WeekPlanRules.ProblemWithWeek(command.Monday) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(command.Monday) is { } problem)
             return Result.Fail<WeekPlanView>(new WeekInvalid(problem));
 
         var current = await plans.GetAsync(householdId, command.Monday, cancellationToken);
         if (WeekPlanRules.Find(current, command.MealId) is not { } meal)
             return Result.Fail<WeekPlanView>(new NoSuchPlannedMeal());
-        if (WeekPlanRules.ProblemWithSkipping(meal, command.Skipped, command.Today) is { } refusal)
+        if (WeekPlanRules.FindSkipProblem(meal, command.Skipped, command.Today) is { } refusal)
             return Result.Fail<WeekPlanView>(
                 refusal == SkipProblem.NotRecipeMeal
                     ? new PlannedMealNotRecipeMeal()
@@ -369,7 +375,7 @@ public static class PlanningHandlers
         return kept is null
             ? Result.Fail<WeekPlanView>(new NoSuchPlannedMeal())
             : Result.Ok(
-                await ViewAsync(
+                await BuildWeekPlanViewAsync(
                     kept,
                     householdId,
                     households,
@@ -400,7 +406,7 @@ public static class PlanningHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (WeekPlanRules.ProblemWithWeek(command.Monday) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(command.Monday) is { } problem)
             return Result.Fail<WeekAddedToShoppingList>(new WeekInvalid(problem));
 
         var plan = await plans.GetAsync(householdId, command.Monday, cancellationToken);
@@ -409,7 +415,7 @@ public static class PlanningHandlers
 
         var catalogue = await foods.GetAsync(cancellationToken);
         var found = new List<(Recipe Recipe, Rational Scale)>();
-        foreach (var share in WeekShopping.Shares(plan, command.MealIds))
+        foreach (var share in WeekShopping.SumRecipeScales(plan, command.MealIds))
             if (
                 await recipes.FindAsync(householdId, share.RecipeId, cancellationToken) is
                 { } recipe
@@ -419,7 +425,7 @@ public static class PlanningHandlers
             return Result.Fail<WeekAddedToShoppingList>(new NoRecipeMealsToShop());
 
         var leftOut = command.LeaveOutPantry
-            ? WeekPantry.LeftOut(
+            ? WeekPantry.FindLeftOutLines(
                 found.SelectMany(f =>
                     f.Recipe.IngredientGroups.SelectMany(g => g.Lines)
                         .Select(l => new RecipeLineText(f.Recipe.Id, l.Id, l.Text, l.Food))
@@ -475,7 +481,7 @@ public static class PlanningHandlers
         var marked = await plans.UpdateAsync(
             householdId,
             command.Monday,
-            week => WeekPlanRules.AddedToShopping(week, now),
+            week => WeekPlanRules.MarkAddedToShopping(week, now),
             cancellationToken
         );
         return Result.Ok(
@@ -483,7 +489,7 @@ public static class PlanningHandlers
                 shares.Count,
                 replaced,
                 kept.Version,
-                await ViewAsync(
+                await BuildWeekPlanViewAsync(
                     marked!,
                     householdId,
                     households,
@@ -507,7 +513,7 @@ public static class PlanningHandlers
         CancellationToken cancellationToken
     )
     {
-        if (WeekPlanRules.ProblemWithWeek(query.Monday) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(query.Monday) is { } problem)
             return Result.Fail<WeekWishes>(new WeekInvalid(problem));
         if (!WeekWishReading.TextFits(query.Text))
             return Result.Fail<WeekWishes>(new WishTextInvalid(WeekWishReading.MaxTextLength));
@@ -525,7 +531,7 @@ public static class PlanningHandlers
             query.Caller,
             ModelCapability.ReadWeekWishes,
             WeekWishPrompt.Instructions,
-            WeekWishPrompt.Input(query.Text, tags, query.Days),
+            WeekWishPrompt.BuildInput(query.Text, tags, query.Days),
             cancellationToken
         );
         if (asked.IsFailed)
@@ -554,7 +560,7 @@ public static class PlanningHandlers
         CancellationToken cancellationToken
     )
     {
-        if (WeekPlanRules.ProblemWithWeek(query.Monday) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(query.Monday) is { } problem)
             return Result.Fail<PlanningContext>(new WeekInvalid(problem));
 
         var householdId = query.Caller.HouseholdId;
@@ -563,7 +569,7 @@ public static class PlanningHandlers
                 new PlanningContextFacts(
                     await plans.GetAsync(householdId, query.Monday, cancellationToken),
                     query.Today,
-                    await RosterAsync(householdId, households, eaters, cancellationToken),
+                    await ReadRosterAsync(householdId, households, eaters, cancellationToken),
                     await recipes.ListAsync(householdId, cancellationToken: cancellationToken),
                     await cookLog.ListLastCookedAsync(householdId, cancellationToken),
                     await cookLog.ListRecentVerdictsAsync(householdId, cancellationToken),
@@ -588,7 +594,7 @@ public static class PlanningHandlers
     )
     {
         var householdId = query.Caller.HouseholdId;
-        if (WeekPlanRules.ProblemWithWeek(query.Monday) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(query.Monday) is { } problem)
             return Result.Fail<WeekProposal>(new WeekInvalid(problem));
         if (query.Days is not null && !WeekProposer.DaysFit(query.Monday, query.Days, query.Today))
             return Result.Fail<WeekProposal>(new ProposalDaysInvalid());
@@ -596,7 +602,7 @@ public static class PlanningHandlers
             return Result.Fail<WeekProposal>(new ProposalWithoutTooLong(WeekProposer.MaxWithout));
 
         var thisWeek = await plans.GetAsync(householdId, query.Monday, cancellationToken);
-        var days = query.Days ?? WeekProposer.EmptyDays(thisWeek, query.Today);
+        var days = query.Days ?? WeekProposer.FindEmptyDays(thisWeek, query.Today);
         var asked = query.Nights ?? [];
         if (
             asked.Select(n => n.Day).Distinct().Count() != asked.Count
@@ -625,11 +631,11 @@ public static class PlanningHandlers
             );
         var preferences = query.Preferences ?? [];
         if (
-            WeekPreferences.Problem(preferences, days, [.. locked.Select(l => l.Day)]) is
+            WeekPreferenceRules.FindProblem(preferences, days, [.. locked.Select(l => l.Day)]) is
             { } preferenceProblem
         )
             return Result.Fail<WeekProposal>(new ProposalPreferenceInvalid(preferenceProblem));
-        var resolved = await ResolvedAsync(
+        var resolved = await ResolvePreferencesAsync(
             householdId,
             preferences,
             recipes,
@@ -641,12 +647,12 @@ public static class PlanningHandlers
         if (days.Count == 0)
             return Result.Ok(new WeekProposal([]));
 
-        var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
+        var roster = await ReadRosterAsync(householdId, households, eaters, cancellationToken);
         List<ProposalNight> nights = [];
         foreach (var day in days)
         {
             var night = asked.FirstOrDefault(n => n.Day == day);
-            var eating = Eating(night?.EaterIds, roster);
+            var eating = ResolveEaters(night?.EaterIds, roster);
             if (eating.IsFailed)
                 return eating.ToResult<WeekProposal>();
             nights.Add(
@@ -667,10 +673,10 @@ public static class PlanningHandlers
         if (locked.Any(l => listed.All(r => r.Id != l.RecipeId)))
             return Result.Fail<WeekProposal>(new NoSuchRecipe());
         var lastCooked = await cookLog.ListLastCookedAsync(householdId, cancellationToken);
-        var verdicts = await VerdictsAsync(householdId, roster, cookLog, cancellationToken);
+        var verdicts = await ListVerdictsAsync(householdId, roster, cookLog, cancellationToken);
         var catalogue = await foods.GetAsync(cancellationToken);
         var lines = await recipes.ListIngredientLinesAsync(householdId, cancellationToken);
-        var foodsByRecipe = FoodsByRecipe(lines, catalogue);
+        var foodsByRecipe = GroupFoodsByRecipe(lines, catalogue);
         var stocked =
             query.PantryFirst == PantryFirst.Off
                 ? null
@@ -711,7 +717,7 @@ public static class PlanningHandlers
                             .Meals.Where(m => m.Kind == PlannedMealKind.Recipe)
                             .Select(m => new PlannedRecipe(m.Day, m.RecipeId!.Value)),
                     ],
-                    PlannedRecipes(lastWeek),
+                    ListPlannedRecipeIds(lastWeek),
                     nights,
                     query.Today,
                     query.Without.ToHashSet(),
@@ -722,9 +728,9 @@ public static class PlanningHandlers
                     resolved.Value,
                     query.PantryFirst,
                     onHand,
-                    onHand is null ? null : RecipeFoods.UnrecognisedCounts(lines, catalogue),
+                    onHand is null ? null : RecipeFoods.CountUnrecognisedLines(lines, catalogue),
                     stocked is null ? null : PantryRules.FindOutOfStockFoods(stocked),
-                    stocked is null ? null : PantryRules.UseByDates(stocked, query.Today)
+                    stocked is null ? null : PantryRules.FindUseByDates(stocked, query.Today)
                 )
             )
         );
@@ -743,7 +749,7 @@ public static class PlanningHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
-        if (WeekPlanRules.ProblemWithWeek(command.Monday) is { } problem)
+        if (WeekPlanRules.FindWeekProblem(command.Monday) is { } problem)
             return Result.Fail<WeekPlanView>(new WeekInvalid(problem));
         if (
             WeekProposer.ProblemWithPicks(
@@ -759,7 +765,7 @@ public static class PlanningHandlers
             .Select(r => new CandidateRecipe(r.Id, r.Title, r.TotalMinutes))
             .ToList();
         var titles = listed.ToDictionary(r => r.Id, r => r.Title);
-        var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
+        var roster = await ReadRosterAsync(householdId, households, eaters, cancellationToken);
         IReadOnlyList<Guid> everyone = [.. roster.Select(e => e.Id)];
 
         List<ProposalPickRefusal> refusals = [];
@@ -767,7 +773,7 @@ public static class PlanningHandlers
         for (var index = 0; index < command.Picks.Count; index++)
         {
             var pick = command.Picks[index];
-            var made = MealOf(pick, command.Monday, titles, roster, everyone);
+            var made = CreateMeal(pick, command.Monday, titles, roster, everyone);
             if (made.IsFailed)
                 refusals.Add(new ProposalPickRefusal(index, made.Errors[0]));
             else
@@ -776,7 +782,7 @@ public static class PlanningHandlers
         if (refusals.Count > 0)
             return Result.Fail<WeekPlanView>(new ProposalPicksRefused(refusals));
 
-        var checkedMeals = await CheckedAsync(
+        var checkedMeals = await CheckMealsAsync(
             householdId,
             [
                 .. meals.Select(
@@ -815,7 +821,7 @@ public static class PlanningHandlers
                 var held = command
                     .Picks.Select(p => p.Day)
                     .Distinct()
-                    .ToDictionary(day => day, day => WeekPlanRules.CountOn(plan, day));
+                    .ToDictionary(day => day, day => WeekPlanRules.CountMealsOn(plan, day));
                 foreach (
                     var index in Enumerable
                         .Range(0, meals.Length)
@@ -834,7 +840,7 @@ public static class PlanningHandlers
                         plan = WeekPlanRules.Add(plan, meal);
                     else
                     {
-                        var source = SourceOfLeftovers(
+                        var source = FindLeftoversSource(
                             plan,
                             command.Picks[index].RecipeId,
                             meal.Day
@@ -858,7 +864,7 @@ public static class PlanningHandlers
         return kept is null
             ? Result.Fail<WeekPlanView>(new ProposalPicksRefused(refusals))
             : Result.Ok(
-                await ViewAsync(
+                await BuildWeekPlanViewAsync(
                     kept,
                     householdId,
                     households,
@@ -873,7 +879,7 @@ public static class PlanningHandlers
     }
 
     public static async Task<Result<IReadOnlyList<CheckedMeal>>> Handle(
-        CheckPlan query,
+        CheckMealPicks query,
         IHouseholdRepository households,
         IEaterRepository eaters,
         IRecipeRepository recipes,
@@ -902,13 +908,13 @@ public static class PlanningHandlers
         var listed = (await recipes.ListAsync(householdId, cancellationToken: cancellationToken))
             .Select(r => new CandidateRecipe(r.Id, r.Title, r.TotalMinutes))
             .ToList();
-        var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
+        var roster = await ReadRosterAsync(householdId, households, eaters, cancellationToken);
         List<PlanCheckMeal> meals = [];
         foreach (var pick in query.Picks)
         {
             if (listed.All(r => r.Id != pick.RecipeId))
                 return Result.Fail<IReadOnlyList<CheckedMeal>>(new NoSuchRecipe());
-            var eating = Eating(pick.EaterIds, roster);
+            var eating = ResolveEaters(pick.EaterIds, roster);
             if (eating.IsFailed)
                 return eating.ToResult<IReadOnlyList<CheckedMeal>>();
             meals.Add(
@@ -921,7 +927,7 @@ public static class PlanningHandlers
         }
 
         return Result.Ok(
-            await CheckedAsync(
+            await CheckMealsAsync(
                 householdId,
                 meals,
                 query.Budgets.ToDictionary(b => b.Day, b => b.Minutes),
@@ -936,7 +942,7 @@ public static class PlanningHandlers
     }
 
     public static async Task<Result<DateOnly?>> Handle(
-        GetNextPlanned query,
+        GetNextPlannedDay query,
         IWeekPlanRepository plans,
         IRecipeRepository recipes,
         CancellationToken cancellationToken
@@ -947,11 +953,16 @@ public static class PlanningHandlers
             return Result.Fail<DateOnly?>(new NoSuchRecipe());
 
         return Result.Ok(
-            await plans.NextPlannedAsync(householdId, query.RecipeId, query.From, cancellationToken)
+            await plans.FindNextPlannedDateAsync(
+                householdId,
+                query.RecipeId,
+                query.From,
+                cancellationToken
+            )
         );
     }
 
-    private static async Task<IReadOnlyList<CheckedMeal>> CheckedAsync(
+    private static async Task<IReadOnlyList<CheckedMeal>> CheckMealsAsync(
         Guid householdId,
         IReadOnlyList<PlanCheckMeal> meals,
         IReadOnlyDictionary<DateOnly, int> budgets,
@@ -967,8 +978,8 @@ public static class PlanningHandlers
             budgets,
             new PlanCheckFacts(
                 listed,
-                await VerdictsAsync(householdId, roster, cookLog, cancellationToken),
-                await FoodsOfAsync(
+                await ListVerdictsAsync(householdId, roster, cookLog, cancellationToken),
+                await ReadMealFoodsAsync(
                     householdId,
                     roster,
                     [.. meals.Select(m => m.RecipeId).Distinct()],
@@ -979,7 +990,7 @@ public static class PlanningHandlers
             )
         );
 
-    private static async Task<IReadOnlyList<ProposalVerdict>> VerdictsAsync(
+    private static async Task<IReadOnlyList<ProposalVerdict>> ListVerdictsAsync(
         Guid householdId,
         IReadOnlyList<Eater> roster,
         ICookLogRepository cookLog,
@@ -1003,7 +1014,7 @@ public static class PlanningHandlers
     }
 
     /// <summary>The matched foods of the named recipes; empty when no eater excludes a food.</summary>
-    private static async Task<Dictionary<Guid, IReadOnlyList<LineFood>>> FoodsOfAsync(
+    private static async Task<Dictionary<Guid, IReadOnlyList<LineFood>>> ReadMealFoodsAsync(
         Guid householdId,
         IReadOnlyList<Eater> roster,
         IReadOnlyList<Guid> recipeIds,
@@ -1012,14 +1023,18 @@ public static class PlanningHandlers
         CancellationToken cancellationToken
     ) =>
         roster.Any(e => e.FoodExclusions.Count > 0)
-            ? FoodsByRecipe(
-                await recipes.ListIngredientLinesOfAsync(householdId, recipeIds, cancellationToken),
+            ? GroupFoodsByRecipe(
+                await recipes.ListIngredientLinesByRecipeIdsAsync(
+                    householdId,
+                    recipeIds,
+                    cancellationToken
+                ),
                 await foods.GetAsync(cancellationToken)
             )
             : [];
 
     /// <summary>Resolves each preference's tag to the household's spelling and its food to the catalogue's.</summary>
-    private static async Task<Result<IReadOnlyList<WeekPreference>>> ResolvedAsync(
+    private static async Task<Result<IReadOnlyList<WeekPreference>>> ResolvePreferencesAsync(
         Guid householdId,
         IReadOnlyList<WeekPreference> preferences,
         IRecipeRepository recipes,
@@ -1044,7 +1059,7 @@ public static class PlanningHandlers
                     return Result.Fail<IReadOnlyList<WeekPreference>>(
                         new ProposalPreferenceInvalid(PreferenceProblem.UnknownTag)
                     );
-                preference = p with { Meal = MealKind.OfTag(tag.Label) };
+                preference = p with { Meal = MealKind.FromTag(tag.Label) };
             }
             if (p.FoodId is { } foodId)
             {
@@ -1059,7 +1074,7 @@ public static class PlanningHandlers
         return Result.Ok<IReadOnlyList<WeekPreference>>(resolved);
     }
 
-    private static HashSet<Guid> PlannedRecipes(WeekPlan plan) =>
+    private static HashSet<Guid> ListPlannedRecipeIds(WeekPlan plan) =>
         [.. plan.Meals.Where(m => m.Kind == PlannedMealKind.Recipe).Select(m => m.RecipeId!.Value)];
 
     private static bool KindFits(AddPlannedMeal command, bool sourceScaleGiven) =>
@@ -1074,7 +1089,7 @@ public static class PlanningHandlers
             _ => command.RecipeId is null && command.LeftoversOf is not null,
         };
 
-    private static IError Refusing(LeftoversProblem problem, bool sourceMoved) =>
+    private static IError ToLeftoversError(LeftoversProblem problem, bool sourceMoved) =>
         problem switch
         {
             LeftoversProblem.SourceMissing => new NoSuchPlannedMeal(),
@@ -1082,7 +1097,7 @@ public static class PlanningHandlers
             _ => new LeftoversBeforeSource(sourceMoved),
         };
 
-    private static Dictionary<Guid, IReadOnlyList<LineFood>> FoodsByRecipe(
+    private static Dictionary<Guid, IReadOnlyList<LineFood>> GroupFoodsByRecipe(
         IReadOnlyList<RecipeLineText> lines,
         FoodCatalogue catalogue
     ) =>
@@ -1090,10 +1105,10 @@ public static class PlanningHandlers
             .GroupBy(l => l.RecipeId)
             .ToDictionary(
                 g => g.Key,
-                g => RecipeFoods.MatchedLines(g.Select(l => (l.LineId, l.Text, l.Food)), catalogue)
+                g => RecipeFoods.MatchLines(g.Select(l => (l.LineId, l.Text, l.Food)), catalogue)
             );
 
-    private static Result<PlannedMeal> MealOf(
+    private static Result<PlannedMeal> CreateMeal(
         ProposalPick pick,
         DateOnly monday,
         Dictionary<Guid, string> titles,
@@ -1106,7 +1121,7 @@ public static class PlanningHandlers
         if (!titles.TryGetValue(pick.RecipeId, out var title))
             return Result.Fail<PlannedMeal>(new NoSuchRecipe());
 
-        var scale = pick.Leftovers ? Kitchen.Rational.One : CookLogRules.ScaleOf(pick.Scale);
+        var scale = pick.Leftovers ? Kitchen.Rational.One : CookLogRules.ParseScale(pick.Scale);
         if (scale is null)
             return Result.Fail<PlannedMeal>(new PlannedMealScaleInvalid(CookLogRules.ScalePartMax));
 
@@ -1116,7 +1131,9 @@ public static class PlanningHandlers
                 new PlannedMealNoteTooLong(WeekPlanRules.NoteMaxLength)
             );
 
-        var eating = pick.EaterIds is null ? Result.Ok(everyone) : Eating(pick.EaterIds, roster);
+        var eating = pick.EaterIds is null
+            ? Result.Ok(everyone)
+            : ResolveEaters(pick.EaterIds, roster);
         if (eating.IsFailed)
             return eating.ToResult<PlannedMeal>();
 
@@ -1136,7 +1153,7 @@ public static class PlanningHandlers
     }
 
     /// <summary>Finds the latest meal of this recipe on or before <paramref name="day"/>.</summary>
-    private static Result<Guid> SourceOfLeftovers(WeekPlan plan, Guid recipeId, DateOnly day)
+    private static Result<Guid> FindLeftoversSource(WeekPlan plan, Guid recipeId, DateOnly day)
     {
         var of = plan
             .Meals.Where(m => m.Kind == PlannedMealKind.Recipe && m.RecipeId == recipeId)
@@ -1152,18 +1169,21 @@ public static class PlanningHandlers
             : Result.Ok(before[^1].Id);
     }
 
-    private static async Task<IReadOnlyList<Eater>> RosterAsync(
+    private static async Task<IReadOnlyList<Eater>> ReadRosterAsync(
         Guid householdId,
         IHouseholdRepository households,
         IEaterRepository eaters,
         CancellationToken cancellationToken
     ) =>
         await households.FindAsync(householdId, cancellationToken) is { } household
-            ? EaterRules.Roster(household, await eaters.ListAsync(householdId, cancellationToken))
+            ? EaterRules.BuildRoster(
+                household,
+                await eaters.ListAsync(householdId, cancellationToken)
+            )
             : [];
 
     /// <summary>The ids of those eating; none given means the whole household.</summary>
-    private static Result<IReadOnlyList<Guid>> Eating(
+    private static Result<IReadOnlyList<Guid>> ResolveEaters(
         IReadOnlyList<Guid>? given,
         IReadOnlyList<Eater> roster
     )
@@ -1187,7 +1207,7 @@ public static class PlanningHandlers
         ]);
     }
 
-    private static async Task<WeekPlanView> ViewAsync(
+    private static async Task<WeekPlanView> BuildWeekPlanViewAsync(
         WeekPlan plan,
         Guid householdId,
         IHouseholdRepository households,
@@ -1233,12 +1253,12 @@ public static class PlanningHandlers
                     Photo = photoOf.GetValueOrDefault(listing.Id),
                 };
         }
-        var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
+        var roster = await ReadRosterAsync(householdId, households, eaters, cancellationToken);
         var recipeIds = plan.Meals.Select(m => m.RecipeId).OfType<Guid>().Distinct().ToList();
         var foodsByRecipe =
             recipeIds.Count > 0 && roster.Any(e => e.FoodExclusions.Count > 0)
-                ? FoodsByRecipe(
-                    await recipes.ListIngredientLinesOfAsync(
+                ? GroupFoodsByRecipe(
+                    await recipes.ListIngredientLinesByRecipeIdsAsync(
                         householdId,
                         recipeIds,
                         cancellationToken
@@ -1246,6 +1266,6 @@ public static class PlanningHandlers
                     await foods.GetAsync(cancellationToken)
                 )
                 : [];
-        return WeekPlanRules.View(plan, roster, listings, answers, foodsByRecipe);
+        return WeekPlanRules.BuildView(plan, roster, listings, answers, foodsByRecipe);
     }
 }

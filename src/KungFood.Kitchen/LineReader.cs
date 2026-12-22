@@ -44,15 +44,15 @@ internal static partial class LineReader
 
         var plain = Parentheses().Replace(text.ToLowerInvariant(), " ");
         var cut = plain.IndexOfAny([',', ';']);
-        var head = WordsIn(cut < 0 ? plain : plain[..cut]);
-        var tail = WordsIn(cut < 0 ? "" : plain[(cut + 1)..]);
+        var head = SplitWords(cut < 0 ? plain : plain[..cut]);
+        var tail = SplitWords(cut < 0 ? "" : plain[(cut + 1)..]);
 
         string? size = null;
         string? piece = null;
         var i = 0;
         while (i < head.Count)
         {
-            if (SizeAt(head, i) is { } found)
+            if (FindSizeAt(head, i) is { } found)
             {
                 size ??= found.Size;
                 i += found.Length;
@@ -67,16 +67,16 @@ internal static partial class LineReader
         }
 
         for (; size is null && i < head.Count; i++)
-            size = SizeAt(head, i)?.Size;
+            size = FindSizeAt(head, i)?.Size;
         if (size is null && tail.Count > 0)
-            size = SizeAt(tail, 0)?.Size;
+            size = FindSizeAt(tail, 0)?.Size;
         if (piece is null && head.Count > 0 && PieceWords.TryGetValue(head[^1], out var closing))
             piece = closing;
 
-        return new LineReading(size, piece, Preparations([.. head, .. tail]));
+        return new LineReading(size, piece, FindPreparations([.. head, .. tail]));
     }
 
-    private static List<string> Preparations(List<string> words)
+    private static List<string> FindPreparations(List<string> words)
     {
         var found = new List<string>();
         for (var i = 0; i < words.Count; i++)
@@ -91,7 +91,7 @@ internal static partial class LineReader
         return found;
     }
 
-    private static (string Size, int Length)? SizeAt(List<string> words, int index) =>
+    private static (string Size, int Length)? FindSizeAt(List<string> words, int index) =>
         words[index] switch
         {
             "small" => ("small", 1),
@@ -105,7 +105,7 @@ internal static partial class LineReader
             _ => null,
         };
 
-    private static List<string> WordsIn(string text) =>
+    private static List<string> SplitWords(string text) =>
         [.. WordPattern().Matches(text).Select(m => m.Value)];
 
     [GeneratedRegex(@"\([^)]*\)")]

@@ -9,7 +9,10 @@ namespace KungFood.Web.Mcp;
 
 internal static class WeekPlanCommitReply
 {
-    public static CallToolResult Added(IReadOnlyList<ProposalPick> picks, WeekPlanView week)
+    public static CallToolResult ReplyWithAddedMeals(
+        IReadOnlyList<ProposalPick> picks,
+        WeekPlanView week
+    )
     {
         var added = picks
             .Select(
@@ -26,17 +29,17 @@ internal static class WeekPlanCommitReply
                     )
             )
             .ToList();
-        var plan = WeekPlanReply.Output(week);
+        var plan = WeekPlanReply.BuildOutput(week);
         var text = new StringBuilder();
         text.AppendLine($"Added {added.Count} meal(s) in one change:");
         foreach (var meal in added)
             text.AppendLine($"  {meal.Entry}. {meal.Title} on {meal.Day}");
         text.AppendLine();
-        text.Append(WeekPlanReply.Text(plan));
+        text.Append(WeekPlanReply.FormatText(plan));
         return McpReply.Success(text.ToString(), new WeekPlanCommitOutput(true, added, [], plan));
     }
 
-    public static CallToolResult Refused(IReadOnlyList<RefusedMealOutput> refused)
+    public static CallToolResult ReplyWithRefusals(IReadOnlyList<RefusedMealOutput> refused)
     {
         var text = new StringBuilder("Nothing was added: a meal plan change is all or nothing.\n");
         foreach (var entry in refused)
@@ -48,7 +51,7 @@ internal static class WeekPlanCommitReply
         );
     }
 
-    public static RefusedMealOutput Refusal(
+    public static RefusedMealOutput DescribeRefusedMeal(
         ProposalPickRefusal refusal,
         DateOnly monday,
         string? day,

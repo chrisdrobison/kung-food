@@ -48,7 +48,7 @@ public sealed class RecipePhotosController(IMessageBus bus) : ControllerBase
         StatusCodes.Status413PayloadTooLarge,
         Problems.ContentType
     )]
-    public async Task<ActionResult<RecipePhotoDetail>> Put(
+    public async Task<ActionResult<RecipePhotoDetail>> SetPhoto(
         Guid householdId,
         Guid recipeId,
         IFormFile? file,
@@ -57,7 +57,7 @@ public sealed class RecipePhotosController(IMessageBus bus) : ControllerBase
     {
         var added = await bus.InvokeAsync<Result<RecipePhoto>>(
             new AddRecipePhoto(
-                HttpContext.Caller(),
+                HttpContext.GetCaller(),
                 recipeId,
                 await ReadAsync(file, cancellationToken)
             ),
@@ -65,7 +65,7 @@ public sealed class RecipePhotosController(IMessageBus bus) : ControllerBase
         );
         return added.IsSuccess
             ? AcceptedAtRoute("GetRecipe", new { householdId, recipeId }, added.Value.ToDetail())
-            : Refused(added);
+            : ToRefusal(added);
     }
 
     /// <summary>Removes the recipe's photo, its original and every sized copy.</summary>
@@ -85,10 +85,10 @@ public sealed class RecipePhotosController(IMessageBus bus) : ControllerBase
     )
     {
         var removed = await bus.InvokeAsync<Result>(
-            new RemoveRecipePhoto(HttpContext.Caller(), recipeId),
+            new RemoveRecipePhoto(HttpContext.GetCaller(), recipeId),
             cancellationToken
         );
-        return removed.IsSuccess ? NoContent() : Refused(removed);
+        return removed.IsSuccess ? NoContent() : ToRefusal(removed);
     }
 
     /// <summary>Reads one sized copy of the recipe's photo.</summary>
@@ -116,11 +116,11 @@ public sealed class RecipePhotosController(IMessageBus bus) : ControllerBase
     )
     {
         var read = await bus.InvokeAsync<Result<Blob>>(
-            new GetRecipePhotoImage(HttpContext.Caller(), recipeId, variant),
+            new GetRecipePhotoImage(HttpContext.GetCaller(), recipeId, variant),
             cancellationToken
         );
         if (read.IsFailed)
-            return Refused(read);
+            return ToRefusal(read);
 
         Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         Response.Headers.XContentTypeOptions = "nosniff";
@@ -143,12 +143,12 @@ public sealed class RecipePhotosController(IMessageBus bus) : ControllerBase
         return content;
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             RecipePhotoInvalid invalid => StatusCode(
                 Problems.RecipePhotoInvalid.Status,
-                Problems.RecipePhotoInvalid.Refusing(
+                Problems.RecipePhotoInvalid.CreateProblemDetails(
                     invalid.Reason switch
                     {
                         RecipePhotoReason.Empty =>
@@ -165,15 +165,19 @@ public sealed class RecipePhotosController(IMessageBus bus) : ControllerBase
             ),
             RecipePhotoTooLarge => StatusCode(
                 Problems.RecipePhotoTooLarge.Status,
-                Problems.RecipePhotoTooLarge.Refusing(RecipePhotoSizeLimitAttribute.TooLargeDetail)
+                Problems.RecipePhotoTooLarge.CreateProblemDetails(
+                    RecipePhotoSizeLimitAttribute.TooLargeDetail
+                )
             ),
             NoSuchRecipe => StatusCode(
                 Problems.NoSuchRecipe.Status,
-                Problems.NoSuchRecipe.Refusing("There is no recipe with that id in this household.")
+                Problems.NoSuchRecipe.CreateProblemDetails(
+                    "There is no recipe with that id in this household."
+                )
             ),
             NoSuchRecipePhoto => StatusCode(
                 Problems.NoSuchRecipePhoto.Status,
-                Problems.NoSuchRecipePhoto.Refusing("The recipe has no such photo.")
+                Problems.NoSuchRecipePhoto.CreateProblemDetails("The recipe has no such photo.")
             ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };

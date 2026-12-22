@@ -38,7 +38,7 @@ public class TheFoodNutrients
     [Test]
     public async Task A_nutrient_the_file_leaves_out_is_unknown_not_zero()
     {
-        var parsed = FoodSeed.NutrientsFrom(
+        var parsed = FoodSeed.ReadNutrients(
             """{"foods": [{"id": "egg", "nutrients": {"calories": "143", "sodium": "0"}}]}""",
             Ids
         );
@@ -53,7 +53,7 @@ public class TheFoodNutrients
     {
         await Assert
             .That(() =>
-                FoodSeed.NutrientsFrom(
+                FoodSeed.ReadNutrients(
                     """{"foods": [{"id": "dragon", "nutrients": {"calories": "1"}}]}""",
                     Ids
                 )
@@ -70,7 +70,7 @@ public class TheFoodNutrients
     {
         await Assert
             .That(() =>
-                FoodSeed.NutrientsFrom(
+                FoodSeed.ReadNutrients(
                     """{"foods": [{"id": "egg", "nutrients": {"fat": "AMOUNT"}}]}""".Replace(
                         "AMOUNT",
                         amount
@@ -86,7 +86,7 @@ public class TheFoodNutrients
     {
         await Assert
             .That(() =>
-                FoodSeed.NutrientsFrom(
+                FoodSeed.ReadNutrients(
                     """{"foods": [{"id": "egg", "nutrients": {"calcium": "50"}}]}""",
                     Ids
                 )

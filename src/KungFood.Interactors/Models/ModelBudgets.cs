@@ -14,14 +14,14 @@ public sealed class ModelBudgets(IModelBudgetRepository stored, ModelBudget conf
         CancellationToken cancellationToken = default
     )
     {
-        var saved = await stored.ForHouseholdAsync(householdId, cancellationToken);
+        var saved = await stored.GetForHouseholdAsync(householdId, cancellationToken);
         return (saved.Own ?? saved.Default) is { } usd ? new ModelBudget(usd) : configured;
     }
 
     public async Task<ModelBudget> GetDefaultBudgetAsync(
         CancellationToken cancellationToken = default
     ) =>
-        await stored.SavedDefaultAsync(cancellationToken) is { } usd
+        await stored.FindSavedDefaultAsync(cancellationToken) is { } usd
             ? new ModelBudget(usd)
             : configured;
 }

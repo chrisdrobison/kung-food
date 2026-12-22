@@ -16,7 +16,7 @@ internal static class TastyIngredientGroups
                 ":scope > .tasty-recipes-ingredients-body, :scope > div[data-tasty-recipes-customization]"
             );
             if (body is not null)
-                yield return HeadedLists.Under(body);
+                yield return HeadedLists.ReadGroupsUnder(body);
         }
     }
 }

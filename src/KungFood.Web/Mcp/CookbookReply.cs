@@ -7,7 +7,7 @@ namespace KungFood.Web.Mcp;
 
 internal static class CookbookReply
 {
-    public static CallToolResult List(IReadOnlyList<CookbookListing> listed)
+    public static CallToolResult FromList(IReadOnlyList<CookbookListing> listed)
     {
         var cookbooks = listed
             .Select(c => new CookbookSummaryOutput(c.Id, c.Name, c.Description, c.RecipeCount))

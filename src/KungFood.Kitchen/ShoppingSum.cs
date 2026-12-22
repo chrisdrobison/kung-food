@@ -24,30 +24,30 @@ public static class ShoppingSum
         var dimensions = stated
             .Select(s => s.Quantity.Dimension)
             .Distinct()
-            .OrderBy(Order)
+            .OrderBy(GetDimensionOrder)
             .ToList();
         if (dimensions.Count == 0)
             return new ShoppingAmount([], false);
         if (dimensions.Count == 1)
-            return new ShoppingAmount([Total(stated.Select(s => s.Quantity))], false);
+            return new ShoppingAmount([SumExact(stated.Select(s => s.Quantity))], false);
 
         var weights = stated
             .Select(s => FoodWeigher.Weigh(s.Quantity, s.Text, portions, unsizedCount))
             .ToList();
         if (weights.All(w => w is not null))
-            return new ShoppingAmount([Grams(weights!)], true);
+            return new ShoppingAmount([SumGrams(weights!)], true);
 
         return new ShoppingAmount(
             [
                 .. dimensions.Select(d =>
-                    Total(stated.Where(s => s.Quantity.Dimension == d).Select(s => s.Quantity))
+                    SumExact(stated.Where(s => s.Quantity.Dimension == d).Select(s => s.Quantity))
                 ),
             ],
             false
         );
     }
 
-    private static int Order(Dimension dimension) =>
+    private static int GetDimensionOrder(Dimension dimension) =>
         dimension switch
         {
             Dimension.Mass => 0,
@@ -56,7 +56,7 @@ public static class ShoppingSum
             _ => 3 + (int)dimension,
         };
 
-    private static Quantity Grams(IEnumerable<FoodWeight?> weights)
+    private static Quantity SumGrams(IEnumerable<FoodWeight?> weights)
     {
         var all = weights.Select(w => w!).ToList();
         var lo = all.Aggregate(Rational.Zero, (sum, w) => sum + w.Grams);
@@ -66,7 +66,7 @@ public static class ShoppingSum
             : Quantity.Exact(lo, Unit.Gram);
     }
 
-    private static Quantity Total(IEnumerable<Quantity> quantities)
+    private static Quantity SumExact(IEnumerable<Quantity> quantities)
     {
         var all = quantities.ToList();
         var first = all[0].Unit;

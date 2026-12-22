@@ -144,7 +144,7 @@ public class UseByDatesOfThePantry
             ),
         ]);
 
-        var dates = PantryRules.UseByDates(pantry, today);
+        var dates = PantryRules.FindUseByDates(pantry, today);
 
         await Assert.That(dates.ContainsKey("butter")).IsFalse();
         await Assert
@@ -169,7 +169,7 @@ public class UseByDatesOfThePantry
         ]);
 
         await Assert
-            .That(PantryRules.UseByDates(pantry, today)["milk"])
+            .That(PantryRules.FindUseByDates(pantry, today)["milk"])
             .IsEqualTo(new FoodUseBy(null, today.AddDays(-1)));
     }
 }

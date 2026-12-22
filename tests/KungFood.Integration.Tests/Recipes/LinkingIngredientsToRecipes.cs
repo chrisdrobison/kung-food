@@ -18,12 +18,12 @@ public class LinkingIngredientsToRecipes
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static IngredientGroupDraft[] Uses(Guid? recipeId, Guid? lineId = null) =>
+    private static IngredientGroupInput[] Uses(Guid? recipeId, Guid? lineId = null) =>
         [
-            new IngredientGroupDraft(
+            new IngredientGroupInput(
                 null,
                 [
-                    new IngredientLineDraft(
+                    new IngredientLineInput(
                         "1 batch pizza dough",
                         null,
                         null,
@@ -37,7 +37,7 @@ public class LinkingIngredientsToRecipes
             ),
         ];
 
-    private static StepGroupDraft[] Bake() => [new StepGroupDraft(null, [new("Bake it.")])];
+    private static StepGroupInput[] Bake() => [new StepGroupInput(null, [new("Bake it.")])];
 
     private async Task<Recipe> MadeAsync(Caller who, string title, Guid? uses = null) =>
         (await App.Send<Result<Recipe>>(new CreateRecipe(who, title, Uses(uses), Bake()))).Value;
@@ -180,10 +180,10 @@ public class LinkingIngredientsToRecipes
                 seen.Version,
                 seen.Title,
                 [
-                    new IngredientGroupDraft(
+                    new IngredientGroupInput(
                         null,
                         [
-                            new IngredientLineDraft(
+                            new IngredientLineInput(
                                 "1 batch pizza dough, rested",
                                 null,
                                 null,
@@ -198,9 +198,9 @@ public class LinkingIngredientsToRecipes
                     ),
                 ],
                 [
-                    new StepGroupDraft(
+                    new StepGroupInput(
                         null,
-                        [new StepDraft("Bake it.", seen.StepGroups[0].Steps[0].Id)],
+                        [new StepInput("Bake it.", seen.StepGroups[0].Steps[0].Id)],
                         seen.StepGroups[0].Id
                     ),
                 ]
@@ -224,7 +224,7 @@ public class LinkingIngredientsToRecipes
                     "Pizza dough",
                     Uses(null),
                     Bake(),
-                    Facts: new RecipeFactsDraft(new YieldDraft(4, 1, null, null, "cups"))
+                    Facts: new RecipeFactsInput(new YieldInput(4, 1, null, null, "cups"))
                 )
             )
         ).Value;
@@ -234,10 +234,10 @@ public class LinkingIngredientsToRecipes
                 sam,
                 "Pizza Margherita",
                 [
-                    new IngredientGroupDraft(
+                    new IngredientGroupInput(
                         null,
                         [
-                            new IngredientLineDraft(
+                            new IngredientLineInput(
                                 "2 cups pizza dough",
                                 2,
                                 1,

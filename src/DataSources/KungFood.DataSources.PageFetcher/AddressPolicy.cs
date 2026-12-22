@@ -18,7 +18,7 @@ internal static class AddressPolicy
         IPAddress.IsLoopback(address)
         || (
             address.AddressFamily == AddressFamily.InterNetworkV6
-            && EmbeddedV4(address.GetAddressBytes()) is { } v4
+            && ExtractEmbeddedV4(address.GetAddressBytes()) is { } v4
             && v4[0] == 127
         );
 
@@ -38,7 +38,7 @@ internal static class AddressPolicy
 
     private static bool IsPublicV6(byte[] a)
     {
-        if (EmbeddedV4(a) is { } v4)
+        if (ExtractEmbeddedV4(a) is { } v4)
             return IsPublicV4(v4);
 
         // Global unicast is 2000::/3. Within it, the IETF protocol block (Teredo among it) and the documentation ranges stay out.
@@ -52,7 +52,7 @@ internal static class AddressPolicy
     }
 
     /// <summary>Extracts the IPv4 address wrapped by a mapped, NAT64 or 6to4 IPv6 address.</summary>
-    private static byte[]? EmbeddedV4(byte[] a)
+    private static byte[]? ExtractEmbeddedV4(byte[] a)
     {
         var upperZero = a.AsSpan(0, 10).IndexOfAnyExcept((byte)0) < 0;
         if (upperZero && a[10] == 0xFF && a[11] == 0xFF)

@@ -7,7 +7,7 @@ import { commentDay, formerMember } from '@/features/recipeComments/recipeCommen
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppSheet from '@/ui/AppSheet.vue'
-import { loadActivity, markActivitySeen, type CookbookActivityEntryItem } from './cookbookActivitySource'
+import { loadActivity, markActivitySeen, type CookbookActivityEntry } from './cookbookActivitySource'
 import { newCountText, newWord, nothingYet, verb } from './cookbookActivityWords'
 import { useCookbookActivity } from './useCookbookActivity'
 
@@ -20,7 +20,7 @@ const props = defineProps<{
 const activity = useCookbookActivity()
 const open = ref(false)
 const status = ref<'loading' | 'ready' | 'failed'>('loading')
-const entries = ref<CookbookActivityEntryItem[]>([])
+const entries = ref<CookbookActivityEntry[]>([])
 const problem = ref<string | null>(null)
 let reading = 0
 

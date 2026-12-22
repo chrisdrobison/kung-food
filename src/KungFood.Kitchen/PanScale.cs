@@ -9,7 +9,7 @@ public static class PanScale
     private static readonly Rational CentimetresPerInch = new(254, 100);
 
     /// <summary>The area of your pan over the recipe's; null when either size is zero or less.</summary>
-    public static Rational? Factor(Pan recipe, Pan yours)
+    public static Rational? CalculateFactor(Pan recipe, Pan yours)
     {
         if (recipe.Width.Sign <= 0 || recipe.Length.Sign <= 0)
         {
@@ -19,10 +19,10 @@ public static class PanScale
         {
             return null;
         }
-        return Area(yours) / Area(recipe);
+        return CalculateArea(yours) / CalculateArea(recipe);
     }
 
-    private static Rational Area(Pan pan)
+    private static Rational CalculateArea(Pan pan)
     {
         var across =
             pan.Shape == PanShape.Round ? Pi * pan.Width * pan.Width / 4 : pan.Width * pan.Length;

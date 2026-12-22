@@ -413,22 +413,36 @@ public abstract class WeekPlanRepositoryContract
         );
 
         await Assert
-            .That(await repository.NextPlannedAsync(household, recipe, ThisMonday.AddDays(-30)))
+            .That(
+                await repository.FindNextPlannedDateAsync(
+                    household,
+                    recipe,
+                    ThisMonday.AddDays(-30)
+                )
+            )
             .IsEqualTo(tuesday);
         await Assert
-            .That(await repository.NextPlannedAsync(household, recipe, tuesday))
+            .That(await repository.FindNextPlannedDateAsync(household, recipe, tuesday))
             .IsEqualTo(tuesday);
         await Assert
-            .That(await repository.NextPlannedAsync(household, recipe, tuesday.AddDays(1)))
+            .That(await repository.FindNextPlannedDateAsync(household, recipe, tuesday.AddDays(1)))
             .IsEqualTo(ThisMonday.AddDays(4));
         await Assert
-            .That(await repository.NextPlannedAsync(household, recipe, ThisMonday.AddDays(5)))
+            .That(
+                await repository.FindNextPlannedDateAsync(household, recipe, ThisMonday.AddDays(5))
+            )
             .IsEqualTo(nextThursday);
         await Assert
-            .That(await repository.NextPlannedAsync(household, recipe, nextThursday.AddDays(1)))
+            .That(
+                await repository.FindNextPlannedDateAsync(
+                    household,
+                    recipe,
+                    nextThursday.AddDays(1)
+                )
+            )
             .IsNull();
         await Assert
-            .That(await repository.NextPlannedAsync(household, Guid.NewGuid(), ThisMonday))
+            .That(await repository.FindNextPlannedDateAsync(household, Guid.NewGuid(), ThisMonday))
             .IsNull();
     }
 
@@ -446,10 +460,12 @@ public abstract class WeekPlanRepositoryContract
             }
         );
 
-        await Assert.That(await repository.NextPlannedAsync(other, recipe, ThisMonday)).IsNull();
+        await Assert
+            .That(await repository.FindNextPlannedDateAsync(other, recipe, ThisMonday))
+            .IsNull();
         await Assert.That(await repository.ListAsync(other, ThisMonday, NextMonday)).IsEmpty();
         await Assert
-            .That(await repository.NextPlannedAsync(household, recipe, ThisMonday))
+            .That(await repository.FindNextPlannedDateAsync(household, recipe, ThisMonday))
             .IsEqualTo(ThisMonday);
     }
 

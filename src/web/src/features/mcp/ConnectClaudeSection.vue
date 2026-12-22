@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { ApiProblem, type AccessTokenDetail, type MadeAccessToken } from '@/api'
+import { ApiProblem, type AccessTokenDetail, type CreatedAccessToken } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AccountRow from '@/features/account/AccountRow.vue'
@@ -35,7 +35,7 @@ const permissionOptions: CheckboxOption[] = tokenPermissions.map((permission) =>
 }))
 const lifetime = ref(defaultLifetime)
 const nameError = ref<string | undefined>()
-const revealed = ref<MadeAccessToken | null>(null)
+const revealed = ref<CreatedAccessToken | null>(null)
 const making = ref(false)
 const makeProblem = ref<string | null>(null)
 useErrorToast(makeProblem, 'Could not make the token')

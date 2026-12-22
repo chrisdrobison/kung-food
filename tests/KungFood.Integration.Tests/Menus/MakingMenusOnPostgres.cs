@@ -65,7 +65,7 @@ public class MakingMenusOnPostgres
         await App.Put(sam, menu, soup);
 
         var changed = await App.Send<Result<MenuView>>(
-            new ChangeMenu(
+            new UpdateMenu(
                 sam,
                 menu.Menu.Id,
                 "Boxing day",
@@ -128,7 +128,7 @@ public class MakingMenusOnPostgres
         var dish = menu.Dishes.Single().Dish;
 
         var doubled = await App.Send<Result<MenuView>>(
-            new ChangeMenuDish(sam, menu.Menu.Id, dish.Id, 2, 1)
+            new UpdateMenuDish(sam, menu.Menu.Id, dish.Id, 2, 1)
         );
         var removed = await App.Send<Result<MenuView>>(
             new RemoveMenuDish(sam, menu.Menu.Id, dish.Id)
@@ -153,7 +153,7 @@ public class MakingMenusOnPostgres
                 "Roast turkey",
                 [],
                 [],
-                new RecipeFactsDraft(TotalMinutes: 300)
+                new RecipeFactsInput(TotalMinutes: 300)
             )
         );
 
@@ -195,7 +195,7 @@ public class MakingMenusOnPostgres
         var again = await App.Put(sam, menu, soup, 2, 1);
         var badScale = await App.Put(sam, menu, await App.Recipe(sam, "Bread"), 0, 1);
         var badName = await App.Send<Result<MenuView>>(
-            new ChangeMenu(sam, menu.Menu.Id, " ", Christmas, Five)
+            new UpdateMenu(sam, menu.Menu.Id, " ", Christmas, Five)
         );
 
         var read = await App.Read(sam, menu);
@@ -230,7 +230,7 @@ public class MakingMenusOnPostgres
 
         var read = await App.Send<Result<MenuView>>(new GetMenu(alex, menu.Menu.Id));
         var changed = await App.Send<Result<MenuView>>(
-            new ChangeMenu(alex, menu.Menu.Id, "Mine now", Christmas, Five)
+            new UpdateMenu(alex, menu.Menu.Id, "Mine now", Christmas, Five)
         );
         var added = await App.Put(alex, menu, theirs);
         var removed = await App.Send<Result>(new DeleteMenu(alex, menu.Menu.Id));

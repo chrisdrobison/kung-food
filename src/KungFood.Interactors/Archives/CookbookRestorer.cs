@@ -51,7 +51,7 @@ internal sealed class CookbookRestorer(
         {
             cancellationToken.ThrowIfCancellationRequested();
             var name = CookbookRules.CleanName(typed);
-            if (CookbookRules.NameProblem(name) is not null)
+            if (CookbookRules.FindNameProblem(name) is not null)
             {
                 Unreadable.Add(
                     new(
@@ -71,13 +71,13 @@ internal sealed class CookbookRestorer(
             if (existing is null)
             {
                 var kept = recipes.Take(CookbookRules.MaxRecipes).ToList();
-                var sections = Sections(sectionNames);
-                var inSection = kept.Select(r => (r.Id, Key: KeyOf(r.Section)))
+                var sections = SelectKeptSections(sectionNames);
+                var inSection = kept.Select(r => (r.Id, Key: ToSectionKey(r.Section)))
                     .ToLookup(r => r.Key is { } key && sections.ContainsKey(key) ? key : null);
                 var made = new Cookbook(
                     Guid.CreateVersion7(),
                     name,
-                    Description(description),
+                    KeepValidDescription(description),
                     now,
                     now,
                     [.. inSection[null].Select(r => r.Id)],
@@ -93,7 +93,7 @@ internal sealed class CookbookRestorer(
                 {
                     Made.Add(name);
                     if (kept.Count < recipes.Count)
-                        Full(name);
+                        ReportFullCookbook(name);
                     if (sections.Count < sectionNames.Count)
                         Unreadable.Add(
                             new(
@@ -122,7 +122,7 @@ internal sealed class CookbookRestorer(
             {
                 if (held.Count >= CookbookRules.MaxRecipes)
                 {
-                    Full(name);
+                    ReportFullCookbook(name);
                     break;
                 }
                 await cookbooks.AddRecipeAsync(
@@ -141,7 +141,7 @@ internal sealed class CookbookRestorer(
         }
     }
 
-    private void Full(string name) =>
+    private void ReportFullCookbook(string name) =>
         Unreadable.Add(
             new(
                 ArchiveRules.Cookbooks,
@@ -149,20 +149,25 @@ internal sealed class CookbookRestorer(
             )
         );
 
-    private static string? Description(string? typed) =>
+    private static string? KeepValidDescription(string? typed) =>
         CookbookRules.CleanDescription(typed) is { Length: <= CookbookRules.DescriptionMaxLength } d
             ? d
             : null;
 
-    private static string? KeyOf(string? sectionName) =>
+    private static string? ToSectionKey(string? sectionName) =>
         sectionName is null ? null : TextKey.BuildTextKey(CookbookRules.CleanName(sectionName));
 
     /// <summary>The archive's section names that may be kept, by name key, in order.</summary>
-    private static Dictionary<string, (Guid Id, string Name)> Sections(IEnumerable<string> names)
+    private static Dictionary<string, (Guid Id, string Name)> SelectKeptSections(
+        IEnumerable<string> names
+    )
     {
         Dictionary<string, (Guid, string)> kept = [];
         foreach (var name in names.Select(CookbookRules.CleanName))
-            if (CookbookRules.NameProblem(name) is null && kept.Count < CookbookRules.MaxSections)
+            if (
+                CookbookRules.FindNameProblem(name) is null
+                && kept.Count < CookbookRules.MaxSections
+            )
                 kept.TryAdd(TextKey.BuildTextKey(name), (Guid.CreateVersion7(), name));
         return kept;
     }
@@ -183,7 +188,7 @@ internal sealed class CookbookRestorer(
                     && recipeByPath.TryGetValue(path, out var id)
                     && !recipes.Any(r => r.Id == id)
                 )
-                    recipes.Add(new ArchivedCookbookRecipe(id, Text(recipe, "section")));
+                    recipes.Add(new ArchivedCookbookRecipe(id, ReadString(recipe, "section")));
 
             List<string> sections = [];
             if (
@@ -195,13 +200,13 @@ internal sealed class CookbookRestorer(
                     .. named
                         .EnumerateArray()
                         .Where(n => n.ValueKind == JsonValueKind.String)
-                        .Select(n => NoNul(n.GetString()!)),
+                        .Select(n => RejectNul(n.GetString()!)),
                 ];
 
             books.Add(
                 new ArchivedCookbook(
-                    NoNul(book.GetProperty("name").GetString() ?? ""),
-                    Text(book, "description"),
+                    RejectNul(book.GetProperty("name").GetString() ?? ""),
+                    ReadString(book, "description"),
                     recipes,
                     sections
                 )
@@ -210,12 +215,12 @@ internal sealed class CookbookRestorer(
         return books;
     }
 
-    private static string? Text(JsonElement of, string property) =>
+    private static string? ReadString(JsonElement of, string property) =>
         of.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
-            ? NoNul(value.GetString()!)
+            ? RejectNul(value.GetString()!)
             : null;
 
     /// <summary>Returns the text, or throws when it holds a NUL the database cannot keep.</summary>
-    private static string NoNul(string text) =>
+    private static string RejectNul(string text) =>
         text.Contains('\0') ? throw new FormatException() : text;
 }

@@ -9,6 +9,6 @@ public static class BlobsServices
     public static void AddKungFoodBlobs(this IHostApplicationBuilder builder)
     {
         builder.Services.AddSingleton(BlobStoreOptions.From(builder.Configuration));
-        builder.Services.AddSingleton(StorageOptions.From(builder.Configuration).Quota());
+        builder.Services.AddSingleton(StorageOptions.From(builder.Configuration).GetQuota());
     }
 }

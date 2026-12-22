@@ -74,7 +74,7 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
                     }
                 );
                 db.MenuDishes.AddRange(
-                    menu.Dishes.Select((d, i) => RowOf(householdId, menu.Id, d, i))
+                    menu.Dishes.Select((d, i) => ToRow(householdId, menu.Id, d, i))
                 );
                 await db.SaveChangesAsync(cancellationToken);
                 return true;
@@ -114,12 +114,12 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
                 await db
                     .MenuDishes.Where(d => d.HouseholdId == householdId && d.MenuId == menuId)
                     .ExecuteDeleteAsync(cancellationToken);
-                Forget();
+                DetachTrackedDishes();
                 db.MenuDishes.AddRange(
-                    changed.Dishes.Select((d, i) => RowOf(householdId, menuId, d, i))
+                    changed.Dishes.Select((d, i) => ToRow(householdId, menuId, d, i))
                 );
                 await db.SaveChangesAsync(cancellationToken);
-                Forget();
+                DetachTrackedDishes();
                 return changed;
             },
             cancellationToken
@@ -175,13 +175,13 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
     }
 
     /// <summary>Detaches tracked dishes that a bulk delete left stale.</summary>
-    private void Forget()
+    private void DetachTrackedDishes()
     {
         foreach (var held in db.ChangeTracker.Entries().Where(e => e.Entity is MenuDish).ToList())
             held.State = EntityState.Detached;
     }
 
-    private static MenuDish RowOf(
+    private static MenuDish ToRow(
         Guid householdId,
         Guid menuId,
         Domain.Menus.MenuDish dish,

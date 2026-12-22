@@ -33,7 +33,7 @@ public sealed class CookbookActivityController(IMessageBus bus) : ControllerBase
     )
     {
         var counted = await bus.InvokeAsync<IReadOnlyList<CookbookActivityCount>>(
-            new CountNewCookbookActivity(HttpContext.Caller()),
+            new CountNewCookbookActivity(HttpContext.GetCaller()),
             cancellationToken
         );
         return Ok((IReadOnlyList<CookbookActivityCountItem>)[.. counted.Select(c => c.ToItem())]);
@@ -50,22 +50,22 @@ public sealed class CookbookActivityController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the household neither has the cookbook nor reads it.</response>
     [HttpGet("{cookbookId:guid}", Name = "GetCookbookActivity")]
-    [ProducesResponseType<CookbookActivityItem>(StatusCodes.Status200OK)]
+    [ProducesResponseType<CookbookActivityDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<CookbookActivityItem>> Get(
+    public async Task<ActionResult<CookbookActivityDetail>> Get(
         Guid householdId,
         Guid cookbookId,
         CancellationToken cancellationToken
     )
     {
         var read = await bus.InvokeAsync<Result<IReadOnlyList<CookbookActivityEntryView>>>(
-            new GetCookbookActivity(HttpContext.Caller(), cookbookId),
+            new GetCookbookActivity(HttpContext.GetCaller(), cookbookId),
             cancellationToken
         );
         return read.IsSuccess
-            ? Ok(new CookbookActivityItem([.. read.Value.Select(e => e.ToItem())]))
-            : Refused(read);
+            ? Ok(new CookbookActivityDetail([.. read.Value.Select(e => e.ToItem())]))
+            : ToRefusal(read);
     }
 
     /// <summary>Marks a cookbook's activity seen by the signed-in person.</summary>
@@ -82,7 +82,7 @@ public sealed class CookbookActivityController(IMessageBus bus) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult> Seen(
+    public async Task<ActionResult> MarkSeen(
         Guid householdId,
         Guid cookbookId,
         CookbookActivitySeen request,
@@ -90,18 +90,18 @@ public sealed class CookbookActivityController(IMessageBus bus) : ControllerBase
     )
     {
         var marked = await bus.InvokeAsync<Result>(
-            new MarkCookbookActivitySeen(HttpContext.Caller(), cookbookId, request.Through),
+            new MarkCookbookActivitySeen(HttpContext.GetCaller(), cookbookId, request.Through),
             cancellationToken
         );
-        return marked.IsSuccess ? NoContent() : Refused(marked);
+        return marked.IsSuccess ? NoContent() : ToRefusal(marked);
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             NoSuchCookbook => StatusCode(
                 Problems.NoSuchCookbook.Status,
-                Problems.NoSuchCookbook.Refusing(
+                Problems.NoSuchCookbook.CreateProblemDetails(
                     "This household has no cookbook with that id and none is shared with it."
                 )
             ),

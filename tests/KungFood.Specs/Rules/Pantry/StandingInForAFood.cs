@@ -50,7 +50,7 @@ public class StandingInForAFood
         HouseholdPantry pantry,
         params RecipeLineText[] lines
     ) =>
-        RecipePantryFit.Of(
+        RecipePantryFit.AssessRecipe(
             lines,
             Catalogue,
             PantryRules.FindOnHandFoods(pantry),
@@ -222,7 +222,7 @@ public class StandingInForAFood
     {
         var pantry = Pantry(("milk", StockState.Have), ("lemon", StockState.Have));
 
-        var fits = PantryRecipeFits.Of(
+        var fits = PantryRecipeFits.AssessRecipes(
             [Line("1 cup buttermilk"), Line("1 carrot")],
             Catalogue,
             PantryRules.FindOnHandFoods(pantry),

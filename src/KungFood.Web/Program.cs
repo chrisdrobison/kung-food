@@ -50,7 +50,7 @@ builder.AddKungFoodImaging();
 builder.AddKungFoodOpenFoodFacts();
 var drive = builder.AddKungFoodGoogleDrive();
 builder.Services.AddSingleton(
-    new DriveSources(
+    new DriveImportAvailability(
         drive is null ? null : new DrivePickerSettings(drive.ClientId, drive.ApiKey, drive.AppId)
     )
 );

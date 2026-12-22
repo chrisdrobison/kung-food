@@ -118,7 +118,7 @@ public class SharedRecipes
 
         await Assert.That(CookbookShareRules.Lifetime).IsEqualTo(TimeSpan.FromDays(7));
         await Assert.That(issued.Share.ExpiresAt).IsEqualTo(Now + TimeSpan.FromDays(7));
-        await Assert.That(CookbookShareRules.HashOf(issued.Token)).IsNotNull();
-        await Assert.That(CookbookShareRules.HashOf("short")).IsNull();
+        await Assert.That(CookbookShareRules.HashToken(issued.Token)).IsNotNull();
+        await Assert.That(CookbookShareRules.HashToken("short")).IsNull();
     }
 }

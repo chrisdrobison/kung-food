@@ -159,12 +159,12 @@ public class BringingAnArchiveBackIn
                 sam.Lee,
                 "toast",
                 [
-                    new IngredientGroupDraft(
+                    new IngredientGroupInput(
                         null,
-                        [new IngredientLineDraft("2 slices bread", 2, 1, null, "bread", null)]
+                        [new IngredientLineInput("2 slices bread", 2, 1, null, "bread", null)]
                     ),
                 ],
-                [new StepGroupDraft(null, [new("Toast it.")])]
+                [new StepGroupInput(null, [new("Toast it.")])]
             )
         );
 

@@ -32,7 +32,7 @@ public static class LoggingExtensions
                     .Enrich.FromLogContext()
                     .WriteTo.Console(outputTemplate: ConsoleTemplate);
 
-                if (Extensions.ExportsTelemetry(configuration))
+                if (ServiceDefaultsExtensions.ExportsTelemetry(configuration))
                     logger.WriteTo.OpenTelemetry(
                         options =>
                             options.OnBeginSuppressInstrumentation =
@@ -64,5 +64,5 @@ public static class LoggingExtensions
     private static bool IsPassingProbe(HttpContext context, Exception? failure) =>
         failure is null
         && context.Response.StatusCode < StatusCodes.Status500InternalServerError
-        && Extensions.IsHealthProbe(context.Request);
+        && ServiceDefaultsExtensions.IsHealthProbe(context.Request);
 }

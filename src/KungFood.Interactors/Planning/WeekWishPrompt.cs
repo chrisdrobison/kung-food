@@ -31,7 +31,7 @@ internal static class WeekWishPrompt
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    internal static string Input(
+    internal static string BuildInput(
         string text,
         IEnumerable<string> tags,
         IEnumerable<DateOnly> days

@@ -33,8 +33,8 @@ public class CookbookSectionsKeptApart
         var removed = await cookbooks.RemoveSectionAsync(other, book.Id, soups.Id, At);
         await cookbooks.SetOrderAsync(other, book.Id, [], [], At.AddMinutes(1));
 
-        await Assert.That(added).IsEqualTo(CookbookSectionChange.Missing);
-        await Assert.That(renamed).IsEqualTo(CookbookSectionChange.Missing);
+        await Assert.That(added).IsEqualTo(CookbookSectionChangeResult.Missing);
+        await Assert.That(renamed).IsEqualTo(CookbookSectionChangeResult.Missing);
         await Assert.That(removed).IsFalse();
         await Assert.That(await cookbooks.FindAsync(other, book.Id)).IsNull();
         var read = await cookbooks.FindAsync(mine, book.Id);

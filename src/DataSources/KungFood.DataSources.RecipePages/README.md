@@ -1,6 +1,6 @@
 # KungFood.DataSources.RecipePages
 
-The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from schema.org JSON-LD first and microdata second, then gives its ingredient lines the headings of a WP Recipe Maker or Tasty Recipes card, or of plain lists, when their lines match exactly, using AngleSharp for the HTML and a hand-written walker over `System.Text.Json` for JSON-LD ([ADR 0021](../../../doc/decisions/0021-recipe-page-reader.md)). `DraftImport` in the `Imports` slice calls it on the decoded snapshot of a fetched page.
+The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from schema.org JSON-LD first and microdata second, then gives its ingredient lines the headings of a WP Recipe Maker or Tasty Recipes card, or of plain lists, when their lines match exactly, using AngleSharp for the HTML and a hand-written walker over `System.Text.Json` for JSON-LD ([ADR 0021](../../../doc/decisions/0021-recipe-page-reader.md)). `BuildImportDraft` in the `Imports` slice calls it on the decoded snapshot of a fetched page.
 
 ## References
 
@@ -15,7 +15,7 @@ The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from s
 5. Ingredient groups are all or nothing: the structured lines are the authority and are never changed, dropped or reordered; a card that does not match line for line gives one unnamed group.
 6. Limits: a page of 16 million characters, a JSON-LD block of 4 million, 64 levels of JSON, and a time limit on every regular expression.
 
-7. `AngleSharpReadableText` implements `IReadableText`: the page's visible text for a model, at most `ReadableText.MaxCharacters` (24,000) characters, with scripts, styles, navigation, forms, side columns, comment sections and hidden elements dropped and a block ending a line ([ADR 0025](../../../doc/decisions/0025-model-fallback-for-imports.md)). A page with under 300 characters of it gives the title and description of its video when it carries YouTube's data ([ADR 0164](../../../doc/decisions/0164-youtube-videos-are-read-with-yt-dlp.md)), else its description tag when that has 300 or more ([ADR 0162](../../../doc/decisions/0162-an-import-ignores-robots-txt.md)). Same promises: no I/O, never throws, an empty string for nothing visible.
+7. `AngleSharpReadableText` implements `IReadableTextExtractor`: the page's visible text for a model, at most `ReadableText.MaxCharacters` (24,000) characters, with scripts, styles, navigation, forms, side columns, comment sections and hidden elements dropped and a block ending a line ([ADR 0025](../../../doc/decisions/0025-model-fallback-for-imports.md)). A page with under 300 characters of it gives the title and description of its video when it carries YouTube's data ([ADR 0164](../../../doc/decisions/0164-youtube-videos-are-read-with-yt-dlp.md)), else its description tag when that has 300 or more ([ADR 0162](../../../doc/decisions/0162-an-import-ignores-robots-txt.md)). Same promises: no I/O, never throws, an empty string for nothing visible.
 
 ## Where things go
 

@@ -45,7 +45,7 @@ internal sealed class HouseholdDeletionRepository(KungFoodDbContext db)
             cancellationToken
         );
 
-    public Task<bool> RequestAsync(
+    public Task<bool> RequestDeletionAsync(
         Guid householdId,
         Guid ownerId,
         string deletedBy,

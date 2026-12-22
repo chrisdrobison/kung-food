@@ -26,7 +26,7 @@ internal static class JsonLdRecipeReader
             if (document is null)
                 continue;
 
-            var ids = JsonLdNodes.Index(document.RootElement);
+            var ids = JsonLdNodes.IndexById(document.RootElement);
             var mapper = new JsonLdRecipeMapper(ids, pageUrl, canonical);
             foreach (var node in Recipes(document.RootElement, ids, 0))
             {

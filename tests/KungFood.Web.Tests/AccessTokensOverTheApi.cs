@@ -85,7 +85,7 @@ public class AccessTokensOverTheApi
     public async Task Making_a_token_is_a_201_with_the_secret_and_no_permission_when_none_are_named()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c =>
+        site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Name == "Claude Code on my laptop"
                 && c.Permissions == AccessTokenPermissions.ReadOnly
@@ -117,7 +117,7 @@ public class AccessTokensOverTheApi
         using var site = Site();
         const AccessTokenPermissions both =
             AccessTokenPermissions.ChangeShoppingList | AccessTokenPermissions.ChangeWeekPlan;
-        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c => c.Permissions == both)
+        site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c => c.Permissions == both)
             .RespondWith(Result.Ok(new IssuedAccessToken(Token("Both", both), Secret)));
 
         var response = await site.Client(Sam)
@@ -143,7 +143,7 @@ public class AccessTokensOverTheApi
     )
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c =>
+        site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c =>
                 c.Permissions == (AccessTokenPermissions)(-1)
             )
             .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenPermissionInvalid()));
@@ -158,7 +158,7 @@ public class AccessTokensOverTheApi
     public async Task A_permission_named_twice_reaches_the_handler_as_an_undefined_value_and_a_refusal_is_a_400()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c =>
+        site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c =>
                 c.Permissions == (AccessTokenPermissions)(-1)
             )
             .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenPermissionInvalid()));
@@ -184,7 +184,7 @@ public class AccessTokensOverTheApi
     )
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c => c.Lifetime == expected)
+        site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c => c.Lifetime == expected)
             .RespondWith(Result.Ok(new IssuedAccessToken(Token("Timed"), Secret)));
 
         var response = await site.Client(Sam)
@@ -203,7 +203,9 @@ public class AccessTokensOverTheApi
     )
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c => !AccessTokenRules.IsDefined(c.Lifetime))
+        site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c =>
+                !AccessTokenRules.IsDefined(c.Lifetime)
+            )
             .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenLifetimeInvalid()));
 
         var response = await site.Client(Sam)
@@ -224,7 +226,7 @@ public class AccessTokensOverTheApi
                     Token("Forever"),
                 ])
             );
-        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c =>
+        site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c =>
                 c.Lifetime == AccessTokenLifetime.Days30
             )
             .RespondWith(
@@ -252,7 +254,7 @@ public class AccessTokensOverTheApi
     public async Task A_name_that_will_not_do_is_a_400_with_the_name_problem()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c => c.Name == "  ")
+        site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c => c.Name == "  ")
             .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenNameInvalid()));
 
         var response = await site.Client(Sam).PostAsJsonAsync(Root, new NewAccessToken("  "));
@@ -264,7 +266,7 @@ public class AccessTokensOverTheApi
     public async Task A_member_with_ten_tokens_gets_a_409_with_the_limit_problem()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<MakeAccessToken>(c => c.Caller.AccountId == Sam)
+        site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c => c.Caller.AccountId == Sam)
             .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenLimitReached()));
 
         var response = await site.Client(Sam)

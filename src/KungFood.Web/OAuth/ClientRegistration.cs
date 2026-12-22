@@ -17,7 +17,7 @@ internal sealed class ClientRegistration(
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     /// <summary>False when the client could not be kept because the server already knows the most clients it will.</summary>
-    public async Task<bool> EnsureAsync(
+    public async Task<bool> EnsureClientAsync(
         ClientMetadataDocument document,
         CancellationToken cancellationToken
     )
@@ -25,7 +25,7 @@ internal sealed class ClientRegistration(
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var wanted = Describe(document);
+            var wanted = BuildDescriptor(document);
             var existing = await applications.FindByClientIdAsync(
                 document.ClientId,
                 cancellationToken
@@ -74,7 +74,7 @@ internal sealed class ClientRegistration(
             || !current.Permissions.SetEquals(wanted.Permissions);
     }
 
-    private OpenIddictApplicationDescriptor Describe(ClientMetadataDocument document)
+    private OpenIddictApplicationDescriptor BuildDescriptor(ClientMetadataDocument document)
     {
         var descriptor = new OpenIddictApplicationDescriptor
         {

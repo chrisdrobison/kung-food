@@ -6,7 +6,7 @@ import {
   recordCookLogEntry,
   type CookLogEntryChanges,
   type CookLogEntryDetail,
-  type EaterSummary,
+  type EaterDetail,
   type NewCookLogEntry,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
@@ -14,7 +14,7 @@ import { failureOf, refreshRecipe } from '@/features/recipe/recipeSource'
 
 export const needsConnection = 'Recording a cook needs a connection.'
 
-export async function loadEaters(): Promise<EaterSummary[]> {
+export async function loadEaters(): Promise<EaterDetail[]> {
   const householdId = await useHouseholdStore().resolve()
   return (await listEaters({ path: { householdId } })).data
 }

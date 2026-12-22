@@ -17,7 +17,7 @@ internal static class ImportDraftSnapshots
                 [
                     .. draft.IngredientGroups.Select(g => new ImportDraftIngredientGroupSnapshot(
                         g.Name,
-                        [.. g.Lines.Select(Snapshot)]
+                        [.. g.Lines.Select(ToSnapshot)]
                     )),
                 ],
                 [
@@ -67,7 +67,7 @@ internal static class ImportDraftSnapshots
             [
                 .. (snapshot.IngredientGroups ?? []).Select(g => new ImportDraftIngredientGroup(
                     g.Name,
-                    [.. (g.Lines ?? []).Select(Line)]
+                    [.. (g.Lines ?? []).Select(ToLine)]
                 )),
             ],
             StepGroups =
@@ -113,7 +113,7 @@ internal static class ImportDraftSnapshots
         };
     }
 
-    private static ImportDraftLineSnapshot Snapshot(ImportDraftLine line)
+    private static ImportDraftLineSnapshot ToSnapshot(ImportDraftLine line)
     {
         if (line.Quantity is { Kind: not (QuantityKind.Exact or QuantityKind.Range) })
             throw new InvalidOperationException("Only exact amounts and ranges are stored.");
@@ -133,7 +133,7 @@ internal static class ImportDraftSnapshots
         );
     }
 
-    private static ImportDraftLine Line(ImportDraftLineSnapshot line)
+    private static ImportDraftLine ToLine(ImportDraftLineSnapshot line)
     {
         Quantity? quantity = null;
         if (line.Numerator is not null && line.Denominator is not null)

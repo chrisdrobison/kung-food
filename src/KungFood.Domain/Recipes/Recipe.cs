@@ -42,5 +42,5 @@ public sealed record Recipe(
     public IReadOnlyList<Eaters.RecipeFoodConflict>? FoodConflicts { get; init; }
 
     /// <summary>What the recipe's lines hold, from the foods on them. Null when no line is counted.</summary>
-    public RecipeNutrition? Nutrition => RecipeNutrition.Of(this);
+    public RecipeNutrition? Nutrition => RecipeNutrition.Calculate(this);
 }

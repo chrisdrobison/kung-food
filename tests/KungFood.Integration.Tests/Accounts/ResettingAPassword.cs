@@ -69,7 +69,7 @@ public class ResettingAPassword
         var first = await Reset(token, Next);
         var second = await Reset(token, "hash-other");
 
-        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         await Assert.That(first.IsSuccess).IsTrue();
         await Assert.That(second.HasError<PasswordResetNotUsable>()).IsTrue();
         await Assert.That(found.Value).IsEqualTo(new PasswordToCheck(id, Next));
@@ -92,8 +92,8 @@ public class ResettingAPassword
         App.Clock.Set(start.AddMinutes(30));
         var at30 = await Reset(lateToken, Next);
 
-        var changed = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(early));
-        var unchanged = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(late));
+        var changed = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(early));
+        var unchanged = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(late));
         await Assert.That(at29.IsSuccess).IsTrue();
         await Assert.That(at30.HasError<PasswordResetNotUsable>()).IsTrue();
         await Assert.That(changed.Value).IsEqualTo(new PasswordToCheck(earlyId, Next));
@@ -154,12 +154,12 @@ public class ResettingAPassword
         var id = await Registered(email);
         for (var i = 0; i < 5; i++)
             await App.Send<Result>(new RecordPasswordAttempt(id, false));
-        var locked = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var locked = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         var token = await AskAndRead(email);
 
         var reset = await Reset(token, Next);
 
-        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         await Assert.That(locked.HasError<PasswordLocked>()).IsTrue();
         await Assert.That(reset.IsSuccess).IsTrue();
         await Assert.That(found.Value).IsEqualTo(new PasswordToCheck(id, Next));
@@ -170,12 +170,12 @@ public class ResettingAPassword
     {
         var email = NewEmail();
         var id = await App.Registered(email);
-        var before = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var before = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         var token = await AskAndRead(email);
 
         var reset = await Reset(token, Next);
 
-        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         var passkeys = await App.Send<Result<IReadOnlyList<Passkey>>>(new ListPasskeys(id));
         await Assert.That(before.HasError<NoPassword>()).IsTrue();
         await Assert.That(reset.IsSuccess).IsTrue();
@@ -195,7 +195,7 @@ public class ResettingAPassword
             Enumerable.Range(0, 8).Select(i => Reset(token, $"hash-{i}"))
         );
 
-        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordByEmail(email));
+        var found = await App.Send<Result<PasswordToCheck>>(new FindPasswordHashByEmail(email));
         await Assert.That(results.Count(r => r.IsSuccess)).IsEqualTo(1);
         await Assert.That(results.Count(r => r.HasError<PasswordResetNotUsable>())).IsEqualTo(7);
         await Assert.That(found.Value.AccountId).IsEqualTo(id);

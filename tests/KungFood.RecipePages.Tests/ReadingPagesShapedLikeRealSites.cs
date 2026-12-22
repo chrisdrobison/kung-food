@@ -25,7 +25,7 @@ public class ReadingPagesShapedLikeRealSites
         var recipe = SavedPages.Read(page);
 
         await Assert.That(LentilStew.Core(recipe)).IsEqualTo(LentilStew.Expected);
-        await Assert.That(CompletenessScore.Of(recipe!).Parts).IsEqualTo(4);
+        await Assert.That(CompletenessScore.Assess(recipe!).Parts).IsEqualTo(4);
     }
 
     [Test]
@@ -58,6 +58,6 @@ public class ReadingPagesShapedLikeRealSites
             .That(recipe.Steps)
             .IsEquivalentTo(LentilStew.Steps, CollectionOrdering.Matching);
         await Assert.That(recipe.Yield).IsEqualTo("Servings: 6");
-        await Assert.That(CompletenessScore.Of(recipe).IsGoodEnough).IsTrue();
+        await Assert.That(CompletenessScore.Assess(recipe).IsGoodEnough).IsTrue();
     }
 }

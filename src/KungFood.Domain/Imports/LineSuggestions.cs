@@ -22,7 +22,7 @@ public static partial class LineSuggestions
     private static partial Regex AmountToken();
 
     /// <summary>The unsure and doubtful lines of the draft, numbered by their place among all its lines, the first <see cref="MaxLines"/> of them.</summary>
-    public static IReadOnlyList<AskedLine> Asked(ImportDraft draft) =>
+    public static IReadOnlyList<AskedLine> SelectLinesToAsk(ImportDraft draft) =>
         [
             .. draft
                 .IngredientGroups.SelectMany(group => group.Lines)
@@ -74,7 +74,7 @@ public static partial class LineSuggestions
                     && (line.Unsure || line.Doubtful)
                     && byIndex.TryGetValue(index, out var suggested)
                     && Check(line.Text, suggested) is { } read
-                    && !SameReading(line, read)
+                    && !IsSameReading(line, read)
                 )
                 {
                     lines.Add(read);
@@ -123,7 +123,7 @@ public static partial class LineSuggestions
         };
     }
 
-    private static bool SameReading(ImportDraftLine parsed, ImportDraftLine read) =>
+    private static bool IsSameReading(ImportDraftLine parsed, ImportDraftLine read) =>
         !parsed.Unsure
         && parsed.Quantity == read.Quantity
         && parsed.Food == read.Food

@@ -93,8 +93,8 @@ public static class FoodCatalogueLoader
                     FdcId = food.FdcId,
                     Unsized = food.Unsized,
                     ScaleMode = food.ScaleMode,
-                    Names = [.. food.OtherNames.Select(Name)],
-                    Portions = Portions(food),
+                    Names = [.. food.OtherNames.Select(CreateFoodName)],
+                    Portions = CreatePortions(food),
                 };
                 added.SetNutrients(food.Nutrients);
                 db.Foods.Add(added);
@@ -112,9 +112,9 @@ public static class FoodCatalogueLoader
             if (!kept.SequenceEqual(food.OtherNames))
             {
                 db.RemoveRange(row.Names);
-                row.Names = [.. food.OtherNames.Select(Name)];
+                row.Names = [.. food.OtherNames.Select(CreateFoodName)];
             }
-            var portions = Portions(food);
+            var portions = CreatePortions(food);
             if (
                 !row
                     .Portions.OrderBy(p => p.Position)
@@ -127,10 +127,10 @@ public static class FoodCatalogueLoader
         }
         return await db.SaveChangesAsync(cancellationToken);
 
-        static FoodName Name(string name, int position) =>
+        static FoodName CreateFoodName(string name, int position) =>
             new() { Position = position, Name = name };
 
-        static List<FoodPortion> Portions(Domain.Foods.Food food) =>
+        static List<FoodPortion> CreatePortions(Domain.Foods.Food food) =>
             [
                 .. food.Portions.Select(
                     (p, position) =>
@@ -183,7 +183,7 @@ public static class FoodCatalogueLoader
         var recipes = 0;
         foreach (var recipe in lines.GroupBy(l => (l.HouseholdId, l.RecipeId)))
         {
-            var matched = RecipeFoods.MatchedLines(
+            var matched = RecipeFoods.MatchLines(
                 recipe.Select(l => (l.LineId, l.Text, l.Food)),
                 catalogue
             );

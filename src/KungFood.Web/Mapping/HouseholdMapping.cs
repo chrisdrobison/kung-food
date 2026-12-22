@@ -4,7 +4,7 @@ namespace KungFood.Web.Mapping;
 
 internal static class HouseholdMapping
 {
-    public static HouseholdSummary ToSummary(
+    public static HouseholdDetail ToSummary(
         this Domain.Households.Household household,
         Guid accountId
     ) =>

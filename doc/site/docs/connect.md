@@ -73,7 +73,7 @@ Every connection and token has read access. Write permissions are fixed when the
 | `get_planning_context` | Reads who eats, what they thought of recent meals, the pantry and the open days, to plan with. | — |
 | `get_week_plan` | Reads a week's meals and who eats them. | — |
 | `propose_week_plan` | Suggests meals for the empty days, the way the app does. Saves nothing. | — |
-| `validate_plan` | Checks meals for allergies, foods an eater avoids, time limits and recipes an eater refused. Saves nothing. | — |
+| `validate_week_plan` | Checks meals for allergies, foods an eater avoids, time limits and recipes an eater refused. Saves nothing. | — |
 | `get_shopping_list` | Reads the shopping list. | — |
 | `update_shopping_list` | Adds, checks off and removes items. | **Change the shopping list** |
 | `commit_week_plan` | Adds meals to a week. Never moves or removes one. | **Change the meal plan** |

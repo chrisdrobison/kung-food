@@ -13,20 +13,21 @@ internal static class RecipeRefusals
         switch (error)
         {
             case RecipeInvalid invalid:
-                var problem = Problems.RecipeInvalid.Refusing(
-                    SubRecipeSentence(invalid) ?? $"The recipe's {invalid.Field} {invalid.Reason}."
+                var problem = Problems.RecipeInvalid.CreateProblemDetails(
+                    DescribeSubRecipeProblem(invalid)
+                        ?? $"The recipe's {invalid.Field} {invalid.Reason}."
                 );
                 problem.Extensions["field"] = invalid.Field;
                 return problem;
             case RecipeTagInvalid tag:
-                var tagProblem = Problems.RecipeTagInvalid.Refusing(
-                    $"The recipe's {tag.Field} is not a valid tag: {TagWords(tag.Problem)}."
+                var tagProblem = Problems.RecipeTagInvalid.CreateProblemDetails(
+                    $"The recipe's {tag.Field} is not a valid tag: {DescribeTagProblem(tag.Problem)}."
                 );
                 tagProblem.Extensions["field"] = tag.Field;
-                tagProblem.Extensions["reason"] = TagReason(tag.Problem);
+                tagProblem.Extensions["reason"] = GetTagReasonCode(tag.Problem);
                 return tagProblem;
-            case RecipeChanged:
-                return Problems.RecipeChanged.Refusing(
+            case RecipeVersionConflict:
+                return Problems.RecipeChanged.CreateProblemDetails(
                     "The recipe was changed after the version this edit started from."
                 );
             default:
@@ -34,7 +35,7 @@ internal static class RecipeRefusals
         }
     }
 
-    private static string? SubRecipeSentence(RecipeInvalid invalid) =>
+    private static string? DescribeSubRecipeProblem(RecipeInvalid invalid) =>
         !invalid.Field.EndsWith(".subRecipeId", StringComparison.Ordinal)
             ? null
             : invalid.Reason switch
@@ -45,7 +46,7 @@ internal static class RecipeRefusals
                 _ => null,
             };
 
-    public static string TagReason(TagProblem problem) =>
+    public static string GetTagReasonCode(TagProblem problem) =>
         problem switch
         {
             TagProblem.TooLong => "too-long",
@@ -56,7 +57,7 @@ internal static class RecipeRefusals
             _ => "duplicate",
         };
 
-    public static string TagWords(TagProblem problem) =>
+    public static string DescribeTagProblem(TagProblem problem) =>
         problem switch
         {
             TagProblem.TooLong => $"it is over {RecipeTags.LabelMaxLength} characters",

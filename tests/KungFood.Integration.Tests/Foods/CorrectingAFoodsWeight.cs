@@ -15,17 +15,17 @@ public class CorrectingAFoodsWeight
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static IngredientLineDraft Line(string text, long amount, string? unit, string food) =>
+    private static IngredientLineInput Line(string text, long amount, string? unit, string food) =>
         new(text, amount, 1, unit, food, null, null, null);
 
-    private async Task<Guid> Wrote(Caller who, params IngredientLineDraft[] lines) =>
+    private async Task<Guid> Wrote(Caller who, params IngredientLineInput[] lines) =>
         (
             await App.Send<Result<Recipe>>(
                 new CreateRecipe(
                     who,
                     "Weighed",
-                    [new IngredientGroupDraft(null, [.. lines])],
-                    [new StepGroupDraft(null, [new StepDraft("Mix.")])]
+                    [new IngredientGroupInput(null, [.. lines])],
+                    [new StepGroupInput(null, [new StepInput("Mix.")])]
                 )
             )
         )
@@ -177,8 +177,8 @@ public class CorrectingAFoodsWeight
         var tooLittle = await Set(sam, "egg", "large", "0");
         var kept = await Kept(sam);
 
-        await Assert.That(tooMuch.HasError<HouseholdWeightOutOfRange>()).IsTrue();
-        await Assert.That(tooLittle.HasError<HouseholdWeightOutOfRange>()).IsTrue();
+        await Assert.That(tooMuch.HasError<HouseholdFoodWeightOutOfRange>()).IsTrue();
+        await Assert.That(tooLittle.HasError<HouseholdFoodWeightOutOfRange>()).IsTrue();
         await Assert
             .That(kept)
             .IsEquivalentTo([new HouseholdFoodWeight("flour", "cup", null, 120)]);
@@ -193,15 +193,17 @@ public class CorrectingAFoodsWeight
             .That((await Set(sam, "no-such-food", "cup", "120")).HasError<NoSuchFood>())
             .IsTrue();
         await Assert
-            .That((await Set(sam, "flour", "pinch", "1")).HasError<HouseholdWeightInvalid>())
+            .That((await Set(sam, "flour", "pinch", "1")).HasError<HouseholdFoodWeightInvalid>())
             .IsTrue();
         await Assert
             .That(
-                (await Set(sam, "flour", "cup", "120", "fluffy")).HasError<HouseholdWeightInvalid>()
+                (
+                    await Set(sam, "flour", "cup", "120", "fluffy")
+                ).HasError<HouseholdFoodWeightInvalid>()
             )
             .IsTrue();
         await Assert
-            .That((await Set(sam, "flour", "cup", "120.55")).HasError<HouseholdWeightInvalid>())
+            .That((await Set(sam, "flour", "cup", "120.55")).HasError<HouseholdFoodWeightInvalid>())
             .IsTrue();
         await Assert.That(await Kept(sam)).IsEmpty();
     }

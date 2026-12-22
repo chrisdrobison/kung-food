@@ -15,7 +15,7 @@ internal static class AccessTokenMapping
             token.ExpiresAt
         );
 
-    public static MadeAccessToken ToMade(this IssuedAccessToken issued) =>
+    public static CreatedAccessToken ToMade(this IssuedAccessToken issued) =>
         new(
             issued.Token.Id,
             issued.Token.Name,

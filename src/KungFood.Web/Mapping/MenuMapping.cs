@@ -7,7 +7,7 @@ namespace KungFood.Web.Mapping;
 
 internal static class MenuMapping
 {
-    public static MenuSummaryDetail ToDetail(this MenuSummary summary) =>
+    public static MenuListItem ToDetail(this MenuSummary summary) =>
         new(summary.Id, summary.Name, summary.Date, summary.ServeTime, summary.DishCount);
 
     public static MenuDetail ToDetail(this MenuView view) =>
@@ -47,13 +47,13 @@ internal static class MenuMapping
     public static CreateMenu ToCommand(this NewMenu request, Caller caller) =>
         new(caller, request.Name, request.Date, request.ServeTime);
 
-    public static ChangeMenu ToCommand(this MenuChanges request, Caller caller, Guid menuId) =>
+    public static UpdateMenu ToCommand(this MenuChanges request, Caller caller, Guid menuId) =>
         new(caller, menuId, request.Name, request.Date, request.ServeTime);
 
     public static AddMenuDish ToCommand(this NewMenuDish request, Caller caller, Guid menuId) =>
         new(caller, menuId, request.RecipeId, request.Scale?.Numerator, request.Scale?.Denominator);
 
-    public static ChangeMenuDish ToCommand(
+    public static UpdateMenuDish ToCommand(
         this MenuDishChanges request,
         Caller caller,
         Guid menuId,

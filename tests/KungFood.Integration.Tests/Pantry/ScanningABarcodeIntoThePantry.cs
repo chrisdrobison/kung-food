@@ -30,7 +30,7 @@ public class ScanningABarcodeIntoThePantry
         string? barcode
     ) =>
         App.Send<Result<PantryView>>(
-            new StockFoodsInPantry(who, [new PantryPlacement(location, food, barcode)])
+            new MarkPantryFoodsOnHand(who, [new PantryPlacement(location, food, barcode)])
         );
 
     private void KnowsAsCannedChickpeas(string code) =>
@@ -171,7 +171,7 @@ public class ScanningABarcodeIntoThePantry
         var before = (await App.Pantry(sam)).Version;
 
         var refused = await App.Send<Result<PantryView>>(
-            new StockFoodsInPantry(
+            new MarkPantryFoodsOnHand(
                 sam,
                 [
                     new PantryPlacement(cupboard, "rice", ScannedBarcodes.New()),

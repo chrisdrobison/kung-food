@@ -40,12 +40,12 @@ public sealed class SharedRecipeCommentsController(IMessageBus bus) : Controller
     )
     {
         var listed = await bus.InvokeAsync<Result<IReadOnlyList<RecipeCommentView>>>(
-            new ListSharedRecipeComments(HttpContext.Caller(), cookbookId, recipeId),
+            new ListSharedRecipeComments(HttpContext.GetCaller(), cookbookId, recipeId),
             cancellationToken
         );
         return listed.IsSuccess
             ? Ok((IReadOnlyList<RecipeCommentItem>)[.. listed.Value.Select(c => c.ToItem())])
-            : Refused(listed);
+            : ToRefusal(listed);
     }
 
     /// <summary>Comments on a recipe of a cookbook shared with the household.</summary>
@@ -74,12 +74,12 @@ public sealed class SharedRecipeCommentsController(IMessageBus bus) : Controller
     )
     {
         var written = await bus.InvokeAsync<Result<RecipeCommentView>>(
-            new CommentOnSharedRecipe(HttpContext.Caller(), cookbookId, recipeId, request.Text),
+            new CommentOnSharedRecipe(HttpContext.GetCaller(), cookbookId, recipeId, request.Text),
             cancellationToken
         );
         return written.IsSuccess
             ? StatusCode(StatusCodes.Status201Created, written.Value.ToItem())
-            : Refused(written);
+            : ToRefusal(written);
     }
 
     /// <summary>Deletes a comment the signed-in person wrote.</summary>
@@ -108,13 +108,13 @@ public sealed class SharedRecipeCommentsController(IMessageBus bus) : Controller
     )
     {
         var deleted = await bus.InvokeAsync<Result>(
-            new DeleteSharedRecipeComment(HttpContext.Caller(), cookbookId, recipeId, commentId),
+            new DeleteSharedRecipeComment(HttpContext.GetCaller(), cookbookId, recipeId, commentId),
             cancellationToken
         );
-        return deleted.IsSuccess ? NoContent() : Refused(deleted);
+        return deleted.IsSuccess ? NoContent() : ToRefusal(deleted);
     }
 
-    private ActionResult Refused(ResultBase result)
+    private ActionResult ToRefusal(ResultBase result)
     {
         if (RecipeCommentRefusals.ToResult(result.Errors[0]) is { } refusal)
             return refusal;
@@ -123,13 +123,13 @@ public sealed class SharedRecipeCommentsController(IMessageBus bus) : Controller
         {
             NoSuchCookbook => StatusCode(
                 Problems.NoSuchCookbook.Status,
-                Problems.NoSuchCookbook.Refusing(
+                Problems.NoSuchCookbook.CreateProblemDetails(
                     "No cookbook with that id is shared with this household."
                 )
             ),
             NoSuchRecipe => StatusCode(
                 Problems.NoSuchRecipe.Status,
-                Problems.NoSuchRecipe.Refusing("That recipe is not in the cookbook.")
+                Problems.NoSuchRecipe.CreateProblemDetails("That recipe is not in the cookbook.")
             ),
             _ => StatusCode(StatusCodes.Status500InternalServerError),
         };

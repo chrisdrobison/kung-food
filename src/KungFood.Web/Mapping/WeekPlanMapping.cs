@@ -125,8 +125,8 @@ internal static class WeekPlanMapping
     private static MealKind ToMealKind(ProposalMealKind meal) =>
         (meal.Tag is not null, meal.Group is not null, meal.Meatless == true) switch
         {
-            (true, false, false) => MealKind.OfTag(meal.Tag!),
-            (false, true, false) => MealKind.OfGroup(ToCategory(meal.Group!.Value)),
+            (true, false, false) => MealKind.FromTag(meal.Tag!),
+            (false, true, false) => MealKind.FromGroup(ToCategory(meal.Group!.Value)),
             (false, false, true) => MealKind.Meatless,
             _ => new MealKind(MealKindType.Tag),
         };
@@ -179,7 +179,7 @@ internal static class WeekPlanMapping
             request.SourceScale?.Denominator
         );
 
-    public static ChangePlannedMeal ToCommand(
+    public static UpdatePlannedMeal ToCommand(
         this PlannedMealChanges request,
         Domain.Households.Caller caller,
         DateOnly monday,

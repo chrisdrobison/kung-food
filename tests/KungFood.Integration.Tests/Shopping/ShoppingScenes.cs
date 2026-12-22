@@ -11,7 +11,7 @@ namespace KungFood.Integration.Tests.Shopping;
 /// <summary>Shopping list steps the tests share, through the bus.</summary>
 internal static class ShoppingScenes
 {
-    public static IngredientLineDraft Line(
+    public static IngredientLineInput Line(
         string text,
         long? amount,
         string? unit,
@@ -23,11 +23,11 @@ internal static class ShoppingScenes
         this UseCaseSystem app,
         Caller who,
         string title,
-        params IngredientLineDraft[] lines
+        params IngredientLineInput[] lines
     ) =>
         (
             await app.Send<Result<Recipe>>(
-                new CreateRecipe(who, title, [new IngredientGroupDraft(null, [.. lines])], [])
+                new CreateRecipe(who, title, [new IngredientGroupInput(null, [.. lines])], [])
             )
         ).Value;
 
@@ -37,9 +37,9 @@ internal static class ShoppingScenes
                 new CreateRecipe(
                     who,
                     "Pizza dough",
-                    [new IngredientGroupDraft(null, [Line("500 g flour", 500, "g", "flour")])],
+                    [new IngredientGroupInput(null, [Line("500 g flour", 500, "g", "flour")])],
                     [],
-                    Facts: new RecipeFactsDraft(new YieldDraft(4, 1, null, null, "cups"))
+                    Facts: new RecipeFactsInput(new YieldInput(4, 1, null, null, "cups"))
                 )
             )
         ).Value;
@@ -55,10 +55,10 @@ internal static class ShoppingScenes
                     who,
                     "Pizza Margherita",
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
                             [
-                                new IngredientLineDraft(
+                                new IngredientLineInput(
                                     "2 cups pizza dough",
                                     2,
                                     1,

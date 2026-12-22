@@ -23,29 +23,29 @@ public sealed class InvitationsController(IMessageBus bus) : ControllerBase
     /// <response code="404">The token is unknown, expired, already used or revoked. The four are the same response.</response>
     [HttpPost("accept", Name = "AcceptInvitation")]
     [Authorize(Policy = SignedInPolicy.Name)]
-    [ProducesResponseType<HouseholdSummary>(StatusCodes.Status200OK)]
+    [ProducesResponseType<HouseholdDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<HouseholdSummary>> Accept(
+    public async Task<ActionResult<HouseholdDetail>> Accept(
         InvitationToken request,
         CancellationToken cancellationToken
     )
     {
-        var accountId = User.AccountId();
+        var accountId = User.GetAccountId();
         var accepted = await bus.InvokeAsync<Result<Household>>(
             new AcceptInvitation(accountId, request.Token),
             cancellationToken
         );
-        return accepted.IsSuccess ? Ok(accepted.Value.ToSummary(accountId)) : Refused(accepted);
+        return accepted.IsSuccess ? Ok(accepted.Value.ToSummary(accountId)) : ToRefusal(accepted);
     }
 
-    private ActionResult Refused(ResultBase result) =>
+    private ActionResult ToRefusal(ResultBase result) =>
         result.Errors[0] switch
         {
             InvitationNotUsable => StatusCode(
                 Problems.InvitationNotUsable.Status,
-                Problems.InvitationNotUsable.Refusing(
+                Problems.InvitationNotUsable.CreateProblemDetails(
                     "That invitation cannot be used. It may have expired, been used or been withdrawn."
                 )
             ),

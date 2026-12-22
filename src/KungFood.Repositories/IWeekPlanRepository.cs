@@ -27,7 +27,7 @@ public interface IWeekPlanRepository
     );
 
     /// <summary>The first day on or after <paramref name="from"/> on which the household has planned the recipe, in any week, or null.</summary>
-    Task<DateOnly?> NextPlannedAsync(
+    Task<DateOnly?> FindNextPlannedDateAsync(
         Guid householdId,
         Guid recipeId,
         DateOnly from,

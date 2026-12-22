@@ -41,10 +41,10 @@ public class RecipeRemovalKeptApart
         await Assert.That(removed).IsTrue();
         await Assert.That(removedAgain).IsFalse();
         await Assert.That(await recipes.FindAsync(seeded.HouseholdA, recipe.Id)).IsNull();
-        await Assert.That(await recipes.ListVersionsAsync(seeded.HouseholdA, recipe.Id)).IsEmpty();
+        await Assert.That(await recipes.ListSavesAsync(seeded.HouseholdA, recipe.Id)).IsEmpty();
         await Assert.That(await recipes.FindAsync(seeded.HouseholdA, kept.Id)).IsNotNull();
         await Assert
-            .That(await recipes.ListVersionsAsync(seeded.HouseholdA, kept.Id))
+            .That(await recipes.ListSavesAsync(seeded.HouseholdA, kept.Id))
             .Count()
             .IsEqualTo(1);
         await using var admin = await Databases.Open(System, Databases.AdminResource);
@@ -109,7 +109,7 @@ public class RecipeRemovalKeptApart
         await Assert.That(removedByA).IsFalse();
         await Assert.That(await recipes.FindAsync(seeded.HouseholdB, recipe.Id)).IsNotNull();
         await Assert
-            .That(await recipes.ListVersionsAsync(seeded.HouseholdB, recipe.Id))
+            .That(await recipes.ListSavesAsync(seeded.HouseholdB, recipe.Id))
             .Count()
             .IsEqualTo(1);
     }

@@ -7,13 +7,13 @@ namespace KungFood.Repositories;
 public interface IModelBudgetRepository
 {
     /// <summary>The household's own budget and the server's saved default, in one read. Null is never saved.</summary>
-    Task<StoredModelBudgets> ForHouseholdAsync(
+    Task<StoredModelBudgets> GetForHouseholdAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     );
 
     /// <summary>The server's saved default; null when it was never saved.</summary>
-    Task<decimal?> SavedDefaultAsync(CancellationToken cancellationToken = default);
+    Task<decimal?> FindSavedDefaultAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Keeps the default and records who changed it at <paramref name="at"/> in the same transaction. Returns <see cref="AdminActionResult.Unchanged"/>, recording nothing, when it is already saved.</summary>
     Task<AdminActionResult> SetDefaultAsync(

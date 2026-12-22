@@ -121,7 +121,7 @@ public class SharingACookbook
                     "Pancakes",
                     [],
                     [],
-                    Facts: new RecipeFactsDraft(Tags: ["breakfast"]),
+                    Facts: new RecipeFactsInput(Tags: ["breakfast"]),
                     Provenance: provenance
                 )
             )
@@ -131,7 +131,7 @@ public class SharingACookbook
             new RecordCookLogEntry(
                 a,
                 recipe.Id,
-                new CookLogDraft(new DateOnly(2026, 12, 8), 1, 1, null, [])
+                new CookLogEntryInput(new DateOnly(2026, 12, 8), 1, 1, null, [])
             )
         );
         await App.AcceptAsync(b, await App.LinkAsync(a, cookbook));
@@ -160,10 +160,10 @@ public class SharingACookbook
                     a,
                     "Satay leeks",
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
                             [
-                                new IngredientLineDraft(
+                                new IngredientLineInput(
                                     "2 tbsp peanut",
                                     2,
                                     1,
@@ -171,7 +171,7 @@ public class SharingACookbook
                                     "peanut",
                                     null
                                 ),
-                                new IngredientLineDraft("1 leek", 1, 1, null, "leek", null),
+                                new IngredientLineInput("1 leek", 1, 1, null, "leek", null),
                             ]
                         ),
                     ],

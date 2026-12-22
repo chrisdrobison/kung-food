@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import type { EaterFoodRequest, EaterSummary, FoodExclusionKind, KnownFoodDetail } from '@/api'
+import type { EaterFoodRequest, EaterDetail, FoodExclusionKind, KnownFoodDetail } from '@/api'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -12,8 +12,8 @@ import { findFoods, needsConnection, saveEaterFoods } from './eaterFoodsSource'
 import { maxFoodsPerEater } from './foodLimits'
 
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ eater: EaterSummary | null; offline: boolean }>()
-const emit = defineEmits<{ saved: [eater: EaterSummary]; failed: [name: string, message: string] }>()
+const props = defineProps<{ eater: EaterDetail | null; offline: boolean }>()
+const emit = defineEmits<{ saved: [eater: EaterDetail]; failed: [name: string, message: string] }>()
 
 const kindOptions = [
   { label: 'Allergy', value: 'Allergy' },
@@ -80,7 +80,7 @@ onBeforeUnmount(() => {
   pending?.abort()
 })
 
-const requestOf = (list: EaterSummary['foods']): EaterFoodRequest[] => list.map((food) => ({ food: food.food, kind: food.kind }))
+const requestOf = (list: EaterDetail['foods']): EaterFoodRequest[] => list.map((food) => ({ food: food.food, kind: food.kind }))
 
 async function save(list: EaterFoodRequest[], said: string) {
   const eater = props.eater

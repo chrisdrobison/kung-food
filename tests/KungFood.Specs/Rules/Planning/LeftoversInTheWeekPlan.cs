@@ -14,9 +14,9 @@ public class LeftoversInTheWeekPlan
         var later = Planned(dal, LeftoversOf(dal, Day(3)));
         var same = Planned(dal, LeftoversOf(dal, Day(1)));
 
-        await Assert.That(WeekPlanRules.ProblemWithLeftovers(later)).IsNull();
-        await Assert.That(WeekPlanRules.ProblemWithLeftovers(same)).IsNull();
-        await Assert.That(WeekPlanRules.ProblemWithLeftovers(Empty)).IsNull();
+        await Assert.That(WeekPlanRules.FindLeftoversProblem(later)).IsNull();
+        await Assert.That(WeekPlanRules.FindLeftoversProblem(same)).IsNull();
+        await Assert.That(WeekPlanRules.FindLeftoversProblem(Empty)).IsNull();
     }
 
     [Test]
@@ -27,7 +27,7 @@ public class LeftoversInTheWeekPlan
         var plan = Planned(dal, LeftoversOf(dal, Day(0)));
 
         await Assert
-            .That(WeekPlanRules.ProblemWithLeftovers(plan))
+            .That(WeekPlanRules.FindLeftoversProblem(plan))
             .IsEqualTo(LeftoversProblem.BeforeSource);
     }
 
@@ -41,7 +41,7 @@ public class LeftoversInTheWeekPlan
         var moved = WeekPlanRules.Place(plan, leftovers.Id, Day(1), 0)!;
 
         await Assert
-            .That(WeekPlanRules.ProblemWithLeftovers(moved))
+            .That(WeekPlanRules.FindLeftoversProblem(moved))
             .IsEqualTo(LeftoversProblem.BeforeSource);
     }
 
@@ -54,7 +54,7 @@ public class LeftoversInTheWeekPlan
         var toFriday = WeekPlanRules.Place(plan, dal.Id, Day(4), 0)!;
 
         await Assert
-            .That(WeekPlanRules.ProblemWithLeftovers(toFriday))
+            .That(WeekPlanRules.FindLeftoversProblem(toFriday))
             .IsEqualTo(LeftoversProblem.BeforeSource);
     }
 
@@ -68,10 +68,10 @@ public class LeftoversInTheWeekPlan
         var last = WeekPlanRules.Place(plan, dal.Id, Day(1), 9)!;
 
         await Assert
-            .That(WeekPlanRules.ProblemWithLeftovers(between))
+            .That(WeekPlanRules.FindLeftoversProblem(between))
             .IsEqualTo(LeftoversProblem.BeforeSource);
         await Assert
-            .That(WeekPlanRules.ProblemWithLeftovers(last))
+            .That(WeekPlanRules.FindLeftoversProblem(last))
             .IsEqualTo(LeftoversProblem.BeforeSource);
     }
 
@@ -87,10 +87,10 @@ public class LeftoversInTheWeekPlan
         var ofLeftovers = WeekPlanRules.Add(base_, LeftoversOf(leftovers, Day(4)));
 
         await Assert
-            .That(WeekPlanRules.ProblemWithLeftovers(ofOut))
+            .That(WeekPlanRules.FindLeftoversProblem(ofOut))
             .IsEqualTo(LeftoversProblem.SourceNotRecipe);
         await Assert
-            .That(WeekPlanRules.ProblemWithLeftovers(ofLeftovers))
+            .That(WeekPlanRules.FindLeftoversProblem(ofLeftovers))
             .IsEqualTo(LeftoversProblem.SourceNotRecipe);
     }
 
@@ -102,7 +102,7 @@ public class LeftoversInTheWeekPlan
         var plan = Planned(LeftoversOf(elsewhere, Day(3)));
 
         await Assert
-            .That(WeekPlanRules.ProblemWithLeftovers(plan))
+            .That(WeekPlanRules.FindLeftoversProblem(plan))
             .IsEqualTo(LeftoversProblem.SourceMissing);
     }
 
@@ -112,8 +112,8 @@ public class LeftoversInTheWeekPlan
         var dal = RecipeMeal(Day(1), "Dal");
         var plan = Planned(dal, LeftoversOf(dal, Day(3)), LeftoversOf(dal, Day(2)));
 
-        await Assert.That(WeekPlanRules.LeftoversCount(plan, dal.Id)).IsEqualTo(2);
-        await Assert.That(WeekPlanRules.ProblemWithLeftovers(plan)).IsNull();
+        await Assert.That(WeekPlanRules.CountLeftovers(plan, dal.Id)).IsEqualTo(2);
+        await Assert.That(WeekPlanRules.FindLeftoversProblem(plan)).IsNull();
     }
 
     [Test]

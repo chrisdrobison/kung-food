@@ -5,7 +5,7 @@ public static class StorageCheckSchedule
 {
     public static readonly TimeSpan ReconcileEvery = TimeSpan.FromHours(24);
 
-    public static IReadOnlyList<StorageCheckKind> Due(
+    public static IReadOnlyList<StorageCheckKind> ListDueChecks(
         DateTimeOffset now,
         DateTimeOffset? lastBackfill,
         DateTimeOffset? lastReconcile

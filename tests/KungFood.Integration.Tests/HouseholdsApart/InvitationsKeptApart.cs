@@ -23,10 +23,10 @@ public class InvitationsKeptApart
             seeded.AccountA,
             DateTimeOffset.UtcNow
         );
-        await invitations.SaveAsync(
+        await invitations.AddAsync(
             seeded.HouseholdA,
             issued.Invitation,
-            InvitationRules.HashOf(issued.Token)!
+            InvitationRules.HashToken(issued.Token)!
         );
 
         var listedByOwn = await invitations.ListOpenAsync(seeded.HouseholdA, DateTimeOffset.UtcNow);
@@ -56,12 +56,12 @@ public class InvitationsKeptApart
             seeded.AccountA,
             DateTimeOffset.UtcNow
         );
-        var hash = InvitationRules.HashOf(issued.Token)!;
+        var hash = InvitationRules.HashToken(issued.Token)!;
 
         await using (var scope = services.CreateAsyncScope())
         {
             var invitations = scope.ServiceProvider.GetRequiredService<IInvitationRepository>();
-            await invitations.SaveAsync(seeded.HouseholdA, issued.Invitation, hash);
+            await invitations.AddAsync(seeded.HouseholdA, issued.Invitation, hash);
 
             var wrongHash = await invitations.AcceptAsync(
                 SHA256.HashData([1, 2, 3]),

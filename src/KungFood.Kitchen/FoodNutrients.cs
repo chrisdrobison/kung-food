@@ -27,7 +27,7 @@ public sealed record FoodNutrients(
         };
 
     /// <summary>The nutrients that have a value, in label order.</summary>
-    public IEnumerable<(Nutrient Nutrient, Rational Per100Grams)> Known() =>
+    public IEnumerable<(Nutrient Nutrient, Rational Per100Grams)> ListKnownValues() =>
         Enum.GetValues<Nutrient>()
             .Select(n => (Nutrient: n, Value: FindAmount(n)))
             .Where(n => n.Value is not null)

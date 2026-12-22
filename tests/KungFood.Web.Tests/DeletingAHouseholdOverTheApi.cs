@@ -20,15 +20,15 @@ public class DeletingAHouseholdOverTheApi
     {
         using var site = new EdgeOnlySite();
         site.InstanceAdmin(Ana);
-        site.Bus.WhenInvokedMessageOf<DeleteHousehold>().RespondWith(Result.Ok());
+        site.Bus.WhenInvokedMessageOf<DeleteSuspendedHousehold>().RespondWith(Result.Ok());
 
         var response = await site.Client(Ana, SignedIn)
             .PostAsJsonAsync($"/api/admin/households/{Household}/deletion", new { name = "Alder" });
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
         await Assert
-            .That(Sent<DeleteHousehold>(site))
-            .IsEquivalentTo([new DeleteHousehold(Ana, Household, "Alder", SignedIn)]);
+            .That(Sent<DeleteSuspendedHousehold>(site))
+            .IsEquivalentTo([new DeleteSuspendedHousehold(Ana, Household, "Alder", SignedIn)]);
     }
 
     [Test]
@@ -60,7 +60,7 @@ public class DeletingAHouseholdOverTheApi
     {
         using var site = new EdgeOnlySite();
         site.InstanceAdmin(Ana);
-        site.Bus.WhenInvokedMessageOf<DeleteHousehold>()
+        site.Bus.WhenInvokedMessageOf<DeleteSuspendedHousehold>()
             .RespondWith(Result.Fail((IError)Activator.CreateInstance(error)!));
 
         var response = await site.Client(Ana, SignedIn)

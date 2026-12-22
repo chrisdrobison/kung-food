@@ -99,7 +99,7 @@ public class ChangingARecipeFromAnAssistant
 
         var refused = await AssistantRecipes.TrySave(App, stale);
 
-        await Assert.That(refused.HasError<RecipeChanged>()).IsTrue();
+        await Assert.That(refused.HasError<RecipeVersionConflict>()).IsTrue();
         await Assert
             .That((await AssistantRecipes.Read(App, sam, made.Recipe.Recipe.Id)).Value.Title)
             .IsEqualTo("Newer title");

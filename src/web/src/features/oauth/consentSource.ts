@@ -1,4 +1,4 @@
-import { answerOAuthConsent, getOAuthConsent, type OAuthConsentDetails } from '@/api'
+import { answerOAuthConsent, getOAuthConsent, type OAuthConsentDetail } from '@/api'
 
 export interface ConsentRequest {
   clientId: string
@@ -8,7 +8,7 @@ export interface ConsentRequest {
   query: string
 }
 
-export async function loadConsent(request: ConsentRequest): Promise<OAuthConsentDetails> {
+export async function loadConsent(request: ConsentRequest): Promise<OAuthConsentDetail> {
   return (await getOAuthConsent({ query: { clientId: request.clientId, redirectUri: request.redirectUri, scope: request.scope } })).data
 }
 

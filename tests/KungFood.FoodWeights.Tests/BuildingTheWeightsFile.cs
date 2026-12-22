@@ -71,7 +71,7 @@ public class BuildingTheWeightsFile
         await Assert.That(report.Dropped[DropReason.BadNumber]).IsEqualTo(1);
         await Assert.That(report.Dropped[DropReason.Duplicate]).IsEqualTo(3);
         await Assert.That(report.RowsKept).IsEqualTo(report.RowsRead - 10);
-        await Assert.That(report.Text()).Contains("rows dropped, Duplicate: 3");
+        await Assert.That(report.FormatText()).Contains("rows dropped, Duplicate: 3");
     }
 
     [Test]

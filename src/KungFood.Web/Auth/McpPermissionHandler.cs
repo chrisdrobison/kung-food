@@ -17,7 +17,7 @@ internal sealed class McpPermissionHandler(IMessageBus bus)
     {
         if (
             !int.TryParse(
-                context.User.FindFirst(AccessTokenAuthentication.PermissionsClaim)?.Value,
+                context.User.FindFirst(AccessTokenAuthenticationHandler.PermissionsClaim)?.Value,
                 out var held
             )
         )

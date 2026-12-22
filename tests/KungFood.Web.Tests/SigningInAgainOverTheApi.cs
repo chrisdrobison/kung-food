@@ -126,7 +126,7 @@ public class SigningInAgainOverTheApi
             .Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
             .Get(EdgeOnlySite.ApplicationCookieScheme)
             .TicketDataFormat.Unprotect(cookie)
-            ?.Properties.GetString(SessionSignIn.Key);
+            ?.Properties.GetString(SessionSignInTime.Key);
 
     private sealed class SteppedClock(DateTimeOffset start) : TimeProvider
     {

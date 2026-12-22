@@ -122,7 +122,7 @@ public class PasswordsOverTheApi
     public async Task An_email_with_no_password_to_check_is_the_same_401()
     {
         using var site = new EdgeOnlySite();
-        site.Bus.WhenInvokedMessageOf<FindPasswordByEmail>(_ => true)
+        site.Bus.WhenInvokedMessageOf<FindPasswordHashByEmail>(_ => true)
             .RespondWith(Result.Fail<PasswordToCheck>(new NoPassword()));
 
         var response = await SignIn(site, Right);
@@ -137,7 +137,7 @@ public class PasswordsOverTheApi
     {
         using var already = new EdgeOnlySite();
         already
-            .Bus.WhenInvokedMessageOf<FindPasswordByEmail>(_ => true)
+            .Bus.WhenInvokedMessageOf<FindPasswordHashByEmail>(_ => true)
             .RespondWith(Result.Fail<PasswordToCheck>(new PasswordLocked()));
         using var justNow = new EdgeOnlySite();
         Stored(justNow, Right);
@@ -158,13 +158,13 @@ public class PasswordsOverTheApi
     public async Task Setting_a_first_password_sends_its_hash_for_the_signed_in_account_and_answers_204()
     {
         using var site = new EdgeOnlySite();
-        site.Bus.WhenInvokedMessageOf<FindPasswordOfAccount>(_ => true)
+        site.Bus.WhenInvokedMessageOf<FindPasswordHashByAccount>(_ => true)
             .RespondWith(Result.Fail<PasswordToCheck>(new NoPassword()));
-        site.Bus.WhenInvokedMessageOf<SetPassword>(_ => true).RespondWith(Result.Ok());
+        site.Bus.WhenInvokedMessageOf<SetPasswordHash>(_ => true).RespondWith(Result.Ok());
 
         var response = await Put(site, new PasswordChange(null, Right));
 
-        var sent = Sent<SetPassword>(site).Single();
+        var sent = Sent<SetPasswordHash>(site).Single();
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(sent.AccountId).IsEqualTo(Sam);
         await Assert.That(Secrets(site).Matches(sent.PasswordHash, Right)).IsTrue();
@@ -177,7 +177,7 @@ public class PasswordsOverTheApi
         Stored(site, Right, own: true);
         site.Bus.WhenInvokedMessageOf<RecordPasswordAttempt>(c => c.Correct)
             .RespondWith(Result.Ok());
-        site.Bus.WhenInvokedMessageOf<SetPassword>(_ => true).RespondWith(Result.Ok());
+        site.Bus.WhenInvokedMessageOf<SetPasswordHash>(_ => true).RespondWith(Result.Ok());
 
         var response = await Put(site, new PasswordChange(Right, "another long password"));
 
@@ -196,20 +196,20 @@ public class PasswordsOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
         await Assert.That(await ProblemType(response)).IsEqualTo(Problem("current-password-wrong"));
-        await Assert.That(Sent<SetPassword>(site)).IsEmpty();
+        await Assert.That(Sent<SetPasswordHash>(site)).IsEmpty();
     }
 
     [Test]
     public async Task Changing_a_locked_password_is_a_429_and_sets_nothing()
     {
         using var site = new EdgeOnlySite();
-        site.Bus.WhenInvokedMessageOf<FindPasswordOfAccount>(_ => true)
+        site.Bus.WhenInvokedMessageOf<FindPasswordHashByAccount>(_ => true)
             .RespondWith(Result.Fail<PasswordToCheck>(new PasswordLocked()));
 
         var response = await Put(site, new PasswordChange(Right, "another long password"));
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.TooManyRequests);
-        await Assert.That(Sent<SetPassword>(site)).IsEmpty();
+        await Assert.That(Sent<SetPasswordHash>(site)).IsEmpty();
     }
 
     [Test]
@@ -308,8 +308,8 @@ public class PasswordsOverTheApi
     private static IEnumerable<T> Sent<T>(EdgeOnlySite site) =>
         site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>();
 
-    private static PasswordSecrets Secrets(EdgeOnlySite site) =>
-        site.Services.GetRequiredService<PasswordSecrets>();
+    private static PasswordHashing Secrets(EdgeOnlySite site) =>
+        site.Services.GetRequiredService<PasswordHashing>();
 
     private static string Problem(string slug) => $"urn:kungfood:problem:{slug}";
 
@@ -320,9 +320,9 @@ public class PasswordsOverTheApi
     {
         var found = Result.Ok(new PasswordToCheck(Sam, Secrets(site).Hash(password)));
         if (own)
-            site.Bus.WhenInvokedMessageOf<FindPasswordOfAccount>(_ => true).RespondWith(found);
+            site.Bus.WhenInvokedMessageOf<FindPasswordHashByAccount>(_ => true).RespondWith(found);
         else
-            site.Bus.WhenInvokedMessageOf<FindPasswordByEmail>(_ => true).RespondWith(found);
+            site.Bus.WhenInvokedMessageOf<FindPasswordHashByEmail>(_ => true).RespondWith(found);
     }
 
     private static Task<HttpResponseMessage> SignIn(EdgeOnlySite site, string password) =>

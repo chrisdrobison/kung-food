@@ -209,7 +209,7 @@ public class CheckingSuggestedLines
     {
         var draft = DraftOf(["juice of ½ lemon", "a good handful of parsley", "– 2 cups flour"]);
 
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
 
         await Assert.That(asked.Select(line => line.Index)).IsEquivalentTo([0, 2]);
     }
@@ -218,7 +218,7 @@ public class CheckingSuggestedLines
     public async Task A_passing_answer_replaces_a_doubtful_line_which_is_then_suggested_and_no_longer_doubtful()
     {
         var draft = DraftOf(["juice of ½ lemon"]);
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
             Answer("½", null, null, "lemon", "juice of", index: 0),
         ]);
@@ -237,7 +237,7 @@ public class CheckingSuggestedLines
     public async Task A_failing_answer_leaves_a_doubtful_line_as_the_parser_read_it_and_still_doubtful()
     {
         var draft = DraftOf(["juice of ½ lemon"]);
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
             Answer("1", null, null, "lemon", "juice of", index: 0),
         ]);
@@ -258,7 +258,7 @@ public class CheckingSuggestedLines
     )
     {
         var draft = DraftOf([text]);
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([Answer(amount, null, null, food, null, index: 0)]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
@@ -278,7 +278,7 @@ public class CheckingSuggestedLines
     )
     {
         var draft = DraftOf([text]);
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([Answer(amount, null, unit, food, note, index: 0)]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
@@ -292,7 +292,7 @@ public class CheckingSuggestedLines
     {
         var draft = DraftOf(["2 eggs", "– 2 cups flour"], ["1 cup milk", "– 3 tbsp butter"]);
 
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
 
         await Assert.That(asked.Select(line => line.Index)).IsEquivalentTo([1, 3]);
         await Assert
@@ -306,7 +306,7 @@ public class CheckingSuggestedLines
         var many = Enumerable.Range(0, 80).Select(n => $"– {n + 1} cups flour").ToArray();
         var draft = DraftOf([.. many, "– " + new string('x', LineSuggestions.MaxLineLength)]);
 
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
 
         await Assert.That(asked.Count).IsEqualTo(LineSuggestions.MaxLines);
         await Assert
@@ -318,7 +318,7 @@ public class CheckingSuggestedLines
     public async Task Answers_that_pass_replace_their_lines_in_place_and_name_the_model()
     {
         var draft = DraftOf(["2 eggs"], ["– 2 cups flour", "– 1 stick butter"]);
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
             Answer("2", null, "cups", "flour", index: 1),
             Answer("1", null, null, "butter", index: 2),
@@ -340,7 +340,7 @@ public class CheckingSuggestedLines
     public async Task A_failing_answer_leaves_its_line_exactly_as_it_was_beside_a_passing_one()
     {
         var draft = DraftOf(["– 2 cups flour", "– 3 tbsp butter"]);
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
             Answer("2", null, "cups", "flour", index: 0),
             Answer("30", null, "tbsp", "butter", index: 1),
@@ -358,7 +358,7 @@ public class CheckingSuggestedLines
     public async Task An_answer_for_a_line_that_was_not_asked_changes_nothing_even_when_it_would_pass()
     {
         var draft = DraftOf(["2 eggs", "– 2 cups flour"]);
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([Answer("2", null, null, "eggs", index: 0)]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
@@ -371,7 +371,7 @@ public class CheckingSuggestedLines
     public async Task An_index_answered_twice_is_not_trusted_either_time()
     {
         var draft = DraftOf(["– 2 cups flour"]);
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
             Answer("2", null, "cups", "flour", index: 0),
             Answer("2", null, "cups", "flour", index: 0),
@@ -386,7 +386,7 @@ public class CheckingSuggestedLines
     public async Task More_answers_than_lines_and_indexes_out_of_range_are_ignored()
     {
         var draft = DraftOf(["– 2 cups flour"]);
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([
             Answer("2", null, "cups", "flour", index: 7),
             Answer("2", null, "cups", "flour", index: -1),
@@ -404,7 +404,7 @@ public class CheckingSuggestedLines
     public async Task An_answer_that_only_passes_by_borrowing_from_another_line_is_rejected()
     {
         var draft = DraftOf(["– cups of flour", "– 4 eggs"]);
-        var asked = LineSuggestions.Asked(draft);
+        var asked = LineSuggestions.SelectLinesToAsk(draft);
         var answer = new IngredientLinesAnswer([Answer("4", null, "cups", "flour", index: 0)]);
 
         var applied = LineSuggestions.Apply(draft, asked, answer, "a-model");
@@ -419,7 +419,7 @@ public class CheckingSuggestedLines
 
         var applied = LineSuggestions.Apply(
             draft,
-            LineSuggestions.Asked(draft),
+            LineSuggestions.SelectLinesToAsk(draft),
             new IngredientLinesAnswer(null),
             "a-model"
         );

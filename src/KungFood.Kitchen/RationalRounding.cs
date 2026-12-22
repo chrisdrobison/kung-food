@@ -14,7 +14,7 @@ internal static class RationalRounding
         -Floor(new Rational(-value.Numerator, value.Denominator));
 
     /// <summary>The multiple of <paramref name="step"/> nearest the value; halfway rounds up.</summary>
-    public static Rational Nearest(Rational value, Rational step) =>
+    public static Rational RoundToNearest(Rational value, Rational step) =>
         new Rational(Floor(value / step + new Rational(1, 2))) * step;
 
     public static bool IsMultipleOf(Rational value, Rational step) =>

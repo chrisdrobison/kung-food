@@ -36,13 +36,13 @@ public class SavingACopyOfASharedRecipe
                     a,
                     "Pie",
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
-                            [new IngredientLineDraft("2 cups flour", 2, 1, "cup", "flour", null)]
+                            [new IngredientLineInput("2 cups flour", 2, 1, "cup", "flour", null)]
                         ),
                     ],
-                    [new StepGroupDraft(null, [new StepDraft("Bake it.")])],
-                    Facts: new RecipeFactsDraft(
+                    [new StepGroupInput(null, [new StepInput("Bake it.")])],
+                    Facts: new RecipeFactsInput(
                         Notes: ["Serve warm."],
                         PrepMinutes: 10,
                         Tags: ["dessert"]
@@ -65,20 +65,20 @@ public class SavingACopyOfASharedRecipe
                     created.Version,
                     "Apple pie",
                     [
-                        new IngredientGroupDraft(
+                        new IngredientGroupInput(
                             null,
-                            [new IngredientLineDraft("2 cups flour", 2, 1, "cup", "flour", null)],
+                            [new IngredientLineInput("2 cups flour", 2, 1, "cup", "flour", null)],
                             created.IngredientGroups[0].Id
                         ),
                     ],
                     [
-                        new StepGroupDraft(
+                        new StepGroupInput(
                             null,
-                            [new StepDraft("Bake it.", created.StepGroups[0].Steps[0].Id)],
+                            [new StepInput("Bake it.", created.StepGroups[0].Steps[0].Id)],
                             created.StepGroups[0].Id
                         ),
                     ],
-                    new RecipeFactsDraft(Notes: ["Serve warm."], PrepMinutes: 10, Tags: ["dessert"])
+                    new RecipeFactsInput(Notes: ["Serve warm."], PrepMinutes: 10, Tags: ["dessert"])
                 )
             )
         ).Value;
@@ -281,7 +281,7 @@ public class SavingACopyOfASharedRecipe
                     "Plum pie",
                     [],
                     [],
-                    new RecipeFactsDraft(Tags: ["pudding"])
+                    new RecipeFactsInput(Tags: ["pudding"])
                 )
             )
         ).Value;

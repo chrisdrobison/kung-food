@@ -24,7 +24,7 @@ public class CookbookNames
     public async Task A_name_with_nothing_in_it_is_blank(string? typed)
     {
         await Assert
-            .That(CookbookRules.NameProblem(CookbookRules.CleanName(typed)))
+            .That(CookbookRules.FindNameProblem(CookbookRules.CleanName(typed)))
             .IsEqualTo(CookbookNameProblem.Blank);
     }
 
@@ -33,12 +33,12 @@ public class CookbookNames
     {
         var edge = new string('n', 80);
 
-        await Assert.That(CookbookRules.NameProblem(edge)).IsNull();
+        await Assert.That(CookbookRules.FindNameProblem(edge)).IsNull();
         await Assert
-            .That(CookbookRules.NameProblem(CookbookRules.CleanName($"  {edge}  ")))
+            .That(CookbookRules.FindNameProblem(CookbookRules.CleanName($"  {edge}  ")))
             .IsNull();
         await Assert
-            .That(CookbookRules.NameProblem(edge + "n"))
+            .That(CookbookRules.FindNameProblem(edge + "n"))
             .IsEqualTo(CookbookNameProblem.TooLong);
     }
 

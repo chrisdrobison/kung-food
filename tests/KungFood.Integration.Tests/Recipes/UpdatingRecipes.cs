@@ -25,11 +25,11 @@ public class UpdatingRecipes
                 1,
                 "  Fluffy pancakes ",
                 [
-                    new IngredientGroupDraft(
+                    new IngredientGroupInput(
                         "Batter",
                         [
                             Keep(batter.Lines[0]),
-                            new IngredientLineDraft(
+                            new IngredientLineInput(
                                 "1-2 tbsp sugar",
                                 1,
                                 1,
@@ -65,8 +65,8 @@ public class UpdatingRecipes
             new CreateRecipe(
                 sam,
                 "Other",
-                [new IngredientGroupDraft(null, [Line("flour")])],
-                [new StepGroupDraft(null, [new("Stir.")])]
+                [new IngredientGroupInput(null, [Line("flour")])],
+                [new StepGroupInput(null, [new("Stir.")])]
             )
         );
         var foreignLine = other.Value.IngredientGroups[0].Lines[0].Id;
@@ -76,35 +76,35 @@ public class UpdatingRecipes
         var foreign = await Refusal(
             sam,
             made,
-            [new IngredientGroupDraft(null, [Line("flour") with { Id = foreignLine }])],
+            [new IngredientGroupInput(null, [Line("flour") with { Id = foreignLine }])],
             []
         );
         var duplicateLine = await Refusal(
             sam,
             made,
-            [new IngredientGroupDraft(null, [Keep(eggs), Keep(eggs)], groupId)],
+            [new IngredientGroupInput(null, [Keep(eggs), Keep(eggs)], groupId)],
             []
         );
         var duplicateGroup = await Refusal(
             sam,
             made,
             [
-                new IngredientGroupDraft(null, [], groupId),
-                new IngredientGroupDraft(null, [], groupId),
+                new IngredientGroupInput(null, [], groupId),
+                new IngredientGroupInput(null, [], groupId),
             ],
             []
         );
         var lineIdOnAGroup = await Refusal(
             sam,
             made,
-            [new IngredientGroupDraft(null, [], eggs.Id)],
+            [new IngredientGroupInput(null, [], eggs.Id)],
             []
         );
         var foreignStep = await Refusal(
             sam,
             made,
             [],
-            [new StepGroupDraft(null, [new("x", other.Value.StepGroups[0].Steps[0].Id)])]
+            [new StepGroupInput(null, [new("x", other.Value.StepGroups[0].Steps[0].Id)])]
         );
 
         await Assert.That(foreign).IsEqualTo("ingredientGroups[0].lines[0].id");
@@ -149,12 +149,12 @@ public class UpdatingRecipes
                     account,
                     "Pancakes",
                     [
-                        new IngredientGroupDraft("Batter", [Line("2 eggs"), Line("1 cup milk")]),
-                        new IngredientGroupDraft("Topping", [Line("syrup")]),
+                        new IngredientGroupInput("Batter", [Line("2 eggs"), Line("1 cup milk")]),
+                        new IngredientGroupInput("Topping", [Line("syrup")]),
                     ],
                     [
-                        new StepGroupDraft("Mix", [new("Whisk the eggs.")]),
-                        new StepGroupDraft("Cook", [new("Heat the pan.")]),
+                        new StepGroupInput("Mix", [new("Whisk the eggs.")]),
+                        new StepGroupInput("Cook", [new("Heat the pan.")]),
                     ]
                 )
             )
@@ -163,8 +163,8 @@ public class UpdatingRecipes
     private async Task<string> Refusal(
         Caller account,
         Recipe recipe,
-        IReadOnlyList<IngredientGroupDraft> ingredients,
-        IReadOnlyList<StepGroupDraft> steps
+        IReadOnlyList<IngredientGroupInput> ingredients,
+        IReadOnlyList<StepGroupInput> steps
     )
     {
         var refused = await App.Send<Result<Recipe>>(
@@ -173,24 +173,24 @@ public class UpdatingRecipes
         return ((RecipeInvalid)refused.Errors.Single()).Field;
     }
 
-    private IngredientGroupDraft Keep(IngredientGroup group) =>
+    private IngredientGroupInput Keep(IngredientGroup group) =>
         new(group.Name, [.. group.Lines.Select(Keep)], group.Id);
 
-    private StepGroupDraft Keep(StepGroup group) =>
+    private StepGroupInput Keep(StepGroup group) =>
         new(
             group.Name,
             [
-                .. group.Steps.Select(s => new StepDraft(
+                .. group.Steps.Select(s => new StepInput(
                     s.Text,
                     s.Id,
-                    [.. s.Links.Select(l => new StepLinkDraft(l.LineId, null, l.Start, l.Length))]
+                    [.. s.Links.Select(l => new StepLinkInput(l.LineId, null, l.Start, l.Length))]
                 )),
             ],
             group.Id
         );
 
-    private IngredientLineDraft Keep(IngredientLine line) =>
+    private IngredientLineInput Keep(IngredientLine line) =>
         new(line.Text, null, null, null, line.Food, line.Note, Id: line.Id);
 
-    private IngredientLineDraft Line(string text) => new(text, null, null, null, null, null);
+    private IngredientLineInput Line(string text) => new(text, null, null, null, null, null);
 }

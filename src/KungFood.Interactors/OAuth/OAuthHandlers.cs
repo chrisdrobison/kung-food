@@ -16,7 +16,7 @@ public static class OAuthHandlers
         LookUpOAuthClient query,
         IClientMetadataSource clients,
         CancellationToken cancellationToken
-    ) => await DocumentOf(query.ClientId, clients, cancellationToken);
+    ) => await FetchClientDocumentAsync(query.ClientId, clients, cancellationToken);
 
     public static async Task<Result<OAuthConsent>> Handle(
         GetOAuthConsent query,
@@ -25,7 +25,7 @@ public static class OAuthHandlers
         CancellationToken cancellationToken
     )
     {
-        var document = await DocumentOf(query.ClientId, clients, cancellationToken);
+        var document = await FetchClientDocumentAsync(query.ClientId, clients, cancellationToken);
         if (document.IsFailed)
             return document.ToResult<OAuthConsent>();
         if (!RedirectUriRules.Matches(document.Value.RedirectUris, query.RedirectUri))
@@ -40,7 +40,7 @@ public static class OAuthHandlers
                 document.Value.ClientName,
                 redirect.Host,
                 RedirectUriRules.IsLoopback(redirect),
-                OAuthScopes.PermissionsOf(OAuthScopes.RequestedIn(query.Scope)),
+                OAuthScopes.ToPermissions(OAuthScopes.ParseRequestedScopes(query.Scope)),
                 [
                     .. (
                         await households.ListForAccountAsync(query.AccountId, cancellationToken)
@@ -60,7 +60,7 @@ public static class OAuthHandlers
         if (!command.Allow)
             return Result.Ok(OAuthDecision.Denied);
 
-        var document = await DocumentOf(command.ClientId, clients, cancellationToken);
+        var document = await FetchClientDocumentAsync(command.ClientId, clients, cancellationToken);
         if (document.IsFailed)
             return document.ToResult<OAuthDecision>();
         if (!RedirectUriRules.Matches(document.Value.RedirectUris, command.RedirectUri))
@@ -80,7 +80,7 @@ public static class OAuthHandlers
                 true,
                 household,
                 command.Permissions,
-                OAuthScopes.GrantedFor(command.Permissions)
+                OAuthScopes.ListGrantedScopes(command.Permissions)
             )
         );
     }
@@ -94,7 +94,7 @@ public static class OAuthHandlers
             ? Result.Ok()
             : Result.Fail(new NoSuchHousehold());
 
-    public static async Task<Result<IReadOnlyList<OAuthConnectionListing>>> Handle(
+    public static async Task<Result<IReadOnlyList<OAuthConnectionWithHousehold>>> Handle(
         ListOAuthConnections query,
         IOAuthConnectionRepository connections,
         IHouseholdRepository households,
@@ -104,9 +104,9 @@ public static class OAuthHandlers
         var names = (
             await households.ListForAccountAsync(query.AccountId, cancellationToken)
         ).ToDictionary(h => h.Id, h => h.Name);
-        return Result.Ok<IReadOnlyList<OAuthConnectionListing>>([
+        return Result.Ok<IReadOnlyList<OAuthConnectionWithHousehold>>([
             .. (await connections.ListAsync(query.AccountId, cancellationToken)).Select(
-                c => new OAuthConnectionListing(c, names.GetValueOrDefault(c.HouseholdId))
+                c => new OAuthConnectionWithHousehold(c, names.GetValueOrDefault(c.HouseholdId))
             ),
         ]);
     }
@@ -145,7 +145,7 @@ public static class OAuthHandlers
         CancellationToken cancellationToken
     ) => new(await keys.KeepAsync(command.Sealed, cancellationToken));
 
-    private static async Task<Result<ClientMetadataDocument>> DocumentOf(
+    private static async Task<Result<ClientMetadataDocument>> FetchClientDocumentAsync(
         string clientId,
         IClientMetadataSource clients,
         CancellationToken cancellationToken

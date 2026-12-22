@@ -57,10 +57,10 @@ public class FindingDuplicateImports
             who,
             title,
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     null,
                     [
-                        .. foods.Select(food => new IngredientLineDraft(
+                        .. foods.Select(food => new IngredientLineInput(
                             $"1 {food}",
                             1,
                             1,
@@ -71,7 +71,7 @@ public class FindingDuplicateImports
                     ]
                 ),
             ],
-            [new StepGroupDraft(null, [new("Whisk.")])],
+            [new StepGroupInput(null, [new("Whisk.")])],
             importId
         );
 
@@ -284,7 +284,7 @@ public class FindingDuplicateImports
         var read = await ImportFlows.ReadAsync(App, sam, again.Id);
         await Assert.That(read.Draft!.Duplicates.Single().RecipeId).IsEqualTo(saved.Id);
 
-        await App.Send(new DraftImport(sam, again.Id));
+        await App.Send(new BuildImportDraft(sam, again.Id));
 
         await Assert
             .That((await ImportFlows.ReadAsync(App, sam, again.Id)).Draft!.Duplicates)

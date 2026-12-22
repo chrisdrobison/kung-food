@@ -29,7 +29,7 @@ public class MakingRecipePhotoVariants
     > AllAsync(byte[] source, int longest)
     {
         var planned = new List<(int Edge, ImageVariantFormat Format)>();
-        foreach (var edge in RecipePhotoRules.EdgesFor(longest))
+        foreach (var edge in RecipePhotoRules.ChooseEdges(longest))
         foreach (var format in new[] { ImageVariantFormat.Avif, ImageVariantFormat.WebP })
             planned.Add((edge, format));
 

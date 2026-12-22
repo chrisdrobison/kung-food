@@ -30,7 +30,7 @@ public class AnsweringAPlannedMeal
         Caller who,
         Recipe recipe,
         Guid mealId,
-        CookLogDraft draft,
+        CookLogEntryInput draft,
         DateOnly? week = null
     ) =>
         App.Send<Result<CookLogEntry>>(
@@ -47,7 +47,10 @@ public class AnsweringAPlannedMeal
         Guid mealId,
         bool skipped,
         DateOnly today
-    ) => App.Send<Result<WeekPlanView>>(new SkipPlannedMeal(who, Week, mealId, skipped, today));
+    ) =>
+        App.Send<Result<WeekPlanView>>(
+            new SetPlannedMealSkipped(who, Week, mealId, skipped, today)
+        );
 
     [Test]
     public async Task A_meal_nobody_answered_reads_without_an_outcome()
@@ -153,7 +156,7 @@ public class AnsweringAPlannedMeal
 
         var refused = await RecordAgainst(sam, soup, mealId, Draft());
 
-        await Assert.That(refused.HasError<PlannedMealOtherRecipe>()).IsTrue();
+        await Assert.That(refused.HasError<PlannedMealRecipeMismatch>()).IsTrue();
         await Assert.That(await App.Entries(sam, soup)).IsEmpty();
         await Assert
             .That((await App.Read(sam)).MealOn(Day(1), 0).Outcome)

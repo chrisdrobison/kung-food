@@ -25,8 +25,8 @@ try
     var nutrients = NutrientsBuilder.Build(folder, mapping, catalogue);
     File.WriteAllText(outPath, result.Json, new UTF8Encoding(false));
     File.WriteAllText(nutrientsOutPath, nutrients.Json, new UTF8Encoding(false));
-    Console.Write(result.Report.Text());
-    Console.Write(nutrients.Report.Text());
+    Console.Write(result.Report.FormatText());
+    Console.Write(nutrients.Report.FormatText());
     return 0;
 }
 catch (WeightsException failure)

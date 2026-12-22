@@ -9,7 +9,7 @@ public class SchedulingStorageChecks
     [Test]
     public async Task A_backfill_is_due_when_there_has_never_been_one()
     {
-        var due = StorageCheckSchedule.Due(
+        var due = StorageCheckSchedule.ListDueChecks(
             Now,
             lastBackfill: null,
             lastReconcile: Now.AddHours(-3)
@@ -21,7 +21,7 @@ public class SchedulingStorageChecks
     [Test]
     public async Task Nothing_is_due_when_a_reconcile_ran_three_hours_ago()
     {
-        var due = StorageCheckSchedule.Due(
+        var due = StorageCheckSchedule.ListDueChecks(
             Now,
             lastBackfill: Now.AddDays(-9),
             lastReconcile: Now.AddHours(-3)
@@ -33,7 +33,7 @@ public class SchedulingStorageChecks
     [Test]
     public async Task A_reconcile_is_due_when_the_last_was_25_hours_ago()
     {
-        var due = StorageCheckSchedule.Due(
+        var due = StorageCheckSchedule.ListDueChecks(
             Now,
             lastBackfill: Now.AddDays(-9),
             lastReconcile: Now.AddHours(-25)
@@ -45,7 +45,11 @@ public class SchedulingStorageChecks
     [Test]
     public async Task A_reconcile_is_due_when_there_has_never_been_one()
     {
-        var due = StorageCheckSchedule.Due(Now, lastBackfill: Now.AddDays(-1), lastReconcile: null);
+        var due = StorageCheckSchedule.ListDueChecks(
+            Now,
+            lastBackfill: Now.AddDays(-1),
+            lastReconcile: null
+        );
 
         await Assert.That(due).IsEquivalentTo([StorageCheckKind.Reconcile]);
     }
@@ -53,7 +57,7 @@ public class SchedulingStorageChecks
     [Test]
     public async Task On_a_first_start_the_backfill_comes_before_the_reconcile()
     {
-        var due = StorageCheckSchedule.Due(Now, lastBackfill: null, lastReconcile: null);
+        var due = StorageCheckSchedule.ListDueChecks(Now, lastBackfill: null, lastReconcile: null);
 
         await Assert
             .That(due.SequenceEqual([StorageCheckKind.Backfill, StorageCheckKind.Reconcile]))
@@ -63,7 +67,7 @@ public class SchedulingStorageChecks
     [Test]
     public async Task A_reconcile_exactly_24_hours_ago_is_due_again()
     {
-        var due = StorageCheckSchedule.Due(
+        var due = StorageCheckSchedule.ListDueChecks(
             Now,
             lastBackfill: Now.AddDays(-9),
             lastReconcile: Now.AddHours(-24)

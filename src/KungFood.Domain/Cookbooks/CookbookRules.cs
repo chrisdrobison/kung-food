@@ -14,7 +14,7 @@ public static class CookbookRules
     public static string CleanName(string? typed) => TextKey.Clean(typed) ?? "";
 
     /// <summary>The first problem with a cleaned name, or null.</summary>
-    public static CookbookNameProblem? NameProblem(string cleaned) =>
+    public static CookbookNameProblem? FindNameProblem(string cleaned) =>
         cleaned.Length switch
         {
             0 => CookbookNameProblem.Blank,

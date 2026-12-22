@@ -8,13 +8,13 @@ namespace KungFood.RecipePages.Tests;
 
 public class ReadingTheVisibleText
 {
-    private static readonly IReadableText Readable = CreateReadable();
+    private static readonly IReadableTextExtractor Readable = CreateReadable();
 
-    private static IReadableText CreateReadable()
+    private static IReadableTextExtractor CreateReadable()
     {
         var builder = Host.CreateApplicationBuilder();
         builder.AddKungFoodRecipePages();
-        return builder.Build().Services.GetRequiredService<IReadableText>();
+        return builder.Build().Services.GetRequiredService<IReadableTextExtractor>();
     }
 
     private static string TextOf(string page) => Readable.ExtractText(SavedPages.Html(page));

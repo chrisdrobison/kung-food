@@ -19,12 +19,12 @@ public static class WeekPlanRules
     public static readonly DateOnly LatestMonday = new(2999, 12, 23);
 
     /// <summary>The Monday of the week the day is in.</summary>
-    public static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+    public static DateOnly GetMonday(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
-    public static WeekPlan Empty(DateOnly monday) => new(monday, []);
+    public static WeekPlan CreateEmptyPlan(DateOnly monday) => new(monday, []);
 
     /// <summary>The problem with a week's name, or null when it is a Monday in the range kept.</summary>
-    public static WeekProblem? ProblemWithWeek(DateOnly monday) =>
+    public static WeekProblem? FindWeekProblem(DateOnly monday) =>
         monday.DayOfWeek != DayOfWeek.Monday ? WeekProblem.NotMonday
         : monday < EarliestMonday || monday > LatestMonday ? WeekProblem.OutOfRange
         : null;
@@ -36,7 +36,8 @@ public static class WeekPlanRules
     /// <summary>The note trimmed; null when nothing is left.</summary>
     public static string? CleanNote(string? typed) => TextKey.Clean(typed);
 
-    public static int CountOn(WeekPlan plan, DateOnly day) => plan.Meals.Count(m => m.Day == day);
+    public static int CountMealsOn(WeekPlan plan, DateOnly day) =>
+        plan.Meals.Count(m => m.Day == day);
 
     public static PlannedMeal? Find(WeekPlan plan, Guid mealId) =>
         plan.Meals.FirstOrDefault(m => m.Id == mealId);
@@ -46,7 +47,12 @@ public static class WeekPlanRules
 
     /// <summary>Puts the meal at the end of its day.</summary>
     public static WeekPlan Add(WeekPlan plan, PlannedMeal meal) =>
-        Tidy(plan with { Meals = [.. plan.Meals, meal with { Position = int.MaxValue }] });
+        RenumberPositions(
+            plan with
+            {
+                Meals = [.. plan.Meals, meal with { Position = int.MaxValue }],
+            }
+        );
 
     /// <summary>Replaces the scale, eaters and note of a meal; null when the plan has no such meal.</summary>
     public static WeekPlan? Change(
@@ -87,7 +93,7 @@ public static class WeekPlanRules
         var others = plan.Meals.Where(m => m.Id != mealId).ToList();
         var target = others.Where(m => m.Day == day).OrderBy(m => m.Position).ToList();
         target.Insert(Math.Clamp(position, 0, target.Count), meal with { Day = day });
-        return Tidy(
+        return RenumberPositions(
             plan with
             {
                 Meals =
@@ -100,7 +106,7 @@ public static class WeekPlanRules
     }
 
     /// <summary>The plan remembering that the week was put on the shopping list at <paramref name="at"/>.</summary>
-    public static WeekPlan AddedToShopping(WeekPlan plan, DateTimeOffset at) =>
+    public static WeekPlan MarkAddedToShopping(WeekPlan plan, DateTimeOffset at) =>
         plan with
         {
             AddedToShoppingAt = at,
@@ -110,7 +116,7 @@ public static class WeekPlanRules
     public static WeekPlan? Remove(WeekPlan plan, Guid mealId) =>
         Find(plan, mealId) is null
             ? null
-            : Tidy(
+            : RenumberPositions(
                 plan with
                 {
                     Meals = [.. plan.Meals.Where(m => m.Id != mealId && m.LeftoversOf != mealId)],
@@ -118,7 +124,7 @@ public static class WeekPlanRules
             );
 
     /// <summary>How many leftovers are of the meal, and so go with it when it is removed.</summary>
-    public static int LeftoversCount(WeekPlan plan, Guid mealId) =>
+    public static int CountLeftovers(WeekPlan plan, Guid mealId) =>
         plan.Meals.Count(m => m.LeftoversOf == mealId);
 
     /// <summary>The recipe meal's scale replaced; null when the plan has no recipe meal with that id.</summary>
@@ -134,11 +140,7 @@ public static class WeekPlanRules
     /// Why the meal cannot be skipped (<paramref name="skipping"/>) or have its skip undone, or null. <paramref name="today"/> is the caller's
     /// own date: a meal can be skipped on its day or after it, never before.
     /// </summary>
-    public static SkipProblem? ProblemWithSkipping(
-        PlannedMeal meal,
-        bool skipping,
-        DateOnly today
-    ) =>
+    public static SkipProblem? FindSkipProblem(PlannedMeal meal, bool skipping, DateOnly today) =>
         meal.Kind != PlannedMealKind.Recipe ? SkipProblem.NotRecipeMeal
         : skipping && meal.Day > today ? SkipProblem.Future
         : null;
@@ -173,7 +175,7 @@ public static class WeekPlanRules
     /// The first thing wrong with the plan's leftovers, or null when all are right: each is of a recipe meal of the plan and
     /// follows it, on a later day or later in the same day.
     /// </summary>
-    public static LeftoversProblem? ProblemWithLeftovers(WeekPlan plan)
+    public static LeftoversProblem? FindLeftoversProblem(WeekPlan plan)
     {
         foreach (var meal in plan.Meals.Where(m => m.Kind == PlannedMealKind.Leftovers))
         {
@@ -191,7 +193,7 @@ public static class WeekPlanRules
     /// Builds the plan as it is read. A recipe not in <paramref name="listings"/> is gone, and planned eaters not in <paramref
     /// name="roster"/> are left out.
     /// </summary>
-    public static WeekPlanView View(
+    public static WeekPlanView BuildView(
         WeekPlan plan,
         IReadOnlyList<Eater> roster,
         IReadOnlyDictionary<Guid, RecipeListing> listings,
@@ -265,7 +267,7 @@ public static class WeekPlanRules
         );
 
     /// <summary>Sorts meals by day then position and renumbers each day from 0.</summary>
-    private static WeekPlan Tidy(WeekPlan plan) =>
+    private static WeekPlan RenumberPositions(WeekPlan plan) =>
         plan with
         {
             Meals =

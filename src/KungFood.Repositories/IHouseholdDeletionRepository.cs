@@ -16,7 +16,7 @@ public interface IHouseholdDeletionRepository
     /// and, unless it already was being deleted, writes a notice for every member but <paramref name="ownerId"/>.
     /// Answers false, writing nothing, when the household is gone or <paramref name="ownerId"/> is no longer an owner of it.
     /// </summary>
-    Task<bool> RequestAsync(
+    Task<bool> RequestDeletionAsync(
         Guid householdId,
         Guid ownerId,
         string deletedBy,

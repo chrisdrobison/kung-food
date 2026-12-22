@@ -11,7 +11,7 @@ internal static class RecipeVersionJson
             writer.WriteStartObject();
             writer.WriteNumber("formatVersion", ExportJson.FormatVersion);
             writer.WriteNumber("version", save.Version);
-            writer.WriteString("savedAt", ExportJson.Instant(save.SavedAt));
+            writer.WriteString("savedAt", ExportJson.FormatInstant(save.SavedAt));
             if (savedBy is not null)
                 writer.WriteString("savedBy", savedBy);
 

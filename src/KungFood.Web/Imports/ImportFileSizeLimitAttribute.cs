@@ -24,7 +24,9 @@ internal sealed class ImportFileSizeLimitAttribute : Attribute, IResourceFilter
         var request = context.HttpContext.Request;
         if (request.ContentLength > BodyLimit)
         {
-            context.Result = new ObjectResult(Problems.ImportFileTooLarge.Refusing(TooLargeDetail))
+            context.Result = new ObjectResult(
+                Problems.ImportFileTooLarge.CreateProblemDetails(TooLargeDetail)
+            )
             {
                 StatusCode = Problems.ImportFileTooLarge.Status,
             };

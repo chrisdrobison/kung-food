@@ -32,7 +32,7 @@ public class McpOverTheApi
         "list_cookbooks",
         "propose_week_plan",
         "search_recipes",
-        "validate_plan",
+        "validate_week_plan",
     ];
 
     private const string Challenge =
@@ -581,7 +581,7 @@ public class McpOverTheApi
         [
             "Bearer ",
             "Bearer nonsense",
-            $"Bearer {AccessTokenRules.NewSecret()}",
+            $"Bearer {AccessTokenRules.GenerateSecret()}",
             $"Bearer {good}x",
             $"Basic {good}",
             good,

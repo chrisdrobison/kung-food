@@ -18,7 +18,7 @@ public class AskingForTheImportJobs
         );
         var gateway = GatewayHost.Gateway(client, Bedrock);
 
-        var outcome = await gateway.AskAsync<PageGapsAnswer>(
+        var outcome = await gateway.AskAsync<ModelRecipeAnswer>(
             ModelCapability.ExtractRecipe,
             "i",
             "x"

@@ -18,11 +18,11 @@ internal static class ArchiveRestoreMapping
             restore.Failure is { } failure
                 ? new ArchiveRestoreFailureDetail(
                     Enum.Parse<ArchiveRestoreFailureCode>(failure.ToString()),
-                    ArchiveSentences.Of(failure)
+                    ArchiveSentences.DescribeProblem(failure)
                 )
                 : null,
             restore.Summary is { } summary
-                ? new ArchiveRestoreSummaryDetail(
+                ? new ArchiveRestoreResultDetail(
                     summary.Added,
                     summary.AlreadyHere,
                     summary.PhotosAdded,

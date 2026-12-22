@@ -12,7 +12,7 @@ namespace KungFood.Interactors.Archives;
 /// </summary>
 internal static class RecipeContentKey
 {
-    public static string Of(Recipe recipe)
+    public static string Compute(Recipe recipe)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))

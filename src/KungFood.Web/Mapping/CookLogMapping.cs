@@ -46,13 +46,13 @@ internal static class CookLogMapping
     public static CookLogVerdictDetail ToDetail(this EaterVerdict v) =>
         new(v.EaterId, v.EaterName, ToKind(v.Verdict), v.Note);
 
-    public static CookLogDraft ToDraft(this NewCookLogEntry request) =>
+    public static CookLogEntryInput ToDraft(this NewCookLogEntry request) =>
         ToDraft(request.CookedOn, request.Scale, request.Note, request.Verdicts);
 
-    public static CookLogDraft ToDraft(this CookLogEntryChanges request) =>
+    public static CookLogEntryInput ToDraft(this CookLogEntryChanges request) =>
         ToDraft(request.CookedOn, request.Scale, request.Note, request.Verdicts);
 
-    private static CookLogDraft ToDraft(
+    private static CookLogEntryInput ToDraft(
         DateOnly? cookedOn,
         Fraction? scale,
         string? note,
@@ -64,7 +64,7 @@ internal static class CookLogMapping
             scale?.Denominator,
             note,
             [
-                .. (verdicts ?? []).Select(v => new CookLogVerdictDraft(
+                .. (verdicts ?? []).Select(v => new CookLogVerdictInput(
                     v.EaterId,
                     Enum.Parse<Verdict>(v.Verdict.ToString()),
                     v.Note

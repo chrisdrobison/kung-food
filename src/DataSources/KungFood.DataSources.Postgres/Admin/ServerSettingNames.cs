@@ -8,7 +8,7 @@ internal static class ServerSettingNames
     public const string Open = "open";
     public const string InviteOnly = "invite-only";
 
-    public static string Of(SignUpMode mode) =>
+    public static string ToWord(SignUpMode mode) =>
         mode switch
         {
             SignUpMode.Open => Open,
@@ -16,7 +16,7 @@ internal static class ServerSettingNames
             _ => throw new ArgumentOutOfRangeException(nameof(mode)),
         };
 
-    public static SignUpMode SignUpModeOf(string word) =>
+    public static SignUpMode ParseSignUpMode(string word) =>
         word switch
         {
             Open => SignUpMode.Open,

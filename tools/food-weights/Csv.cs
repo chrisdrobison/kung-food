@@ -8,7 +8,7 @@ public static class Csv
     /// <summary>The rows of a file, each a map from the header's column names to the field's text.</summary>
     public static IEnumerable<IReadOnlyDictionary<string, string>> Read(string path)
     {
-        var records = Records(File.ReadAllText(path, Encoding.UTF8));
+        var records = ReadRecords(File.ReadAllText(path, Encoding.UTF8));
         string[]? header = null;
         foreach (var fields in records)
         {
@@ -26,7 +26,7 @@ public static class Csv
         }
     }
 
-    private static IEnumerable<List<string>> Records(string text)
+    private static IEnumerable<List<string>> ReadRecords(string text)
     {
         var fields = new List<string>();
         var field = new StringBuilder();

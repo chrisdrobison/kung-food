@@ -44,13 +44,13 @@ public class ReadingWishesForTheWeek
                 who,
                 $"A {tag} dish",
                 [
-                    new IngredientGroupDraft(
+                    new IngredientGroupInput(
                         null,
-                        [new IngredientLineDraft("1 cup lentils", null, null, null, null, null)]
+                        [new IngredientLineInput("1 cup lentils", null, null, null, null, null)]
                     ),
                 ],
                 [],
-                Facts: new RecipeFactsDraft(Tags: [tag])
+                Facts: new RecipeFactsInput(Tags: [tag])
             )
         );
 
@@ -86,7 +86,7 @@ public class ReadingWishesForTheWeek
         await Assert
             .That(read.Preferences)
             .IsEquivalentTo([
-                new WeekPreference(PreferenceKind.Nights, MealKind.OfTag("Soup"), 1),
+                new WeekPreference(PreferenceKind.Nights, MealKind.FromTag("Soup"), 1),
                 new WeekPreference(PreferenceKind.UseFood, FoodId: "spinach", FoodName: "Spinach"),
             ]);
         await Assert.That(read.NightLimits).IsEquivalentTo([new WishNightLimit(Day(1), 30)]);

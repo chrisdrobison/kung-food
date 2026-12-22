@@ -39,12 +39,12 @@ public class ImportingAFile
             sam,
             "Smoky Lentil Stew",
             [
-                new IngredientGroupDraft(
+                new IngredientGroupInput(
                     null,
-                    [new IngredientLineDraft("2 tbsp olive oil", 2, 1, "tbsp", "olive oil", null)]
+                    [new IngredientLineInput("2 tbsp olive oil", 2, 1, "tbsp", "olive oil", null)]
                 ),
             ],
-            [new StepGroupDraft(null, [new("Heat the oil in a pot.")])],
+            [new StepGroupInput(null, [new("Heat the oil in a pot.")])],
             importId
         );
 
@@ -288,7 +288,7 @@ public class ImportingAFile
 
         var alexReads = await App.Send<Result<Import>>(new GetImport(alex, import.Id));
         await App.Send(new FetchImport(alex, import.Id));
-        await App.Send(new DraftImport(alex, import.Id));
+        await App.Send(new BuildImportDraft(alex, import.Id));
 
         await Assert.That(alexReads.HasError<NoSuchImport>()).IsTrue();
     }

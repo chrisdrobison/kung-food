@@ -17,12 +17,12 @@
     {
         @if (Model.Cards.Count > 0)
         {
-            @Grid(Model.Cards)
+            @RenderCardGrid(Model.Cards)
         }
         @foreach (var section in Model.Sections)
         {
             <h2 class="part">@section.Name</h2>
-            @Grid(section.Cards)
+            @RenderCardGrid(section.Cards)
         }
     }
 </PublicShell>
@@ -33,7 +33,7 @@
     [Parameter, EditorRequired] public required CookbookView Model { get; set; }
 
     /// <summary>The grid of recipe cards; titles are h3 when the cookbook has sections.</summary>
-    private RenderFragment Grid(IReadOnlyList<CardView> cards) =>
+    private RenderFragment RenderCardGrid(IReadOnlyList<RecipeCardView> cards) =>
         @<ul class="grid">
             @foreach (var card in cards)
             {

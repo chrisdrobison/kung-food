@@ -128,7 +128,7 @@ public class FoodWeightsOverTheApi
     {
         using var site = Site();
         site.Bus.WhenInvokedMessageOf<RemoveHouseholdFoodWeight>()
-            .RespondWith(Result.Fail(new HouseholdWeightInvalid()));
+            .RespondWith(Result.Fail(new HouseholdFoodWeightInvalid()));
 
         var response = await site.Client(Sam).DeleteAsync($"{Root}?measure=pinch");
 
@@ -158,7 +158,7 @@ public class FoodWeightsOverTheApi
         slug switch
         {
             "no-such-food" => new NoSuchFood(),
-            "household-weight-invalid" => new HouseholdWeightInvalid(),
-            _ => new HouseholdWeightOutOfRange(),
+            "household-weight-invalid" => new HouseholdFoodWeightInvalid(),
+            _ => new HouseholdFoodWeightOutOfRange(),
         };
 }

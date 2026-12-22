@@ -10,12 +10,12 @@ namespace KungFood.Repositories;
 public interface IStorageQuotaRepository
 {
     /// <summary>The household's own quota and the server's saved default, in one read.</summary>
-    Task<StoredStorageQuotas> ForHouseholdAsync(
+    Task<StoredStorageQuotas> GetForHouseholdAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     );
 
-    Task<int?> SavedDefaultAsync(CancellationToken cancellationToken = default);
+    Task<int?> FindSavedDefaultAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Saves the default. Saving the value it already has records nothing.</summary>
     Task<AdminActionResult> SetDefaultAsync(

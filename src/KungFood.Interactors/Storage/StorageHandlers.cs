@@ -19,7 +19,7 @@ public static class StorageHandlers
         if (
             chain.MessageType == typeof(BackfillStoredBlobs)
             || chain.MessageType == typeof(ReconcileStoredBlobs)
-            || chain.MessageType == typeof(RunStorageChecks)
+            || chain.MessageType == typeof(SendDueStorageChecks)
         )
             chain.ExecutionTimeoutInSeconds = (int)TimeSpan.FromHours(1).TotalSeconds;
     }
@@ -31,7 +31,7 @@ public static class StorageHandlers
         CancellationToken cancellationToken
     ) =>
         new(
-            await ledger.TotalBytesAsync(query.Caller.HouseholdId, cancellationToken),
+            await ledger.SumBytesAsync(query.Caller.HouseholdId, cancellationToken),
             (
                 await quotas.GetHouseholdQuotaAsync(query.Caller.HouseholdId, cancellationToken)
             ).LimitBytes
@@ -160,17 +160,17 @@ public static class StorageHandlers
     }
 
     public static async Task Handle(
-        RunStorageChecks command,
+        SendDueStorageChecks command,
         IStorageCheckRepository checks,
         TimeProvider clock,
         IMessageBus bus,
         CancellationToken cancellationToken
     )
     {
-        var due = StorageCheckSchedule.Due(
+        var due = StorageCheckSchedule.ListDueChecks(
             clock.GetUtcNow(),
-            await checks.LastRanAsync(StorageCheckKind.Backfill, cancellationToken),
-            await checks.LastRanAsync(StorageCheckKind.Reconcile, cancellationToken)
+            await checks.FindLastRunTimeAsync(StorageCheckKind.Backfill, cancellationToken),
+            await checks.FindLastRunTimeAsync(StorageCheckKind.Reconcile, cancellationToken)
         );
         foreach (var kind in due)
             if (kind == StorageCheckKind.Backfill)

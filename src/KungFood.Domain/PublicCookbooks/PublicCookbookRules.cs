@@ -9,16 +9,16 @@ public static class PublicCookbookRules
     /// <summary>The longest edge of the picture a link preview is given.</summary>
     public const int PreviewEdgeMax = 1280;
 
-    public static string NewToken() => UrlSafeToken.New();
+    public static string GenerateToken() => UrlSafeToken.Generate();
 
     public static bool IsToken(string? text) => UrlSafeToken.IsToken(text);
 
-    public static string CookbookPath(string token) => $"/c/{token}";
+    public static string BuildCookbookPath(string token) => $"/c/{token}";
 
-    public static string RecipePath(string token, Guid recipeId) => $"/c/{token}/{recipeId}";
+    public static string BuildRecipePath(string token, Guid recipeId) => $"/c/{token}/{recipeId}";
 
     /// <summary>The address of a variant. The photo's id only varies the address, so a replaced photo is not taken from a cache.</summary>
-    public static string PhotoPath(
+    public static string BuildPhotoPath(
         string token,
         Guid recipeId,
         RecipePhoto photo,
@@ -26,7 +26,7 @@ public static class PublicCookbookRules
     ) => $"/c/{token}/{recipeId}/photo/{variant.Name}?v={photo.Id:N}";
 
     /// <summary>The WebP variant with the largest edge of at most <see cref="PreviewEdgeMax"/>, or the smallest there is. Null with no WebP variant.</summary>
-    public static PhotoVariant? PreviewVariant(RecipePhoto? photo)
+    public static PhotoVariant? FindPreviewVariant(RecipePhoto? photo)
     {
         var webp = photo?.Variants.Where(v => v.Format == PhotoVariantFormat.WebP).ToList();
         if (webp is not { Count: > 0 })

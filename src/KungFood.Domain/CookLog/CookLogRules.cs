@@ -19,7 +19,7 @@ public static class CookLogRules
     /// The problem with a date cooked, or null. A date a day after <paramref name="todayUtc"/> is allowed so a member
     /// east of the server's time zone can record their own today.
     /// </summary>
-    public static CookLogDateProblem? DateProblem(DateOnly? cookedOn, DateOnly todayUtc) =>
+    public static CookLogDateProblem? FindDateProblem(DateOnly? cookedOn, DateOnly todayUtc) =>
         cookedOn switch
         {
             null => CookLogDateProblem.Missing,
@@ -29,7 +29,7 @@ public static class CookLogRules
         };
 
     /// <summary>The scale as an exact fraction, 1 when neither part is given; null when it is not above 0 or a part is out of range.</summary>
-    public static Rational? ScaleOf(long? numerator, long? denominator)
+    public static Rational? ParseScale(long? numerator, long? denominator)
     {
         if (numerator is null && denominator is null)
             return Rational.One;
@@ -39,7 +39,7 @@ public static class CookLogRules
     }
 
     /// <summary>The scale a person typed ("3/2", "0.5") as an exact fraction, 1 when nothing is typed; null when it is not a number above 0 within range.</summary>
-    public static Rational? ScaleOf(string? typed)
+    public static Rational? ParseScale(string? typed)
     {
         if (typed is null)
             return Rational.One;
@@ -52,7 +52,7 @@ public static class CookLogRules
     }
 
     /// <summary>Newest first: by date cooked, then by when it was recorded, then by id.</summary>
-    public static IReadOnlyList<CookLogEntry> NewestFirst(IEnumerable<CookLogEntry> entries) =>
+    public static IReadOnlyList<CookLogEntry> SortNewestFirst(IEnumerable<CookLogEntry> entries) =>
         [
             .. entries
                 .OrderByDescending(e => e.CookedOn)
@@ -63,7 +63,7 @@ public static class CookLogRules
     /// <summary>The summary of the entries of one recipe, or null when there are none.</summary>
     public static CookLogSummary? Summarise(IEnumerable<CookLogEntry> entries)
     {
-        var newest = NewestFirst(entries);
+        var newest = SortNewestFirst(entries);
         if (newest.Count == 0)
             return null;
 

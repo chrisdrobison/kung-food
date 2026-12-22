@@ -9,7 +9,7 @@ namespace KungFood.DataSources.Documents;
 internal static class DocxPictures
 {
     /// <summary>The pictures of the body in the order they appear, read from the parts the document points to. Nothing outside the file is loaded.</summary>
-    public static DocumentPicturesOutcome Of(byte[] content)
+    public static DocumentPicturesOutcome Read(byte[] content)
     {
         if (!DocxText.FitsWhenUnpacked(content))
             return DocumentPicturesOutcome.Failed(ImportFailure.TooLong);
@@ -23,7 +23,7 @@ internal static class DocxPictures
             return DocumentPicturesOutcome.Failed(ImportFailure.Unreadable);
 
         var images = new List<ModelAttachment>();
-        foreach (var id in RelationshipIds(body))
+        foreach (var id in ListRelationshipIds(body))
         {
             if (main.GetPartById(id) is not ImagePart image)
                 continue;
@@ -39,7 +39,7 @@ internal static class DocxPictures
             : DocumentPicturesOutcome.Found(new DocumentPictures(0, images));
     }
 
-    private static IEnumerable<string> RelationshipIds(OpenXmlElement body)
+    private static IEnumerable<string> ListRelationshipIds(OpenXmlElement body)
     {
         foreach (var element in body.Descendants())
         {

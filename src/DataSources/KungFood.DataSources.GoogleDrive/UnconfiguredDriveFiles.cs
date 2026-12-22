@@ -3,7 +3,7 @@ using KungFood.Repositories;
 
 namespace KungFood.DataSources.GoogleDrive;
 
-internal sealed class UnconfiguredDriveFiles : IDriveFiles
+internal sealed class UnconfiguredDriveFiles : IDriveFileReader
 {
     public Task<DriveFileOutcome> ReadAsync(
         string accessToken,

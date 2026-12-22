@@ -302,7 +302,7 @@ public class WeekPlansOverTheApi
     public async Task Changing_a_meal_sends_the_scale_eaters_and_note()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<ChangePlannedMeal>(c =>
+        site.Bus.WhenInvokedMessageOf<UpdatePlannedMeal>(c =>
                 c.MealId == MealId
                 && c.Monday == Monday
                 && c.ScaleNumerator == 3
@@ -330,7 +330,7 @@ public class WeekPlansOverTheApi
     public async Task Placing_a_meal_sends_the_day_and_position()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<PlacePlannedMeal>(c =>
+        site.Bus.WhenInvokedMessageOf<MovePlannedMeal>(c =>
                 c.MealId == MealId && c.Day == Tuesday && c.Position == 1
             )
             .RespondWith(Result.Ok(Week(Recipe())));
@@ -369,7 +369,7 @@ public class WeekPlansOverTheApi
     public async Task Skipping_a_meal_sends_whether_it_was_skipped_and_the_callers_date_and_is_a_200_of_the_week()
     {
         using var site = Site();
-        site.Bus.WhenInvokedMessageOf<SkipPlannedMeal>(c =>
+        site.Bus.WhenInvokedMessageOf<SetPlannedMealSkipped>(c =>
                 c.MealId == MealId
                 && c.Monday == Monday
                 && c.Skipped
@@ -652,11 +652,11 @@ public class WeekPlansOverTheApi
         site.Bus.WhenInvokedMessageOf<ProposeWeek>(c =>
                 c.Preferences!.Count == 4
                 && c.Preferences[0]
-                    == new WeekPreference(PreferenceKind.Nights, MealKind.OfTag("Soup"), 1, 2)
+                    == new WeekPreference(PreferenceKind.Nights, MealKind.FromTag("Soup"), 1, 2)
                 && c.Preferences[1]
                     == new WeekPreference(
                         PreferenceKind.Day,
-                        MealKind.OfGroup(FoodCategory.Seafood),
+                        MealKind.FromGroup(FoodCategory.Seafood),
                         Day: Tuesday
                     )
                 && c.Preferences[2] == new WeekPreference(PreferenceKind.UseFood, FoodId: "spinach")
@@ -672,7 +672,7 @@ public class WeekPlansOverTheApi
                             new PreferenceOutcome(
                                 new WeekPreference(
                                     PreferenceKind.Nights,
-                                    MealKind.OfTag("Soup"),
+                                    MealKind.FromTag("Soup"),
                                     1,
                                     2
                                 ),
@@ -752,7 +752,7 @@ public class WeekPlansOverTheApi
                         [
                             new WeekPreference(
                                 PreferenceKind.Nights,
-                                MealKind.OfTag("Soup"),
+                                MealKind.FromTag("Soup"),
                                 1,
                                 null
                             ),
@@ -938,11 +938,11 @@ public class WeekPlansOverTheApi
     public async Task When_a_recipe_is_next_planned_is_a_200_of_the_date_or_of_none()
     {
         using var site = Site();
-        var planned = site.Bus.WhenInvokedMessageOf<GetNextPlanned>(q =>
+        var planned = site.Bus.WhenInvokedMessageOf<GetNextPlannedDay>(q =>
             q.RecipeId == RecipeId && q.From == Tuesday
         );
         planned.RespondWith(Result.Ok<DateOnly?>(Monday.AddDays(3)));
-        site.Bus.WhenInvokedMessageOf<GetNextPlanned>(q => q.From == Monday)
+        site.Bus.WhenInvokedMessageOf<GetNextPlannedDay>(q => q.From == Monday)
             .RespondWith(Result.Ok<DateOnly?>(null));
         var recipePlanned = $"/api/households/{Household}/recipes/{RecipeId}/planned";
 
@@ -1125,7 +1125,7 @@ public class WeekPlansOverTheApi
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert
             .That(site.Bus.Invoked.Select(i => ((Wolverine.Envelope)i).Message))
-            .DoesNotContain(m => m is GetNextPlanned);
+            .DoesNotContain(m => m is GetNextPlannedDay);
     }
 
     [Test]
@@ -1257,16 +1257,16 @@ public class WeekPlansOverTheApi
                 site.Bus.WhenInvokedMessageOf<AddPlannedMeal>().RespondWith(week);
                 break;
             case "Change":
-                site.Bus.WhenInvokedMessageOf<ChangePlannedMeal>().RespondWith(week);
+                site.Bus.WhenInvokedMessageOf<UpdatePlannedMeal>().RespondWith(week);
                 break;
             case "Place":
-                site.Bus.WhenInvokedMessageOf<PlacePlannedMeal>().RespondWith(week);
+                site.Bus.WhenInvokedMessageOf<MovePlannedMeal>().RespondWith(week);
                 break;
             case "Remove":
                 site.Bus.WhenInvokedMessageOf<RemovePlannedMeal>().RespondWith(week);
                 break;
             case "Skip":
-                site.Bus.WhenInvokedMessageOf<SkipPlannedMeal>().RespondWith(week);
+                site.Bus.WhenInvokedMessageOf<SetPlannedMealSkipped>().RespondWith(week);
                 break;
             case "Accept":
                 site.Bus.WhenInvokedMessageOf<AcceptWeekProposal>().RespondWith(week);
@@ -1284,7 +1284,7 @@ public class WeekPlansOverTheApi
                     .RespondWith(Result.Fail<WeekWishes>(refusal));
                 break;
             case "Planned":
-                site.Bus.WhenInvokedMessageOf<GetNextPlanned>()
+                site.Bus.WhenInvokedMessageOf<GetNextPlannedDay>()
                     .RespondWith(Result.Fail<DateOnly?>(refusal));
                 break;
             default:

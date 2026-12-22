@@ -1,5 +1,5 @@
 import { computed, reactive, ref, shallowRef } from 'vue'
-import type { IngredientLineDetail, NewIngredientLine, NewRecipe, RecipeDetail, StepLinkRequest, UpdatedIngredientLine, UpdatedRecipe } from '@/api'
+import type { IngredientLineDetail, NewIngredientLine, NewRecipe, RecipeDetail, StepLinkRequest, IngredientLineUpdate, RecipeUpdate } from '@/api'
 import { parseIngredientLine } from '@/kitchen'
 import { relink, replaceMention, type LinkSpan } from './linkSpans'
 import { filterMentionOptions, type Mention, type MentionOption } from '@/ui/mention'
@@ -495,7 +495,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     }
   }
 
-  function toUpdatedRecipe(): UpdatedRecipe {
+  function toUpdatedRecipe(): RecipeUpdate {
     const linked = linkedKeys()
     return {
       version,
@@ -503,7 +503,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
       ingredientGroups: draft.ingredientGroups.map((group) =>
         withId(group.id, {
           name: optional(group.name),
-          lines: filled(group).map((line): UpdatedIngredientLine => withId(line.id, withRef(lineBody(line), lineRef(line, linked)))),
+          lines: filled(group).map((line): IngredientLineUpdate => withId(line.id, withRef(lineBody(line), lineRef(line, linked)))),
         }),
       ),
       stepGroups: stepGroupsBody().map(({ group, name, steps }) =>

@@ -56,7 +56,7 @@ public static class WeekProposalScoring
         FoodCategory.Dairy,
     };
 
-    public static int ForVerdict(Verdict verdict) =>
+    public static int ScoreVerdict(Verdict verdict) =>
         verdict switch
         {
             Verdict.Loved => Loved,
@@ -66,7 +66,7 @@ public static class WeekProposalScoring
         };
 
     /// <summary>The points for the days between the last time it was cooked and <paramref name="day"/>; a recipe never cooked has none to count.</summary>
-    public static int ForRecency(DateOnly? lastCooked, DateOnly day)
+    public static int ScoreRecency(DateOnly? lastCooked, DateOnly day)
     {
         if (lastCooked is not { } cooked)
             return NeverCooked;
@@ -81,7 +81,7 @@ public static class WeekProposalScoring
     /// The week points a meal on <paramref name="day"/> adds to the <paramref name="others"/> already in the week. Summed over every
     /// meal added in any order, they give the week's points.
     /// </summary>
-    public static int ForJoining(IReadOnlyList<PlacedMeal> others, DateOnly day, MealProfile meal)
+    public static int ScoreJoining(IReadOnlyList<PlacedMeal> others, DateOnly day, MealProfile meal)
     {
         var points = 0;
         foreach (var other in others)
@@ -104,7 +104,7 @@ public static class WeekProposalScoring
     /// The points a meal on <paramref name="day"/> earns for the nights and day preferences, against the <paramref name="others"/> already
     /// in the week.
     /// </summary>
-    public static int ForPreferences(
+    public static int ScorePreferences(
         IReadOnlyList<PlacedMeal> others,
         DateOnly day,
         MealProfile meal,
@@ -134,13 +134,16 @@ public static class WeekProposalScoring
     }
 
     /// <summary>The night points of a recipe for the foods asked for: <see cref="UseFoodPoints"/> once, however many of them it uses.</summary>
-    public static int ForUsingFoods(MealProfile meal, IReadOnlyList<WeekPreference> preferences) =>
+    public static int ScoreAskedFoods(
+        MealProfile meal,
+        IReadOnlyList<WeekPreference> preferences
+    ) =>
         preferences.Any(p => p.Kind == PreferenceKind.UseFood && meal.Foods.Contains(p.FoodId!))
             ? UseFoodPoints
             : 0;
 
     /// <summary>The night points of a recipe for what it needs from the store, by how much the proposal leans on the pantry.</summary>
-    public static int ForPantry(PantryFirst setting, PantryFit fit) =>
+    public static int ScorePantryFit(PantryFirst setting, PantryFit fit) =>
         setting switch
         {
             PantryFirst.Some => SomePantryPointsPerThingToBuy
@@ -151,7 +154,7 @@ public static class WeekProposalScoring
         };
 
     /// <summary>The week points for each food to use up, by how much the proposal leans on the pantry.</summary>
-    public static int UseUpPoints(PantryFirst setting) =>
+    public static int GetUseUpPoints(PantryFirst setting) =>
         setting switch
         {
             PantryFirst.Some => SomeUseUpPointsPerFood,
@@ -163,7 +166,7 @@ public static class WeekProposalScoring
     /// The foods to use up that a meal on <paramref name="day"/> uses in time and that no meal among the <paramref name="others"/>
     /// already uses in time: a use is in time on a day up to the food's date.
     /// </summary>
-    public static IReadOnlyList<FoodToUseUp> UsedUp(
+    public static IReadOnlyList<FoodToUseUp> FindFoodsUsedInTime(
         IReadOnlyList<PlacedMeal> others,
         DateOnly day,
         MealProfile meal,
@@ -178,7 +181,7 @@ public static class WeekProposalScoring
         ];
 
     /// <summary>The week points a meal on <paramref name="day"/> adds, against the <paramref name="others"/> already in the week, for using up food in time.</summary>
-    public static int ForUsingUp(
+    public static int ScoreUsingUp(
         IReadOnlyList<PlacedMeal> others,
         DateOnly day,
         MealProfile meal,
@@ -187,5 +190,8 @@ public static class WeekProposalScoring
         useUp.Foods.Count == 0
             ? 0
             : useUp.PointsEach
-                * Math.Min(UsedUp(others, day, meal, useUp.Foods).Count, UseUpFoodsMax);
+                * Math.Min(
+                    FindFoodsUsedInTime(others, day, meal, useUp.Foods).Count,
+                    UseUpFoodsMax
+                );
 }

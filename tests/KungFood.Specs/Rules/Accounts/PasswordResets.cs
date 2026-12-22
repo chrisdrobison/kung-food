@@ -49,10 +49,10 @@ public class PasswordResets
     {
         var token = PasswordResetRules.Issue(Guid.NewGuid(), Guid.NewGuid(), Now).Token;
 
-        var hash = PasswordResetRules.HashOf(token)!;
+        var hash = PasswordResetRules.HashToken(token)!;
 
         await Assert.That(hash.Length).IsEqualTo(32);
-        await Assert.That(hash).IsEquivalentTo(PasswordResetRules.HashOf(token)!);
+        await Assert.That(hash).IsEquivalentTo(PasswordResetRules.HashToken(token)!);
         await Assert.That(hash).IsNotEquivalentTo(Encoding.ASCII.GetBytes(token));
     }
 
@@ -65,16 +65,16 @@ public class PasswordResets
     [Arguments("01234567890123456789012345678901234567890123")]
     public async Task Text_that_cannot_be_a_token_has_no_hash(string? text)
     {
-        await Assert.That(PasswordResetRules.HashOf(text)).IsNull();
+        await Assert.That(PasswordResetRules.HashToken(text)).IsNull();
     }
 
     [Test]
     public async Task The_mail_carries_the_link_in_the_fragment_and_says_what_to_do_if_it_was_not_you()
     {
         var token = PasswordResetRules.Issue(Guid.NewGuid(), Guid.NewGuid(), Now).Token;
-        var link = PasswordResetRules.LinkTo("https://kitchen.test/reset-password", token);
+        var link = PasswordResetRules.BuildResetLink("https://kitchen.test/reset-password", token);
 
-        var mail = PasswordResetRules.MailFor("ana@example.com", link);
+        var mail = PasswordResetRules.BuildResetMail("ana@example.com", link);
 
         await Assert.That(link).IsEqualTo($"https://kitchen.test/reset-password#{token}");
         await Assert.That(mail.To).IsEqualTo("ana@example.com");
