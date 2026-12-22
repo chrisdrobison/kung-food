@@ -30,12 +30,16 @@ The MCP endpoint is your site's origin plus `/mcp`, such as `https://recipes.exa
 
 Claude connects from Anthropic's infrastructure, so your site must be [reachable from the internet](./self-hosting/proxy.md#public-access-for-assistants).
 
-1. In Claude's connector settings, choose **Add custom connector** and paste the MCP URL.
+1. On the web, open [claude.ai/customize/connectors](https://claude.ai/customize/connectors), choose **Add** → **Add custom connector**, and paste the MCP URL.
 2. Choose OAuth if asked, and add it.
 3. Choose **Connect** and sign in to Kung Food.
 4. On the consent screen, pick the **Household**, select permissions under **What it may do**, and choose **Allow**.
 
-For Claude's steps and plan availability, see [Getting started with custom connectors](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp).
+A custom connector doesn't have to be listed in Claude's connector directory or reviewed by Anthropic. For Claude's steps and plan availability, see [Get started with custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
+### Mobile app
+
+The connector belongs to your Claude account. After you add it on the web, it appears in the iOS and Android apps the next time you log in. To use it in a chat, tap **+** and turn on Kung Food under **Connectors**.
 
 ## Connect ChatGPT
 
