@@ -1,5 +1,6 @@
 using KungFood.Domain.Foods;
 using KungFood.Domain.Recipes;
+using KungFood.Domain.Shopping;
 
 namespace KungFood.Domain.Pantry;
 
@@ -8,10 +9,13 @@ public static class WeekPantry
 {
     /// <summary>
     /// The lines of the week's recipes, in share order, that the pantry covers: those <see cref="PantryRules.JudgeLineFit"/> says are on
-    /// hand or a staple. Substitutes are not consulted and amounts are not compared. A pantry with nothing on hand leaves out nothing.
+    /// hand or a staple. A line that is not covered and stands for a recipe in <paramref name="linked"/> has that recipe's lines judged
+    /// too, one level only, and recorded under the outer recipe. Substitutes are not consulted and amounts are not compared. A pantry
+    /// with nothing on hand leaves out nothing.
     /// </summary>
     public static WeekLeftOut FindLeftOutLines(
-        IEnumerable<RecipeLineText> lines,
+        IEnumerable<Recipe> recipes,
+        IReadOnlyDictionary<Guid, Recipe> linked,
         FoodCatalogue catalogue,
         HouseholdPantry pantry
     )
@@ -28,21 +32,32 @@ public static class WeekPantry
 
         var ids = new Dictionary<Guid, HashSet<Guid>>();
         var named = new List<LeftOutFood>();
-        foreach (var line in lines)
+        foreach (var recipe in recipes)
+        foreach (var line in recipe.IngredientGroups.SelectMany(g => g.Lines))
         {
-            var food = catalogue.Match(line.Text, line.Food);
-            var fit = PantryRules.JudgeLineFit(food, onHand, outOfStock);
-            if (fit is not (LineFit.OnHand or LineFit.Staple))
+            if (LeaveOutIfCovered(recipe.Id, line))
                 continue;
-            if (!ids.TryGetValue(line.RecipeId, out var recipe))
-                ids[line.RecipeId] = recipe = [];
-            recipe.Add(line.LineId);
-            if (fit == LineFit.OnHand && named.TrueForAll(n => n.Name != food!.Name))
-                named.Add(new LeftOutFood(food!.Name, !have.Contains(food.Id)));
+            if (ShoppingEntries.FindLinkedRecipe(line, linked) is { } inner)
+                foreach (var innerLine in inner.IngredientGroups.SelectMany(g => g.Lines))
+                    LeaveOutIfCovered(recipe.Id, innerLine);
         }
         return new WeekLeftOut(
             ids.ToDictionary(e => e.Key, e => (IReadOnlySet<Guid>)e.Value),
             named
         );
+
+        bool LeaveOutIfCovered(Guid recipeId, IngredientLine line)
+        {
+            var food = catalogue.Match(line.Text, line.Food);
+            var fit = PantryRules.JudgeLineFit(food, onHand, outOfStock);
+            if (fit is not (LineFit.OnHand or LineFit.Staple))
+                return false;
+            if (!ids.TryGetValue(recipeId, out var left))
+                ids[recipeId] = left = [];
+            left.Add(line.Id);
+            if (fit == LineFit.OnHand && named.TrueForAll(n => n.Name != food!.Name))
+                named.Add(new LeftOutFood(food!.Name, !have.Contains(food.Id)));
+            return true;
+        }
     }
 }

@@ -121,4 +121,18 @@ public class WarningOfFoodsOnTheWeekPlan
                 .Because(name);
         }
     }
+
+    [Test]
+    public async Task A_meal_warns_of_a_food_of_a_recipe_its_recipe_links_to()
+    {
+        var (sam, _) = await CreateHouseholdWithRobinAsync();
+        var sauce = await App.CreateRecipeAsync(sam, "Peanut sauce", "1/2 cup peanuts");
+        var satay = await App.CreateLinkingRecipeAsync(sam, "Satay", "1 cup dipping sauce", sauce);
+
+        var week = (await App.Plan(sam, satay, GetDay(1))).Value;
+
+        var warning = week.GetMealOn(GetDay(1), 0).FoodConflicts.Single();
+        await Assert.That(warning.FoodId).IsEqualTo("peanut");
+        await Assert.That(warning.LineIds).IsEquivalentTo([satay.IngredientGroups[0].Lines[0].Id]);
+    }
 }

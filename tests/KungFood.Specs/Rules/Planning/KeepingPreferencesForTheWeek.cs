@@ -64,7 +64,8 @@ public class KeepingPreferencesForTheWeek
         IReadOnlyList<Dish>? planned = null,
         IReadOnlyList<(Dish Dish, int Day)>? kept = null,
         Eater? eater = null,
-        int? budget = null
+        int? budget = null,
+        IReadOnlyDictionary<Guid, IReadOnlyList<LineFood>>? foodsToAvoid = null
     )
     {
         var all = dishes.ToList();
@@ -93,7 +94,8 @@ public class KeepingPreferencesForTheWeek
                     )),
                 ],
                 0,
-                preferences
+                preferences,
+                FoodsToAvoidByRecipe: foodsToAvoid
             )
         );
     }
@@ -318,6 +320,26 @@ public class KeepingPreferencesForTheWeek
         await Assert.That(GetTitles(without).Any(t => t.StartsWith("Mushroom"))).IsTrue();
         await Assert.That(GetTitles(asked).Any(t => t.StartsWith("Mushroom"))).IsFalse();
         await Assert.That(asked.Preferences![0].Met).IsTrue();
+    }
+
+    [Test]
+    public async Task A_recipe_is_left_out_for_an_avoided_food_that_only_a_linked_recipe_has()
+    {
+        var satay = CreateVegetableDish("Satay");
+        var plain = CreateVegetableDish("Plain");
+
+        var asked = Propose(
+            [satay, plain],
+            [CreateAvoidFoodPreference("mushroom")],
+            foodsToAvoid: new Dictionary<Guid, IReadOnlyList<LineFood>>
+            {
+                [satay.Recipe.Id] = [CreateLineFood("mushroom", FoodCategory.Vegetable)],
+            }
+        );
+
+        await Assert
+            .That(asked.Days[0].Alternates.Append(asked.Days[0].Pick!).Select(r => r.Title))
+            .IsEquivalentTo(["Plain"]);
     }
 
     [Test]

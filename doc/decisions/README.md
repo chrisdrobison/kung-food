@@ -168,3 +168,4 @@ A test fails when a file has no row or a row has no file.
 | [0162](0162-an-import-ignores-robots-txt.md) | An import ignores robots.txt, and a page that shows almost nothing gives its long description as its text | import | accepted |
 | [0163](0163-toasts-for-what-an-action-led-to.md) | What an action led to is a toast that fades, worked or failed, in dialogs too; what could not be loaded, warnings, instructions and reports stay on the page as alerts, and a field's error stays at its field | web | accepted |
 | [0164](0164-youtube-videos-are-read-with-yt-dlp.md) | A YouTube video is read with yt-dlp when the program is on the PATH: description, captions and picture, else the page | import | accepted |
+| [0165](0165-food-warnings-and-the-pantry-follow-a-linked-recipe.md) | Food warnings and the week's pantry check follow a linked recipe: any depth for warnings, one level for the list | eaters, planning, pantry | accepted |

@@ -73,6 +73,7 @@ public static class WeekProposer
             .Select(p => p.FoodId!)
             .ToHashSet();
         IReadOnlyList<LineFood> noLines = [];
+        var foodsToAvoid = facts.FoodsToAvoidByRecipe ?? facts.FoodsByRecipe;
         var pantryFirst = facts.PantryFirst;
         var onHand = facts.OnHand ?? new HashSet<string>();
         var outOfStock = facts.OutOfStock ?? new HashSet<string>();
@@ -131,7 +132,11 @@ public static class WeekProposer
         foreach (var recipe in open)
         {
             var profile = GetProfile(recipe.Id);
-            if (avoided.Overlaps(profile.Foods))
+            if (
+                foodsToAvoid
+                    .GetValueOrDefault(recipe.Id, noLines)
+                    .Any(l => avoided.Contains(l.Food.Id))
+            )
                 continue;
             var kept = 0;
             foreach (var i in free)
@@ -294,7 +299,7 @@ public static class WeekProposer
             NightRules.FindFaults(
                 night.Eaters,
                 night.BudgetMinutes,
-                facts.FoodsByRecipe.TryGetValue(recipe.Id, out var foods) ? foods : [],
+                foodsToAvoid.GetValueOrDefault(recipe.Id, noLines),
                 recipe.TotalMinutes,
                 ListNightVerdicts(night, recipe)
             );

@@ -4,6 +4,7 @@ using KungFood.Application.Recipes;
 using KungFood.Domain.Eaters;
 using KungFood.Domain.Households;
 using KungFood.Domain.Recipes;
+using KungFood.Integration.Tests.Planning;
 using KungFood.Integration.Tests.UseCases;
 using TUnit.Assertions.Enums;
 
@@ -215,5 +216,21 @@ public class WarningOfFoodsAnEaterDoesNotEat
         var read = await Read(sam, made.Id);
 
         await Assert.That(read.FoodConflicts!).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_recipe_warns_of_a_food_that_only_a_recipe_linked_two_deep_has_naming_the_linking_line()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        await SetEaterFoodsAsync(sam, await AddEater(sam, "Sam"), CreateAllergy("peanut"));
+        var sauce = await CreateRecipeAsync(sam, "Peanut sauce", "1/4 cup roasted peanuts");
+        var satay = await App.CreateLinkingRecipeAsync(sam, "Satay", "1 cup dipping sauce", sauce);
+        var bowl = await App.CreateLinkingRecipeAsync(sam, "Satay bowl", "4 skewers", satay);
+
+        var read = await Read(sam, bowl.Id);
+
+        var conflict = read.FoodConflicts!.Single();
+        await Assert.That(conflict.FoodId).IsEqualTo("peanut");
+        await Assert.That(conflict.LineIds).IsEquivalentTo([bowl.IngredientGroups[0].Lines[0].Id]);
     }
 }

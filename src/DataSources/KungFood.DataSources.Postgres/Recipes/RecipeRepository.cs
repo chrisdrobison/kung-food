@@ -313,7 +313,7 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                         db
                             .Database.SqlQuery<RecipeLineRow>(
                                 $"""
-                                SELECT g."RecipeId", l."Id" AS "LineId", l."Text", l."Food"
+                                SELECT g."RecipeId", l."Id" AS "LineId", l."Text", l."Food", l."SubRecipeId"
                                 FROM "RecipeIngredientGroups" g
                                 JOIN "RecipeIngredientLines" l
                                   ON l."HouseholdId" = g."HouseholdId" AND l."GroupId" = g."Id"
@@ -324,10 +324,10 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                             .ToListAsync(cancellationToken),
                     cancellationToken
                 )
-            ).Select(r => new RecipeLineText(r.RecipeId, r.LineId, r.Text, r.Food)),
+            ).Select(r => new RecipeLineText(r.RecipeId, r.LineId, r.Text, r.Food, r.SubRecipeId)),
         ];
 
-    public async Task<IReadOnlyList<RecipeLineText>> ListIngredientLinesByRecipeIdsAsync(
+    public async Task<IReadOnlyList<RecipeLineText>> ListIngredientLinesWithLinkedAsync(
         Guid householdId,
         IReadOnlyCollection<Guid> recipeIds,
         CancellationToken cancellationToken = default
@@ -345,18 +345,30 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
                         db
                             .Database.SqlQuery<RecipeLineRow>(
                                 $"""
-                                SELECT g."RecipeId", l."Id" AS "LineId", l."Text", l."Food"
+                                WITH RECURSIVE reached ("RecipeId") AS (
+                                    SELECT unnest({asked})
+                                    UNION
+                                    SELECT l."SubRecipeId"
+                                    FROM reached r
+                                    JOIN "RecipeIngredientGroups" g
+                                      ON g."HouseholdId" = {householdId} AND g."RecipeId" = r."RecipeId"
+                                    JOIN "RecipeIngredientLines" l
+                                      ON l."HouseholdId" = {householdId} AND l."GroupId" = g."Id"
+                                    WHERE l."SubRecipeId" IS NOT NULL
+                                )
+                                SELECT g."RecipeId", l."Id" AS "LineId", l."Text", l."Food", l."SubRecipeId"
                                 FROM "RecipeIngredientGroups" g
                                 JOIN "RecipeIngredientLines" l
                                   ON l."HouseholdId" = g."HouseholdId" AND l."GroupId" = g."Id"
-                                WHERE g."HouseholdId" = {householdId} AND g."RecipeId" = ANY({asked})
+                                WHERE g."HouseholdId" = {householdId}
+                                  AND g."RecipeId" IN (SELECT "RecipeId" FROM reached)
                                 ORDER BY g."RecipeId", g."Position", l."Position"
                                 """
                             )
                             .ToListAsync(cancellationToken),
                     cancellationToken
                 )
-            ).Select(r => new RecipeLineText(r.RecipeId, r.LineId, r.Text, r.Food)),
+            ).Select(r => new RecipeLineText(r.RecipeId, r.LineId, r.Text, r.Food, r.SubRecipeId)),
         ];
     }
 

@@ -5,7 +5,7 @@ The people who eat in a household, with or without a login, and the foods each d
 ## Rules
 
 1. `Eater.FoodExclusions` is a list of `EaterFoodExclusion` (a catalogue food id and a `FoodExclusionKind`), checked by `EaterFoodRules` and saved by `SetEaterFoods` into `EaterFoodExclusions` (household id, cascade from `Eaters`).
-2. `FoodConflicts` (Domain, pure) turns a recipe's matched lines and the eaters into `RecipeFoodConflict`s. Recipes (`GetRecipe`) and Planning call it; neither stores the result.
+2. `FoodConflicts` (Domain, pure) turns a recipe's matched lines and the eaters into `RecipeFoodConflict`s. Recipes (`GetRecipe`) and Planning call it; neither stores the result. Both give it the foods of linked recipes too, on the line that links to them, from `LinkedFoods` ([ADR 0165](../../../doc/decisions/0165-food-warnings-and-the-pantry-follow-a-linked-recipe.md)); a new check of what someone may eat takes its foods from there. A shared cookbook's recipe is checked by its own lines only.
 3. Only lines the catalogue matched are checked. Anything that shows a conflict says so.
 4. The cook log and the week plan keep eater ids with no foreign key.
 

@@ -99,4 +99,19 @@ public class SuggestingMealsWithoutExcludedFoods
         await Assert.That(proposal.Days.Single().Pick).IsNull();
         await Assert.That(proposal.LeftOut).IsEqualTo(1);
     }
+
+    [Test]
+    public async Task A_recipe_that_links_to_a_recipe_with_an_excluded_food_is_left_out_and_counted()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var sauce = await App.CreateRecipeAsync(sam, "Peanut sauce", "1/2 cup peanuts");
+        await App.CreateLinkingRecipeAsync(sam, "Satay", "1 cup dipping sauce", sauce);
+        await App.CreateRecipeAsync(sam, "Apple crumble", "2 apples");
+        await SetEaterFoodsAsync(sam, sam.AccountId, CreateAllergy("peanut"));
+
+        var proposal = await ProposeSuccessfullyAsync(sam);
+
+        await Assert.That(GetTitles(proposal)).IsEquivalentTo(["Apple crumble"]);
+        await Assert.That(proposal.LeftOut).IsEqualTo(2);
+    }
 }
