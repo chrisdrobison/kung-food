@@ -31,7 +31,7 @@ namespace KungFood.Integration.Tests.Admin;
 
 // Scenario numbers are those of issue 464. The last-admin rule counts every admin on the server, so the tests that
 // depend on who the admins are run apart from the others that do, as GrantingAndRevokingAdmin does.
-[NotInParallel(["instance-admins", "households-without-members"])]
+[NotInParallel("instance-admins")]
 public class DeletingAnAccount
 {
     private static readonly DateTimeOffset Noon = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);

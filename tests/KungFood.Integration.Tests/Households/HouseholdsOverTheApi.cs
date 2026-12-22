@@ -36,16 +36,16 @@ public class HouseholdsOverTheApi
     }
 
     [Test]
-    [NotInParallel("households-without-members")]
     public async Task A_registration_refused_after_the_email_was_taken_leaves_no_household_without_a_member_or_account_without_one()
     {
-        var email = $"sam.{Guid.NewGuid():N}@example.com";
+        var run = Guid.NewGuid().ToString("N");
+        var email = $"sam.{run}@example.com";
         using var first = NewBrowser();
         using var second = NewBrowser();
         var firstPasskey = new SoftwareAuthenticator();
         var secondPasskey = new SoftwareAuthenticator();
-        var firstOptions = await BeginRegistration(first, email, "First");
-        var secondOptions = await BeginRegistration(second, email, "Second");
+        var firstOptions = await BeginRegistration(first, email, $"First {run}");
+        var secondOptions = await BeginRegistration(second, email, $"Second {run}");
         await first.Post(
             "/api/auth/register/finish",
             firstPasskey.Register(firstOptions, first.Origin)
@@ -60,7 +60,16 @@ public class HouseholdsOverTheApi
         await Assert
             .That(
                 await Count(
-                    "SELECT count(*) FROM \"Households\" h WHERE NOT EXISTS (SELECT 1 FROM \"HouseholdMembers\" m WHERE m.\"HouseholdId\" = h.\"Id\")"
+                    "SELECT count(*) FROM \"Households\" WHERE \"Name\" LIKE @name",
+                    ("name", $"%{run}%")
+                )
+            )
+            .IsEqualTo(1);
+        await Assert
+            .That(
+                await Count(
+                    "SELECT count(*) FROM \"Households\" h WHERE h.\"Name\" LIKE @name AND NOT EXISTS (SELECT 1 FROM \"HouseholdMembers\" m WHERE m.\"HouseholdId\" = h.\"Id\")",
+                    ("name", $"%{run}%")
                 )
             )
             .IsEqualTo(0);
