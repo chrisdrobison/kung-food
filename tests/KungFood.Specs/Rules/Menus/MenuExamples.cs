@@ -4,7 +4,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Specs.Rules.Menus;
 
-// What the menu tests share: a dinner on 25 December 2026 at 17:00 and dishes built without a store.
+/// <summary>Builds the 25 December 2026 dinner and dishes the menu tests share.</summary>
 internal static class MenuExamples
 {
     public static readonly DateOnly Christmas = new(2026, 12, 25);

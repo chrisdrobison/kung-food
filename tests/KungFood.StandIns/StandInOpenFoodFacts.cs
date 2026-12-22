@@ -11,9 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.StandIns;
 
-// The part of Open Food Facts' v2 API the barcode lookup reads: GET /api/v2/product/{code}. A test says what each barcode answers
-// (a product, 404, status 0, an error, an unreadable body, a delay); a barcode it was told nothing of is a 404 as the real service answers.
-// Every request is recorded with the User-Agent it came with, so a test can say which barcodes reached it.
+/// <summary>Open Food Facts' product endpoint, answering per barcode (404 if unknown) and recording requests.</summary>
 public sealed class StandInOpenFoodFacts : IAsyncDisposable
 {
     private readonly ConcurrentDictionary<string, Answer> _answers = new();
@@ -34,7 +32,7 @@ public sealed class StandInOpenFoodFacts : IAsyncDisposable
     public IReadOnlyList<RecordedOpenFoodFactsRequest> RequestsFor(string barcode) =>
         [.. _requests.Where(request => request.Barcode == barcode)];
 
-    // A product. Categories are tags the most general first, as the real service lists them.
+    /// <summary>Adds a product; categories run from most general.</summary>
     public void Knows(
         string barcode,
         string? productName = null,

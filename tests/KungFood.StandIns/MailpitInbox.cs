@@ -3,8 +3,7 @@ using System.Text.Json;
 
 namespace KungFood.StandIns;
 
-// Reads the Mailpit the AppHost starts, over its REST API. Tests invent a recipient address and look for mail to it, so
-// they never clear the inbox and run side by side.
+/// <summary>Reads the AppHost's Mailpit over REST, by recipient so tests run side by side.</summary>
 public sealed class MailpitInbox(Uri address) : IDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

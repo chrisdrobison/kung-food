@@ -11,7 +11,7 @@ using KungFood.Interactors.Models;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// The default is one setting for the whole server, so these tests run alone and leave it unsaved. The use-case system is built with Models:MonthlyCapUsd at one dollar.
+/// <summary>Setting default and household model budgets.</summary>
 [NotInParallel]
 public class SettingModelBudgets
 {

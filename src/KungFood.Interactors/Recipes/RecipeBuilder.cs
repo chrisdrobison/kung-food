@@ -62,7 +62,7 @@ internal static class RecipeBuilder
         var name = RecipeRules.CleanOptional(draft.Name);
         if (Refusal($"{at}.name", name, RecipeRules.GroupNameMaxLength) is { } refusal)
             return Result.Fail<IngredientGroup>(refusal);
-        var id = identities.IngredientGroup(draft.Id, at);
+        var id = identities.ClaimIngredientGroupId(draft.Id, at);
         if (id.IsFailed)
             return id.ToResult<IngredientGroup>();
 
@@ -95,7 +95,7 @@ internal static class RecipeBuilder
         var quantity = QuantityOf(draft, at);
         if (quantity.IsFailed)
             return quantity.ToResult<IngredientLine>();
-        var id = identities.Line(draft.Id, at);
+        var id = identities.ClaimLineId(draft.Id, at);
         if (id.IsFailed)
             return id.ToResult<IngredientLine>();
 
@@ -168,7 +168,7 @@ internal static class RecipeBuilder
         var name = RecipeRules.CleanOptional(draft.Name);
         if (Refusal($"{at}.name", name, RecipeRules.GroupNameMaxLength) is { } refusal)
             return Result.Fail<StepGroup>(refusal);
-        var groupId = identities.StepGroup(draft.Id, at);
+        var groupId = identities.ClaimStepGroupId(draft.Id, at);
         if (groupId.IsFailed)
             return groupId.ToResult<StepGroup>();
 
@@ -181,7 +181,7 @@ internal static class RecipeBuilder
                 { } stepRefusal
             )
                 return Result.Fail<StepGroup>(stepRefusal);
-            var stepId = identities.Step(draft.Steps[s].Id, $"{at}.steps[{s}]");
+            var stepId = identities.ClaimStepId(draft.Steps[s].Id, $"{at}.steps[{s}]");
             if (stepId.IsFailed)
                 return stepId.ToResult<StepGroup>();
             var links = LinksOf(

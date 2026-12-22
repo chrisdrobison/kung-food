@@ -13,7 +13,7 @@ namespace KungFood.Interactors.Households;
 [WolverineHandler]
 public static class HouseholdHandlers
 {
-    // A household the account is not in reads the same as one that does not exist; only a member is told it is suspended.
+    /// <summary>Resolves the caller as a member of the household; non-members are told it does not exist.</summary>
     public static async Task<Result<Caller>> Handle(
         ResolveCaller query,
         IHouseholdRepository households,
@@ -40,7 +40,7 @@ public static class HouseholdHandlers
         ListHouseholds query,
         IHouseholdRepository households,
         CancellationToken cancellationToken
-    ) => Result.Ok(await households.ForAccountAsync(query.AccountId, cancellationToken));
+    ) => Result.Ok(await households.ListForAccountAsync(query.AccountId, cancellationToken));
 
     public static async Task<Result<IReadOnlyList<Household>>> Handle(
         StartHouseholdIfNone command,
@@ -50,7 +50,7 @@ public static class HouseholdHandlers
         CancellationToken cancellationToken
     )
     {
-        var current = await households.ForAccountAsync(command.AccountId, cancellationToken);
+        var current = await households.ListForAccountAsync(command.AccountId, cancellationToken);
         if (
             current.Count > 0
             || await accounts.FindAsync(command.AccountId, cancellationToken) is not { } account
@@ -62,7 +62,9 @@ public static class HouseholdHandlers
             Household.StartedBy(account, Guid.CreateVersion7(), time.GetUtcNow()),
             cancellationToken
         );
-        return Result.Ok(await households.ForAccountAsync(command.AccountId, cancellationToken));
+        return Result.Ok(
+            await households.ListForAccountAsync(command.AccountId, cancellationToken)
+        );
     }
 
     public static async Task<Result<Household>> Handle(
@@ -176,8 +178,8 @@ public static class HouseholdHandlers
     )
     {
         var now = time.GetUtcNow();
-        if (!RecentSignIn.Holds(command.SignedInAt, now))
-            return (Result.Fail(new SignInAgain()), []);
+        if (!RecentSignIn.IsRecent(command.SignedInAt, now))
+            return (Result.Fail(new RecentSignInRequired()), []);
         if (
             await households.FindAsync(command.Caller.HouseholdId, cancellationToken)
                 is not { } household

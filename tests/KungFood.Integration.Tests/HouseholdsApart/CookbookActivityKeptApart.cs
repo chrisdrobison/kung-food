@@ -126,13 +126,17 @@ public class CookbookActivityKeptApart
             At.AddHours(2)
         );
 
-        var seen = await activity.SeenAsync(seeded.HouseholdB, seeded.AccountB, [cookbook]);
+        var seen = await activity.ListSeenTimesAsync(
+            seeded.HouseholdB,
+            seeded.AccountB,
+            [cookbook]
+        );
         await Assert.That(seen[cookbook]).IsEqualTo(At.AddHours(2));
         await Assert
-            .That(await activity.SeenAsync(seeded.HouseholdA, seeded.AccountB, [cookbook]))
+            .That(await activity.ListSeenTimesAsync(seeded.HouseholdA, seeded.AccountB, [cookbook]))
             .IsEmpty();
         await Assert
-            .That(await activity.SeenAsync(seeded.HouseholdB, seeded.AccountA, [cookbook]))
+            .That(await activity.ListSeenTimesAsync(seeded.HouseholdB, seeded.AccountA, [cookbook]))
             .IsEmpty();
     }
 
@@ -161,7 +165,7 @@ public class CookbookActivityKeptApart
         await Task.WhenAll(Enumerable.Range(1, 8).Select(i => Mark(At.AddMinutes(i))));
 
         var seen = await set.Get<ICookbookActivityRepository>()
-            .SeenAsync(seeded.HouseholdB, seeded.AccountB, [cookbook]);
+            .ListSeenTimesAsync(seeded.HouseholdB, seeded.AccountB, [cookbook]);
         await Assert.That(seen[cookbook]).IsEqualTo(At.AddMinutes(8));
     }
 
@@ -183,7 +187,7 @@ public class CookbookActivityKeptApart
         );
 
         await Assert
-            .That(await activity.SeenAsync(seeded.HouseholdB, seeded.AccountB, [missing]))
+            .That(await activity.ListSeenTimesAsync(seeded.HouseholdB, seeded.AccountB, [missing]))
             .IsEmpty();
     }
 

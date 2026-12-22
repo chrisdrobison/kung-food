@@ -10,7 +10,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.PublicCookbooks;
 
-// Scenario numbers are those of issue 370. Household A has the cookbook, B reads it by a share, C is a stranger.
+/// <summary>Publishing a cookbook by public link (issue 370).</summary>
 public class PublishingACookbook
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

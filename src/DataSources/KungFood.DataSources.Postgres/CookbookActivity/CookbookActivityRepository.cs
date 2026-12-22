@@ -14,7 +14,7 @@ internal sealed class CookbookActivityRepository(KungFoodDbContext db) : ICookbo
         DateTimeOffset? since,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync<IReadOnlyList<CookbookHappening>>(
+        db.RunInHouseholdAsync<IReadOnlyList<CookbookHappening>>(
             householdId,
             async () =>
             {
@@ -113,13 +113,13 @@ internal sealed class CookbookActivityRepository(KungFoodDbContext db) : ICookbo
             cancellationToken
         );
 
-    public Task<IReadOnlyDictionary<Guid, DateTimeOffset>> SeenAsync(
+    public Task<IReadOnlyDictionary<Guid, DateTimeOffset>> ListSeenTimesAsync(
         Guid householdId,
         Guid accountId,
         IReadOnlyCollection<Guid> cookbookIds,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync<IReadOnlyDictionary<Guid, DateTimeOffset>>(
+        db.RunInHouseholdAsync<IReadOnlyDictionary<Guid, DateTimeOffset>>(
             householdId,
             async () =>
                 await db
@@ -133,7 +133,7 @@ internal sealed class CookbookActivityRepository(KungFoodDbContext db) : ICookbo
             cancellationToken
         );
 
-    // One statement: GREATEST keeps the later time, ON CONFLICT lets two at once take turns, and the SELECT writes nothing for a cookbook that is gone.
+    /// <summary>Records the latest time the member saw the cookbook's activity.</summary>
     public async Task MarkSeenAsync(
         Guid householdId,
         Guid accountId,
@@ -142,7 +142,7 @@ internal sealed class CookbookActivityRepository(KungFoodDbContext db) : ICookbo
         DateTimeOffset through,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db.Database.ExecuteSqlAsync(

@@ -157,11 +157,7 @@ export function parseScale(value: string) {
   return ratio(BigInt(numerator!), BigInt(denominator))
 }
 
-/**
- * The amount at this scale and units, whether it is an estimate (its text then begins with "~"), whether it is the line's weight
- * (an estimate or the household's own) and whether to tell the cook
- * to taste and adjust or that the amount is not scaled. Empty for a line with no quantity.
- */
+/** The line's amount at this scale and units, with whether it is an estimate, weighed, to taste or not scaled. */
 export function ingredientShown(ingredient: Ingredient, factor: ReturnType<typeof parseScale>, view: UnitView, weightUnit: WeightUnit = 'g') {
   if (!ingredient.quantity) return { text: '', estimate: false, weighed: false, tasteAdjust: false, notScaled: false }
   const mode = lineScaleMode(ingredient.knownFood?.scaleMode ?? 'linear', ingredient.note)

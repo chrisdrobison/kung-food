@@ -10,8 +10,10 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The shopping list endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What the list does is tested on Postgres, in KungFood.Integration.Tests/Shopping.
+/// <summary>
+/// The shopping list endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What the list
+/// does is tested on Postgres, in KungFood.Integration.Tests/Shopping.
+/// </summary>
 public class ShoppingOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();
@@ -355,7 +357,7 @@ public class ShoppingOverTheApi
         };
     }
 
-    // The answer the endpoint's message gets: the refusal, or the list when there is none.
+    /// <summary>The answer the endpoint's message gets: the refusal, or the list when there is none.</summary>
     private static void Answer(EdgeOnlySite site, string endpoint, IError? refusal)
     {
         var answer = refusal is null ? Result.Ok(Listed) : Result.Fail<ShoppingListView>(refusal);

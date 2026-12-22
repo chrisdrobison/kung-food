@@ -36,9 +36,8 @@ public interface IInvitationRepository
     );
 
     /// <summary>
-    /// Uses the invitation with this token hash and makes the account a Member of its household, in one step that only one
-    /// caller can win. Null, with nothing changed, when no open invitation has the hash. An account that already belongs
-    /// keeps its role and the invitation stays open. An account that used this invitation and still belongs gets its household again.
+    /// Uses the invitation and makes the account a Member; only one caller can win. Null when no open invitation has the hash. An account
+    /// that already belongs keeps its role and leaves it open.
     /// </summary>
     Task<InvitationAcceptance?> AcceptAsync(
         byte[] tokenHash,

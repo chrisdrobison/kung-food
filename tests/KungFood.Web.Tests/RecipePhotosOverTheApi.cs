@@ -15,8 +15,10 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Web.Tests;
 
-// The photo endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What a photo does is tested on Postgres, in KungFood.Integration.Tests/RecipePhotos.
+/// <summary>
+/// The photo endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What a photo does is
+/// tested on Postgres, in KungFood.Integration.Tests/RecipePhotos.
+/// </summary>
 public class RecipePhotosOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();
@@ -69,7 +71,7 @@ public class RecipePhotosOverTheApi
         return new MultipartFormDataContent { { file, "file", name } };
     }
 
-    // Answers every AddRecipePhoto as given and keeps the commands it got.
+    /// <summary>Answers every AddRecipePhoto as given and keeps the commands it got.</summary>
     private static List<AddRecipePhoto> Answering(EdgeOnlySite site, Result<RecipePhoto> answer)
     {
         var got = new List<AddRecipePhoto>();

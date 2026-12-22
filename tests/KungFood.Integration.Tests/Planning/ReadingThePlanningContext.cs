@@ -14,7 +14,7 @@ using static KungFood.Integration.Tests.Planning.PlanningScenes;
 
 namespace KungFood.Integration.Tests.Planning;
 
-// The ordering and caps are tested in KungFood.Specs; here only that the handler gathers the household's real facts.
+/// <summary>The planning context gathered from the household's stored data.</summary>
 public class ReadingThePlanningContext
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

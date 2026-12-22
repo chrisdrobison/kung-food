@@ -11,7 +11,7 @@ using static KungFood.Integration.Tests.Pantry.PantryScenes;
 
 namespace KungFood.Integration.Tests.Pantry;
 
-// The checks, the upright photos and the matching are the shelf photo's (ProposingPantryFoodsFromPhotos, PantryPhotoReading); these are what the receipt adds.
+/// <summary>Proposing pantry foods from a receipt photo.</summary>
 public class ProposingPantryFoodsFromReceipt
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
@@ -19,13 +19,12 @@ public class ProposingPantryFoodsFromReceipt
 
     private static ModelUsage Used() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
 
-    // Costs two dollars, more than the household's monthly cap.
     private static ModelUsage Costly() => new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
 
     private static PantryPhotoAnswer Named(params string[] names) =>
         new([.. names.Select(n => new PantryPhotoItem(n))]);
 
-    // Every test sends photos of sizes no other test uses, so each picks out its own calls.
+    /// <summary>Matches receipt calls sending photos of these sizes.</summary>
     private static Func<ModelAsk, bool> SendingReceipts(params (int Width, int Height)[] sizes) =>
         ask =>
             ask.Capability == ModelCapability.ReadReceipt

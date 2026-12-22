@@ -165,8 +165,7 @@ internal static class AuthHosting
         return builder;
     }
 
-    // Cookie-authenticated JSON endpoints are only called from our own page. A cross-site form or
-    // plain navigation cannot add a custom header, so requiring one on writes blocks forged requests.
+    /// <summary>Adds authentication and authorization; refuses API writes without the request header (CSRF).</summary>
     public static WebApplication UseAuth(this WebApplication app)
     {
         app.Use(
@@ -195,7 +194,7 @@ internal static class AuthHosting
         return app;
     }
 
-    // A browser form cannot send the header; the post only starts a redirect to Google and changes nothing here.
+    /// <summary>Whether the request is the Google sign-in form post, which needs no header.</summary>
     private static bool IsGoogleSignInForm(HttpRequest request) =>
         HttpMethods.IsPost(request.Method)
         && request.Path.Equals("/api/auth/google/sign-in", StringComparison.OrdinalIgnoreCase);
@@ -211,7 +210,7 @@ internal static class AuthHosting
                 );
     }
 
-    // One primary-key read per cookie request, in place of Identity's security stamp checked on an interval (ADR 0138).
+    /// <summary>Signs out a cookie session whose account may no longer sign in (ADR 0138).</summary>
     private static async Task EndSessionOfDisabledAccount(CookieValidatePrincipalContext context)
     {
         if (context.Principal?.FindAccountId() is not { } accountId)

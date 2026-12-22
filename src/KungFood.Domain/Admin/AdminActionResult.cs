@@ -1,7 +1,7 @@
 namespace KungFood.Domain.Admin;
 
 /// <summary>What granting or revoking an account's admin, or disabling or enabling the account, did.</summary>
-public enum AdminChange
+public enum AdminActionResult
 {
     /// <summary>The account's admin changed and the action was recorded.</summary>
     Changed,

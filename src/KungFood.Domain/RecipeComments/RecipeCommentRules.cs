@@ -17,7 +17,7 @@ public static class RecipeCommentRules
             _ => null,
         };
 
-    /// <summary>The writer may, whatever their household may do now, and so may anyone in the household that has the cookbook.</summary>
+    /// <summary>Whether the caller wrote the comment or belongs to the cookbook's household.</summary>
     public static bool MayDelete(
         RecipeComment comment,
         Guid accountId,

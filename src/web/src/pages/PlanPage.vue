@@ -115,7 +115,7 @@ async function addMeal(meal: NewPlannedMeal) {
   return kept
 }
 
-// The list the page holds for /shopping is older than what the server has now, so it is read again.
+/** Adds meals to shopping and reloads the held shopping list. */
 async function shopWeek(mealIds: string[], leaveOutPantry: boolean) {
   const answer = await shop(mealIds, leaveOutPantry)
   if (answer && shopping.list.value) void shopping.refresh()

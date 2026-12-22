@@ -14,18 +14,18 @@ public class SigningInAgain
     {
         var signedIn = Now - new TimeSpan(0, minutes, seconds);
 
-        await Assert.That(RecentSignIn.Holds(signedIn, Now)).IsTrue();
+        await Assert.That(RecentSignIn.IsRecent(signedIn, Now)).IsTrue();
     }
 
     [Test]
     public async Task A_sign_in_of_five_minutes_and_a_second_ago_is_not_recent()
     {
-        await Assert.That(RecentSignIn.Holds(Now - new TimeSpan(0, 5, 1), Now)).IsFalse();
+        await Assert.That(RecentSignIn.IsRecent(Now - new TimeSpan(0, 5, 1), Now)).IsFalse();
     }
 
     [Test]
     public async Task An_unknown_sign_in_time_is_not_recent()
     {
-        await Assert.That(RecentSignIn.Holds(null, Now)).IsFalse();
+        await Assert.That(RecentSignIn.IsRecent(null, Now)).IsFalse();
     }
 }

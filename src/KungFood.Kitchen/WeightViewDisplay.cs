@@ -1,11 +1,8 @@
 namespace KungFood.Kitchen;
 
 /// <summary>
-/// Shows an ingredient line by weight, in grams (<see cref="UnitSystem.Metric"/>) or ounces and pounds
-/// (<see cref="UnitSystem.Us"/>). A weight the line states is shown as that unit system's view shows it.
-/// A volume under one US tablespoon after scaling stays a volume. Otherwise an estimated weight, which is
-/// linear in the amount, is scaled and shown as a weight in the chosen units, marked as an estimate unless it is the household's own.
-/// A line with no weight shows as the unit system's view shows it.
+/// Shows a line by weight, in grams or ounces and pounds. An estimate is marked unless it is the household's own; a volume under one US
+/// tablespoon stays a volume.
 /// </summary>
 public static class WeightViewDisplay
 {

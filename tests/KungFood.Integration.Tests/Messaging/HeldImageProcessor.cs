@@ -3,7 +3,7 @@ using KungFood.Repositories;
 
 namespace KungFood.Integration.Tests.Messaging;
 
-// Makes a one-byte variant for every request, or, when held, starts the first call and never finishes it.
+/// <summary>A stub image processor; when held, the first call never finishes.</summary>
 internal sealed class HeldImageProcessor(bool held) : IImageProcessor
 {
     private readonly TaskCompletionSource _started = new(

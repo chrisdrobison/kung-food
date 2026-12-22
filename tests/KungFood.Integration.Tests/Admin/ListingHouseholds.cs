@@ -19,7 +19,7 @@ using AddRecipePhoto = KungFood.Application.RecipePhotos.AddRecipePhoto;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// The database is shared, so every test names its households with a token of its own and searches by it.
+/// <summary>Listing and searching households for an admin.</summary>
 public class ListingHouseholds
 {
     public sealed record Proposal(string Title);

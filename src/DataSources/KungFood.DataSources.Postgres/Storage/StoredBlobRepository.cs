@@ -9,13 +9,13 @@ internal sealed class StoredBlobRepository(KungFoodDbContext db) : IStoredBlobRe
 {
     private const int BatchSize = 1000;
 
-    // An upsert, so a backfill that listed the blob before this row was written cannot make the store fail.
+    /// <summary>Records a stored blob, updating the row if one exists.</summary>
     public Task AddAsync(
         Guid householdId,
         Domain.Storage.StoredBlob blob,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () =>
                 db.Database.ExecuteSqlAsync(
@@ -35,7 +35,7 @@ internal sealed class StoredBlobRepository(KungFoodDbContext db) : IStoredBlobRe
         BlobId id,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
                 await db
@@ -48,7 +48,7 @@ internal sealed class StoredBlobRepository(KungFoodDbContext db) : IStoredBlobRe
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
                 await db
@@ -64,7 +64,7 @@ internal sealed class StoredBlobRepository(KungFoodDbContext db) : IStoredBlobRe
         BlobId id,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
                 await db

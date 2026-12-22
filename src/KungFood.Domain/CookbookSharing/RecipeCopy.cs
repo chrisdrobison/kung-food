@@ -5,7 +5,7 @@ namespace KungFood.Domain.CookbookSharing;
 /// <summary>The recipe a household saves from one it can read: what <see cref="SharedRecipe"/> shows, made new.</summary>
 public static class RecipeCopy
 {
-    public static Recipe Of(
+    public static Recipe CopyRecipe(
         Recipe original,
         Guid id,
         string householdName,
@@ -13,7 +13,7 @@ public static class RecipeCopy
         DateTimeOffset now
     )
     {
-        var shared = SharedRecipe.Of(original);
+        var shared = SharedRecipe.HidePrivateParts(original);
         var lineIds = shared
             .IngredientGroups.SelectMany(g => g.Lines)
             .ToDictionary(l => l.Id, _ => Guid.CreateVersion7());

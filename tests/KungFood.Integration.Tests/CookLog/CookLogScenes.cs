@@ -10,7 +10,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.CookLog;
 
-// What the cook log tests do over and over, each through the bus. The clock of the system reads 2026-12-07 UTC unless a test sets it.
+/// <summary>Cook log steps the tests share; the clock reads 2026-12-07 UTC unless set.</summary>
 internal static class CookLogScenes
 {
     public static readonly DateOnly Today = new(2026, 12, 7);

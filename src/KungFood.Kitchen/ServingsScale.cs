@@ -19,7 +19,7 @@ public static class ServingsScale
     }
 
     /// <summary>The yield as shown, rounded as a count is: to the nearest half, never zero for a nonzero amount.</summary>
-    public static string Text(ScaledYield yield) =>
+    public static string FormatYield(ScaledYield yield) =>
         QuantityDisplay
             .Display(
                 yield.AmountTo is { } to

@@ -13,7 +13,7 @@ public static class StorageHandlers
 {
     private const int LoggedFindings = 20;
 
-    // Wolverine cancels a handler after a minute by default; listing a large bucket takes longer.
+    /// <summary>Raises the time limit of the storage check, since listing a large bucket is slow.</summary>
     public static void Configure(HandlerChain chain)
     {
         if (
@@ -32,7 +32,9 @@ public static class StorageHandlers
     ) =>
         new(
             await ledger.TotalBytesAsync(query.Caller.HouseholdId, cancellationToken),
-            (await quotas.ForHouseholdAsync(query.Caller.HouseholdId, cancellationToken)).LimitBytes
+            (
+                await quotas.GetHouseholdQuotaAsync(query.Caller.HouseholdId, cancellationToken)
+            ).LimitBytes
         );
 
     public static async Task<StorageCheckReport> Handle(

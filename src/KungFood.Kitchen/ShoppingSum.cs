@@ -1,8 +1,6 @@
 namespace KungFood.Kitchen;
 
-/// <summary>
-/// Adds up the lines that want one food ([ADR 0048](../../doc/decisions/0048-shopping-list.md)). Pure and exact: no IO, no model, no rounding.
-/// </summary>
+/// <summary>Adds up the lines that want one food, exactly (ADR 0048).</summary>
 /// <remarks>
 /// A line with no amount or "to taste" adds nothing. When every amount is in one dimension (mass, volume or count) they add exactly:
 /// in their own unit when they all share it, otherwise in grams or millilitres; a range adds low to low and high to high. When the
@@ -11,7 +9,7 @@ namespace KungFood.Kitchen;
 /// </remarks>
 public static class ShoppingSum
 {
-    public static ShoppingAmount Of(
+    public static ShoppingAmount Sum(
         IReadOnlyList<ShoppingLine> lines,
         IReadOnlyList<WeightPortion> portions,
         string? unsizedCount = null

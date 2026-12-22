@@ -26,7 +26,7 @@ public sealed class ImportBookmarkScreen(Device device)
         await _recipePage.GotoAsync(address.AbsoluteUri);
     }
 
-    // The saved address is run in the page the way a browser runs a bookmark, and the tab it opens becomes the one the person works in.
+    /// <summary>Runs the saved bookmark and switches to the tab it opens.</summary>
     public async Task PressAsync()
     {
         var opened = await _recipePage!.RunAndWaitForPopupAsync(() =>

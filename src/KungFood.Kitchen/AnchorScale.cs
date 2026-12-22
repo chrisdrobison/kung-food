@@ -16,8 +16,8 @@ public static class AnchorScale
     ];
 
     /// <summary>
-    /// The amount on hand over the line's amount, converted exactly within one dimension (a count against a count, with no unit). A range counts its low end and an approximate amount its amount.
-    /// Nothing for a to-taste line, a line of zero, an amount on hand of zero or less, or two different dimensions.
+    /// The amount on hand over the line's amount (the low end of a range), within one dimension. Null for a to-taste line, two dimensions,
+    /// or an amount of zero or less.
     /// </summary>
     public static Rational? Factor(Quantity line, Rational have, Unit? haveUnit)
     {
@@ -35,8 +35,8 @@ public static class AnchorScale
     }
 
     /// <summary>
-    /// A weight on hand over the line's weight in grams, for a line written as a count or a volume.
-    /// Nothing for a to-taste line, a line of zero, a line that is itself a weight, an amount on hand of zero or less, a unit that is not a weight, or a line weight of zero or less.
+    /// The weight on hand over the line's weight in grams, for a line written as a count or a volume. Null for any other line, or a weight
+    /// of zero or less.
     /// </summary>
     public static Rational? FactorByWeight(
         Quantity line,

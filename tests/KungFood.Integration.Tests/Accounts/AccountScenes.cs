@@ -4,7 +4,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Accounts;
 
-// What the account tests do over and over, each through the bus. Every address and name is new, since the tests share one database.
+/// <summary>Account steps the tests share, through the bus, with new emails and names.</summary>
 internal static class AccountScenes
 {
     public static string NewEmail(string name = "sam") => $"{name}-{Guid.NewGuid():N}@example.test";

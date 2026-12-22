@@ -10,7 +10,7 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
         CancellationToken cancellationToken = default
     ) =>
         (
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -27,7 +27,7 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
         Guid accountId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () =>
                 db.HouseholdMembers.AnyAsync(
@@ -44,7 +44,7 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () =>
                 db.Households.AnyAsync(
@@ -54,7 +54,7 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
             cancellationToken
         );
 
-    public async Task<IReadOnlyList<Domain.Households.Household>> ForAccountAsync(
+    public async Task<IReadOnlyList<Domain.Households.Household>> ListForAccountAsync(
         Guid accountId,
         CancellationToken cancellationToken = default
     )
@@ -85,7 +85,7 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
         Domain.Households.Household household,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             household.Id,
             async () =>
             {
@@ -121,7 +121,7 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
         string name,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -138,7 +138,7 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
         Guid accountId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -157,7 +157,7 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
         Guid accountId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {

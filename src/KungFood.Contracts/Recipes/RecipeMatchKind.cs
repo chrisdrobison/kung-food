@@ -6,7 +6,7 @@ namespace KungFood.Contracts;
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum RecipeMatchKind
 {
-    /// <summary>The title. A result whose title matched carries no match, so this is not sent today.</summary>
+    /// <summary>The title. A title match carries no match detail.</summary>
     Title,
 
     /// <summary>An ingredient line.</summary>

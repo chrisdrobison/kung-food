@@ -7,8 +7,10 @@ using Microsoft.Extensions.Options;
 
 namespace KungFood.Web.Tests;
 
-// Signs a request in as the account its X-Test-Account header names; no header is a signed-out request.
-// The X-Test-Signed-In-At header is the time of the sign-in the session was made by, as a cookie's ticket would carry it.
+/// <summary>
+/// Signs a request in as the account its X-Test-Account header names; no header is a signed-out request. The X-Test-Signed-In-At header is
+/// the time of the sign-in the session was made by, as a cookie's ticket would carry it.
+/// </summary>
 internal sealed class TestAccountAuthentication(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,

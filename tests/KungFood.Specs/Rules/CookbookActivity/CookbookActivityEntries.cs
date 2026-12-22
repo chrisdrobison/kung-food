@@ -2,7 +2,7 @@ using KungFood.Domain.CookbookActivity;
 
 namespace KungFood.Specs.Rules.CookbookActivity;
 
-// Scenario numbers are those of issue 374.
+/// <summary>How cookbook happenings become activity entries (issue 374 scenarios).</summary>
 public class CookbookActivityEntries
 {
     private static readonly Guid Pie = Guid.NewGuid();

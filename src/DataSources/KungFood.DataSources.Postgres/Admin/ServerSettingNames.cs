@@ -2,7 +2,7 @@ using KungFood.Domain.Admin;
 
 namespace KungFood.DataSources.Postgres.Admin;
 
-// The words the ServerSettings table keeps.
+/// <summary>The words the ServerSettings table keeps.</summary>
 internal static class ServerSettingNames
 {
     public const string Open = "open";

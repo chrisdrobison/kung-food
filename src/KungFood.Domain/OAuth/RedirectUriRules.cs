@@ -11,7 +11,7 @@ public static class RedirectUriRules
         );
 
     /// <summary>The address as a URI when it may be registered: https, or http on a loopback host; never user-info or a fragment.</summary>
-    public static Uri? Registrable(string? value)
+    public static Uri? ParseRegistrableUri(string? value)
     {
         if (
             value is not { Length: > 0 and <= 2048 }

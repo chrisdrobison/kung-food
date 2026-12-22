@@ -4,7 +4,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Integration.Tests.Export;
 
-// Recipes with fixed times and, unless a test gives its own, fixed ids, so the files written from them can be compared with files checked in.
+/// <summary>Recipes with fixed ids and times, comparable with checked-in files.</summary>
 internal static class ExportFixtures
 {
     public static readonly DateTimeOffset Created = new(2026, 11, 2, 10, 20, 30, TimeSpan.Zero);
@@ -12,7 +12,7 @@ internal static class ExportFixtures
 
     public static Guid Id(int n) => new($"00000000-0000-7000-8000-{n:D12}");
 
-    // Ids that no other test holds, for a recipe that is kept in a database every test shares.
+    /// <summary>Creates an id generator whose ids no other test holds.</summary>
     public static Func<int, Guid> OwnIds()
     {
         var own = new Dictionary<int, Guid>();
@@ -96,7 +96,7 @@ internal static class ExportFixtures
             3,
             new RecipeProvenance(
                 new Uri("https://recipes.example/apple-pie"),
-                ExtractedMethod.JsonLd,
+                ExtractionSource.JsonLd,
                 Id(50),
                 new DateTimeOffset(2026, 11, 2, 10, 15, 0, TimeSpan.Zero),
                 3

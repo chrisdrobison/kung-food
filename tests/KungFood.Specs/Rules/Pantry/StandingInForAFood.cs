@@ -53,8 +53,8 @@ public class StandingInForAFood
         RecipePantryFit.Of(
             lines,
             Catalogue,
-            PantryRules.OnHand(pantry),
-            PantryRules.Out(pantry),
+            PantryRules.FindOnHandFoods(pantry),
+            PantryRules.FindOutOfStockFoods(pantry),
             table,
             SimilarFoods.None,
             new Dictionary<string, DateOnly>()
@@ -225,8 +225,8 @@ public class StandingInForAFood
         var fits = PantryRecipeFits.Of(
             [Line("1 cup buttermilk"), Line("1 carrot")],
             Catalogue,
-            PantryRules.OnHand(pantry),
-            PantryRules.Out(pantry),
+            PantryRules.FindOnHandFoods(pantry),
+            PantryRules.FindOutOfStockFoods(pantry),
             Table,
             new Dictionary<string, DateOnly>()
         );

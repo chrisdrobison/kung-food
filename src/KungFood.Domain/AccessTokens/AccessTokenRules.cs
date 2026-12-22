@@ -32,7 +32,7 @@ public static class AccessTokenRules
             : null;
 
     /// <summary>The name trimmed, or null when it is blank, too long or has a control character.</summary>
-    public static string? NameOf(string? name) =>
+    public static string? CleanName(string? name) =>
         name?.Trim() is { Length: > 0 and <= NameMaxLength } trimmed && !trimmed.Any(char.IsControl)
             ? trimmed
             : null;

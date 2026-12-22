@@ -9,7 +9,7 @@ namespace KungFood.Interactors.Models;
 /// </summary>
 public sealed class ModelBudgets(IModelBudgetRepository stored, ModelBudget configured)
 {
-    public async Task<ModelBudget> ForHouseholdAsync(
+    public async Task<ModelBudget> GetHouseholdBudgetAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     )
@@ -18,7 +18,9 @@ public sealed class ModelBudgets(IModelBudgetRepository stored, ModelBudget conf
         return (saved.Own ?? saved.Default) is { } usd ? new ModelBudget(usd) : configured;
     }
 
-    public async Task<ModelBudget> DefaultAsync(CancellationToken cancellationToken = default) =>
+    public async Task<ModelBudget> GetDefaultBudgetAsync(
+        CancellationToken cancellationToken = default
+    ) =>
         await stored.SavedDefaultAsync(cancellationToken) is { } usd
             ? new ModelBudget(usd)
             : configured;

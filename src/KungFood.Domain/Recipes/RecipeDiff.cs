@@ -29,7 +29,7 @@ public static class RecipeDiff
         return changes;
     }
 
-    // Notes have no ids: identical text matches first, then what is left pairs up in order as edits.
+    /// <summary>Adds note changes, matching identical text first and pairing the rest in order.</summary>
     private static void NoteChanges(
         IReadOnlyList<string> from,
         IReadOnlyList<string> to,
@@ -179,7 +179,7 @@ public static class RecipeDiff
                 changes.Add(new RecipePartsReordered(RecipePart.Steps, group.Id, group.Name));
     }
 
-    // An edit of the text moves the spans, so then only the set of linked lines counts.
+    /// <summary>Whether a step's links changed; after a text edit only the linked lines count.</summary>
     private static bool LinksChanged(Step before, Step after) =>
         string.Equals(before.Text, after.Text, StringComparison.Ordinal)
             ? !before.Links.SequenceEqual(after.Links)
@@ -188,7 +188,7 @@ public static class RecipeDiff
                 .Order()
                 .SequenceEqual(after.Links.Select(l => l.LineId).Order());
 
-    // Only the parts present on both sides count, so an addition or a removal is not also a reorder.
+    /// <summary>Whether the ids present on both sides changed order.</summary>
     private static bool Reordered(IEnumerable<Guid> before, IEnumerable<Guid> after)
     {
         var beforeIds = before.ToList();

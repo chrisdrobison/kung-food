@@ -10,7 +10,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Calendar;
 
-// What the calendar tests do over and over, each through the bus. The clock of the system reads Monday 2026-12-07 09:00 UTC unless a test sets it.
+/// <summary>Calendar steps the tests share; the clock reads 2026-12-07 09:00 UTC unless set.</summary>
 internal static class CalendarScenes
 {
     public static readonly DateOnly Week = new(2026, 12, 14);

@@ -3,7 +3,7 @@ using System.Text;
 
 namespace KungFood.Web.Tests;
 
-// doc/problems.md is written from Problems.cs; the test fails when the file differs from what the code says.
+/// <summary>doc/problems.md is written from Problems.cs; the test fails when the file differs from what the code says.</summary>
 public class ProblemsDocument
 {
     private const string Command = "./build.ps1 Generate-Problems";

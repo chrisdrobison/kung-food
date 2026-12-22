@@ -17,8 +17,7 @@ function quantityOf(line: IngredientLineDetail): Quantity | null {
   }
 }
 
-// A recipe cached before weights existed has no weight member.
-// A copy kept before household weights has no source or basis member, and its weight is USDA's.
+/** A line's weight; older cached copies have none, or no source and basis. */
 function weightOf(line: IngredientLineDetail): IngredientWeight | undefined {
   if (!line.weight) return undefined
   try {
@@ -34,7 +33,7 @@ function weightOf(line: IngredientLineDetail): IngredientWeight | undefined {
   }
 }
 
-// A recipe cached before scale modes existed has no scaleMode member.
+/** The line's scale mode, linear when absent or unknown. */
 const scaleModeOf = (mode: string | undefined): ScaleMode => (mode === 'discrete' || mode === 'sublinear' || mode === 'fixed' || mode === 'toTaste' ? mode : 'linear')
 
 const ingredientOf = (line: IngredientLineDetail): Ingredient => {
@@ -52,7 +51,7 @@ const ingredientOf = (line: IngredientLineDetail): Ingredient => {
   }
 }
 
-// A recipe cached before links existed has steps with no links member.
+/** The API's step as the page's step; missing links read as none. */
 const stepOf = (step: StepDetail): Step => ({
   id: step.id,
   text: step.text,
@@ -63,7 +62,7 @@ const stepOf = (step: StepDetail): Step => ({
   })),
 })
 
-// A recipe cached before provenance existed has no provenance member.
+/** Where the recipe came from, or null when it records nothing. */
 const sourceOf = (detail: RecipeDetail): RecipeSource | null =>
   detail.provenance?.kind === 'Assistant'
     ? {
@@ -104,7 +103,7 @@ const yieldOf = (detail: YieldDetail | null | undefined): RecipeYield | undefine
 
 const minutesOf = (value: number | string | null | undefined) => (value === null || value === undefined ? undefined : Number(value))
 
-// A recipe cached before yield, times and notes existed has none of those members.
+/** The recipe's yield, times and notes, omitting those it lacks. */
 const optionalFacts = (detail: RecipeDetail) => {
   const recipeYield = yieldOf(detail.yield)
   return {

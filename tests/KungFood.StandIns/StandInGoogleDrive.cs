@@ -11,9 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.StandIns;
 
-// The part of Drive's v3 API the importer reads: a file's metadata, a Google Doc's export and a file's bytes with alt=media.
-// It accepts one bearer token and answers 401 to any other; a test adds the files, and the Docs, Sheets and failures it needs, by id.
-// Every request is recorded, so a test can say which calls reached it.
+/// <summary>The part of Drive v3 the importer reads, recording each request.</summary>
 public sealed class StandInGoogleDrive : IAsyncDisposable
 {
     public const string ApiKey = "stand-in-picker-key";
@@ -41,11 +39,11 @@ public sealed class StandInGoogleDrive : IAsyncDisposable
         return drive;
     }
 
-    // A Google Doc: its metadata names it, and its export is the given Word file.
+    /// <summary>Adds a Google Doc that exports as the given Word file.</summary>
     public string AddDoc(string name, byte[] exportedDocx) =>
         Add(new DriveEntry(name, DocType, exportedDocx, exportedDocx.Length, null));
 
-    // A file kept as it is. It declares its length as its size unless a test says another.
+    /// <summary>Adds a file that declares its length as its size unless told another.</summary>
     public string AddFile(
         string name,
         string mimeType,
@@ -53,17 +51,17 @@ public sealed class StandInGoogleDrive : IAsyncDisposable
         long? declaredSize = null
     ) => Add(new DriveEntry(name, mimeType, content, declaredSize ?? content.Length, null));
 
-    // A file that declares no size and sends this many bytes.
+    /// <summary>Adds a file that declares no size and sends this many bytes.</summary>
     public string AddEndlessFile(string name, string mimeType, long bytes) =>
         Add(new DriveEntry(name, mimeType, [], null, null) { StreamedBytes = bytes });
 
     public string AddSheet(string name) => Add(new DriveEntry(name, SheetType, [], null, null));
 
-    // A file whose every call answers this status.
+    /// <summary>Adds a file whose every call answers this status.</summary>
     public string AddFailing(HttpStatusCode status) =>
         Add(new DriveEntry("failing", "application/pdf", [], null, status));
 
-    // A Google Doc Google will not export, because it is too large.
+    /// <summary>Adds a Google Doc too large for Google to export.</summary>
     public string AddUnexportableDoc(string name) =>
         Add(new DriveEntry(name, DocType, [], null, null) { ExportTooLarge = true });
 

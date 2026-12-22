@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KungFood.DataSources.Postgres.Admin;
 
-internal sealed class AdminActionRepository(KungFoodDbContext db) : IAdminActions
+internal sealed class AdminActionRepository(KungFoodDbContext db) : IAdminActionRepository
 {
     public async Task<AdminActionPage> ListAsync(
         Guid? admin,

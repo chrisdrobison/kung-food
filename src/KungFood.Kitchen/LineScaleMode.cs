@@ -3,16 +3,15 @@ using System.Text.RegularExpressions;
 namespace KungFood.Kitchen;
 
 /// <summary>
-/// A line's scale mode: its note says what the line is for (butter for greasing is fixed, parsley for garnish is to taste),
-/// over its food's mode. The note is read in lower case with phrases as whole words; "more" or "extra" in it means the
-/// written amount belongs to the recipe, and when both lists match, fixed wins.
+/// Finds a line's scale mode from what its note says the line is for (greasing is fixed, garnish is to taste), else from its food. Fixed
+/// wins when both match.
 /// </summary>
 public static partial class LineScaleMode
 {
     private const string Before = @"(?<![\p{L}\p{N}_])";
     private const string After = @"(?![\p{L}\p{N}_])";
 
-    public static ScaleMode For(ScaleMode foodMode, string? note)
+    public static ScaleMode ResolveScaleMode(ScaleMode foodMode, string? note)
     {
         if (string.IsNullOrWhiteSpace(note))
         {

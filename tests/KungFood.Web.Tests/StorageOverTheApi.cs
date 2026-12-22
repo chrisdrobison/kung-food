@@ -5,7 +5,9 @@ using KungFood.Application.Storage;
 
 namespace KungFood.Web.Tests;
 
-// The storage endpoint and nothing behind it (EdgeOnlySite). The totals are tested in KungFood.Integration.Tests/Storage.
+/// <summary>
+/// The storage endpoint and nothing behind it (EdgeOnlySite). The totals are tested in KungFood.Integration.Tests/Storage.
+/// </summary>
 public class StorageOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

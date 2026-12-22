@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KungFood.Models.Tests;
 
-// The request each provider's client sends for a file or a picture, seen on a loopback stand-in, and what comes back is read as for any capability.
+/// <summary>What each provider's client sends for a file or picture, and how its answer is read.</summary>
 public class ReadingPicturesWithEachProvider
 {
     private const string Answer =

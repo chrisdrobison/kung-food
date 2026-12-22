@@ -9,7 +9,10 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The admin households, budget and settings endpoints and nothing behind them (EdgeOnlySite). The rules are tested on Postgres in KungFood.Integration.Tests/Admin.
+/// <summary>
+/// The admin households, budget and settings endpoints and nothing behind them (EdgeOnlySite). The rules are tested on Postgres in
+/// KungFood.Integration.Tests/Admin.
+/// </summary>
 public class HouseholdsAndSettingsOverTheApi
 {
     private static readonly Guid Ana = Guid.NewGuid();

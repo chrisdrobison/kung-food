@@ -37,7 +37,7 @@ public static class PostgresMessageStore
 
     public static Task SetupMessageStoreAsync(this IHost host) => host.SetupResources();
 
-    // Wolverine's tables are written by the application's role and hold no household rows.
+    /// <summary>Grants the application role access to Wolverine's tables.</summary>
     public static async Task GrantMessageStoreAccessAsync(
         this IHost host,
         string schema = DefaultSchema

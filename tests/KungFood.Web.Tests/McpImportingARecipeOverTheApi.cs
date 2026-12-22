@@ -6,8 +6,10 @@ using KungFood.Domain.Imports;
 
 namespace KungFood.Web.Tests;
 
-// The tool that starts an import and waits for it, with nothing behind it: StartImport and AwaitImport are stubbed at the bus (EdgeOnlySite).
-// What an import does is tested on Postgres, in KungFood.Integration.Tests/Imports.
+/// <summary>
+/// The tool that starts an import and waits for it, with nothing behind it: StartImport and AwaitImport are stubbed at the bus
+/// (EdgeOnlySite). What an import does is tested on Postgres, in KungFood.Integration.Tests/Imports.
+/// </summary>
 public class McpImportingARecipeOverTheApi
 {
     private static readonly Guid ImportId = Guid.NewGuid();
@@ -51,7 +53,7 @@ public class McpImportingARecipeOverTheApi
                     new("To finish", ["Salt, to taste"]),
                 ],
                 StepSections = [new(null, ["Heat the oil.", "Simmer for 25 minutes."])],
-                Method = ExtractedMethod.PastedText,
+                Method = ExtractionSource.PastedText,
             }
         )! with
         {

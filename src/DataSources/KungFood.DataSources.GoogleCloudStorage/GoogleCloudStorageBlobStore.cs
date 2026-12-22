@@ -21,7 +21,7 @@ internal sealed class GoogleCloudStorageBlobStore(StorageClient storage, BlobSto
 
         await storage.UploadObjectAsync(
             options.Bucket,
-            BlobKeys.For(householdId, id),
+            BlobKeys.ComposeKey(householdId, id),
             blob.ContentType,
             new MemoryStream(blob.Content),
             cancellationToken: cancellationToken
@@ -41,7 +41,7 @@ internal sealed class GoogleCloudStorageBlobStore(StorageClient storage, BlobSto
             using var download = new PooledDownload();
             var downloaded = await storage.DownloadObjectAsync(
                 options.Bucket,
-                BlobKeys.For(householdId, id),
+                BlobKeys.ComposeKey(householdId, id),
                 download,
                 cancellationToken: cancellationToken
             );
@@ -64,7 +64,7 @@ internal sealed class GoogleCloudStorageBlobStore(StorageClient storage, BlobSto
         {
             await storage.DeleteObjectAsync(
                 options.Bucket,
-                BlobKeys.For(householdId, id),
+                BlobKeys.ComposeKey(householdId, id),
                 cancellationToken: cancellationToken
             );
             return true;

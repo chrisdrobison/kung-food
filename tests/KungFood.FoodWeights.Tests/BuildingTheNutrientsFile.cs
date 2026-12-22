@@ -30,7 +30,7 @@ public class BuildingTheNutrientsFile
         string? folder = null
     ) => NutrientsBuilder.Build(folder ?? Usda, mapping ?? Mapping, Catalogue);
 
-    // A copy of the invented folder with one file rewritten.
+    /// <summary>Builds from a copy of the invented folder with one file rewritten.</summary>
     private static NutrientsResult BuildWith(string file, Func<string, string> edit)
     {
         var folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());

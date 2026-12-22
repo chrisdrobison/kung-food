@@ -37,7 +37,7 @@ public class ServingsScaleTests
             .Because($"row '{row.Id}' amount");
         await Assert.That(scaled.AmountTo).IsEqualTo(row.ExpectedTo).Because($"row '{row.Id}' to");
         await Assert
-            .That(ServingsScale.Text(scaled))
+            .That(ServingsScale.FormatYield(scaled))
             .IsEqualTo(row.ExpectedText)
             .Because($"row '{row.Id}' text");
     }

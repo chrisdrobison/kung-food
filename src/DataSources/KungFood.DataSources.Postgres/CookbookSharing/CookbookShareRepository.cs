@@ -12,7 +12,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
         byte[] tokenHash,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -42,7 +42,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -75,7 +75,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
         Guid shareId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -95,7 +95,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
         CookbookShareRole role,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -146,7 +146,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
                 CookbookShareOutcome.YourOwn
             );
 
-        return await db.InHouseholdTransactionAsync<CookbookShareAcceptance?>(
+        return await db.RunInHouseholdTransactionAsync<CookbookShareAcceptance?>(
             found.HouseholdId,
             async () =>
             {
@@ -223,7 +223,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync<IReadOnlyList<Guid>>(
+        await db.RunInHouseholdAsync<IReadOnlyList<Guid>>(
             householdId,
             async () =>
                 await db
@@ -242,7 +242,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
         CancellationToken cancellationToken = default
     ) =>
         await FindAsync(householdId, cookbookId, cancellationToken) is { } access
-        && await db.InHouseholdAsync(
+        && await db.RunInHouseholdAsync(
             access.OwnerHouseholdId,
             () =>
                 db
@@ -255,7 +255,7 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
             cancellationToken
         ) > 0;
 
-    // The reading household's rows sit in the other household, so they are found by the column that names the reader.
+    /// <summary>The shares another household gave this one to read.</summary>
     private IQueryable<CookbookShare> ReadBy(Guid readingHouseholdId) =>
         db
             .CookbookShares.IgnoreQueryFilters()

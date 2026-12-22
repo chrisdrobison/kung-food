@@ -7,8 +7,11 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Web.Tests;
 
-// The cookbook read tools and search_recipes' cookbook argument, with nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// Which recipes a cookbook holds, its order and the household it belongs to are the cookbook handlers' own tests; which tokens are offered the tools is in McpOverTheApi.
+/// <summary>
+/// The cookbook read tools and search_recipes' cookbook argument, with nothing behind them: each answer a handler can give is stubbed at
+/// the bus (EdgeOnlySite). Which recipes a cookbook holds, its order and the household it belongs to are the cookbook handlers' own tests;
+/// which tokens are offered the tools is in McpOverTheApi.
+/// </summary>
 public class McpCookbooksOverTheApi
 {
     private static CookbookListing Listing(string name, int count, string? description = null) =>

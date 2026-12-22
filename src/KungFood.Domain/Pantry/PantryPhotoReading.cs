@@ -49,7 +49,7 @@ public static class PantryPhotoReading
     public static Guid? StockedIn(HouseholdPantry pantry, string foodId) =>
         pantry.Locations.FirstOrDefault(l => l.Stock.Any(s => s.FoodId == foodId))?.Id;
 
-    // Letters, digits, spaces and hyphens only; runs of spaces become one.
+    /// <summary>Keeps only letters, digits, spaces and hyphens, with runs of spaces made one.</summary>
     public static string PlainText(string name)
     {
         var plain = new StringBuilder(name.Length);

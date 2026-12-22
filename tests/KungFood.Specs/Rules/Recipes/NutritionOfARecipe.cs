@@ -4,7 +4,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Specs.Rules.Recipes;
 
-// The arithmetic and the label rounding are the Kitchen tier's; these rows are about which lines count and what the recipe divides by.
+/// <summary>Which lines count towards nutrition and what the recipe divides by.</summary>
 public class NutritionOfARecipe
 {
     private static readonly FoodCatalogue Catalogue = new([

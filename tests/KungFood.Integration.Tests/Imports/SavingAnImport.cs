@@ -118,7 +118,7 @@ public class SavingAnImport
             .Value
             .Provenance!;
         await Assert.That(provenance.SourceUrl).IsEqualTo(final);
-        await Assert.That(provenance.Method).IsEqualTo(ExtractedMethod.JsonLd);
+        await Assert.That(provenance.Method).IsEqualTo(ExtractionSource.JsonLd);
         await Assert.That(provenance.ImportId).IsEqualTo(import.Id);
         await Assert.That(provenance.ImportedAt).IsEqualTo(import.Snapshot!.FetchedAt);
         await Assert.That(provenance.ParserVersion).IsEqualTo(IngredientLineParser.Version);

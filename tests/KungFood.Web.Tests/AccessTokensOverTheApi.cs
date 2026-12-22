@@ -8,8 +8,10 @@ using KungFood.Domain.AccessTokens;
 
 namespace KungFood.Web.Tests;
 
-// The access token endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What a token may do and how it is kept is tested in KungFood.Specs/Rules/AccessTokens and on Postgres in KungFood.Integration.Tests/AccessTokens.
+/// <summary>
+/// The access token endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What a token
+/// may do and how it is kept is tested in KungFood.Specs/Rules/AccessTokens and on Postgres in KungFood.Integration.Tests/AccessTokens.
+/// </summary>
 public class AccessTokensOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

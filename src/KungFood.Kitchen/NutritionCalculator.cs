@@ -20,7 +20,7 @@ public static class NutritionCalculator
         foreach (var nutrient in Enum.GetValues<Nutrient>())
         {
             var known = lines
-                .Select(line => (line.Grams, Per100: line.Per100Grams.Of(nutrient)))
+                .Select(line => (line.Grams, Per100: line.Per100Grams.FindAmount(nutrient)))
                 .Where(l => l.Per100 is not null)
                 .ToList();
             if (known.Count == 0)

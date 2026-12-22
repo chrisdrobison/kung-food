@@ -16,7 +16,7 @@ using static KungFood.Integration.Tests.Accounts.AccountScenes;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// The overview counts the whole server, so these tests run alone and compare with what the server held before.
+/// <summary>The server-wide counts on the admin overview.</summary>
 [NotInParallel]
 public class ReadingTheAdminOverview
 {

@@ -19,7 +19,7 @@ public class ScoringExtractedRecipes
                     ? []
                     : [new(null, [.. Enumerable.Range(1, steps).Select(i => $"step {i}")])],
             ImageUrl = image,
-            Method = ExtractedMethod.JsonLd,
+            Method = ExtractionSource.JsonLd,
         };
 
     [Test]

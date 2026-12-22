@@ -20,15 +20,15 @@ public class CheckingAPlan
     private static LineFood Line(string food) =>
         new(Guid.NewGuid(), new Food(food, food, [], FoodCategory.Vegetable, FoodAisle.Produce));
 
-    private static ProposalRecipe Recipe(string title, int? minutes = null) =>
+    private static CandidateRecipe Recipe(string title, int? minutes = null) =>
         new(Guid.NewGuid(), title, minutes);
 
-    private static PlanCheckMeal Meal(int day, ProposalRecipe recipe, params Eater[] eaters) =>
+    private static PlanCheckMeal Meal(int day, CandidateRecipe recipe, params Eater[] eaters) =>
         new(Monday.AddDays(day), recipe.Id, eaters);
 
     private static IReadOnlyList<CheckedMeal> Check(
         IReadOnlyList<PlanCheckMeal> meals,
-        IReadOnlyList<ProposalRecipe> recipes,
+        IReadOnlyList<CandidateRecipe> recipes,
         Dictionary<Guid, IReadOnlyList<LineFood>>? foods = null,
         IReadOnlyList<ProposalVerdict>? verdicts = null,
         Dictionary<DateOnly, int>? budgets = null

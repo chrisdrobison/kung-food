@@ -146,7 +146,7 @@ internal static class RecipeJsonLd
         );
     }
 
-    // The words a member would write: "4 servings", "1 1/2 cups", "4 to 6 servings". Only the whole and the remainder of a fraction are split; nothing is rounded.
+    /// <summary>Writes the yield as words, such as "1 1/2 cups", without rounding.</summary>
     private static string? YieldText(RecipeYield yield)
     {
         var amount = yield.Amount is { } low

@@ -38,6 +38,6 @@ public sealed record MealProfile(
                     .GroupBy(f => f.Id)
                     .ToDictionary(g => g.Key, g => g.First().Name),
                 lines.Select(l => l.Food.Id).ToHashSet(),
-                (tags ?? []).Select(TagKey.Of).ToHashSet()
+                (tags ?? []).Select(TagKey.BuildTagKey).ToHashSet()
             );
 }

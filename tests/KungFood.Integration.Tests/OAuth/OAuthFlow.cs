@@ -2,7 +2,7 @@ using System.Net;
 
 namespace KungFood.Integration.Tests.OAuth;
 
-// What a client and a member do to get tokens: the request, the member's answer on the consent endpoint, the code, the token response.
+/// <summary>The steps a client and member take to get tokens.</summary>
 internal static class OAuthFlow
 {
     public static async Task<string> CodeAsync(

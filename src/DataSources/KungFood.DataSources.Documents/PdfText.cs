@@ -53,7 +53,7 @@ internal static class PdfText
         }
     }
 
-    // Words that share a baseline band make one line, left to right; lines run top to bottom.
+    /// <summary>Joins words sharing a baseline band into lines, left to right, top to bottom.</summary>
     private static IEnumerable<string> Lines(Page page)
     {
         var lines = new List<(double Y, double Height, List<Word> Words)>();

@@ -190,7 +190,7 @@ public class RecipeRemovalKeptApart
         await imports.MarkFetchedAsync(
             household,
             import.Id,
-            new PageSnapshot(
+            new ImportSnapshot(
                 new Domain.Blobs.BlobId(Guid.NewGuid()),
                 import.SourceUrl,
                 Saved,
@@ -207,7 +207,7 @@ public class RecipeRemovalKeptApart
                 {
                     Title = "Dressing",
                     Ingredients = ["1 lemon"],
-                    Method = ExtractedMethod.JsonLd,
+                    Method = ExtractionSource.JsonLd,
                 }
             )!
         );

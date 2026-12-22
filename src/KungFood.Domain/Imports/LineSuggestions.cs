@@ -4,9 +4,8 @@ using KungFood.Kitchen;
 namespace KungFood.Domain.Imports;
 
 /// <summary>
-/// Turns a model's reading of lines the parser was unsure of or doubtful about into read lines, or leaves them alone. The model never gives a number
-/// that is kept: each amount is text it must have copied from the line, and the Kitchen engine reads it. A line whose answer fails
-/// any check, or whose index was answered twice or not asked, stays exactly as it was.
+/// Applies a model's reading of unsure lines. Every amount must be text copied from the line; a line whose answer fails a check stays as it
+/// was.
 /// </summary>
 public static partial class LineSuggestions
 {
@@ -172,7 +171,7 @@ public static partial class LineSuggestions
         return ImportDraftLine.Fits(quantity);
     }
 
-    // One letter is a different unit in each case (T and t), so only longer names ignore case.
+    /// <summary>Whether the source holds the name as a word, ignoring case except for one-letter units.</summary>
     private static bool AppearsAsAWord(string source, string name) =>
         Regex.IsMatch(
             source,

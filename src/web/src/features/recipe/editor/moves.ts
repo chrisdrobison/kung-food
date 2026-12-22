@@ -21,7 +21,7 @@ interface Kind<G, T> {
   isBlank: (item: T) => boolean
 }
 
-// Each group keeps one blank row last for typing; it is not a place anything can move to or from.
+/** The places a row can move to in a group: all but the blank last row. */
 const placesIn = <G, T>(kind: Kind<G, T>, group: G) => {
   const items = kind.items(group)
   return items.length > 0 && kind.isBlank(items[items.length - 1]!) ? items.length - 1 : items.length

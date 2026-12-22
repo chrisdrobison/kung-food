@@ -3,12 +3,11 @@ using KungFood.Domain.Planning;
 
 namespace KungFood.Application.Planning;
 
-/// <summary>
-/// Puts a meal at the end of a day of the week that starts on <paramref name="Monday"/>. A recipe meal needs <paramref name="RecipeId"/> and
-/// takes a scale (neither part is 1); an eating-out meal has no recipe. A leftovers meal needs <paramref name="LeftoversOf"/>, a recipe meal of
-/// the same week, and may carry the scale to set that meal to in the same change (both parts, or neither to leave it as it is).
-/// No <paramref name="EaterIds"/> means all the household's eaters.
-/// </summary>
+/// <summary>Puts a recipe, eating-out or leftovers meal at the end of a day of a week.</summary>
+/// <param name="Monday">The week's Monday.</param>
+/// <param name="RecipeId">The recipe, for a recipe meal only.</param>
+/// <param name="LeftoversOf">For leftovers, the recipe meal of the same week they are of; a scale given with it is set on that meal.</param>
+/// <param name="EaterIds">Who eats; null means all the household's eaters.</param>
 public sealed record AddPlannedMeal(
     Caller Caller,
     DateOnly Monday,

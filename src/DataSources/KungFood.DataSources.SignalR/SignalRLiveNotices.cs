@@ -5,14 +5,14 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.DataSources.SignalR;
 
-internal sealed class SignalRHouseholdNotices(
+internal sealed class SignalRLiveNotices(
     IHubContext<HouseholdHub> hub,
-    ILogger<SignalRHouseholdNotices> logger
-) : IHouseholdNotices
+    ILogger<SignalRLiveNotices> logger
+) : ILiveNotices
 {
     public const string Method = "changed";
 
-    public async Task ChangedAsync(
+    public async Task NotifyChangedAsync(
         Guid householdId,
         LiveEntity entity,
         long version,

@@ -57,6 +57,6 @@ internal static class IngredientGroupRecovery
     private static bool SameLine(string pageLine, string structuredLine) =>
         string.Equals(Plain(pageLine), Plain(structuredLine), StringComparison.OrdinalIgnoreCase);
 
-    // A page can show an en dash where its JSON-LD has a hyphen (seen on a Tasty Recipes page).
+    /// <summary>Replaces en dashes with hyphens, as a page and its JSON-LD can differ.</summary>
     private static string Plain(string line) => line.Replace('–', '-');
 }

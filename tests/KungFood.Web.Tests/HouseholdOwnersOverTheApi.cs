@@ -8,8 +8,10 @@ using KungFood.Domain.Households;
 
 namespace KungFood.Web.Tests;
 
-// Changing who owns a household and nothing behind it (EdgeOnlySite). The rules are in
-// KungFood.Specs/Rules/Households and the use cases on Postgres in KungFood.Integration.Tests/Households.
+/// <summary>
+/// Changing who owns a household and nothing behind it (EdgeOnlySite). The rules are in KungFood.Specs/Rules/Households and the use cases
+/// on Postgres in KungFood.Integration.Tests/Households.
+/// </summary>
 public class HouseholdOwnersOverTheApi
 {
     private static readonly Guid HouseholdId = Guid.NewGuid();

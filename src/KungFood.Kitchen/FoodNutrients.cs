@@ -12,7 +12,7 @@ public sealed record FoodNutrients(
     Rational? Sodium = null
 )
 {
-    public Rational? Of(Nutrient nutrient) =>
+    public Rational? FindAmount(Nutrient nutrient) =>
         nutrient switch
         {
             Nutrient.Calories => Calories,
@@ -29,7 +29,7 @@ public sealed record FoodNutrients(
     /// <summary>The nutrients that have a value, in label order.</summary>
     public IEnumerable<(Nutrient Nutrient, Rational Per100Grams)> Known() =>
         Enum.GetValues<Nutrient>()
-            .Select(n => (Nutrient: n, Value: Of(n)))
+            .Select(n => (Nutrient: n, Value: FindAmount(n)))
             .Where(n => n.Value is not null)
             .Select(n => (n.Nutrient, n.Value!.Value));
 

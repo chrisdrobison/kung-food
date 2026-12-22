@@ -20,8 +20,10 @@ using LiveArchiveRestoresController = KungFood.Web.Controllers.ArchiveRestoresCo
 
 namespace KungFood.Web.Tests;
 
-// The archive endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What a restore does is tested on Postgres, in KungFood.Integration.Tests/Archives.
+/// <summary>
+/// The archive endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What a restore does
+/// is tested on Postgres, in KungFood.Integration.Tests/Archives.
+/// </summary>
 public class ArchiveRestoresOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();
@@ -67,7 +69,7 @@ public class ArchiveRestoresOverTheApi
     private static MultipartFormDataContent Upload(byte[] bytes, string name = "kung-food.zip") =>
         new() { { new ByteArrayContent(bytes), "file", name } };
 
-    // Answers every StartArchiveRestore as given and keeps the commands it got.
+    /// <summary>Answers every StartArchiveRestore as given and keeps the commands it got.</summary>
     private static List<StartArchiveRestore> Answering(
         EdgeOnlySite site,
         Result<ArchiveRestore> answer

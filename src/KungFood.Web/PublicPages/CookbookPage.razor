@@ -32,7 +32,7 @@
 
     [Parameter, EditorRequired] public required CookbookView Model { get; set; }
 
-    // A recipe's title is a level below the section headings, whether or not it is in a section.
+    /// <summary>The grid of recipe cards; titles are h3 when the cookbook has sections.</summary>
     private RenderFragment Grid(IReadOnlyList<CardView> cards) =>
         @<ul class="grid">
             @foreach (var card in cards)

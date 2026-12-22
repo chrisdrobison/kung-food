@@ -35,7 +35,7 @@ public static class CookbookActivityHandlers
                 cancellationToken
             )
         );
-        var seen = await activity.SeenAsync(
+        var seen = await activity.ListSeenTimesAsync(
             caller.HouseholdId,
             caller.AccountId,
             [query.CookbookId],
@@ -83,7 +83,7 @@ public static class CookbookActivityHandlers
         if (places.Count == 0)
             return [];
 
-        var seen = await activity.SeenAsync(
+        var seen = await activity.ListSeenTimesAsync(
             caller.HouseholdId,
             caller.AccountId,
             [.. places.Select(p => p.CookbookId)],
@@ -146,7 +146,7 @@ public static class CookbookActivityHandlers
         return Result.Ok();
     }
 
-    // The household's own cookbook first, then one it reads; a household with neither is told nothing more than "not found".
+    /// <summary>Finds the owner of a cookbook the household has or reads; otherwise not found.</summary>
     private static async Task<
         Result<(Guid OwnerHouseholdId, DateTimeOffset? AcceptedAt)>
     > FindAsync(

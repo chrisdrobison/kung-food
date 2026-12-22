@@ -11,7 +11,7 @@ export async function addPerson(name: string): Promise<EaterSummary> {
   return (await addEater({ path: { householdId }, body: { name, dietaryFlags: [] } })).data
 }
 
-// Dietary flags are replaced by this call, so the ones the eater has are sent back unchanged.
+/** Renames an eater, sending back its dietary flags, which the call would otherwise replace. */
 export async function renamePerson(eater: EaterSummary, name: string): Promise<EaterSummary> {
   const householdId = await useHouseholdStore().resolve()
   return (await updateEater({ path: { householdId, eaterId: eater.id }, body: { name, dietaryFlags: eater.dietaryFlags } })).data

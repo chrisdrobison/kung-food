@@ -31,7 +31,7 @@ public static class TextKey
         return label.ToString();
     }
 
-    public static string Of(string label)
+    public static string BuildTextKey(string label)
     {
         var folded = new StringBuilder();
         foreach (var c in (Clean(label) ?? "").Normalize(NormalizationForm.FormD))

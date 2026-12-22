@@ -8,8 +8,7 @@ using Npgsql;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// The real API, session cookie and database. What each answer means is tested in KungFood.Web.Tests/DisablingAnAccountOverTheApi;
-// here the disabled flag is set in the database and the real passkey, Google and cookie paths, which the edge cannot drive, read it.
+/// <summary>A disabled account on the real passkey, Google and cookie paths.</summary>
 public class SigningInADisabledAccount
 {
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]

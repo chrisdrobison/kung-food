@@ -48,7 +48,7 @@ internal sealed class OAuthConnectionRepository(
         return true;
     }
 
-    public async Task EndOfHouseholdAsync(
+    public async Task EndAllForHouseholdAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     )
@@ -76,7 +76,7 @@ internal sealed class OAuthConnectionRepository(
         }
     }
 
-    public async Task EndOfAccountAsync(
+    public async Task EndAllForAccountAsync(
         Guid accountId,
         CancellationToken cancellationToken = default
     )
@@ -116,7 +116,7 @@ internal sealed class OAuthConnectionRepository(
         await tokens.RevokeByAuthorizationIdAsync(id, cancellationToken);
     }
 
-    // One per valid authorization; one with no household on it, which only a slice-A grant lacks, is not a connection.
+    /// <summary>Lists the account's valid authorizations that name a household.</summary>
     private async Task<List<OAuthConnection>> ValidOfAsync(
         Guid accountId,
         CancellationToken cancellationToken

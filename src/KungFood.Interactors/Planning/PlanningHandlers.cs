@@ -388,7 +388,7 @@ public static class PlanningHandlers
         IWeekPlanRepository plans,
         IShoppingListRepository lists,
         IPantryRepository pantry,
-        IHouseholdNotices notices,
+        ILiveNotices notices,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
         IFoodCatalogue foods,
@@ -465,7 +465,7 @@ public static class PlanningHandlers
             },
             cancellationToken
         );
-        await notices.ChangedAsync(
+        await notices.NotifyChangedAsync(
             householdId,
             LiveEntity.ShoppingList,
             kept!.Version,
@@ -675,10 +675,10 @@ public static class PlanningHandlers
             query.PantryFirst == PantryFirst.Off
                 ? null
                 : await pantry.GetAsync(householdId, cancellationToken);
-        var onHand = stocked is null ? null : PantryRules.OnHand(stocked);
-        ProposalRecipe[] known =
+        var onHand = stocked is null ? null : PantryRules.FindOnHandFoods(stocked);
+        CandidateRecipe[] known =
         [
-            .. listed.Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes, r.Tags)),
+            .. listed.Select(r => new CandidateRecipe(r.Id, r.Title, r.TotalMinutes, r.Tags)),
         ];
 
         var faulty = PlanCheck
@@ -723,7 +723,7 @@ public static class PlanningHandlers
                     query.PantryFirst,
                     onHand,
                     onHand is null ? null : RecipeFoods.UnrecognisedCounts(lines, catalogue),
-                    stocked is null ? null : PantryRules.Out(stocked),
+                    stocked is null ? null : PantryRules.FindOutOfStockFoods(stocked),
                     stocked is null ? null : PantryRules.UseByDates(stocked, query.Today)
                 )
             )
@@ -756,7 +756,7 @@ public static class PlanningHandlers
             return Result.Fail<WeekPlanView>(new ProposalPicksInvalid(picks));
 
         var listed = (await recipes.ListAsync(householdId, cancellationToken: cancellationToken))
-            .Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes))
+            .Select(r => new CandidateRecipe(r.Id, r.Title, r.TotalMinutes))
             .ToList();
         var titles = listed.ToDictionary(r => r.Id, r => r.Title);
         var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
@@ -900,7 +900,7 @@ public static class PlanningHandlers
             );
 
         var listed = (await recipes.ListAsync(householdId, cancellationToken: cancellationToken))
-            .Select(r => new ProposalRecipe(r.Id, r.Title, r.TotalMinutes))
+            .Select(r => new CandidateRecipe(r.Id, r.Title, r.TotalMinutes))
             .ToList();
         var roster = await RosterAsync(householdId, households, eaters, cancellationToken);
         List<PlanCheckMeal> meals = [];
@@ -955,7 +955,7 @@ public static class PlanningHandlers
         Guid householdId,
         IReadOnlyList<PlanCheckMeal> meals,
         IReadOnlyDictionary<DateOnly, int> budgets,
-        IReadOnlyList<ProposalRecipe> listed,
+        IReadOnlyList<CandidateRecipe> listed,
         IReadOnlyList<Eater> roster,
         IRecipeRepository recipes,
         ICookLogRepository cookLog,
@@ -1002,7 +1002,7 @@ public static class PlanningHandlers
         ];
     }
 
-    // The matched foods of the recipes named, read only when someone keeps a food.
+    /// <summary>The matched foods of the named recipes; empty when no eater excludes a food.</summary>
     private static async Task<Dictionary<Guid, IReadOnlyList<LineFood>>> FoodsOfAsync(
         Guid householdId,
         IReadOnlyList<Eater> roster,
@@ -1018,7 +1018,7 @@ public static class PlanningHandlers
             )
             : [];
 
-    // A tag is found by its key and takes the household's spelling; a food must be in the catalogue.
+    /// <summary>Resolves each preference's tag to the household's spelling and its food to the catalogue's.</summary>
     private static async Task<Result<IReadOnlyList<WeekPreference>>> ResolvedAsync(
         Guid householdId,
         IReadOnlyList<WeekPreference> preferences,
@@ -1039,8 +1039,8 @@ public static class PlanningHandlers
             var preference = p;
             if (p.Meal is { Type: MealKindType.Tag } kind)
             {
-                var key = TagKey.Of(kind.Tag!);
-                if (tags.FirstOrDefault(t => TagKey.Of(t.Label) == key) is not { } tag)
+                var key = TagKey.BuildTagKey(kind.Tag!);
+                if (tags.FirstOrDefault(t => TagKey.BuildTagKey(t.Label) == key) is not { } tag)
                     return Result.Fail<IReadOnlyList<WeekPreference>>(
                         new ProposalPreferenceInvalid(PreferenceProblem.UnknownTag)
                     );
@@ -1135,7 +1135,7 @@ public static class PlanningHandlers
         );
     }
 
-    // The recipe meal of this recipe that leftovers on `day` follow: the latest on or before that day.
+    /// <summary>Finds the latest meal of this recipe on or before <paramref name="day"/>.</summary>
     private static Result<Guid> SourceOfLeftovers(WeekPlan plan, Guid recipeId, DateOnly day)
     {
         var of = plan
@@ -1162,7 +1162,7 @@ public static class PlanningHandlers
             ? EaterRules.Roster(household, await eaters.ListAsync(householdId, cancellationToken))
             : [];
 
-    // No ids means everyone in the household.
+    /// <summary>The ids of those eating; none given means the whole household.</summary>
     private static Result<IReadOnlyList<Guid>> Eating(
         IReadOnlyList<Guid>? given,
         IReadOnlyList<Eater> roster

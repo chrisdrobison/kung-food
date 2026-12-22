@@ -34,7 +34,7 @@ public sealed class Substitutes
     /// The first substitute for the food that can be used now: every food of it is in the catalogue and on hand or a staple the pantry
     /// does not list, and at least one is on hand. Null when there is none.
     /// </summary>
-    public Substitute? For(
+    public Substitute? FindSubstitute(
         string foodId,
         FoodCatalogue catalogue,
         IReadOnlySet<string> onHand,

@@ -16,7 +16,7 @@ public sealed record NutrientsReport(
         text.Append("foods with nutrients: ").Append(FoodsWithNutrients).Append('\n');
         foreach (var nutrient in Enum.GetValues<Nutrient>())
             text.Append("foods with ")
-                .Append(NutrientKeys.Of(nutrient))
+                .Append(NutrientKeys.GetKey(nutrient))
                 .Append(": ")
                 .Append(FoodsWith.GetValueOrDefault(nutrient))
                 .Append('\n');

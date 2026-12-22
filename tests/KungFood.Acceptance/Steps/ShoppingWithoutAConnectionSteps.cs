@@ -22,8 +22,7 @@ public sealed class ShoppingWithoutAConnectionSteps(
     public Task WhenIAddWithoutAConnection(string text) =>
         screens.Shopping.AddItemWithoutAConnectionAsync(text);
 
-    // The dev server has no service worker, so the app cannot be reloaded with no connection at all:
-    // the page and the live connection work and only the shopping list's own requests are cut.
+    /// <summary>Reopens the app with only the shopping list's requests cut; the dev server has no service worker.</summary>
     [When("I reopen the app with the server out of reach")]
     public async Task WhenIReopenTheAppWithTheServerOutOfReach()
     {

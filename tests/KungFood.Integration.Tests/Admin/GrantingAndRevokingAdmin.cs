@@ -8,7 +8,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// Each test empties InstanceAdmins first, as BecomingAnInstanceAdmin does, because revoking counts every admin on the server.
+/// <summary>Granting and revoking instance admin.</summary>
 [NotInParallel("instance-admins")]
 public class GrantingAndRevokingAdmin
 {
@@ -47,7 +47,7 @@ public class GrantingAndRevokingAdmin
 
         var result = await App.Send<Result>(new GrantAdmin(ana, ben, Noon.AddMinutes(-10)));
 
-        await Assert.That(result.HasError<SignInAgain>()).IsTrue();
+        await Assert.That(result.HasError<RecentSignInRequired>()).IsTrue();
         await Assert.That(await IsAdminAsync(ben)).IsFalse();
         await Assert.That(await ActionsAsync(ana)).IsEmpty();
     }
@@ -60,7 +60,7 @@ public class GrantingAndRevokingAdmin
 
         var result = await App.Send<Result>(new RevokeAdmin(ana, ben, null));
 
-        await Assert.That(result.HasError<SignInAgain>()).IsTrue();
+        await Assert.That(result.HasError<RecentSignInRequired>()).IsTrue();
         await Assert.That(await IsAdminAsync(ben)).IsTrue();
         await Assert.That(await ActionsAsync(ana)).IsEmpty();
     }

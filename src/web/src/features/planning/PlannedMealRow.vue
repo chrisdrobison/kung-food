@@ -90,7 +90,7 @@ async function answerSkip(skipped: boolean) {
   }
 }
 
-// A meal with leftovers asks first, because they go with it.
+/** Removes the meal, asking first when it has leftovers. */
 function ask() {
   if (leftoverCount.value > 0) confirming.value = true
   else void take()

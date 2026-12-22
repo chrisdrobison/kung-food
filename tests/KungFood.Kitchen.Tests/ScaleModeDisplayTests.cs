@@ -29,7 +29,7 @@ public class ScaleModeDisplayTests
 
         await Assert.That(text).IsEqualTo(row.ExpectedText).Because($"row '{row.Id}' text");
         await Assert
-            .That(ScaleModeDisplay.TasteAndAdjust(row.Input, row.Scale, row.Mode))
+            .That(ScaleModeDisplay.ShouldTasteAndAdjust(row.Input, row.Scale, row.Mode))
             .IsEqualTo(row.ExpectedTasteAndAdjust)
             .Because($"row '{row.Id}' flag");
         await Assert

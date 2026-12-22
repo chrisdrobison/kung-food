@@ -37,7 +37,7 @@ const answers = (extra: Answers = {}): Answers => ({
   ...extra,
 })
 
-// The tags are edited in the Filter sheet, which opens in the body.
+/** Finds the body, where the Filter sheet opens. */
 const sheet = () => document.body
 async function open(path: string, extra: Answers = {}, withSheet = true) {
   const app = await mountRoutedApp(path, answers(extra), true)

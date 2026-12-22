@@ -7,7 +7,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.AccessTokens;
 
-// Which lifetimes exist and the boundary of "expired" are in Specs/Rules/AccessTokens/AccessTokenExpiry.
+/// <summary>When an access token expires, and what an expired one can still do.</summary>
 public class ExpiryOfAccessTokens
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

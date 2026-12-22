@@ -2,13 +2,10 @@ using KungFood.Domain.RecipePhotos;
 
 namespace KungFood.Domain.Recipes;
 
-/// <summary>
-/// What a list of recipes shows of each one: <paramref name="Photo"/> is the recipe's photo when it has one.
-/// <paramref name="Match"/> is set only on a search result whose match is not in the title. <paramref name="Tags"/> are the recipe's tags as typed.
-/// <paramref name="LastCookedOn"/> is the newest date in the recipe's cook log, when it has one.
-/// <paramref name="TotalMinutes"/> is the stored total time, which planning reads; <paramref name="PrepMinutes"/> and
-/// <paramref name="CookMinutes"/> are the stored parts. <see cref="ShownMinutes"/> is what a list shows.
-/// </summary>
+/// <summary>What a list of recipes shows of each one.</summary>
+/// <param name="Match">Where a search matched, when not in the title.</param>
+/// <param name="LastCookedOn">The newest date in the recipe's cook log.</param>
+/// <param name="TotalMinutes">The stored total time; <see cref="ShownMinutes"/> is what a list shows.</param>
 public sealed record RecipeListing(
     Guid Id,
     string Title,

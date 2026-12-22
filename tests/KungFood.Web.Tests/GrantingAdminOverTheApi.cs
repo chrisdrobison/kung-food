@@ -9,7 +9,9 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The endpoints that grant and revoke admin and read the activity log, and what each refusal answers; the rules are tested on Postgres.
+/// <summary>
+/// The endpoints that grant and revoke admin and read the activity log, and what each refusal answers; the rules are tested on Postgres.
+/// </summary>
 public class GrantingAdminOverTheApi
 {
     private static readonly Guid Ana = Guid.NewGuid();
@@ -61,7 +63,13 @@ public class GrantingAdminOverTheApi
     }
 
     [Test]
-    [Arguments("grant", typeof(SignInAgain), 403, "sign-in-again", "Sign in again to continue.")]
+    [Arguments(
+        "grant",
+        typeof(RecentSignInRequired),
+        403,
+        "sign-in-again",
+        "Sign in again to continue."
+    )]
     [Arguments(
         "grant",
         typeof(NoSuchAccount),
@@ -69,7 +77,13 @@ public class GrantingAdminOverTheApi
         "no-such-account",
         "There is no account with that id."
     )]
-    [Arguments("revoke", typeof(SignInAgain), 403, "sign-in-again", "Sign in again to continue.")]
+    [Arguments(
+        "revoke",
+        typeof(RecentSignInRequired),
+        403,
+        "sign-in-again",
+        "Sign in again to continue."
+    )]
     [Arguments(
         "revoke",
         typeof(LastAdmin),

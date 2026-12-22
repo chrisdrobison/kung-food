@@ -8,8 +8,10 @@ using KungFood.Domain.Foods;
 
 namespace KungFood.Web.Tests;
 
-// The household weight endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What a weight does is in KungFood.Specs/Rules/Foods and, on Postgres, KungFood.Integration.Tests/Foods.
+/// <summary>
+/// The household weight endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What a
+/// weight does is in KungFood.Specs/Rules/Foods and, on Postgres, KungFood.Integration.Tests/Foods.
+/// </summary>
 public class FoodWeightsOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

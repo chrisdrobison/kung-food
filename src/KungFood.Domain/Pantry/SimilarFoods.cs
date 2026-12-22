@@ -36,7 +36,7 @@ public sealed class SimilarFoods
             ]);
 
     /// <summary>The foods like this one, once each: the groups in order, then the foods of each group in order.</summary>
-    public IReadOnlyList<string> For(string foodId) =>
+    public IReadOnlyList<string> FindSimilar(string foodId) =>
         [
             .. Groups
                 .Where(g => g.Contains(foodId))

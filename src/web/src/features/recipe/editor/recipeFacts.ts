@@ -65,7 +65,7 @@ function yieldDraftOf(stored: YieldDetail | null | undefined): YieldDraft {
   }
 }
 
-/** A recipe cached before these existed has none of the members. */
+/** The editor facts of a stored recipe; missing members read as empty. */
 export const factsOfRecipe = (stored: Partial<StoredFacts>): FactsDraft => ({
   yield: yieldDraftOf(stored.yield),
   prepMinutes: minutesText(stored.prepMinutes),

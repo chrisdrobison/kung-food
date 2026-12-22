@@ -158,7 +158,7 @@ public static class IngredientLineParser
         return (quantity, food, Join(leadingNote, trailingNote));
     }
 
-    // "x 400g tins chickpeas" after a count: the pack is a note, as "(400 g) tins" is, and is never multiplied.
+    /// <summary>Reads a pack size after a count ("x 400g tins") as a note, never multiplied.</summary>
     private static (string Note, string Remainder)? ReadPack(string rest)
     {
         if (rest.Length < 3 || rest[0] is not ('x' or 'X' or '×'))

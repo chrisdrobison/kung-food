@@ -4,9 +4,6 @@ namespace KungFood.YtDlp.Tests;
 
 public class ChoosingCaptions
 {
-    /// <summary>
-    /// Checks one row a case: the captions written, those made automatically, the video's language, the ones chosen and why.
-    /// </summary>
     [Test]
     [Arguments("fr,en,de", "de-orig,en", null, "de", "the written one in the video's language")]
     [Arguments("fr,en-GB", "en-orig", null, "en-GB", "a regional written one of that language")]

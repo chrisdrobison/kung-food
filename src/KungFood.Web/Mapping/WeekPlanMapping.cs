@@ -121,7 +121,7 @@ internal static class WeekPlanMapping
             _ => PantryFirst.Off,
         };
 
-    // A meal that names none of the three or more than one becomes a tag with no name, which the Domain refuses as a wrong shape.
+    /// <summary>The domain meal kind; an empty tag, which Domain refuses, unless exactly one is named.</summary>
     private static MealKind ToMealKind(ProposalMealKind meal) =>
         (meal.Tag is not null, meal.Group is not null, meal.Meatless == true) switch
         {

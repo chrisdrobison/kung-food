@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KungFood.Integration.Tests.HouseholdsApart;
 
-// The search is raw SQL, so each statement names the household itself; another household's recipes never match.
+/// <summary>Recipe search never matches another household's recipes.</summary>
 public class RecipeSearchKeptApart
 {
     private static readonly DateTimeOffset Day = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);

@@ -4,7 +4,7 @@ namespace KungFood.DataSources.Postgres;
 
 internal static class DbTransactions
 {
-    // Joins the transaction already open on the context (Wolverine's), else opens one for the length of the work.
+    /// <summary>Runs the work in the context's open transaction, else in a new one.</summary>
     public static async Task<T> InTransactionAsync<T>(
         this KungFoodDbContext db,
         Func<Task<T>> work,

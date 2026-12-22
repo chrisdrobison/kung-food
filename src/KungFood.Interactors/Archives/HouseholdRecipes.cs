@@ -19,7 +19,7 @@ internal sealed class HouseholdRecipes(Guid householdId, IRecipeRepository recip
     {
         await LoadAsync(cancellationToken);
         var key = RecipeContentKey.Of(recipe);
-        if (!_byTitle.TryGetValue(TextKey.Of(recipe.Title), out var candidates))
+        if (!_byTitle.TryGetValue(TextKey.BuildTextKey(recipe.Title), out var candidates))
             return null;
 
         for (var i = 0; i < candidates.Count; i++)
@@ -40,7 +40,7 @@ internal sealed class HouseholdRecipes(Guid householdId, IRecipeRepository recip
 
     public void Remember(Recipe added)
     {
-        var title = TextKey.Of(added.Title);
+        var title = TextKey.BuildTextKey(added.Title);
         if (!_byTitle.TryGetValue(title, out var candidates))
             _byTitle[title] = candidates = [];
         candidates.Add((added.Id, RecipeContentKey.Of(added)));
@@ -58,7 +58,7 @@ internal sealed class HouseholdRecipes(Guid householdId, IRecipeRepository recip
             )
         )
         {
-            var title = TextKey.Of(listing.Title);
+            var title = TextKey.BuildTextKey(listing.Title);
             if (!_byTitle.TryGetValue(title, out var candidates))
                 _byTitle[title] = candidates = [];
             candidates.Add((listing.Id, null));

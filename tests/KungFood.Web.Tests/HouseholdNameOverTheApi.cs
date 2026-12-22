@@ -9,8 +9,10 @@ using KungFood.Domain.Households;
 
 namespace KungFood.Web.Tests;
 
-// Renaming a household and nothing behind it (EdgeOnlySite). Who may rename, and the name's limits, are tested
-// in KungFood.Specs/Rules/Households and on Postgres in KungFood.Integration.Tests/Households.
+/// <summary>
+/// Renaming a household and nothing behind it (EdgeOnlySite). Who may rename, and the name's limits, are tested in
+/// KungFood.Specs/Rules/Households and on Postgres in KungFood.Integration.Tests/Households.
+/// </summary>
 public class HouseholdNameOverTheApi
 {
     private static readonly Guid HouseholdId = Guid.NewGuid();

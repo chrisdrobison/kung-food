@@ -28,6 +28,6 @@ internal static class RecipeReading
     ) =>
         recipe.WithKnownFoods(catalogue).WithHouseholdWeights(weights) with
         {
-            FoodConflicts = FoodConflicts.For(recipe.MatchedLines(catalogue), roster),
+            FoodConflicts = FoodConflicts.FindConflicts(recipe.MatchedLines(catalogue), roster),
         };
 }

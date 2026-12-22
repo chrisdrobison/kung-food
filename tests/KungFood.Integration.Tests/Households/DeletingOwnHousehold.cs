@@ -17,7 +17,7 @@ using KungFood.Testing;
 
 namespace KungFood.Integration.Tests.Households;
 
-// Scenario numbers are those of issue 465. The database is shared, so each test makes its own households.
+/// <summary>An owner deleting their own household (issue 465).</summary>
 public class DeletingOwnHousehold
 {
     private static readonly DateTimeOffset Noon = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
@@ -171,8 +171,8 @@ public class DeletingOwnHousehold
         );
         var unknown = await App.Send<Result>(new DeleteOwnHousehold(kitchen.Cy, "wrong", null));
 
-        await Assert.That(old.HasError<SignInAgain>()).IsTrue();
-        await Assert.That(unknown.HasError<SignInAgain>()).IsTrue();
+        await Assert.That(old.HasError<RecentSignInRequired>()).IsTrue();
+        await Assert.That(unknown.HasError<RecentSignInRequired>()).IsTrue();
         await Assert.That(await ListedAsync(kitchen.Ana.AccountId)).HasSingleItem();
         await Assert.That(await NoticesAsync(kitchen.CySignedUp.AccountId)).IsEmpty();
     }
@@ -235,7 +235,7 @@ public class DeletingOwnHousehold
         await Assert.That(bytes).IsGreaterThan(0);
     }
 
-    // Cy joins Ana's household; the one registering gave Cy is removed unless Cy is to keep it.
+    /// <summary>Seeds Ana's household with Cy joined; Cy's own is removed unless kept.</summary>
     private async Task<Kitchen> KitchenAsync(bool cyHasAnother = false)
     {
         var ana = await SignedUp.RegisterAsync(App, "Ana");

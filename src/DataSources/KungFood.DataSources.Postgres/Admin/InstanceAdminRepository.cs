@@ -6,13 +6,13 @@ namespace KungFood.DataSources.Postgres.Admin;
 
 internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceAdminRepository
 {
-    public Task<bool> IsAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+    public Task<bool> IsAdminAsync(Guid accountId, CancellationToken cancellationToken = default) =>
         db.InstanceAdmins.AnyAsync(a => a.AccountId == accountId, cancellationToken);
 
     public Task<int> CountAsync(CancellationToken cancellationToken = default) =>
         db.InstanceAdmins.CountAsync(cancellationToken);
 
-    public Task<AdminChange> GrantAsync(
+    public Task<AdminActionResult> GrantAsync(
         Guid adminId,
         Guid accountId,
         DateTimeOffset at,
@@ -23,14 +23,14 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
             {
                 await db.LockInstanceAdminsAsync(cancellationToken);
                 if (await EmailOfAsync(accountId, cancellationToken) is not { } targetEmail)
-                    return AdminChange.NoSuchAccount;
+                    return AdminActionResult.NoSuchAccount;
                 if (
                     await db.InstanceAdmins.AnyAsync(
                         a => a.AccountId == accountId,
                         cancellationToken
                     )
                 )
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
 
                 db.InstanceAdmins.Add(
                     new InstanceAdmin
@@ -48,12 +48,12 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
                     at,
                     cancellationToken
                 );
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );
 
-    public Task<AdminChange> RevokeAsync(
+    public Task<AdminActionResult> RevokeAsync(
         Guid adminId,
         Guid accountId,
         DateTimeOffset at,
@@ -64,13 +64,13 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
             {
                 await db.LockInstanceAdminsAsync(cancellationToken);
                 if (await EmailOfAsync(accountId, cancellationToken) is not { } targetEmail)
-                    return AdminChange.NoSuchAccount;
+                    return AdminActionResult.NoSuchAccount;
                 var row = await db.InstanceAdmins.FirstOrDefaultAsync(
                     a => a.AccountId == accountId,
                     cancellationToken
                 );
                 if (row is null)
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
                 if (
                     await IsEnabledAsync(accountId, cancellationToken)
                     && !await db.InstanceAdmins.AnyAsync(
@@ -80,7 +80,7 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
                         cancellationToken
                     )
                 )
-                    return AdminChange.LastAdmin;
+                    return AdminActionResult.LastAdmin;
 
                 db.InstanceAdmins.Remove(row);
                 await RecordAsync(
@@ -91,12 +91,12 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
                     at,
                     cancellationToken
                 );
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );
 
-    public Task<AdminChange> DisableAsync(
+    public Task<AdminActionResult> DisableAccountAsync(
         Guid adminId,
         Guid accountId,
         DateTimeOffset at,
@@ -111,11 +111,11 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
                     cancellationToken
                 );
                 if (account is null)
-                    return AdminChange.NoSuchAccount;
+                    return AdminActionResult.NoSuchAccount;
                 if (accountId == adminId)
-                    return AdminChange.OwnAccount;
+                    return AdminActionResult.OwnAccount;
                 if (account.DisabledAt is not null)
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
                 if (
                     await db.InstanceAdmins.AnyAsync(
                         a => a.AccountId == accountId,
@@ -128,7 +128,7 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
                         cancellationToken
                     )
                 )
-                    return AdminChange.LastAdmin;
+                    return AdminActionResult.LastAdmin;
 
                 account.DisabledAt = at;
                 await RecordAsync(
@@ -139,12 +139,12 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
                     at,
                     cancellationToken
                 );
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );
 
-    public Task<AdminChange> EnableAsync(
+    public Task<AdminActionResult> EnableAccountAsync(
         Guid adminId,
         Guid accountId,
         DateTimeOffset at,
@@ -159,9 +159,9 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
                     cancellationToken
                 );
                 if (account is null)
-                    return AdminChange.NoSuchAccount;
+                    return AdminActionResult.NoSuchAccount;
                 if (account.DisabledAt is null)
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
 
                 account.DisabledAt = null;
                 await RecordAsync(
@@ -172,7 +172,7 @@ internal sealed class InstanceAdminRepository(KungFoodDbContext db) : IInstanceA
                     at,
                     cancellationToken
                 );
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );

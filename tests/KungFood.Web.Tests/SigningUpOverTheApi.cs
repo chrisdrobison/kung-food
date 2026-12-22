@@ -12,8 +12,10 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// What the edge sends and answers for the sign-up mode and for an invitation's token: the endpoints, the problems and the Google form.
-// The rules are tested on Postgres in KungFood.Integration.Tests; the passkey's finish step needs an attestation this host cannot make.
+/// <summary>
+/// What the edge sends and answers for the sign-up mode and for an invitation's token: the endpoints, the problems and the Google form. The
+/// rules are tested on Postgres in KungFood.Integration.Tests; the passkey's finish step needs an attestation this host cannot make.
+/// </summary>
 public class SigningUpOverTheApi
 {
     private static readonly Guid Ana = Guid.NewGuid();
@@ -254,7 +256,7 @@ public class SigningUpOverTheApi
         await Assert.That(finished.Finish.Headers.Location!.OriginalString).IsEqualTo(expected);
     }
 
-    // Plays the browser: posts the form, approves at the stand-in provider, returns to the callback and finishes.
+    /// <summary>Plays the browser: posts the form, approves at the stand-in provider, returns to the callback and finishes.</summary>
     private static async Task<(string Begin, HttpResponseMessage Finish)> RunGoogleAsync(
         EdgeOnlySite site,
         StandInGoogle google,
@@ -285,7 +287,7 @@ public class SigningUpOverTheApi
         return (authorize.OriginalString, finished);
     }
 
-    // The test client keeps no cookies between calls, so each request carries the ones the last answer set.
+    /// <summary>Sends a request with the cookies the last response set.</summary>
     private static async Task<HttpResponseMessage> Send(
         HttpClient browser,
         HttpResponseMessage previous,

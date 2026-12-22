@@ -12,8 +12,10 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The cook log endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What the log does is tested on Postgres, in KungFood.Integration.Tests/CookLog.
+/// <summary>
+/// The cook log endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What the log does
+/// is tested on Postgres, in KungFood.Integration.Tests/CookLog.
+/// </summary>
 public class CookLogOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();
@@ -389,7 +391,7 @@ public class CookLogOverTheApi
         };
     }
 
-    // The answer the endpoint's message gets: the refusal, or success when there is none.
+    /// <summary>The answer the endpoint's message gets: the refusal, or success when there is none.</summary>
     private static void Answer(EdgeOnlySite site, string endpoint, IError? refusal)
     {
         var entry = refusal is null ? Result.Ok(Entry) : Result.Fail<CookLogEntry>(refusal);

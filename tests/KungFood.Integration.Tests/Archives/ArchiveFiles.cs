@@ -4,7 +4,7 @@ using KungFood.Integration.Tests.Export;
 
 namespace KungFood.Integration.Tests.Archives;
 
-// Zips the tests bring in: made by hand, or from an archive that Download everything produced.
+/// <summary>Zips the tests bring in, hand-made or downloaded.</summary>
 internal static class ArchiveFiles
 {
     public static readonly byte[] Manifest = Encoding.UTF8.GetBytes(

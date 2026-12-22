@@ -11,7 +11,7 @@ public static class VideoReading
             Author = video.Channel,
             ImageUrl = video.ImageUrl,
             SourceUrl = YouTubeAddress.BuildWatchUrl(video.Id).AbsoluteUri,
-            Method = ExtractedMethod.PageText,
+            Method = ExtractionSource.PageText,
         };
 
     /// <summary>

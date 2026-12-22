@@ -20,8 +20,7 @@ using KungFood.Testing;
 
 namespace KungFood.Integration.Tests.CookbookActivity;
 
-// Scenario numbers are those of issue 374. A household A has the cookbook, B reads it, C is a stranger.
-// The order, the joining of saves, the limit of 50 and what is new are pure rules, tested in KungFood.Specs.
+/// <summary>Cookbook activity and what is new (issue 374): A owns, B reads, C is a stranger.</summary>
 public class WatchingACookbook
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
@@ -29,10 +28,10 @@ public class WatchingACookbook
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    // A clock set inside an async helper is not seen by the test that called it, so a test moves the clock itself, here and before each step.
+    /// <summary>Advances the test clock one minute.</summary>
     private void Tick() => App.Clock.Advance(TimeSpan.FromMinutes(1));
 
-    // Shares at the start, and the test goes on from two minutes later.
+    /// <summary>Shares A's cookbook with B and advances the clock two minutes.</summary>
     private async Task<(Cookbook Cookbook, Recipe Pie)> ShareAsync(
         Caller a,
         Caller b,
@@ -103,7 +102,7 @@ public class WatchingACookbook
         ).Value;
     }
 
-    // Another member of the caller's household, with an account of their own, which a mark of what was seen needs.
+    /// <summary>Adds another member with an account to the caller's household.</summary>
     private async Task<Caller> ColleagueOfAsync(Caller who)
     {
         var account = Guid.NewGuid();

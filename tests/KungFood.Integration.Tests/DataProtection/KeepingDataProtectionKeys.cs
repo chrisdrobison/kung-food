@@ -4,7 +4,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.DataProtection;
 
-// The table is shared with the running API, which keeps its own keys there, so each test looks only for the names it made.
+/// <summary>Storing and listing data protection keys.</summary>
 public class KeepingDataProtectionKeys
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

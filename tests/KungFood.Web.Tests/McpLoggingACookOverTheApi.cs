@@ -7,8 +7,11 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The tool that logs a cook, with nothing behind it: each answer the cook log handler can give is stubbed at the bus (EdgeOnlySite).
-// The cook log's own rules are tested once, in the cook log's use-case tests; which tokens are offered the tool is in McpSavingARecipeOverTheApi.
+/// <summary>
+/// The tool that logs a cook, with nothing behind it: each answer the cook log handler can give is stubbed at the bus (EdgeOnlySite). The
+/// cook log's own rules are tested once, in the cook log's use-case tests; which tokens are offered the tool is in
+/// McpSavingARecipeOverTheApi.
+/// </summary>
 public class McpLoggingACookOverTheApi
 {
     private static readonly Guid Recipe = Guid.NewGuid();

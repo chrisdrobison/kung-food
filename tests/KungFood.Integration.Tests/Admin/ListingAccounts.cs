@@ -13,7 +13,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// The database is shared, so every test names its accounts with a token of its own and searches by it.
+/// <summary>Listing and searching accounts for an admin.</summary>
 [NotInParallel("instance-admins")]
 public class ListingAccounts
 {

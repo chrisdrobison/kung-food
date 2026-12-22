@@ -11,18 +11,18 @@ public class LockingAndLeftoversInTheWeek
 {
     private static readonly Eater Sam = new(Guid.NewGuid(), "Sam", null, []);
 
-    private sealed record Dish(ProposalRecipe Recipe, params LineFood[] Lines);
+    private sealed record Dish(CandidateRecipe Recipe, params LineFood[] Lines);
 
     private static LineFood Food(string name, FoodCategory category) =>
         new(Guid.NewGuid(), new Food(name, name, [], category, FoodAisle.Produce));
 
-    private static Dish Plain(string title) => new(new ProposalRecipe(Guid.NewGuid(), title));
+    private static Dish Plain(string title) => new(new CandidateRecipe(Guid.NewGuid(), title));
 
     private static Dish Poultry(string title) =>
-        new(new ProposalRecipe(Guid.NewGuid(), title), Food("chicken", FoodCategory.Poultry));
+        new(new CandidateRecipe(Guid.NewGuid(), title), Food("chicken", FoodCategory.Poultry));
 
     private static Dish Fish(string title) =>
-        new(new ProposalRecipe(Guid.NewGuid(), title), Food("salmon", FoodCategory.Seafood));
+        new(new CandidateRecipe(Guid.NewGuid(), title), Food("salmon", FoodCategory.Seafood));
 
     private static IEnumerable<Dish> Library(int count) =>
         Enumerable.Range(0, count).Select(i => Plain($"Recipe {i:00}"));

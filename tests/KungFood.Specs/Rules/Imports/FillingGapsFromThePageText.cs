@@ -25,7 +25,7 @@ public class FillingGapsFromThePageText
             Ingredients = ["1 1/2 cups flour, sifted", "2 eggs"],
             StepSections = [new(null, ["Whisk.", "Fry."])],
             ImageUrl = "https://recipes.example/p.jpg",
-            Method = ExtractedMethod.JsonLd,
+            Method = ExtractionSource.JsonLd,
         };
 
     private static PageGapsAnswer Everything() =>
@@ -143,7 +143,7 @@ public class FillingGapsFromThePageText
         var fill = GapFilling.Apply(null, Everything(), Text, Page);
 
         await Assert.That(fill.Parts).IsEqualTo(new AiFilledParts(true, true, true));
-        await Assert.That(fill.Recipe.Method).IsEqualTo(ExtractedMethod.PageText);
+        await Assert.That(fill.Recipe.Method).IsEqualTo(ExtractionSource.PageText);
         await Assert.That(fill.Recipe.Title).IsEqualTo("Smoky Lentil Stew");
         await Assert.That(fill.Recipe.Ingredients.Count).IsEqualTo(2);
         await Assert.That(fill.Recipe.Steps.Count()).IsEqualTo(2);
@@ -157,7 +157,7 @@ public class FillingGapsFromThePageText
         {
             Title = "Stew From The Data",
             StepSections = [new(null, ["Cook it."])],
-            Method = ExtractedMethod.JsonLd,
+            Method = ExtractionSource.JsonLd,
         };
 
         var fill = GapFilling.Apply(given, Everything(), Text, Page);
@@ -166,7 +166,7 @@ public class FillingGapsFromThePageText
         await Assert.That(fill.Recipe.Title).IsEqualTo("Stew From The Data");
         await Assert.That(fill.Recipe.Steps).IsEquivalentTo(["Cook it."]);
         await Assert.That(fill.Recipe.Ingredients.Count).IsEqualTo(2);
-        await Assert.That(fill.Recipe.Method).IsEqualTo(ExtractedMethod.JsonLd);
+        await Assert.That(fill.Recipe.Method).IsEqualTo(ExtractionSource.JsonLd);
     }
 
     [Test]

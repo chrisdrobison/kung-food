@@ -75,7 +75,7 @@ public class ReadingIngredientGroups
         await Assert
             .That(recipe.Ingredients)
             .IsEquivalentTo(WprmLines, CollectionOrdering.Matching);
-        await Assert.That(recipe.Method).IsEqualTo(ExtractedMethod.JsonLd);
+        await Assert.That(recipe.Method).IsEqualTo(ExtractionSource.JsonLd);
     }
 
     [Test]
@@ -276,7 +276,7 @@ public class ReadingIngredientGroups
             """
         );
 
-        await Assert.That(recipe!.Method).IsEqualTo(ExtractedMethod.Microdata);
+        await Assert.That(recipe!.Method).IsEqualTo(ExtractionSource.Microdata);
         await Assert.That(Shape(recipe)).IsEqualTo("Base: bread | Spread: butter / jam");
     }
 

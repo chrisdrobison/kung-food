@@ -5,7 +5,7 @@ using KungFood.Testing;
 
 namespace KungFood.Imaging.Tests;
 
-// What an import sends a model: an upright JPEG no longer than the scan edge, with no metadata, made from a JPEG, a PNG or a HEIC.
+/// <summary>An import sends a model an upright, metadata-free JPEG within the scan edge.</summary>
 public class PreparingPicturesForAModel
 {
     private static readonly ImageVariantRequest Request = new(
@@ -21,7 +21,7 @@ public class PreparingPicturesForAModel
         return outcome.Value![0].Content;
     }
 
-    // An Exif segment with a location, inserted after the start-of-image marker.
+    /// <summary>Inserts an Exif location segment after the start-of-image marker.</summary>
     private static byte[] WithLocation(byte[] jpeg)
     {
         var payload = Encoding.ASCII.GetBytes(

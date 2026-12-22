@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace KungFood.Web;
 
-/// <summary>The refusals of commenting on a recipe, said once for the household that has the cookbook and the one that reads it.</summary>
+/// <summary>Maps recipe-comment errors to problem results.</summary>
 internal static class RecipeCommentRefusals
 {
     public static ObjectResult? ToResult(IError error)

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.StandIns;
 
-// A loopback server that records every request and answers each with a body the test chose, so a provider's own wire shape (Anthropic messages, Bedrock Converse) can be seen without the internet.
+/// <summary>A loopback model API that records requests and answers with a chosen body.</summary>
 public sealed class StandInModelApi : IAsyncDisposable
 {
     private readonly WebApplication _app;

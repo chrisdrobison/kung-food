@@ -20,7 +20,9 @@ internal static class RecipeSearchFoods
     )
     {
         var lineIds = matched.Select(m => m.LineId).ToArray();
-        var names = matched.Select(m => TextKey.Of(string.Join(' ', m.Food.AllNames))).ToArray();
+        var names = matched
+            .Select(m => TextKey.BuildTextKey(string.Join(' ', m.Food.AllNames)))
+            .ToArray();
         var text = string.Join('\n', names);
         // Each word once and weight C: a food's name must not outrank the line's own words or a title, however many names repeat it.
         var words = string.Join(' ', names.SelectMany(FoodKey.Words).Distinct());

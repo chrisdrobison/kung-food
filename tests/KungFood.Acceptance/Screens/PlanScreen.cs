@@ -63,7 +63,7 @@ public sealed class PlanScreen(Device device)
 
     public Task AddRecipeAsync(string title, string day) => AddRecipeOnAsync(title, DayOf(day));
 
-    // Today is found on the page, so the journey works whatever weekday it runs on.
+    /// <summary>Adds a recipe to the day the page marks as today.</summary>
     public Task AddRecipeTodayAsync(string title) => AddRecipeOnAsync(title, Today);
 
     public async Task ReloadAsync()

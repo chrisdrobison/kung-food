@@ -4,7 +4,7 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace KungFood.Web.OAuth;
 
-/// <summary>OpenIddict accepts a request with no <c>resource</c>; the server grants a token for one resource only, so a request must name it.</summary>
+/// <summary>Rejects authorization and token requests that name no resource.</summary>
 internal static class RequireResourceHandler
 {
     public static OpenIddictServerBuilder RequireResource(this OpenIddictServerBuilder server)

@@ -9,8 +9,10 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The menu endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What a menu does is tested in KungFood.Specs/Rules/Menus and on Postgres in KungFood.Integration.Tests/Menus.
+/// <summary>
+/// The menu endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What a menu does is
+/// tested in KungFood.Specs/Rules/Menus and on Postgres in KungFood.Integration.Tests/Menus.
+/// </summary>
 public class MenusOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

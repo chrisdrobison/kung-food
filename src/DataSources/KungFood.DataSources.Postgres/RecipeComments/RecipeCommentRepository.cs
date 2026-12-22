@@ -43,7 +43,7 @@ internal sealed class RecipeCommentRepository(KungFoodDbContext db) : IRecipeCom
         Domain.RecipeComments.RecipeComment comment,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -72,7 +72,7 @@ internal sealed class RecipeCommentRepository(KungFoodDbContext db) : IRecipeCom
         Guid commentId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -93,7 +93,7 @@ internal sealed class RecipeCommentRepository(KungFoodDbContext db) : IRecipeCom
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db

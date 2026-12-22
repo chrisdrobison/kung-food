@@ -7,7 +7,10 @@ namespace KungFood.Repositories;
 /// <summary>The households of the whole server, read for an instance admin: names, counts and spend, never what is inside one.</summary>
 public interface IAdminHouseholdRepository
 {
-    /// <summary>One page of the households whose name or any member's email contains <paramref name="search"/>, ignoring case and reading <c>%</c>, <c>_</c> and <c>\</c> literally (all of them when it is empty), in the order of <paramref name="sort"/>. <paramref name="defaultBudgetUsd"/> is the budget of a household with none of its own, and <paramref name="defaultQuota"/> its storage quota. A page past the end is empty with the true total.</summary>
+    /// <summary>
+    /// One page of the households whose name or a member's email contains <paramref name="search"/>, taken literally. A page past the end
+    /// is empty with the true total.
+    /// </summary>
     Task<AdminHouseholdPage> ListAsync(
         string search,
         AdminHouseholdSort sort,
@@ -19,8 +22,11 @@ public interface IAdminHouseholdRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Marks a suspended household as being deleted, when <paramref name="name"/> is its name exactly, in one transaction with the job message the caller sends. Checks in order: <see cref="AdminChange.NoSuchHousehold"/>, <see cref="AdminChange.NotSuspended"/>, <see cref="AdminChange.NameMismatch"/>. A household already being deleted answers <see cref="AdminChange.Unchanged"/> and nothing else changes.</summary>
-    Task<AdminChange> RequestDeletionAsync(
+    /// <summary>
+    /// Marks a suspended household as being deleted when <paramref name="name"/> is its name exactly. One already being deleted answers
+    /// <see cref="AdminActionResult.Unchanged"/>.
+    /// </summary>
+    Task<AdminActionResult> RequestDeletionAsync(
         Guid householdId,
         string name,
         DateTimeOffset at,
@@ -30,8 +36,11 @@ public interface IAdminHouseholdRepository
     /// <summary>Whether the household's row is still there and marked as being deleted.</summary>
     Task<bool> IsDeletingAsync(Guid householdId, CancellationToken cancellationToken = default);
 
-    /// <summary>In one transaction: ends the OAuth grants made in the household, deletes its row (and so everything that belongs to it) and records <c>household-deleted</c> with its member count and stored bytes, by the admin of <paramref name="adminEmail"/> (looked up when null). <see cref="AdminChange.NoSuchHousehold"/> and nothing recorded when the row is already gone or not marked as being deleted.</summary>
-    Task<AdminChange> DeleteAsync(
+    /// <summary>
+    /// Deletes a household marked as being deleted, with everything that belongs to it, and records it. <see
+    /// cref="AdminActionResult.NoSuchHousehold"/> when it is gone or not marked.
+    /// </summary>
+    Task<AdminActionResult> DeleteAsync(
         Guid adminId,
         string? adminEmail,
         Guid householdId,
@@ -39,8 +48,8 @@ public interface IAdminHouseholdRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Suspends or resumes the household and records it in the same transaction. Records nothing when it is already as asked; <see cref="AdminChange.NoSuchHousehold"/> when there is no such household or it is being deleted.</summary>
-    Task<AdminChange> SetSuspendedAsync(
+    /// <summary>Suspends or resumes the household and records it in the same transaction. Records nothing when it is already as asked; <see cref="AdminActionResult.NoSuchHousehold"/> when there is no such household or it is being deleted.</summary>
+    Task<AdminActionResult> SetSuspendedAsync(
         Guid adminId,
         Guid householdId,
         bool suspended,

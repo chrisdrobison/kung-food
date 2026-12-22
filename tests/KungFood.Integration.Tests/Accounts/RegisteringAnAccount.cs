@@ -6,7 +6,7 @@ using static KungFood.Integration.Tests.Accounts.AccountScenes;
 
 namespace KungFood.Integration.Tests.Accounts;
 
-// What makes an email or a name usable is in Specs/Rules/Accounts.
+/// <summary>Registering an account through the bus.</summary>
 public class RegisteringAnAccount
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

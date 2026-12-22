@@ -10,7 +10,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Invitations;
 
-// Two people accepting at once is in InvitationsOverTheApi; the token's own checks are in Specs/Rules/Invitations.
+/// <summary>Accepting an invitation.</summary>
 public class AcceptingAnInvitation
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

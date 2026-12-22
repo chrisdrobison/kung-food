@@ -21,7 +21,7 @@ export const amountOf = (quantity: Quantity | undefined): Amount | undefined =>
 
 export type AmountReading = { ok: true; amount?: Amount } | { ok: false }
 
-// The Kitchen reads the amount, so typed text stays an exact fraction or range.
+/** Reads typed amount text with the Kitchen engine, as an exact fraction or range. */
 export function readAmount(text: string): AmountReading {
   if (!text.trim()) return { ok: true }
   const parsed = parseIngredientLine(`${text.trim()} x`)

@@ -13,7 +13,7 @@ internal sealed class AdminHouseholdRepository(
     IOAuthConnectionRepository connections
 ) : IAdminHouseholdRepository
 {
-    // Reads names, owners' emails, counts and spend across every household: the one place an instance admin's list needs it (ADR 0145). It never reads a title or anything else inside a household.
+    /// <summary>Lists households with owners, counts and spend, never their contents (ADR 0145).</summary>
     public async Task<AdminHouseholdPage> ListAsync(
         string search,
         AdminHouseholdSort sort,
@@ -145,23 +145,23 @@ internal sealed class AdminHouseholdRepository(
         );
     }
 
-    public Task<AdminChange> RequestDeletionAsync(
+    public Task<AdminActionResult> RequestDeletionAsync(
         Guid householdId,
         string name,
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
                 var found = await ReadAsync(householdId, cancellationToken);
                 if (found is null)
-                    return AdminChange.NoSuchHousehold;
+                    return AdminActionResult.NoSuchHousehold;
                 if (!found.Suspended)
-                    return AdminChange.NotSuspended;
+                    return AdminActionResult.NotSuspended;
                 if (!string.Equals(found.Name, name, StringComparison.Ordinal))
-                    return AdminChange.NameMismatch;
+                    return AdminActionResult.NameMismatch;
 
                 var changed = await db
                     .Households.Where(h =>
@@ -172,12 +172,12 @@ internal sealed class AdminHouseholdRepository(
                         cancellationToken
                     );
                 if (changed > 0)
-                    return AdminChange.Changed;
+                    return AdminActionResult.Changed;
 
                 // Not marked by this call: it was already being deleted, or was resumed meanwhile.
                 return (await ReadAsync(householdId, cancellationToken))?.Deleting == true
-                    ? AdminChange.Unchanged
-                    : AdminChange.NotSuspended;
+                    ? AdminActionResult.Unchanged
+                    : AdminActionResult.NotSuspended;
             },
             cancellationToken
         );
@@ -186,7 +186,7 @@ internal sealed class AdminHouseholdRepository(
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () =>
                 db.Households.AnyAsync(
@@ -196,14 +196,14 @@ internal sealed class AdminHouseholdRepository(
             cancellationToken
         );
 
-    public Task<AdminChange> DeleteAsync(
+    public Task<AdminActionResult> DeleteAsync(
         Guid adminId,
         string? adminEmail,
         Guid householdId,
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -213,7 +213,7 @@ internal sealed class AdminHouseholdRepository(
                     .Select(h => h.Name)
                     .FirstOrDefaultAsync(cancellationToken);
                 if (name is null)
-                    return AdminChange.NoSuchHousehold;
+                    return AdminActionResult.NoSuchHousehold;
 
                 var members = await db.HouseholdMembers.CountAsync(
                     m => m.HouseholdId == householdId,
@@ -224,14 +224,14 @@ internal sealed class AdminHouseholdRepository(
                     .SumAsync(b => (long?)b.Bytes, cancellationToken)
                     ?? 0L;
 
-                await connections.EndOfHouseholdAsync(householdId, cancellationToken);
+                await connections.EndAllForHouseholdAsync(householdId, cancellationToken);
                 // Every table of the household cascades from this row.
                 if (
                     await db
                         .Households.Where(h => h.Id == householdId && h.DeletingAt != null)
                         .ExecuteDeleteAsync(cancellationToken) == 0
                 )
-                    return AdminChange.NoSuchHousehold;
+                    return AdminActionResult.NoSuchHousehold;
 
                 db.AdminActions.Add(
                     new AdminAction
@@ -257,7 +257,7 @@ internal sealed class AdminHouseholdRepository(
                     }
                 );
                 await db.SaveChangesAsync(cancellationToken);
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );
@@ -271,14 +271,14 @@ internal sealed class AdminHouseholdRepository(
 
     private sealed record DeletionState(string Name, bool Suspended, bool Deleting);
 
-    public Task<AdminChange> SetSuspendedAsync(
+    public Task<AdminActionResult> SetSuspendedAsync(
         Guid adminId,
         Guid householdId,
         bool suspended,
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -288,7 +288,7 @@ internal sealed class AdminHouseholdRepository(
                     .Select(h => h.Name)
                     .FirstOrDefaultAsync(cancellationToken);
                 if (name is null)
-                    return AdminChange.NoSuchHousehold;
+                    return AdminActionResult.NoSuchHousehold;
 
                 // The condition is in the update, so two admins asking at once change it, and record it, once.
                 var changed = await db
@@ -302,7 +302,7 @@ internal sealed class AdminHouseholdRepository(
                         cancellationToken
                     );
                 if (changed == 0)
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
 
                 db.AdminActions.Add(
                     new AdminAction
@@ -325,7 +325,7 @@ internal sealed class AdminHouseholdRepository(
                     }
                 );
                 await db.SaveChangesAsync(cancellationToken);
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );

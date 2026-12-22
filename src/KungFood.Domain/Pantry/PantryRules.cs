@@ -15,7 +15,7 @@ public static class PantryRules
     public const long AmountPartMax = 1_000_000_000;
 
     /// <summary>The catalogue foods the household has: those at have or low in at least one location.</summary>
-    public static IReadOnlySet<string> OnHand(HouseholdPantry pantry) =>
+    public static IReadOnlySet<string> FindOnHandFoods(HouseholdPantry pantry) =>
         pantry
             .Locations.SelectMany(l => l.Stock)
             .Where(s => s.State != StockState.Out)
@@ -23,7 +23,7 @@ public static class PantryRules
             .ToHashSet();
 
     /// <summary>The catalogue foods the pantry lists and has none of anywhere: every stock of each is out.</summary>
-    public static IReadOnlySet<string> Out(HouseholdPantry pantry) =>
+    public static IReadOnlySet<string> FindOutOfStockFoods(HouseholdPantry pantry) =>
         pantry
             .Locations.SelectMany(l => l.Stock)
             .GroupBy(s => s.FoodId)

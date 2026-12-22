@@ -9,7 +9,7 @@ namespace KungFood.Domain.Eaters;
 public static class FoodConflicts
 {
     /// <summary>Allergies first, then foods avoided; within each, by food name, then by eater name, ignoring case.</summary>
-    public static IReadOnlyList<RecipeFoodConflict> For(
+    public static IReadOnlyList<RecipeFoodConflict> FindConflicts(
         IReadOnlyList<LineFood> matched,
         IReadOnlyList<Eater> eaters
     )

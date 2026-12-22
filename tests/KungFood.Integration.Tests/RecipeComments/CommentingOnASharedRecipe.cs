@@ -16,7 +16,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.RecipeComments;
 
-// Scenario numbers are those of issue 372. A household A has the cookbook, B reads it, C is a stranger.
+/// <summary>Comments on a shared recipe (issue 372): A owns, B reads, C is a stranger.</summary>
 public class CommentingOnASharedRecipe
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

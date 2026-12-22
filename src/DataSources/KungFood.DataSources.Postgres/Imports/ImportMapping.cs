@@ -14,7 +14,7 @@ internal static class ImportMapping
             row.StartedAt,
             row.Failure,
             row.SnapshotBlobId is { } blob
-                ? new PageSnapshot(
+                ? new ImportSnapshot(
                     new BlobId(blob),
                     row.SnapshotFinalUrl is { } finalUrl ? new Uri(finalUrl) : null,
                     row.SnapshotFetchedAt!.Value,

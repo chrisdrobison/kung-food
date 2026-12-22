@@ -7,7 +7,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace KungFood.Models.Tests;
 
-// Builds the gateway the way the web host does, from settings, with a stand-in chat client if the test gives one.
+/// <summary>Builds the gateway as the web host does, with an optional stand-in chat client.</summary>
 internal static class GatewayHost
 {
     public static IModelGateway Gateway(

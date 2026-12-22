@@ -6,7 +6,7 @@ namespace KungFood.DataSources.Postgres.Admin;
 
 internal sealed class AdminAccountRepository(KungFoodDbContext db) : IAdminAccountRepository
 {
-    // Reads memberships and household names across every household: the one place an instance admin's list needs it (ADR 0134).
+    /// <summary>Lists accounts with their households, across every household (ADR 0134).</summary>
     public async Task<AdminAccountPage> ListAsync(
         string search,
         int page,

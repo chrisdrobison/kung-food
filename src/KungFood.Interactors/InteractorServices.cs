@@ -34,7 +34,7 @@ public static class InteractorServices
             options.CodeGeneration.AlwaysUseServiceLocationFor<IPasswordResetRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IInstanceAdminRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminAccountRepository>();
-            options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminActions>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminActionRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAdminHouseholdRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IAccountDeletionRepository>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<IHouseholdDeletionRepository>();

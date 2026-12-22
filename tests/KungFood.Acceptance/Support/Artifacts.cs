@@ -4,7 +4,7 @@ namespace KungFood.Acceptance.Support;
 
 internal static partial class Artifacts
 {
-    // Under the repository's TestResults folder, which CI uploads.
+    /// <summary>Gets the scenario's folder under TestResults, which CI uploads.</summary>
     public static string DirectoryFor(string scenario)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

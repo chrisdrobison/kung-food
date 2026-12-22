@@ -18,7 +18,7 @@ public class CarryingTheCookLog
 
     private static readonly DateOnly Earlier = new(2026, 11, 20);
 
-    // Sam cooked the pie twice with two eaters; Lee's household has an eater called ANA and no one called Bo.
+    /// <summary>Seeds a pie cooked twice and a second household to restore into.</summary>
     private async Task<(SamsArchive Sam, string LogPath)> StartAsync()
     {
         var sam = await SamsArchive.StartAsync(App);

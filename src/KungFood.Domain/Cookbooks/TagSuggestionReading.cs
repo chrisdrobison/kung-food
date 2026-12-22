@@ -24,7 +24,7 @@ public static class TagSuggestionReading
     {
         var held = new Dictionary<string, (string Label, int Order)>();
         foreach (var (tag, order) in household.Select((t, at) => (t, at)))
-            held.TryAdd(TagKey.Of(tag.Label), (tag.Label, order));
+            held.TryAdd(TagKey.BuildTagKey(tag.Label), (tag.Label, order));
 
         var groups = new List<(string Key, string Label, bool IsNew, SortedSet<int> Numbers)>();
         foreach (var tag in answer.Tags)
@@ -32,7 +32,7 @@ public static class TagSuggestionReading
             if (RecipeTags.NameFault(tag.Label) is not null)
                 continue;
             var label = RecipeTags.Clean(tag.Label)!;
-            var key = TagKey.Of(label);
+            var key = TagKey.BuildTagKey(label);
             var at = groups.FindIndex(g => g.Key == key);
             if (at < 0)
             {
@@ -47,7 +47,7 @@ public static class TagSuggestionReading
         foreach (var group in groups)
         {
             group.Numbers.RemoveWhere(n =>
-                (listed[n - 1].Tags ?? []).Any(t => TagKey.Of(t) == group.Key)
+                (listed[n - 1].Tags ?? []).Any(t => TagKey.BuildTagKey(t) == group.Key)
             );
             group.Numbers.RemoveWhere(n => count[n - 1] >= RecipeTags.Max);
             foreach (var n in group.Numbers)

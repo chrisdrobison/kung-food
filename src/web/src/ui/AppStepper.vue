@@ -24,7 +24,7 @@ function type(event: Event) {
   emit('typed', text.value)
 }
 
-// What was typed gives way to the value it led to, or to the one before when it was refused.
+/** Commits the typed text, then shows the accepted value or restores the old one. */
 async function commit() {
   emit('commit', text.value)
   await nextTick()

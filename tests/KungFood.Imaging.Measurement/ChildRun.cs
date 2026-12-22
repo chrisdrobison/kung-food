@@ -7,10 +7,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace KungFood.Imaging.Measurement;
 
-/// <summary>
-/// One measurement in a process of its own, so the peak memory belongs to this fixture alone. A warm run does one unmeasured
-/// pass first (JIT and buffer pools) and reports median times; a cold run is the first pass and reports the highest working set seen above the starting point.
-/// </summary>
+/// <summary>Measures one fixture in its own process: warm runs report median times, cold runs peak memory.</summary>
 internal static class ChildRun
 {
     public static async Task<Sample> RunAsync(

@@ -8,8 +8,10 @@ using KungFood.Domain.CookbookActivity;
 
 namespace KungFood.Web.Tests;
 
-// The activity endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What the activity holds and what is new is tested in KungFood.Specs and on Postgres, in KungFood.Integration.Tests/CookbookActivity.
+/// <summary>
+/// The activity endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What the activity
+/// holds and what is new is tested in KungFood.Specs and on Postgres, in KungFood.Integration.Tests/CookbookActivity.
+/// </summary>
 public class CookbookActivityOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

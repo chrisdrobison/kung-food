@@ -18,13 +18,13 @@ public class UsingFoodByItsDate
     private static readonly DateOnly Saturday = Day(5);
     private const string Thigh = "chicken thigh";
 
-    private sealed record Dish(ProposalRecipe Recipe, IReadOnlyList<LineFood> Lines);
+    private sealed record Dish(CandidateRecipe Recipe, IReadOnlyList<LineFood> Lines);
 
     private static LineFood Food(string name, FoodCategory category = FoodCategory.Vegetable) =>
         new(Guid.NewGuid(), new Food(name, name, [], category, FoodAisle.Produce));
 
     private static Dish Made(string title, params string[] foods) =>
-        new(new ProposalRecipe(Guid.NewGuid(), title), [.. foods.Select(f => Food(f))]);
+        new(new CandidateRecipe(Guid.NewGuid(), title), [.. foods.Select(f => Food(f))]);
 
     private static Dish Plain(string title) => Made(title, $"{title}-food");
 
@@ -258,7 +258,7 @@ public class UsingFoodByItsDate
     {
         var chicken = Made("Thigh bake", Thigh);
         var fish = new Dish(
-            new ProposalRecipe(Guid.NewGuid(), "Baked fish"),
+            new CandidateRecipe(Guid.NewGuid(), "Baked fish"),
             [Food("salmon", FoodCategory.Seafood)]
         );
         var wish = new WeekPreference(

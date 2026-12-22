@@ -15,7 +15,7 @@ public class AddingARecipePhoto
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    // Longer than 1920, so it gets every width.
+    /// <summary>A picture longer than 1920, so it gets every width.</summary>
     private static byte[] Large() => Pictures.Png(1921, 1081);
 
     private static RecipePhotoReason? ReasonOf(Result<RecipePhoto> result) =>

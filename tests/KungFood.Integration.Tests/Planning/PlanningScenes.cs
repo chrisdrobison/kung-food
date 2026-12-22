@@ -10,7 +10,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Planning;
 
-// What the planning tests do over and over, each through the bus. A household made by UseCaseSystem has its member and one more eater.
+/// <summary>Planning steps the tests share; a new household has its member and one eater.</summary>
 internal static class PlanningScenes
 {
     public static readonly DateOnly Week = new(2026, 12, 14);

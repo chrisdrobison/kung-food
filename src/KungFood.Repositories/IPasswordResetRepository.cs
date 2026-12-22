@@ -15,7 +15,7 @@ public interface IPasswordResetRepository
     );
 
     /// <summary>Spends the reset the token belongs to and gives its account the password, clearing the wrong-password count and any lock, in one transaction. False when the token is unknown, expired at <paramref name="now"/>, used or replaced; two calls with one token cannot both succeed.</summary>
-    Task<bool> UseAsync(
+    Task<bool> ResetPasswordAsync(
         byte[] tokenHash,
         string passwordHash,
         DateTimeOffset now,

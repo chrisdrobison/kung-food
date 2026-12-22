@@ -75,7 +75,7 @@ public class DoubtingALine
                     "a good handful of parsley",
                 ],
                 StepSections = [new(null, ["Cook."])],
-                Method = ExtractedMethod.JsonLd,
+                Method = ExtractionSource.JsonLd,
             }
         )!;
 

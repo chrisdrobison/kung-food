@@ -27,8 +27,8 @@ public sealed record Cookbook(
     )
         : this(id, name, description, createdAt, updatedAt, recipeIds, []) { }
 
-    /// <summary>What makes two names the same: <see cref="TextKey.Of"/>, as for tags.</summary>
-    public string NameKey => TextKey.Of(Name);
+    /// <summary>What makes two names the same: <see cref="TextKey.BuildTextKey"/>, as for tags.</summary>
+    public string NameKey => TextKey.BuildTextKey(Name);
 
     /// <summary>All the recipes in the cookbook's one order: those in no section, then each section's.</summary>
     public IReadOnlyList<Guid> RecipeIds =>

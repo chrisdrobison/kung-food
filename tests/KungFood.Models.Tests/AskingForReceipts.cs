@@ -4,7 +4,7 @@ using KungFood.Repositories;
 
 namespace KungFood.Models.Tests;
 
-// The receipt job's built-in routes, through the gateway as the host builds it. The answer is the pantry photo answer, covered in AskingForPantryPhotos.
+/// <summary>The receipt job's built-in routes; its answer is covered in AskingForPantryPhotos.</summary>
 public class AskingForReceipts
 {
     private static readonly (string, string) Key = ("Models:Anthropic:ApiKey", "sk-stand-in");

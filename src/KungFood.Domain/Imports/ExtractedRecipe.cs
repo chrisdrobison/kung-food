@@ -54,7 +54,7 @@ public sealed record ExtractedRecipe
     /// <summary>True when pasted text had no ingredients or method heading: its text after the title line is one step for a member to sort by hand.</summary>
     public bool Unsplit { get; init; }
 
-    public required ExtractedMethod Method { get; init; }
+    public required ExtractionSource Method { get; init; }
 
     public IEnumerable<string> Steps => StepSections.SelectMany(section => section.Steps);
 }

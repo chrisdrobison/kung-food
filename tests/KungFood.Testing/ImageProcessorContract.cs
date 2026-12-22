@@ -5,9 +5,8 @@ using KungFood.Repositories;
 namespace KungFood.Testing;
 
 /// <summary>
-/// What every <see cref="IImageProcessor"/> does with real photos and hostile files. A subclass supplies the processor, with
-/// limits below 250 megapixels, and an independent decoder for the pictures it writes. Fixtures are in
-/// <c>tests/fixtures/images</c>.
+/// What every <see cref="IImageProcessor"/> does with real photos and hostile files. A subclass supplies the processor and an independent
+/// decoder.
 /// </summary>
 public abstract class ImageProcessorContract
 {

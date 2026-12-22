@@ -6,7 +6,7 @@ using static KungFood.Integration.Tests.Accounts.AccountScenes;
 
 namespace KungFood.Integration.Tests.Accounts;
 
-// Removing a way to sign in, on real Postgres. The Google callback and the endpoint are tested in Google/ and Web.Tests.
+/// <summary>Removing a way to sign in.</summary>
 public class UnlinkingAnExternalLogin
 {
     private const string Google = "google";

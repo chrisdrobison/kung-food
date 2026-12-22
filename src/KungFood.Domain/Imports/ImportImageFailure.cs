@@ -9,7 +9,7 @@ public enum ImportImageFailure
     /// <summary>The address, or one it redirects to, is private, loopback, link-local or otherwise not public.</summary>
     BlockedAddress,
 
-    /// <summary>Only on imports from before robots.txt was ignored ([ADR 0162](../../../doc/decisions/0162-an-import-ignores-robots-txt.md)).</summary>
+    /// <summary>The site's robots.txt disallowed the image. Kept for old imports.</summary>
     NotAllowedByRobots,
 
     /// <summary>The photo is larger than the size limit, or has more pixels than may be decoded.</summary>

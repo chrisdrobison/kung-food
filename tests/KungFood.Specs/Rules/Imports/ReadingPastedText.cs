@@ -38,7 +38,7 @@ public class ReadingPastedText
                 "Heat the oil in a pot.",
                 "Add the onion and the lentils, cover with water and simmer for 25 minutes.",
             ]);
-        await Assert.That(recipe.Method).IsEqualTo(ExtractedMethod.PastedText);
+        await Assert.That(recipe.Method).IsEqualTo(ExtractionSource.PastedText);
         await Assert.That(recipe.Unsplit).IsFalse();
     }
 
@@ -314,7 +314,7 @@ public class ReadingPastedText
         await Assert.That(lentils.Food).IsEqualTo("brown lentils");
         await Assert.That((long)lentils.Quantity!.Lo.Numerator).IsEqualTo(3);
         await Assert.That((long)lentils.Quantity!.Lo.Denominator).IsEqualTo(2);
-        await Assert.That(draft.Method).IsEqualTo(ExtractedMethod.PastedText);
+        await Assert.That(draft.Method).IsEqualTo(ExtractionSource.PastedText);
     }
 
     [Test]

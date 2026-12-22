@@ -17,7 +17,7 @@ internal sealed class ArchiveRestoreRepository(KungFoodDbContext db) : IArchiveR
         Domain.Archives.ArchiveRestore restore,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -33,7 +33,7 @@ internal sealed class ArchiveRestoreRepository(KungFoodDbContext db) : IArchiveR
         CancellationToken cancellationToken = default
     ) =>
         (
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -51,7 +51,7 @@ internal sealed class ArchiveRestoreRepository(KungFoodDbContext db) : IArchiveR
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -71,7 +71,7 @@ internal sealed class ArchiveRestoreRepository(KungFoodDbContext db) : IArchiveR
         Guid restoreId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -92,7 +92,7 @@ internal sealed class ArchiveRestoreRepository(KungFoodDbContext db) : IArchiveR
         int done,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -117,7 +117,7 @@ internal sealed class ArchiveRestoreRepository(KungFoodDbContext db) : IArchiveR
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -144,7 +144,7 @@ internal sealed class ArchiveRestoreRepository(KungFoodDbContext db) : IArchiveR
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db

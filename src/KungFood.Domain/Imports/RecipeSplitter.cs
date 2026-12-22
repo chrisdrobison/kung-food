@@ -3,10 +3,8 @@ using System.Text.RegularExpressions;
 namespace KungFood.Domain.Imports;
 
 /// <summary>
-/// Finds the recipes in text that holds several, from headings alone. A recipe starts at a title line that has its own
-/// ingredients heading below it before the next title. It is conservative: unless every recipe it would cut out has a
-/// title and ingredient lines, and at least two do, nothing is split. It never rewords the text, except that a numbering
-/// such as "3." before a title is dropped, and it never throws.
+/// Splits text that holds several recipes, by headings alone. Splits nothing unless at least two recipes, and all of them, have a title and
+/// ingredient lines.
 /// </summary>
 public static partial class RecipeSplitter
 {

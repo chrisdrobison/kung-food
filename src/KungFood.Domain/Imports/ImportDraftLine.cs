@@ -27,12 +27,12 @@ public sealed record ImportDraftLine(
         return parsed.IsParsed && Fits(parsed.Quantity)
             ? new(text, parsed.Quantity, parsed.Food, parsed.Note, false)
             {
-                Doubtful = LineDoubt.Of(text, parsed.Quantity, parsed.Food),
+                Doubtful = LineDoubt.IsDoubtful(text, parsed.Quantity, parsed.Food),
             }
             : new(text, null, null, null, true);
     }
 
-    // An amount beyond the recipe API's 64-bit fractions cannot be handed on, so the line counts as unread.
+    /// <summary>Whether the amounts fit the recipe API's 64-bit fractions.</summary>
     internal static bool Fits(Quantity? quantity) =>
         quantity is null || (FitsLong(quantity.Lo) && (quantity.Hi is not { } hi || FitsLong(hi)));
 

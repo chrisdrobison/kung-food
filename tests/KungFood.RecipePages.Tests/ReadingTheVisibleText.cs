@@ -17,7 +17,7 @@ public class ReadingTheVisibleText
         return builder.Build().Services.GetRequiredService<IReadableText>();
     }
 
-    private static string TextOf(string page) => Readable.Of(SavedPages.Html(page));
+    private static string TextOf(string page) => Readable.ExtractText(SavedPages.Html(page));
 
     [Test]
     public async Task A_page_with_no_structured_data_gives_the_text_a_person_would_read_one_line_to_a_block()
@@ -64,7 +64,7 @@ public class ReadingTheVisibleText
         var html = SavedPages.Html("hand-written-no-structured-data");
 
         await Assert.That(SavedPages.ReadHtml(html)).IsNull();
-        await Assert.That(Readable.Of(html)).DoesNotContain("Copyright");
+        await Assert.That(Readable.ExtractText(html)).DoesNotContain("Copyright");
     }
 
     [Test]
@@ -85,11 +85,13 @@ public class ReadingTheVisibleText
     [Test]
     public async Task A_page_that_is_not_one_gives_an_empty_text_and_never_throws()
     {
-        await Assert.That(Readable.Of("")).IsEmpty();
-        await Assert.That(Readable.Of("   ")).IsEmpty();
-        await Assert.That(Readable.Of("<html><body><script>1</script></body></html>")).IsEmpty();
-        await Assert.That(Readable.Of("<<<>>> &&&;;; <div itemscope")).IsNotNull();
-        await Assert.That(Readable.Of(new string('<', 200_000))).IsNotNull();
+        await Assert.That(Readable.ExtractText("")).IsEmpty();
+        await Assert.That(Readable.ExtractText("   ")).IsEmpty();
+        await Assert
+            .That(Readable.ExtractText("<html><body><script>1</script></body></html>"))
+            .IsEmpty();
+        await Assert.That(Readable.ExtractText("<<<>>> &&&;;; <div itemscope")).IsNotNull();
+        await Assert.That(Readable.ExtractText(new string('<', 200_000))).IsNotNull();
     }
 
     [Test]
@@ -97,7 +99,7 @@ public class ReadingTheVisibleText
     {
         var deep = string.Concat(Enumerable.Repeat("<div>", 20_000)) + "tomato soup";
 
-        await Assert.That(Readable.Of(deep)).IsNotNull();
+        await Assert.That(Readable.ExtractText(deep)).IsNotNull();
     }
 
     [Test]
@@ -109,7 +111,7 @@ public class ReadingTheVisibleText
                 .Select(n => $"<p>Paragraph number {n} says something about soup.</p>")
         );
 
-        var text = Readable.Of($"<html><body>{paragraphs}</body></html>");
+        var text = Readable.ExtractText($"<html><body>{paragraphs}</body></html>");
 
         await Assert.That(text.Length).IsLessThanOrEqualTo(ReadableText.MaxCharacters);
         await Assert.That(text.Length).IsGreaterThan(ReadableText.MaxCharacters - 200);
@@ -123,7 +125,9 @@ public class ReadingTheVisibleText
         string attribute
     )
     {
-        var text = Readable.Of(PageDescribedBy(Caption, "<a>Log In</a> <a>Sign Up</a>", attribute));
+        var text = Readable.ExtractText(
+            PageDescribedBy(Caption, "<a>Log In</a> <a>Sign Up</a>", attribute)
+        );
 
         await Assert.That(text).IsEqualTo(Caption.Replace("\n\n", "\n"));
     }
@@ -134,10 +138,10 @@ public class ReadingTheVisibleText
         var shown = string.Concat(Enumerable.Repeat("Simmer the soup slowly. ", 20)).Trim();
 
         await Assert
-            .That(Readable.Of(PageDescribedBy(Caption, $"<p>{shown}</p>")))
+            .That(Readable.ExtractText(PageDescribedBy(Caption, $"<p>{shown}</p>")))
             .IsEqualTo(shown);
         await Assert
-            .That(Readable.Of(PageDescribedBy("Soups for every day.", "<p>Log In</p>")))
+            .That(Readable.ExtractText(PageDescribedBy("Soups for every day.", "<p>Log In</p>")))
             .IsEqualTo("Log In");
     }
 
@@ -148,7 +152,9 @@ public class ReadingTheVisibleText
             "Peanut & Lime Noodles for two.\n\n200 g dried noodles\n½ cup smooth peanut butter\n"
             + string.Concat(Enumerable.Repeat("Toss them and serve at once.\n", 20));
 
-        var text = Readable.Of(BuildYouTubePage(BuildPlayerData("Peanut Noodles", description)));
+        var text = Readable.ExtractText(
+            BuildYouTubePage(BuildPlayerData("Peanut Noodles", description))
+        );
 
         await Assert.That(text).StartsWith("Peanut Noodles\nPeanut & Lime Noodles for two.\n200 g");
         await Assert.That(text).EndsWith("Toss them and serve at once.");
@@ -159,7 +165,9 @@ public class ReadingTheVisibleText
     [Test]
     public async Task A_short_description_on_a_YouTube_page_is_still_read()
     {
-        var text = Readable.Of(BuildYouTubePage(BuildPlayerData("Toast", "Butter the {bread};")));
+        var text = Readable.ExtractText(
+            BuildYouTubePage(BuildPlayerData("Toast", "Butter the {bread};"))
+        );
 
         await Assert.That(text).IsEqualTo("Toast\nButter the {bread};");
     }
@@ -172,7 +180,7 @@ public class ReadingTheVisibleText
     [Arguments("{\"videoDetails\":{\"title\":\"Toast\",\"shortDescription\":7}};")]
     public async Task Data_that_cannot_be_used_leaves_the_page_read_as_any_other(string data)
     {
-        var text = Readable.Of(BuildYouTubePage(data));
+        var text = Readable.ExtractText(BuildYouTubePage(data));
 
         await Assert.That(text).IsEqualTo("Press Copyright");
     }

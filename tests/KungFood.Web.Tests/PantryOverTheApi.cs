@@ -12,8 +12,10 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The pantry endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What the pantry does is tested on Postgres, in KungFood.Integration.Tests/Pantry.
+/// <summary>
+/// The pantry endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What the pantry does
+/// is tested on Postgres, in KungFood.Integration.Tests/Pantry.
+/// </summary>
 public class PantryOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();
@@ -124,7 +126,7 @@ public class PantryOverTheApi
                     new PantryRecipeFits(
                         true,
                         [
-                            new PantryRecipeFit(
+                            new RecipeShortfall(
                                 RecipeId,
                                 ["Leek"],
                                 ["Buttermilk"],

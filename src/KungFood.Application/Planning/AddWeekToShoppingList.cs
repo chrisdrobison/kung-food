@@ -3,10 +3,11 @@ using KungFood.Domain.Households;
 namespace KungFood.Application.Planning;
 
 /// <summary>
-/// Puts the recipes of the named meals of the week that starts on <paramref name="Monday"/> on the shopping list in one change. A recipe
-/// planned more than once goes on at the sum of its meals' scales and replaces any earlier share of it. Eating-out meals and meals whose
-/// recipe is gone are skipped. With <paramref name="LeaveOutPantry"/> the lines the pantry covers stay off the list.
+/// Puts the recipes of the named meals of a week on the shopping list, at the sum of the scales of repeats. Meals with no recipe are
+/// skipped.
 /// </summary>
+/// <param name="Monday">The week's Monday.</param>
+/// <param name="LeaveOutPantry">Whether the lines the pantry covers stay off the list.</param>
 public sealed record AddWeekToShoppingList(
     Caller Caller,
     DateOnly Monday,

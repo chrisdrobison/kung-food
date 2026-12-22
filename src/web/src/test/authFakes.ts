@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 
-// A browser whose passkey prompt the test controls. Call restore() to remove it.
+/** Stubs a browser passkey prompt the test controls; call restore() to remove it. */
 export function stubPasskeyBrowser() {
   const credentials = {
     create: vi.fn().mockResolvedValue({ toJSON: () => ({ id: 'new-passkey', type: 'public-key' }) }),

@@ -10,7 +10,7 @@ using KungFood.Interactors.Models;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// The ceiling is one setting for the whole server, so these tests run alone, leave it unsaved, and each spends in a month no other test uses.
+/// <summary>Setting the server-wide model spend ceiling.</summary>
 [NotInParallel]
 public class SettingTheModelCeiling
 {

@@ -609,7 +609,7 @@ public sealed class AuthController(
         return new(account.Id, account.Email, account.DisplayName, admin.IsSuccess && admin.Value);
     }
 
-    // Identity throws when the ceremony's state cookie is absent; to the caller that is a refused credential.
+    /// <summary>Runs a passkey ceremony, returning null when its state cookie is absent.</summary>
     private async Task<T?> Ceremony<T>(Func<Task<T>> perform)
         where T : class
     {
@@ -684,7 +684,7 @@ public sealed class AuthController(
                 Problems.PasswordLocked,
                 "Too many wrong passwords. Try again in 15 minutes, or sign in another way."
             ),
-            SignInAgain => Refuse(Problems.SignInAgain, "Sign in again to continue."),
+            RecentSignInRequired => Refuse(Problems.SignInAgain, "Sign in again to continue."),
             AccountEmailMismatch => Refuse(
                 Problems.AccountEmailMismatch,
                 "That is not the account's email."

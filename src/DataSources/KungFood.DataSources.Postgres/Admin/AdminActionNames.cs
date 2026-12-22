@@ -2,7 +2,7 @@ using KungFood.Domain.Admin;
 
 namespace KungFood.DataSources.Postgres.Admin;
 
-// The words the AdminActions table keeps, which are also the words of the API.
+/// <summary>The words the AdminActions table and the API use for actions and targets.</summary>
 internal static class AdminActionNames
 {
     public const string Granted = "admin-granted";

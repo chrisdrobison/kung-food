@@ -9,7 +9,10 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The endpoints that preview and delete an account, the person's own and an admin's, and what each refusal answers; the rules are tested on Postgres.
+/// <summary>
+/// The endpoints that preview and delete an account, the person's own and an admin's, and what each refusal answers; the rules are tested
+/// on Postgres.
+/// </summary>
 public class DeletingAnAccountOverTheApi
 {
     private static readonly Guid Ana = Guid.NewGuid();
@@ -55,7 +58,7 @@ public class DeletingAnAccountOverTheApi
     }
 
     [Test]
-    [Arguments(typeof(SignInAgain), 403, "sign-in-again", "Sign in again to continue.")]
+    [Arguments(typeof(RecentSignInRequired), 403, "sign-in-again", "Sign in again to continue.")]
     [Arguments(
         typeof(AccountEmailMismatch),
         400,
@@ -154,7 +157,7 @@ public class DeletingAnAccountOverTheApi
     }
 
     [Test]
-    [Arguments(typeof(SignInAgain), 403, "sign-in-again", "Sign in again to continue.")]
+    [Arguments(typeof(RecentSignInRequired), 403, "sign-in-again", "Sign in again to continue.")]
     [Arguments(
         typeof(AccountEmailMismatch),
         400,

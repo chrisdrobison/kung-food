@@ -7,11 +7,10 @@ using KungFood.Repositories;
 namespace KungFood.Interactors.Archives;
 
 /// <summary>
-/// Puts the archive's cookbooks in the household: one that is missing is made by name with its recipes in the archive's order; one with the same
-/// name key gets only the recipes it lacks, at the end of those in no section, and keeps its own sections. A recipe the archive names that is not
-/// in the household is left out. A section the archive names that breaks a rule is left out and its recipes are put in no section.
+/// Merges the archive's cookbooks into the household by name. A cookbook already there gets only the recipes it lacks and keeps its own
+/// sections.
 /// </summary>
-internal sealed class ArchiveCookbooks(
+internal sealed class CookbookRestorer(
     Guid householdId,
     ICookbookRepository cookbooks,
     DateTimeOffset now
@@ -63,7 +62,7 @@ internal sealed class ArchiveCookbooks(
                 continue;
             }
 
-            var key = TextKey.Of(name);
+            var key = TextKey.BuildTextKey(name);
             var existing = await cookbooks.FindIdByNameKeyAsync(
                 householdId,
                 key,
@@ -156,15 +155,15 @@ internal sealed class ArchiveCookbooks(
             : null;
 
     private static string? KeyOf(string? sectionName) =>
-        sectionName is null ? null : TextKey.Of(CookbookRules.CleanName(sectionName));
+        sectionName is null ? null : TextKey.BuildTextKey(CookbookRules.CleanName(sectionName));
 
-    // The sections the archive names that may be kept, by name key, in the archive's order.
+    /// <summary>The archive's section names that may be kept, by name key, in order.</summary>
     private static Dictionary<string, (Guid Id, string Name)> Sections(IEnumerable<string> names)
     {
         Dictionary<string, (Guid, string)> kept = [];
         foreach (var name in names.Select(CookbookRules.CleanName))
             if (CookbookRules.NameProblem(name) is null && kept.Count < CookbookRules.MaxSections)
-                kept.TryAdd(TextKey.Of(name), (Guid.CreateVersion7(), name));
+                kept.TryAdd(TextKey.BuildTextKey(name), (Guid.CreateVersion7(), name));
         return kept;
     }
 
@@ -216,7 +215,7 @@ internal sealed class ArchiveCookbooks(
             ? NoNul(value.GetString()!)
             : null;
 
-    // A NUL cannot be kept by the database.
+    /// <summary>Returns the text, or throws when it holds a NUL the database cannot keep.</summary>
     private static string NoNul(string text) =>
         text.Contains('\0') ? throw new FormatException() : text;
 }

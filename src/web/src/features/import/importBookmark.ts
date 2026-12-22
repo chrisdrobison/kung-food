@@ -2,7 +2,7 @@ export const readyWord = 'kungfood:ready'
 export const pageKind = 'kungfood:page'
 export const fromBrowserPath = '/recipes/import/from-browser'
 
-// Kept minimal: a bookmark that is installed can never be updated, so cleaning and checks live in our page.
+/** Builds the bookmark's script, kept minimal because an installed bookmark never updates. */
 function bookmarkScript(origin: string) {
   const o = JSON.stringify(origin)
   return (

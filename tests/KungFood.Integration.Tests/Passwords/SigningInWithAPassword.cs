@@ -7,8 +7,7 @@ using Npgsql;
 
 namespace KungFood.Integration.Tests.Passwords;
 
-// The real API with real hashing and the session cookie. What each answer means is tested in KungFood.Web.Tests;
-// the stored side of every rule, and the lock ending fifteen minutes later, on Postgres in Accounts/PasswordsOfAnAccount.
+/// <summary>Password sign-in with real hashing and session cookie.</summary>
 public class SigningInWithAPassword
 {
     private const string Password = "correct horse battery";

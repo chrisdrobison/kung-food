@@ -188,10 +188,8 @@ public static class WeekPlanRules
     }
 
     /// <summary>
-    /// The plan as it is read. A recipe not in <paramref name="listings"/> is gone. Planned eaters who are no longer in
-    /// <paramref name="roster"/> are left out. <paramref name="foods"/> are the matched foods of each recipe by id; a meal's food conflicts are those
-    /// of its recipe (for leftovers, of the meal they are of) with its own eaters only. A recipe meal has its recipe's photo and shown time; leftovers the photo only, of the recipe of the meal they are of; eating out and a gone recipe neither. A recipe meal with an entry in <paramref name="answers"/> (by planned meal id) is cooked,
-    /// else skipped when it was, else without an outcome.
+    /// Builds the plan as it is read. A recipe not in <paramref name="listings"/> is gone, and planned eaters not in <paramref
+    /// name="roster"/> are left out.
     /// </summary>
     public static WeekPlanView View(
         WeekPlan plan,
@@ -226,7 +224,7 @@ public static class WeekPlanRules
                         eating,
                         eating.Count == roster.Count,
                         recipeId is { } cooking && !gone
-                            ? FoodConflicts.For(
+                            ? FoodConflicts.FindConflicts(
                                 foods.GetValueOrDefault(cooking) ?? [],
                                 [.. roster.Where(e => eating.Contains(e.Id))]
                             )
@@ -266,7 +264,7 @@ public static class WeekPlanRules
             plan.AddedToShoppingAt
         );
 
-    // By day, then position, with the positions of each day renumbered from 0.
+    /// <summary>Sorts meals by day then position and renumbers each day from 0.</summary>
     private static WeekPlan Tidy(WeekPlan plan) =>
         plan with
         {

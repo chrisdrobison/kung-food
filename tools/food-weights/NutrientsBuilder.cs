@@ -107,7 +107,7 @@ public static partial class NutrientsBuilder
                     Enum.GetValues<Nutrient>()
                         .Where(amounts.ContainsKey)
                         .Select(n =>
-                            $"\"{NutrientKeys.Of(n)}\": {WeightsBuilder.Quote(amounts[n])}"
+                            $"\"{NutrientKeys.GetKey(n)}\": {WeightsBuilder.Quote(amounts[n])}"
                         )
                 )
                 .Append("}}")

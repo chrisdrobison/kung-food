@@ -1,4 +1,4 @@
 namespace KungFood.DataSources.Postgres.Recipes;
 
-// Snapshots saved before links existed have no Links member; it reads as null.
+/// <summary>A step as stored in a version; Links is null in older versions.</summary>
 internal sealed record StepSnapshot(Guid Id, string Text, List<StepLinkSnapshot>? Links = null);

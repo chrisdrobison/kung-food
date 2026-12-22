@@ -5,7 +5,7 @@ using Microsoft.Extensions.AI;
 
 namespace KungFood.Models.Tests;
 
-// The answer the substitute suggestion asks for and its route, through the gateway as the host builds it.
+/// <summary>The substitute suggestion and its route, asked through the host-built gateway.</summary>
 public class AskingForSubstituteSuggestions
 {
     private static readonly (string, string) Bedrock = ("Models:Provider", "Bedrock");

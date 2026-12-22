@@ -9,7 +9,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.RecipePhotos;
 
-// A household with one recipe and what every photo test does to it, over the real handlers.
+/// <summary>A household with one recipe and the photo steps on it.</summary>
 internal sealed record PhotoWorld(UseCaseSystem App, Caller Sam, Recipe Recipe)
 {
     public static async Task<PhotoWorld> StartAsync(UseCaseSystem app)
@@ -59,7 +59,7 @@ internal sealed record PhotoWorld(UseCaseSystem App, Caller Sam, Recipe Recipe)
             new GetRecipePhotoImage(caller ?? Sam, recipeId ?? Recipe.Id, variant)
         );
 
-    // Waits for the background work on the recipe's photo to end and returns the photo as then read.
+    /// <summary>Waits for the photo's background work and returns the photo.</summary>
     public async Task<RecipePhoto> SettledAsync(Caller? caller = null)
     {
         RecipePhoto? photo = null;

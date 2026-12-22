@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.DataSources.YtDlp;
 
-/// <summary>Adds the YouTube video reader to an application.</summary>
 public static class YtDlpServices
 {
     /// <summary>Registers <see cref="IVideoReader"/> with the reader that runs the yt-dlp found on the PATH.</summary>

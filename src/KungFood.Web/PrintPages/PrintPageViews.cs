@@ -79,7 +79,7 @@ internal static class PrintPageViews
             RecipeParts.Source(recipe)?.Host
         );
 
-    // The smallest WebP with an edge of at least 640, else the largest.
+    /// <summary>The smallest WebP with an edge of at least 640, else the largest.</summary>
     private static PrintPhoto? PhotoOf(Recipe recipe, Guid householdId)
     {
         if (recipe.Photo is not { State: RecipePhotoState.Ready } photo)

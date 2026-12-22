@@ -4,7 +4,7 @@ import { contrast } from './contrast-lib.mjs'
 const lightSelectors = new Set([':root', ':host', '.light', 'html'])
 const palette = /^--color-[a-z]+-\d+$/
 
-// Cascade the custom properties each theme sees on <html>: unlayered beats layered, later beats earlier.
+/** Reads the custom properties each theme sees on <html>, cascaded: unlayered beats layered, later beats earlier. */
 function readThemes(cssText) {
   const entries = { light: new Map(), dark: new Map(), cook: new Map() }
   let order = 0

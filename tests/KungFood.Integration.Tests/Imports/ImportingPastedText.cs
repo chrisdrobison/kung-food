@@ -83,7 +83,7 @@ public class ImportingPastedText
 
         await Assert.That(settled.Status).IsEqualTo(ImportStatus.Drafted);
         var draft = settled.Draft!;
-        await Assert.That(draft.Method).IsEqualTo(ExtractedMethod.PastedText);
+        await Assert.That(draft.Method).IsEqualTo(ExtractionSource.PastedText);
         await Assert.That(draft.Title).IsEqualTo(title);
         await Assert
             .That(draft.IngredientGroups.Single().Lines.Select(line => line.Text))
@@ -153,7 +153,7 @@ public class ImportingPastedText
         await Assert
             .That(draft.StepGroups.Single().Steps)
             .IsEquivalentTo(["Heat the oil in a pot."]);
-        await Assert.That(draft.Method).IsEqualTo(ExtractedMethod.PastedText);
+        await Assert.That(draft.Method).IsEqualTo(ExtractionSource.PastedText);
         await Assert.That(draft.HasAiMarks).IsTrue();
         await Assert
             .That(App.Models.Asked(ModelAsk.Mentioning(title)).Single().Input)
@@ -272,7 +272,7 @@ public class ImportingPastedText
             .Value
             .Provenance!;
         await Assert.That(provenance.SourceUrl).IsNull();
-        await Assert.That(provenance.Method).IsEqualTo(ExtractedMethod.PastedText);
+        await Assert.That(provenance.Method).IsEqualTo(ExtractionSource.PastedText);
         await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.Text);
         await Assert.That(provenance.ImportId).IsEqualTo(import.Id);
         await Assert.That(provenance.ImportedAt).IsEqualTo(import.Snapshot!.FetchedAt);

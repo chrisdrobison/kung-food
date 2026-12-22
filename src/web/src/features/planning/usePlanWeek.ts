@@ -30,7 +30,7 @@ export function usePlanWeek(monday: Ref<string>) {
     }
   }
 
-  // Reads the week again without clearing it, so a row that was just answered shows its new state in place.
+  /** Reads the week again without clearing what is shown. */
   async function refresh() {
     const asked = monday.value
     try {
@@ -41,7 +41,7 @@ export function usePlanWeek(monday: Ref<string>) {
     }
   }
 
-  // Whether the change was kept; a refusal or a lost connection is told in `problem` and the week stays as it was.
+  /** Applies a change to the week and says whether it was kept; a failure is set in `problem`. */
   async function change(action: (asked: string) => Promise<WeekPlanDetail>) {
     if (working.value) return false
     const asked = monday.value
@@ -59,7 +59,7 @@ export function usePlanWeek(monday: Ref<string>) {
     }
   }
 
-  // What adding the week to the shopping list did, or null when it did not go through (the reason is in `problem`).
+  /** Adds meals to the shopping list; returns what it did, or null with the reason in `problem`. */
   async function shop(mealIds: string[], leaveOutPantry: boolean) {
     const done: { answer: WeekAddedToShoppingListDetail | null } = { answer: null }
     const kept = await change(async (asked) => {

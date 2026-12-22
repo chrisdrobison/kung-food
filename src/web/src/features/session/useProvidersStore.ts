@@ -4,7 +4,7 @@ import { getExternalProviders } from '@/api'
 
 const timeout = 5000
 
-// Google and password reset are offered only once the server has said so; until then, and when it cannot be asked, it is not.
+/** Which of Google sign-in and password reset the server offers; neither until it answers. */
 export const useProvidersStore = defineStore('providers', () => {
   const google = ref(false)
   const passwordReset = ref(false)

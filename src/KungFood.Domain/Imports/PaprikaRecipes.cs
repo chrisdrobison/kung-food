@@ -2,7 +2,7 @@ using System.Text;
 
 namespace KungFood.Domain.Imports;
 
-/// <summary>Turns a Paprika recipe into the extracted recipe every source gives the draft, in code and with no model. See ADR 0067.</summary>
+/// <summary>Turns a Paprika recipe into an extracted recipe.</summary>
 public static class PaprikaRecipes
 {
     public static ExtractedRecipe ToExtracted(PaprikaRecipe recipe)
@@ -29,7 +29,7 @@ public static class PaprikaRecipes
             TotalTime = PaprikaTimes.Parse(recipe.TotalTime),
             Author = Line(recipe.Source),
             SourceUrl = SourceUrlOf(recipe)?.AbsoluteUri,
-            Method = ExtractedMethod.PaprikaFile,
+            Method = ExtractionSource.PaprikaFile,
         };
     }
 

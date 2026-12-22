@@ -61,7 +61,7 @@ export interface SharedCookbookContents {
   sections: SectionIds[]
 }
 
-// Nothing shared is kept on the device: every read goes to the server and none is written to the offline store.
+/** Loads a cookbook's shares from the server; nothing shared is kept on the device. */
 
 export async function loadShares(cookbookId: string): Promise<CookbookShare[]> {
   const householdId = await useHouseholdStore().resolve()

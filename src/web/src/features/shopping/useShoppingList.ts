@@ -96,7 +96,7 @@ async function hydrate(): Promise<string | null> {
 export function useShoppingList() {
   const live = useLiveStore()
 
-  // A read that answers after a newer one must not put the older list back; waiting changes stay on top of what the server says.
+  /** Takes a list answer, ignoring an older one and keeping waiting changes on top. */
   function adopt(next: ShoppingListDetail, replace = false) {
     const shown = queue.length > 0 ? applyQueue(next, queue) : next
     if (replace || !list.value || versionOf(next) >= versionOf(list.value)) list.value = shown
@@ -137,7 +137,7 @@ export function useShoppingList() {
     settle()
   }
 
-  // A change made by the server that is not a refusal of ours: the next read says how the list stands.
+  /** Runs a server-only change and says whether it succeeded. */
   async function change(run: () => Promise<ShoppingListDetail>): Promise<boolean> {
     const mine = generation
     problem.value = null
@@ -155,7 +155,7 @@ export function useShoppingList() {
     }
   }
 
-  // A change the device can keep: it shows at once, goes to the server now when it can and waits in the queue when it cannot.
+  /** Shows a change at once, then sends it or queues it. */
   async function keep(made: Change, send: () => Promise<ShoppingListDetail>): Promise<boolean> {
     const mine = generation
     problem.value = null
@@ -235,7 +235,7 @@ export function useShoppingList() {
     return running
   }
 
-  // Two tabs of the app must not send the same queue at once.
+  /** Runs the work under a cross-tab lock, so two tabs do not send one queue. */
   function locked(work: () => Promise<boolean>): Promise<boolean> {
     const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
     if (!locks) return work()
@@ -317,12 +317,12 @@ export function useShoppingList() {
     }
   }
 
-  // A notice for a version we already hold, our own change's echo included, is not worth a read.
+  /** Reads again only for a notice newer than the version held. */
   function settle() {
     if (changing === 0 && !reading && !replaying && behind()) void refresh()
   }
 
-  // Sends what is waiting, or reads the list when nothing is.
+  /** Sends what is waiting, or reads the list when nothing is. */
   function catchUp() {
     if (offlineNow()) return
     if (queue.length > 0) void replay()

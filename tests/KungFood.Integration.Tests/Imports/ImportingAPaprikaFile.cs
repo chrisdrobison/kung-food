@@ -129,7 +129,7 @@ public class ImportingAPaprikaFile
         await Assert.That(child.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(child.ParentId).IsEqualTo(parent.Id);
         var draft = child.Draft!;
-        await Assert.That(draft.Method).IsEqualTo(ExtractedMethod.PaprikaFile);
+        await Assert.That(draft.Method).IsEqualTo(ExtractionSource.PaprikaFile);
         await Assert.That(draft.Title).IsEqualTo($"Pear Tart {tag}");
         var lines = draft.IngredientGroups.Single().Lines;
         await Assert
@@ -173,7 +173,7 @@ public class ImportingAPaprikaFile
         await Assert.That(await RecipeCountAsync(sam)).IsEqualTo(1);
         var recipe = (await App.Send<Result<Recipe>>(new GetRecipe(sam, saved.Value.Id))).Value;
         await Assert.That(recipe.Tags).IsEquivalentTo(["Soups", "Weeknight"]);
-        await Assert.That(recipe.Provenance!.Method).IsEqualTo(ExtractedMethod.PaprikaFile);
+        await Assert.That(recipe.Provenance!.Method).IsEqualTo(ExtractionSource.PaprikaFile);
         await Assert.That(recipe.Provenance.Kind).IsEqualTo(RecipeSourceKind.File);
         await Assert.That(recipe.Provenance.FileName).IsEqualTo("recipes.paprikarecipes");
         await Assert
@@ -281,7 +281,7 @@ public class ImportingAPaprikaFile
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(import.Draft!.Title).IsEqualTo($"Lentil Soup {tag}");
-        await Assert.That(import.Draft.Method).IsEqualTo(ExtractedMethod.PaprikaFile);
+        await Assert.That(import.Draft.Method).IsEqualTo(ExtractionSource.PaprikaFile);
         await Assert.That(import.Image!.State).IsEqualTo(ImportImageState.Kept);
         await Assert.That((await ImportFlows.ReadAsync(App, sam, import.Id)).Found).IsNull();
         await Assert.That(App.Models.Asked(ModelAsk.Mentioning(tag))).IsEmpty();

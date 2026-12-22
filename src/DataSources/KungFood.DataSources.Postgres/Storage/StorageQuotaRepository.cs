@@ -13,7 +13,7 @@ internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuo
         CancellationToken cancellationToken = default
     ) =>
         new(
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -33,7 +33,7 @@ internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuo
             .Select(s => s.HouseholdStorageQuotaMb)
             .FirstOrDefaultAsync(cancellationToken);
 
-    public Task<AdminChange> SetDefaultAsync(
+    public Task<AdminActionResult> SetDefaultAsync(
         Guid adminId,
         int megabytes,
         DateTimeOffset at,
@@ -48,7 +48,7 @@ internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuo
                     cancellationToken
                 );
                 if (row?.HouseholdStorageQuotaMb == megabytes)
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
 
                 if (row is null)
                     db.ServerSettings.Add(
@@ -67,19 +67,19 @@ internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuo
                     at,
                     cancellationToken
                 );
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );
 
-    public Task<AdminChange> SetHouseholdAsync(
+    public Task<AdminActionResult> SetHouseholdQuotaAsync(
         Guid adminId,
         Guid householdId,
         int? megabytes,
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdTransactionAsync(
+        db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -89,9 +89,9 @@ internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuo
                     cancellationToken
                 );
                 if (household is null)
-                    return AdminChange.NoSuchHousehold;
+                    return AdminActionResult.NoSuchHousehold;
                 if (household.StorageQuotaMb == megabytes)
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
 
                 household.StorageQuotaMb = megabytes;
                 await RecordAsync(
@@ -106,12 +106,12 @@ internal sealed class StorageQuotaRepository(KungFoodDbContext db) : IStorageQuo
                     at,
                     cancellationToken
                 );
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );
 
-    // Held until the transaction ends, so two admins saving at once change and record once each.
+    /// <summary>Takes the server settings lock until the transaction ends.</summary>
     private Task LockAsync(CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock({ServerSettingsRepository.Lock})",

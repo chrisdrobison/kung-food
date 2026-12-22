@@ -10,6 +10,6 @@ public static class SignalRServices
     public static void AddKungFoodSignalR(this IHostApplicationBuilder builder)
     {
         builder.Services.AddSignalR();
-        builder.Services.AddSingleton<IHouseholdNotices, SignalRHouseholdNotices>();
+        builder.Services.AddSingleton<ILiveNotices, SignalRLiveNotices>();
     }
 }

@@ -25,7 +25,7 @@ using KungFood.Testing;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// Scenario numbers are those of issue 461. The database is shared, so each test makes its own households.
+/// <summary>An admin deleting a household; scenario numbers are issue 461.</summary>
 public class DeletingAHousehold
 {
     private static readonly DateTimeOffset Noon = new(2026, 12, 19, 12, 0, 0, TimeSpan.Zero);
@@ -90,8 +90,8 @@ public class DeletingAHousehold
             new DeleteHousehold(admin, sam.Caller.HouseholdId, name, null)
         );
 
-        await Assert.That(old.HasError<SignInAgain>()).IsTrue();
-        await Assert.That(unknown.HasError<SignInAgain>()).IsTrue();
+        await Assert.That(old.HasError<RecentSignInRequired>()).IsTrue();
+        await Assert.That(unknown.HasError<RecentSignInRequired>()).IsTrue();
         await Assert.That((await ListedAsync(name)).Single().Deleting).IsFalse();
     }
 
@@ -446,7 +446,7 @@ public class DeletingAHousehold
             .Value
             .Households;
 
-    // Only the deletions: the household was suspended first, which is recorded too.
+    /// <summary>Lists the recorded actions for a household, including its suspension.</summary>
     private async Task<IReadOnlyList<AdminActionEntry>> ActionsAsync(Guid admin, Guid household) =>
         [
             .. (

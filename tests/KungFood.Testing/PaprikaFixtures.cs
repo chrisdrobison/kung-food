@@ -4,10 +4,7 @@ using System.Text.Json;
 
 namespace KungFood.Testing;
 
-/// <summary>
-/// Paprika export files built in code from invented recipes, in the shape the issue describes: a zip of <c>*.paprikarecipe</c> entries, each gzipped JSON.
-/// Nothing here is copied from a real export.
-/// </summary>
+/// <summary>Builds Paprika exports from invented recipes: a zip of gzipped JSON <c>*.paprikarecipe</c> entries.</summary>
 public static class PaprikaFixtures
 {
     /// <summary>The fields of an invented recipe; a test replaces or removes the ones it is about.</summary>

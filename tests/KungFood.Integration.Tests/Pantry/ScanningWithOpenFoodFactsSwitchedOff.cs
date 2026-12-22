@@ -6,7 +6,7 @@ using static KungFood.Integration.Tests.Pantry.PantryScenes;
 
 namespace KungFood.Integration.Tests.Pantry;
 
-// An instance whose settings say OpenFoodFacts:Enabled is false.
+/// <summary>Barcode scanning with OpenFoodFacts:Enabled false.</summary>
 public class ScanningWithOpenFoodFactsSwitchedOff
 {
     [ClassDataSource<UseCaseSystemWithoutOpenFoodFacts>(Shared = SharedType.PerTestSession)]

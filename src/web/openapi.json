@@ -18368,7 +18368,7 @@
               "null",
               "string"
             ],
-            "description": "The group\u0027s heading, or null for an unnamed group. Structured data has no groups, so today there is one unnamed group."
+            "description": "The group\u0027s heading, or null for an unnamed group."
           },
           "lines": {
             "type": "array",

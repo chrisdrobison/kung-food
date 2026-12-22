@@ -4,7 +4,7 @@ using OpenAI;
 
 namespace KungFood.DataSources.Models.OpenAI;
 
-/// <summary>An OpenAI chat client is bound to one model, so this keeps one per model the gateway asks for.</summary>
+/// <summary>A chat client that keeps one OpenAI client per requested model.</summary>
 internal sealed class PerModelChatClient(OpenAIClient client) : IChatClient
 {
     private readonly ConcurrentDictionary<string, IChatClient> _byModel = new();

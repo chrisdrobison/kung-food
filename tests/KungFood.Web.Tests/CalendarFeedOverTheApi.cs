@@ -8,8 +8,10 @@ using KungFood.Domain.Calendar;
 
 namespace KungFood.Web.Tests;
 
-// The calendar feed endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What the feed holds and when it works is tested on Postgres, in KungFood.Integration.Tests/Calendar.
+/// <summary>
+/// The calendar feed endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What the feed
+/// holds and when it works is tested on Postgres, in KungFood.Integration.Tests/Calendar.
+/// </summary>
 public class CalendarFeedOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

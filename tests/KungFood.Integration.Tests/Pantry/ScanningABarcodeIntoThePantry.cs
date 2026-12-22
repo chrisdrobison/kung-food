@@ -9,7 +9,7 @@ using static KungFood.Integration.Tests.Pantry.PantryScenes;
 
 namespace KungFood.Integration.Tests.Pantry;
 
-// Looking up a barcode and remembering it, on real Postgres and the real Open Food Facts adapter against StandInOpenFoodFacts.
+/// <summary>Looking up and remembering a barcode against stand-in Open Food Facts.</summary>
 public class ScanningABarcodeIntoThePantry
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

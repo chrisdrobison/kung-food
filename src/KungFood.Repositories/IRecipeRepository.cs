@@ -17,10 +17,8 @@ public interface IRecipeRepository
     );
 
     /// <summary>
-    /// The household's recipes that match <paramref name="text"/> in their title, ingredient lines, notes or steps, best first,
-    /// at most <paramref name="limit"/> of them. Each carries where it matched unless the title did. A search nothing matches is empty.
-    /// Only recipes that have all of <paramref name="tagKeys"/> are searched. Tags are searched too.
-    /// With <paramref name="cookbookId"/> only recipes in that cookbook are searched.
+    /// The household's recipes that match <paramref name="text"/> in their title, lines, notes, steps or tags, best first, among those with
+    /// all of <paramref name="tagKeys"/> and in the cookbook.
     /// </summary>
     Task<IReadOnlyList<RecipeListing>> SearchAsync(
         Guid householdId,
@@ -119,10 +117,8 @@ public interface IRecipeRepository
     );
 
     /// <summary>
-    /// Replaces the recipe's title, groups, lines and steps with those of <paramref name="recipe"/>, which carries the next version.
-    /// Rows whose ids it names are kept, in their new place and order; the others are removed. Nothing changes and false
-    /// comes back when the household has no such recipe or its stored version is not <paramref name="expectedVersion"/>.
-    /// The new state is kept as a version of the recipe's history, saved by <paramref name="savedBy"/> (an account's id converts to it), in the same transaction.
+    /// Replaces the recipe's content with that of <paramref name="recipe"/> and keeps it as a version. False, with nothing changed, unless
+    /// the stored version is <paramref name="expectedVersion"/>.
     /// </summary>
     Task<bool> ReplaceAsync(
         Guid householdId,
@@ -132,10 +128,7 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>
-    /// Removes the recipe with its groups, lines, steps, links and saved versions in one transaction. False, with nothing changed,
-    /// when the household has no such recipe. Deleting a recipe removes it.
-    /// </summary>
+    /// <summary>Deletes the recipe with its groups, lines, steps, links and versions; false when the household lacks it.</summary>
     Task<bool> RemoveAsync(
         Guid householdId,
         Guid recipeId,

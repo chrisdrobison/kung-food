@@ -15,8 +15,10 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The API host with nothing behind it: Wolverine's own test bus answers each message with what the test told it to,
-// so a request runs the route, the access policy, the binding and the mapping to HTTP, and no handler or repository.
+/// <summary>
+/// The API host with nothing behind it: Wolverine's own test bus answers each message with what the test told it to, so a request runs the
+/// route, the access policy, the binding and the mapping to HTTP, and no handler or repository.
+/// </summary>
 internal sealed class EdgeOnlySite : IDisposable
 {
     // Identity's name for the session cookie's scheme, spelled out because Identity stays in the web project.

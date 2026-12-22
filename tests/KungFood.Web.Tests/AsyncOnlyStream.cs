@@ -1,6 +1,6 @@
 namespace KungFood.Web.Tests;
 
-// A response body as Kestrel gives it: it cannot seek or be read, and a synchronous write throws.
+/// <summary>A write-only, unseekable stream that throws on synchronous writes.</summary>
 internal sealed class AsyncOnlyStream : Stream
 {
     private readonly MemoryStream _kept = new();

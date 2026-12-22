@@ -8,7 +8,7 @@ namespace KungFood.Domain.Imports;
 /// </summary>
 public static class LineDoubt
 {
-    public static bool Of(string text, Quantity? quantity, string? food)
+    public static bool IsDoubtful(string text, Quantity? quantity, string? food)
     {
         if (food is null)
             return false;

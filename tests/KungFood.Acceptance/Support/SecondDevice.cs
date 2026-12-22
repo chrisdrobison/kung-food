@@ -2,7 +2,7 @@ using KungFood.Acceptance.Screens;
 
 namespace KungFood.Acceptance.Support;
 
-// The same person's other phone or laptop, started only in a scenario that asks for it.
+/// <summary>The same person's other device, started only when a scenario asks.</summary>
 public sealed class SecondDevice
 {
     public Device Device { get; } = new();

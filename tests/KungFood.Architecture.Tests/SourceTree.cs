@@ -39,7 +39,7 @@ internal static class SourceTree
     // Added to every project by Directory.Packages.props; they run at build time and ship no code.
     private static readonly string[] BuildTools = ["CSharpier.MsBuild"];
 
-    // Every package the project resolves, including transitive ones, apart from the build tools.
+    /// <summary>Reads every package the project resolves, transitive ones included, build tools excluded.</summary>
     public static IReadOnlyList<string> ResolvedPackages(string project, string area = "src")
     {
         var assets = Path.Combine(ProjectDirectory(project, area), "obj", "project.assets.json");
@@ -55,7 +55,7 @@ internal static class SourceTree
         ];
     }
 
-    // Hand-written C# under the given top-level folders: no build output, packages, migrations or generated code.
+    /// <summary>Reads hand-written C# under the folders, skipping build output, migrations and generated code.</summary>
     public static IReadOnlyList<SourceFile> CSharpFiles(params string[] areas) =>
         [
             .. areas

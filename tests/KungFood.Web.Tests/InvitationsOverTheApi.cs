@@ -11,8 +11,10 @@ using HouseholdRole = KungFood.Domain.Households.HouseholdRole;
 
 namespace KungFood.Web.Tests;
 
-// The invitation endpoints a household's owners use, and nothing behind them (EdgeOnlySite).
-// What an invitation does is tested on Postgres in KungFood.Integration.Tests/Invitations, and the full journey over the real API there too.
+/// <summary>
+/// The invitation endpoints a household's owners use, and nothing behind them (EdgeOnlySite). What an invitation does is tested on Postgres
+/// in KungFood.Integration.Tests/Invitations, and the full journey over the real API there too.
+/// </summary>
 public class InvitationsOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

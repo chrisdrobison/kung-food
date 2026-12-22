@@ -10,8 +10,11 @@ using KungFood.Domain.OAuth;
 
 namespace KungFood.Web.Tests;
 
-// The consent endpoints and the server's metadata document, with each answer a handler can give stubbed at the bus (EdgeOnlySite).
-// The code flow itself is tested on the real system in KungFood.Integration.Tests/OAuth; the rules of a document and a scope in KungFood.Specs/Rules/OAuth.
+/// <summary>
+/// The consent endpoints and the server's metadata document, with each answer a handler can give stubbed at the bus (EdgeOnlySite). The
+/// code flow itself is tested on the real system in KungFood.Integration.Tests/OAuth; the rules of a document and a scope in
+/// KungFood.Specs/Rules/OAuth.
+/// </summary>
 public class OAuthOverTheApi
 {
     private static readonly Guid Sam = Guid.NewGuid();

@@ -1,10 +1,10 @@
 namespace KungFood.Repositories;
 
 /// <summary>
-/// The text a person would see on a page, for a model to read; when it shows almost nothing, the title and description of the video in its YouTube data, else its long description. It works on the HTML it is handed and does no I/O. It never throws
-/// for any text, and returns an empty string when there is neither. The result is at most <c>ReadableText.MaxCharacters</c> long.
+/// Reads the text a person would see on a page, or the description of its video when there is almost none. Never throws; empty when there
+/// is neither.
 /// </summary>
 public interface IReadableText
 {
-    string Of(string html);
+    string ExtractText(string html);
 }

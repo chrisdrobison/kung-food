@@ -81,8 +81,8 @@ public class RepositoriesKeptApart
         await using var scope = services.CreateAsyncScope();
         var households = scope.ServiceProvider.GetRequiredService<IHouseholdRepository>();
 
-        var ofA = await households.ForAccountAsync(seeded.AccountA);
-        var ofB = await households.ForAccountAsync(seeded.AccountB);
+        var ofA = await households.ListForAccountAsync(seeded.AccountA);
+        var ofB = await households.ListForAccountAsync(seeded.AccountB);
 
         await Assert
             .That(ofA.Select(h => h.Id))
@@ -91,6 +91,6 @@ public class RepositoriesKeptApart
             .That(ofA.Single(h => h.Id == seeded.HouseholdB).Members.Select(m => m.AccountId))
             .IsEquivalentTo([seeded.AccountA, seeded.AccountB]);
         await Assert.That(ofB.Select(h => h.Id)).IsEquivalentTo([seeded.HouseholdB]);
-        await Assert.That(await households.ForAccountAsync(Guid.NewGuid())).IsEmpty();
+        await Assert.That(await households.ListForAccountAsync(Guid.NewGuid())).IsEmpty();
     }
 }

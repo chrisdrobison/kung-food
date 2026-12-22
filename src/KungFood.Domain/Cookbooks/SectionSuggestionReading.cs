@@ -31,7 +31,7 @@ public static class SectionSuggestionReading
             if (CookbookRules.NameProblem(name) is not null)
                 continue;
 
-            var key = TextKey.Of(name);
+            var key = TextKey.BuildTextKey(name);
             var at = groups.FindIndex(g => g.Key == key);
             if (at < 0)
             {

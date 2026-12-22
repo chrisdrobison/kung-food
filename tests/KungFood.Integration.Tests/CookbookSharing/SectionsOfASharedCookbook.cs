@@ -9,7 +9,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.CookbookSharing;
 
-// Scenario numbers are those of issue 378. Household A has the cookbook and B reads or edits it.
+/// <summary>Sections of a cookbook A shares with B to read or edit (issue 378).</summary>
 public class SectionsOfASharedCookbook
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

@@ -28,7 +28,7 @@ public class BringingAnAssistantsRecipeBackIn
         await Assert.That(restore.Summary!.Added).IsEqualTo(1);
         var listing = (await App.RecipesOf(lee)).Single();
         var provenance = (await App.Read(lee, listing.Id)).Provenance!;
-        await Assert.That(provenance.Method).IsEqualTo(ExtractedMethod.AssistantSaved);
+        await Assert.That(provenance.Method).IsEqualTo(ExtractionSource.AssistantSaved);
         await Assert.That(provenance.Kind).IsEqualTo(RecipeSourceKind.Assistant);
         await Assert.That(provenance.AssistantTokenName).IsEqualTo("Claude Code on my laptop");
         await Assert.That(provenance.AssistantTokenId).IsNull();

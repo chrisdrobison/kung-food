@@ -10,8 +10,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KungFood.Web.Tests;
 
-// A real SignalR client against the host with nothing behind the bus (EdgeOnlySite): the notice is sent through the real SignalR notices.
-// That a change to the list sends one is tested on Postgres, in KungFood.Integration.Tests/Shopping.
+/// <summary>
+/// A real SignalR client against the host with nothing behind the bus (EdgeOnlySite): the notice is sent through the real SignalR notices.
+/// That a change to the list sends one is tested on Postgres, in KungFood.Integration.Tests/Shopping.
+/// </summary>
 public class LiveShoppingListOverTheApi
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
@@ -41,8 +43,8 @@ public class LiveShoppingListOverTheApi
             LiveEntity entity = LiveEntity.ShoppingList
         ) =>
             Site
-                .Services.GetRequiredService<IHouseholdNotices>()
-                .ChangedAsync(household, entity, version);
+                .Services.GetRequiredService<ILiveNotices>()
+                .NotifyChangedAsync(household, entity, version);
 
         public HubConnection Connection(Guid household, Guid? account)
         {
@@ -98,7 +100,7 @@ public class LiveShoppingListOverTheApi
         );
     }
 
-    // StartAsync returns before the hub has joined the group; the hub answers a call, even to a method it does not have, only after.
+    /// <summary>Starts the connection and waits until the hub has joined its group.</summary>
     private static async Task JoinAsync(HubConnection connection)
     {
         await connection.StartAsync();

@@ -63,7 +63,7 @@ public static class CalendarFeedText
             _ => view.Title ?? "Recipe",
         };
 
-    // Each part is escaped on its own, so the separators between them stay the escape for a newline.
+    /// <summary>Builds an event's description, escaping each part on its own.</summary>
     private static string Description(PlannedMealView view, IReadOnlyList<Eater> roster)
     {
         var names = roster.Where(e => view.EaterIds.Contains(e.Id)).Select(e => e.Name).ToList();
@@ -115,7 +115,7 @@ public static class CalendarFeedText
         return escaped.ToString();
     }
 
-    // A fold is a line end and a space, which counts in the 75 octets of the line it starts; a character is never cut.
+    /// <summary>Appends a line folded at 75 octets without splitting a character.</summary>
     private static void Line(StringBuilder text, string line)
     {
         var used = 0;

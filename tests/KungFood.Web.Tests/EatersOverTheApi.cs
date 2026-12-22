@@ -11,8 +11,11 @@ using DomainFlag = KungFood.Domain.Eaters.DietaryFlag;
 
 namespace KungFood.Web.Tests;
 
-// The eater endpoints and nothing behind them (EdgeOnlySite); the foods an eater does not eat have their own file's worth of wire shape in FoodsAnEaterDoesNotEatOverTheApi.
-// What an eater is, and how a name and flags are kept, is tested in KungFood.Specs/Rules/Eaters and on Postgres in KungFood.Integration.Tests/Eaters.
+/// <summary>
+/// The eater endpoints and nothing behind them (EdgeOnlySite); the foods an eater does not eat have their own file's worth of wire shape in
+/// FoodsAnEaterDoesNotEatOverTheApi. What an eater is, and how a name and flags are kept, is tested in KungFood.Specs/Rules/Eaters and on
+/// Postgres in KungFood.Integration.Tests/Eaters.
+/// </summary>
 public class EatersOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();

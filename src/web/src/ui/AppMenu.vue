@@ -35,7 +35,7 @@ function flush() {
   run?.()
 }
 
-// Reka returns focus to the button on a timer of its own; waiting two timers puts this after it.
+/** Runs the chosen item after Reka has returned focus, two timers later. */
 const afterClose = () => void setTimeout(() => setTimeout(flush, 0), 0)
 onBeforeUnmount(() => clearTimeout(fallback))
 

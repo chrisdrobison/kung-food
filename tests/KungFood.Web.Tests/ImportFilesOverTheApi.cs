@@ -10,13 +10,15 @@ using static KungFood.Web.Tests.ImportsEdge;
 
 namespace KungFood.Web.Tests;
 
-// The file upload endpoint and nothing behind it: the multipart binding, the size limit at the edge and each refusal a handler can give.
-// Which bytes are a PDF, a Word file or a photo is tested on Postgres, in KungFood.Integration.Tests/Imports.
+/// <summary>
+/// The file upload endpoint and nothing behind it: the multipart binding, the size limit at the edge and each refusal a handler can give.
+/// Which bytes are a PDF, a Word file or a photo is tested on Postgres, in KungFood.Integration.Tests/Imports.
+/// </summary>
 public class ImportFilesOverTheApi
 {
     private static readonly string FilesPath = $"{Root}/files";
 
-    // Answers every StartFileImport as given and keeps the commands it got.
+    /// <summary>Answers every StartFileImport as given and keeps the commands it got.</summary>
     private static List<StartFileImport> Answering(EdgeOnlySite site, Result<Import> answer)
     {
         var got = new List<StartFileImport>();

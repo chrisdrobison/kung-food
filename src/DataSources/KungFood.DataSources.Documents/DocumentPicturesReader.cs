@@ -5,7 +5,7 @@ namespace KungFood.DataSources.Documents;
 
 internal sealed class DocumentPicturesReader : IDocumentPictures
 {
-    public DocumentPicturesOutcome Of(byte[] content, ImportFileKind kind)
+    public DocumentPicturesOutcome ReadPictures(byte[] content, ImportFileKind kind)
     {
         try
         {

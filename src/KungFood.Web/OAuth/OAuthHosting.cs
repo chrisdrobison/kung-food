@@ -11,7 +11,7 @@ internal static class OAuthHosting
     public static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
     public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(30);
 
-    /// <summary>OpenIddict's own default, kept on purpose: a refresh that races another by seconds is answered, a replay later is not.</summary>
+    /// <summary>How long a used refresh token is still accepted, for racing refreshes.</summary>
     public static readonly TimeSpan RefreshReuseLeeway = TimeSpan.FromSeconds(30);
 
     public static WebApplicationBuilder AddOAuth(this WebApplicationBuilder builder)
@@ -22,7 +22,7 @@ internal static class OAuthHosting
         builder.Services.AddScoped<IOAuthAccessTokens, OpenIddictAccessTokens>();
         builder.Services.AddSingleton<
             IConfigureOptions<OpenIddictServerOptions>,
-            OAuthSigningKeyOptions
+            ConfigureOAuthSigningKey
         >();
         builder.Services.AddSingleton<OAuthConsentTickets>();
         builder.Services.AddHostedService<OAuthPruning>();

@@ -4,7 +4,9 @@ using System.Text.Json;
 
 namespace KungFood.Web.Tests;
 
-// Raw JSON-RPC over the Streamable HTTP transport: one POST per message, the answer a JSON body or one server-sent event.
+/// <summary>
+/// Raw JSON-RPC over the Streamable HTTP transport: one POST per message, the answer a JSON body or one server-sent event.
+/// </summary>
 internal static class McpWire
 {
     public static async Task<McpAnswer> PostAsync(

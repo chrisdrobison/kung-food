@@ -14,7 +14,7 @@ internal sealed class ServerSettingsRepository(KungFoodDbContext db) : IServerSe
             ? ServerSettingNames.SignUpModeOf(row.SignUpMode)
             : SignUpMode.Open;
 
-    public Task<AdminChange> SetSignUpModeAsync(
+    public Task<AdminActionResult> SetSignUpModeAsync(
         Guid adminId,
         SignUpMode mode,
         DateTimeOffset at,
@@ -33,7 +33,7 @@ internal sealed class ServerSettingsRepository(KungFoodDbContext db) : IServerSe
                     ? SignUpMode.Open
                     : ServerSettingNames.SignUpModeOf(row.SignUpMode);
                 if (current == mode)
-                    return AdminChange.Unchanged;
+                    return AdminActionResult.Unchanged;
 
                 if (row is null)
                     db.ServerSettings.Add(
@@ -64,7 +64,7 @@ internal sealed class ServerSettingsRepository(KungFoodDbContext db) : IServerSe
                     }
                 );
                 await db.SaveChangesAsync(cancellationToken);
-                return AdminChange.Changed;
+                return AdminActionResult.Changed;
             },
             cancellationToken
         );

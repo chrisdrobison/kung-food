@@ -17,16 +17,19 @@ public interface IStorageQuotaRepository
 
     Task<int?> SavedDefaultAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Saves the default; what is already saved changes and records nothing.</summary>
-    Task<AdminChange> SetDefaultAsync(
+    /// <summary>Saves the default. Saving the value it already has records nothing.</summary>
+    Task<AdminActionResult> SetDefaultAsync(
         Guid adminId,
         int megabytes,
         DateTimeOffset at,
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Saves the household's own quota, or takes it away when <paramref name="megabytes"/> is null; what is already there changes and records nothing. An unknown household is <see cref="AdminChange.NoSuchHousehold"/>.</summary>
-    Task<AdminChange> SetHouseholdAsync(
+    /// <summary>
+    /// Saves the household's own quota, or removes it when <paramref name="megabytes"/> is null. Saving what it already has records
+    /// nothing.
+    /// </summary>
+    Task<AdminActionResult> SetHouseholdQuotaAsync(
         Guid adminId,
         Guid householdId,
         int? megabytes,

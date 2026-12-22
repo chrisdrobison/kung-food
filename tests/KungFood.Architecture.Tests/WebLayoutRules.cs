@@ -1,6 +1,6 @@
 namespace KungFood.Architecture.Tests;
 
-// The root of the web project holds the entry point and the assembly attributes; the rest has a folder.
+/// <summary>The web project's root holds only the entry point and assembly attributes.</summary>
 public class WebLayoutRules
 {
     private static readonly string WebDirectory = Path.Combine(

@@ -22,7 +22,7 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
             new PutObjectRequest
             {
                 BucketName = options.Bucket,
-                Key = BlobKeys.For(householdId, id),
+                Key = BlobKeys.ComposeKey(householdId, id),
                 InputStream = new MemoryStream(blob.Content),
                 ContentType = blob.ContentType,
                 // Cloudflare R2 refuses an upload signed in chunks.
@@ -44,7 +44,7 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
         {
             using var response = await s3.GetObjectAsync(
                 options.Bucket,
-                BlobKeys.For(householdId, id),
+                BlobKeys.ComposeKey(householdId, id),
                 cancellationToken
             );
             return new Blob(
@@ -64,7 +64,7 @@ internal sealed class S3BlobStore(IAmazonS3 s3, BlobStoreOptions options) : IBlo
         CancellationToken cancellationToken = default
     )
     {
-        var key = BlobKeys.For(householdId, id);
+        var key = BlobKeys.ComposeKey(householdId, id);
 
         try
         {

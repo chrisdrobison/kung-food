@@ -1,6 +1,6 @@
 namespace KungFood.DataSources.Postgres.Imports;
 
-// Quantity parts are decimal strings: a JSON number would round a numerator beyond what a double holds.
+/// <summary>A draft line as stored in JSON, with quantity parts as decimal strings.</summary>
 internal sealed record ImportDraftLineSnapshot(
     string Text,
     string? Numerator,

@@ -3,7 +3,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.FoodWeights.Tests;
 
-// The USDA files are not in the repository, so the script cannot be re-run here; these checks hold the two checked-in files together.
+/// <summary>Checks that the checked-in weight files agree; the USDA files are not in the repository.</summary>
 public class TheCheckedInWeights
 {
     private static readonly string Data = Path.Combine(Root(), "src", "KungFood.Domain", "Data");

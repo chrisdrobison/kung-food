@@ -49,7 +49,7 @@ public class RecipesKeptApart
         var recipes = scope.ServiceProvider.GetRequiredService<IRecipeRepository>();
         var provenance = new RecipeProvenance(
             new Uri("https://www.recipes.example/dressing?x=1"),
-            ExtractedMethod.Microdata,
+            ExtractionSource.Microdata,
             Guid.NewGuid(),
             new DateTimeOffset(2026, 12, 8, 9, 30, 0, TimeSpan.Zero),
             3
@@ -75,7 +75,7 @@ public class RecipesKeptApart
         await Assert.That(replaced).IsTrue();
         await Assert.That(read!.Title).IsEqualTo("Better dressing");
         await Assert.That(read.Provenance!.SourceUrl).IsEqualTo(provenance.SourceUrl);
-        await Assert.That(read.Provenance.Method).IsEqualTo(ExtractedMethod.Microdata);
+        await Assert.That(read.Provenance.Method).IsEqualTo(ExtractionSource.Microdata);
         await Assert.That(read.Provenance.ImportId).IsEqualTo(provenance.ImportId);
         await Assert
             .That(read.Provenance.ImportedAt.ToUnixTimeSeconds())
@@ -97,7 +97,7 @@ public class RecipesKeptApart
         var tokenId = Guid.NewGuid();
         var provenance = new RecipeProvenance(
             new Uri("https://cooks.example/stew"),
-            ExtractedMethod.AssistantSaved,
+            ExtractionSource.AssistantSaved,
             null,
             new DateTimeOffset(2026, 12, 8, 9, 30, 0, TimeSpan.Zero),
             2,
@@ -126,7 +126,7 @@ public class RecipesKeptApart
         var read = await recipes.FindAsync(seeded.HouseholdA, recipe.Id);
         var soup = await recipes.FindAsync(seeded.HouseholdA, noAddress.Id);
         await Assert.That(read!.Title).IsEqualTo("Better stew");
-        await Assert.That(read.Provenance!.Method).IsEqualTo(ExtractedMethod.AssistantSaved);
+        await Assert.That(read.Provenance!.Method).IsEqualTo(ExtractionSource.AssistantSaved);
         await Assert.That(read.Provenance.Kind).IsEqualTo(RecipeSourceKind.Assistant);
         await Assert.That(read.Provenance.ImportId).IsNull();
         await Assert.That(read.Provenance.AssistantTokenName).IsEqualTo("Claude Code on my laptop");
@@ -435,7 +435,7 @@ public class RecipesKeptApart
         {
             Provenance = new RecipeProvenance(
                 source,
-                ExtractedMethod.JsonLd,
+                ExtractionSource.JsonLd,
                 Guid.NewGuid(),
                 new DateTimeOffset(2026, 12, 8, 9, 30, 0, TimeSpan.Zero),
                 1

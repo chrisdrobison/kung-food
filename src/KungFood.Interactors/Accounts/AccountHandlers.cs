@@ -151,7 +151,10 @@ public static class AccountHandlers
         TimeProvider time,
         CancellationToken cancellationToken
     ) =>
-        await accounts.PasswordByEmailAsync(AccountRules.CleanEmail(query.Email), cancellationToken)
+        await accounts.FindPasswordByEmailAsync(
+            AccountRules.CleanEmail(query.Email),
+            cancellationToken
+        )
             is var (accountId, password)
             ? ToCheck(accountId, password, time)
             : Result.Fail<PasswordToCheck>(new NoPassword());
@@ -162,7 +165,7 @@ public static class AccountHandlers
         TimeProvider time,
         CancellationToken cancellationToken
     ) =>
-        await accounts.PasswordAsync(query.AccountId, cancellationToken) is { } password
+        await accounts.FindPasswordAsync(query.AccountId, cancellationToken) is { } password
             ? ToCheck(query.AccountId, password, time)
             : Result.Fail<PasswordToCheck>(new NoPassword());
 
@@ -174,7 +177,9 @@ public static class AccountHandlers
     )
     {
         var now = time.GetUtcNow();
-        if (await accounts.PasswordAsync(command.AccountId, cancellationToken) is not { } stored)
+        if (
+            await accounts.FindPasswordAsync(command.AccountId, cancellationToken) is not { } stored
+        )
             return Result.Fail(new NoPassword());
 
         if (PasswordRules.IsLocked(stored.LockedUntil, now))
@@ -270,7 +275,12 @@ public static class AccountHandlers
         CancellationToken cancellationToken
     ) =>
         PasswordResetRules.HashOf(command.Token) is { } hash
-        && await resets.UseAsync(hash, command.PasswordHash, time.GetUtcNow(), cancellationToken)
+        && await resets.ResetPasswordAsync(
+            hash,
+            command.PasswordHash,
+            time.GetUtcNow(),
+            cancellationToken
+        )
             ? Result.Ok()
             : Result.Fail(new PasswordResetNotUsable());
 
@@ -287,7 +297,8 @@ public static class AccountHandlers
         HasPassword query,
         IAccountRepository accounts,
         CancellationToken cancellationToken
-    ) => Result.Ok(await accounts.PasswordAsync(query.AccountId, cancellationToken) is not null);
+    ) =>
+        Result.Ok(await accounts.FindPasswordAsync(query.AccountId, cancellationToken) is not null);
 
     public static async Task<Result> Handle(
         CheckSignIn query,
@@ -323,7 +334,7 @@ public static class AccountHandlers
         ListPasskeys query,
         IAccountRepository accounts,
         CancellationToken cancellationToken
-    ) => Result.Ok(await accounts.PasskeysAsync(query.AccountId, cancellationToken));
+    ) => Result.Ok(await accounts.ListPasskeysAsync(query.AccountId, cancellationToken));
 
     public static async Task<Result<Passkey>> Handle(
         GetPasskey query,
@@ -487,7 +498,7 @@ public static class AccountHandlers
         ListExternalLogins query,
         IAccountRepository accounts,
         CancellationToken cancellationToken
-    ) => Result.Ok(await accounts.ExternalLoginsAsync(query.AccountId, cancellationToken));
+    ) => Result.Ok(await accounts.ListExternalLoginsAsync(query.AccountId, cancellationToken));
 
     public static async Task<Result> Handle(
         CheckSignUpInvite query,
@@ -518,8 +529,7 @@ public static class AccountHandlers
             _ => Result.Fail(new InvitationNotUsable()),
         };
 
-    // The one check where an account is created: a token must be usable whatever the mode, and without one the server must be open.
-    // A household invitation is looked up first, then a sign-up invite, which also binds the email.
+    /// <summary>Finds why a sign-up is refused, and whether a sign-up invite admits it.</summary>
     private static async Task<(Error? Refusal, bool BySignUpInvite)> SignUpRefusal(
         string? invitationToken,
         string email,

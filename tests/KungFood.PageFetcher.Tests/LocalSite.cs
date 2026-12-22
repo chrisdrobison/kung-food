@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.PageFetcher.Tests;
 
-// A web server on a loopback port that answers each request with the handler a test gives it.
+/// <summary>A loopback web server that answers with the handler a test gives it.</summary>
 internal sealed class LocalSite : IAsyncDisposable
 {
     private readonly WebApplication _app;

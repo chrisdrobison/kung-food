@@ -5,7 +5,7 @@ namespace KungFood.Web.Auth;
 
 internal static class GoogleHosting
 {
-    // Authorization code flow with PKCE. The handler checks state, nonce, issuer, audience and signature.
+    /// <summary>Adds Google sign-in: authorization code flow with PKCE.</summary>
     public static AuthenticationBuilder AddGoogleSignIn(
         this AuthenticationBuilder authentication,
         GoogleSettings settings

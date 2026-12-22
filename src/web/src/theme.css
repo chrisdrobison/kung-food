@@ -183,7 +183,7 @@
   --ui-error: var(--color-red-400);
 }
 
-/* Cook mode: its own amber night palette in both app themes, and the control sizes it has always had. */
+/** Cook mode's amber night palette and control sizes, in both app themes. */
 .kf-night {
   color-scheme: dark;
   --kf-ground: #121416;

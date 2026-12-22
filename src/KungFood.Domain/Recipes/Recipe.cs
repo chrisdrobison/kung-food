@@ -3,12 +3,10 @@ using KungFood.Domain.RecipePhotos;
 
 namespace KungFood.Domain.Recipes;
 
-/// <summary>
-/// A recipe: a title, ordered ingredient groups and ordered step groups. <paramref name="Version"/> starts at 1 and
-/// goes up by one on every update. <paramref name="Provenance"/> is set when the recipe was saved from an import and never changes after.
-/// <paramref name="Photo"/> is kept beside the recipe and is not part of any version: handlers fill it in when they read, and saving or restoring a version never touches it.
-/// <see cref="Yield"/>, the three times (whole minutes), <see cref="Notes"/> and <see cref="Tags"/> are content: kept in every version, shown in its history and restored with it.
-/// </summary>
+/// <summary>A recipe: a title, ordered ingredient groups and ordered step groups, with its yield, times, notes and tags.</summary>
+/// <param name="Version">Starts at 1 and goes up by one on every update.</param>
+/// <param name="Provenance">Where an imported recipe came from; never changes.</param>
+/// <param name="Photo">The photo kept beside the recipe, in no version of it.</param>
 public sealed record Recipe(
     Guid Id,
     string Title,

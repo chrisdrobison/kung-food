@@ -3,13 +3,13 @@ using KungFood.Domain.Recipes;
 
 namespace KungFood.Domain.Pantry;
 
-/// <summary>
-/// What the pantry says of one recipe: <paramref name="Missing"/> are the names of its foods to buy and <paramref name="Substituted"/>
-/// those to buy that something on hand can stand in for, once each, in recipe order; <paramref name="Unrecognised"/> counts the lines
-/// the catalogue does not know; <paramref name="Lines"/> are the fits of the lines with text; <paramref name="UseSoon"/> are the foods
-/// of those lines that are due soon in the pantry, once each, soonest first, then by name; the food a substitute would use is not
-/// one of them. A to-buy line with no substitute names at most two similar foods on hand in <see cref="RecipeLineFit.Similar"/> and stays to buy. Amounts are not compared. A pantry with nothing on hand is not <paramref name="Stocked"/> and says nothing.
-/// </summary>
+/// <summary>What the pantry says of one recipe. Amounts are not compared.</summary>
+/// <param name="Stocked">Whether the pantry has anything on hand; when not, the rest is empty.</param>
+/// <param name="Missing">The names of the foods to buy, once each, in recipe order.</param>
+/// <param name="Substituted">The names of the foods something on hand can stand in for, once each, in recipe order.</param>
+/// <param name="Unrecognised">How many lines the catalogue does not know.</param>
+/// <param name="Lines">The fits of the lines with text.</param>
+/// <param name="UseSoon">The recipe's foods due soon in the pantry, soonest first, without those only a substitute would use.</param>
 public sealed record RecipePantryFit(
     bool Stocked,
     IReadOnlyList<string> Missing,
@@ -42,14 +42,14 @@ public sealed record RecipePantryFit(
                 var fit = PantryRules.LineFitOf(food, onHand, outOfStock);
                 var substitute =
                     fit == LineFit.ToBuy
-                        ? substitutes.For(food!.Id, catalogue, onHand, outOfStock)
+                        ? substitutes.FindSubstitute(food!.Id, catalogue, onHand, outOfStock)
                         : null;
                 IReadOnlyList<string> alike =
                     fit == LineFit.ToBuy && substitute is null
                         ?
                         [
                             .. similar
-                                .For(food!.Id)
+                                .FindSimilar(food!.Id)
                                 .Where(onHand.Contains)
                                 .Select(catalogue.Find)
                                 .OfType<Food>()

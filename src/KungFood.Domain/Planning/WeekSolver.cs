@@ -1,15 +1,7 @@
 namespace KungFood.Domain.Planning;
 
 /// <summary>
-/// Chooses a recipe for each night as a whole week: a beam search over nights in date order. Each night offers its best
-/// <see cref="PerNight"/> candidates by night points; the <see cref="Beam"/> best partial weeks by night points plus week points
-/// (<see cref="WeekProposalScoring.ForJoining"/>, meals already planned included) go on; a recipe is used at most once. Equal points
-/// break by <see cref="WeekTieBreak"/>, then by id, at every step, so the same facts and week always give the same answer.
-/// A locked night keeps its one candidate. Leftovers nights are chosen in the same search: a night that is not locked may be the leftovers
-/// of the earliest pick before it, one to <see cref="LeftoversReach"/> days earlier, that no other leftovers night is of.
-/// Preferences are points (<see cref="WeekProposalScoring.ForPreferences"/>) added as each meal joins the week; so the 40 cannot cut every
-/// recipe of a kind asked for, the <see cref="KindCut"/> best of each such kind are always among a night's candidates, and so are the
-/// <see cref="UseUpCut"/> best that use each of the <see cref="UseUpFoodsCut"/> soonest foods to use up, on nights up to its date.
+/// Chooses a recipe for each night by a beam search over the whole week. The same facts and week always give the same answer (ADR 0076).
 /// </summary>
 public static class WeekSolver
 {
@@ -21,7 +13,7 @@ public static class WeekSolver
     public const int UseUpCut = 5;
     public const int UseUpFoodsCut = 8;
 
-    // A night's slot: a recipe pick (or none), or leftovers of the night at index Source.
+    /// <summary>A night's slot: a recipe pick, none, or leftovers of the night at Source.</summary>
     private sealed record Slot(WeekCandidate? Pick, int? Source = null);
 
     private sealed record Partial(
@@ -236,7 +228,7 @@ public static class WeekSolver
         return solved;
     }
 
-    // Every meal of the week but the pick on night `skip`: the planned meals and the other picks.
+    /// <summary>Lists the planned meals and every pick except the one on night <paramref name="skip"/>.</summary>
     private static List<PlacedMeal> RestOfWeek(Partial week, int plannedCount, int skip)
     {
         var rest = week.Placed.ToList();
@@ -247,7 +239,7 @@ public static class WeekSolver
     private static bool CoversLeftovers(Partial week, int night) =>
         week.Slots.Any(s => s.Source == night);
 
-    // The earliest unused pick one to LeftoversReach days before night i, so later nights keep the nearer ones.
+    /// <summary>Finds the earliest unused pick one to LeftoversReach days before night <paramref name="i"/>.</summary>
     private static int? SourceFor(Partial week, IReadOnlyList<SolverNight> nights, int i)
     {
         for (var j = 0; j < i; j++)

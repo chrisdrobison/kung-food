@@ -27,7 +27,7 @@ export function useRecipePhoto(recipeId: string, initial: RecipePhotoDetail | nu
     clearTimeout(timer)
   }
 
-  // Reading stops when the photo settles, the page is hidden or the server cannot be reached.
+  /** Polls the photo until it settles, the page is hidden or the server is unreachable. */
   function poll() {
     stopPolling()
     if (!alive || photo.value?.state !== 'Processing' || document.hidden) return

@@ -12,7 +12,7 @@ internal static class HandlerSource
         @"\[WolverineHandler\]|\bIWolverineHandler\b|\b(?:Handle|HandleAsync|Consume|ConsumeAsync)\s*\(\s*(?:\[[^\]]*\]\s*)?[\w.<>?,\[\]]+\s+\w+"
     );
 
-    // Every hand-written file that declares a handler, wherever it lives.
+    /// <summary>Reads every hand-written file that declares a handler.</summary>
     public static IReadOnlyList<SourceFile> HandlerFiles() =>
         [
             .. SourceTree
@@ -23,7 +23,7 @@ internal static class HandlerSource
                 .Where(file => IsHandlerFile(file.Text)),
         ];
 
-    // ASP.NET Core's authorization result handler and OpenIddict's event handlers have a HandleAsync of their own; they are not message handlers.
+    /// <summary>Tells whether source declares a message handler, not an ASP.NET Core or OpenIddict HandleAsync.</summary>
     public static bool IsHandlerFile(string source) =>
         HandlerSignals.IsMatch(source)
         && !source.Contains("IAuthorizationMiddlewareResultHandler", StringComparison.Ordinal)

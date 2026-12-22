@@ -5,7 +5,6 @@ namespace KungFood.Repositories;
 /// <summary>Where imports are kept. An import of another household reads as absent.</summary>
 public interface IImportRepository
 {
-    /// <summary>Keeps a new import in the household.</summary>
     Task AddAsync(Guid householdId, Import import, CancellationToken cancellationToken = default);
 
     /// <summary>The import, or null when the household has none with that id.</summary>
@@ -19,11 +18,14 @@ public interface IImportRepository
     Task<bool> MarkFetchedAsync(
         Guid householdId,
         Guid importId,
-        PageSnapshot snapshot,
+        ImportSnapshot snapshot,
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Keeps the draft of a fetched or drafted import, replacing any earlier one, and with <paramref name="fetchImage"/> marks an import that has no image state as fetching its photo in the same change, so a reader never sees the draft without it. False, with nothing changed, when the household has no such import or it is queued or failed.</summary>
+    /// <summary>
+    /// Keeps the draft of a fetched or drafted import, replacing any earlier one; <paramref name="fetchImage"/> marks its photo as being
+    /// fetched. False, with nothing changed, for any other import.
+    /// </summary>
     Task<bool> MarkDraftedAsync(
         Guid householdId,
         Guid importId,
@@ -68,7 +70,7 @@ public interface IImportRepository
     Task<bool> MarkNeedsChoiceAsync(
         Guid householdId,
         Guid importId,
-        PageSnapshot snapshot,
+        ImportSnapshot snapshot,
         CancellationToken cancellationToken = default
     );
 

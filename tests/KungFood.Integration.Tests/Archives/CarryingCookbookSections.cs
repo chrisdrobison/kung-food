@@ -13,7 +13,7 @@ using static KungFood.Integration.Tests.Export.ExportScenes;
 
 namespace KungFood.Integration.Tests.Archives;
 
-// Scenario 11 of issue 378. Sam's cookbook has the sections Soups (Pie), Bakes (empty) and Sides (Toast), and a recipe in none.
+/// <summary>Cookbook sections carried through download and restore (issue 378, scenario 11).</summary>
 public class CarryingCookbookSections
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

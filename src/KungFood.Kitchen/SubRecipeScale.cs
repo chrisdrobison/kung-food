@@ -6,10 +6,8 @@ public static class SubRecipeScale
     private static readonly string[] BatchWords = ["batch", "batches", "recipe", "recipes"];
 
     /// <summary>
-    /// The factor that makes the linked recipe produce what the line asks for, or null. A weight or a volume against a yield of the same
-    /// dimension is the line's amount over the yield's; a count of batches is the count; a count of what the yield counts (its unit
-    /// words in a row in the food) is the count over the yield's amount. A range counts its low end and an approximate amount its amount.
-    /// <paramref name="yieldAmount"/> is the yield's low end.
+    /// The factor that makes the linked recipe produce what the line asks for, by weight, volume, batches or the thing its yield counts;
+    /// null when none applies. Ranges count their low end.
     /// </summary>
     public static Rational? Factor(
         Quantity? line,

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KungFood.DataSources.Postgres.Foods;
 
-// The catalogue changes only when the migrator runs, so it is read once per process and kept. A failed read is not kept.
+/// <summary>The food catalogue, read once per process; a failed read is retried.</summary>
 internal sealed class PostgresFoodCatalogue(IServiceScopeFactory scopes) : IFoodCatalogue
 {
     private readonly SemaphoreSlim _loading = new(1, 1);

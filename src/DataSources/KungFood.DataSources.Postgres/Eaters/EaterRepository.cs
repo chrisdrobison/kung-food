@@ -11,7 +11,7 @@ internal sealed class EaterRepository(KungFoodDbContext db) : IEaterRepository
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -31,7 +31,7 @@ internal sealed class EaterRepository(KungFoodDbContext db) : IEaterRepository
         CancellationToken cancellationToken = default
     ) =>
         (
-            await db.InHouseholdAsync(
+            await db.RunInHouseholdAsync(
                 householdId,
                 () =>
                     db
@@ -50,7 +50,7 @@ internal sealed class EaterRepository(KungFoodDbContext db) : IEaterRepository
         Domain.Eaters.Eater eater,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -91,7 +91,7 @@ internal sealed class EaterRepository(KungFoodDbContext db) : IEaterRepository
         Guid eaterId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db

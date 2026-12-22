@@ -1,9 +1,6 @@
 namespace KungFood.Kitchen;
 
-/// <summary>
-/// Turns the amount of a known food on an ingredient line into grams, exactly, from the food's portions. Pure: no IO, no model, no
-/// floating point. When no portion fits it gives no weight rather than a guess ([ADR 0046](../../doc/decisions/0046-food-weights.md)).
-/// </summary>
+/// <summary>Turns the amount of a known food into grams, exactly, from the food's portions. Null when no portion fits (ADR 0046).</summary>
 /// <remarks>
 /// The rules, in order. (1) An amount in a weight unit is converted to grams and needs no portion. (2) An amount in a volume unit
 /// picks among the food's volume portions: the preparation the line names first and that a portion has, else the portions with no

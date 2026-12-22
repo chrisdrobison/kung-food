@@ -3,7 +3,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Specs.Rules.Planning;
 
-// What the planning rule tests share: the week of Monday 14 December 2026 and meals built without a store.
+/// <summary>Builds the week of 14 December 2026 and its meals for the planning tests.</summary>
 internal static class PlanningExamples
 {
     public static readonly DateOnly Week = new(2026, 12, 14);
@@ -50,7 +50,7 @@ internal static class PlanningExamples
             source.Id
         );
 
-    // Each meal is added in turn, so it lands at the end of its day.
+    /// <summary>Builds a plan, adding each meal to the end of its day.</summary>
     public static WeekPlan Planned(params PlannedMeal[] meals) =>
         meals.Aggregate(Empty, WeekPlanRules.Add);
 

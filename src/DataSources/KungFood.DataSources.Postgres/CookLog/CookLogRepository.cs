@@ -12,7 +12,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
         Guid recipeId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -31,7 +31,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
         Guid entryId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -51,7 +51,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
         IReadOnlyList<Guid> plannedMealIds,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -74,7 +74,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         db
@@ -94,7 +94,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
     ) =>
         [
             .. (
-                await db.InHouseholdAsync(
+                await db.RunInHouseholdAsync(
                     householdId,
                     () =>
                         (
@@ -134,7 +134,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
         Domain.CookLog.CookLogEntry entry,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -160,7 +160,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
         Domain.CookLog.CookLogEntry entry,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdTransactionAsync(
+        await db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -206,7 +206,7 @@ internal sealed class CookLogRepository(KungFoodDbContext db) : ICookLogReposito
         Guid entryId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db

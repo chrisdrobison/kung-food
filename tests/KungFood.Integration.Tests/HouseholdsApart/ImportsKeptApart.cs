@@ -22,7 +22,7 @@ public class ImportsKeptApart
         await using var scope = services.CreateAsyncScope();
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
         var import = Queued(seeded.AccountA);
-        var snapshot = new PageSnapshot(
+        var snapshot = new ImportSnapshot(
             new BlobId(Guid.NewGuid()),
             new Uri("https://www.recipes.example/pancakes"),
             Started.AddSeconds(3),
@@ -75,7 +75,7 @@ public class ImportsKeptApart
         var fetchedAfter = await imports.MarkFetchedAsync(
             seeded.HouseholdA,
             import.Id,
-            new PageSnapshot(
+            new ImportSnapshot(
                 new BlobId(Guid.NewGuid()),
                 import.SourceUrl,
                 Started,
@@ -195,7 +195,7 @@ public class ImportsKeptApart
         await Assert.That(back.Notes).IsEquivalentTo(["Keeps."], CollectionOrdering.Matching);
         await Assert.That(back.PrepTime).IsEqualTo(TimeSpan.FromMinutes(15));
         await Assert.That(back.Completeness).IsEqualTo(draft.Completeness);
-        await Assert.That(back.Method).IsEqualTo(ExtractedMethod.Microdata);
+        await Assert.That(back.Method).IsEqualTo(ExtractionSource.Microdata);
         await Assert.That(replaced).IsTrue();
         await Assert.That(readAgain!.Draft!.Title).IsEqualTo("Apple Tart");
     }
@@ -454,7 +454,7 @@ public class ImportsKeptApart
             Snapshot = Snapshot(null) with { FinalUrl = null, ContentType = "text/plain" },
         };
 
-    private static PageSnapshot Snapshot(string? charset) =>
+    private static ImportSnapshot Snapshot(string? charset) =>
         new(
             new BlobId(Guid.NewGuid()),
             new Uri("https://recipes.example/pie"),
@@ -474,7 +474,7 @@ public class ImportsKeptApart
                 StepSections = [new("Crust", [step])],
                 Notes = ["Keeps."],
                 PrepTime = TimeSpan.FromMinutes(15),
-                Method = ExtractedMethod.Microdata,
+                Method = ExtractionSource.Microdata,
             }
         )!;
 

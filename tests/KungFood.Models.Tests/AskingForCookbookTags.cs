@@ -4,7 +4,7 @@ using Microsoft.Extensions.AI;
 
 namespace KungFood.Models.Tests;
 
-// The answer the tag suggestion asks for, through the gateway as the host builds it.
+/// <summary>The tag suggestion asked through the host-built gateway.</summary>
 public class AskingForCookbookTags
 {
     private static readonly (string, string) Bedrock = ("Models:Provider", "Bedrock");

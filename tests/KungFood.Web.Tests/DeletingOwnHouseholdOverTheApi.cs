@@ -10,7 +10,7 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The endpoints an owner deletes their household with, and the notices others read; the rules are tested on Postgres.
+/// <summary>The endpoints an owner deletes their household with, and the notices others read; the rules are tested on Postgres.</summary>
 public class DeletingOwnHouseholdOverTheApi
 {
     private static readonly Guid HouseholdId = Guid.NewGuid();
@@ -82,7 +82,7 @@ public class DeletingOwnHouseholdOverTheApi
     }
 
     [Test]
-    [Arguments(typeof(SignInAgain), 403, "sign-in-again")]
+    [Arguments(typeof(RecentSignInRequired), 403, "sign-in-again")]
     [Arguments(typeof(NotAnOwner), 403, "owner-only")]
     [Arguments(typeof(HouseholdNameMismatch), 400, "household-name-mismatch")]
     [Arguments(typeof(NoSuchHousehold), 404, "no-such-household")]

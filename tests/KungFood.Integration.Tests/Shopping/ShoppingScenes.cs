@@ -8,7 +8,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Shopping;
 
-// What the shopping tests do over and over, each through the bus.
+/// <summary>Shopping list steps the tests share, through the bus.</summary>
 internal static class ShoppingScenes
 {
     public static IngredientLineDraft Line(

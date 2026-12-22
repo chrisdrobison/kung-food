@@ -114,8 +114,8 @@ public static class WeekWishReading
                 ? kind
                 : null;
 
-        var key = TagKey.Of(item.Tag!);
-        return tags.FirstOrDefault(t => TagKey.Of(t) == key) is { } label
+        var key = TagKey.BuildTagKey(item.Tag!);
+        return tags.FirstOrDefault(t => TagKey.BuildTagKey(t) == key) is { } label
             ? MealKind.OfTag(label)
             : null;
     }
@@ -134,7 +134,7 @@ public static class WeekWishReading
         return null;
     }
 
-    // Only the member's own words are given back: a part the model reworded is not shown.
+    /// <summary>Keeps only the parts that quote the member's own words.</summary>
     private static IReadOnlyList<string> Quoted(string text, IEnumerable<string> parts)
     {
         var whole = Squeezed(text);

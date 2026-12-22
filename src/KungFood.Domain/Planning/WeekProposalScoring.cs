@@ -101,10 +101,8 @@ public static class WeekProposalScoring
     }
 
     /// <summary>
-    /// The points a meal on <paramref name="day"/> earns for the nights and day preferences, against the <paramref name="others"/> already in
-    /// the week: <see cref="PreferencePoints"/> for each meal of the kind up to the minimum and minus that for each beyond the maximum, and
-    /// that for the pick of a day that asked for its kind. Summed over every meal added in any order they give 100 times the shortfall or
-    /// excess, up to a constant.
+    /// The points a meal on <paramref name="day"/> earns for the nights and day preferences, against the <paramref name="others"/> already
+    /// in the week.
     /// </summary>
     public static int ForPreferences(
         IReadOnlyList<PlacedMeal> others,

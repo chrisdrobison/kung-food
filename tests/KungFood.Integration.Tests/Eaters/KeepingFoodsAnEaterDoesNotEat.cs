@@ -8,7 +8,7 @@ using KungFood.Testing;
 
 namespace KungFood.Integration.Tests.Eaters;
 
-// What makes a list valid (a limit, a food twice) is in Specs/Rules/Eaters; the names come from the catalogue the migrator loaded.
+/// <summary>Storing the foods an eater does not eat.</summary>
 public class KeepingFoodsAnEaterDoesNotEat
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

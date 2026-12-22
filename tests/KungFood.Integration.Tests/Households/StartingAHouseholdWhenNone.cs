@@ -6,7 +6,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Households;
 
-// Scenario 7 of issue 461: a member whose only household was deleted gets an empty one of their own.
+/// <summary>A member with no household gets an empty one (issue 461, scenario 7).</summary>
 public class StartingAHouseholdWhenNone
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

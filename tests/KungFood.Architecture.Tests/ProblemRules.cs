@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace KungFood.Architecture.Tests;
 
-// Every way the API says no is a refusal in Application and a problem type in Web (doc/problems.md is generated from those).
+/// <summary>Every refusal in Application has a problem type in Web.</summary>
 public partial class ProblemRules
 {
     [GeneratedRegex(@"\bclass\s+(\w+)\s*(\([^)]*\))?\s*:\s*Error\b")]

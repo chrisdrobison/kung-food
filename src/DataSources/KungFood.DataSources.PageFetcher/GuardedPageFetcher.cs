@@ -20,7 +20,7 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
         "binary/octet-stream",
     ];
 
-    // What one kind of fetch wants: its Accept header, the media types it takes, the failure for any other and its size limit.
+    /// <summary>One kind of fetch: its Accept header, accepted media types, refusal and size limit.</summary>
     private sealed record Wanted(
         string Accept,
         Func<string?, bool> Accepts,
@@ -186,7 +186,7 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
         }
     }
 
-    // The body is read in chunks and counted as it arrives, so a missing or false Content-Length cannot get past the limit.
+    /// <summary>Reads the body in chunks, enforcing the size limit whatever Content-Length says.</summary>
     private static async Task<byte[]> ReadBodyAsync(
         HttpResponseMessage response,
         long limit,
@@ -241,7 +241,7 @@ internal sealed class GuardedPageFetcher : IPageFetcher, IDisposable
         }
     }
 
-    // Scheme, user-info and port are checked on every hop. An address written as an IP is checked here too; a name is checked when it connects.
+    /// <summary>Throws unless the address has an allowed scheme, port, user-info and literal IP.</summary>
     private void CheckFetchable(Uri url)
     {
         var onLoopback = _allowLoopback && IsLoopbackHost(url);

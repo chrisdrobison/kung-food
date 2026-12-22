@@ -13,8 +13,10 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Web.Tests;
 
-// The export endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite).
-// What an archive holds is tested on Postgres, in KungFood.Integration.Tests/Export.
+/// <summary>
+/// The export endpoints and nothing behind them: each answer a handler can give is stubbed at the bus (EdgeOnlySite). What an archive holds
+/// is tested on Postgres, in KungFood.Integration.Tests/Export.
+/// </summary>
 public class ExportOverTheApi
 {
     private static readonly Guid Household = Guid.NewGuid();
@@ -40,7 +42,7 @@ public class ExportOverTheApi
                 : response.Content.Headers.GetValues(name)
         ).Single();
 
-    // Answers ExportHousehold by handing the writer the archive, as the handler does, while the request runs.
+    /// <summary>Answers ExportHousehold by handing the writer the archive, as the handler does, while the request runs.</summary>
     private static void Writing(EdgeOnlySite site, HouseholdArchive archive) =>
         site
             .Bus.WhenInvokedMessageOf<ExportHousehold>(c =>

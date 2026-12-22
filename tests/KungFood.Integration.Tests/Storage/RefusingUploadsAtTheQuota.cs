@@ -22,7 +22,7 @@ using KungFood.Testing;
 
 namespace KungFood.Integration.Tests.Storage;
 
-// A household is put at its quota by giving it a quota of one megabyte and storing that much, which the ledger counts as it counts any blob.
+/// <summary>Uploads refused when a household is at its storage quota.</summary>
 public class RefusingUploadsAtTheQuota
 {
     private const int Mb = 1_048_576;

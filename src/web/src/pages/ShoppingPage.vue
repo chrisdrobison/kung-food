@@ -106,7 +106,7 @@ async function add() {
 
 const menus = () => [...(page.value?.querySelectorAll<HTMLElement>('[data-shopping-item] [data-shopping-menu]') ?? [])]
 
-// When a row goes, focus moves to the menu of the next row, else the one before it, else the field to add an item.
+/** Removes a row and focuses the next row's menu, else the previous, else the add field. */
 async function removing(itemId: string, action: () => Promise<boolean>) {
   const at = items.value.findIndex((item) => item.id === itemId)
   const done = await run(action)

@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace KungFood.Architecture.Tests;
 
-// The HTTP transport is controllers whose actions declare every response they can give.
+/// <summary>The HTTP transport is controllers whose actions declare every response.</summary>
 public partial class TransportRules
 {
     private static readonly string WebDirectory = Path.Combine(
@@ -249,7 +249,7 @@ public partial class TransportRules
             @"\[Authorize\(Policy = |\[AllowAnonymous\]"
         );
 
-    // Text before the class keyword is the controller's attributes.
+    /// <summary>Gets the controller's attributes: the text before the class keyword.</summary>
     private static string ClassAttributes(string fileOrClassText)
     {
         var text = File.Exists(fileOrClassText)
@@ -275,7 +275,7 @@ public partial class TransportRules
                 .Where(f => Path.GetDirectoryName(f) == Path.Combine(WebDirectory, "Controllers")),
         ];
 
-    // An action's attribute stack: the contiguous attribute and doc lines around its [Http...] attribute.
+    /// <summary>Reads each action with the attribute and doc lines around its [Http...] attribute.</summary>
     private static List<(string File, string Signature, string Attributes)> Actions()
     {
         var actions = new List<(string, string, string)>();

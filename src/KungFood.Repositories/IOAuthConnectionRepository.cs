@@ -19,10 +19,10 @@ public interface IOAuthConnectionRepository
     );
 
     /// <summary>Revokes every valid consent made in the household, whoever made it, and its tokens.</summary>
-    Task EndOfHouseholdAsync(Guid householdId, CancellationToken cancellationToken = default);
+    Task EndAllForHouseholdAsync(Guid householdId, CancellationToken cancellationToken = default);
 
     /// <summary>Revokes every authorization and token whose subject is the account, in every household.</summary>
-    Task EndOfAccountAsync(Guid accountId, CancellationToken cancellationToken = default);
+    Task EndAllForAccountAsync(Guid accountId, CancellationToken cancellationToken = default);
 
     /// <summary>Revokes the account's valid consents of the client in the household except <paramref name="keepId"/>, and their tokens.</summary>
     Task EndAllExceptAsync(

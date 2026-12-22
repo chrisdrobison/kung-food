@@ -5,10 +5,10 @@ public static class PaprikaRules
 {
     public const string EntrySuffix = ".paprikarecipe";
 
-    /// <summary>Our own choice: a library with photos is far over <see cref="ImportRules.FileMaxBytes"/>, and an archive restore takes 100 MB.</summary>
+    /// <summary>The largest Paprika file accepted, in bytes.</summary>
     public const long FileMaxBytes = 50L * 1024 * 1024;
 
-    /// <summary>Our own choice, so the list of found recipes stays usable.</summary>
+    /// <summary>The most recipes read from one Paprika file.</summary>
     public const int MaxRecipes = 500;
 
     /// <summary>The zip's whole entry count, junk included; the same cap as a Word file.</summary>

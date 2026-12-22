@@ -5,7 +5,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Households;
 
-// Another household's data is kept apart per repository in HouseholdsApart; this is who may act where.
+/// <summary>Which accounts may act in which household.</summary>
 public class ResolvingWhoActsInAHousehold
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

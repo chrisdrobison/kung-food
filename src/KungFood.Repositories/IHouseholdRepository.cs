@@ -22,7 +22,7 @@ public interface IHouseholdRepository
     Task<bool> IsSuspendedAsync(Guid householdId, CancellationToken cancellationToken = default);
 
     /// <summary>Every household the account is a member of, in a stable order.</summary>
-    Task<IReadOnlyList<Household>> ForAccountAsync(
+    Task<IReadOnlyList<Household>> ListForAccountAsync(
         Guid accountId,
         CancellationToken cancellationToken = default
     );

@@ -11,7 +11,7 @@ namespace KungFood.Web.OAuth;
 /// Gives the server its signing key: the one in <c>OAuth:SigningKey</c> when set, else the one kept in the database, made on first start and
 /// sealed with a key derived from <c>OAuth:KeySecret</c>. The key is read once, when the server's options are first built.
 /// </summary>
-internal sealed class OAuthSigningKeyOptions(IServiceScopeFactory scopes, OAuthSettings settings)
+internal sealed class ConfigureOAuthSigningKey(IServiceScopeFactory scopes, OAuthSettings settings)
     : IConfigureOptions<OpenIddictServerOptions>
 {
     public void Configure(OpenIddictServerOptions options)

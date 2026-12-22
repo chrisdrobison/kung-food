@@ -13,7 +13,7 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
         int limit,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdTransactionAsync(
+        await db.RunInHouseholdTransactionAsync(
             householdId,
             async () =>
             {
@@ -40,7 +40,7 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
         Guid accountId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync<IReadOnlyList<Domain.AccessTokens.AccessToken>>(
+        db.RunInHouseholdAsync<IReadOnlyList<Domain.AccessTokens.AccessToken>>(
             householdId,
             async () =>
                 await db
@@ -68,7 +68,7 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
         Guid tokenId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db
@@ -106,7 +106,7 @@ internal sealed class AccessTokenRepository(KungFoodDbContext db) : IAccessToken
     )
     {
         var before = now - interval;
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db

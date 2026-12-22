@@ -96,7 +96,7 @@ public static class ImportsHandlers
             command.Caller.AccountId,
             now,
             several > ImportRules.MaxFoundRecipes ? ImportFailure.TooManyRecipes : null,
-            new PageSnapshot(
+            new ImportSnapshot(
                 blob,
                 null,
                 now,
@@ -240,7 +240,7 @@ public static class ImportsHandlers
             caller.AccountId,
             now,
             null,
-            new PageSnapshot(
+            new ImportSnapshot(
                 blob,
                 null,
                 now,
@@ -295,7 +295,7 @@ public static class ImportsHandlers
             command.Caller.AccountId,
             now,
             null,
-            new PageSnapshot(
+            new ImportSnapshot(
                 blob,
                 address,
                 now,
@@ -422,7 +422,7 @@ public static class ImportsHandlers
             BlobKind.Import,
             cancellationToken
         );
-        var snapshot = new PageSnapshot(
+        var snapshot = new ImportSnapshot(
             blob,
             page.FinalUrl,
             clock.GetUtcNow(),
@@ -445,14 +445,14 @@ public static class ImportsHandlers
         return [];
     }
 
-    private static bool IsPaprika(PageSnapshot snapshot) =>
+    private static bool IsPaprika(ImportSnapshot snapshot) =>
         snapshot.ContentType
             is ImportFileTypes.PaprikaContentType
                 or ImportFileTypes.PaprikaEntryContentType;
 
     private static async Task<OutgoingMessages> FetchPaprikaAsync(
         FetchImport command,
-        PageSnapshot snapshot,
+        ImportSnapshot snapshot,
         IImportRepository imports,
         IPaprikaRecipes paprika,
         HouseholdFiles blobs,
@@ -498,7 +498,7 @@ public static class ImportsHandlers
     private static PaprikaRecipe? PaprikaOf(
         IPaprikaRecipes paprika,
         Blob blob,
-        PageSnapshot snapshot
+        ImportSnapshot snapshot
     ) =>
         snapshot.ContentType == ImportFileTypes.PaprikaEntryContentType
             ? PaprikaRecipe.FromBytes(blob.Content)
@@ -508,7 +508,7 @@ public static class ImportsHandlers
 
     private static async Task<OutgoingMessages> FetchFileAsync(
         FetchImport command,
-        PageSnapshot snapshot,
+        ImportSnapshot snapshot,
         IImportRepository imports,
         IDocumentText documents,
         IDocumentPictures pictures,
@@ -583,7 +583,7 @@ public static class ImportsHandlers
     private static DocumentTextOutcome TextOf(
         IDocumentText documents,
         Blob file,
-        PageSnapshot snapshot
+        ImportSnapshot snapshot
     ) =>
         snapshot.ContentType == "text/plain"
             ? DocumentTextOutcome.Read(Encoding.UTF8.GetString(file.Content))
@@ -774,7 +774,7 @@ public static class ImportsHandlers
             is not { Status: ImportStatus.Drafted, Draft: { } current, Snapshot: { } snapshot }
         )
             return Result.Fail(new ImportHasNoDraft());
-        if (current.Method is ExtractedMethod.ImageRead or ExtractedMethod.PaprikaFile)
+        if (current.Method is ExtractionSource.ImageRead or ExtractionSource.PaprikaFile)
             return Result.Fail(new ImportHasNoText());
 
         var page = await blobs.ReadAsync(householdId, snapshot.Blob, cancellationToken)
@@ -827,13 +827,13 @@ public static class ImportsHandlers
     }
 
     private static (ExtractedRecipe?, Func<string>) DocumentReading(string text) =>
-        (PastedTextReader.Read(text) with { Method = ExtractedMethod.DocumentText }, () =>
+        (PastedTextReader.Read(text) with { Method = ExtractionSource.DocumentText }, () =>
             ReadableText.Cut(text)
         );
 
     private static (ExtractedRecipe?, Func<string>) PageReading(
         Blob page,
-        PageSnapshot snapshot,
+        ImportSnapshot snapshot,
         IRecipePageReader reader,
         IReadableText readable
     )
@@ -845,7 +845,7 @@ public static class ImportsHandlers
         }
 
         var html = PageText.Decode(page.Content, snapshot.Charset);
-        return (reader.Read(html, snapshot.FinalUrl!), () => readable.Of(html));
+        return (reader.Read(html, snapshot.FinalUrl!), () => readable.ExtractText(html));
     }
 
     private static async Task<ImportDraft> WithDuplicatesAsync(
@@ -962,7 +962,7 @@ public static class ImportsHandlers
             return messages;
         }
 
-        // Blobs made in this attempt are removed now; any the store refuses to remove go to a durable removal so none is lost.
+        /// <summary>Removes this attempt's blobs; those the store refuses go to a durable removal.</summary>
         async Task<OutgoingMessages> DropAsync()
         {
             var left = new List<BlobId>();
@@ -1017,7 +1017,7 @@ public static class ImportsHandlers
         ImportImageFailure? Failure
     )> KeepPaprikaPhotoAsync(
         IPaprikaRecipes paprika,
-        PageSnapshot snapshot,
+        ImportSnapshot snapshot,
         IImageProcessor images,
         HouseholdFiles blobs,
         Guid householdId,
@@ -1247,7 +1247,7 @@ public static class ImportsHandlers
         IReadOnlyList<SkippedEntry>? Skipped
     )> FoundAsync(
         Guid householdId,
-        PageSnapshot snapshot,
+        ImportSnapshot snapshot,
         HouseholdFiles blobs,
         IDocumentText documents,
         IPaprikaRecipes paprika,
@@ -1349,7 +1349,7 @@ public static class ImportsHandlers
     private static async Task<FoundRecipe> WholeAsync(
         Import parent,
         Guid householdId,
-        PageSnapshot snapshot,
+        ImportSnapshot snapshot,
         HouseholdFiles blobs,
         IDocumentText documents,
         CancellationToken cancellationToken
@@ -1393,7 +1393,7 @@ public static class ImportsHandlers
             caller.AccountId,
             now,
             null,
-            new PageSnapshot(
+            new ImportSnapshot(
                 blob,
                 ofPaprika && PaprikaRecipe.FromBytes(bytes) is { } entry
                     ? PaprikaRecipes.SourceUrlOf(entry)

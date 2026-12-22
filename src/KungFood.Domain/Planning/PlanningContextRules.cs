@@ -106,7 +106,7 @@ public static class PlanningContextRules
         var useBy = PantryRules.UseByDates(facts.Pantry, facts.Today);
         var stock = facts.Pantry.Locations.SelectMany(l => l.Stock).ToList();
         return PantryRules
-            .OnHand(facts.Pantry)
+            .FindOnHandFoods(facts.Pantry)
             .Select(foodId => new PlanningFood(
                 foodId,
                 facts.Foods.Find(foodId)?.Name ?? foodId,

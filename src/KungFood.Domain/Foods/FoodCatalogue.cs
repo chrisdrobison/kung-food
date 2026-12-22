@@ -1,8 +1,6 @@
 namespace KungFood.Domain.Foods;
 
-/// <summary>
-/// The foods the catalogue knows and the matcher that tells which of them a line's food text is about. Pure: no IO, no model.
-/// </summary>
+/// <summary>The known foods, and the matcher that finds which of them a line's food text is about.</summary>
 /// <remarks>
 /// The rules, in order. The text is cut at its first comma and loses anything in parentheses, then each word is folded
 /// (<see cref="FoodKey"/>) and a trailing phrase such as "to taste" is dropped. The whole text must then be a name of a food
@@ -32,7 +30,7 @@ public sealed class FoodCatalogue
                 throw new InvalidOperationException($"Two foods have the id '{food.Id}'.");
             foreach (var name in food.AllNames)
             {
-                var key = FoodKey.Of(name);
+                var key = FoodKey.BuildFoodKey(name);
                 if (key.Length == 0)
                     throw new InvalidOperationException(
                         $"The name '{name}' of '{food.Id}' has no words."
@@ -59,7 +57,7 @@ public sealed class FoodCatalogue
     /// </summary>
     public IReadOnlyList<Food> Search(string? text)
     {
-        var query = FoodKey.Of(text ?? "");
+        var query = FoodKey.BuildFoodKey(text ?? "");
         if (query.Length == 0)
             return [];
 

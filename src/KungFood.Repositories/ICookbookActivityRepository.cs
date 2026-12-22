@@ -2,10 +2,7 @@ using KungFood.Domain.CookbookActivity;
 
 namespace KungFood.Repositories;
 
-/// <summary>
-/// What happened in a cookbook, read from what is already kept (the place of a recipe in the cookbook, the saved versions of a recipe, the comments),
-/// and what each person has seen of it. Nothing here is a log written beside a change.
-/// </summary>
+/// <summary>Cookbook activity, derived from recipe places, versions and comments, and what each person has seen.</summary>
 public interface ICookbookActivityRepository
 {
     /// <summary>
@@ -21,7 +18,7 @@ public interface ICookbookActivityRepository
     );
 
     /// <summary>When the person, in the household that is reading, last looked at each of the cookbooks, by cookbook id; a cookbook they never looked at is absent.</summary>
-    Task<IReadOnlyDictionary<Guid, DateTimeOffset>> SeenAsync(
+    Task<IReadOnlyDictionary<Guid, DateTimeOffset>> ListSeenTimesAsync(
         Guid householdId,
         Guid accountId,
         IReadOnlyCollection<Guid> cookbookIds,

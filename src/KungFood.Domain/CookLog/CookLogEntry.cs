@@ -2,11 +2,10 @@ using KungFood.Kitchen;
 
 namespace KungFood.Domain.CookLog;
 
-/// <summary>
-/// One time a recipe was cooked. <paramref name="CookedOn"/> is the calendar date the member gave, as they live it; no time zone
-/// is applied to it. <paramref name="Scale"/> is the exact factor the recipe was scaled by. An entry is not part of the recipe's versions.
-/// <paramref name="PlannedMealId"/> is the planned meal the entry answers, when it was recorded from the week plan; the meal need not still exist.
-/// </summary>
+/// <summary>One time a recipe was cooked. It is not part of the recipe's versions.</summary>
+/// <param name="CookedOn">The calendar date the member gave; no time zone is applied.</param>
+/// <param name="Scale">The exact factor the recipe was scaled by.</param>
+/// <param name="PlannedMealId">The planned meal the entry answers, which need not still exist.</param>
 public sealed record CookLogEntry(
     Guid Id,
     Guid RecipeId,

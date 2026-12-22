@@ -198,7 +198,7 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
         var saved = await bus.InvokeAsync<Result<AssistantRecipeSaved>>(
             new SaveRecipeFromAssistant(
                 context.Caller(),
-                context.AccessToken(),
+                context.GetAssistantSource(),
                 recipeId,
                 version,
                 title,

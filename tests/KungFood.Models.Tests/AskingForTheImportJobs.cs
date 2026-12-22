@@ -4,7 +4,7 @@ using Microsoft.Extensions.AI;
 
 namespace KungFood.Models.Tests;
 
-// The two typed answers an import asks for, through the gateway as the host builds it.
+/// <summary>An import's two typed answers, asked through the host-built gateway.</summary>
 public class AskingForTheImportJobs
 {
     private static readonly (string, string) Bedrock = ("Models:Provider", "Bedrock");

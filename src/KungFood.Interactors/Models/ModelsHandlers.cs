@@ -18,13 +18,16 @@ public static class ModelsHandlers
         CancellationToken cancellationToken
     )
     {
-        var budget = await budgets.ForHouseholdAsync(query.Caller.HouseholdId, cancellationToken);
+        var budget = await budgets.GetHouseholdBudgetAsync(
+            query.Caller.HouseholdId,
+            cancellationToken
+        );
         var month = new UsageMonth(clock.GetUtcNow());
-        var spend = await usage.SpendAsync(query.Caller.HouseholdId, month, cancellationToken);
+        var spend = await usage.GetSpendAsync(query.Caller.HouseholdId, month, cancellationToken);
         var paused =
-            await ceilings.SavedAsync(cancellationToken) is { } saved
+            await ceilings.FindSavedCeilingAsync(cancellationToken) is { } saved
             && new ModelCeiling(saved).IsReached(
-                await ceilings.SpendAsync(month, cancellationToken)
+                await ceilings.GetTotalSpendAsync(month, cancellationToken)
             );
         return new ModelUsageSummary(
             spend.CostUsd,

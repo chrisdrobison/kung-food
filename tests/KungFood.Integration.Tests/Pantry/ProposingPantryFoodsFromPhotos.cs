@@ -20,13 +20,12 @@ public class ProposingPantryFoodsFromPhotos
 
     private static ModelUsage Used() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
 
-    // Costs two dollars, more than the household's monthly cap.
     private static ModelUsage Costly() => new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
 
     private static PantryPhotoAnswer Named(params string[] names) =>
         new([.. names.Select(n => new PantryPhotoItem(n))]);
 
-    // Every test sends photos of sizes no other test uses, so each picks out its own calls.
+    /// <summary>Matches model calls sending photos of these sizes.</summary>
     private static Func<ModelAsk, bool> SendingPictures(params (int Width, int Height)[] sizes) =>
         ask =>
             ask.Capability == ModelCapability.ReadPantryPhoto

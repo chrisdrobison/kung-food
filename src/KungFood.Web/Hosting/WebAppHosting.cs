@@ -2,7 +2,7 @@ namespace KungFood.Web.Hosting;
 
 internal static class WebAppHosting
 {
-    // Static files must run before routing, or the fallback endpoint would shadow them.
+    /// <summary>Serves the web app's static files. Must run before routing.</summary>
     public static WebApplication UseWebApp(this WebApplication app)
     {
         app.UseStaticFiles();
@@ -10,9 +10,7 @@ internal static class WebAppHosting
         return app;
     }
 
-    // Any path nothing else handles gets the app's index page so deep links reach the client router.
-    // The API, the MCP endpoint, the OAuth endpoints, the API's document and its reference, and the public pages under /c/ are left out,
-    // so an unknown one is a 404 and not a page. /cookbooks is the app's.
+    /// <summary>Serves the app's index page for any path no server endpoint owns.</summary>
     public static WebApplication MapWebApp(this WebApplication app)
     {
         app.MapFallbackToFile(

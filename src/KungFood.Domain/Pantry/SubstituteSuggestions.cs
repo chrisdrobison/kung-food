@@ -28,9 +28,8 @@ public static class SubstituteSuggestions
     }
 
     /// <summary>
-    /// What may be shown, by line in the order asked. Only the first suggestion a line gets is looked at: its foods must each match
-    /// one catalogue food that is in <paramref name="onHand"/>, be 1 to 3 and not include the food the line is for. Its sentence is kept only
-    /// when it is trimmed 1 to 90 characters, ends in a full stop and holds no digit; the foods are kept without it.
+    /// Keeps the first suggestion of each line when its 1 to 3 foods are all in <paramref name="onHand"/>, and its sentence when that is
+    /// short, whole and without digits.
     /// </summary>
     public static IReadOnlyList<SubstituteSuggestion> Read(
         SubstituteSuggestionAnswer answer,

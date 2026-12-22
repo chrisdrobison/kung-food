@@ -5,7 +5,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace KungFood.Acceptance.Screens;
 
-// Where a signed-in person lands today: the recipes page inside the app shell.
+/// <summary>The recipes page where a signed-in person lands.</summary>
 public sealed class HomeScreen(Device device)
 {
     public async Task ShouldBeShownAsync()

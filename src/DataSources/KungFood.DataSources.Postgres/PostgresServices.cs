@@ -68,7 +68,7 @@ public static class PostgresServices
         builder.Services.AddScoped<IModelBudgetRepository, ModelBudgetRepository>();
         builder.Services.AddScoped<IModelCeilingRepository, ModelCeilingRepository>();
         builder.Services.AddScoped<IStorageQuotaRepository, StorageQuotaRepository>();
-        builder.Services.AddScoped<IAdminActions, AdminActionRepository>();
+        builder.Services.AddScoped<IAdminActionRepository, AdminActionRepository>();
         builder.Services.AddScoped<IServerSettingsRepository, ServerSettingsRepository>();
         builder.Services.AddScoped<ISignUpInviteRepository, SignUpInviteRepository>();
         builder.Services.AddScoped<IHouseholdRepository, HouseholdRepository>();

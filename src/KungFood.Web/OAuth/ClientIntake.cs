@@ -9,9 +9,8 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 namespace KungFood.Web.OAuth;
 
 /// <summary>
-/// Runs before OpenIddict looks a client up, on the authorization, token and revocation requests. A client_id that is the address of a
-/// metadata document is read through the bus and kept as an application; anything else is refused, since no client is registered by hand.
-/// On the token and revocation requests a stored client stands in when its host is briefly unavailable (ADR 0080).
+/// Loads a client from its metadata document before OpenIddict looks it up, and refuses any other client. A stored client stands in when
+/// its host is briefly unavailable (ADR 0080).
 /// </summary>
 internal sealed class ClientIntake(
     IMessageBus bus,

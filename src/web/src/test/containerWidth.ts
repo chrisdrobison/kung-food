@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 
-// Lets a test decide how wide every element is, and tell ResizeObserver users when that changes.
+/** Sets every element's width and notifies ResizeObserver users on change. */
 export function stubContainerWidth(initialWidth: number) {
   let width = initialWidth
   const callbacks = new Set<ResizeObserverCallback>()

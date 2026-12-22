@@ -8,8 +8,10 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// Every sign-in goes through the application cookie, so one method stands for all of them: the cookie's own event sends RecordSignIn.
-// What the command stores is tested in KungFood.Integration.Tests/Admin.
+/// <summary>
+/// Every sign-in goes through the application cookie, so one method stands for all of them: the cookie's own event sends RecordSignIn. What
+/// the command stores is tested in KungFood.Integration.Tests/Admin.
+/// </summary>
 public class SignInTimeOverTheApi
 {
     private static readonly Guid Sam = Guid.NewGuid();

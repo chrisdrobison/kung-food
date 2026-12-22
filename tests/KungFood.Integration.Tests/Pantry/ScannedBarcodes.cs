@@ -2,7 +2,7 @@ namespace KungFood.Integration.Tests.Pantry;
 
 internal static class ScannedBarcodes
 {
-    // An EAN-13 with a holding check digit that no other test has used, so each test finds its own requests at the stand-in.
+    /// <summary>Creates an unused EAN-13 with a valid check digit.</summary>
     public static string New()
     {
         var digits =

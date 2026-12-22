@@ -10,8 +10,10 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The password reset endpoints and what they answer for each refusal; the rules behind them are tested on Postgres
-// and Mailpit, and the whole journey in KungFood.Integration.Tests/Passwords.
+/// <summary>
+/// The password reset endpoints and what they answer for each refusal; the rules behind them are tested on Postgres and Mailpit, and the
+/// whole journey in KungFood.Integration.Tests/Passwords.
+/// </summary>
 public class PasswordResetOverTheApi
 {
     private const string Token = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ-";

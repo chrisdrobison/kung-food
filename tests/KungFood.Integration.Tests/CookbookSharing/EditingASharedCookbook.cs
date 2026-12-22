@@ -16,7 +16,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.CookbookSharing;
 
-// Scenario numbers are those of issue 366. A household B edits A's cookbook, C is a stranger.
+/// <summary>Household B editing A's shared cookbook (issue 366); C is a stranger.</summary>
 public class EditingASharedCookbook
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
@@ -45,7 +45,7 @@ public class EditingASharedCookbook
                     Facts: new RecipeFactsDraft(Tags: ["dessert", "Sunday"]),
                     Provenance: new RecipeProvenance(
                         new Uri("https://example.com/pie"),
-                        ExtractedMethod.JsonLd,
+                        ExtractionSource.JsonLd,
                         null,
                         DateTimeOffset.UtcNow,
                         1

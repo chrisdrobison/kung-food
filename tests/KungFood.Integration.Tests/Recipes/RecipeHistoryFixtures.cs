@@ -9,7 +9,7 @@ using KungFood.Integration.Tests.UseCases;
 
 namespace KungFood.Integration.Tests.Recipes;
 
-// Saves and edits shared by the history tests.
+/// <summary>Saves and edits the history tests share.</summary>
 internal static class RecipeHistoryFixtures
 {
     public static async Task<Recipe> CreatePancakes(UseCaseSystem app, Caller caller) =>

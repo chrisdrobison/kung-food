@@ -6,7 +6,7 @@ using Wolverine;
 
 namespace KungFood.Web.Auth;
 
-// Identity's view of where accounts live. Every call goes over the bus; nothing here touches storage.
+/// <summary>ASP.NET Core Identity's user and passkey store, answered through the message bus.</summary>
 internal sealed class AccountStore(IMessageBus bus)
     : IUserStore<SessionAccount>,
         IUserPasskeyStore<SessionAccount>

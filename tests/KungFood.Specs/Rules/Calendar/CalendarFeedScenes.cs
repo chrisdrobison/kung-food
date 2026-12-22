@@ -4,7 +4,7 @@ using KungFood.Kitchen;
 
 namespace KungFood.Specs.Rules.Calendar;
 
-// The meals and the roster the feed text rules are checked with.
+/// <summary>Builds the meals and roster for the feed text rules.</summary>
 internal static class CalendarFeedScenes
 {
     public static readonly DateTimeOffset Stamp = new(2026, 12, 11, 8, 30, 15, TimeSpan.Zero);

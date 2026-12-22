@@ -10,7 +10,7 @@ namespace KungFood.Specs.Rules.Planning;
 
 public class SuggestingMealsForANight
 {
-    private static ProposalRecipe Recipe(string title, int? minutes = null) =>
+    private static CandidateRecipe Recipe(string title, int? minutes = null) =>
         new(Guid.NewGuid(), title, minutes);
 
     private static Eater Eating(string name, params EaterFoodExclusion[] foods) =>
@@ -19,7 +19,7 @@ public class SuggestingMealsForANight
     private static EaterFoodExclusion Allergy(string food) => new(food, FoodExclusionKind.Allergy);
 
     private static KeyValuePair<Guid, IReadOnlyList<LineFood>> Uses(
-        ProposalRecipe recipe,
+        CandidateRecipe recipe,
         string food
     ) =>
         new(
@@ -34,13 +34,13 @@ public class SuggestingMealsForANight
 
     private static ProposalVerdict Said(
         Eater eater,
-        ProposalRecipe recipe,
+        CandidateRecipe recipe,
         Verdict latest,
         Verdict? before = null
     ) => new(recipe.Id, eater.Id, eater.Name, latest, before);
 
     private static WeekProposal Propose(
-        IReadOnlyList<ProposalRecipe> recipes,
+        IReadOnlyList<CandidateRecipe> recipes,
         IReadOnlyList<ProposalNight> nights,
         IReadOnlyList<ProposalVerdict>? verdicts = null,
         IReadOnlyList<KeyValuePair<Guid, IReadOnlyList<LineFood>>>? foods = null

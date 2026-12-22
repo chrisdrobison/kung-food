@@ -12,7 +12,7 @@ export const toName = (icon) => {
   return at > 0 ? `${id.slice(0, at)}:${id.slice(at + 1)}` : id
 }
 
-// Reads what Nuxt UI itself will bundle and what it expects to find (its default icons).
+/** Reads what Nuxt UI will bundle and the default icons it expects to find. */
 export async function inspectPlugins(plugins) {
   const flat = plugins.flat(Infinity).filter(Boolean)
   const iconsPlugin = flat.find((p) => p.name === 'nuxt:ui:icons')

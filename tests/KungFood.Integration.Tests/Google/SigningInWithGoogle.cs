@@ -11,7 +11,7 @@ using Npgsql;
 
 namespace KungFood.Integration.Tests.Google;
 
-// The real API and database, with the stand-in provider where Google would be.
+/// <summary>Google sign-in over the real API with a stand-in provider.</summary>
 public class SigningInWithGoogle
 {
     [ClassDataSource<RunningSystem>(Shared = SharedType.PerTestSession)]

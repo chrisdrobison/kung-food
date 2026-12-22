@@ -4,7 +4,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace KungFood.Acceptance.Screens;
 
-// Google's own page, where the person says which Google account is signing in. Here it is the stand-in's page.
+/// <summary>The stand-in for Google's account chooser page.</summary>
 public sealed class GoogleScreen(Device device)
 {
     public async Task ChooseAccountAsync(string email, string name)

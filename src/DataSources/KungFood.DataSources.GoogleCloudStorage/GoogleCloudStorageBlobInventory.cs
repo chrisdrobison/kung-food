@@ -46,7 +46,7 @@ internal sealed class GoogleCloudStorageBlobInventory(
         {
             var entry = await storage.GetObjectAsync(
                 options.Bucket,
-                BlobKeys.For(householdId, id),
+                BlobKeys.ComposeKey(householdId, id),
                 cancellationToken: cancellationToken
             );
             return (long)(entry.Size ?? 0);

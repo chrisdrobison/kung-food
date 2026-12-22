@@ -12,7 +12,7 @@ internal sealed class PublicCookbookLinkRepository(KungFoodDbContext db)
         Guid cookbookId,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             () => ReadAsync(householdId, cookbookId, cancellationToken),
             cancellationToken
@@ -26,7 +26,7 @@ internal sealed class PublicCookbookLinkRepository(KungFoodDbContext db)
         DateTimeOffset now,
         CancellationToken cancellationToken = default
     ) =>
-        db.InHouseholdAsync(
+        db.RunInHouseholdAsync(
             householdId,
             async () =>
             {
@@ -45,7 +45,7 @@ internal sealed class PublicCookbookLinkRepository(KungFoodDbContext db)
         Guid cookbookId,
         CancellationToken cancellationToken = default
     ) =>
-        await db.InHouseholdAsync(
+        await db.RunInHouseholdAsync(
             householdId,
             () =>
                 db

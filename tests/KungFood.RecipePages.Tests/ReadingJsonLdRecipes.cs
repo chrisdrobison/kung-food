@@ -12,7 +12,7 @@ public class ReadingJsonLdRecipes
         await Assert.That(recipe).IsNotNull();
         await Assert.That(recipe!.Title).IsEqualTo(LentilStew.Title);
         await Assert.That(LentilStew.Core(recipe)).IsEqualTo(LentilStew.Expected);
-        await Assert.That(recipe.Method).IsEqualTo(ExtractedMethod.JsonLd);
+        await Assert.That(recipe.Method).IsEqualTo(ExtractionSource.JsonLd);
     }
 
     [Test]

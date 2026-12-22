@@ -33,7 +33,7 @@ const mimeTypes = [
   'application/octet-stream',
 ]
 
-// What of Google's scripts is used. They are not typed here beyond that.
+/** The part of Google's Picker script this app uses. */
 interface Picker {
   setVisible(visible: boolean): void
 }

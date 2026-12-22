@@ -4,7 +4,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.FoodWeights.Tests;
 
-// The USDA files are not in the repository, so the script cannot be re-run here; these checks hold the checked-in files together.
+/// <summary>Checks that the checked-in nutrient files agree; the USDA files are not in the repository.</summary>
 public class TheCheckedInNutrients
 {
     private static readonly string Data = Path.Combine(Root(), "src", "KungFood.Domain", "Data");
@@ -60,7 +60,7 @@ public class TheCheckedInNutrients
     [Test]
     public async Task Every_food_has_the_six_nutrients_USDA_gives_all_of_and_only_known_keys_in_plain_decimals()
     {
-        var keys = Enum.GetValues<Nutrient>().Select(NutrientKeys.Of).ToList();
+        var keys = Enum.GetValues<Nutrient>().Select(NutrientKeys.GetKey).ToList();
         var always = new[]
         {
             "calories",

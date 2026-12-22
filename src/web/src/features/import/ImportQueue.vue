@@ -8,7 +8,7 @@ const { entries, failure, refresh } = useImportQueue()
 
 defineExpose({ refresh })
 
-// A row that goes takes its menu button with it, so focus goes to the page heading.
+/** Focuses the page heading, since the discarded row took its menu button. */
 async function discarded() {
   await refresh()
   await nextTick()

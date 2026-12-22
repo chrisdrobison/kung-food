@@ -11,7 +11,9 @@ using Wolverine;
 
 namespace KungFood.Web.Tests;
 
-// The admin endpoints and nothing behind them (EdgeOnlySite). Who is an instance admin is tested in KungFood.Integration.Tests/Admin.
+/// <summary>
+/// The admin endpoints and nothing behind them (EdgeOnlySite). Who is an instance admin is tested in KungFood.Integration.Tests/Admin.
+/// </summary>
 public class AdminOverTheApi
 {
     private static readonly Guid Ana = Guid.NewGuid();

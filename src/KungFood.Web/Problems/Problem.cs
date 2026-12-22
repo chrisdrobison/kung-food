@@ -18,7 +18,7 @@ internal sealed record Problem(string Type, string Title, int Status, string Rai
             Detail = detail,
         };
 
-    // For a refusal made outside a controller, such as in middleware or an authentication handler.
+    /// <summary>Writes the problem to the response, for refusals made outside a controller.</summary>
     internal Task WriteAsync(HttpContext context, string detail)
     {
         var problem = Refusing(detail);

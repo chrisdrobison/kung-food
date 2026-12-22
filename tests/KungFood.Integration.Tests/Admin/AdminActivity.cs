@@ -7,7 +7,7 @@ using TUnit.Assertions.Enums;
 
 namespace KungFood.Integration.Tests.Admin;
 
-// The log is shared by the whole run, so every test reads it filtered by an admin or a target of its own.
+/// <summary>Reading the admin activity log.</summary>
 [NotInParallel("instance-admins")]
 public class AdminActivity
 {

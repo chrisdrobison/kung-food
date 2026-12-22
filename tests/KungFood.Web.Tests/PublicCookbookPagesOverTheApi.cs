@@ -12,8 +12,10 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
 
-// The public pages and nothing behind them: each answer is stubbed at the bus (EdgeOnlySite). Who may read what, and what is left out
-// of it, is tested on Postgres, in KungFood.Integration.Tests/PublicCookbooks. Here is the HTML, its headers and its refusals.
+/// <summary>
+/// The public pages and nothing behind them: each answer is stubbed at the bus (EdgeOnlySite). Who may read what, and what is left out of
+/// it, is tested on Postgres, in KungFood.Integration.Tests/PublicCookbooks. Here is the HTML, its headers and its refusals.
+/// </summary>
 public partial class PublicCookbookPagesOverTheApi
 {
     private static readonly string Token = new('t', 43);
@@ -101,7 +103,7 @@ public partial class PublicCookbookPagesOverTheApi
             )
             .RespondWith(Result.Ok(new PublicRecipePage("Weeknights", recipe, jsonLd)));
 
-    // The renderer closes void elements as " />" and keeps the template's line breaks; the tests read the markup without them.
+    /// <summary>Reads the HTML with void elements and inter-tag whitespace normalised.</summary>
     private static async Task<string> Html(HttpResponseMessage response) =>
         WhitespaceBetweenTags()
             .Replace((await response.Content.ReadAsStringAsync()).Replace(" />", ">"), "><");
@@ -386,7 +388,7 @@ public partial class PublicCookbookPagesOverTheApi
                 {
                     Provenance = new RecipeProvenance(
                         new Uri(address),
-                        Domain.Imports.ExtractedMethod.JsonLd,
+                        Domain.Imports.ExtractionSource.JsonLd,
                         null,
                         Day,
                         1

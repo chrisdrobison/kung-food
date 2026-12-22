@@ -1,6 +1,6 @@
 namespace KungFood.DataSources.Postgres.Admin;
 
-// One row, Id 1; no row means every default.
+/// <summary>The server's single settings row (Id 1); no row means every default.</summary>
 public sealed class ServerSettings
 {
     public short Id { get; set; } = 1;

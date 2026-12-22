@@ -63,7 +63,7 @@ internal sealed class ChatClientModelGateway(
             return ModelOutcome<T>.Unavailable(
                 $"the {options.Provider} provider is not set up (a key or region is missing)"
             );
-        if (Carries(options.Provider, attachments) is { } cannot)
+        if (ExplainUnsentAttachment(options.Provider, attachments) is { } cannot)
             return ModelOutcome<T>.Unavailable(cannot);
         if (
             ModelRouting.Find(options, capability, options.Provider, out var problem)
@@ -139,8 +139,11 @@ internal sealed class ChatClientModelGateway(
         }
     }
 
-    // OpenAI-compatible services are mostly not OpenAI: a PDF part is not part of their shared API, so a PDF is never sent to one.
-    private string? Carries(ModelProvider provider, IReadOnlyList<ModelAttachment> attachments)
+    /// <summary>Returns why the provider cannot be sent these files, or null. PDFs never go to OpenAI-compatible services.</summary>
+    private string? ExplainUnsentAttachment(
+        ModelProvider provider,
+        IReadOnlyList<ModelAttachment> attachments
+    )
     {
         foreach (var attachment in attachments)
         {

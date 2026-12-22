@@ -4,9 +4,8 @@ using KungFood.Repositories;
 namespace KungFood.Integration.Tests.UseCases;
 
 /// <summary>
-/// The model gateway of the use-case system: no model is called. A test scripts an answer for the calls it picks out (<see cref="ModelAsk.Mentioning"/>,
-/// <see cref="ModelAsk.Sending"/>), so tests that share the system never answer each other's calls. A call nothing was scripted for finds
-/// the model unavailable, as when none is configured.
+/// A model gateway that calls no model and gives the answers a test scripts for the calls it picks out. An unscripted call finds the model
+/// unavailable.
 /// </summary>
 public sealed class ScriptedModels : IModelGateway
 {

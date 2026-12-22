@@ -10,8 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.StandIns;
 
-// A server on a loopback port that speaks the chat completions wire shape, so an OpenAI-compatible client is proven with no internet.
-// The answer text is chosen per request, so a test can script a model by the schema it was asked for and the text it was given.
+/// <summary>A loopback chat completions server whose answer a test chooses per request.</summary>
 public sealed class StandInChatCompletions : IAsyncDisposable
 {
     private readonly WebApplication _app;

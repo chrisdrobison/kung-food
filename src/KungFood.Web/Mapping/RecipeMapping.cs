@@ -67,9 +67,9 @@ internal static class RecipeMapping
             .Nutrients.Select(n =>
                 TryFraction(n.Amount) is { } amount
                     ? new NutrientDetail(
-                        NutrientKeys.Of(n.Nutrient),
+                        NutrientKeys.GetKey(n.Nutrient),
                         amount,
-                        NutritionLabel.Shown(n.Nutrient, n.Amount),
+                        NutritionLabel.FormatAmount(n.Nutrient, n.Amount),
                         n.Partial
                     )
                     : null

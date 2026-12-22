@@ -11,7 +11,7 @@ public class SuggestingMeals
 {
     private static readonly DateOnly Today = Day(0);
 
-    private static ProposalRecipe Recipe(string title) => new(Guid.NewGuid(), title);
+    private static CandidateRecipe Recipe(string title) => new(Guid.NewGuid(), title);
 
     private static readonly Dictionary<string, Eater> Known = [];
 
@@ -26,13 +26,13 @@ public class SuggestingMeals
     }
 
     private static WeekProposal Propose(
-        IReadOnlyList<ProposalRecipe> recipes,
+        IReadOnlyList<CandidateRecipe> recipes,
         IReadOnlyList<DateOnly> days,
         IReadOnlyList<ProposalVerdict>? verdicts = null,
         IReadOnlyDictionary<Guid, DateOnly>? lastCooked = null,
-        IReadOnlyList<ProposalRecipe>? plannedThisWeek = null,
-        IReadOnlyList<ProposalRecipe>? plannedLastWeek = null,
-        IReadOnlyList<ProposalRecipe>? without = null,
+        IReadOnlyList<CandidateRecipe>? plannedThisWeek = null,
+        IReadOnlyList<CandidateRecipe>? plannedLastWeek = null,
+        IReadOnlyList<CandidateRecipe>? without = null,
         DateOnly? today = null
     ) =>
         WeekProposer.Propose(
@@ -63,11 +63,11 @@ public class SuggestingMeals
             ),
         ];
 
-    private static ProposalVerdict Said(ProposalRecipe recipe, string eater, Verdict verdict) =>
+    private static ProposalVerdict Said(CandidateRecipe recipe, string eater, Verdict verdict) =>
         new(recipe.Id, Named(eater).Id, eater, verdict);
 
     private static IReadOnlyDictionary<Guid, DateOnly> Cooked(
-        params (ProposalRecipe Recipe, DateOnly On)[] cooked
+        params (CandidateRecipe Recipe, DateOnly On)[] cooked
     ) => cooked.ToDictionary(c => c.Recipe.Id, c => c.On);
 
     [Test]

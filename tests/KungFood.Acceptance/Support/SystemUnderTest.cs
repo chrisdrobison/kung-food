@@ -5,8 +5,7 @@ using KungFood.StandIns;
 
 namespace KungFood.Acceptance.Support;
 
-// The system always starts with Google set up against a stand-in provider, so the sign-in screens are the ones
-// a configured server shows. The passkey journeys are unaffected by the extra button.
+/// <summary>The running system under test, with Google sign-in set up against a stand-in.</summary>
 internal sealed class SystemUnderTest : IAsyncDisposable
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);

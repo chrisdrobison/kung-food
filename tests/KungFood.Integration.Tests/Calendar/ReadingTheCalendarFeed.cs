@@ -8,7 +8,7 @@ using static KungFood.Integration.Tests.Calendar.CalendarScenes;
 
 namespace KungFood.Integration.Tests.Calendar;
 
-// The text itself is in Specs/Rules/Calendar; the window's dates are there too, and here the clock's date and the stored weeks meet them.
+/// <summary>Reading the calendar feed over the stored week plans.</summary>
 public class ReadingTheCalendarFeed
 {
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]

@@ -3,7 +3,7 @@ using KungFood.Application.Export;
 
 namespace KungFood.Integration.Tests.Export;
 
-// An archive read to the end: its entries in order with their bytes.
+/// <summary>An archive read to the end: entries in order with their bytes.</summary>
 internal sealed class Archived
 {
     private readonly List<(string Path, byte[] Bytes)> _entries = [];

@@ -12,7 +12,7 @@ internal sealed class AccountDeletionRepository(
     IOAuthConnectionRepository connections
 ) : IAccountDeletionRepository
 {
-    // Reads memberships and household names across every household, as the admin Accounts list does (ADR 0134).
+    /// <summary>Previews what deleting an account removes, across households (ADR 0134).</summary>
     public async Task<AccountDeletionPreview?> PreviewAsync(
         Guid accountId,
         CancellationToken cancellationToken = default
@@ -48,9 +48,9 @@ internal sealed class AccountDeletionRepository(
                 await db.LockInstanceAdminsAsync(cancellationToken);
                 var storedEmail = await EmailOfAsync(accountId, cancellationToken);
                 if (storedEmail is null)
-                    return Refused(AdminChange.NoSuchAccount);
+                    return Refused(AdminActionResult.NoSuchAccount);
                 if (!AccountRules.SameEmail(email, storedEmail))
-                    return Refused(AdminChange.EmailMismatch);
+                    return Refused(AdminActionResult.EmailMismatch);
                 if (
                     await db.InstanceAdmins.AnyAsync(
                         a => a.AccountId == accountId,
@@ -67,7 +67,7 @@ internal sealed class AccountDeletionRepository(
                         cancellationToken
                     )
                 )
-                    return Refused(AdminChange.LastAdmin);
+                    return Refused(AdminActionResult.LastAdmin);
 
                 var actorEmail =
                     actorId == accountId
@@ -83,7 +83,7 @@ internal sealed class AccountDeletionRepository(
                     .ToListAsync(cancellationToken);
                 foreach (var householdId in memberships)
                     if (
-                        await db.InHouseholdAsync(
+                        await db.RunInHouseholdAsync(
                             householdId,
                             () => LeaveAsync(householdId, accountId, at, cancellationToken),
                             cancellationToken
@@ -91,7 +91,7 @@ internal sealed class AccountDeletionRepository(
                     )
                         deleting.Add(householdId);
 
-                await connections.EndOfAccountAsync(accountId, cancellationToken);
+                await connections.EndAllForAccountAsync(accountId, cancellationToken);
                 await db
                     .Accounts.Where(a => a.Id == accountId)
                     .ExecuteDeleteAsync(cancellationToken);
@@ -117,12 +117,12 @@ internal sealed class AccountDeletionRepository(
                     }
                 );
                 await db.SaveChangesAsync(cancellationToken);
-                return new AccountDeletion(AdminChange.Changed, deleting, actorEmail);
+                return new AccountDeletion(AdminActionResult.Changed, deleting, actorEmail);
             },
             cancellationToken
         );
 
-    // True when the household goes with the account: the account was its only member.
+    /// <summary>Takes the account out of the household; true when the household is deleted too.</summary>
     private async Task<bool> LeaveAsync(
         Guid householdId,
         Guid accountId,
@@ -183,7 +183,7 @@ internal sealed class AccountDeletionRepository(
         return false;
     }
 
-    private static AccountDeletion Refused(AdminChange change) => new(change, [], "");
+    private static AccountDeletion Refused(AdminActionResult change) => new(change, [], "");
 
     private Task<string?> EmailOfAsync(Guid accountId, CancellationToken cancellationToken) =>
         db
