@@ -3,31 +3,35 @@ using KungFood.Domain.Imports;
 
 namespace KungFood.DataSources.YtDlp;
 
-/// <summary>Reads the two files yt-dlp writes. A file that is missing, too large or not what is expected throws.</summary>
+/// <summary>Reads the information and captions files yt-dlp writes. Throws for a file that is missing, too large or not in the expected form.</summary>
 internal static class YtDlpFiles
 {
     private const long MaxBytes = 32 * 1024 * 1024;
 
-    public static async Task<VideoInfo?> InfoAsync(string path, CancellationToken cancellationToken)
+    /// <summary>Reads the information file, or returns null when it gives the video no title.</summary>
+    public static async Task<VideoInfo?> ReadInfoAsync(
+        string path,
+        CancellationToken cancellationToken
+    )
     {
         using var document = await ParseAsync(path, cancellationToken);
         var root = document.RootElement;
-        if (TextOf(root, "title") is not { } title || string.IsNullOrWhiteSpace(title))
+        if (GetText(root, "title") is not { } title || string.IsNullOrWhiteSpace(title))
             return null;
 
         return new VideoInfo(
             title,
-            TextOf(root, "channel") ?? TextOf(root, "uploader"),
-            TextOf(root, "description") ?? "",
-            TextOf(root, "thumbnail"),
-            TextOf(root, "language"),
-            KeysOf(root, "subtitles"),
-            KeysOf(root, "automatic_captions")
+            GetText(root, "channel") ?? GetText(root, "uploader"),
+            GetText(root, "description") ?? "",
+            GetText(root, "thumbnail"),
+            GetText(root, "language"),
+            GetKeys(root, "subtitles"),
+            GetKeys(root, "automatic_captions")
         );
     }
 
-    /// <summary>One line to a caption event, or null when the captions say nothing.</summary>
-    public static async Task<string?> TranscriptAsync(
+    /// <summary>Reads the captions file into one line of text for each caption event, or returns null when no event has text.</summary>
+    public static async Task<string?> ReadTranscriptAsync(
         string path,
         CancellationToken cancellationToken
     )
@@ -40,7 +44,7 @@ internal static class YtDlpFiles
                 continue;
 
             var line = ReadableText.Tidy(
-                string.Concat(segments.EnumerateArray().Select(part => TextOf(part, "utf8")))
+                string.Concat(segments.EnumerateArray().Select(part => GetText(part, "utf8")))
             );
             if (line.Length > 0)
                 lines.Add(line);
@@ -60,12 +64,12 @@ internal static class YtDlpFiles
         return await JsonDocument.ParseAsync(file, cancellationToken: cancellationToken);
     }
 
-    private static string? TextOf(JsonElement element, string name) =>
+    private static string? GetText(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
 
-    private static IReadOnlyList<string> KeysOf(JsonElement element, string name) =>
+    private static IReadOnlyList<string> GetKeys(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object
             ? [.. value.EnumerateObject().Select(property => property.Name)]
             : [];

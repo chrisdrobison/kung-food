@@ -3,13 +3,17 @@ using System.Diagnostics;
 namespace KungFood.DataSources.YtDlp;
 
 /// <summary>
-/// Runs the program once in a directory, with an environment that holds nothing of the server's but its PATH: the server's
-/// holds secrets. A run that is cancelled takes its whole process tree with it.
+/// Runs yt-dlp as a child process.
 /// </summary>
 internal static class YtDlpProcess
 {
     private const int MaxErrorLength = 300;
 
+    /// <summary>
+    /// Runs the program in a directory, waits for it to end and records its exit code and last error line in
+    /// <paramref name="run"/>. The program gets the server's PATH and none of its other environment variables, which hold secrets.
+    /// Kills the whole process tree when cancelled.
+    /// </summary>
     public static async Task RunAsync(
         string program,
         string directory,

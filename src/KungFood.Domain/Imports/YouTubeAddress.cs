@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace KungFood.Domain.Imports;
 
-/// <summary>Which addresses name one YouTube video. A playlist, a channel or a search names none.</summary>
+/// <summary>Recognises and builds the addresses of YouTube videos.</summary>
 public static partial class YouTubeAddress
 {
     private static readonly HashSet<string> Sites = new(StringComparer.OrdinalIgnoreCase)
@@ -21,7 +21,11 @@ public static partial class YouTubeAddress
         "www.youtu.be",
     };
 
-    public static string? VideoIdOf(Uri url)
+    /// <summary>
+    /// Returns the id of the video an address names, or null when it names none, as for another site, a playlist, a channel or a
+    /// search.
+    /// </summary>
+    public static string? FindVideoId(Uri url)
     {
         if (!url.IsAbsoluteUri || url.Scheme is not ("http" or "https"))
             return null;
@@ -32,17 +36,19 @@ public static partial class YouTubeAddress
             : !Sites.Contains(url.Host) ? null
             : path switch
             {
-                ["watch"] => QueryValue(url.Query, "v"),
+                ["watch"] => GetQueryValue(url.Query, "v"),
                 ["shorts" or "live" or "embed", var named] => named,
                 _ => null,
             };
 
-        return id is not null && VideoId().IsMatch(id) ? id : null;
+        return id is not null && VideoIdPattern.IsMatch(id) ? id : null;
     }
 
-    public static Uri PageOf(string videoId) => new($"https://www.youtube.com/watch?v={videoId}");
+    /// <summary>Builds the address of the page that plays a video.</summary>
+    public static Uri BuildWatchUrl(string videoId) =>
+        new($"https://www.youtube.com/watch?v={videoId}");
 
-    private static string? QueryValue(string query, string name) =>
+    private static string? GetQueryValue(string query, string name) =>
         query
             .TrimStart('?')
             .Split('&')
@@ -51,5 +57,5 @@ public static partial class YouTubeAddress
             ?[1];
 
     [GeneratedRegex(@"^[A-Za-z0-9_-]{11}\z")]
-    private static partial Regex VideoId();
+    private static partial Regex VideoIdPattern { get; }
 }

@@ -4,7 +4,9 @@ namespace KungFood.YtDlp.Tests;
 
 public class ChoosingCaptions
 {
-    // written | automatic | the video's language | chosen
+    /// <summary>
+    /// Checks one row a case: the captions written, those made automatically, the video's language, the ones chosen and why.
+    /// </summary>
     [Test]
     [Arguments("fr,en,de", "de-orig,en", null, "de", "the written one in the video's language")]
     [Arguments("fr,en-GB", "en-orig", null, "en-GB", "a regional written one of that language")]
@@ -28,11 +30,11 @@ public class ChoosingCaptions
     )
     {
         await Assert
-            .That(CaptionLanguage.Choose(Keys(written), Keys(automatic), language))
+            .That(CaptionLanguage.Choose(SplitKeys(written), SplitKeys(automatic), language))
             .IsEqualTo(chosen)
             .Because(because);
     }
 
-    private static string[] Keys(string list) =>
+    private static string[] SplitKeys(string list) =>
         list.Split(',', StringSplitOptions.RemoveEmptyEntries);
 }

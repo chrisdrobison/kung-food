@@ -13,11 +13,11 @@ public class ImportingAYouTubeVideo
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static ModelUsage Used() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
+    private static ModelUsage CreateUsage() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
 
-    private Video NewVideo(string? imageUrl = null)
+    private Video CreateVideo(string? imageUrl = null)
     {
-        var id = App.Videos.NewId();
+        var id = App.Videos.CreateId();
         return new Video(
             id,
             $"Peanut Noodles {id}",
@@ -28,14 +28,14 @@ public class ImportingAYouTubeVideo
         );
     }
 
-    private static PageGapsAnswer Noodles() =>
+    private static PageGapsAnswer CreateNoodlesAnswer() =>
         new(
             null,
             [new(null, ["200 g dried noodles", "2 tbsp lime juice"])],
             [new(null, ["boil the noodles until tender", "toss them with the lime juice"])]
         );
 
-    private async Task<Import> ImportedAsync(Caller sam, string address)
+    private async Task<Import> ImportAsync(Caller sam, string address)
     {
         var started = await ImportFlows.StartedAsync(App, sam, new Uri(address));
         return await ImportFlows.SettledAsync(App, sam, started.Id);
@@ -46,13 +46,13 @@ public class ImportingAYouTubeVideo
     {
         var sam = await App.NewHouseholdAsync();
         var picture = new Uri($"https://images.example/{Guid.NewGuid():N}.jpg");
-        var video = NewVideo(picture.AbsoluteUri);
+        var video = CreateVideo(picture.AbsoluteUri);
         App.Videos.Serve(video);
         App.Pages.ServeImage(picture, Pictures.Png(1200, 800));
-        App.Models.Answer(ModelAsk.Mentioning(video.Id), Noodles(), Used());
+        App.Models.Answer(ModelAsk.Mentioning(video.Id), CreateNoodlesAnswer(), CreateUsage());
         var shared = $"https://youtu.be/{video.Id}?t=42";
 
-        var import = await ImportedAsync(sam, shared);
+        var import = await ImportAsync(sam, shared);
         await Eventually.Must(
             async () =>
                 (await ImportFlows.ReadAsync(App, sam, import.Id)).Image?.State
@@ -75,24 +75,24 @@ public class ImportingAYouTubeVideo
     public async Task A_video_that_cannot_be_read_is_imported_from_its_page()
     {
         var sam = await App.NewHouseholdAsync();
-        var id = App.Videos.NewId();
+        var id = App.Videos.CreateId();
         var address = new Uri($"https://www.youtube.com/watch?v={id}");
         App.Pages.ServeHtml(address, ImportFlows.PancakesHtml());
 
-        var import = await ImportedAsync(sam, address.AbsoluteUri);
+        var import = await ImportAsync(sam, address.AbsoluteUri);
 
         await Assert.That(import.Draft!.Title).IsEqualTo("Buttermilk Pancakes");
-        await Assert.That(App.Videos.Requests(id)).IsEqualTo(1);
+        await Assert.That(App.Videos.CountRequests(id)).IsEqualTo(1);
     }
 
     [Test]
     public async Task A_video_with_no_ingredients_and_no_steps_to_be_found_fails_as_nothing_readable()
     {
         var sam = await App.NewHouseholdAsync();
-        var video = NewVideo();
+        var video = CreateVideo();
         App.Videos.Serve(video);
 
-        var import = await ImportedAsync(sam, $"https://www.youtube.com/watch?v={video.Id}");
+        var import = await ImportAsync(sam, $"https://www.youtube.com/watch?v={video.Id}");
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Failed);
         await Assert.That(import.Failure).IsEqualTo(ImportFailure.NothingReadable);
@@ -103,25 +103,25 @@ public class ImportingAYouTubeVideo
     public async Task An_address_that_only_looks_like_a_videos_is_never_read_as_one()
     {
         var sam = await App.NewHouseholdAsync();
-        var video = NewVideo();
+        var video = CreateVideo();
         App.Videos.Serve(video);
         var address = new Uri($"https://youtube.com.example/watch?v={video.Id}");
         App.Pages.ServeHtml(address, ImportFlows.PancakesHtml());
 
-        var import = await ImportedAsync(sam, address.AbsoluteUri);
+        var import = await ImportAsync(sam, address.AbsoluteUri);
 
         await Assert.That(import.Draft!.Title).IsEqualTo("Buttermilk Pancakes");
-        await Assert.That(App.Videos.Requests(video.Id)).IsEqualTo(0);
+        await Assert.That(App.Videos.CountRequests(video.Id)).IsEqualTo(0);
     }
 
     [Test]
     public async Task Retrying_with_the_model_reads_the_videos_text_again()
     {
         var sam = await App.NewHouseholdAsync();
-        var video = NewVideo();
+        var video = CreateVideo();
         App.Videos.Serve(video);
-        App.Models.Answer(ModelAsk.Mentioning(video.Id), Noodles(), Used());
-        var import = await ImportedAsync(sam, $"https://www.youtube.com/shorts/{video.Id}");
+        App.Models.Answer(ModelAsk.Mentioning(video.Id), CreateNoodlesAnswer(), CreateUsage());
+        var import = await ImportAsync(sam, $"https://www.youtube.com/shorts/{video.Id}");
         App.Models.Answer(
             ModelAsk.Mentioning(video.Id),
             new PageGapsAnswer(
@@ -129,7 +129,7 @@ public class ImportingAYouTubeVideo
                 [new(null, ["2 tbsp lime juice"])],
                 [new(null, ["toss them with the lime juice"])]
             ),
-            Used()
+            CreateUsage()
         );
 
         var read = await App.Send<Result>(new ReadImportWithAi(sam, import.Id));

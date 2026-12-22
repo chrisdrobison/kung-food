@@ -1,6 +1,6 @@
 namespace KungFood.DataSources.YtDlp;
 
-/// <summary>What is taken from the information file yt-dlp writes.</summary>
+/// <summary>Holds what is taken from the information file yt-dlp writes.</summary>
 internal sealed record VideoInfo(
     string Title,
     string? Channel,

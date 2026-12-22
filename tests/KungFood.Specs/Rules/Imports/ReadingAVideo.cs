@@ -17,7 +17,7 @@ public class ReadingAVideo
     public async Task The_text_is_the_title_the_description_and_the_transcript()
     {
         await Assert
-            .That(VideoReading.TextOf(Noodles))
+            .That(VideoReading.BuildText(Noodles))
             .IsEqualTo(
                 "Peanut Noodles\n200 g noodles\n2 tbsp lime juice\ntoday we boil the noodles\nthen we toss them"
             );
@@ -27,7 +27,7 @@ public class ReadingAVideo
     public async Task A_part_the_video_lacks_is_left_out_of_the_text()
     {
         await Assert
-            .That(VideoReading.TextOf(Noodles with { Description = "", Transcript = null }))
+            .That(VideoReading.BuildText(Noodles with { Description = "", Transcript = null }))
             .IsEqualTo("Peanut Noodles");
     }
 
@@ -39,7 +39,7 @@ public class ReadingAVideo
             Transcript = string.Join('\n', Enumerable.Repeat("stir the pot", 5_000)),
         };
 
-        var text = VideoReading.TextOf(long_);
+        var text = VideoReading.BuildText(long_);
 
         await Assert.That(text.Length).IsLessThanOrEqualTo(ReadableText.MaxCharacters);
         await Assert.That(text).EndsWith("stir the pot");
@@ -48,7 +48,7 @@ public class ReadingAVideo
     [Test]
     public async Task A_video_gives_its_title_channel_picture_and_address_and_no_recipe_of_its_own()
     {
-        var extracted = VideoReading.ToExtracted(Noodles);
+        var extracted = VideoReading.CreateExtractedRecipe(Noodles);
 
         await Assert.That(extracted.Title).IsEqualTo("Peanut Noodles");
         await Assert.That(extracted.Author).IsEqualTo("Example Cook");

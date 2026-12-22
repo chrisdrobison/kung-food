@@ -24,7 +24,10 @@ namespace KungFood.Interactors.Imports;
 [WolverineHandler]
 public static class ImportsHandlers
 {
-    // Reading a video may take 40 s and the page is then still to be fetched, past a handler's usual limit.
+    /// <summary>
+    /// Gives <see cref="FetchImport"/> 90 seconds instead of the usual limit, because reading a video may take 40 and its page may
+    /// then still have to be fetched.
+    /// </summary>
     public static void Configure(HandlerChain chain)
     {
         if (chain.MessageType == typeof(FetchImport))
@@ -361,14 +364,14 @@ public static class ImportsHandlers
             return [];
 
         if (
-            YouTubeAddress.VideoIdOf(sourceUrl) is { } videoId
+            YouTubeAddress.FindVideoId(sourceUrl) is { } videoId
             && await videos.ReadAsync(videoId, cancellationToken) is { } video
         )
             return await KeepSnapshotAsync(
                 command,
                 new FetchedPage(
                     JsonSerializer.SerializeToUtf8Bytes(video),
-                    YouTubeAddress.PageOf(video.Id),
+                    YouTubeAddress.BuildWatchUrl(video.Id),
                     ImportFileTypes.VideoContentType
                 ),
                 imports,
@@ -399,6 +402,10 @@ public static class ImportsHandlers
         );
     }
 
+    /// <summary>
+    /// Stores what was fetched, marks the import as fetched and returns the message that drafts it. Removes the stored copy when the
+    /// import can no longer be marked.
+    /// </summary>
     private static async Task<OutgoingMessages> KeepSnapshotAsync(
         FetchImport command,
         FetchedPage page,
@@ -834,7 +841,7 @@ public static class ImportsHandlers
         if (snapshot.ContentType == ImportFileTypes.VideoContentType)
         {
             var video = JsonSerializer.Deserialize<Video>(page.Content)!;
-            return (VideoReading.ToExtracted(video), () => VideoReading.TextOf(video));
+            return (VideoReading.CreateExtractedRecipe(video), () => VideoReading.BuildText(video));
         }
 
         var html = PageText.Decode(page.Content, snapshot.Charset);

@@ -148,7 +148,7 @@ public class ReadingTheVisibleText
             "Peanut & Lime Noodles for two.\n\n200 g dried noodles\n½ cup smooth peanut butter\n"
             + string.Concat(Enumerable.Repeat("Toss them and serve at once.\n", 20));
 
-        var text = Readable.Of(YouTubePage(PlayerData("Peanut Noodles", description)));
+        var text = Readable.Of(BuildYouTubePage(BuildPlayerData("Peanut Noodles", description)));
 
         await Assert.That(text).StartsWith("Peanut Noodles\nPeanut & Lime Noodles for two.\n200 g");
         await Assert.That(text).EndsWith("Toss them and serve at once.");
@@ -159,7 +159,7 @@ public class ReadingTheVisibleText
     [Test]
     public async Task A_short_description_on_a_YouTube_page_is_still_read()
     {
-        var text = Readable.Of(YouTubePage(PlayerData("Toast", "Butter the {bread};")));
+        var text = Readable.Of(BuildYouTubePage(BuildPlayerData("Toast", "Butter the {bread};")));
 
         await Assert.That(text).IsEqualTo("Toast\nButter the {bread};");
     }
@@ -172,17 +172,17 @@ public class ReadingTheVisibleText
     [Arguments("{\"videoDetails\":{\"title\":\"Toast\",\"shortDescription\":7}};")]
     public async Task Data_that_cannot_be_used_leaves_the_page_read_as_any_other(string data)
     {
-        var text = Readable.Of(YouTubePage(data));
+        var text = Readable.Of(BuildYouTubePage(data));
 
         await Assert.That(text).IsEqualTo("Press Copyright");
     }
 
-    private static string PlayerData(string title, string shortDescription) =>
+    private static string BuildPlayerData(string title, string shortDescription) =>
         System.Text.Json.JsonSerializer.Serialize(
             new { videoDetails = new { title, shortDescription } }
         ) + ";var meta = document.createElement('meta');";
 
-    private static string YouTubePage(string data) =>
+    private static string BuildYouTubePage(string data) =>
         "<html><head><meta name=\"description\" content=\"Cut short...\"></head><body>"
         + $"<script>var ytInitialPlayerResponse = {data}</script><p>Press Copyright</p></body></html>";
 

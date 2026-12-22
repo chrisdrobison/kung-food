@@ -22,7 +22,7 @@ public class RecognisingAYouTubeAddress
     [Arguments("https://www.youtu.be/aB3_dE-6gH9")]
     public async Task Every_form_of_a_video_address_gives_its_id(string address)
     {
-        await Assert.That(YouTubeAddress.VideoIdOf(new Uri(address))).IsEqualTo(Id);
+        await Assert.That(YouTubeAddress.FindVideoId(new Uri(address))).IsEqualTo(Id);
     }
 
     [Test]
@@ -44,7 +44,7 @@ public class RecognisingAYouTubeAddress
     [Arguments("https://www.youtube.com/results?search_query=aB3_dE-6gH9")]
     public async Task Any_other_address_is_not_a_video(string address)
     {
-        await Assert.That(YouTubeAddress.VideoIdOf(new Uri(address))).IsNull();
+        await Assert.That(YouTubeAddress.FindVideoId(new Uri(address))).IsNull();
     }
 
     [Test]
@@ -52,14 +52,14 @@ public class RecognisingAYouTubeAddress
     {
         var address = new Uri("https://www.youtube.com/watch?v=aB3_dE-6gH9%0A", UriKind.Absolute);
 
-        await Assert.That(YouTubeAddress.VideoIdOf(address)).IsNull();
+        await Assert.That(YouTubeAddress.FindVideoId(address)).IsNull();
     }
 
     [Test]
     public async Task A_videos_page_is_its_watch_address()
     {
         await Assert
-            .That(YouTubeAddress.PageOf(Id).AbsoluteUri)
+            .That(YouTubeAddress.BuildWatchUrl(Id).AbsoluteUri)
             .IsEqualTo("https://www.youtube.com/watch?v=aB3_dE-6gH9");
     }
 }

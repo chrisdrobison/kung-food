@@ -69,7 +69,7 @@ internal sealed class AngleSharpReadableText : IReadableText
         {
             var document = new HtmlParser().ParseDocument(html);
             var description = DescriptionOf(document);
-            var video = VideoOf(document);
+            var video = ReadVideoText(document);
             foreach (var element in document.QuerySelectorAll(Dropped).Where(IsKept).ToList())
                 element.Remove();
             foreach (var element in document.QuerySelectorAll("*").Where(IsHiddenByStyle).ToList())
@@ -107,8 +107,11 @@ internal sealed class AngleSharpReadableText : IReadableText
             .MaxBy(text => text.Length)
         ?? "";
 
-    // The page shows none of the video's description and cuts its description tag short; the whole of it is in this script.
-    private static string? VideoOf(IDocument document)
+    /// <summary>
+    /// Reads the title and whole description of a YouTube page's video from the data in its script, since the page shows neither and
+    /// cuts its description tag short. Returns null when the page has no such data or no description in it.
+    /// </summary>
+    private static string? ReadVideoText(IDocument document)
     {
         var script = document
             .QuerySelectorAll("script")

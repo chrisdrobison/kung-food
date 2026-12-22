@@ -5,6 +5,10 @@ using Microsoft.Extensions.Logging;
 
 namespace KungFood.DataSources.YtDlp;
 
+/// <summary>
+/// Reads a video's information and captions by running yt-dlp, at most two videos at once, each in a temporary directory that is
+/// deleted afterwards.
+/// </summary>
 internal sealed class YtDlpVideoReader(
     ILogger<YtDlpVideoReader> logger,
     string program = "yt-dlp",
@@ -48,7 +52,7 @@ internal sealed class YtDlpVideoReader(
                 var directory = Directory.CreateTempSubdirectory("kungfood-ytdlp-").FullName;
                 try
                 {
-                    return await ReadInAsync(
+                    return await ReadVideoAsync(
                         directory,
                         videoId,
                         run,
@@ -58,7 +62,7 @@ internal sealed class YtDlpVideoReader(
                 }
                 finally
                 {
-                    Delete(directory);
+                    DeleteDirectory(directory);
                 }
             }
             finally
@@ -68,7 +72,7 @@ internal sealed class YtDlpVideoReader(
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            Warn("took too long", run);
+            LogProblem("took too long", run);
             return null;
         }
         catch (Win32Exception exception) when (exception.NativeErrorCode == NotFound)
@@ -81,12 +85,12 @@ internal sealed class YtDlpVideoReader(
         catch (Exception exception)
             when (exception is not (OperationCanceledException or OutOfMemoryException))
         {
-            Warn($"gave no usable answer ({exception.GetType().Name})", run);
+            LogProblem($"gave no usable answer ({exception.GetType().Name})", run);
             return null;
         }
     }
 
-    private async Task<Video?> ReadInAsync(
+    private async Task<Video?> ReadVideoAsync(
         string directory,
         string videoId,
         YtDlpRun run,
@@ -103,21 +107,21 @@ internal sealed class YtDlpVideoReader(
                 "-o",
                 Path.Combine(directory, "video.%(ext)s"),
                 "--",
-                YouTubeAddress.PageOf(videoId).AbsoluteUri,
+                YouTubeAddress.BuildWatchUrl(videoId).AbsoluteUri,
             ],
             run,
             limit
         );
         if (run.ExitCode != 0)
         {
-            Warn("failed", run);
+            LogProblem("failed", run);
             return null;
         }
 
         var infoFile = Path.Combine(directory, "video.info.json");
-        if (await YtDlpFiles.InfoAsync(infoFile, limit) is not { } info)
+        if (await YtDlpFiles.ReadInfoAsync(infoFile, limit) is not { } info)
         {
-            Warn("gave a video with no title", run);
+            LogProblem("gave a video with no title", run);
             return null;
         }
 
@@ -128,10 +132,16 @@ internal sealed class YtDlpVideoReader(
         );
         var transcript = language is null
             ? null
-            : await TranscriptAsync(directory, infoFile, language, limit, cancellationToken);
+            : await DownloadTranscriptAsync(
+                directory,
+                infoFile,
+                language,
+                limit,
+                cancellationToken
+            );
         if (string.IsNullOrWhiteSpace(info.Description) && transcript is null)
         {
-            Warn("gave a video with no description and no captions", run);
+            LogProblem("gave a video with no description and no captions", run);
             return null;
         }
 
@@ -145,8 +155,11 @@ internal sealed class YtDlpVideoReader(
         );
     }
 
-    // The description is worth having without the captions, so no failure here loses the video.
-    private async Task<string?> TranscriptAsync(
+    /// <summary>
+    /// Downloads one language of the video's captions and returns their text. Logs a failure or a timeout and returns null, so the
+    /// video keeps its description.
+    /// </summary>
+    private async Task<string?> DownloadTranscriptAsync(
         string directory,
         string infoFile,
         string language,
@@ -177,25 +190,25 @@ internal sealed class YtDlpVideoReader(
                 limit
             );
             if (run.ExitCode == 0)
-                return await YtDlpFiles.TranscriptAsync(
+                return await YtDlpFiles.ReadTranscriptAsync(
                     Path.Combine(directory, $"captions.{language}.json3"),
                     limit
                 );
 
-            Warn("failed to get the captions", run);
+            LogProblem("failed to get the captions", run);
         }
         catch (Exception exception)
             when (exception is not OutOfMemoryException
                 && !cancellationToken.IsCancellationRequested
             )
         {
-            Warn($"gave no usable captions ({exception.GetType().Name})", run);
+            LogProblem($"gave no usable captions ({exception.GetType().Name})", run);
         }
 
         return null;
     }
 
-    private void Warn(string what, YtDlpRun run) =>
+    private void LogProblem(string what, YtDlpRun run) =>
         logger.LogWarning(
             "yt-dlp {Problem}. Exit code {ExitCode}: {Error}",
             what,
@@ -203,7 +216,7 @@ internal sealed class YtDlpVideoReader(
             run.LastError
         );
 
-    private void Delete(string directory)
+    private void DeleteDirectory(string directory)
     {
         try
         {

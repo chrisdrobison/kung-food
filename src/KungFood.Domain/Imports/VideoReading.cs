@@ -1,19 +1,24 @@
 namespace KungFood.Domain.Imports;
 
-/// <summary>What an import takes from a video: the facts it states itself, and the text a model reads the recipe from.</summary>
+/// <summary>Turns a video into what an import works from.</summary>
 public static class VideoReading
 {
-    public static ExtractedRecipe ToExtracted(Video video) =>
+    /// <summary>Creates a recipe with the video's title, channel, picture and address, and no ingredients or steps.</summary>
+    public static ExtractedRecipe CreateExtractedRecipe(Video video) =>
         new()
         {
             Title = video.Title,
             Author = video.Channel,
             ImageUrl = video.ImageUrl,
-            SourceUrl = YouTubeAddress.PageOf(video.Id).AbsoluteUri,
+            SourceUrl = YouTubeAddress.BuildWatchUrl(video.Id).AbsoluteUri,
             Method = ExtractedMethod.PageText,
         };
 
-    public static string TextOf(Video video) =>
+    /// <summary>
+    /// Joins the title, description and transcript into the text a model reads the recipe from, cut to the longest text a model is
+    /// sent.
+    /// </summary>
+    public static string BuildText(Video video) =>
         ReadableText.Cut(
             string.Join(
                 '\n',

@@ -1,6 +1,6 @@
 namespace KungFood.DataSources.YtDlp;
 
-/// <summary>How one run of the program ended, filled in as it goes so that a run that is stopped still says why.</summary>
+/// <summary>Records how one run of the program ended. It is filled in during the run, so a run that is stopped still has its last error.</summary>
 internal sealed class YtDlpRun
 {
     public int? ExitCode { get; set; }

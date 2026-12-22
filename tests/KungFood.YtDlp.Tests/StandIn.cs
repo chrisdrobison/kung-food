@@ -3,8 +3,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KungFood.YtDlp.Tests;
 
-// Stands in for yt-dlp: a shell script that records what it was given and writes what the test chose.
-// A run with --load-info-json is the "captions" step, any other the "info" step.
+/// <summary>
+/// Stands in for yt-dlp with a shell script that records its arguments and environment and then runs what the test set. A run with
+/// --load-info-json is the "captions" step, any other the "info" step.
+/// </summary>
 internal sealed class StandIn : IDisposable
 {
     public const string Id = "aB3_dE-6gH9";
@@ -46,43 +48,43 @@ internal sealed class StandIn : IDisposable
 
     public StandIn() => File.CreateSymbolicLink(Program, Shared.Value);
 
-    public string Program => PathOf("yt-dlp");
+    public string Program => GetPath("yt-dlp");
 
-    public string PathOf(string name) => Path.Combine(_directory.FullName, name);
+    public string GetPath(string name) => Path.Combine(_directory.FullName, name);
 
-    public YtDlpVideoReader Reader(TimeSpan? timeLimit = null) =>
+    public YtDlpVideoReader CreateReader(TimeSpan? timeLimit = null) =>
         new(NullLogger<YtDlpVideoReader>.Instance, Program, timeLimit);
 
-    /// <summary>The info step writes this as the video's information.</summary>
-    public void Answers(string infoJson)
+    /// <summary>Makes the info step write this as the video's information.</summary>
+    public void ServeInfo(string infoJson)
     {
-        File.WriteAllText(PathOf("info.json"), infoJson);
-        Does("info", """cp "$here/info.json" video.info.json""");
+        File.WriteAllText(GetPath("info.json"), infoJson);
+        SetScript("info", """cp "$here/info.json" video.info.json""");
     }
 
-    public void Captions(string json3)
+    public void ServeCaptions(string json3)
     {
-        File.WriteAllText(PathOf("captions.json3"), json3);
-        Does("captions", """cp "$here/captions.json3" "captions.$lang.json3" """);
+        File.WriteAllText(GetPath("captions.json3"), json3);
+        SetScript("captions", """cp "$here/captions.json3" "captions.$lang.json3" """);
     }
 
-    public void Does(string step, string shell) =>
-        File.WriteAllText(PathOf($"{step}.sh"), shell + "\n");
+    public void SetScript(string step, string shell) =>
+        File.WriteAllText(GetPath($"{step}.sh"), shell + "\n");
 
-    public bool Ran(string step) => File.Exists(PathOf($"{step}.args"));
+    public bool HasRun(string step) => File.Exists(GetPath($"{step}.args"));
 
-    public string[] Arguments(string step) => File.ReadAllLines(PathOf($"{step}.args"));
+    public string[] ReadArguments(string step) => File.ReadAllLines(GetPath($"{step}.args"));
 
-    public Dictionary<string, string> Environment(string step) =>
-        File.ReadAllLines(PathOf($"{step}.env"))
+    public Dictionary<string, string> ReadEnvironment(string step) =>
+        File.ReadAllLines(GetPath($"{step}.env"))
             .Select(line => line.Split('=', 2))
             .Where(pair => pair.Length == 2)
             .ToDictionary(pair => pair[0], pair => pair[1]);
 
-    /// <summary>The directory the reader gave the run to write in.</summary>
-    public string WorkDirectory(string step = "info")
+    /// <summary>Returns the directory the reader told the run to write in.</summary>
+    public string GetWorkDirectory(string step = "info")
     {
-        var arguments = Arguments(step);
+        var arguments = ReadArguments(step);
         return Path.GetDirectoryName(arguments[Array.IndexOf(arguments, "-o") + 1])!;
     }
 
