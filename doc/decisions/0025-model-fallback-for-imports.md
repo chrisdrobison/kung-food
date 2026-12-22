@@ -71,3 +71,5 @@ A page's data can be complete and still poor: a flat ingredient list where the p
 3. **A refusal changes nothing.** No model, a spent budget, or an answer with nothing that is in the text leaves the draft as it was and says why. This is unlike decision 9's rerun of `DraftImport`.
 4. **The member confirms twice:** before the call, because edits on the screen are lost and it spends budget, and before saving, as for any AI-marked part (decision 7).
 5. **Not for scans, photos or Paprika recipes** (`import-has-no-text`). A model has read the first two already, and the last holds fields a person separated.
+
+Added later: see [ADR 0162](0162-an-import-ignores-robots-txt.md) for a page whose text is its description.

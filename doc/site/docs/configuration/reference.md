@@ -179,11 +179,11 @@ The limits of a page fetch, bound from the `PageFetcher` section. The defaults a
 | Key | Environment variable | Type | Default | Summary |
 |---|---|---|---|---|
 | `PageFetcher:MaxBytes` | `PageFetcher__MaxBytes` | integer | `5242880` | The most body bytes read, counted after decompression while reading. |
-| `PageFetcher:Timeout` | `PageFetcher__Timeout` | duration (hh:mm:ss) | `00:00:20` | The time the whole fetch may take, robots.txt, redirects and body included. |
+| `PageFetcher:Timeout` | `PageFetcher__Timeout` | duration (hh:mm:ss) | `00:00:20` | The time the whole fetch may take, redirects and body included. |
 | `PageFetcher:ImageMaxBytes` | `PageFetcher__ImageMaxBytes` | integer | `15728640` | The most body bytes read of an image, counted after decompression while reading. The same limit as a recipe's photo. |
-| `PageFetcher:ImageTimeout` | `PageFetcher__ImageTimeout` | duration (hh:mm:ss) | `00:00:20` | The time a whole image fetch may take, robots.txt, redirects and body included. |
+| `PageFetcher:ImageTimeout` | `PageFetcher__ImageTimeout` | duration (hh:mm:ss) | `00:00:20` | The time a whole image fetch may take, redirects and body included. |
 | `PageFetcher:MaxRedirects` | `PageFetcher__MaxRedirects` | integer | `5` | The most redirects followed by hand. |
-| `PageFetcher:UserAgent` | `PageFetcher__UserAgent` | string | `KungFoodImporter/1.0` | Sent as the User-Agent. Its product token, before the slash, is the name robots.txt rules are matched against. |
+| `PageFetcher:UserAgent` | `PageFetcher__UserAgent` | string | `KungFoodImporter/1.0` | Sent as the User-Agent. |
 
 ### `Passkeys`
 

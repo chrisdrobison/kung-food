@@ -37,7 +37,6 @@ public static class ImportImageRules
         failure switch
         {
             ImportFailure.BlockedAddress => ImportImageFailure.BlockedAddress,
-            ImportFailure.NotAllowedByRobots => ImportImageFailure.NotAllowedByRobots,
             ImportFailure.TooLarge => ImportImageFailure.TooLarge,
             ImportFailure.TimedOut => ImportImageFailure.TimedOut,
             ImportFailure.BadStatus => ImportImageFailure.BadStatus,

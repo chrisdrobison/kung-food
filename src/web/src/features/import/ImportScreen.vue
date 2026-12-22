@@ -45,7 +45,7 @@ const bookmarkable = computed(
   () =>
     !pasted.value &&
     !detail.value?.parentId &&
-    ['NotAllowedByRobots', 'BadStatus', 'Unreachable', 'TimedOut'].includes(detail.value?.failure?.code ?? ''),
+    ['BadStatus', 'Unreachable', 'TimedOut'].includes(detail.value?.failure?.code ?? ''),
 )
 const scan = computed(() => detail.value?.draft?.method === 'ImageRead')
 const textToRead = computed(() => !['ImageRead', 'PaprikaFile'].includes(detail.value?.draft?.method ?? ''))

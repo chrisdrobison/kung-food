@@ -10,6 +10,7 @@ namespace KungFood.DataSources.RecipePages;
 /// The visible text of a page: scripts, styles, templates, navigation, forms, side columns, comment sections and hidden elements
 /// are dropped, block elements end a line, and the main or article element is preferred when it holds enough text.
 /// A page-level header or footer is dropped, one inside the article is kept because the title is often there.
+/// A page that shows almost nothing but has a long description, as a social post does, gives its description instead.
 /// </summary>
 internal sealed class AngleSharpReadableText : IReadableText
 {
@@ -64,6 +65,7 @@ internal sealed class AngleSharpReadableText : IReadableText
         try
         {
             var document = new HtmlParser().ParseDocument(html);
+            var description = DescriptionOf(document);
             foreach (var element in document.QuerySelectorAll(Dropped).Where(IsKept).ToList())
                 element.Remove();
             foreach (var element in document.QuerySelectorAll("*").Where(IsHiddenByStyle).ToList())
@@ -80,13 +82,25 @@ internal sealed class AngleSharpReadableText : IReadableText
             if (body is null)
                 return "";
 
-            return Capped(TextOf(Preferred(body)));
+            var visible = TextOf(Preferred(body));
+            return Capped(
+                visible.Length < EnoughForAnArticle && description.Length >= EnoughForAnArticle
+                    ? description
+                    : visible
+            );
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return "";
         }
     }
+
+    private static string DescriptionOf(IDocument document) =>
+        document
+            .QuerySelectorAll("meta[name='description' i], meta[property='og:description' i]")
+            .Select(meta => Lines(meta.GetAttribute("content") ?? ""))
+            .MaxBy(text => text.Length)
+        ?? "";
 
     // Removing the document element's own ancestors is never wanted.
     private static bool IsKept(IElement element) =>
@@ -143,11 +157,14 @@ internal sealed class AngleSharpReadableText : IReadableText
             }
         }
 
-        return string.Join(
-            '\n',
-            text.ToString().Split('\n').Select(ReadableText.Tidy).Where(line => line.Length > 0)
-        );
+        return Lines(text.ToString());
     }
+
+    private static string Lines(string text) =>
+        string.Join(
+            '\n',
+            text.Split('\n').Select(ReadableText.Tidy).Where(line => line.Length > 0)
+        );
 
     private static string Capped(string text) => ReadableText.Cut(text);
 }

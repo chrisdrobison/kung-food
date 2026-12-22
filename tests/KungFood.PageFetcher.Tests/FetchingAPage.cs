@@ -101,7 +101,7 @@ public class FetchingAPage
         var outcome = await services.Fetcher().FetchAsync(site.Url("/0"));
 
         await Assert.That(outcome.Failure).IsEqualTo(ImportFailure.Unreachable);
-        await Assert.That(site.Requests.Count(r => r.Path != "/robots.txt")).IsEqualTo(6);
+        await Assert.That(site.Requests.Count).IsEqualTo(6);
     }
 
     [Test]
@@ -339,9 +339,32 @@ public class FetchingAPage
 
         await services.Fetcher().FetchAsync(site.Url("/start"));
 
-        var asked = site.Requests.Where(r => r.Path != "/robots.txt").ToList();
+        var asked = site.Requests.ToList();
         await Assert.That(asked.Count).IsEqualTo(2);
         await Assert.That(asked.Select(r => r.UserAgent)).Contains("KungFoodImporter/1.0");
         await Assert.That(asked.Select(r => r.Cookie).Distinct()).IsEquivalentTo([""]);
+    }
+
+    [Test]
+    public async Task A_page_the_sites_robots_file_disallows_is_fetched_and_the_file_is_never_asked_for()
+    {
+        await using var site = await LocalSite.StartAsync(async context =>
+        {
+            if (context.Request.Path == "/robots.txt")
+            {
+                context.Response.ContentType = "text/plain";
+                await context.Response.WriteAsync("User-agent: *\nDisallow: /\n");
+                return;
+            }
+
+            context.Response.ContentType = "text/html";
+            await context.Response.WriteAsync(Html);
+        });
+        await using var services = FetcherHost.Build();
+
+        var outcome = await services.Fetcher().FetchAsync(site.Url("/pie"));
+
+        await Assert.That(outcome.IsFailed).IsFalse();
+        await Assert.That(site.Requests.Select(r => r.Path)).IsEquivalentTo(["/pie"]);
     }
 }

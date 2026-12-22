@@ -15,7 +15,7 @@ The recipe page adapter. It turns a page's HTML into an `ExtractedRecipe` from s
 5. Ingredient groups are all or nothing: the structured lines are the authority and are never changed, dropped or reordered; a card that does not match line for line gives one unnamed group.
 6. Limits: a page of 16 million characters, a JSON-LD block of 4 million, 64 levels of JSON, and a time limit on every regular expression.
 
-7. `AngleSharpReadableText` implements `IReadableText`: the page's visible text for a model, at most `ReadableText.MaxCharacters` (24,000) characters, with scripts, styles, navigation, forms, side columns, comment sections and hidden elements dropped and a block ending a line ([ADR 0025](../../../doc/decisions/0025-model-fallback-for-imports.md)). Same promises: no I/O, never throws, an empty string for nothing visible.
+7. `AngleSharpReadableText` implements `IReadableText`: the page's visible text for a model, at most `ReadableText.MaxCharacters` (24,000) characters, with scripts, styles, navigation, forms, side columns, comment sections and hidden elements dropped and a block ending a line ([ADR 0025](../../../doc/decisions/0025-model-fallback-for-imports.md)). A page with under 300 characters of it and a description of 300 or more gives the description ([ADR 0162](../../../doc/decisions/0162-an-import-ignores-robots-txt.md)). Same promises: no I/O, never throws, an empty string for nothing visible.
 
 ## Where things go
 

@@ -23,7 +23,7 @@ A test fails when a file has no row or a row has no file.
 | [0017](0017-recipe-versions-as-snapshots.md) | A recipe keeps one full snapshot per save | recipes | accepted |
 | [0018](0018-sortablejs-for-drag.md) | SortableJS for dragging in the recipe editor | recipes | accepted |
 | [0019](0019-step-ingredient-links.md) | Step ingredient links are spans beside plain text | recipes | accepted |
-| [0020](0020-guarded-page-fetch.md) | Pages are fetched only through guards | import | accepted; its test-only loopback option is superseded by [0148](0148-loopback-for-tests-is-not-a-setting.md) |
+| [0020](0020-guarded-page-fetch.md) | Pages are fetched only through guards | import | accepted; its reading of robots.txt is superseded by [0162](0162-an-import-ignores-robots-txt.md), its test-only loopback option is superseded by [0148](0148-loopback-for-tests-is-not-a-setting.md) |
 | [0021](0021-recipe-page-reader.md) | AngleSharp and a JSON-LD walker read a recipe page | import | accepted |
 | [0022](0022-import-draft.md) | An import keeps a draft computed from its snapshot | import | accepted |
 | [0023](0023-model-gateway.md) | One model gateway, many providers, a monthly cap | models | accepted |
@@ -165,4 +165,5 @@ A test fails when a file has no row or a row has no file.
 | [0159](0159-floci-gcp-as-the-cloud-storage-emulator.md) | floci-gcp replaces fake-gcs-server as the Cloud Storage emulator: a bucket made by an init script, and no timestamp parsing of our own | storage, dev | accepted |
 | [0160](0160-one-scale-and-units-row.md) | One row for servings, units and scale on the recipe page: a stepper and two menus, the factor with Reset when scaled, no yield in the facts when the stepper shows it, units start as last chosen on the device | recipes, web | accepted |
 | [0161](0161-serilog-for-console-and-otlp-logs.md) | Serilog writes the console and OTLP logs of the API and the migrator: one line for each request when it ends, passing health probes at Debug, levels from the `Serilog` section in place of `Logging` | platform | accepted |
-| [0162](0162-toasts-for-what-an-action-led-to.md) | What an action led to is a toast that fades, worked or failed, in dialogs too; what could not be loaded, warnings, instructions and reports stay on the page as alerts, and a field's error stays at its field | web | accepted |
+| [0162](0162-an-import-ignores-robots-txt.md) | An import ignores robots.txt, and a page that shows almost nothing gives its long description as its text | import | accepted |
+| [0163](0163-toasts-for-what-an-action-led-to.md) | What an action led to is a toast that fades, worked or failed, in dialogs too; what could not be loaded, warnings, instructions and reports stay on the page as alerts, and a field's error stays at its field | web | accepted |

@@ -218,7 +218,7 @@ internal static class ImportMapping
             ImportFailure.BlockedAddress =>
                 "That address is private, or leads somewhere private, so it was not fetched. Only public web pages on the standard ports can be imported.",
             ImportFailure.NotAllowedByRobots =>
-                "The site's robots.txt asks automated visitors not to fetch that page.",
+                "The site's robots.txt stopped this import. It is ignored now, so try again.",
             ImportFailure.TooLarge => "The page is larger than the size limit.",
             ImportFailure.NotAWebPage => "The address did not give a web page.",
             ImportFailure.TimedOut => "The site took too long to answer.",

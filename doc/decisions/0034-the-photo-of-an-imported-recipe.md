@@ -32,3 +32,5 @@ Issue 142. A recipe page names a hero image in its structured data. The draft ca
 1. **Hot-linking the page's image.** It leaks the member's reading to the site and breaks.
 2. **Fetching the picture inside the import's own fetch.** A slow image would delay the draft; the draft is the member's goal.
 3. **Copying the original to a new blob on save.** Moving ownership is one row change and cannot leave two copies.
+
+Added later: see [ADR 0162](0162-an-import-ignores-robots-txt.md). robots.txt is no longer read for a photo either.

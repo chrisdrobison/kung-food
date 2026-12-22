@@ -86,7 +86,7 @@ The light tokens live in `src/web/src/theme.css`, the single source. Role names 
 ### Sign-in screens
 
 - Register and sign in are single-column forms, at most 24 rem wide and vertically centred, with no navigation: the shell hides the sidebar and bottom bar on routes marked public. The signed-in shell has one account entry: a row with the member's avatar and name at the foot of the sidebar (desktop), or a fifth You tab with the avatar after List (phone). Both open the account page, which holds Appearance and Sign out.
-- Fields are labelled, an error is tied to its field (`aria-invalid`, described by the message) and focus moves to the first invalid field. A problem that belongs to no field shows as a toast ([ADR 0162](../decisions/0162-toasts-for-what-an-action-led-to.md)). Notices that are not errors, such as "You are offline", use the caution tone and `role="status"`.
+- Fields are labelled, an error is tied to its field (`aria-invalid`, described by the message) and focus moves to the first invalid field. A problem that belongs to no field shows as a toast ([ADR 0163](../decisions/0163-toasts-for-what-an-action-led-to.md)). Notices that are not errors, such as "You are offline", use the caution tone and `role="status"`.
 - `AppAlert` uses the chip tones, so its text pairs are the chip pairs already checked by `check:contrast`; it adds no new pairing. An alert always has an icon and words, never colour alone.
 - Screenshots: `doc/screenshots/66-sign-in-screens/`.
 
