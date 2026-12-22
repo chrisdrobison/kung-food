@@ -6,15 +6,17 @@ public class SearchingFoods
 {
     private static readonly FoodCatalogue Catalogue = FoodSeed.BuildCatalogue();
 
-    private static IReadOnlyList<Food> SearchCatalogue(string text) => Catalogue.Search(text);
+    private static IReadOnlyList<FoodMatch> SearchCatalogue(string text) => Catalogue.Search(text);
 
     [Test]
     public async Task A_food_is_found_by_any_of_its_names_with_the_name_it_goes_by_in_the_catalogue()
     {
         var found = SearchCatalogue("scallion");
 
-        await Assert.That(found.Select(f => f.Id)).Contains("green-onion");
-        await Assert.That(found.First(f => f.Id == "green-onion").Name).IsEqualTo("Green onion");
+        await Assert.That(found.Select(f => f.Food.Id)).Contains("green-onion");
+        await Assert
+            .That(found.First(f => f.Food.Id == "green-onion").Food.Name)
+            .IsEqualTo("Green onion");
     }
 
     [Test]
@@ -23,9 +25,9 @@ public class SearchingFoods
         var byStart = SearchCatalogue("PEAN");
         var byAccent = SearchCatalogue("jalapeño");
 
-        await Assert.That(byStart.Select(f => f.Id)).Contains("peanut");
-        await Assert.That(byStart.Select(f => f.Id)).Contains("peanut-butter");
-        await Assert.That(byAccent.Select(f => f.Id)).Contains("jalapeno");
+        await Assert.That(byStart.Select(f => f.Food.Id)).Contains("peanut");
+        await Assert.That(byStart.Select(f => f.Food.Id)).Contains("peanut-butter");
+        await Assert.That(byAccent.Select(f => f.Food.Id)).Contains("jalapeno");
     }
 
     [Test]
@@ -33,7 +35,7 @@ public class SearchingFoods
     {
         var found = SearchCatalogue("peanut");
 
-        await Assert.That(found[0].Id).IsEqualTo("peanut");
+        await Assert.That(found[0].Food.Id).IsEqualTo("peanut");
     }
 
     [Test]
@@ -50,5 +52,53 @@ public class SearchingFoods
     public async Task A_blank_search_finds_nothing()
     {
         await Assert.That(SearchCatalogue("   ")).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_food_found_by_another_name_says_which()
+    {
+        var found = SearchCatalogue("rocket");
+
+        await Assert.That(found[0].Food.Id).IsEqualTo("arugula");
+        await Assert.That(found[0].MatchedName).IsEqualTo("rocket");
+    }
+
+    [Test]
+    public async Task No_other_name_is_said_when_the_own_name_matches_as_well()
+    {
+        var found = SearchCatalogue("peanut");
+
+        await Assert.That(found[0].MatchedName).IsNull();
+    }
+
+    [Test]
+    public async Task Only_a_whole_name_is_exact()
+    {
+        var whole = SearchCatalogue("eggs");
+        var part = SearchCatalogue("chees");
+
+        await Assert.That(whole[0].Exact).IsTrue();
+        await Assert.That(part.Any(f => f.Exact)).IsFalse();
+    }
+
+    [Test]
+    public async Task A_food_matched_by_its_own_name_comes_before_one_matched_as_well_by_another()
+    {
+        var found = SearchCatalogue("cream").Select(f => f.Food.Id).ToList();
+
+        await Assert.That(found.IndexOf("sour-cream")).IsGreaterThan(found.IndexOf("cream-cheese"));
+        await Assert
+            .That(found.IndexOf("almond-butter"))
+            .IsGreaterThan(found.IndexOf("cream-of-tartar"));
+    }
+
+    [Test]
+    public async Task Text_no_name_holds_finds_the_food_a_recipe_line_would_and_not_as_exact()
+    {
+        var found = SearchCatalogue("organic spinach");
+
+        await Assert.That(found.Select(f => f.Food.Id)).IsEquivalentTo(["spinach"]);
+        await Assert.That(found[0].Exact).IsFalse();
+        await Assert.That(found[0].MatchedName).IsNull();
     }
 }

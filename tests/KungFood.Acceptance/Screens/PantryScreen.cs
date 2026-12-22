@@ -7,6 +7,8 @@ namespace KungFood.Acceptance.Screens;
 
 public sealed class PantryScreen(Device device)
 {
+    private double _firstLocationTop;
+
     private ILocator Page => device.Page.Locator("[data-pantry-page]");
 
     public async Task OpenAsync()
@@ -42,18 +44,51 @@ public sealed class PantryScreen(Device device)
 
     public async Task AddFoodAsync(string location, string search)
     {
-        await Page.GetByLabel("Add a food").FillAsync(search);
-        var place = Page.GetByLabel("Put in");
+        var place = Page.GetByRole(AriaRole.Group, new() { Name = "Add to" })
+            .GetByRole(AriaRole.Button, new() { Name = location, Exact = true });
         if (await place.CountAsync() > 0)
-            await place.SelectOptionAsync(new SelectOptionValue { Label = location });
-        var result = Page.Locator("[data-pantry-food-result]").First;
-        await Expect(result).ToBeVisibleAsync();
+            await place.ClickAsync();
+        await AddField.FillAsync(search);
+        await Expect(FirstResult).ToBeVisibleAsync();
         await device.Page.RunAndWaitForResponseAsync(
-            () => result.Locator("[data-pantry-add-food]").ClickAsync(),
+            () => FirstResult.ClickAsync(),
             response => response.Url.EndsWith("/stock", StringComparison.Ordinal)
         );
-        await Toasts.ShouldSayAsync(device, $"to {location}.");
+        // On a phone the add box fills the screen, and says it there.
+        var done = Page.Locator("[data-pantry-add-done]");
+        if (await done.CountAsync() == 0)
+        {
+            await Toasts.ShouldSayAsync(device, $"to {location}.");
+            return;
+        }
+        await Expect(Page.Locator("[data-pantry-add-said]")).ToContainTextAsync($"to {location}.");
+        await done.ClickAsync();
     }
+
+    /// <summary>Types a search in the add box, noting where the first location was before.</summary>
+    public async Task SearchInAddBoxAsync(string search)
+    {
+        _firstLocationTop = await MeasureFirstLocationTopAsync();
+        await AddField.FillAsync(search);
+        await Expect(FirstResult).ToBeVisibleAsync();
+    }
+
+    public async Task FirstLocationShouldNotHaveMovedAsync()
+    {
+        await Expect(FirstResult).ToBeVisibleAsync();
+        var top = await MeasureFirstLocationTopAsync();
+        if (Math.Abs(top - _firstLocationTop) > 0.5)
+            throw new Exception(
+                $"The first location moved from {_firstLocationTop} to {top} px under the results"
+            );
+    }
+
+    private async Task<double> MeasureFirstLocationTopAsync() =>
+        (await Page.Locator("[data-pantry-location]").First.BoundingBoxAsync())!.Y;
+
+    private ILocator AddField => Page.GetByRole(AriaRole.Combobox, new() { Name = "Add a food" });
+
+    private ILocator FirstResult => Page.Locator("[data-pantry-food-result]").First;
 
     public async Task SetStateAsync(string foodId, string state)
     {

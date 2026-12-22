@@ -5835,7 +5835,7 @@
           "Foods"
         ],
         "summary": "Finds catalogue foods by name.",
-        "description": "A food is found by its name or any other name it goes by: names that are the text come first, then those that start with it, then\nthose with a word that starts with it, then those that contain it. Case, accents and plurals do not matter.",
+        "description": "A food is found by its name or any other name it goes by: names that are the text come first, then those that start with it, then\nthose with a word that starts with it, then those that contain it; among equals a food\u0027s own name comes before its other names.\nCase, accents and plurals do not matter. When no name holds the text, the food a recipe line with that text is about is found.",
         "operationId": "SearchFoods",
         "parameters": [
           {
@@ -5865,7 +5865,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/KnownFoodDetail"
+                    "$ref": "#/components/schemas/FoundFoodDetail"
                   }
                 }
               }
@@ -17682,6 +17682,46 @@
         ],
         "type": "string",
         "description": "Why an eater does not eat a food."
+      },
+      "FoundFoodDetail": {
+        "required": [
+          "id",
+          "name",
+          "category",
+          "aisle",
+          "exact"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The food\u0027s stable id, such as \u0060green-onion\u0060."
+          },
+          "name": {
+            "type": "string",
+            "description": "The food\u0027s name."
+          },
+          "category": {
+            "type": "string",
+            "description": "The food\u0027s category, such as \u0060Vegetable\u0060."
+          },
+          "aisle": {
+            "type": "string",
+            "description": "The shop aisle the food is usually in, such as \u0060Produce\u0060."
+          },
+          "exact": {
+            "type": "boolean",
+            "description": "Whether the search text is one of the food\u0027s names."
+          },
+          "matchedName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The other name the search text hit, such as \u0060scallion\u0060. Left out when the food\u0027s own name matched as well."
+          }
+        },
+        "description": "A food of the shared catalogue that a search found."
       },
       "FoundRecipeDetail": {
         "required": [
