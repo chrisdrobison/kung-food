@@ -93,7 +93,15 @@ const formatSimilarWords = (lineId: string) => formatSimilarFoods(fitOfLine.valu
         <div class="flex items-center gap-1">
           <p class="min-w-0 font-medium" data-fit-words>{{ formatFitWords(fit) }}</p>
           <AppInfo label="About the pantry marks"
-            ><p>Check means the food list does not know this line. Substitute means something in your pantry can stand in. It skips the foods your eaters do not eat, but not foods made from them. Spices, oils and baking staples are marked only when your pantry says they are out. Suggestion means a model proposed it, so check it first.</p></AppInfo
+            ><p>The marks compare this recipe with your pantry, so you know what to buy. Amounts are not compared.</p>
+            <ul class="list-disc space-y-1 pl-5">
+              <li>Tick: it is in your pantry.</li>
+              <li>To buy: it is not in your pantry.</li>
+              <li>Substitute: something in your pantry can be used instead. It is never a food someone here does not eat, but check that it is not made from one.</li>
+              <li>Suggestion: an AI model’s idea for something to use instead, so judge it yourself.</li>
+              <li>Check: Kung Food does not know this food, so look for it yourself.</li>
+              <li>No mark: a spice, oil or baking staple your pantry does not list. Kung Food assumes you have it.</li>
+            </ul></AppInfo
           >
         </div>
         <p v-if="useSoon" class="text-sm text-ink-muted" data-use-soon>{{ useSoon }}</p>
@@ -126,7 +134,8 @@ const formatSimilarWords = (lineId: string) => formatSimilarFoods(fitOfLine.valu
                 {{ ' ' }}<span class="inline-flex items-center gap-1 whitespace-nowrap">
                   <span data-not-scaled>· Not scaled</span>
                   <AppInfo label="Why not scaled"
-                    ><p>A linked recipe scales when the line and its yield are both weights or both volumes, when the line counts batches (1 batch), or when it counts what the yield counts (2 pie crusts).</p></AppInfo
+                    ><p>Kung Food cannot match this amount to what the linked recipe makes, so choose how much to make yourself when you open it.</p>
+                    <p>Or edit this line to use the same kind of measure as the amount that recipe says it makes: weight, volume or a count (2 pie crusts). Batches (1 batch) always work.</p></AppInfo
                   >
                 </span>
               </template>

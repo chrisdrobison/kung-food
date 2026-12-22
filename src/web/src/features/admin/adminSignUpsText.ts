@@ -9,7 +9,7 @@ export const options: { label: string; value: SignUpChoice; description: string 
 
 export const infoLabel = 'About sign-ups'
 
-export const infoText = 'Household invitations still work when sign-ups are invite only. Owners can add their own people.'
+export const infoText = 'Choose Invite only to keep strangers off your server. Household owners can still invite people into their own household, and you can invite others with the sign-up invites below.'
 
 export const formatSavedNotice = (mode: SignUpChoice) => (mode === 'inviteOnly' ? 'Sign-ups are invite only.' : 'Sign-ups are open.')
 

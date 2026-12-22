@@ -4,7 +4,7 @@ export const sectionSentence = 'What each household may spend on AI a month, unl
 
 export const infoLabel = 'About the model budget'
 
-export const infoText = 'Starts from Models:MonthlyCapUsd. Once saved, this value wins, with no restart.'
+export const infoText = 'Keeps one household from running up your AI bill. At the budget its AI features stop until the 1st (UTC); everything else keeps working. The value saved here replaces Models:MonthlyCapUsd from the server configuration.'
 
 export const fieldLabel = 'Monthly budget'
 
@@ -15,7 +15,7 @@ export const quotaSentence = 'What each household may store, unless it has its o
 export const quotaInfoLabel = 'About the storage quota'
 
 export const quotaInfoText =
-  'Photos, imported files and uploaded archives count. At the quota new uploads are refused; nothing stored is removed. A saved value replaces Storage:HouseholdQuotaMb.'
+  "Keeps one household from filling the server's storage. Photos, imported files and uploaded archives count. At the quota new photo, file and archive uploads are refused; other imports still work and nothing stored is removed. The value saved here replaces Storage:HouseholdQuotaMb from the server configuration."
 
 export const quotaFieldLabel = 'Storage quota'
 
@@ -25,7 +25,7 @@ export const ceilingSentence = 'The most every household together may spend on A
 
 export const ceilingInfoLabel = 'About the model ceiling'
 
-export const ceilingInfoText = "At the ceiling every household's AI pauses until the 1st (UTC). Empty means no ceiling."
+export const ceilingInfoText = "Limits your total AI bill, however many households there are. At the ceiling AI features stop for everyone until the 1st (UTC). Leave it empty for no ceiling."
 
 export const ceilingFieldLabel = 'Monthly ceiling'
 

@@ -271,7 +271,7 @@ describe('what the mark on an estimated weight means', () => {
 
     const note = app.root.querySelector('[data-weight-note]')!
     expect(app.root.querySelector('[data-ingredient]')!.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(readText(note)).toBe('~ marks an estimate from USDA average weights.')
+    expect(readText(note)).toBe('~ means about: the weight is estimated from averages for that food.')
   })
 
   it('is not there when units are not weights', async () => {

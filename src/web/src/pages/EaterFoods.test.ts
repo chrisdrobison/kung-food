@@ -109,15 +109,15 @@ describe('the foods someone does not eat, on the account page', () => {
     app.stop()
   })
 
-  it('says what the foods do behind the info button', async () => {
+  it('says why to list the people who eat here behind the info button', async () => {
     const app = await open()
 
-    const about = app.root.querySelector<HTMLElement>('[data-eater-foods-about]')!
-    expect(about.getAttribute('aria-label')).toBe('About foods someone does not eat')
+    const about = app.root.querySelector<HTMLElement>('[data-eaters-about]')!
+    expect(about.getAttribute('aria-label')).toBe('About people who eat here')
     about.click()
     await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
     const more = readText(document.body.querySelector('[data-info-content]'))
-    expect(more).toContain('left out when Kung Food suggests meals')
+    expect(more).toContain('Tell Kung Food who you cook for, so it can warn you about their allergies and suggest meals they like.')
     app.unmount()
     app.stop()
   })

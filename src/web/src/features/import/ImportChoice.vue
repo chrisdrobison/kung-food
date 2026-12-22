@@ -132,7 +132,7 @@ async function start(whole = false) {
       <section v-if="!wholeChosen && !paprika" class="flex items-center gap-1" data-import-whole-section>
         <AppButton variant="secondary" label="Import it all as one recipe" :disabled="working" data-import-whole @click="start(true)" />
         <AppInfo label="About importing it all as one recipe" data-import-whole-about>
-          <p>Use this if the {{ what }} is really one recipe.</p>
+          <p>Use this if the {{ what }} is really one recipe in several parts, such as a cake and its icing.</p>
         </AppInfo>
       </section>
 

@@ -84,8 +84,9 @@ onMounted(() => online.value && void load())
     :data-state="state"
   >
     <template #info>
-      <p v-for="line in aboutConnections" :key="line">{{ line }}</p>
+      <p>{{ aboutConnections[0] }}</p>
       <p>{{ signInSentence }}</p>
+      <p>{{ aboutConnections[1] }}</p>
     </template>
     <p class="sr-only" role="status" aria-live="polite" data-connections-announcement>{{ announcement }}</p>
 

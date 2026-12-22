@@ -82,8 +82,8 @@ describe('a linked line on the recipe page', () => {
     expect(decodeURIComponent(app.root.querySelector<HTMLAnchorElement>('[data-sub-recipe] a')!.getAttribute('href')!)).toBe(`/recipes/${doughId}`)
     app.root.querySelector<HTMLElement>('button[aria-label="Why not scaled"]')!.click()
     await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
-    expect(readText(document.body.querySelector('[data-info-content]'))).toBe(
-      'A linked recipe scales when the line and its yield are both weights or both volumes, when the line counts batches (1 batch), or when it counts what the yield counts (2 pie crusts).',
+    expect(readText(document.body.querySelector('[data-info-content]'))).toContain(
+      'Kung Food cannot match this amount to what the linked recipe makes, so choose how much to make yourself when you open it.',
     )
   })
 

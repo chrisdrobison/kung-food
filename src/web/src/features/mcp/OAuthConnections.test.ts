@@ -108,8 +108,8 @@ describe('the Connections section on the account page', () => {
     expect(readText(section(app))).not.toContain('add a custom connector')
     clickElement(hook(app, 'about'))
     await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
-    expect(readText(document.body.querySelector('[data-info-content]'))).toContain('In Claude, add a custom connector with this address, then sign in.')
-    expect(readText(document.body.querySelector('[data-info-content]'))).toContain('go by its address')
+    expect(readText(document.body.querySelector('[data-info-content]'))).toContain('add a custom connector, paste the connector address and sign in to Kung Food')
+    expect(readText(document.body.querySelector('[data-info-content]'))).toContain('until you end the connection')
   })
 
   it('says nothing when no app is connected', async () => {

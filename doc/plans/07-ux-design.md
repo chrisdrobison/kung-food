@@ -105,6 +105,8 @@ Market's large title band remains a candidate for cookbook covers and public sha
 
 An explanation is one short sentence: aim for 12 words, never more than 18. A clear heading, label or button needs none. A fact is said once per screen, not again in a note, a warning or a dialog. Anything longer goes behind the info button, `ui/AppInfo.vue` (an icon button with an accessible name that opens a popover). Hints are a few words. An empty state is one sentence and the action. A confirmation is the question, one sentence of consequence and the buttons. Errors still say what is wrong and what to do. Safety, privacy and honesty facts get shorter, never weaker.
 
+The text behind an info button opens with what the thing is for and why someone would use it, in words a cook knows. How to use it comes next, limits last. It explains every mark or word on screen that needs it, points only at things the reader can see, and names no internals (ledger, catalogue, eater, verdict). The button's name matches the heading it sits beside. Check a new one by asking someone who sees only that screen what the feature is for.
+
 ## Screens still to design
 
 1. Recipe editor with grouped ingredients. Done in epic 340 (issue 343): see "The recipe page and the editor" below.

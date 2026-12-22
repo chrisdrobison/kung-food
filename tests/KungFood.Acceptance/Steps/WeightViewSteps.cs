@@ -29,9 +29,9 @@ public sealed class WeightViewSteps(AppScreens screens, RecipeSeeder recipes)
     public Task ThenTheIngredientIsNotAnEstimate(string ingredient, string amount) =>
         screens.WeightView.ShouldShowAsync(ingredient, amount, estimate: false);
 
-    [Then("I am told that {string} marks an estimate from USDA average weights")]
+    [Then("I am told that {string} means the weight is an estimate")]
     public Task ThenIAmToldWhatTheMarkMeans(string mark) =>
         screens.WeightView.ShouldExplainAsync(
-            $"{mark} marks an estimate from USDA average weights."
+            $"{mark} means about: the weight is estimated from averages for that food."
         );
 }
