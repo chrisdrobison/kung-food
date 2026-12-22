@@ -18,7 +18,7 @@ public sealed class FoodCatalogue
 
     private readonly Dictionary<string, Food> _byId;
     private readonly Dictionary<string, Food> _byName = [];
-    private readonly List<(string Key, Food Food)> _names = [];
+    private readonly List<(string Key, string Name, Food Food)> _names = [];
 
     public FoodCatalogue(IEnumerable<Food> foods)
     {
@@ -40,7 +40,7 @@ public sealed class FoodCatalogue
                         $"The name '{name}' of '{food.Id}' is also a name of '{owner.Id}'."
                     );
                 _byName[key] = food;
-                _names.Add((key, food));
+                _names.Add((key, name, food));
             }
         }
     }
@@ -52,28 +52,45 @@ public sealed class FoodCatalogue
     public Food? Find(string id) => _byId.GetValueOrDefault(id);
 
     /// <summary>
-    /// The foods one of whose names is the text, starts with it, has a word that starts with it or contains it, in that order, then by
-    /// name. Case, accents and plurals do not matter. At most <see cref="SearchLimit"/>; blank text finds none.
+    /// The foods one of whose names is the text, starts with it, has a word that starts with it or contains it, in that order, a food
+    /// matched by its own name before one matched as well by another, then by name. Case, accents and plurals do not matter. At most
+    /// <see cref="SearchLimit"/>. When no name holds the text, the food <see cref="Match"/> finds, if any; blank text finds none.
     /// </summary>
-    public IReadOnlyList<Food> Search(string? text)
+    public IReadOnlyList<FoodMatch> Search(string? text)
     {
         var query = FoodKey.BuildFoodKey(text ?? "");
         if (query.Length == 0)
             return [];
 
-        return
+        FoodMatch[] found =
         [
             .. _names
-                .Select(n => (n.Food, Rank: RankName(n.Key, query)))
+                .Select(n => (n.Food, n.Name, Rank: RankName(n.Key, query)))
                 .Where(n => n.Rank >= 0)
                 .GroupBy(n => n.Food.Id)
-                .Select(g => (Food: g.First().Food, Rank: g.Min(n => n.Rank)))
+                // Stable, so the own name, listed first, wins a tie.
+                .Select(g => g.OrderBy(n => n.Rank).First())
+                .Select(n =>
+                    (
+                        n.Rank,
+                        Match: new FoodMatch(
+                            n.Food,
+                            n.Name == n.Food.Name ? null : n.Name,
+                            n.Rank == 0
+                        )
+                    )
+                )
                 .OrderBy(n => n.Rank)
-                .ThenBy(n => n.Food.Name, StringComparer.InvariantCultureIgnoreCase)
-                .ThenBy(n => n.Food.Id, StringComparer.Ordinal)
-                .Select(n => n.Food)
+                .ThenBy(n => n.Match.MatchedName is not null)
+                .ThenBy(n => n.Match.Food.Name, StringComparer.InvariantCultureIgnoreCase)
+                .ThenBy(n => n.Match.Food.Id, StringComparer.Ordinal)
+                .Select(n => n.Match)
                 .Take(SearchLimit),
         ];
+        if (found.Length > 0)
+            return found;
+
+        return Match(text) is { } food ? [new FoodMatch(food, null, false)] : [];
     }
 
     private static int RankName(string key, string query) =>

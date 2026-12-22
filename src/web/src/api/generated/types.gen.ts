@@ -1355,6 +1355,36 @@ export type FoodDueSoonDetail = {
 export type FoodExclusionKind = 'Allergy' | 'Avoids';
 
 /**
+ * A food of the shared catalogue that a search found.
+ */
+export type FoundFoodDetail = {
+    /**
+     * The food's stable id, such as `green-onion`.
+     */
+    id: string;
+    /**
+     * The food's name.
+     */
+    name: string;
+    /**
+     * The food's category, such as `Vegetable`.
+     */
+    category: string;
+    /**
+     * The shop aisle the food is usually in, such as `Produce`.
+     */
+    aisle: string;
+    /**
+     * Whether the search text is one of the food's names.
+     */
+    exact: boolean;
+    /**
+     * The other name the search text hit, such as `scallion`. Left out when the food's own name matched as well.
+     */
+    matchedName?: null | string;
+};
+
+/**
  * A recipe found in a document that holds several.
  */
 export type FoundRecipeDetail = {
@@ -8369,7 +8399,7 @@ export type SearchFoodsResponses = {
     /**
      * At most 20 foods, best match first.
      */
-    200: Array<KnownFoodDetail>;
+    200: Array<FoundFoodDetail>;
 };
 
 export type SearchFoodsResponse = SearchFoodsResponses[keyof SearchFoodsResponses];

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { KnownFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
+import type { FoundFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import AppFilesInput from '@/ui/AppFilesInput.vue'
 import AppSelect from '@/ui/AppSelect.vue'
@@ -64,11 +64,11 @@ async function read() {
   }
 }
 
-function change(foodId: string, to: KnownFoodDetail) {
+function change(foodId: string, to: FoundFoodDetail) {
   foods.value = foods.value.map((food) => (food.id === foodId ? { id: to.id, name: to.name } : food))
 }
 
-function applyFoodToName(name: string, food: KnownFoodDetail) {
+function applyFoodToName(name: string, food: FoundFoodDetail) {
   foods.value = [...foods.value, { id: food.id, name: food.name }]
   notMatched.value = notMatched.value.filter((other) => other !== name)
   choosingFor.value = null

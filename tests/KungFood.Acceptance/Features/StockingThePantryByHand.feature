@@ -23,6 +23,13 @@ Feature: Stocking the pantry by hand
     And I open my pantry
     Then the pantry shows "rice" under "Cupboard" as "Have"
 
+  Scenario: Searching for a food moves nothing under the add box
+    Given "Casey Cook" has created an account and is signed in
+    When I open my pantry
+    And I add the location "Freezer" to the pantry
+    And I search for "peas" in the pantry's add box
+    Then the foods found have moved nothing under the add box
+
   Scenario: Three locations sit side by side on a wide screen
     Given "Casey Cook" has created an account and is signed in
     When I open my pantry

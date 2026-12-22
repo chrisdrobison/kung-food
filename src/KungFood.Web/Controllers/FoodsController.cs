@@ -20,7 +20,8 @@ public sealed class FoodsController(IMessageBus bus) : ControllerBase
     /// <summary>Finds catalogue foods by name.</summary>
     /// <remarks>
     /// A food is found by its name or any other name it goes by: names that are the text come first, then those that start with it, then
-    /// those with a word that starts with it, then those that contain it. Case, accents and plurals do not matter.
+    /// those with a word that starts with it, then those that contain it; among equals a food's own name comes before its other names.
+    /// Case, accents and plurals do not matter. When no name holds the text, the food a recipe line with that text is about is found.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="q">What to search for. Absent or blank finds nothing.</param>
@@ -28,20 +29,20 @@ public sealed class FoodsController(IMessageBus bus) : ControllerBase
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or the signed-in account is not a member of it.</response>
     [HttpGet(Name = "SearchFoods")]
-    [ProducesResponseType<IReadOnlyList<KnownFoodDetail>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<IReadOnlyList<FoundFoodDetail>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
-    public async Task<ActionResult<IReadOnlyList<KnownFoodDetail>>> Search(
+    public async Task<ActionResult<IReadOnlyList<FoundFoodDetail>>> Search(
         Guid householdId,
         [FromQuery] string? q,
         CancellationToken cancellationToken
     )
     {
-        var found = await bus.InvokeAsync<Result<IReadOnlyList<Food>>>(
+        var found = await bus.InvokeAsync<Result<IReadOnlyList<FoodMatch>>>(
             new SearchFoods(HttpContext.GetCaller(), q ?? ""),
             cancellationToken
         );
-        return Ok((IReadOnlyList<KnownFoodDetail>)[.. found.Value.Select(f => f.ToDetail())]);
+        return Ok((IReadOnlyList<FoundFoodDetail>)[.. found.Value.Select(f => f.ToDetail())]);
     }
 
     /// <summary>Sets what one measure of a food weighs in the household's kitchen.</summary>

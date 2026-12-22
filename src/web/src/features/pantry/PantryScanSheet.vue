@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import type { KnownFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
+import type { FoundFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
@@ -136,11 +136,11 @@ async function readPicture(file: File | null) {
   }
 }
 
-function change(_foodId: string, to: KnownFoodDetail) {
+function change(_foodId: string, to: FoundFoodDetail) {
   chosen.value = { id: to.id, name: to.name }
 }
 
-function pick(food: KnownFoodDetail) {
+function pick(food: FoundFoodDetail) {
   chosen.value = { id: food.id, name: food.name }
   choosing.value = false
 }

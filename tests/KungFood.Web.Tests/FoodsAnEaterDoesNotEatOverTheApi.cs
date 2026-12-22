@@ -211,23 +211,32 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     }
 
     [Test]
-    public async Task A_search_asks_for_the_text_as_given_and_answers_each_food_with_its_category_and_aisle()
+    public async Task A_search_asks_for_the_text_as_given_and_answers_each_food_with_its_category_aisle_and_matched_name()
     {
         using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SearchFoods>(q => q.Text == "scallion")
             .RespondWith(
-                Result.Ok<IReadOnlyList<Food>>([
-                    new Food(
-                        "green-onion",
-                        "Green onion",
-                        ["scallion"],
-                        FoodCategory.Vegetable,
-                        FoodAisle.Produce
+                Result.Ok<IReadOnlyList<FoodMatch>>([
+                    new(
+                        new Food(
+                            "green-onion",
+                            "Green onion",
+                            ["scallion"],
+                            FoodCategory.Vegetable,
+                            FoodAisle.Produce
+                        ),
+                        "scallion",
+                        true
+                    ),
+                    new(
+                        new Food("onion", "Onion", [], FoodCategory.Vegetable, FoodAisle.Produce),
+                        null,
+                        false
                     ),
                 ])
             );
         site.Bus.WhenInvokedMessageOf<SearchFoods>(q => q.Text is "" or " ")
-            .RespondWith(Result.Ok<IReadOnlyList<Food>>([]));
+            .RespondWith(Result.Ok<IReadOnlyList<FoodMatch>>([]));
 
         var found = await site.CreateClient(Sam).GetAsync($"{Foods}?q=scallion");
         var blank = await site.CreateClient(Sam).GetAsync($"{Foods}?q=%20");
@@ -237,7 +246,7 @@ public class FoodsAnEaterDoesNotEatOverTheApi
         await Assert
             .That(await found.Content.ReadAsStringAsync())
             .IsEqualTo(
-                """[{"id":"green-onion","name":"Green onion","category":"Vegetable","aisle":"Produce","scaleMode":"linear"}]"""
+                """[{"id":"green-onion","name":"Green onion","category":"Vegetable","aisle":"Produce","exact":true,"matchedName":"scallion"},{"id":"onion","name":"Onion","category":"Vegetable","aisle":"Produce","exact":false}]"""
             );
         await Assert.That(await blank.Content.ReadAsStringAsync()).IsEqualTo("[]");
         await Assert.That(await absent.Content.ReadAsStringAsync()).IsEqualTo("[]");
