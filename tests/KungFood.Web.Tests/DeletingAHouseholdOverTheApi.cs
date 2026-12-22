@@ -27,7 +27,7 @@ public class DeletingAHouseholdOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Accepted);
         await Assert
-            .That(FindSent<DeleteSuspendedHousehold>(site))
+            .That(site.FindSent<DeleteSuspendedHousehold>())
             .IsEquivalentTo([new DeleteSuspendedHousehold(Ana, Household, "Alder", SignedIn)]);
     }
 
@@ -76,7 +76,4 @@ public class DeletingAHouseholdOverTheApi
             .IsEqualTo($"urn:kungfood:problem:{slug}");
         await Assert.That(problem.GetProperty("detail").GetString()).IsEqualTo(detail);
     }
-
-    private static List<T> FindSent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

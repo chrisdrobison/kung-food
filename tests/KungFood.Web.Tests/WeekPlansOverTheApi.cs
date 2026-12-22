@@ -84,17 +84,10 @@ public class WeekPlansOverTheApi
     private static WeekPlanView CreateWeekView(params PlannedMealView[] meals) =>
         new(Monday, Eaters, meals, null);
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task Reading_a_week_is_a_200_of_the_week_with_its_eaters_and_meals_by_day_and_place()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var entry = new CookLogEntry(
             EntryId,
             RecipeId,
@@ -154,7 +147,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task A_skipped_meal_reads_with_a_skipped_outcome_and_one_with_none_has_none()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetWeekPlan>()
             .RespondWith(
                 Result.Ok(
@@ -183,7 +176,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task A_leftovers_meal_and_an_eating_out_meal_read_with_their_kind_and_the_source_and_no_title_for_eating_out()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var leftovers = CreateRecipeMealView() with
         {
             Meal = CreateRecipeMealView().Meal with
@@ -234,7 +227,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Adding_a_meal_sends_the_day_kind_recipe_scale_eaters_note_and_leftovers_source_and_is_a_200_of_the_week()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddPlannedMeal>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Monday == Monday
@@ -275,7 +268,7 @@ public class WeekPlansOverTheApi
     public async Task Adding_a_recipe_meal_sends_its_recipe_and_an_eating_out_meal_sends_none()
     {
         var recipeId = Guid.NewGuid();
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddPlannedMeal>(c =>
                 c.Kind == PlannedMealKind.Recipe && c.RecipeId == recipeId
             )
@@ -305,7 +298,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Changing_a_meal_sends_the_scale_eaters_and_note()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<UpdatePlannedMeal>(c =>
                 c.MealId == MealId
                 && c.Monday == Monday
@@ -333,7 +326,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Placing_a_meal_sends_the_day_and_position()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<MovePlannedMeal>(c =>
                 c.MealId == MealId && c.Day == Tuesday && c.Position == 1
             )
@@ -351,7 +344,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Removing_a_meal_is_a_200_of_the_week()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RemovePlannedMeal>(c =>
                 c.MealId == MealId && c.Monday == Monday
             )
@@ -372,7 +365,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Skipping_a_meal_sends_whether_it_was_skipped_and_the_callers_date_and_is_a_200_of_the_week()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetPlannedMealSkipped>(c =>
                 c.MealId == MealId
                 && c.Monday == Monday
@@ -399,7 +392,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Adding_a_week_to_the_shopping_list_sends_the_meal_ids_and_leaveOutPantry_and_is_a_200_of_what_went_on_the_week_and_the_foods_left_out()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var replaced = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<AddWeekToShoppingList>(c =>
                 c.Monday == Monday && c.MealIds.SequenceEqual(new[] { MealId }) && c.LeaveOutPantry
@@ -453,7 +446,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Proposing_sends_the_days_today_and_what_to_leave_out_and_is_a_200_of_picks_alternates_and_the_count_left_out()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var other = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ProposeWeek>(c =>
                 c.Monday == Monday
@@ -526,7 +519,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Proposing_without_naming_without_sends_an_empty_list_and_no_nights()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ProposeWeek>(c => c.Without.Count == 0 && c.Nights is null)
             .RespondWith(Result.Ok(new WeekProposal([])));
 
@@ -549,7 +542,7 @@ public class WeekPlansOverTheApi
         PantryFirst expected
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ProposeWeek>(c => c.PantryFirst == expected)
             .RespondWith(Result.Ok(new WeekProposal([])));
         var body = sent is null
@@ -568,7 +561,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Proposing_with_a_pantry_setting_that_is_not_known_is_a_400_and_asks_nothing()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Sam)
             .PostAsync(
@@ -593,7 +586,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Proposing_sends_the_kept_picks_and_the_leftovers_nights_and_answers_what_was_kept_and_what_is_leftovers()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var kept = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ProposeWeek>(c =>
                 c.Locked!.Count == 1
@@ -652,7 +645,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Proposing_sends_the_preferences_and_answers_each_with_whether_the_week_meets_it()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ProposeWeek>(c =>
                 c.Preferences!.Count == 4
                 && c.Preferences[0]
@@ -744,7 +737,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Reading_wishes_sends_the_days_and_the_text_and_answers_what_was_understood()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ReadWeekWishes>(c =>
                 c.Monday == Monday
                 && c.Days.SequenceEqual(new[] { Tuesday })
@@ -811,7 +804,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Kept_picks_that_break_the_rules_of_their_night_are_a_409_naming_each_with_its_faults()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ProposeWeek>()
             .RespondWith(
                 Result.Fail<WeekProposal>(
@@ -868,7 +861,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Accepting_sends_a_picks_leftovers_and_scale()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AcceptWeekProposal>(c =>
                 c.Picks.Count == 2
                 && c.Picks[0].Scale == "2"
@@ -908,7 +901,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Accepting_a_proposal_sends_each_pick_and_is_a_200_of_the_week()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AcceptWeekProposal>(c =>
                 c.Monday == Monday
                 && c.Picks.Count == 1
@@ -941,7 +934,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task When_a_recipe_is_next_planned_is_a_200_of_the_date_or_of_none()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var planned = site.Bus.WhenInvokedMessageOf<GetNextPlannedDay>(q =>
             q.RecipeId == RecipeId && q.From == Tuesday
         );
@@ -970,7 +963,7 @@ public class WeekPlansOverTheApi
         string? reason
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         Answer(site, endpoint, CreateRefusal(slug, reason));
 
         var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
@@ -1030,7 +1023,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task A_proposal_with_picks_refused_answers_with_the_first_refusal()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AcceptWeekProposal>()
             .RespondWith(
                 Result.Fail<WeekPlanView>(
@@ -1056,7 +1049,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task Picks_refused_for_an_allergy_are_a_409_naming_every_meal_with_its_eater_and_food()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AcceptWeekProposal>()
             .RespondWith(
                 Result.Fail<WeekPlanView>(
@@ -1107,7 +1100,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task A_monday_that_is_not_a_date_is_a_400_and_asks_nothing_of_the_plan()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Sam)
             .GetAsync($"/api/households/{Household}/week-plans/not-a-date");
@@ -1121,7 +1114,7 @@ public class WeekPlansOverTheApi
     [Test]
     public async Task A_from_that_is_not_a_date_is_a_400_and_asks_nothing_of_the_plan()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Sam)
             .GetAsync($"/api/households/{Household}/recipes/{RecipeId}/planned?from=tomorrow");
@@ -1136,7 +1129,7 @@ public class WeekPlansOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_week_plan_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -1150,7 +1143,7 @@ public class WeekPlansOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 

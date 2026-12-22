@@ -13,4 +13,8 @@
     <ProjectReference Include="../KungFood.StandIns/KungFood.StandIns.csproj" />
     <ProjectReference Include="../KungFood.Testing/KungFood.Testing.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="KungFood.Web.Tests.ProblemAssertions" Static="true" />
+    <Using Include="KungFood.Web.Tests.RepositoryRoot" Static="true" />
+  </ItemGroup>
 </Project>

@@ -13,8 +13,6 @@ public class ImportingAYouTubeVideo
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static ModelUsage CreateUsage() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
-
     private Video CreateVideo(string? imageUrl = null)
     {
         var id = App.Videos.CreateId();

@@ -122,7 +122,7 @@ public class ImportDriveFilesOverTheApi
     [Test]
     public async Task A_server_without_drive_answers_404_drive_not_configured_and_asks_nobody()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = CaptureStartDriveImportCommands(site, Result.Ok(CreateQueuedImport()));
 
         var response = await site.CreateClient(Sam)

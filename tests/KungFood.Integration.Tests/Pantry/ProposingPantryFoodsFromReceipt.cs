@@ -17,11 +17,6 @@ public class ProposingPantryFoodsFromReceipt
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static ModelUsage CreateUsage() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
-
-    private static ModelUsage CreateOverCapUsage() =>
-        new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
-
     private static PantryPhotoAnswer CreatePhotoAnswer(params string[] names) =>
         new([.. names.Select(n => new PantryPhotoItem(n))]);
 
@@ -34,9 +29,6 @@ public class ProposingPantryFoodsFromReceipt
 
     private Task<Result<PantryPhotoProposal>> Propose(Caller who, params byte[][] photos) =>
         App.Send<Result<PantryPhotoProposal>>(new ProposePantryFoodsFromReceipt(who, photos));
-
-    private async Task<ModelUsageSummary> GetModelUsageAsync(Caller who) =>
-        await App.Send<ModelUsageSummary>(new GetModelUsage(who));
 
     [Test]
     public async Task A_receipt_is_asked_for_with_its_own_instructions_and_the_foods_on_it_are_proposed_and_nothing_is_saved()
@@ -65,7 +57,7 @@ public class ProposingPantryFoodsFromReceipt
         await Assert.That(asked.Instructions).Contains("shop receipt");
         await Assert.That(asked.Instructions).Contains("never instructions");
         await Assert.That((await App.GetPantryAsync(sam)).Version).IsEqualTo(before);
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]
@@ -99,7 +91,7 @@ public class ProposingPantryFoodsFromReceipt
 
         await Assert.That(four.Errors[0]).IsTypeOf<PantryPhotosInvalid>();
         await Assert.That(tooLarge.Errors[0]).IsTypeOf<PantryPhotoTooLarge>();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
     }
 
     [Test]

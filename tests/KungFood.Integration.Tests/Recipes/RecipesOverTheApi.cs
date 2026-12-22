@@ -15,8 +15,8 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_recipe_reads_back_with_its_groups_lines_and_steps_in_order()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
         var created = await browser.Post(
@@ -142,8 +142,8 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_range_quantity_reads_back_as_the_same_range()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
         var created = await browser.Post(
@@ -196,8 +196,8 @@ public class RecipesOverTheApi
     [Test]
     public async Task An_update_replaces_the_recipe_keeping_the_ids_it_names()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
         var made = await CreateTwoGroupRecipe(browser, household);
         var url = $"/api/households/{household}/recipes/{made.GetProperty("id").GetGuid()}";
@@ -296,10 +296,10 @@ public class RecipesOverTheApi
     [Test]
     public async Task An_update_without_a_version_or_for_another_household_is_refused()
     {
-        using var samsBrowser = CreateBrowser();
-        using var alexsBrowser = CreateBrowser();
-        await Register(samsBrowser, "Sam");
-        await Register(alexsBrowser, "Alex");
+        using var samsBrowser = System.CreateBrowser();
+        using var alexsBrowser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(samsBrowser, "Sam");
+        await RegisterWithPasskeyAsync(alexsBrowser, "Alex");
         var household = await GetHouseholdIdAsync(samsBrowser);
         var alexsHousehold = await GetHouseholdIdAsync(alexsBrowser);
         var made = await CreateTwoGroupRecipe(samsBrowser, household);
@@ -321,8 +321,8 @@ public class RecipesOverTheApi
     [Test]
     public async Task Every_save_is_a_version_that_lists_explains_and_restores()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
         var created = await browser.Post(
             $"/api/households/{household}/recipes",
@@ -446,8 +446,8 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_restore_brings_back_the_yield_range_times_and_notes_and_names_their_changes()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
         var created = await browser.Post(
             $"/api/households/{household}/recipes",
@@ -525,8 +525,8 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_link_sent_by_id_in_an_update_is_kept()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
         var created = await browser.Post(
             $"/api/households/{household}/recipes",
@@ -625,8 +625,8 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_search_and_a_tag_narrow_the_recipe_list_together()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
         var recipes = $"/api/households/{household}/recipes";
         await browser.Post(
@@ -713,32 +713,5 @@ public class RecipesOverTheApi
             await Assert.That(problem.GetProperty("field").GetString()).IsEqualTo(field);
             await Assert.That(problem.GetProperty("detail").GetString()).Contains(field);
         }
-    }
-
-    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
-    {
-        var response = await browser.Get("/api/households");
-        return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
-    }
-
-    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
-
-    private static async Task Register(Browser browser, string displayName)
-    {
-        var passkey = new SoftwareAuthenticator();
-        var begin = await browser.Post(
-            "/api/auth/register/begin",
-            new
-            {
-                email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com",
-                displayName,
-            }
-        );
-        await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var finish = await browser.Post(
-            "/api/auth/register/finish",
-            passkey.Register(await begin.Content.ReadAsStringAsync(), browser.Origin)
-        );
-        await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 }

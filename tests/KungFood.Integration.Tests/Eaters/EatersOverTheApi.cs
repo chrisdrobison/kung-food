@@ -16,7 +16,7 @@ public class EatersOverTheApi
     public async Task A_child_added_to_the_household_appears_without_an_account()
     {
         var child = $"Robin {Guid.NewGuid():N}";
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam Cook");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -39,12 +39,6 @@ public class EatersOverTheApi
             .IsEqualTo(0);
     }
 
-    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
-    {
-        var response = await browser.Get("/api/households");
-        return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
-    }
-
     private static async Task<List<EaterBody>> GetEatersAsync(Browser browser, Guid household)
     {
         var response = await browser.Get($"/api/households/{household}/eaters");
@@ -61,8 +55,6 @@ public class EatersOverTheApi
         await using var command = new NpgsqlCommand(sql, connection);
         return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
-
-    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task<AccountBody> Register(Browser browser, string displayName)
     {

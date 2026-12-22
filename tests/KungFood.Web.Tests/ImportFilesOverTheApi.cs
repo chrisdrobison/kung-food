@@ -37,7 +37,7 @@ public class ImportFilesOverTheApi
     [Test]
     public async Task A_file_is_a_202_at_the_import_with_it_queued_and_named_and_its_name_and_bytes_reach_the_command()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var bytes = new byte[] { 1, 2, 3, 4 };
         var queued = CreateQueuedImport() with
         {
@@ -85,7 +85,7 @@ public class ImportFilesOverTheApi
         string detail
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         CaptureStartFileImportCommands(site, Result.Fail<Import>(new ImportFileInvalid(reason)));
 
         var response = await site.CreateClient(Sam)
@@ -98,7 +98,7 @@ public class ImportFilesOverTheApi
     [Test]
     public async Task A_file_too_large_for_the_handler_is_a_413_import_file_too_large()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         CaptureStartFileImportCommands(site, Result.Fail<Import>(new ImportFileTooLarge()));
 
         var response = await site.CreateClient(Sam)
@@ -113,7 +113,7 @@ public class ImportFilesOverTheApi
     [Test]
     public async Task A_missing_part_and_an_empty_part_reach_the_command_as_no_content()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = CaptureStartFileImportCommands(
             site,
             Result.Fail<Import>(new ImportFileInvalid(ImportFileReason.Empty))
@@ -137,7 +137,7 @@ public class ImportFilesOverTheApi
     [Test]
     public async Task A_file_over_ten_megabytes_reaches_the_command_because_a_paprika_file_may_be_larger()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = CaptureStartFileImportCommands(
             site,
             Result.Fail<Import>(new ImportFileTooLarge())
@@ -158,7 +158,7 @@ public class ImportFilesOverTheApi
     [Test]
     public async Task A_request_declaring_a_body_over_the_limit_is_a_413_before_it_is_read()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = CaptureStartFileImportCommands(site, Result.Ok(CreateQueuedImport()));
 
         var response = await site.CreateClient(Sam)

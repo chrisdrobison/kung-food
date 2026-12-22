@@ -86,9 +86,6 @@ public class ImportingAPaprikaFile
             KeepPhoto: keepPhoto
         );
 
-    private async Task<int> CountRecipesAsync(Caller who) =>
-        (await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who))).Value.Count;
-
     private Task<bool> IsNoModelAskedAsync(string tag) =>
         Task.FromResult(App.Models.GetAsks(ModelAsk.Mentioning(tag)).Count == 0);
 
@@ -176,12 +173,12 @@ public class ImportingAPaprikaFile
             .IsEqualTo(new Uri("https://example.com/recipes/lentil-soup"));
         var open = await ImportScenes.ReadAsync(App, sam, child.Id);
         await Assert.That(open.Text).StartsWith($"Pear Tart {tag}");
-        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(0);
+        await Assert.That(await App.CountRecipesAsync(sam)).IsEqualTo(0);
         await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(tag))).IsEmpty();
 
         var saved = await App.Send<Result<Recipe>>(CreateReviewedRecipe(sam, child));
 
-        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(1);
+        await Assert.That(await App.CountRecipesAsync(sam)).IsEqualTo(1);
         var recipe = (await App.Send<Result<Recipe>>(new GetRecipe(sam, saved.Value.Id))).Value;
         await Assert.That(recipe.Tags).IsEquivalentTo(["Soups", "Weeknight"]);
         await Assert.That(recipe.Provenance!.Method).IsEqualTo(ExtractionSource.PaprikaFile);
@@ -397,7 +394,7 @@ public class ImportingAPaprikaFile
 
         await Assert.That(bomb.Failure).IsEqualTo(ImportFailure.TooLong);
         await Assert.That(many.Failure).IsEqualTo(ImportFailure.TooManyRecipes);
-        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(0);
+        await Assert.That(await App.CountRecipesAsync(sam)).IsEqualTo(0);
     }
 
     [Test]

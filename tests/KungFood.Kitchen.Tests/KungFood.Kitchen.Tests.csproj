@@ -66,4 +66,7 @@
       CopyToOutputDirectory="PreserveNewest"
     />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="KungFood.Kitchen.Tests.FixtureNumbers" Static="true" />
+  </ItemGroup>
 </Project>

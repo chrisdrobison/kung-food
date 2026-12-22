@@ -38,4 +38,9 @@
       CopyToOutputDirectory="PreserveNewest"
     />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="KungFood.Integration.Tests.Models.ModelUsages" Static="true" />
+    <Using Include="KungFood.Integration.Tests.Passkeys.BrowserAccounts" Static="true" />
+    <Using Include="KungFood.Testing.EaterFoods" Static="true" />
+  </ItemGroup>
 </Project>

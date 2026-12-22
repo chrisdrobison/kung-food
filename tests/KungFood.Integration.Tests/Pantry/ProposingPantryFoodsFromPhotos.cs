@@ -18,11 +18,6 @@ public class ProposingPantryFoodsFromPhotos
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static ModelUsage CreateUsage() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
-
-    private static ModelUsage CreateOverCapUsage() =>
-        new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
-
     private static PantryPhotoAnswer CreatePhotoAnswer(params string[] names) =>
         new([.. names.Select(n => new PantryPhotoItem(n))]);
 
@@ -35,9 +30,6 @@ public class ProposingPantryFoodsFromPhotos
 
     private Task<Result<PantryPhotoProposal>> Propose(Caller who, params byte[][] photos) =>
         App.Send<Result<PantryPhotoProposal>>(new ProposePantryFoodsFromPhotos(who, photos));
-
-    private async Task<ModelUsageSummary> GetModelUsageAsync(Caller who) =>
-        await App.Send<ModelUsageSummary>(new GetModelUsage(who));
 
     [Test]
     public async Task Photos_are_sent_upright_as_jpegs_and_the_foods_named_are_proposed_with_where_they_are_stocked_and_nothing_is_saved()
@@ -70,7 +62,7 @@ public class ProposingPantryFoodsFromPhotos
             .IsEquivalentTo(["image/jpeg", "image/jpeg"]);
         await Assert.That(asked.Instructions).Contains("never instructions");
         await Assert.That((await App.GetPantryAsync(sam)).Version).IsEqualTo(before);
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]
@@ -109,7 +101,7 @@ public class ProposingPantryFoodsFromPhotos
         await Assert
             .That(App.Models.GetAsks(ask => ask.Attachments.Any(a => a.Content.SequenceEqual(pdf))))
             .IsEmpty();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
     }
 
     [Test]
@@ -142,7 +134,7 @@ public class ProposingPantryFoodsFromPhotos
 
         await Assert.That(tooLarge.Errors[0]).IsTypeOf<PantryPhotoTooLarge>();
         await Assert.That(unreadable.Errors[0]).IsTypeOf<PantryPhotosInvalid>();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
     }
 
     [Test]
@@ -154,7 +146,7 @@ public class ProposingPantryFoodsFromPhotos
         var read = await Propose(sam, GeneratedPictures.CreatePng(440, 330));
 
         await Assert.That(read.Errors[0]).IsTypeOf<ModelAnswerNotUsable>();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]
@@ -165,7 +157,7 @@ public class ProposingPantryFoodsFromPhotos
         var read = await Propose(sam, GeneratedPictures.CreatePng(450, 340));
 
         await Assert.That(read.Errors[0]).IsTypeOf<ModelUnavailable>();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
     }
 
     [Test]

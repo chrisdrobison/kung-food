@@ -109,6 +109,18 @@ internal sealed class EdgeOnlySite : IDisposable
 
     public IServiceProvider Services => _site.Services;
 
+    /// <summary>Creates a site on which the account is a member of the household.</summary>
+    public static EdgeOnlySite CreateWithMember(Guid account, Guid household)
+    {
+        var site = new EdgeOnlySite();
+        site.AddMember(account, household);
+        return site;
+    }
+
+    /// <summary>Finds the messages of one type the endpoints sent over the bus, oldest first.</summary>
+    public List<T> FindSent<T>() =>
+        [.. Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
+
     public void AddMember(Guid account, Guid household)
     {
         _members.Add((account, household));

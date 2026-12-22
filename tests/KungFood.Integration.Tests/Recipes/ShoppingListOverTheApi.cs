@@ -15,8 +15,8 @@ public class ShoppingListOverTheApi
     [Test]
     public async Task A_read_during_changes_never_carries_a_version_newer_than_its_items()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
         var url = $"/api/households/{household}/shopping-list";
         const int changes = 40;
@@ -48,31 +48,4 @@ public class ShoppingListOverTheApi
                 .EnumerateArray()
                 .SelectMany(a => a.GetProperty("items").EnumerateArray()),
         ];
-
-    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
-    {
-        var response = await browser.Get("/api/households");
-        return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
-    }
-
-    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
-
-    private static async Task Register(Browser browser, string displayName)
-    {
-        var passkey = new SoftwareAuthenticator();
-        var begin = await browser.Post(
-            "/api/auth/register/begin",
-            new
-            {
-                email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com",
-                displayName,
-            }
-        );
-        await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var finish = await browser.Post(
-            "/api/auth/register/finish",
-            passkey.Register(await begin.Content.ReadAsStringAsync(), browser.Origin)
-        );
-        await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
-    }
 }

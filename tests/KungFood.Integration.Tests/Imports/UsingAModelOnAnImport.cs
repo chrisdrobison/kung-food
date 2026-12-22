@@ -42,11 +42,6 @@ public class UsingAModelOnAnImport
             [new(null, ["Heat the oil in a pot.", "Add the lentils and simmer for 25 minutes."])]
         );
 
-    private static ModelUsage CreateUsage() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
-
-    private static ModelUsage CreateOverCapUsage() =>
-        new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
-
     /// <summary>A page with no recipe data, one paragraph per line.</summary>
     private static string CreateBareHtml(params string[] lines) =>
         "<html><body>"
@@ -73,12 +68,6 @@ public class UsingAModelOnAnImport
         var started = await ImportScenes.StartImportAsync(App, sam, url);
         return await ImportScenes.WaitUntilSettledAsync(App, sam, started.Id);
     }
-
-    private async Task<ModelUsageSummary> GetModelUsageAsync(Caller who) =>
-        await App.Send<ModelUsageSummary>(new GetModelUsage(who));
-
-    private async Task<int> CountRecipesAsync(Caller who) =>
-        (await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who))).Value.Count;
 
     private static CreateRecipe CreateReviewedRecipe(Caller sam, Guid importId) =>
         new(
@@ -127,10 +116,10 @@ public class UsingAModelOnAnImport
 
         await ImportPageAsync(sam, CreateBareHtml(CreateBareLines(title)));
 
-        var usage = await GetModelUsageAsync(sam);
+        var usage = await App.GetModelUsageAsync(sam);
         await Assert.That(usage.SpentUsd).IsEqualTo(CreateUsage().CostUsd);
         await Assert.That(usage.Calls).IsEqualTo(1);
-        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(0);
+        await Assert.That(await App.CountRecipesAsync(sam)).IsEqualTo(0);
     }
 
     [Test]
@@ -152,7 +141,7 @@ public class UsingAModelOnAnImport
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(import.Draft!.HasAiMarks).IsFalse();
         await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(tag))).IsEmpty();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
     }
 
     [Test]
@@ -200,7 +189,7 @@ public class UsingAModelOnAnImport
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(import.Draft!.HasAiMarks).IsFalse();
         await Assert.That(import.Draft.IngredientGroups).IsEmpty();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]
@@ -227,7 +216,7 @@ public class UsingAModelOnAnImport
         );
 
         await Assert
-            .That((await GetModelUsageAsync(sam)).SpentUsd)
+            .That((await App.GetModelUsageAsync(sam)).SpentUsd)
             .IsGreaterThanOrEqualTo(CreateOverCapUsage().CostUsd);
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(import.Draft!.HasAiMarks).IsFalse();
@@ -248,7 +237,7 @@ public class UsingAModelOnAnImport
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(import.Draft!.Title).IsNull();
         await Assert.That(import.Draft.HasAiMarks).IsFalse();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
     }
 
     [Test]
@@ -390,7 +379,7 @@ public class UsingAModelOnAnImport
         await Assert.That(import.Draft.AiFilled).IsEqualTo(AiFilledParts.None);
         await Assert.That(import.Draft.HasAiMarks).IsTrue();
         await Assert.That(import.Draft.AiModels).IsEquivalentTo(["a-model"]);
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     private static string[] CreateDoubtfulLines(string tag) =>
@@ -532,7 +521,7 @@ public class UsingAModelOnAnImport
         var drafted = import.Draft!.IngredientGroups.Single().Lines.Single();
         await Assert.That(drafted.SuggestedByAi).IsTrue();
         await Assert.That(import.Draft.AiFilled.Ingredients).IsTrue();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(2);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(2);
     }
 
     [Test]
@@ -547,7 +536,7 @@ public class UsingAModelOnAnImport
 
         var again = await ImportScenes.ReadAsync(App, sam, first.Id);
         await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(title)).Count).IsEqualTo(2);
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(2);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(2);
         await Assert.That(again.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(again.Draft!.Title).IsEqualTo(first.Draft!.Title);
         await Assert.That(again.Draft.AiFilled).IsEqualTo(first.Draft.AiFilled);
@@ -631,7 +620,7 @@ public class UsingAModelOnAnImport
             .IsEquivalentTo(["Heat the oil in a pot."]);
         await Assert.That(draft.AiFilled).IsEqualTo(new AiFilledParts(false, true, true));
         await Assert.That(draft.AiModels).IsEquivalentTo(["a-model"]);
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]

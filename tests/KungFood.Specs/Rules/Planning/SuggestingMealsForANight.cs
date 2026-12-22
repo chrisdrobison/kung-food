@@ -13,12 +13,6 @@ public class SuggestingMealsForANight
     private static CandidateRecipe CreateRecipe(string title, int? minutes = null) =>
         new(Guid.NewGuid(), title, minutes);
 
-    private static Eater CreateEater(string name, params EaterFoodExclusion[] foods) =>
-        new(Guid.NewGuid(), name, null, []) { FoodExclusions = foods };
-
-    private static EaterFoodExclusion CreateAllergy(string food) =>
-        new(food, FoodExclusionKind.Allergy);
-
     private static KeyValuePair<Guid, IReadOnlyList<LineFood>> CreateRecipeFoods(
         CandidateRecipe recipe,
         string food

@@ -303,9 +303,6 @@ public class ListingHouseholds
 
     private static string CreateSearchMarker() => Guid.NewGuid().ToString("N");
 
-    private static ModelUsage CreateUsageCosting(decimal usd) =>
-        new("a-model", (long)(usd * 1_000_000m), 0, new ModelPrice(1m, 0m));
-
     private async Task<AdminHouseholdPage> ListAsync(
         string search,
         AdminHouseholdSort sort = AdminHouseholdSort.Newest,

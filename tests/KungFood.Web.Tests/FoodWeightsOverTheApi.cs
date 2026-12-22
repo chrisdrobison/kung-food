@@ -18,13 +18,6 @@ public class FoodWeightsOverTheApi
     private static readonly Guid Sam = Guid.NewGuid();
     private static readonly string Root = $"/api/households/{Household}/foods/flour/weights";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     private static HttpRequestMessage BuildPutRequest(string body) =>
         new(HttpMethod.Put, Root)
         {
@@ -37,7 +30,7 @@ public class FoodWeightsOverTheApi
     [Test]
     public async Task Setting_a_weight_sends_it_and_answers_the_weight_as_kept()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetHouseholdFoodWeight>()
             .RespondWith(Result.Ok(new HouseholdFoodWeight("flour", "cup", "sifted", 120)));
 
@@ -64,7 +57,7 @@ public class FoodWeightsOverTheApi
     [Test]
     public async Task A_tenth_of_a_gram_is_answered_as_a_plain_decimal()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetHouseholdFoodWeight>()
             .RespondWith(Result.Ok(new HouseholdFoodWeight("flour", "tbsp", null, new(15, 2))));
 
@@ -89,7 +82,7 @@ public class FoodWeightsOverTheApi
         int status
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetHouseholdFoodWeight>()
             .RespondWith(Result.Fail<HouseholdFoodWeight>(CreateRefusal(slug)));
 
@@ -112,7 +105,7 @@ public class FoodWeightsOverTheApi
     [Test]
     public async Task Removing_a_weight_sends_the_measure_and_preparation_and_answers_204()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RemoveHouseholdFoodWeight>().RespondWith(Result.Ok());
 
         var response = await site.CreateClient(Sam)
@@ -129,7 +122,7 @@ public class FoodWeightsOverTheApi
     [Test]
     public async Task Removing_a_weight_of_an_unknown_measure_is_a_400_problem()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RemoveHouseholdFoodWeight>()
             .RespondWith(Result.Fail(new HouseholdFoodWeightInvalid()));
 
@@ -148,7 +141,7 @@ public class FoodWeightsOverTheApi
     [Test]
     public async Task Both_endpoints_refuse_a_signed_out_request()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var put = await site.CreateClient()
             .SendAsync(BuildPutRequest("""{"measure":"cup","grams":"120"}"""));

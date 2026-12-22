@@ -28,13 +28,6 @@ public class ExportOverTheApi
         $"/api/households/{Household}/recipes/{RecipeId}/export";
     private static readonly string HouseholdPath = $"/api/households/{Household}/export";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     private static string GetHeader(HttpResponseMessage response, string name) =>
         (
             response.Headers.TryGetValues(name, out var values)
@@ -55,7 +48,7 @@ public class ExportOverTheApi
     [Test]
     public async Task One_recipe_is_a_200_attachment_with_the_content_type_and_name_the_handler_gave()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var bytes = "{\"@type\":\"Recipe\"}"u8.ToArray();
         site.Bus.WhenInvokedMessageOf<ExportRecipe>(q =>
                 q.Caller.HouseholdId == Household
@@ -85,7 +78,7 @@ public class ExportOverTheApi
     [Test]
     public async Task A_recipe_the_handler_does_not_find_is_a_404_no_such_recipe()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ExportRecipe>()
             .RespondWith(Result.Fail<ExportedRecipeFile>(new NoSuchRecipe()));
 
@@ -100,7 +93,7 @@ public class ExportOverTheApi
     [Test]
     public async Task The_household_is_a_200_zip_attachment_written_as_the_archive_is_read_to_a_body_that_refuses_synchronous_writes()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var entries = new List<ArchiveEntry>
         {
             ArchiveEntry.FromBytes("README.txt", Day, "Read me."u8.ToArray()),
@@ -161,7 +154,7 @@ public class ExportOverTheApi
     [Test]
     public async Task A_household_the_handler_does_not_find_is_a_404_no_such_household()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ExportHousehold>()
             .RespondWith(Result.Fail(new NoSuchHousehold()));
 
@@ -174,7 +167,7 @@ public class ExportOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_export_endpoint_refuses_a_signed_out_request(string path)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().GetAsync(path);
 
@@ -188,7 +181,7 @@ public class ExportOverTheApi
         string path
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).GetAsync(path);
 
@@ -214,23 +207,5 @@ public class ExportOverTheApi
         using var buffer = new MemoryStream();
         entry.CopyTo(buffer);
         return buffer.ToArray();
-    }
-
-    private static async Task<JsonElement> AssertProblem(
-        HttpResponseMessage response,
-        int status,
-        string slug
-    )
-    {
-        await Assert.That((int)response.StatusCode).IsEqualTo(status);
-        await Assert
-            .That(response.Content.Headers.ContentType?.MediaType)
-            .IsEqualTo("application/problem+json");
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert
-            .That(problem.GetProperty("type").GetString())
-            .IsEqualTo($"urn:kungfood:problem:{slug}");
-        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
-        return problem;
     }
 }

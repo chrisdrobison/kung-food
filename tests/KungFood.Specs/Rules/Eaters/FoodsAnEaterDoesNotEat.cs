@@ -7,12 +7,6 @@ public class FoodsAnEaterDoesNotEat
 {
     private static readonly FoodCatalogue Catalogue = FoodSeed.BuildCatalogue();
 
-    private static EaterFoodExclusion CreateAllergy(string food) =>
-        new(food, FoodExclusionKind.Allergy);
-
-    private static EaterFoodExclusion CreateAvoidedFood(string food) =>
-        new(food, FoodExclusionKind.Avoids);
-
     [Test]
     public async Task A_list_of_known_foods_each_named_once_has_no_fault()
     {

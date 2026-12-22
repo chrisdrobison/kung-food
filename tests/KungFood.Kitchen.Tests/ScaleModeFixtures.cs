@@ -68,12 +68,4 @@ public static class ScaleModeFixtures
             _ => throw new InvalidDataException($"Unknown quantity kind '{kind}'."),
         };
     }
-
-    private static Rational ParseFraction(JsonElement fraction) =>
-        new(ParseInteger(fraction.GetProperty("n")), ParseInteger(fraction.GetProperty("d")));
-
-    private static BigInteger ParseInteger(JsonElement value) =>
-        BigInteger.Parse(
-            value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText()
-        );
 }

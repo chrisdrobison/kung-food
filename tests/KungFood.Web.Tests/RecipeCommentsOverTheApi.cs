@@ -29,13 +29,6 @@ public class RecipeCommentsOverTheApi
         $"{Root}/cookbooks/{CookbookId}/recipes/{RecipeId}/comments";
     private static readonly string OfRecipe = $"{Root}/recipes/{RecipeId}/comments";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     private static RecipeCommentView CreateView(
         string text,
         bool canDelete,
@@ -52,7 +45,7 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Reading_the_comments_of_a_shared_recipe_is_a_200_where_a_name_that_is_gone_is_left_out()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListSharedRecipeComments>(q =>
                 q.Caller.HouseholdId == Household
                 && q.CookbookId == CookbookId
@@ -93,7 +86,7 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Commenting_on_a_shared_recipe_sends_the_text_on_and_is_a_201_of_the_comment()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CommentOnSharedRecipe>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Caller.AccountId == Sam
@@ -116,7 +109,7 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Deleting_a_comment_of_a_shared_recipe_is_a_204()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<DeleteSharedRecipeComment>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -133,7 +126,7 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Reading_the_comments_on_a_recipe_is_a_200_with_one_part_for_each_cookbook()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListRecipeComments>(q =>
                 q.Caller.HouseholdId == Household && q.RecipeId == RecipeId
             )
@@ -161,7 +154,7 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Commenting_on_the_households_own_recipe_is_a_201_of_the_comment()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CommentOnRecipe>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -180,7 +173,7 @@ public class RecipeCommentsOverTheApi
     [Test]
     public async Task Deleting_a_comment_on_the_households_own_recipe_is_a_204()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<DeleteRecipeComment>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -245,7 +238,7 @@ public class RecipeCommentsOverTheApi
         string? reason
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         IError refusal = slug switch
         {
             "comments-not-allowed" => new CommentsNotAllowed(),
@@ -305,7 +298,7 @@ public class RecipeCommentsOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_comment_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -319,7 +312,7 @@ public class RecipeCommentsOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 

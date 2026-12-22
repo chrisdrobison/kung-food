@@ -24,18 +24,11 @@ public class EatersOverTheApi
     private static readonly Guid EaterId = Guid.NewGuid();
     private static readonly string Root = $"/api/households/{Household}/eaters";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     [Test]
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_eater_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -46,7 +39,7 @@ public class EatersOverTheApi
     [Test]
     public async Task Replacing_an_eater_answers_the_eater_as_changed()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<UpdateEater>(c => c.EaterId == EaterId && c.Name == "Robin")
             .RespondWith(
                 Result.Ok(
@@ -91,7 +84,7 @@ public class EatersOverTheApi
         string slug
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<UpdateEater>(c => c.EaterId == EaterId)
             .RespondWith(
                 Result.Fail<Eater>(
@@ -115,7 +108,7 @@ public class EatersOverTheApi
     [Test]
     public async Task Listing_eaters_is_a_200_in_the_handlers_order_with_who_has_a_login()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListEaters>(q =>
                 q.Caller.AccountId == Sam && q.Caller.HouseholdId == Household
             )
@@ -139,7 +132,7 @@ public class EatersOverTheApi
     [Test]
     public async Task Reading_an_eater_asks_for_the_eater_in_the_route_and_answers_it()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetEater>(q =>
                 q.EaterId == EaterId && q.Caller.HouseholdId == Household
             )
@@ -158,7 +151,7 @@ public class EatersOverTheApi
     [Test]
     public async Task Adding_an_eater_is_a_201_at_the_new_eaters_address_and_sends_the_name_and_flags()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddEater>()
             .RespondWith(Result.Ok(CreateRobin(DomainFlag.NutFree, DomainFlag.Vegetarian)));
 
@@ -175,7 +168,7 @@ public class EatersOverTheApi
             .IsEqualTo(
                 $$"""{"id":"{{EaterId}}","name":"Robin","hasLogin":false,"dietaryFlags":["NutFree","Vegetarian"],"foods":[]}"""
             );
-        var sent = FindSent<AddEater>(site).Single();
+        var sent = site.FindSent<AddEater>().Single();
         await Assert.That(sent.Caller.AccountId).IsEqualTo(Sam);
         await Assert.That(sent.Caller.HouseholdId).IsEqualTo(Household);
         await Assert.That(sent.Name).IsEqualTo("Robin");
@@ -190,7 +183,7 @@ public class EatersOverTheApi
         ContractFlag flag
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddEater>().RespondWith(Result.Ok(CreateRobin()));
 
         var response = await site.CreateClient(Sam)
@@ -198,14 +191,14 @@ public class EatersOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Created);
         await Assert
-            .That(FindSent<AddEater>(site).Single().DietaryFlags.Select(f => f.ToString()))
+            .That(site.FindSent<AddEater>().Single().DietaryFlags.Select(f => f.ToString()))
             .IsEquivalentTo([flag.ToString()]);
     }
 
     [Test]
     public async Task A_dietary_flag_nobody_defined_is_a_400_and_sends_nothing()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Sam)
             .PostAsync(
@@ -218,7 +211,7 @@ public class EatersOverTheApi
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-        await Assert.That(FindSent<AddEater>(site)).IsEmpty();
+        await Assert.That(site.FindSent<AddEater>()).IsEmpty();
     }
 
     [Test]
@@ -228,7 +221,7 @@ public class EatersOverTheApi
         string method
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddEater>().RespondWith(Result.Ok(CreateRobin()));
         site.Bus.WhenInvokedMessageOf<UpdateEater>().RespondWith(Result.Ok(CreateRobin()));
         var request = new HttpRequestMessage(
@@ -244,12 +237,12 @@ public class EatersOverTheApi
         var (name, flags) =
             method == "POST"
                 ? (
-                    FindSent<AddEater>(site).Single().Name,
-                    FindSent<AddEater>(site).Single().DietaryFlags
+                    site.FindSent<AddEater>().Single().Name,
+                    site.FindSent<AddEater>().Single().DietaryFlags
                 )
                 : (
-                    FindSent<UpdateEater>(site).Single().Name,
-                    FindSent<UpdateEater>(site).Single().DietaryFlags
+                    site.FindSent<UpdateEater>().Single().Name,
+                    site.FindSent<UpdateEater>().Single().DietaryFlags
                 );
         await Assert.That(name).IsEqualTo("");
         await Assert.That(flags).IsEmpty();
@@ -258,7 +251,7 @@ public class EatersOverTheApi
     [Test]
     public async Task Replacing_an_eater_sends_the_route_eater_the_name_and_the_flags()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<UpdateEater>().RespondWith(Result.Ok(CreateRobin()));
 
         await site.CreateClient(Sam)
@@ -267,7 +260,7 @@ public class EatersOverTheApi
                 new EaterChanges("Robyn", [ContractFlag.Kosher, ContractFlag.EggFree])
             );
 
-        var sent = FindSent<UpdateEater>(site).Single();
+        var sent = site.FindSent<UpdateEater>().Single();
         await Assert.That(sent.Caller.AccountId).IsEqualTo(Sam);
         await Assert.That(sent.Caller.HouseholdId).IsEqualTo(Household);
         await Assert.That(sent.EaterId).IsEqualTo(EaterId);
@@ -280,7 +273,7 @@ public class EatersOverTheApi
     [Test]
     public async Task A_name_the_handler_refuses_on_an_add_is_a_400_with_its_problem()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddEater>()
             .RespondWith(Result.Fail<Eater>(new EaterNameTooLong(100)));
 
@@ -303,7 +296,7 @@ public class EatersOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<UpdateEater>()
             .RespondWith(Result.Fail<Eater>(new EaterIsAMember()));
         site.Bus.WhenInvokedMessageOf<RemoveEater>().RespondWith(Result.Fail(new EaterIsAMember()));
@@ -321,7 +314,7 @@ public class EatersOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetEater>()
             .RespondWith(Result.Fail<Eater>(new NoSuchEater()));
         site.Bus.WhenInvokedMessageOf<UpdateEater>()
@@ -336,7 +329,7 @@ public class EatersOverTheApi
     [Test]
     public async Task A_household_the_handler_cannot_find_is_a_404_with_its_problem()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListEaters>()
             .RespondWith(Result.Fail<IReadOnlyList<Eater>>(new NoSuchHousehold()));
 
@@ -348,14 +341,14 @@ public class EatersOverTheApi
     [Test]
     public async Task Removing_an_eater_is_a_204_with_no_body_and_sends_the_route_eater()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RemoveEater>().RespondWith(Result.Ok());
 
         var response = await site.CreateClient(Sam).DeleteAsync($"{Root}/{EaterId}");
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("");
-        var sent = FindSent<RemoveEater>(site).Single();
+        var sent = site.FindSent<RemoveEater>().Single();
         await Assert.That(sent.EaterId).IsEqualTo(EaterId);
         await Assert.That(sent.Caller.HouseholdId).IsEqualTo(Household);
     }
@@ -366,7 +359,7 @@ public class EatersOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
@@ -381,9 +374,6 @@ public class EatersOverTheApi
 
     private static Eater CreateRobin(params DomainFlag[] flags) =>
         new(EaterId, "Robin", null, flags);
-
-    private static IEnumerable<T> FindSent<T>(EdgeOnlySite site) =>
-        site.Bus.Invoked.OfType<Wolverine.Envelope>().Select(e => e.Message).OfType<T>();
 
     private static async Task AssertProblem(HttpResponseMessage response, int status, string slug)
     {

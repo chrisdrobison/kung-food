@@ -1,6 +1,7 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
+using KungFood.Integration.Tests.Passkeys;
 using KungFood.StandIns;
 using TUnit.Core.Interfaces;
 
@@ -38,6 +39,9 @@ public sealed class RunningSystem : IAsyncInitializer, IAsyncDisposable
 
     public DistributedApplication App =>
         _app ?? throw new InvalidOperationException("The system has not started.");
+
+    /// <summary>Creates a signed-out browser on the web app.</summary>
+    internal Browser CreateBrowser() => new(App.GetEndpoint("web", "http"));
 
     public async Task InitializeAsync()
     {

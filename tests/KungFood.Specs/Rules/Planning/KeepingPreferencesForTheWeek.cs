@@ -13,9 +13,6 @@ public class KeepingPreferencesForTheWeek
 
     private sealed record Dish(CandidateRecipe Recipe, params LineFood[] Lines);
 
-    private static LineFood CreateLineFood(string name, FoodCategory category) =>
-        new(Guid.NewGuid(), new Food(name, name, [], category, FoodAisle.Produce));
-
     private static Dish CreateSoup(string title, int? minutes = null, params LineFood[] lines) =>
         new(new CandidateRecipe(Guid.NewGuid(), title, minutes, ["Soup"]), lines);
 

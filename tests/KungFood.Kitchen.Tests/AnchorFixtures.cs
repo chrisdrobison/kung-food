@@ -60,15 +60,4 @@ public static class AnchorFixtures
             _ => throw new InvalidOperationException($"Unknown line kind '{kind}'."),
         };
     }
-
-    private static Rational? ParseOptionalFraction(JsonElement parent, string name) =>
-        parent.TryGetProperty(name, out var value) ? ParseFraction(value) : null;
-
-    private static Rational ParseFraction(JsonElement fraction) =>
-        new(ParseInteger(fraction.GetProperty("n")), ParseInteger(fraction.GetProperty("d")));
-
-    private static BigInteger ParseInteger(JsonElement value) =>
-        BigInteger.Parse(
-            value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText()
-        );
 }

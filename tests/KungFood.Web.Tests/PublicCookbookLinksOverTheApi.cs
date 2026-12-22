@@ -23,17 +23,10 @@ public class PublicCookbookLinksOverTheApi
     private static readonly string Root =
         $"/api/households/{Household}/cookbooks/{CookbookId}/public-link";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task A_page_that_is_off_reads_as_a_200_with_no_path_and_no_time()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetPublicCookbookLink>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
             )
@@ -50,7 +43,7 @@ public class PublicCookbookLinksOverTheApi
     [Test]
     public async Task A_page_that_is_on_reads_as_a_200_with_the_path_under_c_and_the_time()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetPublicCookbookLink>(q => q.CookbookId == CookbookId)
             .RespondWith(Result.Ok<PublicCookbookLink?>(new(CookbookId, Token, Made)));
 
@@ -65,7 +58,7 @@ public class PublicCookbookLinksOverTheApi
     [Test]
     public async Task Turning_it_on_is_a_200_with_the_path_and_the_time()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<TurnOnPublicCookbookLink>(c =>
                 c.Caller.HouseholdId == Household && c.CookbookId == CookbookId
             )
@@ -82,7 +75,7 @@ public class PublicCookbookLinksOverTheApi
     [Test]
     public async Task Turning_it_off_is_a_204()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<TurnOffPublicCookbookLink>(c =>
                 c.Caller.HouseholdId == Household && c.CookbookId == CookbookId
             )
@@ -99,7 +92,7 @@ public class PublicCookbookLinksOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetPublicCookbookLink>()
             .RespondWith(Result.Fail<PublicCookbookLink?>(new NoSuchCookbook()));
         site.Bus.WhenInvokedMessageOf<TurnOnPublicCookbookLink>()
@@ -116,7 +109,7 @@ public class PublicCookbookLinksOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_owner_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -130,7 +123,7 @@ public class PublicCookbookLinksOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 

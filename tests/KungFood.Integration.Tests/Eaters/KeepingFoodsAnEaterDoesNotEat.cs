@@ -14,12 +14,6 @@ public class KeepingFoodsAnEaterDoesNotEat
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static EaterFoodExclusion CreateAllergy(string food) =>
-        new(food, FoodExclusionKind.Allergy);
-
-    private static EaterFoodExclusion CreateAvoidedFood(string food) =>
-        new(food, FoodExclusionKind.Avoids);
-
     private async Task<Eater> AddRobin(RegisteredAccount sam) =>
         (await App.Send<Result<Eater>>(new AddEater(sam.Caller, "Robin", []))).Value;
 

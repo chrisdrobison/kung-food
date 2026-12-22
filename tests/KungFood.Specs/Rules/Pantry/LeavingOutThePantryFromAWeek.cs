@@ -22,15 +22,6 @@ public class LeavingOutThePantryFromAWeek
     private static RecipeLineText CreateLine(Guid recipe, string text) =>
         new(recipe, Guid.NewGuid(), text, null);
 
-    private static HouseholdPantry CreatePantry(params (string Food, StockState State)[] stock) =>
-        new([
-            new PantryLocation(
-                Guid.NewGuid(),
-                "Cupboard",
-                [.. stock.Select(s => new PantryStock(Guid.NewGuid(), s.Food, s.State, null))]
-            ),
-        ]);
-
     private static WeekLeftOut ComputeLeftOut(
         HouseholdPantry pantry,
         params RecipeLineText[] lines

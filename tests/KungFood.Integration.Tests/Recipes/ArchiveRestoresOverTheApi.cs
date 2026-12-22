@@ -17,10 +17,10 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task An_archive_brought_into_another_household_makes_its_cookbook_and_again_makes_none()
     {
-        using var maker = CreateBrowser();
-        using var receiver = CreateBrowser();
-        await Register(maker, "Sam");
-        await Register(receiver, "Lee");
+        using var maker = System.CreateBrowser();
+        using var receiver = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(maker, "Sam");
+        await RegisterWithPasskeyAsync(receiver, "Lee");
         var from = await GetHouseholdIdAsync(maker);
         var to = await GetHouseholdIdAsync(receiver);
         await CreateCookbookWithRecipesAsync(
@@ -52,10 +52,10 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_recipe_already_here_still_joins_the_cookbook_the_archive_puts_it_in()
     {
-        using var maker = CreateBrowser();
-        using var receiver = CreateBrowser();
-        await Register(maker, "Sam");
-        await Register(receiver, "Lee");
+        using var maker = System.CreateBrowser();
+        using var receiver = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(maker, "Sam");
+        await RegisterWithPasskeyAsync(receiver, "Lee");
         var from = await GetHouseholdIdAsync(maker);
         var to = await GetHouseholdIdAsync(receiver);
         await CreateCookbookWithRecipesAsync(
@@ -86,10 +86,10 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_cookbook_that_exists_under_the_same_name_gets_only_the_recipes_it_lacks_at_its_end_and_keeps_its_own_name()
     {
-        using var maker = CreateBrowser();
-        using var receiver = CreateBrowser();
-        await Register(maker, "Sam");
-        await Register(receiver, "Lee");
+        using var maker = System.CreateBrowser();
+        using var receiver = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(maker, "Sam");
+        await RegisterWithPasskeyAsync(receiver, "Lee");
         var from = await GetHouseholdIdAsync(maker);
         var to = await GetHouseholdIdAsync(receiver);
         var toast = await CreateRecipe(maker, from, "Toast");
@@ -236,32 +236,5 @@ public class ArchiveRestoresOverTheApi
         );
         await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
         return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-    }
-
-    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
-    {
-        var response = await browser.Get("/api/households");
-        return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
-    }
-
-    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
-
-    private static async Task Register(Browser browser, string displayName)
-    {
-        var passkey = new SoftwareAuthenticator();
-        var begin = await browser.Post(
-            "/api/auth/register/begin",
-            new
-            {
-                email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com",
-                displayName,
-            }
-        );
-        await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var finish = await browser.Post(
-            "/api/auth/register/finish",
-            passkey.Register(await begin.Content.ReadAsStringAsync(), browser.Origin)
-        );
-        await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 }

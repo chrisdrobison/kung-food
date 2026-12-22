@@ -76,17 +76,10 @@ public class PantryOverTheApi
         "Basmati rice"
     );
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task The_pantry_is_a_200_of_locations_with_their_stock_states_and_exact_amounts()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetPantry>(q => q.Caller.HouseholdId == Household)
             .RespondWith(Result.Ok(Listed));
 
@@ -117,7 +110,7 @@ public class PantryOverTheApi
     [Test]
     public async Task The_fits_of_the_recipes_are_a_200_of_whether_stocked_and_each_recipes_missing_foods()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListRecipePantryFits>(q =>
                 q.Caller.HouseholdId == Household && q.Today == Today
             )
@@ -151,7 +144,7 @@ public class PantryOverTheApi
     [Test]
     public async Task The_fit_of_a_recipe_is_a_200_with_the_fit_of_each_line_by_name()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var line = Guid.NewGuid();
         var sub = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<GetRecipePantryFit>(q =>
@@ -192,7 +185,7 @@ public class PantryOverTheApi
         string query
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var all = await site.CreateClient(Sam).GetAsync($"{Root}/recipes{query}");
         var one = await site.CreateClient(Sam).GetAsync($"{Root}/recipes/{RecipeId}{query}");
@@ -207,7 +200,7 @@ public class PantryOverTheApi
     [Test]
     public async Task The_fit_of_a_recipe_the_household_lacks_is_a_404_no_such_recipe()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetRecipePantryFit>(q => q.RecipeId == RecipeId)
             .RespondWith(Result.Fail<RecipePantryFit>(new NoSuchRecipe()));
 
@@ -224,7 +217,7 @@ public class PantryOverTheApi
     [Test]
     public async Task What_a_recipe_might_leave_is_a_200_of_rows_with_before_after_used_and_estimate()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetRecipePantryUse>(q =>
                 q.Caller.HouseholdId == Household
                 && q.RecipeId == RecipeId
@@ -283,7 +276,7 @@ public class PantryOverTheApi
     [Test]
     public async Task A_used_fraction_too_large_for_an_amount_is_shown_to_the_nearest_thousandth()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var huge = new Rational(1, System.Numerics.BigInteger.Pow(10, 30) + 1);
         site.Bus.WhenInvokedMessageOf<GetRecipePantryUse>()
             .RespondWith(
@@ -313,7 +306,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Setting_several_stocks_sends_each_entry_with_its_state_amount_and_day_and_answers_the_pantry()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetPantryStocks>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Entries.Count == 2
@@ -369,7 +362,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Photos_sent_as_files_reach_the_command_in_order_and_the_proposal_is_a_200_of_foods_and_names_not_matched()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ProposePantryFoodsFromPhotos>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Photos.Count == 2
@@ -392,7 +385,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Receipt_photos_sent_as_files_reach_the_receipt_command_and_the_proposal_is_the_photo_answer()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ProposePantryFoodsFromReceipt>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Photos.Count == 2
@@ -415,7 +408,7 @@ public class PantryOverTheApi
     [Test]
     public async Task A_barcode_is_a_get_of_its_digits_and_the_answer_is_a_200_of_its_source_food_and_product_name()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<LookUpPantryBarcode>(q =>
                 q.Caller.HouseholdId == Household && q.Barcode == "5000157024671"
             )
@@ -442,7 +435,7 @@ public class PantryOverTheApi
     [Test]
     public async Task A_barcode_on_a_stocked_entry_reaches_the_command()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<MarkPantryFoodsOnHand>(c =>
                 c.Entries.SequenceEqual(
                     new[] { new PantryPlacement(LocationId, "rice", "5000157024671") }
@@ -473,7 +466,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Asking_for_substitutes_is_a_post_of_the_recipe_and_the_answer_is_a_200_of_suggestions_by_line()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var lineId = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<SuggestRecipeSubstitutes>(c =>
                 c.Caller.HouseholdId == Household && c.RecipeId == RecipeId
@@ -499,7 +492,7 @@ public class PantryOverTheApi
     [Test]
     public async Task A_request_declaring_a_body_over_the_limit_is_a_413_before_it_is_read()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Sam)
             .PostAsync(
@@ -518,7 +511,7 @@ public class PantryOverTheApi
     [Test]
     public async Task A_pantry_nobody_used_reads_as_an_empty_200()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetPantry>().RespondWith(Result.Ok(new PantryView([], 0)));
 
         var response = await site.CreateClient(Sam).GetAsync(Root);
@@ -531,7 +524,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Adding_a_location_sends_its_name_on()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddPantryLocation>(c =>
                 c.Caller.HouseholdId == Household && c.Name == "Freezer"
             )
@@ -546,7 +539,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Renaming_a_location_sends_its_id_and_name_on()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RenamePantryLocation>(c =>
                 c.LocationId == LocationId && c.Name == "Deep freeze"
             )
@@ -561,7 +554,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Putting_the_locations_in_order_sends_the_ids_on_and_no_ids_as_none()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var other = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ReorderPantryLocations>(c =>
                 c.LocationIds.SequenceEqual(new[] { other, LocationId })
@@ -584,7 +577,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Stocking_a_food_sends_the_food_state_and_exact_amount_on()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<StockPantryFood>(c =>
                 c.Caller.HouseholdId == Household
                 && c.LocationId == LocationId
@@ -613,7 +606,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Stocking_foods_sends_each_food_and_location_on_and_no_entries_as_none()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<MarkPantryFoodsOnHand>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Entries.SequenceEqual(new[] { new PantryPlacement(LocationId, "rice") })
@@ -636,7 +629,7 @@ public class PantryOverTheApi
     [Test]
     public async Task A_stock_without_a_state_is_refused_as_a_malformed_request_before_the_pantry_is_asked()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Sam)
             .PostAsJsonAsync($"{Root}/locations/{LocationId}/stock", new { foodId = "flour" });
@@ -648,7 +641,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Setting_the_state_sends_it_on()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetPantryStockState>(c =>
                 c.StockId == StockId && c.State == StockState.Out
             )
@@ -663,7 +656,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Moving_a_stock_sends_it_and_the_location_on()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var fridge = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<MovePantryStock>(c =>
                 c.StockId == StockId && c.LocationId == fridge
@@ -679,7 +672,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Setting_or_clearing_the_amount_sends_it_on()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetPantryStockAmount>(c =>
                 c.AmountNumerator == 12 && c.AmountDenominator == 1 && c.AmountUnit is null
             )
@@ -704,7 +697,7 @@ public class PantryOverTheApi
     [Test]
     public async Task Setting_or_clearing_the_use_by_date_sends_the_day_or_none_on()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetPantryStockUseBy>(c =>
                 c.StockId == StockId && c.UseBy == new DateOnly(2026, 12, 18)
             )
@@ -726,7 +719,7 @@ public class PantryOverTheApi
     [Arguments("RemoveStock")]
     public async Task Removing_is_a_200_of_the_pantry_as_it_is_now(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         Answer(site, endpoint, null);
 
         var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
@@ -790,7 +783,7 @@ public class PantryOverTheApi
         string? reason
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         Answer(site, endpoint, CreateRefusal(slug, reason));
 
         var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
@@ -813,7 +806,7 @@ public class PantryOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_pantry_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -827,7 +820,7 @@ public class PantryOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 

@@ -17,8 +17,8 @@ public class InvitationsOverTheApi
     [Test]
     public async Task A_person_who_accepts_an_invitation_made_over_the_api_becomes_a_member()
     {
-        using var samsBrowser = CreateBrowser();
-        using var alexsBrowser = CreateBrowser();
+        using var samsBrowser = System.CreateBrowser();
+        using var alexsBrowser = System.CreateBrowser();
         var sam = await Register(samsBrowser, "Sam");
         var alex = await Register(alexsBrowser, "Alex");
         var household = await GetHouseholdIdAsync(samsBrowser);
@@ -49,8 +49,8 @@ public class InvitationsOverTheApi
     [Test]
     public async Task Only_the_hash_of_the_token_is_stored_and_a_used_invitation_records_who_used_it()
     {
-        using var samsBrowser = CreateBrowser();
-        using var alexsBrowser = CreateBrowser();
+        using var samsBrowser = System.CreateBrowser();
+        using var alexsBrowser = System.CreateBrowser();
         await Register(samsBrowser, "Sam");
         var alex = await Register(alexsBrowser, "Alex");
         var invitation = await Invite(samsBrowser, await GetHouseholdIdAsync(samsBrowser));
@@ -80,14 +80,14 @@ public class InvitationsOverTheApi
     [Test]
     public async Task Two_people_accepting_at_once_cannot_both_get_in()
     {
-        using var samsBrowser = CreateBrowser();
+        using var samsBrowser = System.CreateBrowser();
         await Register(samsBrowser, "Sam");
         var household = await GetHouseholdIdAsync(samsBrowser);
 
         for (var round = 0; round < 3; round++)
         {
             var invitation = await Invite(samsBrowser, household);
-            var browsers = Enumerable.Range(0, 8).Select(_ => CreateBrowser()).ToList();
+            var browsers = Enumerable.Range(0, 8).Select(_ => System.CreateBrowser()).ToList();
             try
             {
                 foreach (var (browser, index) in browsers.Select((b, i) => (b, i)))
@@ -126,12 +126,6 @@ public class InvitationsOverTheApi
         }
     }
 
-    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
-    {
-        var response = await browser.Get("/api/households");
-        return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
-    }
-
     private static async Task<InvitationBody> Invite(Browser browser, Guid household)
     {
         var response = await browser.Post($"/api/households/{household}/invitations");
@@ -156,8 +150,6 @@ public class InvitationsOverTheApi
             command.Parameters.AddWithValue(name, value);
         return await command.ExecuteScalarAsync();
     }
-
-    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task<AccountBody> Register(Browser browser, string displayName)
     {

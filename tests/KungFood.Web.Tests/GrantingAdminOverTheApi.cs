@@ -30,7 +30,7 @@ public class GrantingAdminOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(FindSent<GrantAdmin>(site))
+            .That(site.FindSent<GrantAdmin>())
             .IsEquivalentTo([new GrantAdmin(Ana, Ben, SignedIn)]);
     }
 
@@ -46,7 +46,7 @@ public class GrantingAdminOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(FindSent<RevokeAdmin>(site))
+            .That(site.FindSent<RevokeAdmin>())
             .IsEquivalentTo([new RevokeAdmin(Ana, Ben, SignedIn)]);
     }
 
@@ -60,7 +60,7 @@ public class GrantingAdminOverTheApi
         await site.CreateClient(Ana).PostAsync($"/api/admin/accounts/{Ben}/admin", null);
 
         await Assert
-            .That(FindSent<GrantAdmin>(site))
+            .That(site.FindSent<GrantAdmin>())
             .IsEquivalentTo([new GrantAdmin(Ana, Ben, null)]);
     }
 
@@ -144,9 +144,9 @@ public class GrantingAdminOverTheApi
         await Assert.That(grant.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(revoke.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(activity.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(FindSent<GrantAdmin>(site)).IsEmpty();
-        await Assert.That(FindSent<RevokeAdmin>(site)).IsEmpty();
-        await Assert.That(FindSent<ListAdminActions>(site)).IsEmpty();
+        await Assert.That(site.FindSent<GrantAdmin>()).IsEmpty();
+        await Assert.That(site.FindSent<RevokeAdmin>()).IsEmpty();
+        await Assert.That(site.FindSent<ListAdminActions>()).IsEmpty();
     }
 
     [Test]
@@ -185,7 +185,7 @@ public class GrantingAdminOverTheApi
         await site.CreateClient(Ana).GetAsync("/api/admin/activity");
 
         await Assert
-            .That(FindSent<ListAdminActions>(site))
+            .That(site.FindSent<ListAdminActions>())
             .IsEquivalentTo([
                 new ListAdminActions(Ana, Ben, 2),
                 new ListAdminActions(null, null, 1),
@@ -216,7 +216,4 @@ public class GrantingAdminOverTheApi
         await Assert.That(entry.GetProperty("details").ValueKind).IsEqualTo(JsonValueKind.Null);
         await Assert.That(entry.GetProperty("at").GetDateTimeOffset()).IsEqualTo(at);
     }
-
-    private static List<T> FindSent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

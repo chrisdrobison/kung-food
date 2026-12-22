@@ -31,7 +31,7 @@ public class SavingAnImportOverTheApi
         bool expectedKeepPhoto
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = new List<CreateRecipe>();
         site.Bus.WhenInvokedMessageOf<CreateRecipe>(c =>
             {
@@ -59,7 +59,7 @@ public class SavingAnImportOverTheApi
     [Test]
     public async Task A_provenance_in_the_request_never_reaches_the_command_and_a_recipe_without_an_import_has_none_on_the_wire()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = new List<CreateRecipe>();
         site.Bus.WhenInvokedMessageOf<CreateRecipe>(c =>
             {
@@ -88,7 +88,7 @@ public class SavingAnImportOverTheApi
     [Test]
     public async Task A_recipe_saved_from_a_web_page_carries_its_provenance_with_the_final_address_and_the_model_that_filled_gaps()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateRecipe>()
             .RespondWith(
                 Result.Ok(
@@ -131,7 +131,7 @@ public class SavingAnImportOverTheApi
         string kind
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateRecipe>()
             .RespondWith(
                 Result.Ok(
@@ -167,7 +167,7 @@ public class SavingAnImportOverTheApi
         string detail
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         IError refusal = slug switch
         {
             "no-such-import" => new NoSuchImport(),

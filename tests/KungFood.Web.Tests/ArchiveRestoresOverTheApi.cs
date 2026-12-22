@@ -33,13 +33,6 @@ public class ArchiveRestoresOverTheApi
     private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
     private static readonly string Root = $"/api/households/{Household}/archive-restores";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     private static ArchiveRestore CreateArchiveRestore(
         ArchiveRestoreStatus status = ArchiveRestoreStatus.Queued,
         ArchiveProblem? failure = null,
@@ -89,7 +82,7 @@ public class ArchiveRestoresOverTheApi
 
     private static async Task<JsonElement> GetRestoreJsonAsync(ArchiveRestore restore)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetArchiveRestore>(q => q.RestoreId == RestoreId)
             .RespondWith(Result.Ok(restore));
 
@@ -102,7 +95,7 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_started_restore_is_a_202_at_its_address_with_the_queued_restore_and_the_file_reaching_the_command()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var zip = new byte[] { 1, 2, 3, 4 };
         site.Bus.WhenInvokedMessageOf<StartArchiveRestore>(c =>
                 c.Caller.HouseholdId == Household
@@ -128,7 +121,7 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_missing_part_and_an_empty_part_reach_the_command_as_no_content()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = CaptureStartArchiveRestoreCommands(
             site,
             Result.Fail<ArchiveRestore>(new ArchiveRefused(ArchiveProblem.Empty))
@@ -182,7 +175,7 @@ public class ArchiveRestoresOverTheApi
         string sentence
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         CaptureStartArchiveRestoreCommands(
             site,
             Result.Fail<ArchiveRestore>(new ArchiveRefused(problem))
@@ -197,7 +190,7 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task An_archive_the_handler_finds_too_large_is_a_413_archive_too_large()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         CaptureStartArchiveRestoreCommands(
             site,
             Result.Fail<ArchiveRestore>(new ArchiveRefused(ArchiveProblem.TooLarge))
@@ -323,7 +316,7 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task A_restore_the_handler_does_not_find_is_a_404_no_such_archive_restore()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetArchiveRestore>()
             .RespondWith(Result.Fail<ArchiveRestore>(new NoSuchArchiveRestore()));
 
@@ -335,7 +328,7 @@ public class ArchiveRestoresOverTheApi
     [Test]
     public async Task The_list_is_a_200_of_the_restores_in_the_order_the_handler_gave_them()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var older = CreateArchiveRestore(ArchiveRestoreStatus.Done) with { Id = Guid.NewGuid() };
         site.Bus.WhenInvokedMessageOf<ListArchiveRestores>(q => q.Caller.HouseholdId == Household)
             .RespondWith<IReadOnlyList<ArchiveRestore>>([CreateArchiveRestore(), older]);
@@ -354,7 +347,7 @@ public class ArchiveRestoresOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_archive_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -368,7 +361,7 @@ public class ArchiveRestoresOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
@@ -411,23 +404,5 @@ public class ArchiveRestoresOverTheApi
             [],
             []
         );
-    }
-
-    private static async Task<JsonElement> AssertProblem(
-        HttpResponseMessage response,
-        int status,
-        string slug
-    )
-    {
-        await Assert.That((int)response.StatusCode).IsEqualTo(status);
-        await Assert
-            .That(response.Content.Headers.ContentType?.MediaType)
-            .IsEqualTo("application/problem+json");
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert
-            .That(problem.GetProperty("type").GetString())
-            .IsEqualTo($"urn:kungfood:problem:{slug}");
-        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
-        return problem;
     }
 }

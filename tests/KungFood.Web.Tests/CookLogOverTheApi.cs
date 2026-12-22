@@ -45,17 +45,10 @@ public class CookLogOverTheApi
         ]
     );
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task The_list_is_a_200_of_the_entries_in_the_order_given_with_a_note_only_when_there_is_one()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var bare = Entry with { Id = Guid.NewGuid(), Note = null, Verdicts = [] };
         site.Bus.WhenInvokedMessageOf<ListCookLog>(q =>
                 q.Caller.HouseholdId == Household && q.RecipeId == RecipeId
@@ -105,7 +98,7 @@ public class CookLogOverTheApi
     [Test]
     public async Task Recording_a_cook_sends_the_date_scale_note_verdicts_and_planned_meal_on_and_is_a_201_with_its_location()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RecordCookLogEntry>(c =>
                 c.Caller.HouseholdId == Household
                 && c.RecipeId == RecipeId
@@ -152,7 +145,7 @@ public class CookLogOverTheApi
     [Test]
     public async Task A_body_without_a_date_is_sent_on_with_no_date_for_the_rules_to_refuse()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RecordCookLogEntry>(c =>
                 c.Entry.CookedOn is null
                 && c.Entry.ScaleNumerator is null
@@ -171,7 +164,7 @@ public class CookLogOverTheApi
     [Test]
     public async Task A_verdict_that_is_not_one_of_the_four_is_a_400_and_asks_nothing_of_the_log()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
@@ -190,7 +183,7 @@ public class CookLogOverTheApi
     [Test]
     public async Task Changing_an_entry_sends_what_it_becomes_on_and_is_a_200_of_the_entry_as_changed()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<UpdateCookLogEntry>(c =>
                 c.Caller.HouseholdId == Household
                 && c.RecipeId == RecipeId
@@ -222,7 +215,7 @@ public class CookLogOverTheApi
     [Test]
     public async Task Deleting_an_entry_is_a_204_with_no_body()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         Answer(site, "Delete", null);
 
         var response = await site.CreateClient(Sam).SendAsync(BuildRequest("Delete"));
@@ -234,7 +227,7 @@ public class CookLogOverTheApi
     [Test]
     public async Task A_future_date_is_a_400_with_a_plain_reason()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         Answer(site, "Record", new CookLogDateInvalid(CookLogDateProblem.Future));
 
         var response = await site.CreateClient(Sam).SendAsync(BuildRequest("Record"));
@@ -249,7 +242,7 @@ public class CookLogOverTheApi
     [Test]
     public async Task The_recipe_read_carries_the_cook_log_summary_and_a_recipe_never_cooked_has_no_cook_log_member()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var cooked = new Recipe(RecipeId, "Chili", [], [], Day, Day, 1)
         {
             CookLog = CookLogRules.Summarise([Entry]),
@@ -278,7 +271,7 @@ public class CookLogOverTheApi
     [Test]
     public async Task The_recipe_list_carries_the_last_cooked_date_only_for_a_recipe_that_was_cooked()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListRecipes>()
             .RespondWith(
                 Result.Ok<IReadOnlyList<RecipeListing>>([
@@ -325,7 +318,7 @@ public class CookLogOverTheApi
         string? reason
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         Answer(site, endpoint, CreateRefusal(slug, reason));
 
         var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
@@ -348,7 +341,7 @@ public class CookLogOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_cook_log_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -362,7 +355,7 @@ public class CookLogOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 

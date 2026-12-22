@@ -37,15 +37,6 @@ public class StandingInForAFood
     private static RecipeLineText CreateLine(string text) =>
         new(Recipe, Guid.NewGuid(), text, null);
 
-    private static HouseholdPantry CreatePantry(params (string Food, StockState State)[] stock) =>
-        new([
-            new PantryLocation(
-                Guid.NewGuid(),
-                "Cupboard",
-                [.. stock.Select(s => new PantryStock(Guid.NewGuid(), s.Food, s.State, null))]
-            ),
-        ]);
-
     private static RecipePantryFit ComputeFit(
         Substitutes table,
         HouseholdPantry pantry,

@@ -30,7 +30,7 @@ public class DeletingAnAccountOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
-            .That(FindSent<GetAccountDeletionPreview>(site))
+            .That(site.FindSent<GetAccountDeletionPreview>())
             .IsEquivalentTo([new GetAccountDeletionPreview(Ben)]);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert
@@ -52,7 +52,7 @@ public class DeletingAnAccountOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(FindSent<DeleteAccount>(site))
+            .That(site.FindSent<DeleteAccount>())
             .IsEquivalentTo([new DeleteAccount(Ben, Ben, "ben@example.com", SignedIn)]);
         await Assert.That(HasClearedSession(response)).IsTrue();
     }
@@ -95,8 +95,8 @@ public class DeletingAnAccountOverTheApi
 
         await Assert.That(preview.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(deletion.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(FindSent<GetAccountDeletionPreview>(site)).IsEmpty();
-        await Assert.That(FindSent<DeleteAccount>(site)).IsEmpty();
+        await Assert.That(site.FindSent<GetAccountDeletionPreview>()).IsEmpty();
+        await Assert.That(site.FindSent<DeleteAccount>()).IsEmpty();
     }
 
     [Test]
@@ -111,7 +111,7 @@ public class DeletingAnAccountOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
-            .That(FindSent<GetAccountDeletionPreview>(site))
+            .That(site.FindSent<GetAccountDeletionPreview>())
             .IsEquivalentTo([new GetAccountDeletionPreview(Ben)]);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert
@@ -134,7 +134,7 @@ public class DeletingAnAccountOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(FindSent<DeleteAccount>(site))
+            .That(site.FindSent<DeleteAccount>())
             .IsEquivalentTo([new DeleteAccount(Ana, Ben, "ben@example.com", SignedIn)]);
         await Assert.That(HasClearedSession(response)).IsFalse();
     }
@@ -215,8 +215,8 @@ public class DeletingAnAccountOverTheApi
 
         await Assert.That(preview.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(deletion.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(FindSent<GetAccountDeletionPreview>(site)).IsEmpty();
-        await Assert.That(FindSent<DeleteAccount>(site)).IsEmpty();
+        await Assert.That(site.FindSent<GetAccountDeletionPreview>()).IsEmpty();
+        await Assert.That(site.FindSent<DeleteAccount>()).IsEmpty();
     }
 
     private static async Task AssertProblem(
@@ -240,7 +240,4 @@ public class DeletingAnAccountOverTheApi
     private static bool HasClearedSession(HttpResponseMessage response) =>
         response.Headers.TryGetValues("Set-Cookie", out var cookies)
         && cookies.Any(c => c.StartsWith("kf.session=;"));
-
-    private static List<T> FindSent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

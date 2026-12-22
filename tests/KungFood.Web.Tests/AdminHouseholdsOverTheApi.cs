@@ -94,7 +94,7 @@ public class AdminHouseholdsOverTheApi
         await Assert.That(row.GetProperty("spentUsd").GetDecimal()).IsEqualTo(0.42m);
         await Assert.That(row.GetProperty("createdAt").GetDateTimeOffset()).IsEqualTo(Made);
         await Assert
-            .That(FindSent<ListAdminHouseholds>(site))
+            .That(site.FindSent<ListAdminHouseholds>())
             .IsEquivalentTo([
                 new ListAdminHouseholds("alder", AdminHouseholdSort.Spend, 2),
                 new ListAdminHouseholds(null, AdminHouseholdSort.Storage, 1),
@@ -113,7 +113,7 @@ public class AdminHouseholdsOverTheApi
         await site.CreateClient(Ana).GetAsync("/api/admin/households");
 
         await Assert
-            .That(FindSent<ListAdminHouseholds>(site))
+            .That(site.FindSent<ListAdminHouseholds>())
             .IsEquivalentTo([new ListAdminHouseholds(null, AdminHouseholdSort.Newest, 1)]);
     }
 
@@ -130,7 +130,7 @@ public class AdminHouseholdsOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(FindSent<SetHouseholdModelBudget>(site))
+            .That(site.FindSent<SetHouseholdModelBudget>())
             .IsEquivalentTo([new SetHouseholdModelBudget(Ana, id, 2.5m)]);
     }
 
@@ -157,7 +157,7 @@ public class AdminHouseholdsOverTheApi
         await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(await ReadProblemSlugAsync(missing)).IsEqualTo("no-such-household");
         await Assert
-            .That(FindSent<SetHouseholdModelBudget>(site))
+            .That(site.FindSent<SetHouseholdModelBudget>())
             .IsEquivalentTo([
                 new SetHouseholdModelBudget(Ana, known, null),
                 new SetHouseholdModelBudget(Ana, unknown, null),
@@ -192,10 +192,10 @@ public class AdminHouseholdsOverTheApi
         await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(await ReadProblemSlugAsync(missing)).IsEqualTo("no-such-household");
         await Assert
-            .That(FindSent<SuspendHousehold>(site))
+            .That(site.FindSent<SuspendHousehold>())
             .IsEquivalentTo([new SuspendHousehold(Ana, known), new SuspendHousehold(Ana, unknown)]);
         await Assert
-            .That(FindSent<ResumeHousehold>(site))
+            .That(site.FindSent<ResumeHousehold>())
             .IsEquivalentTo([new ResumeHousehold(Ana, known)]);
     }
 
@@ -264,7 +264,7 @@ public class AdminHouseholdsOverTheApi
         await Assert.That(body.GetProperty("modelCeilingUsd").GetDecimal()).IsEqualTo(20m);
         await Assert.That(saved.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(FindSent<SetServerSettings>(site))
+            .That(site.FindSent<SetServerSettings>())
             .IsEquivalentTo([new SetServerSettings(Ana, 2m, null, null)]);
     }
 
@@ -287,13 +287,13 @@ public class AdminHouseholdsOverTheApi
         foreach (var response in new[] { set, noLimit, cleared })
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(FindSent<SetHouseholdStorageQuota>(site))
+            .That(site.FindSent<SetHouseholdStorageQuota>())
             .IsEquivalentTo([
                 new SetHouseholdStorageQuota(Ana, id, 2048),
                 new SetHouseholdStorageQuota(Ana, id, null),
             ]);
         await Assert
-            .That(FindSent<ClearHouseholdStorageQuota>(site))
+            .That(site.FindSent<ClearHouseholdStorageQuota>())
             .IsEquivalentTo([new ClearHouseholdStorageQuota(Ana, id)]);
     }
 
@@ -378,15 +378,15 @@ public class AdminHouseholdsOverTheApi
             }
         )
             await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(FindSent<ListAdminHouseholds>(site)).IsEmpty();
-        await Assert.That(FindSent<SetHouseholdModelBudget>(site)).IsEmpty();
-        await Assert.That(FindSent<SuspendHousehold>(site)).IsEmpty();
-        await Assert.That(FindSent<ResumeHousehold>(site)).IsEmpty();
-        await Assert.That(FindSent<DeleteSuspendedHousehold>(site)).IsEmpty();
-        await Assert.That(FindSent<GetServerSettings>(site)).IsEmpty();
-        await Assert.That(FindSent<SetServerSettings>(site)).IsEmpty();
-        await Assert.That(FindSent<SetHouseholdStorageQuota>(site)).IsEmpty();
-        await Assert.That(FindSent<ClearHouseholdStorageQuota>(site)).IsEmpty();
+        await Assert.That(site.FindSent<ListAdminHouseholds>()).IsEmpty();
+        await Assert.That(site.FindSent<SetHouseholdModelBudget>()).IsEmpty();
+        await Assert.That(site.FindSent<SuspendHousehold>()).IsEmpty();
+        await Assert.That(site.FindSent<ResumeHousehold>()).IsEmpty();
+        await Assert.That(site.FindSent<DeleteSuspendedHousehold>()).IsEmpty();
+        await Assert.That(site.FindSent<GetServerSettings>()).IsEmpty();
+        await Assert.That(site.FindSent<SetServerSettings>()).IsEmpty();
+        await Assert.That(site.FindSent<SetHouseholdStorageQuota>()).IsEmpty();
+        await Assert.That(site.FindSent<ClearHouseholdStorageQuota>()).IsEmpty();
     }
 
     private static async Task<string?> ReadProblemSlugAsync(HttpResponseMessage response) =>
@@ -394,7 +394,4 @@ public class AdminHouseholdsOverTheApi
             .GetProperty("type")
             .GetString()!
             .Replace("urn:kungfood:problem:", "");
-
-    private static List<T> FindSent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

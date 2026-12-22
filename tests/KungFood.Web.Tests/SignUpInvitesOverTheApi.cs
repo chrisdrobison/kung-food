@@ -80,7 +80,7 @@ public class SignUpInvitesOverTheApi
         await Assert.That(body.GetProperty("token").GetString()).IsEqualTo("a-token");
         await Assert.That(body.GetProperty("emailed").GetBoolean()).IsTrue();
         await Assert
-            .That(FindSent<CreateSignUpInvite>(site))
+            .That(site.FindSent<CreateSignUpInvite>())
             .IsEquivalentTo([
                 new CreateSignUpInvite(
                     Ana,
@@ -107,7 +107,7 @@ public class SignUpInvitesOverTheApi
         await Assert
             .That(await ReadProblemSlugAsync(response))
             .IsEqualTo("sign-up-invite-not-emailable");
-        await Assert.That(FindSent<CreateSignUpInvite>(site)).IsEmpty();
+        await Assert.That(site.FindSent<CreateSignUpInvite>()).IsEmpty();
     }
 
     [Test]
@@ -162,7 +162,7 @@ public class SignUpInvitesOverTheApi
             .That(await ReadProblemSlugAsync(missing))
             .IsEqualTo("sign-up-invite-not-found");
         await Assert
-            .That(FindSent<RevokeSignUpInvite>(site))
+            .That(site.FindSent<RevokeSignUpInvite>())
             .IsEquivalentTo([
                 new RevokeSignUpInvite(Ana, open),
                 new RevokeSignUpInvite(Ana, unknown),
@@ -186,9 +186,9 @@ public class SignUpInvitesOverTheApi
         await Assert.That(list.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(make.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(revoke.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(FindSent<ListSignUpInvites>(site)).IsEmpty();
-        await Assert.That(FindSent<CreateSignUpInvite>(site)).IsEmpty();
-        await Assert.That(FindSent<RevokeSignUpInvite>(site)).IsEmpty();
+        await Assert.That(site.FindSent<ListSignUpInvites>()).IsEmpty();
+        await Assert.That(site.FindSent<CreateSignUpInvite>()).IsEmpty();
+        await Assert.That(site.FindSent<RevokeSignUpInvite>()).IsEmpty();
     }
 
     [Test]
@@ -209,7 +209,7 @@ public class SignUpInvitesOverTheApi
         await Assert.That(bad.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(await ReadProblemSlugAsync(bad)).IsEqualTo("invitation-not-usable");
         await Assert
-            .That(FindSent<CheckSignUpInvite>(site).Select(c => c.Token!))
+            .That(site.FindSent<CheckSignUpInvite>().Select(c => c.Token!))
             .IsEquivalentTo(["good", "bad"]);
     }
 
@@ -218,7 +218,4 @@ public class SignUpInvitesOverTheApi
             .GetProperty("type")
             .GetString()!
             .Replace("urn:kungfood:problem:", "");
-
-    private static List<T> FindSent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

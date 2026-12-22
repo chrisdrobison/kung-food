@@ -23,13 +23,6 @@ public class AccessTokensOverTheApi
     private static readonly string Secret = AccessTokenRules.Prefix + new string('s', 43);
     private static readonly string Root = $"/api/households/{Household}/access-tokens";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     private static AccessToken CreateToken(
         string name,
         AccessTokenPermissions permissions = AccessTokenPermissions.ReadOnly,
@@ -40,7 +33,7 @@ public class AccessTokensOverTheApi
     [Test]
     public async Task A_member_with_no_tokens_lists_an_empty_array_with_a_200()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListAccessTokens>(q => q.Caller.HouseholdId == Household)
             .RespondWith(Result.Ok<IReadOnlyList<AccessToken>>([]));
 
@@ -53,7 +46,7 @@ public class AccessTokensOverTheApi
     [Test]
     public async Task A_list_names_each_token_with_its_permissions_and_shows_the_last_use_only_when_there_is_one()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListAccessTokens>(q => q.Caller.AccountId == Sam)
             .RespondWith(
                 Result.Ok<IReadOnlyList<AccessToken>>([
@@ -84,7 +77,7 @@ public class AccessTokensOverTheApi
     [Test]
     public async Task Making_a_token_is_a_201_with_the_secret_and_no_permission_when_none_are_named()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Name == "Claude Code on my laptop"
@@ -114,7 +107,7 @@ public class AccessTokensOverTheApi
     [Test]
     public async Task Permissions_are_named_in_the_request_and_in_the_answer()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         const AccessTokenPermissions both =
             AccessTokenPermissions.ChangeShoppingList | AccessTokenPermissions.ChangeWeekPlan;
         site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c => c.Permissions == both)
@@ -142,7 +135,7 @@ public class AccessTokensOverTheApi
         string name
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c =>
                 c.Permissions == (AccessTokenPermissions)(-1)
             )
@@ -157,7 +150,7 @@ public class AccessTokensOverTheApi
     [Test]
     public async Task A_permission_named_twice_reaches_the_handler_as_an_undefined_value_and_a_refusal_is_a_400()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c =>
                 c.Permissions == (AccessTokenPermissions)(-1)
             )
@@ -183,7 +176,7 @@ public class AccessTokensOverTheApi
         AccessTokenLifetime expected
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c => c.Lifetime == expected)
             .RespondWith(Result.Ok(new IssuedAccessToken(CreateToken("Timed"), Secret)));
 
@@ -202,7 +195,7 @@ public class AccessTokensOverTheApi
         string name
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c =>
                 !AccessTokenRules.IsDefined(c.Lifetime)
             )
@@ -217,7 +210,7 @@ public class AccessTokensOverTheApi
     [Test]
     public async Task The_expiry_is_in_a_list_and_an_answer_only_when_the_token_has_one()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var expires = Made.AddDays(30);
         site.Bus.WhenInvokedMessageOf<ListAccessTokens>(q => q.Caller.AccountId == Sam)
             .RespondWith(
@@ -255,7 +248,7 @@ public class AccessTokensOverTheApi
     [Test]
     public async Task A_name_that_will_not_do_is_a_400_with_the_name_problem()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c => c.Name == "  ")
             .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenNameInvalid()));
 
@@ -267,7 +260,7 @@ public class AccessTokensOverTheApi
     [Test]
     public async Task A_member_with_ten_tokens_gets_a_409_with_the_limit_problem()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateAccessToken>(c => c.Caller.AccountId == Sam)
             .RespondWith(Result.Fail<IssuedAccessToken>(new AccessTokenLimitReached()));
 
@@ -280,7 +273,7 @@ public class AccessTokensOverTheApi
     [Test]
     public async Task Revoking_is_a_204_with_no_body()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RevokeAccessToken>(c =>
                 c.Caller.HouseholdId == Household && c.TokenId == TokenId
             )
@@ -295,7 +288,7 @@ public class AccessTokensOverTheApi
     [Test]
     public async Task Revoking_a_token_the_member_does_not_have_is_a_404_with_the_no_such_token_problem()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RevokeAccessToken>(c => c.TokenId == TokenId)
             .RespondWith(Result.Fail(new NoSuchAccessToken()));
 
@@ -308,7 +301,7 @@ public class AccessTokensOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -322,7 +315,7 @@ public class AccessTokensOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 

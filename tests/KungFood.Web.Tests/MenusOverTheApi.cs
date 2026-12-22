@@ -43,17 +43,10 @@ public class MenusOverTheApi
         );
     }
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task Listing_menus_is_a_200_of_summaries_with_the_time_as_HH_mm()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListMenus>(q => q.Caller.HouseholdId == Household)
             .RespondWith<IReadOnlyList<MenuSummary>>([
                 new MenuSummary(MenuId, "Christmas dinner", Christmas, new TimeOnly(17, 0), 1),
@@ -72,7 +65,7 @@ public class MenusOverTheApi
     [Test]
     public async Task Making_a_menu_sends_the_name_day_and_time_and_is_a_201_of_the_menu_with_its_address()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateMenu>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Name == " Christmas dinner "
@@ -104,7 +97,7 @@ public class MenusOverTheApi
     [Arguments("25:00")]
     public async Task A_serving_time_that_is_not_HH_mm_is_a_400_and_asks_nothing(string time)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
@@ -124,7 +117,7 @@ public class MenusOverTheApi
     [Test]
     public async Task Reading_a_menu_is_a_200_with_its_dishes_a_timeline_in_local_time_and_the_untimed_ids()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetMenu>(q => q.MenuId == MenuId)
             .RespondWith(Result.Ok(CreateView()));
 
@@ -154,7 +147,7 @@ public class MenusOverTheApi
     [Test]
     public async Task Changing_a_menu_sends_the_name_day_and_time_and_is_a_200_of_the_menu()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<UpdateMenu>(c =>
                 c.MenuId == MenuId
                 && c.Name == "Boxing day"
@@ -180,7 +173,7 @@ public class MenusOverTheApi
     [Test]
     public async Task Deleting_a_menu_is_a_204()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<DeleteMenu>(c => c.MenuId == MenuId).RespondWith(Result.Ok());
 
         var response = await site.CreateClient(Sam).DeleteAsync($"{Root}/{MenuId}");
@@ -191,7 +184,7 @@ public class MenusOverTheApi
     [Test]
     public async Task Adding_a_dish_sends_the_recipe_and_the_scale_parts_and_is_a_200_of_the_menu()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddMenuDish>(c =>
                 c.MenuId == MenuId
                 && c.RecipeId == RecipeId
@@ -212,7 +205,7 @@ public class MenusOverTheApi
     [Test]
     public async Task Changing_a_dishs_scale_is_a_200_of_the_menu()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<UpdateMenuDish>(c =>
                 c.MenuId == MenuId
                 && c.DishId == DishId
@@ -233,7 +226,7 @@ public class MenusOverTheApi
     [Test]
     public async Task Removing_a_dish_is_a_200_of_the_menu()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RemoveMenuDish>(c => c.MenuId == MenuId && c.DishId == DishId)
             .RespondWith(Result.Ok(CreateView()));
 
@@ -253,7 +246,7 @@ public class MenusOverTheApi
     [Arguments("no-such-recipe", 404)]
     public async Task A_refusal_is_its_problem_with_its_status(string slug, int status)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         IError refusal = slug switch
         {
             "menu-name-invalid" => new MenuNameInvalid(80),
@@ -313,7 +306,7 @@ public class MenusOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_menu_endpoint_refuses_a_request_nobody_signed_in_for(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -327,7 +320,7 @@ public class MenusOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 

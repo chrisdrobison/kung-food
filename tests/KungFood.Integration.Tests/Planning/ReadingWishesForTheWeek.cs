@@ -17,11 +17,6 @@ public class ReadingWishesForTheWeek
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static ModelUsage CreateUsage() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
-
-    private static ModelUsage CreateOverCapUsage() =>
-        new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
-
     private static WishItem CreateWishItem(
         string kind,
         string source,
@@ -54,9 +49,6 @@ public class ReadingWishesForTheWeek
                 Facts: new RecipeFactsInput(Tags: [tag])
             )
         );
-
-    private async Task<ModelUsageSummary> GetModelUsageAsync(Caller who) =>
-        await App.Send<ModelUsageSummary>(new GetModelUsage(who));
 
     [Test]
     public async Task Wishes_become_preferences_in_the_households_words_and_the_model_is_given_the_text_the_tags_and_the_day_names()
@@ -116,7 +108,7 @@ public class ReadingWishesForTheWeek
 
         await Read(sam, phrase, GetDay(0));
 
-        var usage = await GetModelUsageAsync(sam);
+        var usage = await App.GetModelUsageAsync(sam);
         await Assert.That(usage.Calls).IsEqualTo(1);
         await Assert.That(usage.SpentUsd).IsEqualTo(CreateUsage().CostUsd);
         await Assert.That((await App.Read(sam)).Meals).IsEmpty();
@@ -150,7 +142,7 @@ public class ReadingWishesForTheWeek
 
         await Assert.That(read.IsFailed).IsTrue();
         await Assert.That(read.Errors[0]).IsTypeOf<ModelAnswerNotUsable>();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]
@@ -161,7 +153,7 @@ public class ReadingWishesForTheWeek
         var read = await Read(sam, $"soup {ImportScenes.CreateUniqueWord()}", GetDay(0));
 
         await Assert.That(read.Errors[0]).IsTypeOf<ModelUnavailable>();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
     }
 
     [Test]

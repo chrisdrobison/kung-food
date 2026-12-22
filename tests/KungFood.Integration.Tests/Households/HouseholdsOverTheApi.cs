@@ -15,12 +15,12 @@ public class HouseholdsOverTheApi
     public async Task Signing_in_again_finds_the_same_household_and_starts_no_other()
     {
         var passkey = new SoftwareAuthenticator();
-        using var firstVisit = CreateBrowser();
+        using var firstVisit = System.CreateBrowser();
         var sam = await Register(firstVisit, passkey, "Sam");
         var first = (await GetHouseholdsAsync(firstVisit)).Single();
         await firstVisit.Post("/api/auth/sign-out");
 
-        using var secondVisit = CreateBrowser();
+        using var secondVisit = System.CreateBrowser();
         await SignIn(secondVisit, passkey);
         var second = await GetHouseholdsAsync(secondVisit);
 
@@ -40,8 +40,8 @@ public class HouseholdsOverTheApi
     {
         var run = Guid.NewGuid().ToString("N");
         var email = $"sam.{run}@example.com";
-        using var first = CreateBrowser();
-        using var second = CreateBrowser();
+        using var first = System.CreateBrowser();
+        using var second = System.CreateBrowser();
         var firstPasskey = new SoftwareAuthenticator();
         var secondPasskey = new SoftwareAuthenticator();
         var firstOptions = await BeginRegistration(first, email, $"First {run}");
@@ -100,8 +100,6 @@ public class HouseholdsOverTheApi
             command.Parameters.AddWithValue(name, value);
         return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
-
-    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task<string> BeginRegistration(
         Browser browser,

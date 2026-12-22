@@ -25,13 +25,6 @@ internal static class ImportApiFixtures
         Method = ExtractionSource.JsonLd,
     };
 
-    public static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     public static Import CreateQueuedImport() =>
         new(ImportId, Page, ImportStatus.Queued, Sam, Day, null, null);
 
@@ -46,7 +39,7 @@ internal static class ImportApiFixtures
 
     public static async Task<JsonElement> GetImportJsonAsync(Import import)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<Application.Imports.GetImport>(q => q.ImportId == import.Id)
             .RespondWith(FluentResults.Result.Ok(import));
 
@@ -54,23 +47,5 @@ internal static class ImportApiFixtures
 
         await Assert.That((int)response.StatusCode).IsEqualTo(200);
         return await response.Content.ReadFromJsonAsync<JsonElement>();
-    }
-
-    public static async Task<JsonElement> AssertProblem(
-        HttpResponseMessage response,
-        int status,
-        string slug
-    )
-    {
-        await Assert.That((int)response.StatusCode).IsEqualTo(status);
-        await Assert
-            .That(response.Content.Headers.ContentType?.MediaType)
-            .IsEqualTo("application/problem+json");
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert
-            .That(problem.GetProperty("type").GetString())
-            .IsEqualTo($"urn:kungfood:problem:{slug}");
-        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
-        return problem;
     }
 }

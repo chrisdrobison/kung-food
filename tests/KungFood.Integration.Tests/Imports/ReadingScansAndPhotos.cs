@@ -28,9 +28,6 @@ public class ReadingScansAndPhotos
 
     private static ModelUsage CreateUsage() => new("a-model", 3_000, 400, new ModelPrice(1m, 5m));
 
-    private static ModelUsage CreateOverCapUsage() =>
-        new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
-
     private async Task<Import> ImportFileAsync(Caller who, byte[] file, string fileName)
     {
         var started = await App.Send<Result<Import>>(new StartFileImport(who, fileName, file));
@@ -79,9 +76,6 @@ public class ReadingScansAndPhotos
         return (0, 0);
     }
 
-    private async Task<ModelUsageSummary> GetModelUsageAsync(Caller who) =>
-        await App.Send<ModelUsageSummary>(new GetModelUsage(who));
-
     private static CreateRecipe CreateReviewedRecipe(Caller sam, Guid importId) =>
         new(
             sam,
@@ -123,7 +117,7 @@ public class ReadingScansAndPhotos
         await Assert.That(sent.MediaType).IsEqualTo("application/pdf");
         await Assert.That(sent.Content).IsEquivalentTo(pdf);
         await Assert.That(App.Images.GetScript(pdf).Requests).IsEmpty();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]
@@ -315,7 +309,7 @@ public class ReadingScansAndPhotos
         var photo = await ImportFileAsync(sam, await CreateJpegAsync(351, 241), "card.jpg");
 
         await Assert
-            .That((await GetModelUsageAsync(sam)).SpentUsd)
+            .That((await App.GetModelUsageAsync(sam)).SpentUsd)
             .IsGreaterThanOrEqualTo(CreateOverCapUsage().CostUsd);
         await Assert.That(photo.Failure).IsEqualTo(ImportFailure.NeedsModel);
         await Assert.That(App.Models.GetAsks(SendingPictures((351, 241)))).IsEmpty();
@@ -332,7 +326,7 @@ public class ReadingScansAndPhotos
         await Assert.That(photo.Status).IsEqualTo(ImportStatus.Failed);
         await Assert.That(photo.Failure).IsEqualTo(ImportFailure.NeedsModel);
         await Assert.That(photo.Draft).IsNull();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]

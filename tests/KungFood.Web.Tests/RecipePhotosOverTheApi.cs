@@ -29,13 +29,6 @@ public class RecipePhotosOverTheApi
     private static readonly string Root = $"/api/households/{Household}/recipes/{RecipeId}";
     private static readonly string PhotoPath = $"{Root}/photo";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     private static RecipePhoto CreatePhoto(
         RecipePhotoState state = RecipePhotoState.Processing,
         RecipePhotoFailure? failure = null,
@@ -93,7 +86,7 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_photo_is_a_202_at_the_recipe_with_the_photo_processing_and_the_file_reaching_the_command()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var bytes = new byte[] { 1, 2, 3, 4 };
         site.Bus.WhenInvokedMessageOf<AddRecipePhoto>(c =>
                 c.Caller.HouseholdId == Household
@@ -124,7 +117,7 @@ public class RecipePhotosOverTheApi
         string contentType
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var bytes = new byte[] { 9, 8, 7, 6, 5 };
         site.Bus.WhenInvokedMessageOf<GetRecipePhotoImage>(q =>
                 q.Caller.HouseholdId == Household && q.RecipeId == RecipeId && q.Variant == variant
@@ -150,7 +143,7 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task Removing_a_photo_is_a_204()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RemoveRecipePhoto>(c =>
                 c.Caller.HouseholdId == Household && c.RecipeId == RecipeId
             )
@@ -173,7 +166,7 @@ public class RecipePhotosOverTheApi
         int status
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         IError refusal = slug == "no-such-recipe" ? new NoSuchRecipe() : new NoSuchRecipePhoto();
         switch (endpoint)
         {
@@ -214,7 +207,7 @@ public class RecipePhotosOverTheApi
         string detail
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddRecipePhoto>()
             .RespondWith(Result.Fail<RecipePhoto>(new RecipePhotoInvalid(reason)));
 
@@ -228,7 +221,7 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_photo_too_large_for_the_handler_is_a_413_recipe_photo_too_large()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddRecipePhoto>()
             .RespondWith(Result.Fail<RecipePhoto>(new RecipePhotoTooLarge()));
 
@@ -241,7 +234,7 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_household_at_its_storage_quota_is_a_409_storage_quota_reached()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddRecipePhoto>()
             .RespondWith(Result.Fail<RecipePhoto>(new StorageQuotaReached()));
 
@@ -257,7 +250,7 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_missing_part_and_an_empty_part_reach_the_command_as_no_content()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = CaptureAddRecipePhotoCommands(
             site,
             Result.Fail<RecipePhoto>(new RecipePhotoInvalid(RecipePhotoReason.Empty))
@@ -278,7 +271,7 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_file_over_fifteen_megabytes_reaches_the_command_as_a_file_one_byte_over_the_limit()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = CaptureAddRecipePhotoCommands(
             site,
             Result.Fail<RecipePhoto>(new RecipePhotoTooLarge())
@@ -293,7 +286,7 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_request_declaring_a_body_over_the_limit_is_a_413_before_it_is_read()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var got = CaptureAddRecipePhotoCommands(site, Result.Ok(CreatePhoto()));
 
@@ -309,7 +302,7 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_recipe_with_a_ready_photo_carries_it_on_the_wire_and_one_without_has_no_photo_member()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var ready = CreatePhoto(
             RecipePhotoState.Ready,
             placeholder: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
@@ -372,7 +365,7 @@ public class RecipePhotosOverTheApi
         string sentence
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var bare = new Recipe(RecipeId, "Toast", [], [], Day, Day, 1);
         site.Bus.WhenInvokedMessageOf<GetRecipe>()
             .RespondWith(
@@ -390,7 +383,7 @@ public class RecipePhotosOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_photo_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -404,7 +397,7 @@ public class RecipePhotosOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
         await AssertProblem(response, 404, "no-such-household");
@@ -431,22 +424,4 @@ public class RecipePhotosOverTheApi
             ),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         };
-
-    private static async Task<JsonElement> AssertProblem(
-        HttpResponseMessage response,
-        int status,
-        string slug
-    )
-    {
-        await Assert.That((int)response.StatusCode).IsEqualTo(status);
-        await Assert
-            .That(response.Content.Headers.ContentType?.MediaType)
-            .IsEqualTo("application/problem+json");
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-        await Assert
-            .That(problem.GetProperty("type").GetString())
-            .IsEqualTo($"urn:kungfood:problem:{slug}");
-        await Assert.That(problem.GetProperty("status").GetInt32()).IsEqualTo(status);
-        return problem;
-    }
 }

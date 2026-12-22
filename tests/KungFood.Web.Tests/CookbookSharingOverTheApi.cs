@@ -29,17 +29,10 @@ public class CookbookSharingOverTheApi
     private static readonly string Shares = $"{Root}/cookbooks/{CookbookId}/shares";
     private static readonly string Shared = $"{Root}/shared-cookbooks";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task Listing_the_shares_is_a_200_where_each_item_has_only_the_members_it_has()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListCookbookShares>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
             )
@@ -83,7 +76,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Making_a_link_is_a_201_with_the_token_and_when_it_ends()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateCookbookShare>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -120,7 +113,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Ending_a_share_is_a_204()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<EndCookbookShare>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -136,7 +129,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Accepting_a_link_sends_the_token_on_and_is_a_200_of_the_cookbook_as_a_list_shows_it()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AcceptCookbookShare>(c =>
                 c.Caller.HouseholdId == Household && c.Token == "abc"
             )
@@ -158,7 +151,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Listing_the_shared_cookbooks_is_a_200()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListSharedCookbooks>(q => q.Caller.HouseholdId == Household)
             .RespondWith<IReadOnlyList<SharedCookbookListing>>([
                 new SharedCookbookListing(CookbookId, "Weeknights", "Fast", 2, "Alex's"),
@@ -177,7 +170,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Reading_a_shared_cookbook_is_a_200_of_its_recipes_in_order_and_its_sections_empty_ones_too()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var beans = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<GetSharedCookbook>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
@@ -236,7 +229,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Removing_a_shared_cookbook_is_a_204()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<LeaveSharedCookbook>(c =>
                 c.Caller.HouseholdId == Household && c.CookbookId == CookbookId
             )
@@ -250,7 +243,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Reading_a_shared_recipe_is_a_200_of_the_recipe()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetSharedRecipe>(q =>
                 q.Caller.HouseholdId == Household
                 && q.CookbookId == CookbookId
@@ -275,7 +268,7 @@ public class CookbookSharingOverTheApi
         CookbookShareRole expected
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetCookbookShareRole>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -300,7 +293,7 @@ public class CookbookSharingOverTheApi
         string body
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Sam)
             .SendAsync(
@@ -324,7 +317,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Saving_a_shared_recipe_is_a_200_of_the_recipe()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<UpdateSharedRecipe>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -349,7 +342,7 @@ public class CookbookSharingOverTheApi
     public async Task Saving_a_copy_is_a_201_of_the_new_recipe_with_its_address_and_where_it_came_from()
     {
         var copyId = Guid.NewGuid();
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SaveCopyOfSharedRecipe>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -391,7 +384,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Taking_a_recipe_out_of_a_shared_cookbook_is_a_204()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<TakeRecipeOutOfSharedCookbook>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -408,7 +401,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task Ordering_a_shared_cookbook_is_a_204()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var (other, soups) = (Guid.NewGuid(), Guid.NewGuid());
         site.Bus.WhenInvokedMessageOf<SetSharedCookbookOrder>(c =>
                 c.Caller.HouseholdId == Household
@@ -436,7 +429,7 @@ public class CookbookSharingOverTheApi
     [Test]
     public async Task A_shared_photo_is_a_200_of_the_image_cached_privately()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var bytes = new byte[] { 9, 8, 7 };
         site.Bus.WhenInvokedMessageOf<GetSharedRecipePhotoImage>(q =>
                 q.Caller.HouseholdId == Household
@@ -515,7 +508,7 @@ public class CookbookSharingOverTheApi
         string? detail
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         IError refusal = slug switch
         {
             "cookbook-read-only" => new CookbookReadOnly(),
@@ -604,7 +597,7 @@ public class CookbookSharingOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_sharing_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -618,7 +611,7 @@ public class CookbookSharingOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 

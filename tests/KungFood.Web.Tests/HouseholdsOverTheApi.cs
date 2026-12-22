@@ -35,9 +35,6 @@ public class HouseholdsOverTheApi
         return site;
     }
 
-    private static IEnumerable<T> FindSent<T>(EdgeOnlySite site) =>
-        site.Bus.Invoked.OfType<Wolverine.Envelope>().Select(e => e.Message).OfType<T>();
-
     [Test]
     public async Task Listing_households_is_a_200_of_each_with_the_callers_role_and_its_members()
     {
@@ -86,7 +83,7 @@ public class HouseholdsOverTheApi
             .That(listed.Select(h => h.GetProperty("id").GetGuid()))
             .IsEquivalentTo([Household]);
         await Assert
-            .That(FindSent<StartHouseholdIfNone>(site))
+            .That(site.FindSent<StartHouseholdIfNone>())
             .IsEquivalentTo([new StartHouseholdIfNone(Alex)]);
     }
 
@@ -98,7 +95,7 @@ public class HouseholdsOverTheApi
         var response = await site.CreateClient().PostAsync("/api/households", null);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(FindSent<StartHouseholdIfNone>(site)).IsEmpty();
+        await Assert.That(site.FindSent<StartHouseholdIfNone>()).IsEmpty();
     }
 
     [Test]
@@ -118,7 +115,7 @@ public class HouseholdsOverTheApi
             .IsEqualTo(
                 $$"""{"id":"{{Household}}","name":"Sam's household","role":"Owner","members":[{"accountId":"{{Sam}}","displayName":"Sam","role":"Owner"},{"accountId":"{{Alex}}","displayName":"Alex","role":"Member"}],"suspended":false}"""
             );
-        await Assert.That(FindSent<GetHousehold>(site).Count()).IsEqualTo(1);
+        await Assert.That(site.FindSent<GetHousehold>().Count()).IsEqualTo(1);
     }
 
     [Test]
@@ -154,7 +151,7 @@ public class HouseholdsOverTheApi
         await Assert
             .That(await ReadProblemTypeAsync(noSuchHousehold))
             .IsEqualTo(ListFieldNames(problem));
-        await Assert.That(FindSent<GetHousehold>(site)).IsEmpty();
+        await Assert.That(site.FindSent<GetHousehold>()).IsEmpty();
     }
 
     [Test]
@@ -203,7 +200,7 @@ public class HouseholdsOverTheApi
             .That(problem.GetProperty("title").GetString())
             .IsEqualTo("This household is suspended by the server's admin.");
         await Assert.That(stranger.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(FindSent<GetHousehold>(site)).IsEmpty();
+        await Assert.That(site.FindSent<GetHousehold>()).IsEmpty();
     }
 
     private static string BuildPath(string endpoint) =>

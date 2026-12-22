@@ -422,15 +422,4 @@ public class ConfigurationDocument
 
         throw new InvalidOperationException($"Unbalanced parentheses in {AppHostFile}.");
     }
-
-    private static string FindRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "KungFood.slnx")))
-            dir = dir.Parent;
-        return dir?.FullName
-            ?? throw new InvalidOperationException(
-                "KungFood.slnx not found above the test directory."
-            );
-    }
 }

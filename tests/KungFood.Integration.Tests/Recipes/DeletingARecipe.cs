@@ -36,9 +36,6 @@ public class DeletingARecipe
     private Task<Result> DeleteAsync(Caller who, Guid recipeId) =>
         App.Send<Result>(new DeleteRecipe(who, recipeId));
 
-    private async Task<int> CountRecipesAsync(Caller who) =>
-        (await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who))).Value.Count;
-
     [Test]
     public async Task Deleting_a_recipe_written_by_hand_removes_it_and_its_history()
     {
@@ -51,7 +48,7 @@ public class DeletingARecipe
         var deleted = await DeleteAsync(sam, recipe.Id);
 
         await Assert.That(deleted.IsSuccess).IsTrue();
-        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(0);
+        await Assert.That(await App.CountRecipesAsync(sam)).IsEqualTo(0);
         var read = await App.Send<Result<Recipe>>(new GetRecipe(sam, recipe.Id));
         await Assert.That(read.HasError<NoSuchRecipe>()).IsTrue();
         var versions = await App.Send<Result<IReadOnlyList<RecipeVersionListing>>>(
@@ -71,7 +68,7 @@ public class DeletingARecipe
 
         await Assert.That(theirs.HasError<NoSuchRecipe>()).IsTrue();
         await Assert.That(missing.HasError<NoSuchRecipe>()).IsTrue();
-        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(1);
+        await Assert.That(await App.CountRecipesAsync(sam)).IsEqualTo(1);
     }
 
     private const string Stew =
@@ -123,7 +120,7 @@ public class DeletingARecipe
         var deleted = await DeleteAsync(sam, recipe.Id);
 
         await Assert.That(deleted.IsSuccess).IsTrue();
-        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(0);
+        await Assert.That(await App.CountRecipesAsync(sam)).IsEqualTo(0);
     }
 
     [Test]
@@ -210,7 +207,7 @@ public class DeletingARecipe
         var deleted = await DeleteAsync(sam, recipe.Id);
 
         await Assert.That(deleted.IsSuccess).IsTrue();
-        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(0);
+        await Assert.That(await App.CountRecipesAsync(sam)).IsEqualTo(0);
         await Assert
             .That((await ImportScenes.ReadAsync(App, sam, import.Id)).Status)
             .IsEqualTo(ImportStatus.RecipeDeleted);

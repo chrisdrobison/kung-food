@@ -18,7 +18,7 @@ public class SigningInWithAPassword
     [Test]
     public async Task A_new_visitor_who_registers_with_a_password_is_signed_in_with_a_session_cookie()
     {
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         var email = CreateEmail();
 
         var registered = await Register(browser, email);
@@ -38,7 +38,7 @@ public class SigningInWithAPassword
     [Test]
     public async Task The_password_is_stored_as_a_hash_and_never_as_typed()
     {
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         var email = CreateEmail();
         await Register(browser, email);
 
@@ -52,10 +52,10 @@ public class SigningInWithAPassword
     public async Task A_wrong_password_an_unknown_email_and_an_account_with_no_password_answer_alike_and_give_no_session()
     {
         var email = CreateEmail();
-        using (var first = CreateBrowser())
+        using (var first = System.CreateBrowser())
             await Register(first, email);
         var passkeyEmail = await RegisterPasskeyAccountAsync();
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
 
         var wrong = await SignIn(browser, email, "not the password");
         var unknown = await SignIn(browser, CreateEmail(), Password);
@@ -76,11 +76,11 @@ public class SigningInWithAPassword
     public async Task Five_wrong_passwords_lock_password_sign_in_and_the_right_one_is_refused_but_a_passkey_still_works()
     {
         var passkey = new SoftwareAuthenticator();
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         var email = CreateEmail();
         var registered = await Register(browser, passkey, email);
         var setPassword = await browser.Put("/api/auth/password", new { newPassword = Password });
-        using var attacker = CreateBrowser();
+        using var attacker = System.CreateBrowser();
 
         var answers = new List<HttpStatusCode>();
         for (var i = 0; i < 5; i++)
@@ -106,7 +106,7 @@ public class SigningInWithAPassword
     public async Task Changing_a_password_with_the_right_current_one_leaves_only_the_new_one_signing_in()
     {
         var email = CreateEmail();
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, email);
 
         var changed = await browser.Put(
@@ -114,7 +114,7 @@ public class SigningInWithAPassword
             new { currentPassword = Password, newPassword = "a brand new password" }
         );
 
-        using var other = CreateBrowser();
+        using var other = System.CreateBrowser();
         await Assert.That(changed.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
             .That((await SignIn(other, email, Password)).StatusCode)
@@ -161,14 +161,14 @@ public class SigningInWithAPassword
     private async Task<string> RegisterPasskeyAccountAsync()
     {
         var email = CreateEmail();
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, new SoftwareAuthenticator(), email);
         return email;
     }
 
     private async Task<AccountBody> SignInWithPasskey(SoftwareAuthenticator passkey)
     {
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         var begin = await browser.Post("/api/auth/sign-in/begin");
         var options = await begin.Content.ReadAsStringAsync();
         var finish = await browser.Post(
@@ -203,8 +203,6 @@ public class SigningInWithAPassword
         command.Parameters.AddWithValue("email", email);
         return (string)(await command.ExecuteScalarAsync())!;
     }
-
-    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static string CreateEmail() => $"sam.{Guid.NewGuid():N}@example.com";
 }

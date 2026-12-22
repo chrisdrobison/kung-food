@@ -25,13 +25,6 @@ public class RecipesOverTheApi
     private static readonly DateTimeOffset Day = new(2026, 12, 9, 12, 0, 0, TimeSpan.Zero);
     private static readonly string Root = $"/api/households/{Household}/recipes";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     private static Recipe CreateBareRecipe() =>
         new(
             RecipeId,
@@ -46,7 +39,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task The_list_is_a_200_of_each_recipe_with_its_tags_and_a_match_only_when_there_is_one()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var soup = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ListRecipes>(q =>
                 q.Caller.HouseholdId == Household
@@ -111,7 +104,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task The_tags_are_a_200_of_label_and_count()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListRecipeTags>(q => q.Caller.HouseholdId == Household)
             .RespondWith<IReadOnlyList<RecipeTagCount>>([
                 new RecipeTagCount("Vegetarian", 2),
@@ -129,7 +122,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task Renaming_a_tag_is_a_200_of_the_tag_as_it_is_now()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RenameTag>(c =>
                 c.Caller.HouseholdId == Household && c.From == "weeknight" && c.To == "Dinner"
             )
@@ -147,7 +140,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_line_weighed_by_the_households_own_weight_says_household_and_is_no_estimate()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var line = new IngredientLine(
             Guid.NewGuid(),
             "1 cup sifted onion",
@@ -182,7 +175,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_recipe_with_counted_lines_reads_with_its_nutrition_and_one_with_none_has_no_nutrition_field()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var salt = Guid.NewGuid();
         var recipe = (
             CreateBareRecipe() with
@@ -250,7 +243,7 @@ public class RecipesOverTheApi
                 "sodium",
             ]);
 
-        using var other = CreateSite();
+        using var other = EdgeOnlySite.CreateWithMember(Sam, Household);
         other.Bus.WhenInvokedMessageOf<GetRecipe>().RespondWith(Result.Ok(CreateBareRecipe()));
         var bare = await other
             .CreateClient(Sam)
@@ -261,7 +254,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task Reading_a_recipe_is_a_200_with_its_lines_known_foods_weights_step_links_and_facts()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var eggs = Guid.NewGuid();
         var flour = Guid.NewGuid();
         var recipe = (
@@ -384,7 +377,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_recipe_with_no_facts_tags_or_links_leaves_those_members_off_the_wire_and_gives_each_step_an_empty_links_array()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetRecipe>().RespondWith(Result.Ok(CreateBareRecipe()));
 
         var response = await site.CreateClient(Sam).GetAsync($"{Root}/{RecipeId}");
@@ -400,7 +393,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task Creating_a_recipe_is_a_201_with_its_location_and_the_body_reaches_the_command_as_sent()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateRecipe>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Title == "Pancakes"
@@ -468,7 +461,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task Changing_a_recipe_is_a_200_of_the_recipe_as_changed_and_the_body_reaches_the_command_as_sent()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var line = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<UpdateRecipe>(c =>
                 c.Caller.HouseholdId == Household
@@ -502,7 +495,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_line_that_uses_a_recipe_is_on_the_wire_as_its_id_and_title_and_one_that_does_not_has_null()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var dough = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<GetRecipe>()
             .RespondWith(
@@ -563,7 +556,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task The_recipe_a_line_uses_reaches_the_command_as_sent_when_creating_and_when_changing()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var dough = Guid.NewGuid();
         var line = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<CreateRecipe>(c =>
@@ -635,7 +628,7 @@ public class RecipesOverTheApi
         string detail
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         const string field = "ingredientGroups[0].lines[1].subRecipeId";
         site.Bus.WhenInvokedMessageOf<UpdateRecipe>()
             .RespondWith(Result.Fail<Recipe>(new RecipeInvalid(field, reason)));
@@ -652,7 +645,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task The_versions_are_a_200_of_who_saved_each_and_when()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListRecipeVersions>(q => q.RecipeId == RecipeId)
             .RespondWith(
                 Result.Ok<IReadOnlyList<RecipeVersionListing>>([
@@ -675,7 +668,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task The_changes_between_two_versions_are_a_200_told_with_their_own_kinds()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CompareRecipeVersions>(q =>
                 q.RecipeId == RecipeId && q.From == 1 && q.To == 3
             )
@@ -735,7 +728,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task Asking_for_changes_without_saying_since_when_is_a_400()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Sam)
             .GetAsync($"{Root}/{RecipeId}/versions/3/changes");
@@ -747,7 +740,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task Restoring_a_version_is_a_200_of_the_recipe_and_the_version_expected_reaches_the_command()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<RestoreRecipeVersion>(c =>
                 c.RecipeId == RecipeId && c.Version == 1 && c.ExpectedVersion == 2
             )
@@ -769,7 +762,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_yield_in_words_only_is_on_the_wire_without_an_amount()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetRecipe>()
             .RespondWith(
                 Result.Ok(
@@ -791,7 +784,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task A_household_with_no_recipes_gets_a_200_of_an_empty_list()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListRecipes>()
             .RespondWith(Result.Ok<IReadOnlyList<RecipeListing>>([]));
 
@@ -804,7 +797,7 @@ public class RecipesOverTheApi
     [Test]
     public async Task Deleting_a_recipe_is_a_204_with_no_body()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<DeleteRecipe>(c =>
                 c.Caller.HouseholdId == Household && c.RecipeId == RecipeId
             )
@@ -851,7 +844,7 @@ public class RecipesOverTheApi
         string? reason
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         Answer(site, endpoint, CreateRefusal(slug, field, reason));
 
         var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
@@ -879,7 +872,7 @@ public class RecipesOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_recipe_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -893,7 +886,7 @@ public class RecipesOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 

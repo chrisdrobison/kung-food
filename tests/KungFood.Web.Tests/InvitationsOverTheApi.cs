@@ -68,7 +68,7 @@ public class InvitationsOverTheApi
         await Assert.That(body.GetProperty("token").GetString()).IsEqualTo(Secret);
         await Assert.That(body.GetProperty("expiresAt").GetDateTimeOffset()).IsEqualTo(Expires);
         await Assert.That(text.Split(Secret).Length).IsEqualTo(2);
-        var sent = FindSent<CreateInvitation>(site).Single();
+        var sent = site.FindSent<CreateInvitation>().Single();
         await Assert.That(sent.Caller.AccountId).IsEqualTo(Sam);
         await Assert.That(sent.Caller.HouseholdId).IsEqualTo(Household);
     }
@@ -114,7 +114,7 @@ public class InvitationsOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo("");
-        var sent = FindSent<RevokeInvitation>(site).Single();
+        var sent = site.FindSent<RevokeInvitation>().Single();
         await Assert.That(sent.InvitationId).IsEqualTo(InvitationId);
         await Assert.That(sent.Caller.HouseholdId).IsEqualTo(Household);
     }
@@ -199,7 +199,7 @@ public class InvitationsOverTheApi
             .IsEqualTo(
                 $$"""{"id":"{{Household}}","name":"Sam's household","role":"Member","members":[{"accountId":"{{Sam}}","displayName":"Sam","role":"Owner"},{"accountId":"{{Alex}}","displayName":"Alex","role":"Member"}],"suspended":false}"""
             );
-        await Assert.That(FindSent<AcceptInvitation>(site).Single().Token).IsEqualTo(Secret);
+        await Assert.That(site.FindSent<AcceptInvitation>().Single().Token).IsEqualTo(Secret);
     }
 
     [Test]
@@ -226,8 +226,8 @@ public class InvitationsOverTheApi
             .PostAsJsonAsync("/api/invitations/accept", new InvitationToken(null));
 
         await AssertProblem(response, 404, "invitation-not-usable");
-        await Assert.That(FindSent<AcceptInvitation>(site).Single().Token).IsNull();
-        await Assert.That(FindSent<AcceptInvitation>(site).Single().AccountId).IsEqualTo(Alex);
+        await Assert.That(site.FindSent<AcceptInvitation>().Single().Token).IsNull();
+        await Assert.That(site.FindSent<AcceptInvitation>().Single().AccountId).IsEqualTo(Alex);
     }
 
     public static IEnumerable<string> ListOwnerEndpoints() => ["Create", "List", "Revoke"];
@@ -243,9 +243,6 @@ public class InvitationsOverTheApi
             .RespondWith(Result.Fail<IReadOnlyList<Invitation>>(failure.Errors));
         site.Bus.WhenInvokedMessageOf<RevokeInvitation>().RespondWith(failure);
     }
-
-    private static IEnumerable<T> FindSent<T>(EdgeOnlySite site) =>
-        site.Bus.Invoked.OfType<Wolverine.Envelope>().Select(e => e.Message).OfType<T>();
 
     private static async Task AssertProblem(HttpResponseMessage response, int status, string slug)
     {

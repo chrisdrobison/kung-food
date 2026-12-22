@@ -57,12 +57,4 @@ public static class SubRecipeFixtures
             _ => throw new InvalidOperationException($"Unknown line kind '{kind}'."),
         };
     }
-
-    private static Rational ParseFraction(JsonElement fraction) =>
-        new(ParseInteger(fraction.GetProperty("n")), ParseInteger(fraction.GetProperty("d")));
-
-    private static BigInteger ParseInteger(JsonElement value) =>
-        BigInteger.Parse(
-            value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText()
-        );
 }

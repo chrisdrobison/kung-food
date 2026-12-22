@@ -20,8 +20,6 @@ public class SuggestingSectionsForACookbook
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static ModelUsage CreateUsage() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
-
     private static SectionSuggestionAnswer CreateSectionAnswer(
         params (string Name, int[] Recipes)[] sections
     ) => new([.. sections.Select(s => new SuggestedSectionAnswer(s.Name, s.Recipes))]);

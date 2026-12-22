@@ -34,17 +34,10 @@ public class CookbooksOverTheApi
         [RecipeId]
     );
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task The_list_is_a_200_of_each_cookbook_with_its_recipe_count_and_its_description_only_when_it_has_one()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var holidays = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ListCookbooks>(q => q.Caller.HouseholdId == Household)
             .RespondWith<IReadOnlyList<CookbookListing>>([
@@ -65,7 +58,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Reading_a_cookbook_is_a_200_of_its_recipes_in_the_order_given_shaped_as_the_recipe_list()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var beans = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<GetCookbook>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
@@ -121,7 +114,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Creating_a_cookbook_is_a_201_with_its_location_and_no_description_member_when_there_is_none()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateCookbook>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Name == "  Week   nights "
@@ -147,7 +140,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task A_body_without_a_name_is_sent_on_as_an_empty_name_for_the_rules_to_refuse()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<CreateCookbook>(c => c.Name == "" && c.Description is null)
             .RespondWith(Result.Fail<Cookbook>(new CookbookNameInvalid(CookbookNameProblem.Blank)));
 
@@ -159,7 +152,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Changing_a_cookbook_is_a_200_of_the_cookbook_as_changed()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<UpdateCookbook>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -189,7 +182,7 @@ public class CookbooksOverTheApi
     [Arguments("RemoveCookbookSection")]
     public async Task A_change_that_has_nothing_to_show_is_a_204_with_no_body(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         Answer(site, endpoint, null);
 
         var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
@@ -201,7 +194,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Setting_the_order_is_a_204_and_sends_the_ids_on_in_the_order_given()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
         site.Bus.WhenInvokedMessageOf<SetCookbookOrder>(c =>
                 c.Caller.HouseholdId == Household
@@ -222,7 +215,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task An_order_without_ids_is_sent_on_as_an_empty_order_for_the_rules_to_refuse()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetCookbookOrder>(c => c.RecipeIds.Count == 0)
             .RespondWith(Result.Fail(new CookbookOrderMismatch()));
 
@@ -235,7 +228,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Making_a_section_is_a_201_of_the_section_with_the_cookbook_as_its_location()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddCookbookSection>(c =>
                 c.Caller.HouseholdId == Household
                 && c.CookbookId == CookbookId
@@ -258,7 +251,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Renaming_a_section_is_a_200_of_the_section_as_changed()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var (beans, other) = (Guid.NewGuid(), Guid.NewGuid());
         site.Bus.WhenInvokedMessageOf<RenameCookbookSection>(c =>
                 c.Caller.HouseholdId == Household
@@ -285,7 +278,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task A_body_without_a_name_for_a_section_is_sent_on_as_an_empty_name_for_the_rules_to_refuse()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddCookbookSection>(c => c.Name == "")
             .RespondWith(
                 Result.Fail<CookbookSection>(
@@ -302,7 +295,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Setting_the_order_with_sections_sends_the_recipes_in_no_section_and_each_section_on_in_the_order_given()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
         var bakes = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<SetCookbookOrder>(c =>
@@ -334,7 +327,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task An_order_without_sections_is_sent_on_with_none_for_the_rules_to_refuse_when_the_cookbook_has_some()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetCookbookOrder>(c => c.Sections.Count == 0)
             .RespondWith(Result.Fail(new CookbookOrderMismatch()));
 
@@ -350,7 +343,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Suggesting_sections_is_a_200_of_each_section_with_its_id_or_null_for_a_new_one()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
         site.Bus.WhenInvokedMessageOf<SuggestCookbookSections>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
@@ -376,7 +369,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Finding_duplicates_is_a_200_of_each_group_with_its_recipes_and_reasons_by_name()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var (first, second, third) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         site.Bus.WhenInvokedMessageOf<FindCookbookDuplicates>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
@@ -404,7 +397,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Accepting_sections_sends_each_on_in_the_order_given_and_answers_the_cookbooks_sections()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
         site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookSections>(c =>
                 c.Caller.HouseholdId == Household
@@ -456,7 +449,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task A_body_without_sections_is_sent_on_as_none_for_the_rules_to_refuse()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookSections>(c => c.Sections.Count == 0)
             .RespondWith(
                 Result.Fail<IReadOnlyList<CookbookSection>>(new SuggestedSectionsMismatch())
@@ -471,7 +464,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Suggesting_tags_is_a_200_of_each_tag_with_whether_it_is_new_and_its_recipes_by_id_and_title()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
         site.Bus.WhenInvokedMessageOf<SuggestCookbookTags>(q =>
                 q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
@@ -501,7 +494,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task Accepting_tags_sends_each_on_in_the_order_given_and_answers_how_many_recipes_changed()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
         site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookTags>(c =>
                 c.Caller.HouseholdId == Household
@@ -536,7 +529,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task A_body_without_tags_is_sent_on_as_none_for_the_rules_to_refuse()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddSuggestedCookbookTags>(c => c.Tags.Count == 0)
             .RespondWith(Result.Fail<int>(new SuggestedTagsMismatch()));
 
@@ -549,7 +542,7 @@ public class CookbooksOverTheApi
     [Test]
     public async Task The_cookbooks_of_a_recipe_are_a_200_of_ids_and_names_in_the_order_given()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var holidays = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ListCookbooksOfRecipe>(q =>
                 q.Caller.HouseholdId == Household && q.RecipeId == RecipeId
@@ -628,7 +621,7 @@ public class CookbooksOverTheApi
         string? reason
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         Answer(site, endpoint, CreateRefusal(slug, reason));
 
         var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
@@ -651,7 +644,7 @@ public class CookbooksOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_cookbook_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -665,7 +658,7 @@ public class CookbooksOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 

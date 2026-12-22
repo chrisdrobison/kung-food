@@ -21,17 +21,10 @@ public class CalendarFeedOverTheApi
     private static readonly string Secret = new('a', 43);
     private static readonly string Root = $"/api/households/{Household}/calendar-feed";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task A_feed_that_is_off_reads_as_a_200_of_off_with_no_time()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetCalendarFeedStatus>(q => q.Caller.HouseholdId == Household)
             .RespondWith(Result.Ok<CalendarFeed?>(null));
 
@@ -46,7 +39,7 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task A_feed_that_is_on_reads_as_a_200_of_on_with_the_time_and_never_the_secret()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetCalendarFeedStatus>(q => q.Caller.HouseholdId == Household)
             .RespondWith(Result.Ok<CalendarFeed?>(new CalendarFeed(Household, TurnedOn)));
 
@@ -61,7 +54,7 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task Turning_it_on_is_a_201_with_the_secret_the_path_to_subscribe_to_and_the_time()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<TurnOnCalendarFeed>(c => c.Caller.HouseholdId == Household)
             .RespondWith(
                 Result.Ok(new IssuedCalendarFeed(new CalendarFeed(Household, TurnedOn), Secret))
@@ -86,7 +79,7 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task Turning_it_on_when_it_is_on_is_a_409_with_the_already_on_problem()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<TurnOnCalendarFeed>(c => c.Caller.HouseholdId == Household)
             .RespondWith(Result.Fail<IssuedCalendarFeed>(new CalendarFeedAlreadyOn()));
 
@@ -98,7 +91,7 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task A_new_address_is_a_200_with_the_secret_the_path_and_the_time_it_was_first_turned_on()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ReplaceCalendarFeed>(c => c.Caller.HouseholdId == Household)
             .RespondWith(
                 Result.Ok(new IssuedCalendarFeed(new CalendarFeed(Household, TurnedOn), Secret))
@@ -120,7 +113,7 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task A_new_address_for_a_feed_that_is_off_is_a_409_with_the_off_problem()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ReplaceCalendarFeed>(c => c.Caller.HouseholdId == Household)
             .RespondWith(Result.Fail<IssuedCalendarFeed>(new CalendarFeedOff()));
 
@@ -132,7 +125,7 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task Turning_it_off_is_a_204_with_no_body()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<TurnOffCalendarFeed>(c => c.Caller.HouseholdId == Household)
             .RespondWith(Result.Ok());
 
@@ -145,7 +138,7 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task The_address_is_open_to_a_request_that_is_not_signed_in_and_answers_the_text_as_a_calendar_that_stays_private()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ReadCalendarFeed>(q => q.Secret == Secret)
             .RespondWith(Result.Ok("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"));
 
@@ -170,7 +163,7 @@ public class CalendarFeedOverTheApi
     [Test]
     public async Task An_address_with_no_such_feed_is_a_404_problem_that_is_not_stored_does_not_repeat_the_secret_and_sends_no_referrer()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ReadCalendarFeed>(q => q.Secret == Secret)
             .RespondWith(Result.Fail<string>(new NoSuchCalendarFeed()));
 
@@ -195,7 +188,7 @@ public class CalendarFeedOverTheApi
         string extension
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().GetAsync($"/api/calendar/{Secret}{extension}");
 
@@ -207,7 +200,7 @@ public class CalendarFeedOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_owner_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -221,7 +214,7 @@ public class CalendarFeedOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 

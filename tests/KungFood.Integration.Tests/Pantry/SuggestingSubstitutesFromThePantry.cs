@@ -21,11 +21,6 @@ public class SuggestingSubstitutesFromThePantry
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static ModelUsage CreateUsage() => new("a-model", 2_000, 400, new ModelPrice(1m, 5m));
-
-    private static ModelUsage CreateOverCapUsage() =>
-        new("a-model", 2, 0, new ModelPrice(1_000_000m, 0m));
-
     private static SubstituteSuggestionAnswer CreateSubstituteAnswer(
         params (int Line, string[] Foods, string Sentence)[] items
     ) => new([.. items.Select(i => new SubstituteSuggestionItem(i.Line, i.Foods, i.Sentence))]);
@@ -72,9 +67,6 @@ public class SuggestingSubstitutesFromThePantry
         foreach (var food in foods)
             await App.Stock(who, shelf.Id, food);
     }
-
-    private async Task<ModelUsageSummary> GetModelUsageAsync(Caller who) =>
-        await App.Send<ModelUsageSummary>(new GetModelUsage(who));
 
     [Test]
     public async Task One_call_sends_the_recipe_the_lines_to_buy_and_the_foods_on_hand_and_the_answer_is_by_line_and_nothing_is_saved()
@@ -129,7 +121,7 @@ public class SuggestingSubstitutesFromThePantry
             .That(sent.GetProperty("onHand").EnumerateArray().Select(e => e.GetString()!))
             .IsEquivalentTo(["Lemon", "Milk", "Rice", "Yogurt"]);
         await Assert.That((await App.GetPantryAsync(sam)).Version).IsEqualTo(before);
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]
@@ -188,7 +180,7 @@ public class SuggestingSubstitutesFromThePantry
         await Assert.That(nothingLeft.Value).IsEmpty();
         await Assert.That(nothingOnHand.Value).IsEmpty();
         await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(marker))).IsEmpty();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
     }
 
     [Test]
@@ -219,7 +211,7 @@ public class SuggestingSubstitutesFromThePantry
         var suggested = await Suggest(sam, recipe);
 
         await Assert.That(suggested.Errors[0]).IsTypeOf<ModelAnswerNotUsable>();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(1);
     }
 
     [Test]
@@ -237,7 +229,7 @@ public class SuggestingSubstitutesFromThePantry
         var suggested = await Suggest(sam, recipe);
 
         await Assert.That(suggested.Errors[0]).IsTypeOf<ModelUnavailable>();
-        await Assert.That((await GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
+        await Assert.That((await App.GetModelUsageAsync(sam)).Calls).IsEqualTo(0);
     }
 
     [Test]

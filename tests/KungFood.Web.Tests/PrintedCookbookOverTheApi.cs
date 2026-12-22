@@ -40,13 +40,6 @@ public partial class PrintedCookbookOverTheApi
     [GeneratedRegex(@">\s+<")]
     private static partial Regex MatchWhitespaceBetweenTags();
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     private static Recipe CreateRecipe(Guid id, string title, RecipePhoto? photo = null) =>
         new(
             id,
@@ -148,7 +141,7 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task The_page_has_a_title_page_a_numbered_contents_that_links_each_recipe_and_a_page_per_recipe()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         StubPrintedCookbook(site, CreatePrintedCookbook());
 
         var response = await site.CreateClient(Sam).GetAsync(Address);
@@ -210,7 +203,7 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task A_single_recipe_is_counted_in_the_singular()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         StubPrintedCookbook(site, CreatePrintedCookbook("Solo", CreateRecipe(AntsId, "Ants")));
 
         var html = await ReadHtmlAsync(await site.CreateClient(Sam).GetAsync(Address));
@@ -221,7 +214,7 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task A_ready_photo_is_one_eager_image_from_the_household_photo_endpoint_and_photos_false_leaves_it_out()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         StubPrintedCookbook(
             site,
             CreatePrintedCookbook("Photos", CreateRecipe(AntsId, "Ants", CreatePhoto(AntsId)))
@@ -246,7 +239,7 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task The_bar_has_a_print_button_a_toggle_and_the_line_about_saving_a_pdf()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         StubPrintedCookbook(site, CreatePrintedCookbook());
 
         var html = await ReadHtmlAsync(await site.CreateClient(Sam).GetAsync(Address));
@@ -258,7 +251,7 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task Html_in_a_title_or_name_is_shown_as_text()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         StubPrintedCookbook(
             site,
             CreatePrintedCookbook("<i>Book</i>", CreateRecipe(AntsId, "<script>alert(1)</script>"))
@@ -277,7 +270,7 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task The_page_sends_the_privacy_headers_and_a_content_security_policy_that_allows_its_one_style_and_one_script_by_hash()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         StubPrintedCookbook(site, CreatePrintedCookbook());
 
         var response = await site.CreateClient(Sam).GetAsync(Address);
@@ -310,7 +303,7 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task A_signed_out_request_is_refused()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().GetAsync(Address);
 
@@ -321,7 +314,7 @@ public partial class PrintedCookbookOverTheApi
     [Test]
     public async Task No_such_cookbook_is_a_404_problem()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetPrintableCookbook>()
             .RespondWith(Result.Fail<PrintableCookbook>(new NoSuchCookbook()));
 

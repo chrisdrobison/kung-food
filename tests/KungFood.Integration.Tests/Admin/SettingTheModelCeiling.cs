@@ -189,9 +189,6 @@ public class SettingTheModelCeiling
 
     private static string CreateInput() => $"Mix flour {Guid.NewGuid():N}";
 
-    private static ModelUsage CreateUsageCosting(decimal usd) =>
-        new("a-model", (long)(usd * 1_000_000m), 0, new ModelPrice(1m, 0m));
-
     private async Task<(Guid Id, string Email)> RegisterAdminAsync()
     {
         var email = AccountScenes.CreateEmail("ana");

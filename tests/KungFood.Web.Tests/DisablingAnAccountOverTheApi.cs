@@ -34,7 +34,7 @@ public class DisablingAnAccountOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(FindSent<DisableAccount>(site))
+            .That(site.FindSent<DisableAccount>())
             .IsEquivalentTo([new DisableAccount(Ana, Ben)]);
     }
 
@@ -50,7 +50,7 @@ public class DisablingAnAccountOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(FindSent<EnableAccount>(site))
+            .That(site.FindSent<EnableAccount>())
             .IsEquivalentTo([new EnableAccount(Ana, Ben)]);
     }
 
@@ -125,8 +125,8 @@ public class DisablingAnAccountOverTheApi
 
         await Assert.That(disable.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(enable.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(FindSent<DisableAccount>(site)).IsEmpty();
-        await Assert.That(FindSent<EnableAccount>(site)).IsEmpty();
+        await Assert.That(site.FindSent<DisableAccount>()).IsEmpty();
+        await Assert.That(site.FindSent<EnableAccount>()).IsEmpty();
     }
 
     [Test]
@@ -162,9 +162,9 @@ public class DisablingAnAccountOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert
-            .That(FindSent<RecordPasswordAttempt>(site))
+            .That(site.FindSent<RecordPasswordAttempt>())
             .IsEquivalentTo([new RecordPasswordAttempt(Ben, false)]);
-        await Assert.That(FindSent<CheckSignIn>(site)).IsEmpty();
+        await Assert.That(site.FindSent<CheckSignIn>()).IsEmpty();
     }
 
     [Test]
@@ -232,7 +232,4 @@ public class DisablingAnAccountOverTheApi
                 "/api/auth/sign-in/password",
                 new PasswordCredentials("ben@example.com", password)
             );
-
-    private static List<T> FindSent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

@@ -17,8 +17,8 @@ public class RecipePhotosOverTheApi
     [Test]
     public async Task A_photo_added_over_the_api_becomes_ready_and_a_variant_is_served_over_http()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
         var recipeId = await CreateRecipe(browser, household);
         var photoPath = $"/api/households/{household}/recipes/{recipeId}/photo";
@@ -96,32 +96,5 @@ public class RecipePhotosOverTheApi
         );
         await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
         return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-    }
-
-    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
-    {
-        var response = await browser.Get("/api/households");
-        return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
-    }
-
-    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
-
-    private static async Task Register(Browser browser, string displayName)
-    {
-        var passkey = new SoftwareAuthenticator();
-        var begin = await browser.Post(
-            "/api/auth/register/begin",
-            new
-            {
-                email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com",
-                displayName,
-            }
-        );
-        await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var finish = await browser.Post(
-            "/api/auth/register/finish",
-            passkey.Register(await begin.Content.ReadAsStringAsync(), browser.Origin)
-        );
-        await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 }

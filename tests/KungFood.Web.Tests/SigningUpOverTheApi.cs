@@ -72,7 +72,7 @@ public class SigningUpOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert
-            .That(FindSent<SetSignUpMode>(site))
+            .That(site.FindSent<SetSignUpMode>())
             .IsEquivalentTo([new SetSignUpMode(Ana, expected)]);
     }
 
@@ -87,8 +87,8 @@ public class SigningUpOverTheApi
 
         await Assert.That(read.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
         await Assert.That(write.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
-        await Assert.That(FindSent<GetSignUpMode>(site)).IsEmpty();
-        await Assert.That(FindSent<SetSignUpMode>(site)).IsEmpty();
+        await Assert.That(site.FindSent<GetSignUpMode>()).IsEmpty();
+        await Assert.That(site.FindSent<SetSignUpMode>()).IsEmpty();
     }
 
     [Test]
@@ -178,7 +178,7 @@ public class SigningUpOverTheApi
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var sent = FindSent<object>(site);
+        var sent = site.FindSent<object>();
         await Assert
             .That(sent.OfType<StartRegistration>().Single().InvitationToken)
             .IsEqualTo(Token);
@@ -201,7 +201,7 @@ public class SigningUpOverTheApi
             );
 
         await Assert
-            .That(FindSent<StartRegistration>(site).Single().InvitationToken)
+            .That(site.FindSent<StartRegistration>().Single().InvitationToken)
             .IsEqualTo(Token);
     }
 
@@ -220,7 +220,7 @@ public class SigningUpOverTheApi
         await Assert.That(finished.Finish.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
         await Assert.That(finished.Finish.Headers.Location!.OriginalString).IsEqualTo("/recipes");
         await Assert
-            .That(FindSent<SignInWithExternalLogin>(site).Single().InvitationToken)
+            .That(site.FindSent<SignInWithExternalLogin>().Single().InvitationToken)
             .IsEqualTo(Token);
     }
 
@@ -236,7 +236,7 @@ public class SigningUpOverTheApi
         await SignUpWithGoogleAsync(site, google, alex, null);
 
         await Assert
-            .That(FindSent<SignInWithExternalLogin>(site).Single().InvitationToken)
+            .That(site.FindSent<SignInWithExternalLogin>().Single().InvitationToken)
             .IsNull();
     }
 
@@ -308,7 +308,4 @@ public class SigningUpOverTheApi
             request.Headers.Add("Cookie", string.Join("; ", cookies));
         return await browser.SendAsync(request);
     }
-
-    private static List<T> FindSent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

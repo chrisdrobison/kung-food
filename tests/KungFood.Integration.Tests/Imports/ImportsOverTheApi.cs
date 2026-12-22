@@ -17,8 +17,8 @@ public class ImportsOverTheApi
     [Test]
     public async Task A_link_local_address_is_refused_by_the_real_page_fetcher_as_a_blocked_address()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
         var started = await browser.Post(
@@ -58,8 +58,8 @@ public class ImportsOverTheApi
                     $"<html><body><h1>{flatbreads}</h1><ul><li>– 2 cups plain flour</li><li>1 tsp fine salt</li></ul><ol><li>Mix and knead.</li><li>Cook in a hot pan.</li></ol></body></html>",
             }
         );
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
         var started = await browser.Post(
@@ -123,8 +123,8 @@ public class ImportsOverTheApi
     [Test]
     public async Task An_uploaded_pdf_is_kept_read_into_a_draft_and_saves_with_file_provenance_and_deleting_the_recipe_removes_it()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
         var path = $"/api/households/{household}/imports/files";
 
@@ -210,8 +210,8 @@ public class ImportsOverTheApi
             "The attached pages are one recipe",
             """{"title":"Photographed Soup","ingredients":[{"heading":null,"lines":["2 cups stock","1 onion, diced"]}],"steps":[{"heading":null,"steps":["Simmer the stock.","Add the onion."]}]}"""
         );
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
         var started = await browser.Post(
@@ -302,32 +302,5 @@ public class ImportsOverTheApi
         await Assert
             .That(problem.GetProperty("type").GetString())
             .IsEqualTo($"urn:kungfood:problem:{slug}");
-    }
-
-    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
-    {
-        var response = await browser.Get("/api/households");
-        return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
-    }
-
-    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
-
-    private static async Task Register(Browser browser, string displayName)
-    {
-        var passkey = new SoftwareAuthenticator();
-        var begin = await browser.Post(
-            "/api/auth/register/begin",
-            new
-            {
-                email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com",
-                displayName,
-            }
-        );
-        await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var finish = await browser.Post(
-            "/api/auth/register/finish",
-            passkey.Register(await begin.Content.ReadAsStringAsync(), browser.Origin)
-        );
-        await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 }

@@ -10,15 +10,6 @@ public class CheckingAPlan
 {
     private static readonly DateOnly Monday = new(2026, 12, 14);
 
-    private static Eater CreateEater(string name, params EaterFoodExclusion[] foods) =>
-        new(Guid.NewGuid(), name, null, []) { FoodExclusions = foods };
-
-    private static EaterFoodExclusion CreateAllergy(string food) =>
-        new(food, FoodExclusionKind.Allergy);
-
-    private static EaterFoodExclusion CreateAvoidedFood(string food) =>
-        new(food, FoodExclusionKind.Avoids);
-
     private static LineFood CreateLine(string food) =>
         new(Guid.NewGuid(), new Food(food, food, [], FoodCategory.Vegetable, FoodAisle.Produce));
 

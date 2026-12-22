@@ -11,15 +11,6 @@ public class RulesForANight
 {
     private static readonly Guid RecipeId = Guid.NewGuid();
 
-    private static Eater CreateEater(string name, params EaterFoodExclusion[] foods) =>
-        new(Guid.NewGuid(), name, null, []) { FoodExclusions = foods };
-
-    private static EaterFoodExclusion CreateAllergy(string food) =>
-        new(food, FoodExclusionKind.Allergy);
-
-    private static EaterFoodExclusion CreateAvoidedFood(string food) =>
-        new(food, FoodExclusionKind.Avoids);
-
     private static LineFood CreateLine(string food) =>
         new(Guid.NewGuid(), new Food(food, food, [], FoodCategory.Vegetable, FoodAisle.Produce));
 

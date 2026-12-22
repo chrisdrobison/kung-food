@@ -32,12 +32,6 @@ public class SuggestingMealsWithoutExcludedFoods
                 .Select(r => r.Title),
         ];
 
-    private static EaterFoodExclusion CreateAllergy(string food) =>
-        new(food, FoodExclusionKind.Allergy);
-
-    private static EaterFoodExclusion CreateAvoidedFood(string food) =>
-        new(food, FoodExclusionKind.Avoids);
-
     [Test]
     public async Task A_recipe_with_a_food_any_eater_does_not_eat_is_left_out_and_counted_once()
     {

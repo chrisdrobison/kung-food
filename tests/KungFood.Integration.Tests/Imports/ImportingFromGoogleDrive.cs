@@ -49,7 +49,7 @@ public class ImportingFromGoogleDrive
     [Test]
     public async Task The_signed_in_member_is_given_what_the_picker_needs()
     {
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
 
         var response = await browser.Get("/api/import-sources/google-drive");
@@ -67,7 +67,7 @@ public class ImportingFromGoogleDrive
     public async Task A_google_doc_is_exported_as_docx_with_the_members_token_and_drafted_from_its_text()
     {
         var id = Drive.AddDoc("Lentil Stew Doc", CreateStewDocx("Smoky Lentil Stew"));
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -92,7 +92,7 @@ public class ImportingFromGoogleDrive
     public async Task A_pdf_is_downloaded_as_it_is_and_read_as_an_uploaded_pdf()
     {
         var id = Drive.AddFile("Stew.pdf", "application/pdf", DocumentFixtures.CreateStewPdf());
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -121,7 +121,7 @@ public class ImportingFromGoogleDrive
             "Family cookbook",
             CreateCookbookDocx(Guid.NewGuid().ToString("N")[..6])
         );
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -169,7 +169,7 @@ public class ImportingFromGoogleDrive
     public async Task A_token_drive_refuses_is_a_400_and_nothing_is_stored()
     {
         var id = Drive.AddFile("Stew.pdf", "application/pdf", DocumentFixtures.CreateStewPdf());
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -193,7 +193,7 @@ public class ImportingFromGoogleDrive
             drive == HttpStatusCode.NotFound
                 ? Guid.NewGuid().ToString("N")
                 : Drive.AddFailing(drive);
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -207,7 +207,7 @@ public class ImportingFromGoogleDrive
     public async Task A_drive_that_fails_is_a_502_drive_unavailable()
     {
         var id = Drive.AddFailing(HttpStatusCode.InternalServerError);
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -219,7 +219,7 @@ public class ImportingFromGoogleDrive
     [Test]
     public async Task An_id_that_could_change_the_path_is_a_404_and_no_call_reaches_drive()
     {
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -233,7 +233,7 @@ public class ImportingFromGoogleDrive
     public async Task A_google_sheet_is_a_400_import_file_invalid()
     {
         var id = Drive.AddSheet("Shopping");
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -249,7 +249,7 @@ public class ImportingFromGoogleDrive
     public async Task A_file_that_declares_a_size_over_the_limit_is_a_413_before_any_download()
     {
         var id = Drive.AddFile("Huge.pdf", "application/pdf", [1, 2, 3], 60L * 1024 * 1024);
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -269,7 +269,7 @@ public class ImportingFromGoogleDrive
     public async Task A_file_that_declares_nothing_and_sends_more_than_the_limit_is_a_413()
     {
         var id = Drive.AddEndlessFile("Endless.pdf", "application/pdf", 50L * 1024 * 1024 + 1);
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -286,7 +286,7 @@ public class ImportingFromGoogleDrive
     public async Task A_google_doc_drive_will_not_export_for_its_size_is_a_413()
     {
         var id = Drive.AddUnexportableDoc("Enormous");
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -303,7 +303,7 @@ public class ImportingFromGoogleDrive
     public async Task A_text_file_is_a_400_import_file_invalid_as_an_upload_would_be()
     {
         var id = Drive.AddFile("notes.txt", "text/plain", "just some notes"u8.ToArray());
-        using var browser = CreateBrowser();
+        using var browser = System.CreateBrowser();
         await Register(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
 
@@ -316,10 +316,10 @@ public class ImportingFromGoogleDrive
     public async Task A_member_of_another_household_gets_a_404_and_drive_is_not_asked()
     {
         var id = Drive.AddFile("Stew.pdf", "application/pdf", DocumentFixtures.CreateStewPdf());
-        using var sam = CreateBrowser();
+        using var sam = System.CreateBrowser();
         await Register(sam, "Sam");
         var household = await GetHouseholdIdAsync(sam);
-        using var alex = CreateBrowser();
+        using var alex = System.CreateBrowser();
         await Register(alex, "Alex");
 
         var response = await PostRawDrive(alex, household, id);
@@ -389,14 +389,6 @@ public class ImportingFromGoogleDrive
             .That(problem.GetProperty("type").GetString())
             .IsEqualTo($"urn:kungfood:problem:{slug}");
     }
-
-    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
-    {
-        var response = await browser.Get("/api/households");
-        return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
-    }
-
-    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
 
     private static async Task Register(Browser browser, string displayName)
     {

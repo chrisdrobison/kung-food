@@ -19,8 +19,8 @@ public class ExportOverTheApi
     [Test]
     public async Task The_household_download_counts_its_cookbook_names_the_jpeg_photo_and_carries_the_current_title()
     {
-        using var browser = CreateBrowser();
-        await Register(browser, "Sam");
+        using var browser = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(browser, "Sam");
         var household = await GetHouseholdIdAsync(browser);
         var recipeId = await CreateRecipe(browser, household, "Lentil soup");
         await Update(browser, household, recipeId, "Lentil soup with lemon");
@@ -55,10 +55,10 @@ public class ExportOverTheApi
     [Test]
     public async Task A_recipe_in_two_cookbooks_is_listed_in_both_in_each_cookbook_s_order_and_another_household_s_cookbook_is_left_out()
     {
-        using var sam = CreateBrowser();
-        using var alex = CreateBrowser();
-        await Register(sam, "Sam");
-        await Register(alex, "Alex");
+        using var sam = System.CreateBrowser();
+        using var alex = System.CreateBrowser();
+        await RegisterWithPasskeyAsync(sam, "Sam");
+        await RegisterWithPasskeyAsync(alex, "Alex");
         var household = await GetHouseholdIdAsync(sam);
         var elsewhere = await GetHouseholdIdAsync(alex);
         var chili = await CreateRecipe(sam, household, "Chili");
@@ -201,32 +201,5 @@ public class ExportOverTheApi
         );
         await Assert.That(created.StatusCode).IsEqualTo(HttpStatusCode.Created);
         return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-    }
-
-    private static async Task<Guid> GetHouseholdIdAsync(Browser browser)
-    {
-        var response = await browser.Get("/api/households");
-        return (await response.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
-    }
-
-    private Browser CreateBrowser() => new(System.App.GetEndpoint("web", "http"));
-
-    private static async Task Register(Browser browser, string displayName)
-    {
-        var passkey = new SoftwareAuthenticator();
-        var begin = await browser.Post(
-            "/api/auth/register/begin",
-            new
-            {
-                email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}.{Guid.NewGuid():N}@example.com",
-                displayName,
-            }
-        );
-        await Assert.That(begin.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var finish = await browser.Post(
-            "/api/auth/register/finish",
-            passkey.Register(await begin.Content.ReadAsStringAsync(), browser.Origin)
-        );
-        await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 }

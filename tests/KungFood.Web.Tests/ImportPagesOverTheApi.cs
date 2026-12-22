@@ -50,7 +50,7 @@ public class ImportPagesOverTheApi
     [Test]
     public async Task A_page_is_a_202_at_the_import_and_its_address_and_bytes_reach_the_command()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var html = "<html>é</html>"u8.ToArray();
         var fetched = CreateQueuedImport() with
         {
@@ -78,7 +78,7 @@ public class ImportPagesOverTheApi
     [Test]
     public async Task A_missing_address_and_a_missing_part_reach_the_command_as_nothing()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = CaptureStartPageImportCommands(site, Result.Fail<Import>(new ImportUrlInvalid()));
 
         await site.CreateClient(Sam).PostAsync(PagesPath, BuildPageUpload(null, [1]));
@@ -94,7 +94,7 @@ public class ImportPagesOverTheApi
     [Test]
     public async Task An_address_that_cannot_be_imported_is_a_400_import_url_invalid()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         CaptureStartPageImportCommands(site, Result.Fail<Import>(new ImportUrlInvalid()));
 
         var response = await site.CreateClient(Sam)
@@ -106,7 +106,7 @@ public class ImportPagesOverTheApi
     [Test]
     public async Task A_blank_page_is_a_400_import_page_invalid_that_says_what_to_do()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         CaptureStartPageImportCommands(site, Result.Fail<Import>(new ImportPageInvalid()));
 
         var response = await site.CreateClient(Sam)
@@ -121,7 +121,7 @@ public class ImportPagesOverTheApi
     [Test]
     public async Task A_page_too_large_for_the_handler_is_a_413_import_page_too_large()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         CaptureStartPageImportCommands(site, Result.Fail<Import>(new ImportPageTooLarge()));
 
         var response = await site.CreateClient(Sam)
@@ -136,7 +136,7 @@ public class ImportPagesOverTheApi
     [Test]
     public async Task A_request_declaring_a_body_over_the_limit_is_a_413_before_it_is_read()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var got = CaptureStartPageImportCommands(site, Result.Ok(CreateQueuedImport()));
 
         var response = await site.CreateClient(Sam)

@@ -113,8 +113,8 @@ public class DeletingOwnHouseholdOverTheApi
 
         await Assert.That(anonymous.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await AssertProblem(stranger, 404, "no-such-household");
-        await Assert.That(FindSent<GetHouseholdDeletionPreview>(site)).IsEmpty();
-        await Assert.That(FindSent<DeleteOwnHousehold>(site)).IsEmpty();
+        await Assert.That(site.FindSent<GetHouseholdDeletionPreview>()).IsEmpty();
+        await Assert.That(site.FindSent<DeleteOwnHousehold>()).IsEmpty();
     }
 
     [Test]
@@ -173,8 +173,8 @@ public class DeletingOwnHouseholdOverTheApi
 
         await Assert.That(list.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
         await Assert.That(dismiss.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
-        await Assert.That(FindSent<ListHouseholdDeletionNotices>(site)).IsEmpty();
-        await Assert.That(FindSent<DismissHouseholdDeletionNotice>(site)).IsEmpty();
+        await Assert.That(site.FindSent<ListHouseholdDeletionNotices>()).IsEmpty();
+        await Assert.That(site.FindSent<DismissHouseholdDeletionNotice>()).IsEmpty();
     }
 
     private static async Task AssertProblem(HttpResponseMessage response, int status, string slug)
@@ -188,7 +188,4 @@ public class DeletingOwnHouseholdOverTheApi
             .That(problem.GetProperty("type").GetString())
             .IsEqualTo($"urn:kungfood:problem:{slug}");
     }
-
-    private static List<T> FindSent<T>(EdgeOnlySite site) =>
-        [.. site.Bus.Invoked.OfType<Envelope>().Select(e => e.Message).OfType<T>()];
 }

@@ -25,13 +25,6 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     private static readonly string Eaters = $"/api/households/{Household}/eaters";
     private static readonly string Foods = $"/api/households/{Household}/foods";
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     private static Eater CreateRobinExcluding(params EaterFoodExclusion[] foods) =>
         new(Robin, "Robin", null, []) { FoodExclusions = foods };
 
@@ -47,7 +40,7 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     [Test]
     public async Task Setting_the_foods_sends_them_with_their_kinds_and_answers_the_eater_as_the_handler_gave_it()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetEaterFoods>()
             .RespondWith(
                 Result.Ok(
@@ -95,7 +88,7 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     [Arguments("{}")]
     public async Task An_empty_or_missing_list_is_sent_as_no_foods(string body)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetEaterFoods>()
             .RespondWith(Result.Ok(CreateRobinExcluding()));
 
@@ -120,7 +113,7 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     [Test]
     public async Task A_read_of_the_eater_and_the_list_of_eaters_carry_the_foods()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetEater>(q => q.EaterId == Robin)
             .RespondWith(
                 Result.Ok(CreateRobinExcluding(CreatePeanutExclusion(FoodExclusionKind.Allergy)))
@@ -155,7 +148,7 @@ public class FoodsAnEaterDoesNotEatOverTheApi
         string reason
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetEaterFoods>()
             .RespondWith(
                 Result.Fail<Eater>(new EaterFoodsInvalid(new EaterFoodsFault(problem, food)))
@@ -180,7 +173,7 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     [Test]
     public async Task An_eater_who_is_not_in_the_household_is_a_404()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetEaterFoods>()
             .RespondWith(Result.Fail<Eater>(new NoSuchEater()));
 
@@ -203,7 +196,7 @@ public class FoodsAnEaterDoesNotEatOverTheApi
         string body
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Sam).SendAsync(BuildPutRequest(body));
 
@@ -220,7 +213,7 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     [Test]
     public async Task A_search_asks_for_the_text_as_given_and_answers_each_food_with_its_category_and_aisle()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SearchFoods>(q => q.Text == "scallion")
             .RespondWith(
                 Result.Ok<IReadOnlyList<Food>>([
@@ -261,7 +254,7 @@ public class FoodsAnEaterDoesNotEatOverTheApi
     [Test]
     public async Task A_recipe_read_names_the_conflicts_and_the_ones_it_has_none_of_leave_them_off_the_wire()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var line = Guid.NewGuid();
         var plain = Guid.NewGuid();
         var satay = new Recipe(

@@ -13,9 +13,6 @@ public class LockingAndLeftoversInTheWeek
 
     private sealed record Dish(CandidateRecipe Recipe, params LineFood[] Lines);
 
-    private static LineFood CreateLineFood(string name, FoodCategory category) =>
-        new(Guid.NewGuid(), new Food(name, name, [], category, FoodAisle.Produce));
-
     private static Dish CreatePlainDish(string title) =>
         new(new CandidateRecipe(Guid.NewGuid(), title));
 

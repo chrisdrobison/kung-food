@@ -49,9 +49,6 @@ public class SavingAnImport
             importId
         );
 
-    private async Task<int> CountRecipesAsync(Caller who) =>
-        (await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who))).Value.Count;
-
     [Test]
     public async Task Saving_a_drafted_import_makes_a_recipe_from_what_the_member_sent_not_from_the_stored_draft()
     {
@@ -151,7 +148,7 @@ public class SavingAnImport
         var again = await App.Send<Result<Recipe>>(CreateReviewedRecipe(sam, import.Id, "Again"));
 
         await Assert.That(again.HasError<ImportAlreadySaved>()).IsTrue();
-        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(1);
+        await Assert.That(await App.CountRecipesAsync(sam)).IsEqualTo(1);
     }
 
     [Test]
@@ -162,7 +159,7 @@ public class SavingAnImport
         var saved = await App.Send<Result<Recipe>>(CreateReviewedRecipe(sam, Guid.NewGuid()));
 
         await Assert.That(saved.HasError<NoSuchImport>()).IsTrue();
-        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(0);
+        await Assert.That(await App.CountRecipesAsync(sam)).IsEqualTo(0);
     }
 
     [Test]
@@ -174,7 +171,7 @@ public class SavingAnImport
         var saved = await App.Send<Result<Recipe>>(CreateReviewedRecipe(alex, import.Id));
 
         await Assert.That(saved.HasError<NoSuchImport>()).IsTrue();
-        await Assert.That(await CountRecipesAsync(alex)).IsEqualTo(0);
+        await Assert.That(await App.CountRecipesAsync(alex)).IsEqualTo(0);
         var still = await ImportScenes.ReadAsync(App, sam, import.Id);
         await Assert.That(still.Status).IsEqualTo(ImportStatus.Drafted);
     }
@@ -192,7 +189,7 @@ public class SavingAnImport
 
         await Assert.That(failed.Status).IsEqualTo(ImportStatus.Failed);
         await Assert.That(saved.HasError<ImportHasNoDraft>()).IsTrue();
-        await Assert.That(await CountRecipesAsync(sam)).IsEqualTo(0);
+        await Assert.That(await App.CountRecipesAsync(sam)).IsEqualTo(0);
     }
 
     [Test]

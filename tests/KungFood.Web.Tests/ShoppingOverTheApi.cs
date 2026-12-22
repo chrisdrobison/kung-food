@@ -74,17 +74,10 @@ public class ShoppingOverTheApi
         4
     );
 
-    private static EdgeOnlySite CreateSite()
-    {
-        var site = new EdgeOnlySite();
-        site.AddMember(Sam, Household);
-        return site;
-    }
-
     [Test]
     public async Task The_list_is_a_200_of_aisles_items_amounts_and_the_contributions_that_made_them()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetShoppingList>(q => q.Caller.HouseholdId == Household)
             .RespondWith(Result.Ok(Listed));
 
@@ -138,7 +131,7 @@ public class ShoppingOverTheApi
     [Test]
     public async Task A_list_nobody_used_reads_as_an_empty_200()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<GetShoppingList>()
             .RespondWith(Result.Ok(new ShoppingListView([], 0)));
 
@@ -153,7 +146,7 @@ public class ShoppingOverTheApi
     [Test]
     public async Task Putting_a_recipe_on_the_list_sends_its_scale_and_the_lines_left_out_on_and_is_a_200_of_the_list()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddRecipeToShoppingList>(c =>
                 c.Caller.HouseholdId == Household
                 && c.RecipeId == RecipeId
@@ -177,7 +170,7 @@ public class ShoppingOverTheApi
     [Test]
     public async Task A_body_without_a_scale_or_lines_is_sent_on_as_neither_for_the_rules_to_default()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddRecipeToShoppingList>(c =>
                 c.ScaleNumerator is null && c.ScaleDenominator is null && c.LeftOut.Count == 0
             )
@@ -192,7 +185,7 @@ public class ShoppingOverTheApi
     [Test]
     public async Task An_item_typed_by_hand_sends_its_text_and_id_on_and_is_a_200_of_the_list()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddShoppingItem>(c =>
                 c.Caller.HouseholdId == Household
                 && c.Text == "oat milk"
@@ -216,7 +209,7 @@ public class ShoppingOverTheApi
     [Test]
     public async Task A_body_without_text_is_sent_on_as_no_text_for_the_rules_to_refuse()
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddShoppingItem>(c => c.Text is null && c.ItemId is null)
             .RespondWith(
                 Result.Fail<ShoppingListView>(
@@ -239,7 +232,7 @@ public class ShoppingOverTheApi
         bool isChecked
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<SetShoppingItemChecked>(c =>
                 c.Caller.HouseholdId == Household && c.ItemId == ItemId && c.Checked == isChecked
             )
@@ -257,7 +250,7 @@ public class ShoppingOverTheApi
     [Arguments("ClearChecked")]
     public async Task A_change_with_no_body_is_a_200_of_the_list_as_it_is_now(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         Answer(site, endpoint, null);
 
         var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
@@ -283,7 +276,7 @@ public class ShoppingOverTheApi
         string? reason
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         Answer(site, endpoint, CreateRefusal(slug, reason));
 
         var response = await site.CreateClient(Sam).SendAsync(BuildRequest(endpoint));
@@ -306,7 +299,7 @@ public class ShoppingOverTheApi
     [MethodDataSource(nameof(ListEndpoints))]
     public async Task Every_shopping_list_endpoint_refuses_a_signed_out_request(string endpoint)
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient().SendAsync(BuildRequest(endpoint));
 
@@ -320,7 +313,7 @@ public class ShoppingOverTheApi
         string endpoint
     )
     {
-        using var site = CreateSite();
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
 
         var response = await site.CreateClient(Stranger).SendAsync(BuildRequest(endpoint));
 
