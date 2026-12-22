@@ -6,6 +6,7 @@ import { setNewPassword } from '@/features/session/passwordReset'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 const router = useRouter()
 const form = ref<HTMLElement | null>(null)
@@ -13,6 +14,7 @@ const token = ref(window.location.hash.replace(/^#/, ''))
 const password = ref('')
 const passwordError = ref<string>()
 const failure = ref<string | null>(null)
+useErrorToast(failure, 'Could not save your password')
 const working = ref(false)
 const unusable = ref(!token.value)
 
@@ -55,7 +57,6 @@ async function submit() {
     </template>
 
     <form v-else ref="form" class="space-y-4" novalidate @submit.prevent="submit">
-      <AppAlert v-if="failure" title="Could not save your password">{{ failure }}</AppAlert>
       <AppField
         v-model="password"
         label="New password"

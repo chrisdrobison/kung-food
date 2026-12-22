@@ -8,6 +8,7 @@ import AppChip from '@/ui/AppChip.vue'
 import AppField from '@/ui/AppField.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppSheet from '@/ui/AppSheet.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { type AcceptedTag, failureMessage, recipeCount } from './cookbookSource'
 import type { AcceptedTags, TagSuggestion } from './useCookbookRecipes'
 
@@ -32,6 +33,7 @@ const open = defineModel<boolean>('open', { default: false })
 const stage = ref<'asking' | 'failed' | 'none' | 'suggested'>('asking')
 const failure = ref<string | null>(null)
 const refusal = ref<string | null>(null)
+useErrorToast(refusal)
 const rows = ref<Row[]>([])
 const working = ref(false)
 let epoch = 0
@@ -169,7 +171,6 @@ async function confirm() {
           </ul>
         </li>
       </ul>
-      <AppAlert v-if="refusal" data-suggest-refusal>{{ refusal }}</AppAlert>
       <div class="flex justify-end gap-2">
         <AppButton variant="secondary" label="Cancel" @click="open = false" />
         <AppButton type="submit" label="Add tags" :loading="working" :disabled="chosen.length === 0" data-suggest-confirm />

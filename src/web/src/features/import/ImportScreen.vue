@@ -8,6 +8,7 @@ import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import DiscardImport from './DiscardImport.vue'
 import DuplicateNotice from './DuplicateNotice.vue'
 import ImportChoice from './ImportChoice.vue'
@@ -36,6 +37,7 @@ const parentLink = computed(() =>
 )
 const retrying = ref(false)
 const retryProblem = ref<string>()
+useErrorToast(retryProblem, 'The import was not started')
 
 const file = computed(() => detail.value?.kind === 'File')
 const pasted = computed(() => detail.value?.kind === 'Text' || file.value)
@@ -186,7 +188,6 @@ async function tryAgain() {
         <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">This import did not work</h1>
         <div class="space-y-3 sm:max-w-xl">
           <AppAlert title="Why it did not work">{{ detail?.failure?.message ?? 'The page could not be imported.' }}</AppAlert>
-          <AppAlert v-if="retryProblem" title="The import was not started">{{ retryProblem }}</AppAlert>
           <p v-if="file && fileName" class="break-all text-ink-muted">{{ fileName }}</p>
           <p v-else-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
           <p v-if="bookmarkable" data-import-bookmark-hint>
@@ -237,7 +238,6 @@ async function tryAgain() {
         <div class="space-y-3 sm:max-w-xl">
           <p v-if="file && fileName" class="break-all text-ink-muted">{{ fileName }}</p>
           <p v-else-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
-          <AppAlert v-if="retryProblem" title="The import was not started">{{ retryProblem }}</AppAlert>
           <AppButton v-if="file" label="Choose the file again" :to="{ path: '/recipes/import', query: { source: 'file' } }" />
           <AppButton v-else-if="pasted" label="Paste again" :to="{ path: '/recipes/import', query: { source: 'text' } }" />
           <AppButton v-else label="Import again" :loading="retrying" @click="tryAgain" />

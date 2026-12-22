@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
+import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
@@ -20,7 +21,10 @@ import AppStepper from '@/ui/AppStepper.vue'
 import AppTabs from '@/ui/AppTabs.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
+import { useAppToast } from '@/ui/useAppToast'
 
+const toast = useAppToast()
+const failInDialog = ref(false)
 const name = ref('')
 const email = ref('cook@example.com')
 const scale = ref('one')
@@ -139,6 +143,22 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
       <h2 id="g-alert" class="text-lg font-semibold">Alert</h2>
       <AppAlert title="Could not sign you in">That passkey did not sign you in.</AppAlert>
       <AppAlert tone="caution" title="You are offline">Signing in needs a connection.</AppAlert>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-toast">
+      <h2 id="g-toast" class="text-lg font-semibold">Toast</h2>
+      <div class="flex flex-wrap gap-2">
+        <AppButton variant="secondary" label="Something worked" @click="toast.say('“Lentil soup” was deleted.')" />
+        <AppButton variant="secondary" label="Something failed" @click="toast.fail('That passkey did not sign you in.', 'Could not sign you in')" />
+        <AppButton variant="secondary" label="Fail in a dialog" @click="failInDialog = true" />
+      </div>
+      <AppDialog v-model:open="failInDialog" title="Delete this recipe?">
+        <p>The dialog stays open when it fails.</p>
+        <template #actions>
+          <AppButton variant="secondary" label="Cancel" @click="failInDialog = false" />
+          <AppButton variant="danger" label="Delete recipe" @click="toast.fail('Could not reach Kung Food. Check your connection.')" />
+        </template>
+      </AppDialog>
     </section>
 
     <section class="space-y-3" aria-labelledby="g-info">

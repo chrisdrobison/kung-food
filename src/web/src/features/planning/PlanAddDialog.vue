@@ -15,7 +15,6 @@ const props = defineProps<{
   meals: PlannedMealDetail[]
   /** Whether the meal was kept. */
   add: (meal: NewPlannedMeal) => Promise<boolean>
-  problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ leftovers: [] }>()
@@ -50,7 +49,6 @@ async function choose(meal: NewPlannedMeal) {
       />
       <p v-else class="text-sm text-ink-muted" data-plan-leftovers-hint>Leftovers can be planned for a meal earlier in the same week.</p>
       <AppSearchField v-model="draft" label="Search recipes" :maxlength="pickerSearchMaxLength" data-plan-add-search @clear="draft = ''" />
-      <AppAlert v-if="problem" data-plan-problem>{{ problem }}</AppAlert>
       <AppAlert v-if="loadFailure">{{ loadFailure.message }}</AppAlert>
       <p v-else-if="loading" class="text-ink-muted">Loading recipes…</p>
       <p v-else-if="text && rows.length === 0" class="text-ink-muted">No recipes match that search.</p>

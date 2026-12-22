@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { type DiscardTarget, useDiscardImport } from './discardImport'
 
 const props = defineProps<DiscardTarget & { name: string; /** The row has its own menu with Discard in it; ask() opens the dialog. */ menu?: boolean }>()
@@ -12,6 +12,7 @@ const { open, working, problem, warning, ask, cancel, confirm } = useDiscardImpo
   state: props.state,
   kind: props.kind,
 })
+useErrorToast(problem)
 
 async function discard() {
   if (await confirm()) emit('discarded')
@@ -26,7 +27,6 @@ defineExpose({ ask })
     <div class="space-y-3">
       <p class="break-words font-medium">{{ name }}</p>
       <p data-discard-warning>{{ warning }}</p>
-      <AppAlert v-if="problem">{{ problem }}</AppAlert>
     </div>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" :disabled="working" @click="cancel" />

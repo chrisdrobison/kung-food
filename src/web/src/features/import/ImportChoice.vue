@@ -3,10 +3,10 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { ImportDetail } from '@/api'
 import { failureOf } from '@/features/recipe/recipeSource'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppInfo from '@/ui/AppInfo.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import DiscardImport from './DiscardImport.vue'
 import { chooseRecipesOf, chooseWholeOf } from './importSource'
 import { stateLabel } from './useImportQueue'
@@ -17,6 +17,7 @@ const emit = defineEmits<{ chosen: []; discarded: [] }>()
 const picked = ref<Set<number>>(new Set())
 const working = ref(false)
 const problem = ref<string>()
+useErrorToast(problem, 'The recipes were not started')
 const started = ref('')
 
 const what = computed(() => (props.detail.kind === 'File' ? 'file' : 'text'))
@@ -78,7 +79,6 @@ async function start(whole = false) {
     <p class="break-words text-ink-muted" data-import-choice-name>{{ name }}</p>
     <div class="mt-4 space-y-4">
       <div class="sr-only" role="status" aria-live="polite">{{ started }}</div>
-      <AppAlert v-if="problem" title="The recipes were not started">{{ problem }}</AppAlert>
 
       <section v-if="open.length > 0" aria-labelledby="found-heading" class="space-y-3">
         <h2 id="found-heading" class="sr-only">Recipes found</h2>

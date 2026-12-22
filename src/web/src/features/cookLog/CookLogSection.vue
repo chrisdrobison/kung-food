@@ -4,12 +4,12 @@ import type { CookLogEntryDetail } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import { factorWords } from '@/features/recipe/servings'
 import { parseScale } from '@/features/recipe/recipeView'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu from '@/ui/AppMenu.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import CookLogDialog from './CookLogDialog.vue'
 import { dateInWords, scaleText, timesWords, verdictTone } from './cookLog'
 import { failureMessage, removeCook } from './cookLogSource'
@@ -32,6 +32,7 @@ const removing = ref<CookLogEntryDetail | null>(null)
 const removeOpen = ref(false)
 const working = ref(false)
 const problem = ref<string | null>(null)
+useErrorToast(problem)
 
 const section = ref<HTMLElement | null>(null)
 const shown = computed(() => summary.value !== null || (entries.value?.length ?? 0) > 0)
@@ -135,7 +136,6 @@ async function remove() {
         The cook{{ removing ? ` on ${dateInWords(removing.cookedOn)}` : '' }}
         and its verdicts are removed.
       </p>
-      <AppAlert v-if="problem">{{ problem }}</AppAlert>
     </div>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" :disabled="working" @click="removeOpen = false" />

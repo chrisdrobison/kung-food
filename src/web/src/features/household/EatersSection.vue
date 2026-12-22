@@ -14,6 +14,7 @@ import AppChip from '@/ui/AppChip.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import EaterFoodsDialog from './EaterFoodsDialog.vue'
 import { nameRefusal, needsConnection } from './eaterNames'
 import { addPerson, removePerson, renamePerson } from './eatersSource'
@@ -34,9 +35,14 @@ const removeOpen = ref(false)
 const foodsFor = ref<string | null>(null)
 const foodsOpen = ref(false)
 const foodsFailure = ref<{ name: string; message: string } | null>(null)
+useErrorToast(
+  () => foodsFailure.value?.message,
+  () => `Could not change the foods ${foodsFailure.value?.name} does not eat`,
+)
 const working = ref(false)
 const adding = ref(false)
 const problem = ref<string | null>(null)
+useErrorToast(problem, 'Could not change who eats here')
 const announcement = ref('')
 
 const blocked = () => !!props.offline || !online.value
@@ -239,8 +245,6 @@ function menuOfEater(eater: EaterSummary): MenuItem[] {
         <p v-if="props.offline || !online" class="mt-2 text-sm text-ink-muted" data-eaters-offline>{{ needsConnection }}</p>
       </template>
 
-      <AppAlert v-if="problem" tone="caution" title="Could not change who eats here" class="mt-3" data-eaters-problem>{{ problem }}</AppAlert>
-      <AppAlert v-if="foodsFailure" tone="caution" :title="`Could not change the foods ${foodsFailure.name} does not eat`" class="mt-3" data-eater-foods-failed>{{ foodsFailure.message }}</AppAlert>
     </div>
 
     <EaterFoodsDialog

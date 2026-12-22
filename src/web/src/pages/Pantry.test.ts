@@ -9,6 +9,7 @@ import { hubs, resetHubs } from '@/test/liveHubFake'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { chooseFromMenu, menuButton, menuEntries, openMenu } from '@/test/menus'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast, toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 vi.mock('@/features/live/liveHub', async () => await import('@/test/liveHubFake'))
@@ -238,22 +239,7 @@ describe('the pantry page', () => {
       expect(row(app, 'peas')!.getAttribute('data-state')).toBe('Have')
       expect(foodField(app).value).toBe('')
       expect(document.activeElement).toBe(foodField(app))
-      const added = app.root.querySelector('[data-pantry-added]')!
-      expect(added.getAttribute('role')).toBe('status')
-      expect(text(added)).toBe('Added Peas to Freezer.')
-    })
-
-    it('stops saying so when typing starts again', async () => {
-      pantry = { locations: [freezer()], version: 3 }
-      const app = await open()
-      await vi.waitFor(() => expect(foodField(app)).not.toBeNull())
-      await findFood(app, 'pea')
-      app.root.querySelector<HTMLButtonElement>('[data-pantry-add-food]')!.click()
-      await vi.waitFor(() => expect(text(app.root.querySelector('[data-pantry-added]'))).toBe('Added Peas to Freezer.'))
-
-      type(foodField(app), 'f')
-
-      await vi.waitFor(() => expect(text(app.root.querySelector('[data-pantry-added]'))).toBe(''))
+      await vi.waitFor(() => expect(toasts()).toEqual(['Added Peas to Freezer.']))
     })
 
     it('offers the locations to put it in only when there are two or more, and starts at the one used last', async () => {
@@ -269,7 +255,7 @@ describe('the pantry page', () => {
       select().dispatchEvent(new Event('change', { bubbles: true }))
       app.root.querySelector<HTMLButtonElement>('[data-pantry-food-result][data-food-id="flour"] [data-pantry-add-food]')!.click()
 
-      await vi.waitFor(() => expect(text(app.root.querySelector('[data-pantry-added]'))).toBe('Added Flour to Cupboard.'))
+      await vi.waitFor(() => expect(toasts()).toEqual(['Added Flour to Cupboard.']))
       expect(location(lid(2)).stock.map((s) => s.foodId)).toEqual(['flour'])
       mounted?.unmount()
 
@@ -682,13 +668,12 @@ describe('the pantry page', () => {
       type(dialog()!.querySelector<HTMLInputElement>('input[name="pantry-location"]')!, 'freezer')
       dialog()!.querySelector<HTMLButtonElement>('[data-pantry-add-location]')!.click()
 
-      await vi.waitFor(() => expect(text(dialog()!.querySelector('[data-pantry-problem]'))).toContain('A location with that name already exists.'))
+      await expectToast('A location with that name already exists.')
       expect(app.root.querySelectorAll('[data-pantry-location]')).toHaveLength(2)
-      expect(app.root.querySelector('[data-pantry-problem]')).toBeNull()
 
       dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       await vi.waitFor(() => expect(dialog()).toBeNull())
-      expect(app.root.querySelector('[data-pantry-problem]')).toBeNull()
+      await vi.waitFor(() => expect(toasts()).toEqual([]))
     })
   })
 

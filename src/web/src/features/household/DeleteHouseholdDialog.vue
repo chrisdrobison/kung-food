@@ -5,10 +5,10 @@ import AdminSignInAgain from '@/features/admin/AdminSignInAgain.vue'
 import { signInAgainType } from '@/features/admin/adminRoleText'
 import { householdExportAddress } from '@/features/export/exportAddress'
 import { failureOf } from '@/features/session/useSessionStore'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { deleteHousehold, loadDeletionPreview } from './householdDeletionSource'
 import { deleteHouseholdLabel, dialogTitle, downloadFirstText, downloadLabel, goneText, nameFieldLabel, nameMatches } from './householdDeletionText'
 
@@ -21,6 +21,7 @@ const typed = ref('')
 const preview = ref<HouseholdDeletionPreview | null>(null)
 const working = ref(false)
 const failure = ref<string | null>(null)
+useErrorToast(failure)
 
 const matches = computed(() => preview.value !== null && nameMatches(typed.value, preview.value.name))
 
@@ -72,7 +73,6 @@ async function confirm() {
       <AppButton class="mt-2" variant="secondary" icon="lucide:download" :label="downloadLabel" :to="householdExportAddress(householdId)" external download data-household-download />
       <AppField v-model="typed" class="mt-3" :label="nameFieldLabel(preview.name)" name="confirm-household-name" autocomplete="off" />
     </template>
-    <AppAlert v-if="failure" class="mt-3">{{ failure }}</AppAlert>
     <template #actions>
       <AppButton label="Cancel" variant="secondary" @click="open = false" />
       <AppButton :label="deleteHouseholdLabel" variant="danger" :disabled="!matches" :loading="working" @click="confirm" />

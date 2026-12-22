@@ -4,6 +4,7 @@ import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { chooseFromMenu, menuButton, menuEntriesOf } from '@/test/menus'
+import { expectToast, toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -185,9 +186,8 @@ describe('people who eat here, on the account page', () => {
     const app = await open({ [`POST ${base}/eaters`]: () => problem(400, 'eater-name-too-long', "An eater's name is at most 100 characters.") })
 
     await addNamed(app, 'Juno')
-    await vi.waitFor(() => expect(section(app).querySelector('[data-eaters-problem]')).not.toBeNull())
+    await expectToast("An eater's name is at most 100 characters.")
 
-    expect(text(section(app).querySelector('[data-eaters-problem]'))).toContain("An eater's name is at most 100 characters.")
     expect(input(app, 'data-eater-add-name').value).toBe('Juno')
     expect(names(app)).toEqual(['Cook', 'Robin'])
     app.stop()
@@ -262,7 +262,7 @@ describe('people who eat here, on the account page', () => {
     await startRename(app, robin, 'Robin')
     app.type(input(app, 'data-eater-rename-name'), 'Rowan')
     click(row(app, robin).querySelector('[data-eater-rename-save]'))
-    await vi.waitFor(() => expect(section(app).querySelector('[data-eaters-problem]')).not.toBeNull())
+    await vi.waitFor(() => expect(toasts()).toHaveLength(1))
 
     expect(input(app, 'data-eater-rename-name').value).toBe('Rowan')
     app.stop()
@@ -329,9 +329,8 @@ describe('people who eat here, on the account page', () => {
     await chooseFromMenu(menuOf(app, 'Robin'), 'Remove')
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     click(dialog()!.querySelector('[data-eater-remove-yes]'))
-    await vi.waitFor(() => expect(section(app).querySelector('[data-eaters-problem]')).not.toBeNull())
+    await expectToast('The eater is a member of the household.')
 
-    expect(text(section(app).querySelector('[data-eaters-problem]'))).toContain('The eater is a member of the household.')
     expect(names(app)).toEqual(['Cook', 'Robin'])
     app.stop()
   })

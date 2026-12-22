@@ -7,6 +7,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMealMenu, mealMenuButton, menuEntriesOf } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soupId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -257,7 +258,7 @@ describe('the plan page', () => {
     await vi.waitFor(() => expect(dialog()!.querySelector('[data-plan-add-eating-out]')).not.toBeNull())
     dialog()!.querySelector<HTMLButtonElement>('[data-plan-add-eating-out]')!.click()
 
-    await vi.waitFor(() => expect(text(dialog()!.querySelector('[data-plan-problem]'))).toContain('A day holds at most 12 meals.'))
+    await expectToast('A day holds at most 12 meals.')
     expect(day(app, tuesday).querySelectorAll('[data-planned-meal]')).toHaveLength(0)
   })
 

@@ -4,11 +4,13 @@ import AccountRow from '@/features/account/AccountRow.vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { useArchiveRestore } from './useArchiveRestore'
 
 defineProps<{ blocked: boolean }>()
 
 const { restore, failure, starting, running, begin } = useArchiveRestore()
+useErrorToast(() => failure.value?.message)
 const chosen = ref<File | null>(null)
 
 const summary = computed(() => (restore.value?.state === 'Done' ? restore.value.summary : null))
@@ -52,15 +54,14 @@ async function submit() {
       </form>
     </template>
   </AccountRow>
-  <li v-if="failure || restore" class="list-none py-2">
-    <AppAlert v-if="failure" data-archive-problem>{{ failure.message }}</AppAlert>
+  <li v-if="restore" class="list-none py-2">
 
-    <div v-if="restore && running" class="mt-3" role="status" data-archive-progress>
+    <div v-if="running" class="mt-3" role="status" data-archive-progress>
       <p class="font-semibold">Bringing in {{ restore.fileName ?? 'your archive' }}</p>
       <p class="text-ink-muted">{{ progress }}. You can leave this page.</p>
     </div>
 
-    <AppAlert v-else-if="restore?.state === 'Failed'" class="mt-3" data-archive-summary>
+    <AppAlert v-else-if="restore.state === 'Failed'" class="mt-3" data-archive-summary>
       <p class="font-semibold">Nothing was brought in</p>
       <p>{{ restore.failure?.message ?? 'The archive could not be read.' }}</p>
     </AppAlert>

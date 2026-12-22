@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { focusFirstError } from '@/features/session/focusFirstError'
 import { requestPasswordReset } from '@/features/session/passwordReset'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 
-const form = ref<HTMLElement | null>(null)
 const email = ref('')
 const failure = ref<string | null>(null)
+useErrorToast(failure, 'Could not send the link')
 const offline = ref(false)
 const working = ref(false)
 const sent = ref(false)
@@ -26,7 +26,6 @@ async function submit() {
   }
   if (result.offline) offline.value = true
   else failure.value = result.message
-  await focusFirstError(form.value)
 }
 </script>
 
@@ -41,9 +40,8 @@ async function submit() {
       If an account uses that email, a link to set a new password is on its way.
     </AppAlert>
 
-    <form v-else ref="form" class="space-y-4" novalidate @submit.prevent="submit">
+    <form v-else class="space-y-4" novalidate @submit.prevent="submit">
       <AppAlert v-if="offline" tone="caution" title="You are offline">Sending needs a connection.</AppAlert>
-      <AppAlert v-if="failure" title="Could not send the link">{{ failure }}</AppAlert>
       <AppField v-model="email" label="Email" type="email" name="email" autocomplete="email" />
       <AppButton class="w-full" type="submit" label="Send reset link" :loading="working" />
     </form>

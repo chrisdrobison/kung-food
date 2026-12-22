@@ -31,7 +31,8 @@ import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
-import { useAppToast } from '@/ui/appToast'
+import { useAppToast } from '@/ui/useAppToast'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 const toast = useAppToast()
 const field = ref('')
@@ -41,6 +42,7 @@ const noLimit = ref(false)
 const loaded = ref(false)
 const loadFailed = ref(false)
 const failure = ref<string | null>(null)
+useErrorToast(failure)
 const saving = ref(false)
 const amount = computed(() => amountOf(field.value))
 const megabytes = computed(() => megabytesOf(quotaField.value))
@@ -104,7 +106,6 @@ async function save() {
         <p>{{ ceilingSentence }}</p>
         <AppField v-model="ceilingField" :label="ceilingFieldLabel" suffix="USD" inputmode="decimal" />
       </section>
-      <AppAlert v-if="failure">{{ failure }}</AppAlert>
       <div><AppButton type="submit" :label="saveLabel" :loading="saving" :disabled="!valid" /></div>
     </form>
   </div>

@@ -14,6 +14,7 @@ import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu from '@/ui/AppMenu.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppCheckboxGroup, { type CheckboxOption } from '@/ui/AppCheckboxGroup.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { loadTokens, makeToken, revokeToken } from './connectClaudeSource'
 import { claudeCodeCommand, defaultLifetime, expiryWords, isExpired, lastUsedWords, lifetimeLabel, lifetimes as lifetimeOptions, needsConnection, permissionLabel, permissionWords, readPermission, serverAddress, tokenPermissions } from './connectClaudeText'
 
@@ -37,8 +38,10 @@ const nameError = ref<string | undefined>()
 const revealed = ref<MadeAccessToken | null>(null)
 const making = ref(false)
 const makeProblem = ref<string | null>(null)
+useErrorToast(makeProblem, 'Could not make the token')
 const working = ref(false)
 const problem = ref<string | null>(null)
+useErrorToast(problem, 'Could not change your tokens')
 const announcement = ref('')
 const revoking = ref<AccessTokenDetail | null>(null)
 let focusToken = false
@@ -245,7 +248,6 @@ onMounted(() => online.value && void load())
         <p v-if="full" id="mcp-full" class="mt-2 text-sm text-ink-muted" data-mcp-full>You have {{ limit }} tokens, the most allowed. Revoke one to make another.</p>
         <p class="mt-2 text-sm text-ink-muted" data-mcp-warning>Whoever holds a token can do what it allows, so revoke one that leaks.</p>
 
-        <AppAlert v-if="problem" tone="caution" title="Could not change your tokens" class="mt-3" data-mcp-problem>{{ problem }}</AppAlert>
       </template>
     </div>
 
@@ -254,7 +256,6 @@ onMounted(() => online.value && void load())
         <AppField v-model="name" label="Name" autocomplete="off" :error="nameError" :input-attrs="{ 'data-mcp-name': '', maxlength: '60' }" />
         <AppCheckboxGroup v-model="chosen" :label="permissionLabel" :options="permissionOptions" data-mcp-permission />
         <AppSelect v-model="lifetime" :label="lifetimeLabel" :options="lifetimeOptions" data-mcp-lifetime />
-        <AppAlert v-if="makeProblem" tone="caution" title="Could not make the token" data-mcp-make-problem>{{ makeProblem }}</AppAlert>
       </form>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="working" data-mcp-make-cancel @click="making = false" />

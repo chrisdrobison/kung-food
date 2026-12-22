@@ -78,7 +78,7 @@ public sealed class ShoppingScreen(Device device)
                 response.Url.EndsWith("/pantry/stock", StringComparison.Ordinal)
                 && response.Request.Method == "POST"
         );
-        await Expect(Page.Locator("[data-shopping-pantry-notice]")).ToBeVisibleAsync();
+        await Toasts.ShouldSayAsync(device, "in the pantry.");
     }
 
     // A finger lands on whatever is at the point, so a tap here is by position, as a person's is.

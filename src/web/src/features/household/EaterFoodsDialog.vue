@@ -2,12 +2,12 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { EaterFoodRequest, EaterSummary, FoodExclusionKind, KnownFoodDetail } from '@/api'
 import { failureOf } from '@/features/recipe/recipeSource'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { findFoods, needsConnection, saveEaterFoods } from './eaterFoodsSource'
 import { maxFoodsPerEater } from './foodLimits'
 
@@ -25,6 +25,7 @@ const found = ref<KnownFoodDetail[] | null>(null)
 const searching = ref(false)
 const saving = ref(false)
 const problem = ref<string | null>(null)
+useErrorToast(problem, 'Could not change the foods')
 const announcement = ref('')
 
 const foods = computed(() => props.eater?.foods ?? [])
@@ -191,7 +192,6 @@ const remove = (food: string, name: string) =>
         </ul>
       </template>
 
-      <AppAlert v-if="problem" tone="caution" title="Could not change the foods" data-eater-foods-problem>{{ problem }}</AppAlert>
     </div>
     <template #actions>
       <AppButton variant="secondary" label="Close" data-eater-foods-close @click="open = false" />

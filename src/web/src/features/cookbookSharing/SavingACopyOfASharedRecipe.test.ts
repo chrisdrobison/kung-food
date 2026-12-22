@@ -6,6 +6,7 @@ import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -134,7 +135,7 @@ describe('saving a copy of a shared recipe', () => {
 
     copyButton(app).click()
 
-    await vi.waitFor(() => expect(text(app.root.querySelector('[data-shared-recipe-copy-problem]'))).toContain(sentence))
+    await expectToast(sentence)
     expect(app.where().path).toBe(sharedPath)
     expect(copyButton(app).disabled).toBe(false)
   })

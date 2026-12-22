@@ -7,6 +7,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, menuButton, menuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast, toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -151,7 +152,7 @@ describe('putting checked items in the pantry', () => {
 
     await vi.waitFor(() => expect(sheet()).toBeNull())
     expect(sent).toEqual({ entries: [{ foodId: 'green-pea', locationId: freezerId }] })
-    expect(text(app.root.querySelector('[data-shopping-pantry-notice]'))).toBe('Put 1 food in the pantry.')
+    await vi.waitFor(() => expect(toasts()).toEqual(['Put 1 food in the pantry.']))
     expect(cleared).toBe(false)
     expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(4)
   })
@@ -204,9 +205,8 @@ describe('putting checked items in the pantry', () => {
 
     sheet()!.querySelector<HTMLButtonElement>('[data-pantry-put-confirm]')!.click()
 
-    await vi.waitFor(() => expect(sheet()!.querySelector('[data-pantry-put-problem]')).not.toBeNull())
-    expect(text(sheet()!.querySelector('[data-pantry-put-problem]'))).toContain('no longer there')
-    expect(app.root.querySelector('[data-shopping-pantry-notice]')).toBeNull()
+    await expectToast('no longer there')
+    expect(sheet()).not.toBeNull()
   })
 
   it('is not offered while the list is offline', async () => {

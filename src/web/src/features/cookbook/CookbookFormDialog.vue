@@ -2,11 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { ApiProblem } from '@/api'
 import { failureOf } from '@/features/recipe/recipeSource'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import {
   type CookbookSummary,
   DESCRIPTION_MAX_LENGTH,
@@ -25,6 +25,7 @@ const description = ref('')
 const nameError = ref<string | undefined>()
 const descriptionError = ref<string | undefined>()
 const problem = ref<string | null>(null)
+useErrorToast(problem)
 const working = ref(false)
 
 const editing = computed(() => !!props.cookbook)
@@ -94,7 +95,6 @@ async function save() {
         :rows="3"
         :error="descriptionError"
       />
-      <AppAlert v-if="problem">{{ problem }}</AppAlert>
     </div>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" :disabled="working" @click="open = false" />

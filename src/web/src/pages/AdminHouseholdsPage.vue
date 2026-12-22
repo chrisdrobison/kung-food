@@ -35,6 +35,7 @@ import AppChip from '@/ui/AppChip.vue'
 import AppMenu from '@/ui/AppMenu.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { failureOf } from '@/features/session/useSessionStore'
 
 const searchPause = 250
@@ -133,6 +134,7 @@ const deletingOpen = computed({
   },
 })
 const resumeFailure = ref<string | null>(null)
+useErrorToast(resumeFailure)
 
 async function resumeHousehold(household: AdminHousehold) {
   resumeFailure.value = null
@@ -171,7 +173,6 @@ const pageLink = (to: number) => ({
     </div>
     <AppAlert v-if="failed" class="mt-3" tone="caution">{{ loadFailedText }}</AppAlert>
     <template v-else-if="list">
-      <AppAlert v-if="resumeFailure" class="mt-3">{{ resumeFailure }}</AppAlert>
       <p v-if="Number(list.total) === 0 && shownSearch" class="mt-3">{{ noHouseholdsMatchText(shownSearch) }}</p>
       <p v-else class="mt-3">{{ householdCountText(list.total) }}</p>
       <ul class="mt-3 grid gap-3">

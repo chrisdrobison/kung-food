@@ -11,6 +11,7 @@ import { formKey, useOpenForm } from '@/features/account/openForm'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import HouseholdMembers from './HouseholdMembers.vue'
 import { suspendedSentence } from './householdSuspended'
 import { householdNameRefusal, needsConnectionToChange } from './householdNames'
@@ -25,6 +26,7 @@ const root = ref<HTMLElement | null>(null)
 const name = ref('')
 const nameError = ref<string | undefined>()
 const problem = ref<string | null>(null)
+useErrorToast(problem, 'Could not rename the household')
 const working = ref(false)
 const announcement = ref('')
 
@@ -145,7 +147,6 @@ async function save() {
         <HouseholdMembers :view="view" :offline="offline" />
       </template>
 
-      <AppAlert v-if="problem" tone="caution" title="Could not rename the household" class="mt-3" data-household-problem>{{ problem }}</AppAlert>
     </div>
   </AccountSection>
 </template>

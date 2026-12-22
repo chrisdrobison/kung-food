@@ -7,6 +7,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { decodePhoto, encodeCrop } from '@/features/photo-edit/photoCanvas'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 vi.mock('@/features/photo-edit/photoCanvas', () => ({
@@ -309,7 +310,7 @@ describe('a photo change in the editor', () => {
     choosePhoto(app, big)
     await app.settle()
 
-    expect(area(app).querySelector('[data-photo-problem]')!.textContent).toContain('larger than 15 MB')
+    await expectToast('larger than 15 MB')
     expect(area(app).getAttribute('data-photo-pending')).toBe('none')
     expect(sent(app)).toEqual([])
   })
@@ -436,7 +437,7 @@ describe('a photo change in the editor', () => {
 
     app.button('Save recipe').click()
 
-    await vi.waitFor(() => expect(app.root.querySelector('[role="alert"]')).not.toBeNull())
+    await expectToast('The recipe was not saved Nope.')
     expect(sent(app)).toEqual([`PUT ${recipePath}`])
     expect(area(app).getAttribute('data-photo-pending')).toBe('new')
     expect(app.where().path).toBe(`/recipes/${soupId}/edit`)
@@ -453,10 +454,7 @@ describe('a photo change in the editor', () => {
     await app.settle()
 
     app.button('Save recipe').click()
-    await vi.waitFor(() => expect(app.root.querySelector('[role="alert"]')).not.toBeNull())
-    const alert = app.root.querySelector('[role="alert"]')!.textContent!
-    expect(alert).toContain('The recipe was saved, but the photo was not')
-    expect(alert).toContain('That file is not a photo.')
+    await expectToast(/The recipe was saved, but the photo was not.*That file is not a photo\./)
     expect(app.where().path).toBe(`/recipes/${soupId}/edit`)
     expect(area(app).getAttribute('data-photo-pending')).toBe('new')
 

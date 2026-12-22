@@ -6,6 +6,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { publicPageHeading, publicPageInfo, publicPageLine, turnOffQuestion, turnOffWarning } from './sharingWords'
 import { usePublicPage } from './usePublicPage'
 
@@ -15,6 +16,7 @@ const online = useOnline()
 const root = ref<HTMLElement | null>(null)
 const asking = ref(false)
 const { link, loaded, working, problem, announcement, load, turnOn, turnOff, copy, reset } = usePublicPage(props.cookbookId)
+useErrorToast(() => (loaded.value ? problem.value : null))
 
 watch(
   () => props.active,
@@ -53,7 +55,7 @@ const copyLink = () => copy(root.value?.querySelector<HTMLInputElement>('[data-p
       <AppInfo label="About the public page"><p>{{ publicPageInfo }}</p></AppInfo>
     </div>
 
-    <AppAlert v-if="problem" data-public-page-problem>{{ problem }}</AppAlert>
+    <AppAlert v-if="problem && !loaded" data-public-page-problem>{{ problem }}</AppAlert>
 
     <template v-if="loaded || !online">
       <div v-if="link" class="space-y-3" data-public-page-made>

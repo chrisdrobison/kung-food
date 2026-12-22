@@ -6,7 +6,8 @@ import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
-import { useAppToast } from '@/ui/appToast'
+import { useAppToast } from '@/ui/useAppToast'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { loadSignUpInvites, makeInvite, revokeInvite, signUpInviteLink, type SignUpInvites } from './adminSignUpInvitesSource'
 import {
   copyLabel,
@@ -34,6 +35,7 @@ const root = ref<HTMLElement | null>(null)
 const loaded = ref<SignUpInvites | null>(null)
 const loadFailed = ref(false)
 const failure = ref<string | null>(null)
+useErrorToast(failure)
 const making = ref(false)
 const working = ref(false)
 const email = ref('')
@@ -118,7 +120,6 @@ async function revoke(id: string) {
     </div>
     <AppAlert v-if="loadFailed" tone="caution">{{ loadFailedText }}</AppAlert>
     <template v-else-if="loaded">
-      <AppAlert v-if="failure">{{ failure }}</AppAlert>
 
       <AppButton v-if="!making" variant="secondary" :label="makeLabel" data-sign-up-invite-open @click="open" />
       <form v-else class="space-y-3" novalidate @submit.prevent="make">

@@ -4,7 +4,6 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { RecipeListItem } from '@/api'
 import { todayLocal } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { takeListNotice } from '@/features/recipe/listNotice'
 import { fewestToBuy, fitStatus, fitWords, soonestFirst, useSoonStatus, useSoonWords } from '@/features/pantry/pantryFit'
 import { useRecipeFits } from '@/features/pantry/useRecipeFits'
 import { listStatus } from '@/features/recipe/listStatus'
@@ -32,7 +31,6 @@ const searchMaxLength = 200
 const needsConnection = 'Cookbooks need a connection.'
 
 const { status, data: recipes, failure, fromCache, retry } = useRecipeList()
-const notice = takeListNotice()
 const today = todayLocal()
 const household = useHouseholdStore()
 const activity = useCookbookActivity()
@@ -281,7 +279,6 @@ const statusText = computed(() => {
         </div>
       </template>
     </div>
-    <AppAlert v-if="notice" tone="good" class="mt-4 sm:max-w-xl" data-list-notice>{{ notice }}</AppAlert>
     <RouterLink
       v-if="!desktop && activity.total > 0"
       to="/cookbooks"

@@ -7,12 +7,14 @@ import { failureOf } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppRadioGroup from '@/ui/AppRadioGroup.vue'
-import { useAppToast } from '@/ui/appToast'
+import { useAppToast } from '@/ui/useAppToast'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 const toast = useAppToast()
 const mode = ref<SignUpChoice | null>(null)
 const loadFailed = ref(false)
 const failure = ref<string | null>(null)
+useErrorToast(failure)
 
 onMounted(async () => {
   try {
@@ -47,7 +49,6 @@ async function choose(next: string | undefined) {
         <h2 class="font-semibold">{{ groupLabel }}</h2>
         <AppInfo :label="infoLabel">{{ infoText }}</AppInfo>
       </div>
-      <AppAlert v-if="failure">{{ failure }}</AppAlert>
       <AppRadioGroup :label="groupLabel" :options="options" :model-value="mode" @update:model-value="choose" />
     </section>
     <AdminSignUpInvites v-if="!loadFailed" />

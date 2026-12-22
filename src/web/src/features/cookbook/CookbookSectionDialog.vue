@@ -2,10 +2,10 @@
 import { ref, watch } from 'vue'
 import { ApiProblem } from '@/api'
 import { failureOf } from '@/features/recipe/recipeSource'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { failureMessage } from './cookbookSource'
 
 const props = defineProps<{
@@ -21,6 +21,7 @@ const open = defineModel<boolean>('open', { default: false })
 const name = ref('')
 const nameError = ref<string | undefined>()
 const problem = ref<string | null>(null)
+useErrorToast(problem)
 const working = ref(false)
 const saved = ref(false)
 
@@ -58,7 +59,6 @@ async function save() {
   <AppDialog v-model:open="open" :title="section ? 'Rename section' : 'New section'" :focus-after-close="focusAfterClose">
     <div class="space-y-4" data-section-form>
       <AppField v-model="name" label="Name" name="section-name" autocomplete="off" :error="nameError" @keydown.enter.prevent="save" />
-      <AppAlert v-if="problem">{{ problem }}</AppAlert>
     </div>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" :disabled="working" @click="open = false" />

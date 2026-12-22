@@ -3,11 +3,11 @@ import { computed, onMounted, ref } from 'vue'
 import { useOnline } from '@/features/export/useOnline'
 import { failureOf } from '@/features/recipe/recipeSource'
 import AccountRow from '@/features/account/AccountRow.vue'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu from '@/ui/AppMenu.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { linkGoogleUrl } from './googleSignIn'
 import { useProvidersStore } from './useProvidersStore'
 import { useSignInMethodsStore } from './useSignInMethodsStore'
@@ -18,6 +18,7 @@ const online = useOnline()
 const removing = ref<string | null>(null)
 const working = ref(false)
 const problem = ref<string | null>(null)
+useErrorToast(problem, 'Could not remove Google')
 
 const logins = computed(() => methods.methods?.externalLogins.filter((login) => login.provider === 'google') ?? [])
 const onlyWayIn = computed(
@@ -70,9 +71,6 @@ async function remove() {
       <AppButton variant="secondary" label="Link Google" external :to="linkGoogleUrl()" />
     </template>
   </AccountRow>
-  <li v-if="problem" class="list-none py-3">
-    <AppAlert tone="caution" title="Could not remove Google" data-google-problem>{{ problem }}</AppAlert>
-  </li>
   <AppDialog v-model:open="open" title="Remove Google sign-in?">
     <p>You will no longer be able to sign in with this Google account.</p>
     <template #actions>

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { pendingInvitation, pendingSignUpInvite } from '@/features/invitations/pendingInvitation'
+import { expectToast, toasts } from '@/test/toasts'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
@@ -38,7 +39,7 @@ describe('sign-in page', () => {
     app.stop()
   })
 
-  it('shows the API detail when the passkey is rejected, announces it and moves focus to it', async () => {
+  it('shows the API detail when the passkey is rejected, in a toast', async () => {
     const app = await mountRoutedApp('/pantry', {
       ...ceremony,
       'POST /api/auth/sign-in/finish': () => problem(401, 'sign-in-failed', 'That passkey did not sign you in.'),
@@ -46,9 +47,7 @@ describe('sign-in page', () => {
     app.button('Sign in with a passkey').click()
     await app.settle()
 
-    const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
-    expect(alert.textContent).toContain('That passkey did not sign you in.')
-    expect(document.activeElement).toBe(alert)
+    await expectToast('That passkey did not sign you in.')
     expect(app.where().name).toBe('sign-in')
     app.stop()
   })
@@ -58,7 +57,7 @@ describe('sign-in page', () => {
     browser.get.mockRejectedValueOnce(new DOMException('dismissed', 'NotAllowedError'))
     app.button('Sign in with a passkey').click()
     await app.settle()
-    expect(app.root.querySelector('[role="alert"]')?.textContent).toMatch(/closed or timed out/)
+    await expectToast(/closed or timed out/)
     expect(app.root.textContent).not.toContain('NotAllowedError')
 
     app.button('Sign in with a passkey').click()
@@ -97,7 +96,7 @@ describe('sign-in page', () => {
     it('offers no button and no error when Google is not set up', async () => {
       const app = await mountRoutedApp('/sign-in', { ...ceremony, ...google(false) })
       expect(continueLink(app.root)).toBeUndefined()
-      expect(app.root.querySelector('[role="alert"]')).toBeNull()
+      expect(toasts()).toEqual([])
       app.stop()
     })
 
@@ -109,7 +108,7 @@ describe('sign-in page', () => {
         },
       })
       expect(continueLink(app.root)).toBeUndefined()
-      expect(app.root.querySelector('[role="alert"]')).toBeNull()
+      expect(toasts()).toEqual([])
       app.button('Sign in with a passkey').click()
       await app.settle()
       await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
@@ -137,9 +136,7 @@ describe('sign-in page', () => {
       ],
     ])('says what went wrong when Google was refused: %s', async (slug, message) => {
       const app = await mountRoutedApp(`/sign-in?problem=${slug}`, { ...ceremony, ...google(true) })
-      const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
-      expect(alert.textContent).toMatch(message)
-      expect(document.activeElement).toBe(alert)
+      await expectToast(message)
       app.stop()
     })
 
@@ -164,7 +161,7 @@ describe('sign-in page', () => {
 
     it('shows nothing for a problem it does not know, and never echoes the query', async () => {
       const app = await mountRoutedApp('/sign-in?problem=%3Cb%3Eoops%3C%2Fb%3E', { ...ceremony, ...google(true) })
-      expect(app.root.querySelector('[role="alert"]')).toBeNull()
+      expect(toasts()).toEqual([])
       expect(app.root.innerHTML).not.toContain('oops')
       app.stop()
     })
@@ -214,17 +211,14 @@ describe('sign-in page', () => {
       app.stop()
     })
 
-    it('shows the one answer for a failed sign-in, announces it and moves focus to it', async () => {
+    it('shows the one answer for a failed sign-in, in a toast', async () => {
       const app = await mountRoutedApp(
         '/sign-in',
         passwordSignIn(() => problem(401, 'sign-in-failed', 'That email and password did not sign you in.')),
       )
       await signInWith(app)
 
-      const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
-      expect(alert.textContent).toContain('Could not sign you in')
-      expect(alert.textContent).toContain('That email and password did not sign you in.')
-      expect(document.activeElement).toBe(alert)
+      await expectToast('Could not sign you in That email and password did not sign you in.')
       expect(app.where().name).toBe('sign-in')
       app.stop()
     })
@@ -236,7 +230,7 @@ describe('sign-in page', () => {
       )
       await signInWith(app)
 
-      expect(app.root.querySelector('[role="alert"]')?.textContent).toContain("This account is disabled by the server's admin.")
+      await expectToast("This account is disabled by the server's admin.")
       app.stop()
     })
 
@@ -247,7 +241,7 @@ describe('sign-in page', () => {
       )
       await signInWith(app)
 
-      expect(app.root.querySelector('[role="alert"]')?.textContent).toContain('Too many wrong passwords. Try again in 15 minutes, or sign in another way.')
+      await expectToast('Too many wrong passwords. Try again in 15 minutes, or sign in another way.')
       app.stop()
     })
 

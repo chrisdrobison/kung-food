@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { PlannedMealDetail } from '@/api'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppSelect from '@/ui/AppSelect.vue'
@@ -14,7 +13,6 @@ const props = defineProps<{
   /** Every meal of the week. */
   meals: PlannedMealDetail[]
   place: (day: string, position: number) => Promise<boolean>
-  problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -74,7 +72,6 @@ async function submit() {
     <form id="plan-move-form" class="space-y-4" data-plan-move-form @submit.prevent="submit">
       <AppSelect v-model="day" label="Day" :options="dayOptions" name="day" data-plan-move-day />
       <AppSelect v-model="position" label="Place in the day" :options="positionOptions" name="position" data-plan-move-position />
-      <AppAlert v-if="problem" data-plan-problem>{{ problem }}</AppAlert>
     </form>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" @click="open = false" />

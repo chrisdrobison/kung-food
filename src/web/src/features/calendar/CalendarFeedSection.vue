@@ -8,6 +8,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { feedAddress, needsConnection, subscribeAddress } from './calendarFeedAddress'
 import { loadFeedStatus, replaceFeedAddress, turnFeedOff, turnFeedOn } from './calendarFeedSource'
 
@@ -18,6 +19,7 @@ const loadFailure = ref<string | null>(null)
 const revealed = ref<string | null>(null)
 const working = ref(false)
 const problem = ref<string | null>(null)
+useErrorToast(problem, 'Could not change the calendar feed')
 const announcement = ref('')
 const replaceOpen = ref(false)
 const offOpen = ref(false)
@@ -160,7 +162,6 @@ onMounted(() => online.value && void load())
         </AppInfo>
       </div>
 
-      <AppAlert v-if="problem" tone="caution" title="Could not change the calendar feed" class="mt-4" data-calendar-problem>{{ problem }}</AppAlert>
     </template>
 
     <AppDialog v-model:open="replaceOpen" title="Make a new address?">

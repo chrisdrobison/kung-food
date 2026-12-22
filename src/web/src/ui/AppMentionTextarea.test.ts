@@ -68,7 +68,7 @@ describe('AppMentionTextarea', () => {
     await type('Whisk @fl')
     expect(listed()).toEqual(['flour'])
     expect(announced.at(-1)).toContain('1 to pick')
-    expect(wrapper.root.querySelector('[aria-live]')).toBeNull()
+    expect(wrapper.root.querySelector('[aria-live]:not([data-toast-live])')).toBeNull()
   })
 
   it('moves the active option with the arrows, wrapping, and names it for assistive technology', async () => {

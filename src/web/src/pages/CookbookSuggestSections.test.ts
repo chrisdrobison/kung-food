@@ -7,6 +7,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const bookId = '44444444-0000-4000-8000-000000000001'
@@ -353,9 +354,7 @@ describe('using the suggested sections', () => {
     button('Use these sections')!.click()
 
     await vi.waitFor(() => expect(sheet()).toBeNull())
-    await vi.waitFor(() =>
-      expect(text(app.root.querySelector('[data-cookbook-problem]'))).toBe('Someone else changed this cookbook, so it was loaded again. Your change was not saved.'),
-    )
+    await expectToast('Someone else changed this cookbook, so it was loaded again. Your change was not saved.')
     expect(headings(app)).toEqual(['Soups 2'])
   })
 
@@ -367,10 +366,9 @@ describe('using the suggested sections', () => {
 
     button('Use these sections')!.click()
 
-    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-suggest-refusal]'))).toContain('Another section of the cookbook has that name.'))
+    await expectToast('Another section of the cookbook has that name.')
     expect(summary()).toBe('2 of 4 recipes move into 2 sections.')
     expect(recipeTicks('Pasta').map(checked)).toEqual([false, true])
     expect(headings(app)).toEqual(['Soups 1'])
-    expect(app.root.querySelector('[data-cookbook-problem]')).toBeNull()
   })
 })

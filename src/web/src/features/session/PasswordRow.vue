@@ -4,12 +4,12 @@ import { ApiProblem } from '@/api'
 import AccountRow from '@/features/account/AccountRow.vue'
 import { useOnline } from '@/features/export/useOnline'
 import { failureOf } from '@/features/recipe/recipeSource'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { focusFirstError } from './focusFirstError'
 import { useSignInMethodsStore } from './useSignInMethodsStore'
 
@@ -24,6 +24,7 @@ const next = ref('')
 const currentError = ref<string>()
 const nextError = ref<string>()
 const failure = ref<string | null>(null)
+useErrorToast(failure)
 const working = ref(false)
 
 const hasPassword = computed(() => methods.hasPassword)
@@ -106,9 +107,7 @@ async function save() {
         :hint="mode === 'set' ? 'At least 12 characters.' : undefined"
         :error="nextError"
       />
-      <AppAlert v-if="failure" data-password-problem>{{ failure }}</AppAlert>
     </form>
-    <AppAlert v-if="mode === 'remove' && failure" class="mt-3" data-password-problem>{{ failure }}</AppAlert>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" :disabled="working" data-password-cancel @click="mode = null" />
       <AppButton

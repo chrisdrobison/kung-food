@@ -4,6 +4,7 @@ import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { chooseFromMenu, menuButton } from '@/test/menus'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -435,7 +436,7 @@ describe('the Connect Claude section on the account page', () => {
 
     click(hook(app, 'make-button'))
 
-    await vi.waitFor(() => expect(text(hook(app, 'make-problem'))).toContain('Revoke one first'))
+    await expectToast('Revoke one first')
     expect(dialog()).not.toBeNull()
     expect((hook(app, 'name') as HTMLInputElement).value).toBe('One more')
     expect(box(app, 'plan').getAttribute('aria-checked')).toBe('true')
@@ -480,7 +481,7 @@ describe('the Connect Claude section on the account page', () => {
     await vi.waitFor(() => expect(dialog()).toBeNull())
     refuse()
 
-    await vi.waitFor(() => expect(text(hook(app, 'problem'))).toContain('Revoke one first'))
+    await expectToast('Revoke one first')
   })
 
   it('puts focus back on Make a token when the dialog is cancelled', async () => {

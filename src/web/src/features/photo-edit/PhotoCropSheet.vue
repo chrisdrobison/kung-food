@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppSheet from '@/ui/AppSheet.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { isArrow, moveCorner, moveFrame, stepCorner, wholeFrame, type Corner, type Frame, type Turns } from './crop'
 import { decodePhoto, drawPreview, encodeCrop } from './photoCanvas'
 
@@ -13,6 +14,7 @@ const emit = defineEmits<{ use: [file: File] }>()
 const photo = ref<ImageBitmap | null>(null)
 const unreadable = ref(false)
 const failed = ref(false)
+useErrorToast(() => (failed.value ? 'This browser could not make the cropped photo. Try again.' : null))
 const saving = ref(false)
 const turns = ref<Turns>(0)
 const frame = ref<Frame>({ ...wholeFrame })
@@ -124,7 +126,6 @@ onBeforeUnmount(release)
     <div class="space-y-4" data-photo-crop>
       <AppAlert v-if="unreadable" data-photo-crop-unreadable>This browser cannot open that photo to crop it. It will be sent as it is.</AppAlert>
       <template v-else>
-        <AppAlert v-if="failed">This browser could not make the cropped photo. Try again.</AppAlert>
         <div class="flex justify-center p-6">
           <div v-if="photo" ref="stage" class="relative inline-block max-w-full touch-none select-none">
             <canvas ref="canvas" class="block h-auto max-h-[50vh] w-auto max-w-full bg-sunken" role="img" aria-label="The photo to crop" />

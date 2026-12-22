@@ -10,10 +10,10 @@ import RecipeSourceLine from '@/features/recipe/RecipeSourceLine.vue'
 import { failureOf } from '@/features/recipe/recipeSource'
 import { type Recipe, type UnitView, type WeightUnit, parseScale } from '@/features/recipe/recipeView'
 import { lastUnits } from '@/features/recipe/useRecipeView'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppInfo from '@/ui/AppInfo.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { saveCopyOf } from './cookbookSharingSource'
 import { saveCopyInfo, saveCopyLabel } from './sharingWords'
 import SharedRecipePhoto from './SharedRecipePhoto.vue'
@@ -26,6 +26,7 @@ const router = useRouter()
 
 const saving = ref(false)
 const problem = ref<string | null>(null)
+useErrorToast(problem)
 
 async function saveCopy() {
   if (saving.value) return
@@ -81,7 +82,6 @@ const weightUnit = ref<WeightUnit>(start.weightUnit)
           <AppButton variant="secondary" :label="saveCopyLabel" icon="lucide:copy" :loading="saving" data-shared-recipe-copy @click="saveCopy" />
           <AppInfo label="About saving a copy"><p>{{ saveCopyInfo }}</p></AppInfo>
         </div>
-        <AppAlert v-if="problem" class="mt-3 sm:max-w-xl" data-shared-recipe-copy-problem>{{ problem }}</AppAlert>
         <RecipeFoodConflicts class="mt-3" :conflicts="recipe.foodConflicts" />
       </div>
     </header>

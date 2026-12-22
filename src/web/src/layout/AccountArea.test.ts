@@ -3,6 +3,7 @@ import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { stubViewport } from '@/test/viewport'
 import { startTheme } from '@/ui/theme'
+import { expectToast } from '@/test/toasts'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
@@ -149,7 +150,7 @@ describe.each([
     const app = await mountRoutedApp('/account', { ...signedIn, 'POST /api/auth/sign-out': offline }, true)
     app.button('Sign out').click()
     await app.settle()
-    expect(app.root.querySelector('[role="alert"]')?.textContent).toMatch(/reach Kung Food/)
+    await expectToast(/reach Kung Food/)
     expect(app.where().name).toBe('account')
     app.stop()
   })

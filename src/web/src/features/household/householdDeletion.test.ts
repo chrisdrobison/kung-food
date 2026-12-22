@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 type Answer = (request: Request) => Response | Promise<Response>
@@ -138,7 +139,7 @@ describe('deleting the household from the account page', () => {
     await vi.waitFor(() => expect(press('Delete household').disabled).toBe(false))
     press('Delete household').click()
 
-    await vi.waitFor(() => expect(dialogText()).toContain("That is not the household's name."))
+    await expectToast("That is not the household's name.")
     expect(dialog()).not.toBeNull()
   })
 

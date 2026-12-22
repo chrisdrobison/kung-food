@@ -52,7 +52,7 @@ public sealed class PantryScreen(Device device)
             () => result.Locator("[data-pantry-add-food]").ClickAsync(),
             response => response.Url.EndsWith("/stock", StringComparison.Ordinal)
         );
-        await Expect(Page.Locator("[data-pantry-added]")).ToContainTextAsync($"to {location}.");
+        await Toasts.ShouldSayAsync(device, $"to {location}.");
     }
 
     public async Task SetStateAsync(string foodId, string state)

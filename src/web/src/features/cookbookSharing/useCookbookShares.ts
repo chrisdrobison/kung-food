@@ -9,6 +9,7 @@ export function useCookbookShares(cookbookId: string) {
   const shares = ref<CookbookShare[] | null>(null)
   const link = ref<string | null>(null)
   const working = ref(false)
+  const loadFailure = ref<string | null>(null)
   const problem = ref<string | null>(null)
   const announcement = ref('')
 
@@ -19,10 +20,11 @@ export function useCookbookShares(cookbookId: string) {
   }
 
   async function load() {
+    loadFailure.value = null
     try {
       shares.value = await loadShares(cookbookId)
     } catch (error) {
-      problem.value = failureMessage(failureOf(error))
+      loadFailure.value = failureMessage(failureOf(error))
     }
   }
 
@@ -74,10 +76,11 @@ export function useCookbookShares(cookbookId: string) {
 
   function reset() {
     link.value = null
+    loadFailure.value = null
     problem.value = null
     announcement.value = ''
     shares.value = null
   }
 
-  return { shares, link, working, problem, announcement, load, make, end, changeRole, copy, reset }
+  return { shares, link, working, loadFailure, problem, announcement, load, make, end, changeRole, copy, reset }
 }

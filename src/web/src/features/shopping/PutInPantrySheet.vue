@@ -7,12 +7,14 @@ import { usePantry } from '@/features/pantry/usePantry'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppSheet from '@/ui/AppSheet.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 defineProps<{ foods: PantryFood[]; notFoods: number }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ done: [count: number] }>()
 
 const { pantry, status, problem, load, stockFoods } = usePantry()
+useErrorToast(() => (status.value === 'ready' ? problem.value : null))
 
 // The location chosen last in the sheet outlives it, so a later food starts there.
 const lastChosen = ref<string | undefined>(undefined)
@@ -59,7 +61,6 @@ async function confirm() {
       <p v-if="notFoods > 0" class="text-ink-muted" data-pantry-put-not-foods>
         {{ notFoods === 1 ? '1 checked item is not a food and is not offered.' : `${notFoods} checked items are not foods and are not offered.` }}
       </p>
-      <AppAlert v-if="problem" data-pantry-put-problem>{{ problem }}</AppAlert>
       <div class="flex justify-end gap-2">
         <AppButton variant="secondary" label="Cancel" data-pantry-put-cancel @click="open = false" />
         <AppButton type="submit" label="Put in pantry" :loading="working" :disabled="entries.length === 0" data-pantry-put-confirm />

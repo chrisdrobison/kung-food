@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { chooseFromMenu, menuButton } from '@/test/menus'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
@@ -123,8 +124,7 @@ describe('removing a Google sign-in', () => {
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     inDialog('confirm').click()
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-google-problem]')).not.toBeNull())
-    expect(app.root.querySelector('[data-google-problem]')!.textContent).toContain('cannot be removed')
+    await expectToast('cannot be removed')
     app.stop()
   })
 

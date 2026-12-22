@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import type { PantryUseRowDetail, StockState } from '@/api'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppStateButton from '@/ui/AppStateButton.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { amountHelp } from './pantryAmount'
 import { beforeEntryOf, chooseState, detailLine, differs, entryOf, showsField, startDraft, unitLabel, unreadable, type UseDraft } from './pantryUse'
 import { usePantry } from './usePantry'
@@ -26,6 +26,7 @@ const phase = ref<'ask' | 'done'>('ask')
 const sent = ref<UseDraft[]>([])
 const working = ref(false)
 const failed = ref<string | null>(null)
+useErrorToast(failed)
 const root = ref<HTMLElement | null>(null)
 
 const anyDiffers = computed(() => drafts.value.some(differs))
@@ -122,14 +123,12 @@ async function undo() {
           <p v-if="unread.includes(draft.row.stockId)" class="mt-1 text-error" role="alert" data-pantry-use-problem>{{ amountHelp }}</p>
         </li>
       </ul>
-      <AppAlert v-if="failed">{{ failed }}</AppAlert>
       <div class="flex flex-wrap justify-end gap-3">
         <AppButton variant="secondary" label="Skip" :disabled="working" data-pantry-use-skip @click="emit('close')" />
         <AppButton label="Update pantry" :disabled="!anyDiffers" :loading="working" data-pantry-use-update @click="update" />
       </div>
     </template>
     <template v-else>
-      <AppAlert v-if="failed">{{ failed }}</AppAlert>
       <div class="flex flex-wrap justify-end gap-3">
         <AppButton variant="secondary" label="Undo" :loading="working" data-pantry-use-undo @click="undo" />
         <AppButton label="Done" :disabled="working" data-pantry-use-done @click="emit('close')" />

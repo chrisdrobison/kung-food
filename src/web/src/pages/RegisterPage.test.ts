@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { pendingInvitation } from '@/features/invitations/pendingInvitation'
+import { expectToast } from '@/test/toasts'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 
@@ -104,7 +105,7 @@ describe('register page', () => {
     app.stop()
   })
 
-  it('shows a rejected passkey as an announced message and focuses it', async () => {
+  it('shows a rejected passkey in a toast', async () => {
     const app = await mountRoutedApp('/register', {
       ...ceremony,
       'POST /api/auth/register/finish': () =>
@@ -112,9 +113,7 @@ describe('register page', () => {
     })
     await fillIn(app)
 
-    const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
-    expect(alert.textContent).toContain('That passkey could not be verified. Try again.')
-    expect(document.activeElement).toBe(alert)
+    await expectToast('That passkey could not be verified. Try again.')
     app.stop()
   })
 
@@ -123,7 +122,7 @@ describe('register page', () => {
     const app = await mountRoutedApp('/register', ceremony)
     await fillIn(app)
 
-    expect(app.root.querySelector('[role="alert"]')?.textContent).toMatch(/closed or timed out/)
+    await expectToast(/closed or timed out/)
     expect(app.root.textContent).not.toContain('NotAllowedError')
     expect(app.input('Email').value).toBe('cook@example.com')
     app.stop()

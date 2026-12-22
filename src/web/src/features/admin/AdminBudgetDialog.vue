@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { failureOf } from '@/features/session/useSessionStore'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { saveHouseholdBudget, clearOwnBudget } from './adminHouseholdsSource'
 import { amountField, amountOf, budgetDialogTitle, budgetFieldLabel, budgetSentence, saveLabel, useDefaultLabel } from './adminHouseholdsText'
 
@@ -15,6 +15,7 @@ const emit = defineEmits<{ changed: [] }>()
 const field = ref('')
 const working = ref(false)
 const failure = ref<string | null>(null)
+useErrorToast(failure)
 const amount = computed(() => amountOf(field.value))
 
 watch(
@@ -52,7 +53,6 @@ const clear = () => run(() => clearOwnBudget(props.householdId))
     <form class="grid gap-3" @submit.prevent="save">
       <p>{{ budgetSentence }}</p>
       <AppField v-model="field" :label="budgetFieldLabel" suffix="USD" inputmode="decimal" />
-      <AppAlert v-if="failure">{{ failure }}</AppAlert>
     </form>
     <template #actions>
       <AppButton label="Cancel" variant="secondary" :disabled="working" @click="open = false" />

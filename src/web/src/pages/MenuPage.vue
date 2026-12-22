@@ -12,11 +12,13 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppMenu from '@/ui/AppMenu.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 const route = useRoute()
 const router = useRouter()
 const online = useOnline()
 const { menu, status, problem, missing, working, load, edit, remove, addDish, setScale, removeDish } = useMenu(String(route.params.menuId))
+useErrorToast(() => (status.value === 'ready' ? problem.value : null))
 
 const adding = ref(false)
 const editing = ref(false)
@@ -58,7 +60,6 @@ async function take() {
         </div>
       </div>
       <p v-if="!online" class="mt-3 text-ink-muted" data-menu-offline>{{ needsConnection }}</p>
-      <AppAlert v-if="problem && !adding && !editing && !confirming" class="mt-3 max-w-xl" data-menu-problem>{{ problem }}</AppAlert>
 
       <div class="mt-4 grid gap-8 lg:grid-cols-2 lg:items-start">
         <section aria-labelledby="menu-dishes-title">
@@ -69,7 +70,6 @@ async function take() {
               :key="dish.id"
               :dish="dish"
               :online="online"
-              :problem="problem"
               :set-scale="(scale) => setScale(dish.id, scale)"
               :remove="() => removeDish(dish.id)"
             />
@@ -79,16 +79,14 @@ async function take() {
         <MenuTimeline :menu="menu" />
       </div>
 
-      <MenuAddRecipeDialog v-if="adding" v-model:open="adding" :add="addDish" :on-menu="onMenu" :problem="problem" />
+      <MenuAddRecipeDialog v-if="adding" v-model:open="adding" :add="addDish" :on-menu="onMenu" />
       <MenuFormDialog
         v-model:open="editing"
         :menu="{ name: menu.name, date: menu.date, serveTime: menu.serveTime }"
         :save="edit"
-        :problem="problem"
       />
       <AppDialog v-if="confirming" :open="true" :title="`Delete ${menu.name}?`" @update:open="(now) => !now && (confirming = false)">
         <p data-menu-delete-confirm>Its recipes stay.</p>
-        <AppAlert v-if="problem" class="mt-3" data-menu-problem>{{ problem }}</AppAlert>
         <template #actions>
           <AppButton variant="secondary" label="Keep it" @click="confirming = false" />
           <AppButton label="Delete" :loading="working" data-menu-delete-yes @click="take" />

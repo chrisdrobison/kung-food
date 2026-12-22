@@ -3,7 +3,6 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { pendingInvitation, pendingSignUpInvite } from '@/features/invitations/pendingInvitation'
 import ContinueWithGoogle from '@/features/session/ContinueWithGoogle.vue'
-import { focusFirstError } from '@/features/session/focusFirstError'
 import { googleProblemIn } from '@/features/session/googleSignIn'
 import { passwordResetNoticeIn } from '@/features/session/passwordResetNotice'
 import { passkeysSupported, unsupportedMessage } from '@/features/session/passkeys'
@@ -13,23 +12,24 @@ import { useSessionStore } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
+import { useAppToast } from '@/ui/useAppToast'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 const session = useSessionStore()
 const providers = useProvidersStore()
 const route = useRoute()
 const router = useRouter()
-const form = ref<HTMLElement | null>(null)
 const failure = ref<string | null>(null)
+useErrorToast(failure, 'Could not sign you in')
 const working = ref(false)
-const passwordForm = ref<HTMLElement | null>(null)
 const email = ref('')
 const password = ref('')
 const passwordFailure = ref<string | null>(null)
+useErrorToast(passwordFailure, 'Could not sign you in')
 const passwordWorking = ref(false)
 const supported = passkeysSupported()
 const carried = computed(() => (typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {}))
-const notice = ref<HTMLElement | null>(null)
-const refused = computed(() => googleProblemIn(route))
+const toast = useAppToast()
 const changed = computed(() => passwordResetNoticeIn(route))
 
 onMounted(() => {
@@ -38,7 +38,8 @@ onMounted(() => {
     pendingSignUpInvite.forget()
   }
   void providers.load()
-  if (refused.value) void focusFirstError(notice.value)
+  const refused = googleProblemIn(route)
+  if (refused) toast.fail(refused.message, refused.title)
 })
 
 async function submit() {
@@ -48,7 +49,6 @@ async function submit() {
   working.value = false
   if (!result) return router.replace(returnTarget(route))
   failure.value = result.message
-  await focusFirstError(form.value)
 }
 
 async function submitPassword() {
@@ -58,7 +58,6 @@ async function submitPassword() {
   passwordWorking.value = false
   if (!result) return router.replace(returnTarget(route))
   passwordFailure.value = result.message
-  await focusFirstError(passwordForm.value)
 }
 </script>
 
@@ -69,18 +68,13 @@ async function submitPassword() {
       <h1 class="mt-4 text-2xl font-semibold">Sign in</h1>
     </div>
 
-    <div v-if="refused" ref="notice">
-      <AppAlert :title="refused.title">{{ refused.message }}</AppAlert>
-    </div>
-
     <AppAlert v-if="changed" tone="good" :title="changed.title">{{ changed.message }}</AppAlert>
 
-    <form ref="form" class="space-y-4" novalidate @submit.prevent="submit">
+    <form class="space-y-4" novalidate @submit.prevent="submit">
       <AppAlert v-if="!supported" tone="caution">{{ unsupportedMessage }}</AppAlert>
       <AppAlert v-else-if="session.status === 'unreachable'" tone="caution" title="You are offline">
         Signing in needs a connection.
       </AppAlert>
-      <AppAlert v-if="failure" title="Could not sign you in">{{ failure }}</AppAlert>
       <AppButton
         class="w-full"
         type="submit"
@@ -91,8 +85,7 @@ async function submitPassword() {
       />
     </form>
 
-    <form ref="passwordForm" class="space-y-4" novalidate @submit.prevent="submitPassword">
-      <AppAlert v-if="passwordFailure" title="Could not sign you in">{{ passwordFailure }}</AppAlert>
+    <form class="space-y-4" novalidate @submit.prevent="submitPassword">
       <AppField v-model="email" label="Email" type="email" name="email" autocomplete="email" />
       <AppField v-model="password" label="Password" type="password" name="password" autocomplete="current-password" />
       <AppButton

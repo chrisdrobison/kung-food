@@ -3,7 +3,6 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import CookbookFormDialog from '@/features/cookbook/CookbookFormDialog.vue'
 import CookbookTile from '@/features/cookbook/CookbookTile.vue'
-import { takeCookbookNotice } from '@/features/cookbook/cookbookNotice'
 import { failureMessage, recipeCount } from '@/features/cookbook/cookbookSource'
 import { useCookbookList } from '@/features/cookbook/useCookbooks'
 import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
@@ -14,7 +13,6 @@ import AppButton from '@/ui/AppButton.vue'
 const { status, data: cookbooks, failure, retry } = useCookbookList()
 const { data: shared } = useSharedCookbookList()
 const activity = useCookbookActivity()
-const notice = takeCookbookNotice()
 const router = useRouter()
 const creating = ref(false)
 
@@ -30,7 +28,6 @@ const created = (cookbook: { id: string }) => router.push(`/cookbooks/${cookbook
       </div>
       <AppButton label="New cookbook" data-new-cookbook @click="creating = true" />
     </div>
-    <AppAlert v-if="notice" tone="good" class="mt-4 sm:max-w-xl" data-cookbook-notice>{{ notice }}</AppAlert>
 
     <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading cookbooks…</p>
 

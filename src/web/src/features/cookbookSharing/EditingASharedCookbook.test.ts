@@ -7,6 +7,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, menuButton, menuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, pizzaWithDough, soup, soupId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -127,7 +128,7 @@ describe('a shared cookbook for an editor', () => {
 
     dialog()!.querySelector<HTMLButtonElement>('[data-take-out-confirm]')!.click()
 
-    await vi.waitFor(() => expect(text(app.root.querySelector('[data-cookbook-problem]'))).toContain(readOnly))
+    await expectToast(readOnly)
     expect(app.root.querySelectorAll('[data-shared-recipe]')).toHaveLength(2)
   })
 
@@ -152,7 +153,7 @@ describe('a shared cookbook for an editor', () => {
 
     altDown(app.root.querySelectorAll<HTMLElement>('[data-cookbook-recipe] [data-sort-handle]')[0]!)
 
-    await vi.waitFor(() => expect(text(app.root.querySelector('[data-cookbook-problem]'))).toContain(readOnly))
+    await expectToast(readOnly)
     expect([...app.root.querySelectorAll('[data-cookbook-recipe] [data-recipe-title]')].map((e) => text(e))).toEqual(['Lentil soup', 'Soda bread'])
   })
 })

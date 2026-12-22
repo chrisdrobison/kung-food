@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -130,8 +131,7 @@ describe('invitation links, on the account page', () => {
 
     invite(app).click()
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-invitations-problem]')).not.toBeNull())
-    expect(text(app.root.querySelector('[data-invitations-problem]'))).toContain('Only an owner can invite people.')
+    await expectToast('Only an owner can invite people.')
     expect(app.root.querySelector('[data-invitation-link]')).toBeNull()
     app.stop()
   })

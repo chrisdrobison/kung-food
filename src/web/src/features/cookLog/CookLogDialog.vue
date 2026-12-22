@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { CookLogEntryDetail, CookLogPlannedMeal, CookLogVerdictKind, CookLogVerdictRequest, EaterSummary, Fraction, PantryUseRowDetail } from '@/api'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import PantryUseStep from '@/features/pantry/PantryUseStep.vue'
 import { loadRecipeUse } from '@/features/pantry/pantrySource'
 import { NOTE_MAX_LENGTH, VERDICT_NOTE_MAX_LENGTH, fractionOfScale, scaleText, todayLocal, verdictOptions } from './cookLog'
@@ -46,6 +46,7 @@ const working = ref(false)
 const step = ref<'form' | 'use'>('form')
 const useRows = ref<PantryUseRowDetail[]>([])
 const problem = ref<string | null>(null)
+useErrorToast(problem)
 const dateError = ref<string | undefined>()
 const scaleError = ref<string | undefined>()
 const noteError = ref<string | undefined>()
@@ -209,7 +210,6 @@ async function save() {
         name="verdict-add-eater"
         data-verdict-add
       />
-      <AppAlert v-if="problem">{{ problem }}</AppAlert>
       <div class="flex flex-wrap justify-end gap-3">
         <AppButton variant="secondary" label="Cancel" :disabled="working" @click="open = false" />
         <AppButton type="submit" :label="entry ? 'Save changes' : 'Save'" :loading="working" data-cook-log-save />

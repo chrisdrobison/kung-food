@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { KnownFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppSheet from '@/ui/AppSheet.vue'
 import { useAppToast } from '@/ui/useAppToast'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { openDetector, readPhoto, startCamera, type Detector, type RunningCamera } from './barcodeReader'
 import PantryFoodChoices from './PantryFoodChoices.vue'
 import PantryFoodSearch from './PantryFoodSearch.vue'
@@ -29,6 +29,7 @@ const typing = ref(false)
 const typed = ref('')
 const photo = ref<File | null>(null)
 const refusal = ref<string | null>(null)
+useErrorToast(refusal)
 const result = ref<ScanResult | null>(null)
 const failure = ref<{ message: string; canChoose: boolean } | null>(null)
 const barcode = ref<string | null>(null)
@@ -212,7 +213,6 @@ onBeforeUnmount(() => {
           </div>
           <AppButton type="submit" label="Look up" data-pantry-scan-look-up />
         </form>
-        <AppAlert v-if="refusal" data-pantry-scan-refusal>{{ refusal }}</AppAlert>
       </template>
 
       <p v-else-if="step === 'looking'" class="text-ink-muted" role="status" data-pantry-scan-looking>Looking it up…</p>
@@ -245,7 +245,6 @@ onBeforeUnmount(() => {
             />
           </template>
         </template>
-        <AppAlert v-if="problem" data-pantry-scan-problem>{{ problem }}</AppAlert>
         <div class="flex justify-end gap-2">
           <AppButton variant="secondary" label="Scan again" data-pantry-scan-again @click="startScanning" />
           <AppButton v-if="shown" label="Put in pantry" :loading="working" :disabled="entries.length === 0" data-pantry-scan-confirm @click="putInPantry" />

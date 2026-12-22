@@ -8,12 +8,13 @@ import { modelIsAvailable } from '@/features/models/modelUsageSource'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
 import { failureOf } from '@/features/recipe/recipeSource'
 import { useMediaQuery } from '@/layout/useMediaQuery'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
+import { useAppToast } from '@/ui/useAppToast'
+import { useErrorToast } from '@/ui/useErrorToast'
 import AddCookbookRecipes from './AddCookbookRecipes.vue'
 import CookbookFormDialog from './CookbookFormDialog.vue'
 import CookbookOrderList from './CookbookOrderList.vue'
@@ -23,7 +24,6 @@ import FindDuplicatesSheet from './FindDuplicatesSheet.vue'
 import MoveToSectionDialog from './MoveToSectionDialog.vue'
 import SuggestSectionsSheet from './SuggestSectionsSheet.vue'
 import SuggestTagsSheet from './SuggestTagsSheet.vue'
-import { leaveCookbookNotice } from './cookbookNotice'
 import { type CookbookContents, deleteCookbookOf, failureMessage } from './cookbookSource'
 import CookbookActivityButton from '@/features/cookbookActivity/CookbookActivityButton.vue'
 import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
@@ -33,6 +33,7 @@ import { useCookbookRecipes } from './useCookbookRecipes'
 const props = defineProps<{ cookbook: CookbookContents }>()
 
 const router = useRouter()
+const toast = useAppToast()
 const household = useHouseholdStore()
 const wide = useMediaQuery('(min-width: 64rem)')
 const today = todayLocal()
@@ -47,7 +48,6 @@ const {
   saveState,
   problem,
   announcement,
-  notice,
   drop,
   step,
   dropSection,
@@ -65,6 +65,7 @@ const {
   acceptTags,
   sectionOf,
 } = useCookbookRecipes(props.cookbook.id, () => name.value, props.cookbook)
+useErrorToast(problem)
 
 const root = ref<HTMLElement | null>(null)
 const heading = ref<HTMLElement | null>(null)
@@ -75,6 +76,7 @@ const sharing = ref(false)
 const deleting = ref(false)
 const deleteWorking = ref(false)
 const deleteProblem = ref<string | null>(null)
+useErrorToast(deleteProblem)
 const newSection = ref(false)
 const renaming = ref<{ id: string; name: string } | null>(null)
 const renameOpen = ref(false)
@@ -82,6 +84,7 @@ const removingSection = ref<{ id: string; name: string } | null>(null)
 const removedName = ref('')
 const removeWorking = ref(false)
 const removeProblem = ref<string | null>(null)
+useErrorToast(removeProblem)
 const moving = ref<RecipeListItem | null>(null)
 const suggesting = ref(false)
 const finding = ref(false)
@@ -211,7 +214,7 @@ async function destroy() {
   deleteProblem.value = null
   try {
     await deleteCookbookOf(props.cookbook.id)
-    leaveCookbookNotice(`“${name.value}” was deleted. Its recipes are kept.`)
+    toast.say(`“${name.value}” was deleted. Its recipes are kept.`)
     deleting.value = false
     await router.replace({ name: 'cookbooks' })
   } catch (error) {
@@ -248,8 +251,6 @@ async function destroy() {
 
     <div class="mt-4 flex flex-col gap-3">
       <p role="status" class="text-sm text-ink-muted empty:sr-only" data-cookbook-saved>{{ saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : '' }}</p>
-      <AppAlert v-if="problem" class="sm:max-w-xl" data-cookbook-problem>{{ problem }}</AppAlert>
-      <AppAlert v-if="notice" tone="good" class="sm:max-w-xl" data-cookbook-notice>{{ notice }}</AppAlert>
       <p class="sr-only" role="status" aria-live="polite" data-cookbook-announcement>{{ announcement }}</p>
 
       <CookbookOrderList
@@ -293,12 +294,11 @@ async function destroy() {
       :focus-after="(id) => root?.querySelector<HTMLElement>(`[data-section-id='${id}']`)"
     />
     <SuggestTagsSheet v-model:open="tagging" :suggest="suggestTags" :accept="acceptTags" />
-    <FindDuplicatesSheet v-model:open="finding" :find="findDuplicates" :remove="remove" :problem="problem" />
+    <FindDuplicatesSheet v-model:open="finding" :find="findDuplicates" :remove="remove" />
     <CookbookSectionDialog v-model:open="renameOpen" :section="renaming" :submit="(typed) => renameSection(renaming!.id, typed)" />
     <AppDialog :open="removingSection !== null" title="Remove this section?" @update:open="!$event && (removingSection = null)">
       <div class="space-y-3">
         <p data-section-remove-warning>“{{ removedName }}” is removed. Its recipes stay in the cookbook.</p>
-        <AppAlert v-if="removeProblem">{{ removeProblem }}</AppAlert>
       </div>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="removeWorking" @click="removingSection = null" />
@@ -316,7 +316,6 @@ async function destroy() {
     <AppDialog v-model:open="deleting" title="Delete this cookbook?">
       <div class="space-y-3">
         <p data-delete-warning>“{{ name }}” is deleted. Its recipes are kept.</p>
-        <AppAlert v-if="deleteProblem">{{ deleteProblem }}</AppAlert>
       </div>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="deleteWorking" @click="deleting = false" />

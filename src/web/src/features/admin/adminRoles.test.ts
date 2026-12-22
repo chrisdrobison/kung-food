@@ -3,6 +3,7 @@ import type { AdminAccount, AdminAccountList } from '@/api'
 import { cook, problem, stubPasskeyBrowser } from '@/test/authFakes'
 import { chooseFromMenu, menuButton } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
@@ -106,7 +107,7 @@ describe('making and removing an admin', () => {
     await chooseFromMenu(menuFor(app, ana.email), 'Remove admin')
     press('Remove admin')
 
-    await vi.waitFor(() => expect(dialogText()).toContain('The server needs at least one admin.'))
+    await expectToast('The server needs at least one admin.')
     expect(app.where().path).toBe('/admin/accounts')
   })
 

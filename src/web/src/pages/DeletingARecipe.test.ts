@@ -7,6 +7,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { expectToast, toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const importId = '33333333-0000-4000-8000-000000000001'
@@ -130,7 +131,7 @@ describe('deleting a recipe', () => {
 
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
     expect(deletes(app)).toHaveLength(1)
-    await vi.waitFor(() => expect(app.root.querySelector('[data-list-notice]')?.textContent).toContain('“Lentil soup” was deleted.'))
+    await vi.waitFor(() => expect(toasts()).toEqual(['“Lentil soup” was deleted.']))
     await vi.waitFor(() => expect(app.root.textContent).toContain('Add your first recipe'))
     expect(app.root.querySelector(`a[href="/recipes/${soupId}"]`)).toBeNull()
     expect(await readOffline(`recipe:${householdId}:${soupId}`)).toBeUndefined()
@@ -144,7 +145,7 @@ describe('deleting a recipe', () => {
 
     inDialog('Delete recipe').click()
 
-    await vi.waitFor(() => expect(dialog()!.textContent).toContain('There is no recipe with that id in this household.'))
+    await expectToast('There is no recipe with that id in this household.')
     expect(app.where().fullPath).toBe(`/recipes/${soupId}`)
   })
 

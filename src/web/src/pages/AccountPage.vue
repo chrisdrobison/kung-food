@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AccountRow from '@/features/account/AccountRow.vue'
 import AccountRows from '@/features/account/AccountRows.vue'
 import AccountSection from '@/features/account/AccountSection.vue'
@@ -25,6 +25,8 @@ import StorageSection from '@/features/storage/StorageSection.vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppThemeToggle from '@/ui/AppThemeToggle.vue'
+import { useAppToast } from '@/ui/useAppToast'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 const openForm = provideOpenForm()
 
@@ -34,13 +36,13 @@ const household = useHouseholdStore()
 const roster = useEaters()
 const current = useHousehold()
 const route = useRoute()
-const notice = ref<HTMLElement | null>(null)
+const router = useRouter()
+const toast = useAppToast()
 const signOutFailure = ref<string | null>(null)
+useErrorToast(signOutFailure)
 const signingOut = ref(false)
 const switches = ref(0)
 
-const refused = computed(() => googleProblemIn(route))
-const linked = computed(() => route.query.linked === 'google' && methods.googleLinked)
 const passkeys = computed(() => Number(methods.methods?.passkeys ?? 0))
 const passkeyWords = computed(() => (passkeys.value === 1 ? '1 passkey' : `${passkeys.value} passkeys`))
 
@@ -57,20 +59,22 @@ watch(
 
 async function signOut() {
   signingOut.value = true
+  signOutFailure.value = null
   signOutFailure.value = (await session.signOut())?.message ?? null
   signingOut.value = false
 }
 
 onMounted(async () => {
+  const refused = googleProblemIn(route)
+  if (refused) toast.fail(refused.message, refused.title)
   void household.resolve().catch(() => undefined)
   void roster.load()
   void current.load()
   await methods.load()
-  await nextTick()
-  const message = notice.value?.querySelector<HTMLElement>('[role]')
-  if (!message) return
-  message.tabIndex = -1
-  message.focus()
+  if (route.query.linked === 'google' && methods.googleLinked) {
+    toast.say('Google is linked.')
+    await router.replace({ query: { ...route.query, linked: undefined } })
+  }
 })
 </script>
 
@@ -86,12 +90,6 @@ onMounted(async () => {
         <AppButton variant="secondary" label="Sign out" icon="lucide:log-out" :loading="signingOut" @click="signOut" />
       </div>
     </header>
-    <AppAlert v-if="signOutFailure" class="mt-3" data-sign-out-failed>{{ signOutFailure }}</AppAlert>
-
-    <div v-if="refused || linked" ref="notice" class="mt-4">
-      <AppAlert v-if="refused" :title="refused.title">{{ refused.message }}</AppAlert>
-      <AppAlert v-else tone="good" title="Google is linked" />
-    </div>
 
     <div class="mt-4">
       <HouseholdSection :view="current" :offline="methods.failed" />

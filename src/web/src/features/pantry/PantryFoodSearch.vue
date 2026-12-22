@@ -21,7 +21,7 @@ const props = withDefaults(
   }>(),
   { start: '', heldNote: 'Already here.' },
 )
-const emit = defineEmits<{ choose: [food: KnownFoodDetail]; typing: [] }>()
+const emit = defineEmits<{ choose: [food: KnownFoodDetail] }>()
 
 const text = ref(props.start)
 const found = ref<KnownFoodDetail[] | null>(null)
@@ -34,9 +34,6 @@ let pending: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 
 watch(text, search, { immediate: true })
-watch(text, (value) => {
-  if (value) emit('typing')
-})
 
 function search(value: string) {
   clearTimeout(timer)

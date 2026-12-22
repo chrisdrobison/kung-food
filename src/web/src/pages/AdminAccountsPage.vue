@@ -11,6 +11,7 @@ import { deleteAccountLabel } from '@/features/account/accountDeletionText'
 import AdminDisableDialog from '@/features/admin/AdminDisableDialog.vue'
 import AdminRoleDialog from '@/features/admin/AdminRoleDialog.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { enable } from '@/features/admin/adminDisableSource'
 import { disableLabel, enableLabel } from '@/features/admin/adminDisableText'
 import { failureOf, useSessionStore } from '@/features/session/useSessionStore'
@@ -110,6 +111,7 @@ const deletingOpen = computed({
   },
 })
 const enableFailure = ref<string | null>(null)
+useErrorToast(enableFailure)
 
 async function enableAccount(account: AdminAccountList['accounts'][number]) {
   enableFailure.value = null
@@ -154,7 +156,6 @@ const pageLink = (to: number) => ({ query: { search: shownSearch.value || undefi
     <AppSearchField v-model="draft" class="mt-3" label="Search by email or name" @clear="clear" @submit="commit" />
     <AppAlert v-if="failed" class="mt-3" tone="caution">Could not load the accounts. Check your connection and reload.</AppAlert>
     <template v-else-if="list">
-      <AppAlert v-if="enableFailure" class="mt-3">{{ enableFailure }}</AppAlert>
       <p v-if="Number(list.total) === 0 && shownSearch" class="mt-3">{{ noAccountsMatchText(shownSearch) }}</p>
       <p v-else class="mt-3">{{ accountCountText(list.total) }}</p>
       <ul class="mt-3 grid gap-3">

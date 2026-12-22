@@ -3,10 +3,10 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useOnline } from '@/features/export/useOnline'
 import { fractionOfScale } from '@/features/cookLog/cookLog'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { addMeal, failureMessage, needsConnection } from './planningSource'
 import { addDays, dayInWords, localDate, mondayOf, weekDays } from './weekDates'
 
@@ -23,6 +23,7 @@ const options = ref<{ label: string; value: string }[]>([])
 const planned = ref<string | null>(null)
 const working = ref(false)
 const problem = ref<string | null>(null)
+useErrorToast(problem)
 
 function show() {
   const today = localDate()
@@ -72,7 +73,6 @@ async function plan() {
       </div>
       <form v-else id="plan-this-form" class="space-y-3" @submit.prevent="plan">
         <AppSelect v-model="day" label="Day" :options="options" name="day" data-plan-this-day />
-        <AppAlert v-if="problem" data-plan-problem>{{ problem }}</AppAlert>
       </form>
       <template #actions>
         <AppButton variant="secondary" :label="planned ? 'Close' : 'Cancel'" @click="open = false" />

@@ -18,6 +18,7 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu from '@/ui/AppMenu.vue'
+import { useErrorToast } from '@/ui/useErrorToast'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,6 +37,7 @@ const thisWeek = computed(() => mondayOf(today.value))
 const days = computed(() => weekDays(monday.value))
 
 const { week, status, problem, load, refresh, add, edit, place, remove, skip, shop, propose, readWishes, accept } = usePlanWeek(monday)
+useErrorToast(() => (status.value === 'ready' ? problem.value : null))
 const shopping = useShoppingList()
 const shopOpen = ref(false)
 const suggestOpen = ref(false)
@@ -153,9 +155,8 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
             :propose="(days, without, nights, locked, leftoversNights, preferences, pantryFirst) => propose(days, today, without, nights, locked, leftoversNights, preferences, pantryFirst)"
             :read-wishes="readWishes"
             :accept="accept"
-            :problem="problem"
           />
-          <PlanShoppingButton v-model:open="shopOpen" :week="week" :today="today" :online="online" :add="shopWeek" :problem="problem" />
+          <PlanShoppingButton v-model:open="shopOpen" :week="week" :today="today" :online="online" :add="shopWeek" />
         </template>
         <AppMenu label="More for the plan" :items="[
             { label: 'Menus', icon: 'lucide:utensils-crossed', to: '/menus', data: { 'data-plan-menus': '' } },
@@ -179,7 +180,6 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
           <p v-if="suggestWhy" :id="suggestNoteId" data-plan-suggest-reason>{{ suggestWhy }}</p>
           <p v-if="shopWhy" :id="shopNoteId" data-plan-shop-reason>{{ shopWhy }}</p>
         </div>
-        <AppAlert v-if="problem && !adding && !leftovers && !shopOpen && !suggestOpen" class="max-w-xl" data-plan-problem>{{ problem }}</AppAlert>
         <p
           v-if="waitingThis + waitingLast > 0"
           class="max-w-2xl rounded-md bg-sunken px-3 py-2 text-sm xl:max-w-none"
@@ -220,7 +220,6 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
                 :key="meal.id"
                 :meal="meal"
                 :week="week"
-                :problem="problem"
                 :edit="(changes) => edit(meal.id, changes)"
                 :place="(target, position) => afterTaken(day, () => place(meal.id, target, position))"
                 :remove="() => afterTaken(day, () => remove(meal.id))"
@@ -255,7 +254,6 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
       :day="adding"
       :meals="week?.meals ?? []"
       :add="addMeal"
-      :problem="problem"
       @leftovers="((problem = null), (leftovers = { day: adding! }), (adding = null))"
       @update:open="(now) => !now && (adding = null)"
     />
@@ -266,7 +264,6 @@ async function afterTaken(day: string, action: () => Promise<boolean>) {
       :source="leftovers.source"
       :day="leftovers.day"
       :add="addMeal"
-      :problem="problem"
       @update:open="(now) => !now && (leftovers = null)"
     />
   </div>

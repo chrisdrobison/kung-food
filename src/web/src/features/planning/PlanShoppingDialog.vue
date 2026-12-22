@@ -18,7 +18,6 @@ const props = defineProps<{
   today: string
   /** The answer, or null when the change was not kept. */
   add: (mealIds: string[], leaveOutPantry: boolean) => Promise<WeekAddedToShoppingListDetail | null>
-  problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -155,7 +154,6 @@ const leftOutWords = computed(() => {
           {{ recipe.title }} is already on the list: its share is replaced, lines you left out included.
         </li>
       </ul>
-      <AppAlert v-if="problem" data-plan-problem>{{ problem }}</AppAlert>
     </form>
     <template #actions>
       <AppButton variant="secondary" :label="done ? 'Close' : 'Cancel'" @click="open = false" />

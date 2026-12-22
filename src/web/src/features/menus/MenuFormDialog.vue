@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import type { NewMenu } from '@/api'
 import { isDate, localDate } from '@/features/planning/weekDates'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
@@ -13,7 +12,6 @@ const props = defineProps<{
   menu?: NewMenu
   /** Whether the menu was kept. */
   save: (menu: NewMenu) => Promise<boolean>
-  problem?: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -63,7 +61,6 @@ async function submit() {
       <AppField v-model="name" label="Name" name="menu-name" autocomplete="off" :error="nameError" data-menu-name />
       <AppField v-model="date" label="Day" name="menu-date" type="date" :error="dateError" data-menu-date />
       <AppField v-model="serveTime" label="Serve at" name="menu-time" type="time" :error="timeError" data-menu-time />
-      <AppAlert v-if="problem" data-menu-problem>{{ problem }}</AppAlert>
     </form>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" :disabled="working" @click="open = false" />

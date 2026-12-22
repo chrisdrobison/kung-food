@@ -12,15 +12,13 @@ import type { DuplicatesFound } from './useCookbookRecipes'
 
 const props = defineProps<{
   find: () => Promise<DuplicatesFound>
-  /** True once the recipe is out of the cookbook; a refusal is in `problem`. */
+  /** True once the recipe is out of the cookbook; the page says why it was not. */
   remove: (recipeId: string) => Promise<boolean>
-  problem: string | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const stage = ref<'asking' | 'failed' | 'found'>('asking')
 const failure = ref<string | null>(null)
-const refusal = ref<string | null>(null)
 const groups = ref<DuplicateGroup[]>([])
 const recipes = ref(new Map<string, RecipeListItem>())
 const removing = ref<string | null>(null)
@@ -38,7 +36,6 @@ async function ask() {
   const mine = ++epoch
   stage.value = 'asking'
   failure.value = null
-  refusal.value = null
   removedAny.value = false
   try {
     const answer = await props.find()
@@ -99,15 +96,10 @@ async function take(id: string) {
   const before = order()
   const at = before.indexOf(id)
   removing.value = id
-  refusal.value = null
   try {
     const removed = await props.remove(id)
     if (mine !== epoch) return
-    if (!removed) {
-      await nextTick()
-      refusal.value = props.problem
-      return
-    }
+    if (!removed) return
     const after = await foundAfter(id)
     if (mine !== epoch) return
     removedAny.value = true
@@ -169,7 +161,6 @@ async function take(id: string) {
             </li>
           </ul>
         </template>
-        <AppAlert v-if="refusal" data-duplicates-refusal>{{ refusal }}</AppAlert>
         <div class="flex justify-end">
           <AppButton label="Done" data-duplicates-done @click="open = false" />
         </div>

@@ -6,6 +6,7 @@ import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soupId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const base = `/api/households/${householdId}`
@@ -228,7 +229,7 @@ describe('recording it', () => {
 
     form()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
 
-    await vi.waitFor(() => expect(text(form())).toContain('already has a cook log entry'))
+    await expectToast('already has a cook log entry')
     expect(row(app, 'm1').querySelector('[data-planned-ask]')).not.toBeNull()
   })
 })

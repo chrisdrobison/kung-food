@@ -7,6 +7,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, entryNamed, menuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast, toasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
 const bookId = '44444444-0000-4000-8000-000000000001'
@@ -61,7 +62,6 @@ const row = (label: string) => sheet()!.querySelector<HTMLElement>(`[data-sugges
 const tagTick = (label: string) => row(label).querySelector<HTMLElement>('[role="checkbox"]')!
 const recipeTicks = (label: string) => [...row(label).querySelectorAll<HTMLElement>('ul[aria-label] [role="checkbox"]')]
 const checked = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true'
-const announced = (app: App) => app.root.querySelector('[data-cookbook-announcement]')!.textContent
 const button = (label: string) => [...sheet()!.querySelectorAll('button')].find((b) => text(b) === label) as HTMLButtonElement | undefined
 
 async function openSheet(app: App) {
@@ -276,8 +276,7 @@ describe('adding the suggested tags', () => {
     })
     await vi.waitFor(() => expect(requests(app, 'GET', bookPath).length).toBe(before + 1))
     await vi.waitFor(() => expect(requests(app, 'GET', `${base}/recipes`).length).toBeGreaterThan(0))
-    await vi.waitFor(() => expect(text(app.root.querySelector('[data-cookbook-notice]'))).toBe('Tags added.'))
-    expect(announced(app)).toBe('Tags added.')
+    await vi.waitFor(() => expect(toasts()).toEqual(['Tags added.']))
   })
 
   it('loads the cookbook again, closes the sheet and says so when someone else changed it', async () => {
@@ -294,8 +293,7 @@ describe('adding the suggested tags', () => {
     button('Add tags')!.click()
 
     await vi.waitFor(() => expect(sheet()).toBeNull())
-    await vi.waitFor(() => expect(text(app.root.querySelector('[data-cookbook-problem]'))).toBe('The cookbook changed. Ask again.'))
-    expect(app.root.querySelector('[data-cookbook-notice]')).toBeNull()
+    await expectToast('The cookbook changed. Ask again.')
   })
 
   it('keeps the sheet open with its ticks when the server refuses a label', async () => {
@@ -306,9 +304,8 @@ describe('adding the suggested tags', () => {
 
     button('Add tags')!.click()
 
-    await vi.waitFor(() => expect(text(sheet()!.querySelector('[data-suggest-refusal]'))).toContain('A tag name is not valid'))
+    await expectToast('A tag name is not valid')
     expect(summary()).toBe('2 tags go on 2 recipes.')
     expect(recipeTicks('Pasta').map(checked)).toEqual([false, true])
-    expect(app.root.querySelector('[data-cookbook-problem]')).toBeNull()
   })
 })
