@@ -23,6 +23,11 @@ public static class LoggingExtensions
             {
                 logger
                     .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+                    .MinimumLevel.Override(
+                        "Microsoft.EntityFrameworkCore.Database.Command",
+                        LogEventLevel.Warning
+                    )
+                    .MinimumLevel.Override("Npgsql.Command", LogEventLevel.Warning)
                     .ReadFrom.Configuration(configuration)
                     .Enrich.FromLogContext()
                     .WriteTo.Console(outputTemplate: ConsoleTemplate);
