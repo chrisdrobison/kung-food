@@ -160,6 +160,14 @@
   --kf-mark: #f2b632;
   --kf-mark-ink: #1b1503;
 
+  /* The colours of the people's initials, the same in both themes, under --kf-mark-ink. */
+  --kf-person-1: #f2b632;
+  --kf-person-2: #9cc9e3;
+  --kf-person-3: #d9b7dd;
+  --kf-person-4: #f4b9a0;
+  --kf-person-5: #a9d3a4;
+  --kf-person-6: #ddcca6;
+
   --kf-good-bg: var(--kf-accent-soft);
   --kf-good-ink: var(--kf-accent-soft-ink);
   --kf-good-line: #c5e1d4;

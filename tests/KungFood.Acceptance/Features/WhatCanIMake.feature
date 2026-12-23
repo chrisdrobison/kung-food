@@ -21,7 +21,7 @@ Feature: What can I make
     And I open my shopping list
     Then the shopping list has only "leek"
 
-  Scenario: Turning on What can I make lists the recipes by fewest things to buy
+  Scenario: Ordering by fewest to buy lists the recipes by fewest things to buy
     Given "Casey Cook" has created an account and is signed in
     And my household has a recipe "Leek rice" with the lines:
       | line       |
@@ -40,7 +40,7 @@ Feature: What can I make
     And I add the location "Cupboard" to the pantry
     And I add "rice" to "Cupboard" in the pantry
     And I open my recipes
-    And I turn on What can I make
+    And I order my recipes by fewest to buy
     Then the recipes are listed with their words:
       | title     | words          |
       | Rice bowl | Nothing to buy |

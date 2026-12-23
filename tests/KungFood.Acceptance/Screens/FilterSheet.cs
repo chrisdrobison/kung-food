@@ -5,10 +5,10 @@ using static Microsoft.Playwright.Assertions;
 
 namespace KungFood.Acceptance.Screens;
 
-/// <summary>The sheet the recipe list's Filter button opens.</summary>
+/// <summary>The sheet the recipe list's Filters button opens.</summary>
 public sealed class FilterSheet(Device device)
 {
-    public ILocator Sheet => device.Page.GetByRole(AriaRole.Dialog, new() { Name = "Filter" });
+    public ILocator Sheet => device.Page.GetByRole(AriaRole.Dialog, new() { Name = "Filters" });
 
     public async Task OpenAsync()
     {

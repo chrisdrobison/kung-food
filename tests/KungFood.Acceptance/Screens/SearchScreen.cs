@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using KungFood.Acceptance.Support;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
@@ -10,7 +11,7 @@ public sealed class SearchScreen(Device device)
 
     private ILocator Field => Main.GetByRole(AriaRole.Searchbox, new() { Name = "Search recipes" });
 
-    private ILocator Results => Main.GetByRole(AriaRole.Listitem);
+    private ILocator Results => Main.Locator("[data-recipe-list] > li");
 
     public Task SearchForAsync(string text) => Field.FillAsync(text);
 
@@ -28,7 +29,10 @@ public sealed class SearchScreen(Device device)
         else
         {
             await _filter
-                .Sheet.GetByRole(AriaRole.Button, new() { Name = name, Exact = true })
+                .Sheet.GetByRole(
+                    AriaRole.Button,
+                    new() { NameRegex = new Regex($"^{Regex.Escape(name)} \\(\\d+\\)$") }
+                )
                 .ClickAsync();
             await Expect(chosen).ToHaveCountAsync(1);
         }

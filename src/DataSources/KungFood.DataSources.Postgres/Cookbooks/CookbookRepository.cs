@@ -36,6 +36,21 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                 .ThenBy(c => c.Id),
         ];
 
+    public async Task<IReadOnlyList<CookbookMembership>> ListMembershipsAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.RunInHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .CookbookRecipes.AsNoTracking()
+                    .Where(r => r.HouseholdId == householdId)
+                    .Select(r => new CookbookMembership(r.RecipeId, r.CookbookId))
+                    .ToListAsync(cancellationToken),
+            cancellationToken
+        );
+
     public Task<Domain.Cookbooks.Cookbook?> FindAsync(
         Guid householdId,
         Guid cookbookId,

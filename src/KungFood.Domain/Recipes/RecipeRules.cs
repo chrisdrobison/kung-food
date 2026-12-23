@@ -16,7 +16,7 @@ public static class RecipeRules
     public const int NotesMax = 20;
     public const int NoteTextMaxLength = 2000;
     public const int SearchMaxLength = 200;
-    public const int SearchResultLimit = 50;
+    public const int SearchResultLimit = 200;
 
     public static readonly Rational YieldAmountMax = 100_000;
 

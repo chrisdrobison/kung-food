@@ -32,3 +32,5 @@ Treating a food past its date as to buy on recipes, a mark by date on each ingre
 ## Not chosen
 
 1. **Sending every date and letting the browser decide the window.** The rule would live outside the Domain, and the planner and the page could disagree.
+
+Added later: see [0172](0172-the-recipe-list-shows-verdicts-and-filters-on-the-device.md): "Use soon" is chosen in the Filters panel.

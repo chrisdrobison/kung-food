@@ -11870,7 +11870,7 @@
           "Recipes"
         ],
         "summary": "Lists the household\u0027s recipes, or searches them.",
-        "description": "With a non-blank \u0060q\u0060 (trimmed, at most 200 characters) only the recipes that match it are listed, best first and at most 50.\nA recipe matches when its title, ingredient lines, notes or steps hold the words of \u0060q\u0060 in any form (\u0022tomatoes\u0022 finds \u0022tomato\u0022),\nor when its title or ingredient lines hold a word that nearly spells one, ignoring accents and case. A result whose match is not in\nthe title says where in \u0060match\u0060. Quotes and a leading minus in \u0060q\u0060 work as in a web search; nothing typed is a syntax error.",
+        "description": "With a non-blank \u0060q\u0060 (trimmed, at most 200 characters) only the recipes that match it are listed, best first and at most 200.\nA recipe matches when its title, ingredient lines, notes or steps hold the words of \u0060q\u0060 in any form (\u0022tomatoes\u0022 finds \u0022tomato\u0022),\nor when its title or ingredient lines hold a word that nearly spells one, ignoring accents and case. A result whose match is not in\nthe title says where in \u0060match\u0060. Quotes and a leading minus in \u0060q\u0060 work as in a web search; nothing typed is a syntax error.",
         "operationId": "ListRecipes",
         "parameters": [
           {
@@ -23028,9 +23028,60 @@
             ],
             "description": "The recipe\u0027s total time in minutes, or when it has none but has both prep and cook time, their sum: the time the recipe page shows. Absent when neither.",
             "format": "int32"
+          },
+          "verdicts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RecipeListVerdictDetail"
+            },
+            "description": "The newest verdict of each eater in the household now, in the household\u0027s order. Absent when there is none, and in a cookbook\u0027s list."
+          },
+          "cookbookIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The household\u0027s cookbooks that hold the recipe. Absent when none does, and in a cookbook\u0027s list."
           }
         },
         "description": "One recipe in a list."
+      },
+      "RecipeListVerdictDetail": {
+        "required": [
+          "eaterId",
+          "eaterName",
+          "verdict",
+          "cookedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "eaterId": {
+            "type": "string",
+            "description": "The eater\u0027s id.",
+            "format": "uuid"
+          },
+          "eaterName": {
+            "type": "string",
+            "description": "The name the eater has now."
+          },
+          "verdict": {
+            "description": "What the eater thought.",
+            "$ref": "#/components/schemas/CookLogVerdictKind"
+          },
+          "cookedOn": {
+            "type": "string",
+            "description": "The date of the cook that holds this verdict.",
+            "format": "date"
+          }
+        },
+        "description": "An eater\u0027s newest verdict on a recipe, on a list."
       },
       "RecipeMatchDetail": {
         "required": [

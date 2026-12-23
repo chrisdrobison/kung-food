@@ -34,3 +34,5 @@ Epic 340, issue 342. After [0084](0084-control-sizes-follow-the-pointer.md) the 
 3. **Live counts** (pushed over SignalR). A read at the moments above is enough for a household.
 
 Added later: see [0169](0169-green-bars-new-type-and-two-greens.md) for the side bar, which no longer has a Tags group.
+
+Added later: see [0172](0172-the-recipe-list-shows-verdicts-and-filters-on-the-device.md): the recipe list's quick filters and Filters panel, which replace the chip row and the Filter sheet.

@@ -42,3 +42,5 @@ Added later: see [ADR 0108](0108-leave-the-pantry-off-a-weeks-list.md): the pant
 2. **Hiding the recipes that need shopping.** A household that wants the store sometimes would lose recipes from view; ordering gives the same help without it.
 
 Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): a line the catalogue does not know is on hand when an own item has its words.
+
+Added later: see [0172](0172-the-recipe-list-shows-verdicts-and-filters-on-the-device.md): "Can make now", and the order in the Filters panel, which replace the "What can I make" toggle.

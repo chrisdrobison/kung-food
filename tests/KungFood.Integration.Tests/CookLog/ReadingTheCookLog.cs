@@ -1,6 +1,8 @@
 using FluentResults;
+using KungFood.Application.Eaters;
 using KungFood.Application.Recipes;
 using KungFood.Domain.CookLog;
+using KungFood.Domain.Eaters;
 using KungFood.Domain.Recipes;
 using KungFood.Integration.Tests.UseCases;
 using TUnit.Assertions.Enums;
@@ -79,6 +81,60 @@ public class ReadingTheCookLog
             .IsEqualTo(Today.AddDays(-3));
         await Assert.That(listed.Single(r => r.Id == soup.Id).LastCookedOn).IsNull();
         await Assert.That(searched.Single().LastCookedOn).IsEqualTo(Today.AddDays(-3));
+    }
+
+    [Test]
+    public async Task The_recipe_list_and_search_give_each_present_eaters_newest_verdict_under_the_name_they_have_now()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var samEater = await App.AddEater(sam, "Sam");
+        var robin = await App.AddEater(sam, "Robin");
+        var alex = await App.AddEater(sam, "Alex");
+        var curry = await App.MakeRecipe(sam, "Curry");
+        var soup = await App.MakeRecipe(sam, "Soup");
+        await App.RecordSuccessfullyAsync(
+            sam,
+            curry,
+            CreateCookLogDraft(
+                Today.AddDays(-200),
+                verdicts:
+                [
+                    CreateVerdictDraft(samEater.Id, Verdict.Loved),
+                    CreateVerdictDraft(robin.Id, Verdict.Liked),
+                    CreateVerdictDraft(alex.Id, Verdict.Refused),
+                ]
+            )
+        );
+        await App.RecordSuccessfullyAsync(
+            sam,
+            curry,
+            CreateCookLogDraft(
+                Today.AddDays(-170),
+                verdicts: [CreateVerdictDraft(samEater.Id, Verdict.Tolerated)]
+            )
+        );
+        await App.Send<Result<Eater>>(new UpdateEater(sam, robin.Id, "Robyn", []));
+        await App.Send<Result>(new RemoveEater(sam, alex.Id));
+
+        var listed = (
+            await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(sam))
+        ).Value;
+        var searched = (
+            await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(sam, "Curry"))
+        ).Value;
+
+        ListedVerdict[] expected =
+        [
+            new(robin.Id, "Robyn", Verdict.Liked, Today.AddDays(-200)),
+            new(samEater.Id, "Sam", Verdict.Tolerated, Today.AddDays(-170)),
+        ];
+        await Assert
+            .That(listed.Single(r => r.Id == curry.Id).Verdicts!)
+            .IsEquivalentTo(expected, CollectionOrdering.Matching);
+        await Assert
+            .That(searched.Single().Verdicts!)
+            .IsEquivalentTo(expected, CollectionOrdering.Matching);
+        await Assert.That(listed.Single(r => r.Id == soup.Id).Verdicts).IsNull();
     }
 
     [Test]

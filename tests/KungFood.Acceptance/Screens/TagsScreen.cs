@@ -69,7 +69,7 @@ public sealed class TagsScreen(Device device)
 
     public async Task ShouldListAsync(IReadOnlyList<string> titles, string? status)
     {
-        await Expect(Main.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(titles.Count);
+        await Expect(Main.Locator("[data-recipe-list] > li")).ToHaveCountAsync(titles.Count);
         foreach (var title in titles)
             await Expect(Main.GetByRole(AriaRole.Link, new() { Name = title })).ToBeVisibleAsync();
         if (status is not null)

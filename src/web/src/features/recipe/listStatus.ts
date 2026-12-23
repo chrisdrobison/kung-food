@@ -1,25 +1,21 @@
-import { listWords } from './tags'
-
 export interface ListStatus {
   /** The search text, trimmed; empty when there is none. */
   term: string
-  /** The labels of the tags the list is filtered by. */
-  tags: readonly string[]
-  count: number
-  /** The name of the cookbook the list is filtered by, when it is. */
-  cookbook?: string
+  shown: number
+  /** How many recipes the household has. */
+  total: number
+  /** Whether a filter is narrowing what would be shown without it. */
+  filtered: boolean
 }
 
-const pluraliseRecipe = (count: number) => (count === 1 ? 'recipe' : 'recipes')
+export const formatRecipeCount = (shown: number, total: number) => `${shown} of ${total} ${total === 1 ? 'recipe' : 'recipes'}`
 
-/** What the list says it is showing when it is a search, a tag filter, a cookbook, or any of them together. */
-export function formatListStatus({ term, tags, count, cookbook }: ListStatus): string {
-  const narrowed = [tags.length > 0 ? `tagged ${listWords(tags)}` : '', cookbook === undefined ? '' : `in the cookbook ${cookbook}`]
-    .filter(Boolean)
-    .join(' ')
+/** What the list says it is showing when it is a search, filtered, or both; empty otherwise. */
+export function formatListStatus({ term, shown, total, filtered }: ListStatus): string {
   if (term) {
-    const match = count === 0 ? 'No recipes match' : `${count} ${count === 1 ? 'recipe matches' : 'recipes match'}`
-    return `${match} "${term}"${narrowed ? ` ${narrowed}` : ''}.`
+    if (shown === 0) return `No recipes match "${term}"${filtered ? ' with these filters' : ''}.`
+    return `${shown} ${shown === 1 ? 'recipe matches' : 'recipes match'} "${term}".`
   }
-  return count === 0 ? `No recipes ${narrowed}.` : `${count} ${pluraliseRecipe(count)} ${narrowed}.`
+  if (!filtered) return ''
+  return shown === 0 ? 'No recipes match these filters.' : `${formatRecipeCount(shown, total)}.`
 }

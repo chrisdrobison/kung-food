@@ -30,8 +30,8 @@ public sealed class WhatCanIMakeSteps(AppScreens screens, RecipeSeeder recipes)
     public Task ThenTheShoppingListHasOnly(string foodId) =>
         screens.Shopping.ShouldHaveOnlyAsync(foodId);
 
-    [When("I turn on What can I make")]
-    public Task WhenITurnOnWhatCanIMake() => screens.Recipes.TurnOnWhatCanIMakeAsync();
+    [When("I order my recipes by fewest to buy")]
+    public Task WhenIOrderByFewestToBuy() => screens.Recipes.OrderByFewestToBuyAsync();
 
     [Then("the recipes are listed with their words:")]
     public Task ThenTheRecipesAreListed(DataTable recipes) =>

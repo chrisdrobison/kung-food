@@ -139,6 +139,3 @@ export function getTagNameRefusal(typed: string): string | null {
   if (name.includes(',')) return 'A tag cannot have a comma.'
   return null
 }
-
-/** "a", "a and b", "a, b and c". */
-export const listWords = joinWords

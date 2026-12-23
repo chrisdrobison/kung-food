@@ -22,17 +22,20 @@ public sealed class RecipesScreen(Device device)
             )
             .ToHaveCountAsync(count);
 
-    public async Task TurnOnWhatCanIMakeAsync()
+    public async Task OrderByFewestToBuyAsync()
     {
-        var toggle = device.Page.GetByRole(AriaRole.Button, new() { Name = "What can I make" });
-        await toggle.ClickAsync();
-        await Expect(toggle).ToHaveAttributeAsync("aria-pressed", "true");
+        var filter = new FilterSheet(device);
+        await filter.OpenAsync();
+        var order = filter.Sheet.GetByRole(AriaRole.Button, new() { Name = "Fewest to buy" });
+        await order.ClickAsync();
+        await Expect(order).ToHaveAttributeAsync("aria-pressed", "true");
+        await filter.CloseAsync();
     }
 
     public async Task ShouldListInOrderAsync(IEnumerable<(string Title, string Words)> recipes)
     {
         var expected = recipes.ToList();
-        var items = Main.Locator("[data-recipe-list] li");
+        var items = Main.Locator("[data-recipe-list] > li");
         await Expect(items).ToHaveCountAsync(expected.Count);
         for (var at = 0; at < expected.Count; at++)
         {

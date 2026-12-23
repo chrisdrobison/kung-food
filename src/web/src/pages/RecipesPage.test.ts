@@ -39,7 +39,7 @@ describe('the recipes list', () => {
           ]),
       })
     const links = [...app.root.querySelectorAll<HTMLAnchorElement>('main ul a[data-recipe-card]')]
-    expect(links.map((a) => a.textContent?.trim())).toEqual(['Zucchini bread', 'Apple pie'])
+    expect(links.map((a) => a.querySelector('[data-recipe-title]')!.textContent)).toEqual(['Zucchini bread', 'Apple pie'])
     expect(links[0]!.getAttribute('href')).toBe(`/recipes/${soupId}`)
   })
 
@@ -54,7 +54,7 @@ describe('the recipes list', () => {
     expect(link.className).toContain('max-sm:flex-col')
     expect(link.className).toContain('max-sm:justify-center')
     expect(link.parentElement!.className).toContain('max-sm:items-center')
-    expect(link.closest('[data-recipe-card-box]')!.className).toContain('items-center')
+    expect(link.closest('[data-recipe-card-box]')!.className).toContain('max-sm:justify-center')
   })
 
   it('offers the four ways to add a recipe in a menu, with Add as the one filled button', async () => {

@@ -185,7 +185,7 @@ describe('the cook log on a recipe', () => {
     expect('plannedMeal' in sent).toBe(false)
   })
 
-  it('shows on the recipe list when a recipe was last cooked, and nothing for one never cooked', async () => {
+  it('shows on the recipe list when a recipe was last cooked, and says so of one never cooked', async () => {
     const item = { id: soupId, title: 'Lentil soup', createdAt: '2026-12-01T10:00:00Z', tags: [] as string[] }
     const never = { ...item, id: '22222222-0000-4000-8000-000000000009', title: 'Soda bread' }
     stubViewport(1360)
@@ -194,8 +194,7 @@ describe('the cook log on a recipe', () => {
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-recipe-list] li')).toHaveLength(2))
 
     const marks = app.root.querySelectorAll('[data-recipe-line]')
-    expect(marks).toHaveLength(1)
-    expect(readText(marks[0]!)).toBe('Cooked on 1 January 2000')
+    expect([...marks].map((mark) => readText(mark))).toEqual(['Cooked on 1 January 2000', 'Never cooked'])
   })
 
   it('keeps Edit and Delete of an entry in a menu named for its date, Delete last and as a danger', async () => {

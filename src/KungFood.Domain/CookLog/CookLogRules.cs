@@ -1,3 +1,4 @@
+using KungFood.Domain.Eaters;
 using KungFood.Kitchen;
 
 namespace KungFood.Domain.CookLog;
@@ -59,6 +60,39 @@ public static class CookLogRules
                 .ThenByDescending(e => e.RecordedAt)
                 .ThenByDescending(e => e.Id),
         ];
+
+    /// <summary>
+    /// The newest verdict of each eater on the roster, by recipe, in the roster's order and under the roster's names.
+    /// <paramref name="recent"/> holds each eater's verdicts on a recipe newest first. A recipe with none has no entry.
+    /// </summary>
+    public static IReadOnlyDictionary<Guid, IReadOnlyList<ListedVerdict>> ListNewestVerdicts(
+        IReadOnlyList<RecipeEaterVerdict> recent,
+        IReadOnlyList<Eater> roster
+    )
+    {
+        var places = roster
+            .Select((eater, at) => (eater, at))
+            .ToDictionary(x => x.eater.Id, x => x);
+        return recent
+            .Where(v => places.ContainsKey(v.EaterId))
+            .GroupBy(v => v.RecipeId)
+            .ToDictionary(
+                recipe => recipe.Key,
+                recipe =>
+                    (IReadOnlyList<ListedVerdict>)
+                        [
+                            .. recipe
+                                .DistinctBy(v => v.EaterId)
+                                .OrderBy(v => places[v.EaterId].at)
+                                .Select(v => new ListedVerdict(
+                                    v.EaterId,
+                                    places[v.EaterId].eater.Name,
+                                    v.Verdict,
+                                    v.CookedOn
+                                )),
+                        ]
+            );
+    }
 
     /// <summary>The summary of the entries of one recipe, or null when there are none.</summary>
     public static CookLogSummary? Summarise(IEnumerable<CookLogEntry> entries)

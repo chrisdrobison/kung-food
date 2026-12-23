@@ -1,39 +1,56 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import type { RecipeListItem } from '@/api'
+import type { CookLogEntryDetail, RecipeListItem } from '@/api'
 import { getTodayDate } from '@/features/planning/weekDates'
+import { useOnline } from '@/features/export/useOnline'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import CookLogDialog from '@/features/cookLog/CookLogDialog.vue'
+import { formatScaleText } from '@/features/cookLog/cookLog'
+import { getFailureMessage, loadCookLog, refreshSummary } from '@/features/cookLog/cookLogSource'
 import { sortByFewestToBuy, formatFitStatus, formatFitWords, sortBySoonestExpiry, formatUseSoonStatus, formatUseSoonWords } from '@/features/pantry/pantryFit'
 import { useRecipeFits } from '@/features/pantry/useRecipeFits'
-import { formatListStatus } from '@/features/recipe/listStatus'
+import { formatListStatus, formatRecipeCount } from '@/features/recipe/listStatus'
 import { formatPhoneLine } from '@/features/cookbookActivity/cookbookActivityText'
 import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
-import { parseCookbookIdFromAddress } from '@/features/cookbook/cookbookFilter'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
 import RecipeFilterSheet from '@/features/recipe/RecipeFilterSheet.vue'
-import { pickTopEntries } from '@/features/recipe/sideBarEntries'
-import { TAG_FILTER_MAX, countTags, renameTagIn, buildTagKey, parseTagsFromAddress, type TagCount } from '@/features/recipe/tags'
+import {
+  buildFilterQuery,
+  countByCookbook,
+  countByTag,
+  countFiltersOn,
+  filterRecipes,
+  hasEverything,
+  noFilters,
+  parseFiltersFromAddress,
+  parseOrderFromAddress,
+  type ListOrder,
+  type RecipeFilters,
+} from '@/features/recipe/recipeFilters'
+import { TAG_FILTER_MAX, countTags, renameTagIn, buildTagKey, type TagCount } from '@/features/recipe/tags'
 import { useCookbooksAndTagsStore } from '@/features/recipe/useCookbooksAndTagsStore'
 import { useRecipeList } from '@/features/recipe/useRecipes'
 import { useRecipeSearch } from '@/features/recipe/useRecipeSearch'
+import { isAwaitingVerdict, listPeople } from '@/features/recipe/verdicts'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { useMediaQuery } from '@/ui/useMediaQuery'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import AppIcon from '@/ui/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
-import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 
 const searchPause = 250
 const searchMaxLength = 200
-const needsConnection = 'Cookbooks need a connection.'
 
-const { status, data: recipes, failure, fromCache, retry } = useRecipeList()
+const { status, data: recipes, failure, fromCache, retry, reload } = useRecipeList()
 const today = getTodayDate()
 const household = useHouseholdStore()
 const activity = useCookbookActivity()
+const online = useOnline()
 
 const route = useRoute()
 const router = useRouter()
@@ -75,73 +92,182 @@ watch(
 onBeforeUnmount(() => clearTimeout(timer))
 
 const ready = computed(() => status.value === 'ready' && (recipes.value?.length ?? 0) > 0)
+const total = computed(() => recipes.value?.length ?? 0)
 const term = computed(() => (ready.value ? readSearchFromAddress() : ''))
-const selected = computed(() => (ready.value ? parseTagsFromAddress(route.query.tag) : []))
-const cookbookId = computed(() => (ready.value ? parseCookbookIdFromAddress(route.query.cookbook) : null))
-const filtering = computed(() => !!term.value || selected.value.length > 0 || !!cookbookId.value)
-const search = useRecipeSearch(term, selected, cookbookId)
-const pantryOn = computed(() => ready.value && (route.query.sort === 'pantry' || route.query.sort === 'expiring'))
-const expiring = computed(() => pantryOn.value && route.query.sort === 'expiring')
-const pantry = useRecipeFits(pantryOn)
+const search = useRecipeSearch(term)
 
 const groups = useCookbooksAndTagsStore()
 onMounted(() => void groups.refresh(true))
 const desktop = useMediaQuery('(min-width: 64rem)')
+const wide = useMediaQuery('(min-width: 80rem)')
+const roomy = useMediaQuery('(min-width: 40rem)')
+const filterOpen = ref(false)
+
+const address = computed(() => (ready.value ? parseFiltersFromAddress(route.query) : noFilters))
+const order = computed(() => (ready.value ? parseOrderFromAddress(route.query.sort) : null))
+const people = computed(() => listPeople(recipes.value ?? []))
+
+const pantry = useRecipeFits(ready)
+const pantryReasons = { empty: 'Your pantry is empty.', offline: 'The pantry needs a connection.', failed: 'Could not check the pantry.' }
+const pantryProblem = computed(() => {
+  const state = online.value ? pantry.state.value : 'offline'
+  return state === 'empty' || state === 'offline' || state === 'failed' ? state : null
+})
+const fits = computed(() => (pantryProblem.value ? null : pantry.fits.value))
+const wantsPantry = computed(() => address.value.makeNow || !!order.value)
+const waiting = computed(() => address.value.makeNow && !pantryProblem.value && !fits.value)
+
+/** The filters in force: people the list does not know are left out, and "can make now" when the pantry cannot answer. */
+const applied = computed<RecipeFilters>(() => ({
+  ...address.value,
+  liked: address.value.liked.filter((id) => people.value.some((person) => person.id === id)),
+  makeNow: address.value.makeNow && !pantryProblem.value,
+}))
+const filtersOn = computed(() => countFiltersOn(applied.value))
 
 const cookbooksOffline = computed(() => groups.cookbooksOffline)
-const cookbookName = computed(() => groups.cookbooks.find((cookbook) => cookbook.id === cookbookId.value)?.name)
-const cookbookGone = computed(() => !!cookbookId.value && search.failure.value?.kind === 'notFound')
-const failureShown = computed(() => !!search.failure.value && !(cookbookId.value && cookbooksOffline.value))
-const failureWords = computed(() => {
-  const failure = search.failure.value
-  if (!failure) return ''
-  if (cookbookId.value && failure.kind === 'unreachable') return needsConnection
-  return cookbookGone.value ? 'That cookbook is not in this household.' : failure.message
+const cookbookProblem = computed(() => {
+  const id = applied.value.cookbook
+  if (!id) return ''
+  if (cookbooksOffline.value) return 'Cookbooks need a connection.'
+  const known = groups.cookbooks.some((cookbook) => cookbook.id === id) || (recipes.value ?? []).some((recipe) => recipe.cookbookIds?.includes(id))
+  return groups.loaded && !known ? 'That cookbook is not in this household.' : ''
 })
 
+const listShown = ref(false)
+watch(
+  [status, term],
+  () => {
+    if (status.value === 'ready' && !term.value) listShown.value = true
+  },
+  { immediate: true },
+)
+
+/** What the filters narrow: the search's answer, or every recipe. */
+const found = computed<RecipeListItem[] | null>(() => {
+  if (!term.value) return recipes.value
+  if (search.failure.value) return null
+  return search.results.value ?? (listShown.value ? recipes.value : null)
+})
+const shown = computed(() => (found.value && !cookbookProblem.value && !waiting.value ? filterRecipes(found.value, applied.value, fits.value) : null))
+const rows = computed(() => {
+  if (!shown.value || !order.value || !fits.value) return shown.value
+  return (order.value === 'expiring' ? sortBySoonestExpiry : sortByFewestToBuy)(shown.value, (recipe) => fits.value?.get(recipe.id))
+})
+
+const fitWordsShown = computed(() => (applied.value.makeNow || !!order.value) && !!fits.value)
+const getWords = (recipe: RecipeListItem) => {
+  const fit = fitWordsShown.value ? fits.value?.get(recipe.id) : undefined
+  return fit ? formatFitWords(fit) : undefined
+}
+const getUseSoonWords = (recipe: RecipeListItem) => {
+  const fit = fitWordsShown.value ? fits.value?.get(recipe.id) : undefined
+  return fit ? formatUseSoonWords(fit, today) : undefined
+}
+
+const answered = computed(() => !term.value || (!search.searching.value && !search.failure.value && search.results.value !== null))
+const noMatch = computed(() => answered.value && shown.value?.length === 0 && (!!term.value || filtersOn.value > 0))
+
+const pantryText = computed(() => {
+  if (!wantsPantry.value) return ''
+  if (pantryProblem.value === 'empty' || pantryProblem.value === 'offline') return pantryReasons[pantryProblem.value]
+  if (!order.value || !fits.value || !shown.value) return ''
+  const shownFits = shown.value.map((recipe) => fits.value?.get(recipe.id))
+  return order.value === 'expiring' ? formatUseSoonStatus(shownFits) : formatFitStatus(shownFits)
+})
+
+const statusText = computed(() => {
+  if (waiting.value) return 'Checking the pantry…'
+  if (term.value && search.searching.value) return 'Searching…'
+  const listText =
+    shown.value && answered.value
+      ? formatListStatus({ term: term.value, shown: shown.value.length, total: total.value, filtered: filtersOn.value > 0 && found.value!.length > 0 })
+      : ''
+  return [listText, pantryText.value].filter(Boolean).join(' ')
+})
+
+const statusTextShown = computed(() => !!statusText.value && !(filterOpen.value && wide.value))
+const pantryLinkShown = computed(() => wantsPantry.value && pantryProblem.value === 'empty' && !(filterOpen.value && wide.value))
+const clearShown = computed(() => noMatch.value || !!cookbookProblem.value)
+const statusRowShown = computed(() => statusTextShown.value || pantryLinkShown.value || clearShown.value)
+
 const householdTags = computed<TagCount[]>(() => (groups.loaded ? groups.tags : countTags(recipes.value ?? [])))
-const isSelected = (label: string) => selected.value.some((tag) => buildTagKey(tag) === buildTagKey(label))
+const counted = computed(() => found.value ?? [])
+const cookbookCounts = computed(() => countByCookbook(counted.value, applied.value, fits.value))
+const tagCounts = computed(() => countByTag(counted.value, applied.value, fits.value, householdTags.value.map((tag) => tag.label)))
 
-const chips = computed(() => [
-  ...(cookbooksOffline.value
-    ? []
-    : pickTopEntries(
-        groups.cookbooks.map((cookbook) => ({ id: cookbook.id, name: cookbook.name, count: cookbook.recipeCount })),
-        (cookbook) => cookbook.id === cookbookId.value,
-      ).map((cookbook) => ({ kind: 'cookbook' as const, key: cookbook.id, label: cookbook.name }))),
-  ...pickTopEntries(
-    householdTags.value.map((tag) => ({ name: tag.label, count: tag.count })),
-    (tag) => isSelected(tag.name),
-  ).map((tag) => ({ kind: 'tag' as const, key: buildTagKey(tag.name), label: tag.name })),
-])
+const change = (over: Partial<RecipeFilters>) => router.replace({ query: { ...route.query, ...buildFilterQuery({ ...address.value, ...over }) } })
+const chooseOrder = (next: ListOrder | null) => router.replace({ query: { ...route.query, sort: next ?? undefined } })
+const clearFilters = () => router.replace({ query: { ...route.query, ...buildFilterQuery(noFilters), sort: undefined } })
 
-function toggleTag(label: string) {
-  const next = isSelected(label)
-    ? selected.value.filter((tag) => buildTagKey(tag) !== buildTagKey(label))
-    : [...selected.value, label].slice(0, TAG_FILTER_MAX)
-  void router.replace({ query: { ...route.query, tag: next.length > 0 ? next : undefined } })
+const isChosenTag = (label: string) => address.value.tags.some((tag) => buildTagKey(tag) === buildTagKey(label))
+const toggleTag = (label: string) =>
+  change({
+    tags: isChosenTag(label)
+      ? address.value.tags.filter((tag) => buildTagKey(tag) !== buildTagKey(label))
+      : [...address.value.tags, label].slice(0, TAG_FILTER_MAX),
+  })
+const toggleLiked = (id: string) =>
+  change({ liked: applied.value.liked.includes(id) ? applied.value.liked.filter((other) => other !== id) : [...applied.value.liked, id] })
+
+interface Chip {
+  key: string
+  label: string
+  pressed: boolean
+  removable: boolean
+  press: () => unknown
 }
 
-function togglePantry() {
-  void router.replace({ query: { ...route.query, sort: pantryOn.value ? undefined : 'pantry' } })
+const fullRow = computed(() => desktop.value && !filterOpen.value)
+
+/** The quick filters and what else is chosen; with the panel open, or on a phone, only what is on. */
+const chips = computed<Chip[]>(() => {
+  const chosen = address.value
+  const [topTag] = householdTags.value
+  const makeChip = (key: string, label: string, pressed: boolean, press: () => unknown): Chip => ({ key, label, pressed, removable: !fullRow.value, press })
+  const makeExtra = (key: string, label: string, press: () => unknown): Chip => ({ key, label, pressed: true, removable: true, press })
+  const quick = [
+    ...(pantryProblem.value ? [] : [makeChip('make', 'Can make now', chosen.makeNow, () => change({ makeNow: !chosen.makeNow }))]),
+    makeChip('time:30', '30 min or less', chosen.time === 30, () => change({ time: chosen.time === 30 ? null : 30 })),
+    ...(topTag ? [makeChip(`tag:${buildTagKey(topTag.label)}`, topTag.label, isChosenTag(topTag.label), () => toggleTag(topTag.label))] : []),
+    makeChip('never', 'Never cooked', chosen.neverCooked, () => change({ neverCooked: !chosen.neverCooked })),
+  ]
+  const extras = [
+    ...people.value
+      .filter((person) => applied.value.liked.includes(person.id))
+      .map((person) => makeExtra(`liked:${person.id}`, `Liked by ${person.name}`, () => toggleLiked(person.id))),
+    ...(chosen.time === 60 ? [makeExtra('time:60', '1 hr or less', () => change({ time: null }))] : []),
+    ...(chosen.cookbook
+      ? [makeExtra('cookbook', groups.cookbooks.find((cookbook) => cookbook.id === chosen.cookbook)?.name ?? 'Cookbook', () => change({ cookbook: null }))]
+      : []),
+    ...chosen.tags
+      .filter((tag) => !quick.some((chip) => chip.key === `tag:${buildTagKey(tag)}`))
+      .map((tag) =>
+        makeExtra(`tag:${buildTagKey(tag)}`, householdTags.value.find((known) => buildTagKey(known.label) === buildTagKey(tag))?.label ?? tag, () => toggleTag(tag)),
+      ),
+    ...(order.value ? [makeExtra('order', order.value === 'expiring' ? 'Use soon' : 'Fewest to buy', () => chooseOrder(null))] : []),
+  ]
+  if (!fullRow.value) return [...quick.filter((chip) => chip.pressed), ...extras]
+  const all: Chip = { key: 'all', label: `All ${total.value}`, pressed: filtersOn.value === 0, removable: false, press: clearFilters }
+  return [all, ...quick, ...extras]
+})
+
+const page = ref<HTMLElement | null>(null)
+
+/** Presses a chip; when that takes it away, the focus goes to the chip after it, or to Filters. */
+async function pressChip(chip: Chip) {
+  const after = chips.value.slice(chips.value.findIndex((other) => other.key === chip.key) + 1).map((other) => other.key)
+  await chip.press()
+  await nextTick()
+  if (chips.value.some((other) => other.key === chip.key)) return
+  const next = after.find((key) => chips.value.some((other) => other.key === key))
+  const buttons = [...(page.value?.querySelectorAll<HTMLElement>('[data-chip-key]') ?? [])]
+  const target = buttons.find((button) => button.dataset.chipKey === next) ?? page.value?.querySelector<HTMLElement>('[data-filter-open]')
+  target?.focus()
 }
 
-function chooseOrder(order: string | undefined) {
-  if (order === 'pantry' || order === 'expiring') void router.replace({ query: { ...route.query, sort: order } })
-}
-
-const orders = [
-  { label: 'Fewest to buy', value: 'pantry' },
-  { label: 'Use soon', value: 'expiring' },
-]
-
-function chooseCookbook(id: string) {
-  void router.replace({ query: { ...route.query, cookbook: cookbookId.value === id ? undefined : id } })
-}
-
-const filterOpen = ref(false)
-const filtersOn = computed(() => selected.value.length + (cookbookId.value ? 1 : 0))
-const filterName = computed(() => (filtersOn.value > 0 ? `Filter, ${filtersOn.value} on` : 'Filter'))
+const filterName = computed(() => (filtersOn.value > 0 ? `Filters, ${filtersOn.value} on` : 'Filters'))
+const panelDescription = computed(() => (shown.value ? formatRecipeCount(shown.value.length, total.value) : undefined))
 
 const addItems: MenuItem[] = [
   { label: 'Write it', icon: 'lucide:pencil', to: '/recipes/new' },
@@ -156,130 +282,92 @@ async function applyTagRename(from: string, now: TagCount) {
   const fromKey = buildTagKey(from)
   if (recipes.value) recipes.value = recipes.value.map((r) => ({ ...r, tags: renameTagIn(r.tags, fromKey, now.label) }))
   renameNotice.value = `Renamed ${from} to ${now.label}.`
-  if (selected.value.some((tag) => buildTagKey(tag) === fromKey)) {
-    const next = [...new Set(selected.value.map((tag) => (buildTagKey(tag) === fromKey ? now.label : tag)))]
-    await router.replace({ query: { ...route.query, tag: next } })
-  } else if (filtering.value) await search.refresh()
+  if (address.value.tags.some((tag) => buildTagKey(tag) === fromKey))
+    await change({ tags: [...new Set(address.value.tags.map((tag) => (buildTagKey(tag) === fromKey ? now.label : tag)))] })
+  if (term.value) await search.refresh()
 }
 
 function clearAll() {
   draft.value = ''
   clearTimeout(timer)
   committed = ''
-  void router.replace({ query: { ...route.query, q: undefined, tag: undefined, cookbook: undefined, sort: undefined } })
+  void router.replace({ query: { ...route.query, ...buildFilterQuery(noFilters), q: undefined, sort: undefined } })
 }
 
-const listShown = ref(false)
-watch(
-  [status, filtering],
-  () => {
-    if (status.value === 'ready' && !filtering.value) listShown.value = true
-  },
-  { immediate: true },
-)
+const asked = ref<{ recipeId: string; entry: CookLogEntryDetail } | null>(null)
+const askOpen = ref(false)
+const askProblem = ref<string | null>(null)
+useErrorToast(askProblem)
 
-const found = computed<RecipeListItem[] | null>(() => {
-  if (!filtering.value) return recipes.value
-  if (search.failure.value) return null
-  return search.results.value ?? (listShown.value ? recipes.value : null)
-})
-
-const fitted = computed(() => (pantryOn.value ? pantry.fits.value : null))
-const rows = computed(() => {
-  if (!found.value || !fitted.value) return found.value
-  return (expiring.value ? sortBySoonestExpiry : sortByFewestToBuy)(found.value, (recipe) => fitted.value?.get(recipe.id))
-})
-const getWords = (recipe: RecipeListItem) => {
-  const fit = fitted.value?.get(recipe.id)
-  return fit ? formatFitWords(fit) : undefined
+async function askHowItWas(recipeId: string) {
+  askProblem.value = null
+  filterOpen.value = false
+  try {
+    const [entry] = await loadCookLog(recipeId)
+    if (!entry) return void (await reload())
+    asked.value = { recipeId, entry }
+    askOpen.value = true
+  } catch (error) {
+    askProblem.value = getFailureMessage(error)
+  }
 }
 
-const getUseSoonWords = (recipe: RecipeListItem) => {
-  const fit = fitted.value?.get(recipe.id)
-  return fit ? formatUseSoonWords(fit, today) : undefined
+async function showSavedVerdicts() {
+  const recipeId = asked.value!.recipeId
+  await refreshSummary(recipeId).catch(() => undefined)
+  await reload()
+  if (term.value) await search.refresh()
+  await nextTick()
+  // The button that opened the panel is gone, so the focus goes to its recipe.
+  if (document.activeElement === document.body) page.value?.querySelector<HTMLElement>(`[data-recipe-id="${recipeId}"] [data-recipe-card]`)?.focus()
 }
-
-const noMatch = computed(() => filtering.value && !search.searching.value && search.results.value?.length === 0)
-
-const pantryText = computed(() => {
-  if (!pantryOn.value) return ''
-  if (pantry.state.value === 'empty') return 'Your pantry is empty.'
-  if (pantry.state.value === 'offline') return 'What can I make needs a connection.'
-  if (!fitted.value) return ''
-  const shown = (rows.value ?? []).map((recipe) => fitted.value?.get(recipe.id))
-  return expiring.value ? formatUseSoonStatus(shown) : formatFitStatus(shown)
-})
-
-const filterText = computed(() => {
-  if (!filtering.value) return ''
-  const results = search.results.value
-  if (!results || search.failure.value) return ''
-  return formatListStatus({ term: term.value, tags: selected.value, count: results.length, cookbook: cookbookId.value ? (cookbookName.value ?? 'chosen') : undefined })
-})
-
-const statusText = computed(() => {
-  if (filtering.value && search.searching.value) return 'Searching…'
-  return [filterText.value, pantryText.value].filter(Boolean).join(' ')
-})
 </script>
 
 <template>
-  <div class="p-4 md:p-6">
+  <div ref="page" class="p-4 md:p-6">
     <!-- Two lines when a side panel leaves too little room for one. -->
     <div class="@container">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 lg:@min-[52rem]:flex-nowrap">
-        <div class="flex items-baseline gap-2">
-          <h1 class="text-title font-semibold">Recipes</h1>
-          <span v-if="desktop && recipes?.length" class="text-lg text-ink-muted tabular-nums" data-recipe-count>{{ recipes.length }}</span>
-        </div>
-        <template v-if="recipes && recipes.length > 0">
-          <AppMenu label="Add a recipe" :items="addItems" class="order-2 ml-auto lg:@min-[52rem]:order-4">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 lg:@min-[40rem]:flex-nowrap">
+        <h1 class="text-title font-semibold">Recipes</h1>
+        <template v-if="ready">
+          <RouterLink
+            v-if="!desktop"
+            to="/cookbooks"
+            class="ml-auto inline-flex min-h-(--kf-target) items-center gap-1.5 font-semibold text-primary no-underline"
+            data-cookbooks-link
+          >
+            <AppIcon name="lucide:library" class="size-5" />Cookbooks
+          </RouterLink>
+          <AppMenu label="Add a recipe" :items="addItems" class="lg:order-3">
             <template #trigger>
-              <AppButton v-if="desktop" label="Add" icon="lucide:plus" aria-label="Add a recipe" data-add-recipe />
+              <AppButton v-if="desktop" label="Add a recipe" icon="lucide:plus" aria-label="Add a recipe" class="shrink-0" data-add-recipe />
               <AppIconButton v-else icon="lucide:plus" label="Add a recipe" variant="primary" full data-add-recipe />
             </template>
           </AppMenu>
-          <div class="order-3 flex w-full items-center gap-2 lg:@min-[52rem]:w-auto lg:@min-[52rem]:flex-1 lg:@min-[52rem]:justify-end">
+          <div class="flex w-full items-center gap-2 lg:order-2 lg:ml-auto lg:w-auto lg:flex-1 lg:justify-end">
             <AppSearchField
               v-model="draft"
               label="Search recipes"
-              placeholder="Search recipes"
+              :placeholder="roomy ? 'Search a name or an ingredient' : 'Search a name'"
               hide-label
               :maxlength="searchMaxLength"
-              class="min-w-0 flex-1 lg:@min-[52rem]:max-w-md lg:@min-[52rem]:basis-96"
+              class="min-w-0 flex-1 lg:max-w-md"
               data-testid="recipe-search"
               @clear="clear"
               @submit="commit"
             />
-            <AppToggleChip
-              v-if="desktop"
-              class="shrink-0"
-              icon="lucide:chef-hat"
-              label="What can I make"
-              :pressed="pantryOn"
-              data-pantry-sort
-              @toggle="togglePantry"
-            />
             <AppButton
-              v-if="desktop"
+              v-if="!desktop"
               variant="secondary"
-              :label="filtersOn > 0 ? `Filter · ${filtersOn}` : 'Filter'"
               icon="lucide:sliders-horizontal"
               class="shrink-0"
               :aria-label="filterName"
               data-filter-open
               @click="filterOpen = true"
-            />
-            <AppIconButton
-              v-else
-              icon="lucide:sliders-horizontal"
-              :label="filterName"
-              :badge="filtersOn"
-              variant="secondary"
-              full
-              data-filter-open
-              @click="filterOpen = true"
-            />
+            >
+              Filters
+              <span v-if="filtersOn" aria-hidden="true" class="min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 text-(--kf-on-primary)" data-filter-badge>{{ filtersOn }}</span>
+            </AppButton>
           </div>
         </template>
       </div>
@@ -311,57 +399,64 @@ const statusText = computed(() => {
     </div>
 
     <template v-else>
-      <div
-        v-if="!desktop"
-        role="group"
-        aria-label="Cookbooks and tags"
-        class="-mx-4 flex gap-2 overflow-x-auto overflow-y-hidden px-4 py-1.5 pointer-coarse:gap-3"
-        data-chip-row
-      >
-        <AppToggleChip class="shrink-0" icon="lucide:chef-hat" label="What can I make" :pressed="pantryOn" data-pantry-sort @toggle="togglePantry" />
-        <AppToggleChip
-          v-for="chip in chips"
-          :key="`${chip.kind}:${chip.key}`"
+      <div v-if="desktop || chips.length > 0" class="mt-3 flex items-start gap-3 lg:mt-4">
+        <div role="group" aria-label="Quick filters" class="flex min-w-0 flex-1 flex-wrap items-center gap-2 lg:min-h-(--kf-control) pointer-coarse:gap-3" data-chip-row>
+          <AppToggleChip
+            v-for="chip in chips"
+            :key="chip.key"
+            :label="chip.label"
+            :pressed="chip.pressed"
+            :removable="chip.removable"
+            :data-chip-key="chip.key"
+            @toggle="pressChip(chip)"
+          />
+        </div>
+        <AppButton
+          v-if="desktop"
+          variant="secondary"
+          icon="lucide:sliders-horizontal"
           class="shrink-0"
-          :icon="chip.kind === 'cookbook' ? 'lucide:book' : 'lucide:hash'"
-          :label="chip.label"
-          :pressed="chip.kind === 'cookbook' ? cookbookId === chip.key : isSelected(chip.label)"
-          :data-chip="chip.kind"
-          @toggle="chip.kind === 'cookbook' ? chooseCookbook(chip.key) : toggleTag(chip.label)"
-        />
+          :aria-label="filterName"
+          data-filter-open
+          @click="filterOpen = true"
+        >
+          Filters
+          <span v-if="filtersOn" aria-hidden="true" class="min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 text-(--kf-on-primary)" data-filter-badge>{{ filtersOn }}</span>
+        </AppButton>
       </div>
-      <div class="mt-2 space-y-3 lg:mt-4">
-        <AppAlert v-if="filtering && search.fromDevice.value" tone="caution" data-search-on-device>
+      <div class="mt-3 space-y-3 lg:mt-4">
+        <AppAlert v-if="term && search.fromDevice.value" tone="caution" data-search-on-device>
           Searching the recipes kept on this device.
         </AppAlert>
         <AppAlert v-else-if="fromCache" tone="caution">Showing the recipes saved on this device. You may be offline.</AppAlert>
-        <div v-if="filtering || pantryOn" class="flex flex-wrap items-center gap-x-3">
-          <p role="status" data-search-status :class="noMatch ? '' : 'text-sm text-ink-muted'">{{ statusText }}</p>
-          <AppSegmentedControl
-            v-if="fitted"
-            class="w-auto"
-            nowrap
-            label="Order"
-            :model-value="expiring ? 'expiring' : 'pantry'"
-            :options="orders"
-            data-pantry-order
-            @update:model-value="chooseOrder"
-          />
-          <RouterLink v-if="pantryOn && pantry.state.value === 'empty'" to="/pantry" class="inline-flex min-h-(--kf-hit) items-center text-sm underline" data-pantry-link
+        <div :class="statusRowShown ? 'flex flex-wrap items-center gap-x-3' : 'sr-only'">
+          <p role="status" data-search-status :class="!statusTextShown ? 'sr-only' : noMatch ? '' : 'text-sm text-ink-muted'">{{ statusText }}</p>
+          <RouterLink v-if="pantryLinkShown" to="/pantry" class="inline-flex min-h-(--kf-hit) items-center text-sm underline" data-pantry-link
             >Open the pantry</RouterLink
           >
-          <AppButton variant="quiet" small label="Clear" :aria-label="noMatch || cookbookGone ? 'Clear search and filters' : 'Clear'" data-clear-filters @click="clearAll" />
+          <AppButton v-if="clearShown" variant="quiet" small label="Clear" aria-label="Clear search and filters" data-clear-filters @click="clearAll" />
         </div>
-        <p v-else role="status" data-search-status class="sr-only" />
-        <AppAlert v-if="pantryOn && pantry.state.value === 'failed'" title="Could not check the pantry" data-pantry-failed>{{ pantry.message.value }}</AppAlert>
-        <AppAlert v-if="filtering && failureShown" title="Could not search your recipes">{{ failureWords }}</AppAlert>
+        <AppAlert v-if="wantsPantry && pantryProblem === 'failed'" title="Could not check the pantry" data-pantry-failed>{{ pantry.message.value }}</AppAlert>
+        <AppAlert v-if="term && search.failure.value" title="Could not search your recipes">{{ search.failure.value.message }}</AppAlert>
+        <AppAlert v-if="cookbookProblem" data-cookbook-problem>{{ cookbookProblem }}</AppAlert>
         <ul
           v-if="rows && !noMatch"
-          class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-y-6"
+          class="grid grid-cols-1 max-sm:-mx-4 max-sm:divide-y max-sm:divide-line max-sm:border-t max-sm:border-line sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-x-5.5 sm:gap-y-8"
           data-recipe-list
         >
-          <li v-for="recipe in rows" :key="recipe.id">
-            <RecipeCard :recipe="recipe" :household-id="household.householdId" :today="today" :fit-words="getWords(recipe)" :use-soon-words="getUseSoonWords(recipe)" />
+          <li v-for="recipe in rows" :key="recipe.id" :data-recipe-id="recipe.id" class="max-sm:px-4 max-sm:py-3">
+            <RecipeCard
+              own
+              :recipe="recipe"
+              :household-id="household.householdId"
+              :today="today"
+              :people="people"
+              :fit-words="getWords(recipe)"
+              :use-soon-words="getUseSoonWords(recipe)"
+              :have-everything="!fitWordsShown && hasEverything(fits?.get(recipe.id))"
+              :asks="online && isAwaitingVerdict(recipe, today)"
+              @how-was-it="askHowItWas(recipe.id)"
+            />
           </li>
         </ul>
       </div>
@@ -369,15 +464,36 @@ const statusText = computed(() => {
 
     <RecipeFilterSheet
       v-model:open="filterOpen"
+      :filters="applied"
+      :order="order"
+      :searching="!!term"
+      :shown="shown?.length ?? null"
+      :description="panelDescription"
+      :people="people"
       :cookbooks="groups.cookbooks"
       :cookbooks-offline="cookbooksOffline"
+      :cookbook-counts="cookbookCounts"
       :tags="householdTags"
-      :selected-tags="selected"
-      :cookbook-id="cookbookId"
+      :tag-counts="tagCounts"
+      :pantry-problem="pantryProblem && pantryReasons[pantryProblem]"
+      :pantry-empty="pantryProblem === 'empty'"
       :rename-notice="renameNotice"
+      @change="change"
+      @order="chooseOrder"
+      @toggle-liked="toggleLiked"
       @toggle-tag="toggleTag"
-      @choose-cookbook="chooseCookbook"
+      @clear-all="clearFilters"
       @renamed="applyTagRename"
+    />
+    <CookLogDialog
+      v-if="asked"
+      :key="asked.entry.id"
+      v-model:open="askOpen"
+      title="How was it?"
+      :recipe-id="asked.recipeId"
+      :scale="formatScaleText(asked.entry.scale)"
+      :entry="asked.entry"
+      @saved="showSavedVerdicts"
     />
   </div>
 </template>

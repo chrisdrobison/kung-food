@@ -94,7 +94,7 @@ public class SharedRecipes
     }
 
     [Test]
-    public async Task A_listed_recipe_has_no_tags_and_no_last_cooked_date()
+    public async Task A_listed_recipe_has_no_tags_last_cooked_date_verdicts_or_cookbooks()
     {
         var listing = new RecipeListing(
             Guid.NewGuid(),
@@ -102,7 +102,12 @@ public class SharedRecipes
             Now,
             Tags: ["breakfast"],
             LastCookedOn: new DateOnly(2026, 12, 1),
-            TotalMinutes: 20
+            TotalMinutes: 20,
+            Verdicts:
+            [
+                new ListedVerdict(Guid.NewGuid(), "Sam", Verdict.Loved, new DateOnly(2026, 12, 1)),
+            ],
+            CookbookIds: [Guid.NewGuid()]
         );
 
         var shared = SharedRecipe.HideListingPrivateParts(listing);
@@ -111,6 +116,8 @@ public class SharedRecipes
         await Assert.That(shared.TotalMinutes).IsEqualTo(20);
         await Assert.That(shared.Tags).IsNull();
         await Assert.That(shared.LastCookedOn).IsNull();
+        await Assert.That(shared.Verdicts).IsNull();
+        await Assert.That(shared.CookbookIds).IsNull();
     }
 
     [Test]

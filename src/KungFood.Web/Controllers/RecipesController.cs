@@ -21,7 +21,7 @@ public sealed class RecipesController(IMessageBus bus) : ControllerBase
 {
     /// <summary>Lists the household's recipes, or searches them.</summary>
     /// <remarks>
-    /// With a non-blank `q` (trimmed, at most 200 characters) only the recipes that match it are listed, best first and at most 50.
+    /// With a non-blank `q` (trimmed, at most 200 characters) only the recipes that match it are listed, best first and at most 200.
     /// A recipe matches when its title, ingredient lines, notes or steps hold the words of `q` in any form ("tomatoes" finds "tomato"),
     /// or when its title or ingredient lines hold a word that nearly spells one, ignoring accents and case. A result whose match is not in
     /// the title says where in `match`. Quotes and a leading minus in `q` work as in a web search; nothing typed is a syntax error.
