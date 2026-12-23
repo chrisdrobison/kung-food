@@ -68,17 +68,32 @@ describe('the buttons on a recipe', () => {
       expect(names).not.toContain(gone)
   })
 
-  it('keep Edit, Cookbooks, History and Download in the menu with Delete last', async () => {
+  it('keep Edit, Cookbooks, History, Download and Print in the menu with Delete last', async () => {
     const app = await open()
 
     await openMenu(moreForThisRecipe(app))
 
-    expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['Edit', 'Cookbooks', 'History', 'Download', 'Delete'])
+    expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['Edit', 'Cookbooks', 'History', 'Download', 'Print', 'Delete'])
     expect(findEntryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
     expect(findEntryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
     const download = findEntryNamed('Download')!
     expect(download.getAttribute('href')).toBe(`${base}/recipes/${soupId}/export`)
     expect(download.hasAttribute('download')).toBe(true)
+  })
+
+  it.each([
+    { view: { scale: '3/2', units: 'metric', weightUnit: 'g' }, query: 'scale=3%2F2&units=Metric' },
+    { view: { scale: '1', units: 'us', weightUnit: 'g' }, query: 'scale=1&units=Us' },
+    { view: { scale: '2', units: 'weight', weightUnit: 'g' }, query: 'scale=2&units=Grams' },
+    { view: { scale: '2', units: 'weight', weightUnit: 'oz' }, query: 'scale=2&units=Ounces' },
+  ])('print the recipe in a new tab at the shown scale and units: $query', async ({ view, query }) => {
+    localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify(view))
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+    const app = await open()
+
+    await chooseFromMenu(moreForThisRecipe(app), 'Print')
+
+    expect(opened).toHaveBeenCalledWith(`${base}/recipes/${soupId}/print?${query}`, '_blank')
   })
 
   it('leave Cook out of a recipe with no steps', async () => {
@@ -202,7 +217,7 @@ describe('a recipe shown from the copy on the device', () => {
     })
 
     const line = offlineApp.root.querySelector('[data-offline-needs]')!
-    expect(readText(line)).toBe('These need a connection: plan, shopping, cooked, download and delete.')
+    expect(readText(line)).toBe('These need a connection: plan, shopping, cooked, download, print and delete.')
     expect(offlineApp.root.querySelectorAll('[data-offline-needs]')).toHaveLength(1)
     const disabled = (label: string) => [...offlineApp.root.querySelectorAll('button')].find((b) => readText(b) === label)!.disabled
     expect(disabled('Plan')).toBe(true)
@@ -211,6 +226,7 @@ describe('a recipe shown from the copy on the device', () => {
     await openMenu(moreForThisRecipe(offlineApp))
     expect(findEntryNamed('Delete')!.hasAttribute('data-disabled')).toBe(true)
     expect(findEntryNamed('Download')!.hasAttribute('data-disabled')).toBe(true)
+    expect(findEntryNamed('Print')!.hasAttribute('data-disabled')).toBe(true)
     expect(findEntryNamed('Edit')!.hasAttribute('data-disabled')).toBe(false)
     expect(findEntryNamed('Cookbooks')).toBeUndefined()
     expect(offlineApp.root.textContent).not.toContain('Deleting a recipe needs a connection')

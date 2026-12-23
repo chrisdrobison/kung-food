@@ -24,6 +24,7 @@ import RecipeTags from './RecipeTags.vue'
 import RecipeCopiedFromLine from './RecipeCopiedFromLine.vue'
 import RecipeSourceLine from './RecipeSourceLine.vue'
 import RecipePanels from './RecipePanels.vue'
+import { buildRecipePrintAddress } from './printAddress'
 import { isScale, parseScale, type Recipe } from './recipeModel'
 import { useRecipeViewSettings } from './useRecipeViewSettings'
 import { useWakeLock } from './useWakeLock'
@@ -74,6 +75,15 @@ const menu = computed<MenuItem[]>(() => {
       disabled: blocked.value,
       data: { 'data-download-recipe': '' },
     })
+  const householdId = household.householdId
+  if (householdId)
+    items.push({
+      label: 'Print',
+      icon: 'lucide:printer',
+      disabled: blocked.value,
+      data: { 'data-recipe-print': '' },
+      onSelect: () => window.open(buildRecipePrintAddress(householdId, props.recipe.id, scale.value, units.value, weightUnit.value), '_blank'),
+    })
   items.push({ label: 'Delete', icon: 'lucide:trash-2', danger: true, disabled: blocked.value, data: { 'data-recipe-delete': '' }, onSelect: () => deleting.value?.ask() })
   return items
 })
@@ -100,7 +110,7 @@ const menu = computed<MenuItem[]>(() => {
           </div>
           <span class="max-sm:order-2"><AppMenu label="More for this recipe" :items="menu" /></span>
         </div>
-        <p v-if="blocked" :id="offlineNeeds" class="mt-2 text-sm text-ink-muted" data-offline-needs>These need a connection: plan, shopping, cooked, download and delete.</p>
+        <p v-if="blocked" :id="offlineNeeds" class="mt-2 text-sm text-ink-muted" data-offline-needs>These need a connection: plan, shopping, cooked, download, print and delete.</p>
         <p v-if="timerRunning" class="mt-2" data-cook-timer-note>
           A cook mode timer is still running.
           <RouterLink :to="`/recipes/${recipe.id}/cook`" class="inline-flex min-h-(--kf-hit) items-center underline">Open cook mode</RouterLink>
