@@ -50,7 +50,7 @@ const filtered = computed(() => Boolean(readQueryParam('admin') || readQueryPara
 
 <template>
   <div>
-    <h1 class="text-2xl font-semibold">Activity</h1>
+    <h1 class="text-title font-semibold">Activity</h1>
     <ul v-if="filtered" class="mt-3 flex flex-wrap gap-2" aria-label="Filters">
       <li v-if="readQueryParam('admin')" class="flex items-center gap-1">
         <AppChip :label="formatAdminChip(adminLabel)" />

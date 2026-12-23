@@ -24,7 +24,7 @@ const retry = () => {
   <SharedRecipeView v-if="book.status.value === 'ready' && book.data.value && recipe.status.value === 'ready' && recipe.data.value" :key="recipe.data.value.id" :recipe="recipe.data.value" :cookbook="book.data.value" />
   <div v-else class="p-4 md:p-6">
     <p v-if="!failed" class="text-ink-muted">Loading the recipe…</p>
-    <h1 v-else-if="notFound" class="text-2xl font-semibold" data-shared-not-found>Recipe not found</h1>
+    <h1 v-else-if="notFound" class="text-title font-semibold" data-shared-not-found>Recipe not found</h1>
     <div v-else class="space-y-3 sm:max-w-xl">
       <AppAlert title="Could not load this recipe">{{ failure ? getFailureMessage(failure) : '' }}</AppAlert>
       <AppButton variant="secondary" label="Try again" @click="retry" />

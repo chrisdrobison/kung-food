@@ -52,7 +52,7 @@ withDefaults(
       v-bind="inputAttrs"
       size="md"
       class="w-full"
-      :ui="{ base: [hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'px-(--kf-px) text-(length:--kf-field-text)', inputClass] }"
+      :ui="{ base: [hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'px-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text)', inputClass] }"
     >
       <template v-if="suffix" #trailing
         ><span class="text-ink-muted" aria-hidden="true" data-field-suffix>{{ suffix }}</span></template

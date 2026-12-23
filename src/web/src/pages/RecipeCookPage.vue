@@ -16,7 +16,7 @@ const hasSteps = computed(() => recipe.value?.stepGroups.some((group) => group.s
 <template>
   <CookMode v-if="status === 'ready' && recipe && hasSteps" :key="recipe.id" :recipe="recipe" :offline="fromCache" />
   <div v-else class="p-4 md:p-6">
-    <h1 class="text-2xl font-semibold">
+    <h1 class="text-title font-semibold">
       {{
         status === 'ready'
           ? 'Nothing to cook yet'

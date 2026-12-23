@@ -38,7 +38,7 @@ async function create(menu: NewMenu) {
 <template>
   <div class="p-4 md:p-6" data-menus-page>
     <div class="flex items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold">Menus</h1>
+      <h1 class="text-title font-semibold">Menus</h1>
       <AppButton label="New menu" :disabled="!online" data-new-menu @click="((problem = null), (creating = true))" />
     </div>
     <p v-if="!online" class="mt-3 text-ink-muted" data-menus-offline>{{ needsConnection }}</p>

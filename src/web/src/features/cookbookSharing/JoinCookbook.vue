@@ -61,11 +61,11 @@ async function add() {
 <template>
   <div class="space-y-4 p-4 md:p-6 sm:max-w-xl" data-cookbook-join-page>
     <template v-if="refusal">
-      <h1 ref="heading" tabindex="-1" class="text-2xl font-semibold outline-none" data-cookbook-join-refusal>{{ refusal }}</h1>
+      <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none" data-cookbook-join-refusal>{{ refusal }}</h1>
       <AppButton variant="secondary" label="All cookbooks" to="/cookbooks" data-cookbook-join-back />
     </template>
     <template v-else>
-      <h1 ref="heading" tabindex="-1" class="text-2xl font-semibold outline-none">A cookbook was shared with you.</h1>
+      <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none">A cookbook was shared with you.</h1>
       <AppButton v-if="householdName" :label="`Add to ${householdName}`" :loading="working" data-cookbook-join @click="add" />
     </template>
   </div>

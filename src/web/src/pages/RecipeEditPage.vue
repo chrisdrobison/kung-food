@@ -14,7 +14,7 @@ const notFound = computed(() => failure.value?.kind === 'notFound')
 <template>
   <RecipeEditor v-if="status === 'ready' && recipe && !fromCache" :recipe="recipe" />
   <div v-else class="p-4 md:p-6">
-    <h1 class="text-2xl font-semibold">
+    <h1 class="text-title font-semibold">
       {{ notFound ? 'Recipe not found' : status === 'loading' ? 'Loading recipe…' : 'Could not open the recipe for editing' }}
     </h1>
     <div v-if="!notFound && (status === 'failed' || fromCache)" class="mt-4 space-y-3 sm:max-w-xl">

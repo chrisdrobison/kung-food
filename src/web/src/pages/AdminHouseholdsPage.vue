@@ -166,7 +166,7 @@ const buildPageLink = (to: number) => ({
 
 <template>
   <div>
-    <h1 class="text-2xl font-semibold">Households</h1>
+    <h1 class="text-title font-semibold">Households</h1>
     <div class="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
       <AppSearchField v-model="draft" label="Search by name or email" @clear="clear" @submit="commit" />
       <AppSelect v-model="sort" :label="sortLabel" :options="sortOptions" />

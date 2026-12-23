@@ -36,7 +36,7 @@ const emit = defineEmits<{ clear: []; submit: [] }>()
       :data-testid="dataTestid"
       size="md"
       class="w-full"
-      :ui="{ base: [hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'ps-9 pe-(--kf-px) text-(length:--kf-field-text) [&::-webkit-search-cancel-button]:hidden'] }"
+      :ui="{ base: [hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'ps-9 pe-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text) [&::-webkit-search-cancel-button]:hidden'] }"
       @keydown.enter.prevent="emit('submit')"
     >
       <template v-if="model" #trailing>

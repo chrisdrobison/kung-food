@@ -139,6 +139,14 @@ var web = builder
 api.WithEnvironment("Passkeys__ServerDomain", "localhost")
     .WithEnvironment("Passkeys__Origins__0", web.GetEndpoint("http"));
 
+// Fills the running system with a sample household; it runs only when started from the dashboard or the CLI.
+builder
+    .AddDotnetProject("sample-data", "../../tools/sample-data/SampleData.csproj")
+    .WithEnvironment("KUNGFOOD_API_URL", api.GetEndpoint("http"))
+    .WaitFor(api)
+    .WithUrl(ReferenceExpression.Create($"{web.GetEndpoint("http")}"), "Open the app")
+    .WithExplicitStart();
+
 // Declared only when set, so a system with no Google client starts without asking for them.
 if (builder.Configuration["Parameters:google-client-id"] is { Length: > 0 })
 {

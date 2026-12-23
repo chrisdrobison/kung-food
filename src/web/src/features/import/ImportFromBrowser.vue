@@ -72,7 +72,7 @@ async function send() {
   <div class="space-y-4 p-4 md:p-6 sm:max-w-xl" data-import-from-browser :data-state="state">
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</p>
     <template v-if="state === 'arrived' && page">
-      <h1 ref="heading" tabindex="-1" class="text-2xl font-semibold outline-none">Import this page?</h1>
+      <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none">Import this page?</h1>
       <div class="[overflow-wrap:anywhere]">
         <p v-if="page.title.trim()" class="font-medium" data-page-title>{{ page.title.trim() }}</p>
         <p class="text-sm text-ink-muted" data-page-host>{{ page.host }}</p>
@@ -80,10 +80,10 @@ async function send() {
       <AppButton label="Import recipe" :loading="working" data-import-page @click="send" />
     </template>
     <template v-else-if="state === 'none'">
-      <h1 ref="heading" tabindex="-1" class="text-2xl font-semibold outline-none">No page arrived</h1>
+      <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none">No page arrived</h1>
       <p>Press the bookmark again on the recipe's page, or paste the recipe's text.</p>
       <AppButton label="Paste text" :to="{ path: '/recipes/import', query: { source: 'text' } }" />
     </template>
-    <h1 v-else ref="heading" tabindex="-1" class="text-2xl font-semibold outline-none">Waiting for the page…</h1>
+    <h1 v-else ref="heading" tabindex="-1" class="text-title font-semibold outline-none">Waiting for the page…</h1>
   </div>
 </template>

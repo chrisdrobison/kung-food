@@ -36,3 +36,5 @@ Epic 340, issue 341. An audit of the running app found that the first recipe sta
 3. **Cookbook**, large photos and serif titles. It reads as a food blog.
 4. **Material Design.** It would replace the brand without adding density.
 5. **Sizes by window width.** See Why 2.
+
+Added later: see [0169](0169-green-bars-new-type-and-two-greens.md) for the new colours, heading font, control sizes and cook mode's green.

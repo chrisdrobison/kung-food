@@ -993,8 +993,8 @@ describe('the pantry page', () => {
     await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('pantry-location-name'))
     type(line.querySelector<HTMLInputElement>('input[name="pantry-location-name"]')!, 'Pantry shelf')
     const save = line.querySelector<HTMLButtonElement>('[data-pantry-location-rename-save]')!
-    expect(save.className).toContain('ring-default')
-    expect(findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-locations-done]')!.className).not.toContain('ring-default')
+    expect(save.className).toContain('ring-edge')
+    expect(findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-locations-done]')!.className).not.toContain('ring-edge')
     save.click()
 
     await vi.waitFor(() => expect(sent.rename).toEqual({ name: 'Pantry shelf' }))

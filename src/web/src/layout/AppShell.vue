@@ -7,10 +7,12 @@ import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
 import { formatNavAccessibleName, formatTabAccessibleName } from '@/features/cookbookActivity/cookbookActivityText'
 import { useCookbooksAndTagsStore } from '@/features/recipe/useCookbooksAndTagsStore'
+import { useShoppingCount } from '@/features/shopping/useShoppingCount'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppNavItem from '@/ui/AppNavItem.vue'
 import AccountLink from './AccountLink.vue'
-import SideBarGroups from './SideBarGroups.vue'
+import BaoMark from './BaoMark.vue'
+import SideBarCookbooks from './SideBarCookbooks.vue'
 import { sideNavItems, tabNavItems } from './navItems'
 import { useMediaQuery } from './useMediaQuery'
 
@@ -23,11 +25,14 @@ const session = useSessionStore()
 const household = useHouseholdStore()
 const groups = useCookbooksAndTagsStore()
 const activity = useCookbookActivity()
+const shopping = useShoppingCount()
 const signedIn = computed(() => session.status === 'signedIn' || session.mayWorkOffline)
 // The account page stays open, so a member can sign out or change what is theirs.
 const suspended = computed(() => chrome.value && household.suspended && route.path !== '/account')
 watch(() => chrome.value && signedIn.value && !household.suspended, (on) => groups.setReading(on), { immediate: true })
 watch(() => chrome.value && signedIn.value && !household.suspended, (on) => activity.setReading(on), { immediate: true })
+// Only the side bar shows the count, so a phone does not read the list for it.
+watch(() => desktop.value && chrome.value && signedIn.value && !household.suspended, (on) => shopping.setReading(on), { immediate: true })
 watch(
   () => route.path,
   (path) => {
@@ -39,12 +44,17 @@ onBeforeUnmount(() => {
   activity.setReading(false)
 })
 
+/** The destination with what it has to say: what is new in cookbooks on Cookbooks, what is left to buy on Shopping. */
+function decorateSideItem(item: (typeof sideNavItems)[number]) {
+  if (item.to === '/cookbooks' && activity.total > 0)
+    return { ...item, badge: activity.total, accessibleName: formatNavAccessibleName(item.label, activity.total) }
+  const left = shopping.count.value
+  if (item.to === '/shopping' && left > 0) return { ...item, count: left, accessibleName: `${item.label}, ${left} to buy` }
+  return item
+}
+
 // The total of what is new in cookbooks shows on Cookbooks at the side, and on Recipes in the tab bar, where cookbooks sit.
-const sideItems = computed(() =>
-  sideNavItems.map((item) =>
-    item.to === '/cookbooks' ? { ...item, badge: activity.total, accessibleName: activity.total > 0 ? formatNavAccessibleName(item.label, activity.total) : undefined } : item,
-  ),
-)
+const sideItems = computed(() => sideNavItems.map(decorateSideItem))
 const tabItems = computed(() =>
   tabNavItems.map((item) =>
     item.to === '/recipes' ? { ...item, badge: activity.total, accessibleName: activity.total > 0 ? formatTabAccessibleName(item.label, activity.total) : undefined } : item,
@@ -65,17 +75,24 @@ const tabItems = computed(() =>
     <nav
       v-if="desktop && chrome"
       aria-label="Main"
-      class="fixed inset-y-0 left-0 z-10 flex w-60 flex-col gap-1 border-r border-line bg-sidebar p-3 pl-[max(0.75rem,env(safe-area-inset-left))]"
+      class="kf-on-bar fixed inset-y-0 left-0 z-10 flex w-58 flex-col gap-6 bg-bar px-3.5 pt-6 pb-5 pl-[max(0.875rem,env(safe-area-inset-left))] text-bar-ink"
     >
-      <p class="px-3 pt-3 pb-4 font-heading text-xl font-semibold">Kung Food</p>
+      <p class="flex items-center gap-2.5 px-2 font-heading text-[1.375rem] font-bold tracking-[-0.02em] text-white">
+        <BaoMark />
+        Kung Food
+      </p>
       <template v-if="!household.suspended">
-        <AppNavItem v-for="item in sideItems" :key="item.to" v-bind="item" layout="inline" />
-        <SideBarGroups class="min-h-0 flex-1 overflow-y-auto pt-4 pb-3" />
+        <div class="flex flex-col gap-[3px]">
+          <AppNavItem v-for="item in sideItems" :key="item.to" v-bind="item" layout="inline" />
+        </div>
+        <SideBarCookbooks class="min-h-0 flex-1 overflow-y-auto" />
       </template>
       <div v-else class="flex-1" />
-      <div class="border-t border-line pt-1">
+      <div class="flex flex-col gap-[3px] border-t border-bar-line pt-2">
         <AppNavItem v-if="session.isInstanceAdmin" to="/admin" label="Admin" icon="lucide:shield" layout="inline" />
-        <AccountLink layout="row" />
+        <div class="grid [&_a:not([aria-current])]:text-white">
+          <AccountLink layout="row" />
+        </div>
       </div>
     </nav>
 
@@ -88,7 +105,7 @@ const tabItems = computed(() =>
         !chrome
           ? ''
           : desktop
-            ? 'pl-60'
+            ? 'pl-58'
             : 'pr-[env(safe-area-inset-right)] pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)]'
       "
     >
@@ -100,7 +117,7 @@ const tabItems = computed(() =>
     <nav
       v-if="!desktop && chrome"
       aria-label="Main"
-      class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col gap-1 border-t border-line bg-surface px-[max(0.5rem,env(safe-area-inset-left))] pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      class="kf-on-bar fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col bg-bar px-[max(0.5rem,env(safe-area-inset-left))] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
       <template v-if="!household.suspended">
         <AppNavItem v-for="item in tabItems" :key="item.to" v-bind="item" layout="stacked" />

@@ -4,7 +4,9 @@ import { evaluate, themeNames } from './contrast-pairs.mjs'
 
 let failed = false
 
-const scope = `--kf-ground: #ffffff; --kf-surface: #ffffff; --kf-sidebar: #ffffff; --kf-sunken: #ffffff;
+const scope = `--kf-ground: #ffffff; --kf-surface: #ffffff; --kf-sunken: #ffffff; --kf-link: #000000;
+    --kf-bar: #000000; --kf-bar-ink: #ffffff; --kf-bar-muted: #ffffff; --kf-bar-focus: #ffffff; --kf-bar-current: #ffffff;
+    --kf-bar-current-ink: #000000; --kf-mark: #ffffff; --kf-mark-ink: #000000; --kf-bad-line: #ffffff;
     --kf-line: #ffffff; --kf-ink: #000000; --kf-muted: #000000; --kf-primary: #000000;
     --ui-primary: var(--kf-primary); --kf-on-primary: #ffffff; --kf-accent-soft: #ffffff;
     --kf-accent-soft-ink: #000000; --ui-error: #000000; --kf-line-strong: #000000; --kf-focus: #000000;

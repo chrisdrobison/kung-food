@@ -120,7 +120,7 @@ async function submit() {
 <template>
   <div class="p-4 md:p-6">
     <div class="flex items-center gap-1">
-      <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Import a recipe</h1>
+      <h1 data-page-heading tabindex="-1" class="text-title font-semibold">Import a recipe</h1>
       <AppInfo label="About importing a recipe" data-import-about>
         <p>Bring in a recipe from a web page, pasted text or a file instead of typing it in.</p>
         <p data-import-review-first>Nothing is saved until you have reviewed it.</p>

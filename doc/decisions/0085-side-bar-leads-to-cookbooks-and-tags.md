@@ -32,3 +32,5 @@ Epic 340, issue 342. After [0084](0084-control-sizes-follow-the-pointer.md) the 
 1. **Choosing or pinning the entries.** The top 5 by use need no setting; it can follow.
 2. **A cookbook entry that opens the cookbook page.** The list filtered by a cookbook keeps the search and the grid; the cookbooks page is one link away.
 3. **Live counts** (pushed over SignalR). A read at the moments above is enough for a household.
+
+Added later: see [0169](0169-green-bars-new-type-and-two-greens.md) for the side bar, which no longer has a Tags group.

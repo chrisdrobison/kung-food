@@ -48,7 +48,7 @@ const tiles = computed(() => {
 
 <template>
   <div>
-    <h1 class="text-2xl font-semibold">Overview</h1>
+    <h1 class="text-title font-semibold">Overview</h1>
     <AppAlert v-if="failed" class="mt-3" tone="caution">{{ loadFailedText }}</AppAlert>
     <ul v-else-if="overview" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <li v-for="tile in tiles" :key="tile.id" :data-tile="tile.id" class="relative rounded-lg border border-line p-4">

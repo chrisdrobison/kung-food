@@ -54,8 +54,8 @@ watch(model, (file) => {
     <label
       :for="id"
       :class="[
-        'kf-hit inline-flex min-h-(--kf-control) cursor-pointer items-center rounded-md px-(--kf-px) text-(length:--kf-control-text) font-medium whitespace-nowrap text-ink hover:bg-sunken peer-disabled:cursor-not-allowed peer-disabled:opacity-75 peer-disabled:hover:bg-transparent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary',
-        inRow ? 'ring ring-inset ring-default' : '',
+        'kf-hit inline-flex min-h-(--kf-control) cursor-pointer items-center rounded-md px-(--kf-px) text-(length:--kf-control-text) font-medium whitespace-nowrap text-ink hover:bg-sunken peer-disabled:cursor-not-allowed peer-disabled:opacity-75 peer-disabled:hover:bg-transparent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--kf-focus)',
+        inRow ? 'ring ring-inset ring-edge' : '',
       ]"
       >{{ label }}</label
     >

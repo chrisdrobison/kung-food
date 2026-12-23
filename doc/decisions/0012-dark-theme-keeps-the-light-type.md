@@ -20,3 +20,5 @@ Both themes use Space Grotesk for headings and Inter for body text. Only colour 
 
 1. Night Kitchen's glanceable, rounded character is only partly carried; colour does that work.
 2. Inter at light weights on a dark ground can look thin. Body text stays at regular weight or heavier.
+
+Added later: see [0169](0169-green-bars-new-type-and-two-greens.md) for the heading font, now Bricolage Grotesque in both themes.

@@ -27,7 +27,7 @@ const retry = () => {
 <template>
   <RecipeEditor v-if="ready && !readOnly" :recipe="recipe.data.value!" :target="createSharedRecipeTarget(cookbookId, book.data.value!.householdName)" />
   <div v-else class="p-4 md:p-6">
-    <h1 v-if="notFound" class="text-2xl font-semibold" data-shared-not-found>Recipe not found</h1>
+    <h1 v-if="notFound" class="text-title font-semibold" data-shared-not-found>Recipe not found</h1>
     <p v-else-if="readOnly" data-shared-read-only>{{ readOnlyRefusal }}</p>
     <p v-else-if="!failed" class="text-ink-muted">Loading the recipe…</p>
     <div v-else class="space-y-3 sm:max-w-xl">

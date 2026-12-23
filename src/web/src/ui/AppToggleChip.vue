@@ -18,7 +18,7 @@ const emit = defineEmits<{ toggle: [] }>()
     size="md"
     :class="[
       'kf-hit min-h-(--kf-chip) min-w-(--kf-chip) justify-center gap-2 px-(--kf-px) py-(--kf-py-sm) text-(length:--kf-chip-text)',
-      pressed ? '' : 'ring-default',
+      pressed ? '' : 'ring-edge',
     ]"
     @click="emit('toggle')"
   >

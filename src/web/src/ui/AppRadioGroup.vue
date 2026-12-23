@@ -14,6 +14,6 @@ defineProps<{ label: string; options: { label: string; value: string; descriptio
     orientation="vertical"
     variant="card"
     size="md"
-    :ui="{ item: 'kf-focus-host min-h-(--kf-target) items-center', label: 'cursor-pointer text-ink break-words' }"
+    :ui="{ item: 'kf-focus-host min-h-(--kf-target) items-center has-data-[state=checked]:border-(--kf-link)', indicator: 'bg-(--kf-link)', label: 'cursor-pointer text-ink break-words' }"
   />
 </template>

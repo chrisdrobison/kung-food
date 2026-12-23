@@ -42,7 +42,7 @@ async function choose(next: string | undefined) {
 
 <template>
   <div>
-    <h1 class="text-2xl font-semibold">Sign-ups</h1>
+    <h1 class="text-title font-semibold">Sign-ups</h1>
     <AppAlert v-if="loadFailed" class="mt-3" tone="caution">{{ loadFailedText }}</AppAlert>
     <section v-else-if="mode" class="mt-3 max-w-md space-y-3">
       <div class="flex items-center gap-1">

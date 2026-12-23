@@ -14,16 +14,16 @@ const cssFiles = files.filter((f) => f.endsWith('.css'))
 const fontFiles = files.filter((f) => f.endsWith('.woff2'))
 
 const expected = {
-  ground: '#FBFCFA',
+  ground: '#FFFFFF',
   surface: '#FFFFFF',
-  sidebar: '#F5F7F3',
-  sunken: '#EFF2ED',
+  bar: '#143629',
+  sunken: '#F1F4F0',
   line: '#DFE5DF',
-  ink: '#141D18',
+  ink: '#131A16',
   muted: '#56635B',
   primary: '#173F30',
   onPrimary: '#FFFFFF',
-  accentSoft: '#E3EFE8',
+  accentSoft: '#DFF0E8',
   accentSoftInk: '#173F30',
 }
 
@@ -102,13 +102,15 @@ attempt('surface (.bg-default)', () => normaliseHex(readRuleValue('.bg-default',
 attempt('sunken (.bg-elevated)', () => normaliseHex(readRuleValue('.bg-elevated', 'background-color')), expected.sunken)
 attempt('line (.border-default)', () => normaliseHex(readRuleValue('.border-default', 'border-color')), expected.line)
 attempt('muted ink (.text-muted)', () => normaliseHex(readRuleValue('.text-muted', 'color')), expected.muted)
-attempt('side bar (.bg-sidebar)', () => normaliseHex(readRuleValue('.bg-sidebar', 'background-color')), expected.sidebar)
+attempt('side bar and tab bar (.bg-bar)', () => normaliseHex(readRuleValue('.bg-bar', 'background-color')), expected.bar)
+attempt('primary-coloured text (.text-primary)', () => normaliseHex(readRuleValue('.text-primary', 'color')), expected.primary)
+attempt('primary-coloured text takes the link colour', () => pickWinningDeclaration(props.get('--text-color-primary') ?? []).value, 'var(--kf-link)')
 attempt('current destination ground (.bg-accent-soft)', () => normaliseHex(readRuleValue('.bg-accent-soft', 'background-color')), expected.accentSoft)
 attempt('current destination text (.text-accent-soft-ink)', () => normaliseHex(readRuleValue('.text-accent-soft-ink', 'color')), expected.accentSoftInk)
 
 const extractFontFamily = (v) => v.split(',')[0].replace(/["']/g, '').trim()
 attempt('body font', () => extractFontFamily(resolve(readRuleValue('html', 'font-family'))), 'Inter Variable')
-attempt('heading font (h1-h6)', () => extractFontFamily(readRuleValue('h1', 'font-family')), 'Space Grotesk Variable')
+attempt('heading font (h1-h6)', () => extractFontFamily(readRuleValue('h1', 'font-family')), 'Bricolage Grotesque Variable')
 
 const faces = []
 root.walkAtRules('font-face', (at) => {
@@ -116,7 +118,7 @@ root.walkAtRules('font-face', (at) => {
   at.walkDecls((d) => (decl[d.prop] = d.value))
   faces.push(decl)
 })
-for (const name of ['Inter Variable', 'Space Grotesk Variable']) {
+for (const name of ['Inter Variable', 'Bricolage Grotesque Variable']) {
   const face = faces.find((f) => f['font-family']?.replace(/["']/g, '') === name)
   const url = face && /url\(["']?([^)"']+)["']?\)/.exec(face.src)?.[1]
   const served = url && existsSync(join(dist, url.replace(/^\.?\//, '')))

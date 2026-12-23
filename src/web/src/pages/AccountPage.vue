@@ -82,7 +82,7 @@ onMounted(async () => {
   <div class="max-w-[55rem] p-4 md:p-6">
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0 flex-1 basis-56">
-        <h1 class="text-2xl font-semibold">Your account</h1>
+        <h1 class="text-title font-semibold">Your account</h1>
         <p v-if="session.account" class="text-ink-muted break-words">{{ session.account.displayName }}, {{ session.account.email }}</p>
       </div>
       <div class="flex shrink-0 gap-2">

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecipeListItem } from '@/api'
-import { clearOffline, writeOffline } from '@/features/offline/offlineStore'
+import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
@@ -37,7 +37,7 @@ const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
 
 async function open(path = '/recipes', extra: Answers = {}) {
   const app = await mountRoutedApp(path, buildAnswerRoutes(extra), true)
-  await vi.waitFor(() => expect(app.root.querySelector('[data-side-entry]')).not.toBeNull())
+  await vi.waitFor(() => expect(app.root.querySelector('[data-side-group]')).not.toBeNull())
   return app
 }
 const group = (root: HTMLElement, name: string) => root.querySelector<HTMLElement>(`[data-side-group="${name}"]`)
@@ -52,7 +52,7 @@ beforeEach(async () => {
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe('the side bar groups', () => {
+describe('the side bar cookbooks', () => {
   it('lists the five cookbooks with the most recipes, ties by name, each named with its count and showing it', async () => {
     const app = await open()
 
@@ -64,10 +64,9 @@ describe('the side bar groups', () => {
       'Soups, 4 recipes',
     ])
     expect(findAllEntries(app.root, 'cookbooks')[0]!.textContent).toContain('9')
-    expect(names(app.root, 'tags')).toEqual(['dinner, 8 recipes', 'quick, 5 recipes', 'vegetarian, 4 recipes'])
   })
 
-  it('lives in the one main navigation, as lists named by their headings', async () => {
+  it('lives in the one main navigation, as a list named by its heading', async () => {
     const app = await open()
 
     const navs = app.root.querySelectorAll('nav')
@@ -83,7 +82,6 @@ describe('the side bar groups', () => {
     const more = group(app.root, 'cookbooks')!.querySelector<HTMLButtonElement>('[data-side-more]')!
     expect(more.textContent?.trim()).toBe('Show all 7')
     expect(more.getAttribute('aria-expanded')).toBe('false')
-    expect(group(app.root, 'tags')!.querySelector('[data-side-more]')).toBeNull()
 
     more.click()
     await vi.waitFor(() => expect(findAllEntries(app.root, 'cookbooks')).toHaveLength(7))
@@ -94,20 +92,14 @@ describe('the side bar groups', () => {
     await vi.waitFor(() => expect(findAllEntries(app.root, 'cookbooks')).toHaveLength(5))
   })
 
-  it('leads to the list filtered by that one thing alone, and marks the chosen entry', async () => {
+  it('leads to the list filtered by that cookbook alone, and marks the chosen entry', async () => {
     const app = await open('/plan')
-
-    findAllEntries(app.root, 'tags')[1]!.click()
-
-    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes?tag=quick'))
-    await vi.waitFor(() => expect(findAllEntries(app.root, 'tags')[1]!.getAttribute('aria-current')).toBe('true'))
-    expect(findAllEntries(app.root, 'tags')[0]!.hasAttribute('aria-current')).toBe(false)
 
     findAllEntries(app.root, 'cookbooks')[0]!.click()
 
     await vi.waitFor(() => expect(app.where().fullPath).toBe(`/recipes?cookbook=${id(1)}`))
     await vi.waitFor(() => expect(findAllEntries(app.root, 'cookbooks')[0]!.getAttribute('aria-current')).toBe('true'))
-    expect(findAllEntries(app.root, 'tags').some((a) => a.hasAttribute('aria-current'))).toBe(false)
+    expect(findAllEntries(app.root, 'cookbooks')[1]!.hasAttribute('aria-current')).toBe(false)
   })
 
   it('shows a chosen cookbook that is beyond the first five', async () => {
@@ -119,7 +111,7 @@ describe('the side bar groups', () => {
   })
 
   it('makes Recipes show everything again, with the search box and the filters cleared', async () => {
-    const app = await open('/recipes?q=soup&tag=quick')
+    const app = await open(`/recipes?q=soup&tag=quick&cookbook=${id(1)}`)
     await vi.waitFor(() => expect(app.input('Search recipes').value).toBe('soup'))
 
     const recipes = [...app.root.querySelectorAll<HTMLAnchorElement>('nav a')].find((a) => a.textContent?.trim() === 'Recipes')!
@@ -127,19 +119,25 @@ describe('the side bar groups', () => {
 
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
     await vi.waitFor(() => expect(app.input('Search recipes').value).toBe(''))
-    expect(findAllEntries(app.root, 'tags').some((a) => a.hasAttribute('aria-current'))).toBe(false)
+    expect(findAllEntries(app.root, 'cookbooks').some((a) => a.hasAttribute('aria-current'))).toBe(false)
   })
 
-  it('draws no group that has nothing in it, and no cookbooks heading without cookbooks', async () => {
-    const app = await open('/recipes', { [`GET ${base}/cookbooks`]: () => Response.json([]) })
+  it('has no Tags group, whatever tags the household has', async () => {
+    const app = await open()
+
+    expect(group(app.root, 'tags')).toBeNull()
+    expect(app.root.querySelector('nav')!.textContent).not.toContain('Tags')
+  })
+
+  it('draws no cookbooks heading without cookbooks', async () => {
+    const app = await mountRoutedApp('/recipes', buildAnswerRoutes({ [`GET ${base}/cookbooks`]: () => Response.json([]) }), true)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-list]')).not.toBeNull())
 
     expect(group(app.root, 'cookbooks')).toBeNull()
-    expect(app.root.querySelector('nav')!.textContent).not.toContain('Cookbooks need')
-    expect(group(app.root, 'tags')).not.toBeNull()
+    expect(app.root.querySelector('nav [id="side-cookbooks"]')).toBeNull()
   })
 
-  it('says without a connection that cookbooks need one, and takes the tags from the saved recipes', async () => {
-    await writeOffline(`recipes:${householdId}`, [{ ...makeItem('Soup'), tags: ['dinner', 'quick'] }, { ...makeItem('Stew'), id: 'r2', tags: ['dinner'] }])
+  it('says without a connection that cookbooks need one', async () => {
     const offline = () => Promise.reject(new TypeError('Failed to fetch')) as never
     const app = await open('/recipes', {
       [`GET ${base}/cookbooks`]: offline,
@@ -149,7 +147,6 @@ describe('the side bar groups', () => {
 
     expect(group(app.root, 'cookbooks')!.textContent).toContain('Cookbooks need a connection.')
     expect(findAllEntries(app.root, 'cookbooks')).toEqual([])
-    expect(names(app.root, 'tags')).toEqual(['dinner, 2 recipes', 'quick, 1 recipe'])
   })
 
   it('is not on a phone, where the chip row takes its place', async () => {

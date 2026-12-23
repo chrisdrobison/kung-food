@@ -15,7 +15,7 @@ A test fails when a file has no row or a row has no file.
 | [0008](0008-s3-emulator-and-blob-keys.md) | floci as the S3 emulator, and keys the store composes | blob store | accepted |
 | [0009](0009-generated-api-client.md) | Generate the web API client with Hey API | web app | accepted |
 | [0011](0011-pwa-shell.md) | PWA shell with a prompted update and no runtime caching | web shell | accepted |
-| [0012](0012-dark-theme-keeps-the-light-type.md) | The dark theme keeps the light theme's type | web shell | accepted |
+| [0012](0012-dark-theme-keeps-the-light-type.md) | The dark theme keeps the light theme's type | web shell | accepted; its heading font is superseded by [0169](0169-green-bars-new-type-and-two-greens.md) |
 | [0013](0013-row-level-security.md) | Postgres row-level security behind household scoping | households | superseded by [0065](0065-household-scoping-without-row-level-security.md) |
 | [0014](0014-invitations.md) | Invitations: single-use hashed tokens | households | accepted |
 | [0015](0015-google-sign-in.md) | Google sign-in by OpenID Connect, linked by subject | auth | accepted |
@@ -87,8 +87,8 @@ A test fails when a file has no row or a row has no file.
 | [0081](0081-checked-items-to-the-pantry.md) | Checked shopping items to the pantry: the member chooses, one command, the list is left alone | pantry, shopping | accepted |
 | [0082](0082-pantry-from-a-photo.md) | Pantry from a photo: a model names what it can see, code matches it, the member confirms | pantry | accepted |
 | [0083](0083-pantry-first-suggestions.md) | Pantry first: Suggest meals can prefer recipes with little to buy, by night points that never outweigh a wish | planning, pantry | accepted |
-| [0084](0084-control-sizes-follow-the-pointer.md) | A denser look: control sizes follow the pointer, and both themes are green | web app | accepted |
-| [0085](0085-side-bar-leads-to-cookbooks-and-tags.md) | The side bar leads to cookbooks and tags, and recipes are a photo grid | web app, recipes | accepted |
+| [0084](0084-control-sizes-follow-the-pointer.md) | A denser look: control sizes follow the pointer, and both themes are green | web app | accepted; its sizes, colours and heading font are superseded by [0169](0169-green-bars-new-type-and-two-greens.md) |
+| [0085](0085-side-bar-leads-to-cookbooks-and-tags.md) | The side bar leads to cookbooks and tags, and recipes are a photo grid | web app, recipes | accepted; its side bar Tags group is superseded by [0169](0169-green-bars-new-type-and-two-greens.md) |
 | [0086](0086-ingredients-first-and-one-line-editor.md) | The recipe page puts the ingredients first, and the editor is one line for each thing | web app, recipes | accepted |
 | [0087](0087-shopping-and-pantry-in-one-line-rows.md) | Shopping and pantry are lists of one-line rows, and a stocked food can be moved | web app, shopping, pantry | accepted |
 | [0088](0088-the-week-at-a-glance.md) | The week plan shows the week at a glance: seven columns, photo and time on each meal | web app, planning | accepted |
@@ -172,3 +172,5 @@ A test fails when a file has no row or a row has no file.
 | [0166](0166-food-warnings-and-the-pantry-follow-a-linked-recipe.md) | Food warnings and the week's pantry check follow a linked recipe: any depth for warnings, one level for the list | eaters, planning, pantry | accepted |
 | [0167](0167-own-items-in-the-pantry.md) | The pantry also holds own items, the member's words beside catalogue foods: once per location by word key, linkable to a food, offered by every way in, and a recipe line the catalogue does not know is on hand by one | pantry | accepted |
 | [0168](0168-printing-a-recipe.md) | Printing a recipe: the cookbook's print page for one recipe at `/api/households/{h}/recipes/{r}/print`, with the scale and units the recipe page shows, scale modes applied, a "Scaled" line when the scale is not 1 | recipes, print | accepted |
+| [0169](0169-green-bars-new-type-and-two-greens.md) | Green bars and new colours, Bricolage Grotesque headings, two greens in the dark theme, larger controls, no Tags group in the side bar, and a count on Shopping | web | accepted |
+| [0170](0170-sample-data-goes-through-the-api.md) | Sample data is a console program the AppHost starts on request: public API only, adds what is missing, dates relative to today, loopback only | tooling | accepted |

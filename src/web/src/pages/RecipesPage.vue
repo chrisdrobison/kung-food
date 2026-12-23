@@ -227,7 +227,7 @@ const statusText = computed(() => {
   <div class="p-4 md:p-6">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2 lg:flex-nowrap">
       <div class="flex items-baseline gap-2">
-        <h1 class="text-2xl font-semibold">Recipes</h1>
+        <h1 class="text-title font-semibold">Recipes</h1>
         <span v-if="desktop && recipes?.length" class="text-lg text-ink-muted tabular-nums" data-recipe-count>{{ recipes.length }}</span>
       </div>
       <template v-if="recipes && recipes.length > 0">

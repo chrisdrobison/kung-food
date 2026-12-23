@@ -78,7 +78,7 @@ async function save() {
 
 <template>
   <div>
-    <h1 class="text-2xl font-semibold">Settings</h1>
+    <h1 class="text-title font-semibold">Settings</h1>
     <AppAlert v-if="loadFailed" class="mt-3" tone="caution">{{ loadFailedText }}</AppAlert>
     <form v-else-if="loaded" class="mt-3 grid max-w-md gap-6" @submit.prevent="save">
       <section class="grid gap-3" data-model-budget>

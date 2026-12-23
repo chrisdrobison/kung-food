@@ -9,32 +9,39 @@ public sealed class SideBarScreen(Device device)
 {
     private ILocator Nav => device.Page.GetByRole(AriaRole.Navigation, new() { Name = "Main" });
 
-    private ILocator Tags => Nav.GetByRole(AriaRole.List, new() { Name = "Tags", Exact = true });
+    private ILocator Cookbooks =>
+        Nav.GetByRole(AriaRole.List, new() { Name = "Cookbooks", Exact = true });
 
-    private ILocator FindTagEntry(string tag) =>
-        Tags.GetByRole(
+    private ILocator FindCookbookEntry(string cookbook) =>
+        Cookbooks.GetByRole(
             AriaRole.Link,
-            new() { NameRegex = new Regex($"^{Regex.Escape(tag)}, \\d+ recipes?$") }
+            new() { NameRegex = new Regex($"^{Regex.Escape(cookbook)}, \\d+ recipes?$") }
         );
 
-    public Task ChooseTagAsync(string tag) => FindTagEntry(tag).ClickAsync();
+    public Task ChooseCookbookAsync(string cookbook) => FindCookbookEntry(cookbook).ClickAsync();
 
-    public async Task ShouldCarryTheTagInTheAddressAsync(string tag) =>
-        await Expect(device.Page).ToHaveURLAsync(new Regex($"/recipes\\?tag={Regex.Escape(tag)}$"));
+    public async Task ShouldCarryACookbookInTheAddressAsync() =>
+        await Expect(device.Page).ToHaveURLAsync(new Regex("/recipes\\?cookbook=[0-9a-f-]{36}$"));
 
-    public async Task ShouldMarkTheTagAsync(string tag)
+    public async Task ShouldMarkTheCookbookAsync(string cookbook)
     {
-        await Expect(FindTagEntry(tag)).ToHaveAttributeAsync("aria-current", "true");
-        await Expect(Tags.Locator("[aria-current=true]")).ToHaveCountAsync(1);
+        await Expect(FindCookbookEntry(cookbook)).ToHaveAttributeAsync("aria-current", "true");
+        await Expect(Cookbooks.Locator("[aria-current=true]")).ToHaveCountAsync(1);
     }
 
-    public async Task FirstRecipeShouldStartInTheTopFifthAsync()
+    public Task FirstRecipeShouldStartInTheTopFifthAsync() => FirstRecipeShouldStartWithinAsync(5);
+
+    public Task FirstRecipeShouldStartInTheTopQuarterAsync() =>
+        FirstRecipeShouldStartWithinAsync(4);
+
+    /// <summary>Fails when the first recipe starts below the top share of the screen.</summary>
+    private async Task FirstRecipeShouldStartWithinAsync(int share)
     {
         var first = device.Page.Locator("[data-recipe-list] li").First;
         await Expect(first).ToBeVisibleAsync();
         var top = (await first.BoundingBoxAsync())!.Y;
         var height = device.Page.ViewportSize!.Height;
-        if (top > height / 5.0)
+        if (top > height / (double)share)
             throw new Exception($"The first recipe starts {top} px down a {height} px screen");
     }
 

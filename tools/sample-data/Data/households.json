@@ -1,0 +1,429 @@
+{
+  "households": [
+    {
+      "key": "home",
+      "email": "sam@sample.test",
+      "displayName": "Sam",
+      "password": "sample-kitchen-only",
+      "eaters": [
+        {
+          "name": "Robin",
+          "dietaryFlags": [],
+          "foods": [
+            {
+              "food": "mushroom",
+              "kind": "Avoids"
+            }
+          ]
+        },
+        {
+          "name": "Juno",
+          "dietaryFlags": [
+            "PeanutFree"
+          ],
+          "foods": [
+            {
+              "food": "peanut",
+              "kind": "Allergy"
+            }
+          ]
+        },
+        {
+          "name": "Nana",
+          "dietaryFlags": [
+            "Vegetarian"
+          ],
+          "foods": []
+        }
+      ],
+      "cookbooks": [
+        {
+          "name": "Weeknights",
+          "description": "Dinner in under an hour.",
+          "sections": [
+            {
+              "name": "Quick",
+              "recipes": [
+                "chicken-tacos",
+                "salmon-salad",
+                "lentil-soup"
+              ]
+            },
+            {
+              "name": "A little longer",
+              "recipes": [
+                "butter-chicken",
+                "roast-chicken",
+                "baked-rigatoni"
+              ]
+            }
+          ],
+          "recipes": [
+            "pad-thai"
+          ]
+        },
+        {
+          "name": "Sunday cooking",
+          "description": "For when there is time.",
+          "recipes": [
+            "lasagna",
+            "beef-curry",
+            "spinach-quiche"
+          ]
+        },
+        {
+          "name": "Breakfasts",
+          "description": null,
+          "recipes": [
+            "pancakes",
+            "zucchini-omelette",
+            "overnight-oats"
+          ]
+        }
+      ],
+      "cookLog": [
+        {
+          "recipe": "lasagna",
+          "daysAgo": 24,
+          "note": "Made a double batch and froze half.",
+          "verdicts": {
+            "Sam": "Loved",
+            "Robin": "Loved",
+            "Juno": "Liked"
+          }
+        },
+        {
+          "recipe": "lasagna",
+          "daysAgo": 61,
+          "note": "Needed ten more minutes in the oven.",
+          "verdicts": {
+            "Sam": "Liked",
+            "Juno": "Loved"
+          }
+        },
+        {
+          "recipe": "pancakes",
+          "daysAgo": 17,
+          "note": null,
+          "verdicts": {
+            "Robin": "Liked",
+            "Juno": "Loved"
+          }
+        },
+        {
+          "recipe": "spinach-quiche",
+          "daysAgo": 31,
+          "note": "Robin picked out the mushrooms.",
+          "verdicts": {
+            "Sam": "Liked",
+            "Robin": "Refused",
+            "Nana": "Loved"
+          }
+        },
+        {
+          "recipe": "beef-curry",
+          "daysAgo": 38,
+          "note": null,
+          "verdicts": {
+            "Sam": "Loved",
+            "Robin": "Liked",
+            "Juno": "Tolerated"
+          }
+        },
+        {
+          "recipe": "hummus",
+          "daysAgo": 12,
+          "note": null,
+          "verdicts": {
+            "Nana": "Loved"
+          }
+        }
+      ],
+      "weeks": [
+        {
+          "weekOffset": -1,
+          "meals": [
+            {
+              "day": "Monday",
+              "kind": "Recipe",
+              "recipe": "minestrone",
+              "cooked": {
+                "note": null,
+                "verdicts": {
+                  "Sam": "Liked",
+                  "Nana": "Loved"
+                }
+              }
+            },
+            {
+              "day": "Tuesday",
+              "kind": "Recipe",
+              "recipe": "chicken-tacos",
+              "cooked": {
+                "note": "Half the chipotle was plenty.",
+                "verdicts": {
+                  "Sam": "Loved",
+                  "Juno": "Liked"
+                }
+              }
+            },
+            {
+              "day": "Thursday",
+              "kind": "Recipe",
+              "recipe": "butter-chicken",
+              "cooked": {
+                "note": null,
+                "verdicts": {
+                  "Sam": "Loved",
+                  "Robin": "Loved",
+                  "Juno": "Tolerated"
+                }
+              }
+            },
+            {
+              "day": "Friday",
+              "kind": "EatingOut",
+              "note": "Pizza with the neighbours"
+            },
+            {
+              "day": "Sunday",
+              "kind": "Recipe",
+              "recipe": "roast-chicken"
+            }
+          ]
+        },
+        {
+          "weekOffset": 0,
+          "meals": [
+            {
+              "day": "Monday",
+              "kind": "Recipe",
+              "recipe": "lentil-soup",
+              "cooked": {
+                "note": "Quick and cheap.",
+                "verdicts": {
+                  "Sam": "Liked",
+                  "Robin": "Liked"
+                }
+              }
+            },
+            {
+              "day": "Tuesday",
+              "kind": "Recipe",
+              "recipe": "baked-rigatoni"
+            },
+            {
+              "day": "Wednesday",
+              "kind": "Recipe",
+              "recipe": "chicken-tacos"
+            },
+            {
+              "day": "Thursday",
+              "kind": "Recipe",
+              "recipe": "salmon-salad"
+            },
+            {
+              "day": "Friday",
+              "kind": "EatingOut",
+              "note": null
+            },
+            {
+              "day": "Saturday",
+              "kind": "Recipe",
+              "recipe": "beef-curry"
+            },
+            {
+              "day": "Sunday",
+              "kind": "Leftovers",
+              "leftoversOf": "Saturday"
+            }
+          ]
+        },
+        {
+          "weekOffset": 1,
+          "meals": [
+            {
+              "day": "Monday",
+              "kind": "Recipe",
+              "recipe": "pad-thai"
+            },
+            {
+              "day": "Wednesday",
+              "kind": "Recipe",
+              "recipe": "minestrone"
+            },
+            {
+              "day": "Saturday",
+              "kind": "Recipe",
+              "recipe": "lasagna",
+              "note": "Nana is here"
+            }
+          ]
+        }
+      ],
+      "pantry": [
+        {
+          "location": "Fridge",
+          "foods": [
+            {
+              "food": "egg",
+              "state": "Have",
+              "quantity": "8"
+            },
+            {
+              "food": "milk",
+              "state": "Low"
+            },
+            {
+              "food": "butter",
+              "state": "Have",
+              "quantity": "8",
+              "unit": "oz"
+            },
+            {
+              "food": "cheddar",
+              "state": "Have",
+              "quantity": "12",
+              "unit": "oz"
+            },
+            {
+              "food": "parmesan",
+              "state": "Have"
+            },
+            {
+              "food": "carrot",
+              "state": "Have",
+              "quantity": "5"
+            },
+            {
+              "food": "spinach",
+              "state": "Out"
+            }
+          ]
+        },
+        {
+          "location": "Cupboard",
+          "foods": [
+            {
+              "food": "flour",
+              "state": "Have",
+              "quantity": "3",
+              "unit": "lb"
+            },
+            {
+              "food": "sugar",
+              "state": "Have"
+            },
+            {
+              "food": "olive oil",
+              "state": "Low"
+            },
+            {
+              "food": "soy sauce",
+              "state": "Have"
+            },
+            {
+              "food": "red lentil",
+              "state": "Have",
+              "quantity": "2",
+              "unit": "lb"
+            },
+            {
+              "food": "canned tomato",
+              "state": "Have",
+              "quantity": "28",
+              "unit": "oz"
+            },
+            {
+              "food": "basmati rice",
+              "state": "Have"
+            },
+            {
+              "food": "cumin",
+              "state": "Have"
+            },
+            {
+              "food": "vegetable stock",
+              "state": "Out"
+            },
+            {
+              "name": "Dishwasher tablets",
+              "food": null,
+              "state": "Low"
+            }
+          ]
+        },
+        {
+          "location": "Freezer",
+          "foods": [
+            {
+              "food": "chicken thigh",
+              "state": "Have",
+              "quantity": "2",
+              "unit": "lb"
+            },
+            {
+              "food": "blueberry",
+              "state": "Have"
+            },
+            {
+              "food": "puff pastry",
+              "state": "Have"
+            }
+          ]
+        }
+      ],
+      "shopping": {
+        "recipes": [
+          "chicken-tacos",
+          "salmon-salad"
+        ],
+        "items": [
+          "Paper towels",
+          "Bananas",
+          "Coffee beans"
+        ],
+        "checked": [
+          "Bananas"
+        ]
+      },
+      "menus": [
+        {
+          "name": "Birthday dinner",
+          "daysAhead": 10,
+          "serveTime": "18:30",
+          "dishes": [
+            "roast-chicken",
+            "hummus"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "friends",
+      "email": "alex@sample.test",
+      "displayName": "Alex",
+      "password": "sample-kitchen-only",
+      "cookbooks": [
+        {
+          "name": "Alex's baking",
+          "description": "Cakes that travel well.",
+          "recipes": [
+            "chocolate-cake"
+          ]
+        }
+      ]
+    }
+  ],
+  "shares": [
+    {
+      "from": "friends",
+      "cookbook": "Alex's baking",
+      "to": "home",
+      "role": "Viewer",
+      "addedLater": [
+        "blueberry-cake"
+      ]
+    }
+  ]
+}
