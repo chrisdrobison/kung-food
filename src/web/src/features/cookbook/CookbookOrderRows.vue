@@ -47,7 +47,7 @@ function onKeydown(event: KeyboardEvent, id: string) {
         :aria-label="`Move ${recipe.title}, position ${at + 1} of ${recipes.length}. Press Alt with the up or down arrow to move it.`"
         @keydown="onKeydown($event, recipe.id)"
       />
-      <RecipeThumbnail class="size-10!" :household-id="household.householdId" :recipe-id="recipe.id" :photo="recipe.photo" :cookbook-id="cookbookId" />
+      <RecipeThumbnail class="size-10!" :household-id="household.householdId" :recipe-id="recipe.id" :title="recipe.title" :photo="recipe.photo" :cookbook-id="cookbookId" />
       <span class="min-w-0 flex-1 break-words font-semibold" data-recipe-title>{{ recipe.title }}</span>
     </li>
   </AppSortable>

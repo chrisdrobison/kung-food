@@ -1,0 +1,103 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import USlideover from '@nuxt/ui/components/Slideover.vue'
+import { useMediaQuery } from './useMediaQuery'
+import { usePublishedRootProperty } from './usePublishedRootProperty'
+
+const open = defineModel<boolean>('open', { default: false })
+
+const props = defineProps<{
+  title: string
+  /** A line under the title. */
+  description?: string
+  /** From 80rem the panel stands beside the page, which makes room for it and stays in use. */
+  beside?: boolean
+  portal?: string
+  /** Where focus goes when the panel closes, instead of back to what opened it; return nothing to use the default. */
+  focusAfterClose?: () => HTMLElement | null | undefined
+}>()
+
+const desktop = useMediaQuery('(min-width: 64rem)')
+const wide = useMediaQuery('(min-width: 80rem)')
+
+// Fixed at opening: Reka remounts the content when `modal` changes, and what was typed in it would be lost.
+const standsBeside = ref(false)
+let opener: Element | null = null
+watch(
+  open,
+  (now) => {
+    if (!now) return
+    standsBeside.value = !!props.beside && wide.value
+    opener = document.activeElement
+  },
+  { immediate: true },
+)
+
+// The widths repeat `lg:w-110` and `xl:w-88` below, for what stands next to the panel.
+usePublishedRootProperty('--kf-panel-width', () => (!open.value || !desktop.value ? null : standsBeside.value && wide.value ? '22rem' : '27.5rem'))
+usePublishedRootProperty('--kf-panel-room', () => (open.value && desktop.value && standsBeside.value ? '22rem' : null))
+
+/** Sends focus back to the opener, unless the member has moved it to the page beside the panel. */
+function returnFocus(event: Event) {
+  const active = document.activeElement
+  const onPage = active && active !== document.body && !(event.target as Element).contains(active)
+  if (standsBeside.value && onPage) return event.preventDefault()
+  const target = props.focusAfterClose?.() ?? (opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : null)
+  if (!target) return
+  event.preventDefault()
+  target.focus()
+}
+
+const content = computed(() => ({
+  onCloseAutoFocus: returnFocus,
+  onInteractOutside: (event: Event) => {
+    if (standsBeside.value) event.preventDefault()
+  },
+  // Reka keeps Tab going round inside its content; beside the page Tab has to be able to leave.
+  onKeydownCapture: (event: KeyboardEvent) => {
+    if (standsBeside.value && event.key === 'Tab') event.stopPropagation()
+  },
+}))
+
+const ui = computed(() => ({
+  overlay: 'bg-[rgb(19_26_22/0.4)]',
+  content: [
+    'divide-y-0',
+    desktop.value
+      ? 'w-110 max-w-none sm:max-w-none sm:ring-0 shadow-[-18px_0_50px_rgb(19_26_22/0.22)] sm:shadow-[-18px_0_50px_rgb(19_26_22/0.22)]'
+      : 'mx-auto max-h-[90dvh] max-w-xl rounded-t-[1.125rem]',
+    standsBeside.value ? 'xl:w-88 xl:border-l xl:border-line xl:shadow-none sm:xl:shadow-none' : '',
+  ].join(' '),
+  header: 'flex min-h-0 items-center gap-2.5 p-0 pt-5.5 pr-3 pb-2.5 pl-5 sm:p-0 sm:pt-5.5 sm:pr-3 sm:pb-2.5 sm:pl-5',
+  wrapper: 'mr-auto min-w-0',
+  title: 'font-heading text-[1.625rem] leading-[1.12] font-bold break-words',
+  description: 'mt-0.5 text-[0.9375rem] text-ink-muted',
+  close: 'kf-hit relative! top-auto! end-auto! min-h-(--kf-control-sm) min-w-(--kf-control-sm) shrink-0 justify-center',
+  body: 'p-0 px-5 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-0 sm:px-5 sm:pt-1 sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]',
+  footer: 'flex-wrap justify-end gap-2 border-t border-line p-0 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-0 sm:px-5 sm:pt-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+}))
+</script>
+
+<template>
+  <USlideover
+    v-model:open="open"
+    :title="title"
+    :description="description"
+    :side="desktop ? 'right' : 'bottom'"
+    :modal="!standsBeside"
+    :overlay="!standsBeside"
+    :portal="portal ?? true"
+    :content="content"
+    :ui="ui"
+  >
+    <template #actions>
+      <slot name="actions" />
+    </template>
+    <template #body>
+      <slot />
+    </template>
+    <template v-if="$slots.foot" #footer>
+      <slot name="foot" />
+    </template>
+  </USlideover>
+</template>

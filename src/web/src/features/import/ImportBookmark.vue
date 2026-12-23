@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { useMediaQuery } from '@/layout/useMediaQuery'
+import { useMediaQuery } from '@/ui/useMediaQuery'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppIcon from '@/ui/AppIcon.vue'

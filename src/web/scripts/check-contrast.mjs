@@ -11,7 +11,8 @@ const scope = `--kf-ground: #ffffff; --kf-surface: #ffffff; --kf-sunken: #ffffff
     --ui-primary: var(--kf-primary); --kf-on-primary: #ffffff; --kf-accent-soft: #ffffff;
     --kf-accent-soft-ink: #000000; --ui-error: #000000; --kf-line-strong: #000000; --kf-focus: #000000;
     --kf-good-ink: #000000; --kf-good-bg: #ffffff; --kf-caution-ink: #000000; --kf-caution-bg: #ffffff;
-    --kf-bad-ink: #000000; --kf-bad-bg: #ffffff;`
+    --kf-bad-ink: #000000; --kf-bad-bg: #ffffff;
+    ${['citrus', 'mushroom', 'fish', 'bowl', 'loaf', 'cake', 'poultry', 'meat', 'leaf', 'noodles', 'egg', 'root', 'cup'].map((name) => `--kf-cover-${name}: #ffffff; --kf-cover-${name}-ink: #000000;`).join(' ')}`
 const known = `:root { ${scope} } .kf-night { ${scope} }`
 const worse = known.replaceAll('--kf-muted: #000000', '--kf-muted: #8a988f')
 const badRun = evaluate(worse)

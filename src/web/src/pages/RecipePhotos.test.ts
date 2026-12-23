@@ -494,7 +494,7 @@ describe('a photo change in the editor', () => {
 describe('photos in the recipe list', () => {
   const makeItem = (id: string, title: string, photo?: RecipePhotoDetail) => ({ id, title, createdAt: '2026-12-01T00:00:00Z', ...(photo ? { photo } : {}) })
 
-  it('shows a square, lazily loaded thumbnail for a ready photo and a neutral tile for the rest', async () => {
+  it('shows a square, lazily loaded thumbnail for a ready photo, a drawn cover for none or a failed one, and neither while it is prepared', async () => {
     listed = [makeItem(soupId, 'Lentil soup', ready), makeItem('b', 'Apple pie'), makeItem('c', 'Toast', processing), makeItem('d', 'Stew', failed)]
     stubViewport(1360)
 
@@ -507,9 +507,10 @@ describe('photos in the recipe list', () => {
     expect(img.getAttribute('alt')).toBe('')
     expect(img.className).toContain('object-cover')
     expect(rows[0]!.querySelector('source')!.getAttribute('srcset')).toContain('241w')
-    expect(rows[1]!.querySelector('[data-recipe-thumbnail-empty]')).not.toBeNull()
+    expect(rows[1]!.querySelector('[data-recipe-thumbnail-empty] [data-recipe-cover="cake"]')).not.toBeNull()
     expect(rows[2]!.querySelector('img')).toBeNull()
-    expect(rows[3]!.querySelector('[data-recipe-thumbnail-empty]')).not.toBeNull()
+    expect(rows[2]!.querySelector('[data-recipe-cover]')).toBeNull()
+    expect(rows[3]!.querySelector('[data-recipe-thumbnail-empty] [data-recipe-cover="bowl"]')).not.toBeNull()
     expect(rows.map((r) => r.textContent?.trim())).toEqual(['Lentil soup', 'Apple pie', 'Toast', 'Stew'])
   })
 })

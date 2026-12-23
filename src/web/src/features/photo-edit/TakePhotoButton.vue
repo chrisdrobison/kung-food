@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useMediaQuery } from '@/layout/useMediaQuery'
+import { useMediaQuery } from '@/ui/useMediaQuery'
 import AppFileInput from '@/ui/AppFileInput.vue'
 
 const taken = defineModel<File | null>({ default: null })

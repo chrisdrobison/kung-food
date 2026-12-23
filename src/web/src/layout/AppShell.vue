@@ -8,13 +8,16 @@ import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActi
 import { formatNavAccessibleName, formatTabAccessibleName } from '@/features/cookbookActivity/cookbookActivityText'
 import { useCookbooksAndTagsStore } from '@/features/recipe/useCookbooksAndTagsStore'
 import { useShoppingCount } from '@/features/shopping/useShoppingCount'
+import { onHouseholdChanged } from '@/features/household/householdChange'
+import { onOfflineCleared } from '@/features/offline/offlineStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppNavItem from '@/ui/AppNavItem.vue'
+import { useAppToast } from '@/ui/useAppToast'
 import AccountLink from './AccountLink.vue'
 import BaoMark from './BaoMark.vue'
 import SideBarCookbooks from './SideBarCookbooks.vue'
 import { sideNavItems, tabNavItems } from './navItems'
-import { useMediaQuery } from './useMediaQuery'
+import { useMediaQuery } from '@/ui/useMediaQuery'
 
 const desktop = useMediaQuery('(min-width: 64rem)')
 const main = ref<HTMLElement | null>(null)
@@ -26,6 +29,9 @@ const household = useHouseholdStore()
 const groups = useCookbooksAndTagsStore()
 const activity = useCookbookActivity()
 const shopping = useShoppingCount()
+const { takeUndo } = useAppToast()
+// An Undo belongs to the household and the account it was offered in.
+const stopTakingUndo = [onHouseholdChanged(takeUndo), onOfflineCleared(takeUndo)]
 const signedIn = computed(() => session.status === 'signedIn' || session.mayWorkOffline)
 // The account page stays open, so a member can sign out or change what is theirs.
 const suspended = computed(() => chrome.value && household.suspended && route.path !== '/account')
@@ -42,6 +48,7 @@ watch(
 onBeforeUnmount(() => {
   groups.setReading(false)
   activity.setReading(false)
+  stopTakingUndo.forEach((stop) => stop())
 })
 
 /** The destination with what it has to say: what is new in cookbooks on Cookbooks, what is left to buy on Shopping. */
@@ -105,7 +112,7 @@ const tabItems = computed(() =>
         !chrome
           ? ''
           : desktop
-            ? 'pl-58'
+            ? 'pl-58 motion-safe:transition-[padding-right] motion-safe:duration-200 xl:pr-(--kf-panel-room,0px)'
             : 'pr-[env(safe-area-inset-right)] pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)]'
       "
     >

@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { RecipeListItem } from '@/api'
-import AppIcon from '@/ui/AppIcon.vue'
 import AppPhoto from '@/ui/AppPhoto.vue'
+import RecipeCover from './cover/RecipeCover.vue'
 import { buildPhotoFacts } from './photo/recipePhoto'
 import { formatRecipeLine } from './recipeLine'
 
@@ -59,8 +59,8 @@ const match = computed(() =>
         :webp="facts.sources?.webp"
         :src="facts.sources?.src"
       />
-      <span v-else class="flex size-full items-center justify-center bg-sunken text-ink-muted" data-recipe-thumbnail-empty aria-hidden="true">
-        <AppIcon name="lucide:image" class="size-6" />
+      <span v-else class="block size-full" data-recipe-thumbnail-empty aria-hidden="true">
+        <RecipeCover :title="recipe.title" />
       </span>
     </RouterLink>
     <div class="flex min-w-0 flex-1 items-start gap-1 max-sm:items-center sm:mt-2">

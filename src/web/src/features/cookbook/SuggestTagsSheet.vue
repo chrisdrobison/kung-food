@@ -7,7 +7,7 @@ import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppField from '@/ui/AppField.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
-import AppSheet from '@/ui/AppSheet.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { type AcceptedTag, getFailureMessage, formatRecipeCount } from './cookbookSource'
 import type { AcceptedTags, TagSuggestion } from './useCookbookRecipes'
@@ -126,7 +126,7 @@ async function confirm() {
 </script>
 
 <template>
-  <AppSheet v-model:open="open" title="Suggested tags">
+  <AppSidePanel v-model:open="open" title="Suggested tags">
     <p v-if="stage === 'asking'" class="text-ink-muted" role="status" data-suggest-asking>Finding tags…</p>
 
     <div v-else-if="stage === 'failed'" class="space-y-3" data-suggest-failed>
@@ -176,5 +176,5 @@ async function confirm() {
         <AppButton type="submit" label="Add tags" :loading="working" :disabled="chosen.length === 0" data-suggest-confirm />
       </div>
     </form>
-  </AppSheet>
+  </AppSidePanel>
 </template>

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { getFailureMessage } from '@/features/cookbook/cookbookSource'
 import { toFailure } from '@/features/recipe/recipeSource'
 import { formatCommentDay, formerMember } from '@/features/recipeComments/recipeComments'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppSheet from '@/ui/AppSheet.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { loadActivity, markActivitySeen, type CookbookActivityEntry } from './cookbookActivitySource'
 import { formatNewCount, newWord, nothingYet, describeActivityKind } from './cookbookActivityText'
 import { useCookbookActivity } from './useCookbookActivity'
@@ -23,6 +23,9 @@ const status = ref<'loading' | 'ready' | 'failed'>('loading')
 const entries = ref<CookbookActivityEntry[]>([])
 const problem = ref<string | null>(null)
 let reading = 0
+
+// The panel stands beside the page, from which another cookbook can be opened.
+watch(() => props.cookbookId, () => (open.value = false))
 
 async function load() {
   const mine = ++reading
@@ -62,7 +65,7 @@ function show() {
       Activity
       <span v-if="activity.getCount(cookbookId) > 0" class="font-normal text-ink-muted" data-activity-new-count>{{ formatNewCount(activity.getCount(cookbookId)) }}</span>
     </AppButton>
-    <AppSheet v-model:open="open" title="Activity">
+    <AppSidePanel v-model:open="open" title="Activity" beside>
       <div data-activity-sheet>
         <p v-if="status === 'loading'" class="text-ink-muted">Loading…</p>
         <div v-else-if="status === 'failed'" class="space-y-3">
@@ -84,6 +87,6 @@ function show() {
           </li>
         </ul>
       </div>
-    </AppSheet>
+    </AppSidePanel>
   </div>
 </template>

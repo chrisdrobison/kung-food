@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { PantryAmount, StockState } from '@/api'
+import type { PantryAmount, PantryLocationDetail, StockState } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import { useLiveStore } from '@/features/live/useLiveStore'
 import { checkModelAvailable } from '@/features/models/modelUsageSource'
@@ -17,6 +17,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
+import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 
 const online = useOnline()
@@ -37,7 +38,9 @@ const {
   moveStock,
   linkStock,
   removeStock,
+  putBack,
 } = usePantry()
+const { offerUndo } = useAppToast()
 useErrorToast(() => (status.value === 'ready' ? problem.value : null))
 const live = useLiveStore()
 let unfollow: (() => void) | null = null
@@ -80,11 +83,11 @@ async function say(message: string) {
 const findRowMenus = (locationId: string) =>
   [...(page.value?.querySelectorAll<HTMLElement>(`[data-pantry-location][data-location-id="${locationId}"] [data-pantry-stock] [data-pantry-menu]`) ?? [])]
 
-/** Removes a row and focuses the next row's menu, else the previous, else the add field. */
-async function removeRowAndMoveFocus(locationId: string, stockId: string, action: () => Promise<boolean>, message: string) {
+/** Takes a row out of its location and focuses the next row's menu, else the previous, else the add field. */
+async function takeRowAndMoveFocus(locationId: string, stockId: string, action: () => Promise<boolean>, tell: () => void) {
   const at = locations.value.find((location) => location.id === locationId)?.stock.findIndex((stock) => stock.id === stockId) ?? 0
   if (!(await run(action))) return
-  void say(message)
+  tell()
   await nextTick()
   const left = findRowMenus(locationId)
   const next = left.length > 0 ? left[Math.min(at, left.length - 1)] : undefined
@@ -92,7 +95,20 @@ async function removeRowAndMoveFocus(locationId: string, stockId: string, action
   else addBox.value?.focus()
 }
 
-const getStockName = (stockId: string) => locations.value.flatMap((location) => location.stock).find((stock) => stock.id === stockId)?.name ?? ''
+const findStock = (stockId: string) => locations.value.flatMap((location) => location.stock).find((stock) => stock.id === stockId)
+const getStockName = (stockId: string) => findStock(stockId)?.name ?? ''
+
+function moveRow(locationId: string, stockId: string, toId: string) {
+  const words = `Moved ${getStockName(stockId)} to ${locations.value.find((location) => location.id === toId)?.name}.`
+  void takeRowAndMoveFocus(locationId, stockId, () => moveStock(stockId, toId), () => void say(words))
+}
+
+function removeRow(location: PantryLocationDetail, stockId: string) {
+  const removed = findStock(stockId)
+  if (!removed) return
+  const words = `Removed ${removed.name} from ${location.name}.`
+  void takeRowAndMoveFocus(location.id, stockId, () => removeStock(stockId), () => offerUndo(words, () => putBack(location.id, removed)))
+}
 
 const changeState = async (stockId: string, state: StockState) => {
   const name = getStockName(stockId)
@@ -190,8 +206,8 @@ watch(online, (now) => {
               @amount="changeAmount"
               @use-by="changeUseBy"
               @link="link"
-              @move="(stockId, locationId) => removeRowAndMoveFocus(location.id, stockId, () => moveStock(stockId, locationId), `Moved ${getStockName(stockId)} to ${locations.find((l) => l.id === locationId)?.name}.`)"
-              @remove="(stockId) => removeRowAndMoveFocus(location.id, stockId, () => removeStock(stockId), `Removed ${getStockName(stockId)} from ${location.name}.`)"
+              @move="(stockId, locationId) => moveRow(location.id, stockId, locationId)"
+              @remove="(stockId) => removeRow(location, stockId)"
             />
           </div>
         </div>

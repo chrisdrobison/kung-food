@@ -7,7 +7,7 @@ import { getTodayDate } from '@/features/planning/weekDates'
 import { toFailure } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppSheet from '@/ui/AppSheet.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { type DuplicateGroup, duplicateReasonWords, getFailureMessage } from './cookbookSource'
 import type { DuplicatesFound } from './useCookbookRecipes'
 
@@ -118,7 +118,7 @@ async function removeDuplicate(id: string) {
 </script>
 
 <template>
-  <AppSheet v-model:open="open" title="Find duplicates">
+  <AppSidePanel v-model:open="open" title="Find duplicates">
     <div ref="root">
       <p v-if="stage === 'asking'" class="text-ink-muted" role="status" data-duplicates-asking>Comparing the recipes…</p>
 
@@ -167,5 +167,5 @@ async function removeDuplicate(id: string) {
         </div>
       </div>
     </div>
-  </AppSheet>
+  </AppSidePanel>
 </template>

@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppSheet from '@/ui/AppSheet.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { isArrow, moveCorner, moveFrame, stepCorner, wholeFrame, type Corner, type Frame, type Turns } from './crop'
 import { decodePhoto, drawPreview, encodeCrop } from './photoCanvas'
@@ -122,7 +122,7 @@ onBeforeUnmount(release)
 </script>
 
 <template>
-  <AppSheet v-model:open="open" title="Crop and rotate">
+  <AppSidePanel v-model:open="open" title="Crop and rotate">
     <div class="space-y-4" data-photo-crop>
       <AppAlert v-if="unreadable" data-photo-crop-unreadable>This browser cannot open that photo to crop it. It will be sent as it is.</AppAlert>
       <template v-else>
@@ -170,5 +170,5 @@ onBeforeUnmount(release)
         <AppButton v-if="!unreadable" label="Use photo" :disabled="!photo" :loading="saving" @click="saveCroppedPhoto" />
       </div>
     </div>
-  </AppSheet>
+  </AppSidePanel>
 </template>

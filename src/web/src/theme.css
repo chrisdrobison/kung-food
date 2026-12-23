@@ -170,6 +170,34 @@
   --kf-bad-ink: #8f1818;
   --kf-bad-line: #f5c2c2;
 
+  /* The grounds and inks of the covers for recipes with no photo, the same in both themes. */
+  --kf-cover-citrus: #f2b632;
+  --kf-cover-citrus-ink: #5c3f00;
+  --kf-cover-mushroom: #5d7a5f;
+  --kf-cover-mushroom-ink: #f3f7ef;
+  --kf-cover-fish: #2f6f86;
+  --kf-cover-fish-ink: #e2f3f8;
+  --kf-cover-bowl: #9c4a2f;
+  --kf-cover-bowl-ink: #ffeede;
+  --kf-cover-loaf: #d9b98a;
+  --kf-cover-loaf-ink: #4f3312;
+  --kf-cover-cake: #dba6ad;
+  --kf-cover-cake-ink: #54202c;
+  --kf-cover-poultry: #c98a3c;
+  --kf-cover-poultry-ink: #3a2204;
+  --kf-cover-meat: #7d2f35;
+  --kf-cover-meat-ink: #fbe6e4;
+  --kf-cover-leaf: #3c6b45;
+  --kf-cover-leaf-ink: #eaf5e6;
+  --kf-cover-noodles: #e3c878;
+  --kf-cover-noodles-ink: #4a3a08;
+  --kf-cover-egg: #5c6b7d;
+  --kf-cover-egg-ink: #f1f4f8;
+  --kf-cover-root: #d9773a;
+  --kf-cover-root-ink: #351903;
+  --kf-cover-cup: #6b5a86;
+  --kf-cover-cup-ink: #f1ecf8;
+
   --ui-radius: var(--kf-radius);
   --ui-primary: var(--kf-primary);
   --ui-error: var(--kf-bad-ink);

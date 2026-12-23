@@ -62,8 +62,18 @@ const barPairs = [
   { fg: '--kf-mark-ink', bg: '--kf-mark', min: textMin, use: 'avatar and new mark' },
 ].map((pair) => ({ ...pair, themes: appThemes }))
 
+// Covers are drawn in the light and dark themes only.
+const coverPairs = ['citrus', 'mushroom', 'fish', 'bowl', 'loaf', 'cake', 'poultry', 'meat', 'leaf', 'noodles', 'egg', 'root', 'cup'].map((name) => ({
+  fg: `--kf-cover-${name}-ink`,
+  bg: `--kf-cover-${name}`,
+  min: componentMin,
+  use: `${name} cover drawing`,
+  themes: appThemes,
+}))
+
 export const pairs = [
   ...barPairs,
+  ...coverPairs,
   ...['--kf-ground', '--kf-surface', '--kf-sunken', '--kf-line'].flatMap((bg) => [
     { fg: '--kf-ink', bg, min: textMin, use: 'body text' },
     { fg: '--kf-muted', bg, min: textMin, use: 'muted text' },

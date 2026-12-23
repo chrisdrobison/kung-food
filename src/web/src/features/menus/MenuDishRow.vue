@@ -4,9 +4,9 @@ import { RouterLink } from 'vue-router'
 import type { Fraction, MenuDishDetail } from '@/api'
 import { formatScaleText } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import RecipeCover from '@/features/recipe/cover/RecipeCover.vue'
 import { buildPhotoFacts } from '@/features/recipe/photo/recipePhoto'
 import AppButton from '@/ui/AppButton.vue'
-import AppIcon from '@/ui/AppIcon.vue'
 import AppMenu from '@/ui/AppMenu.vue'
 import AppPhoto from '@/ui/AppPhoto.vue'
 import MenuScaleDialog from './MenuScaleDialog.vue'
@@ -47,7 +47,7 @@ const facts = computed(() =>
         :webp="facts.sources?.webp"
         :src="facts.sources?.src"
       />
-      <span v-else class="flex size-full items-center justify-center bg-sunken text-ink-muted" aria-hidden="true"><AppIcon name="lucide:image" class="size-6" /></span>
+      <RecipeCover v-else :title="dish.title" />
     </span>
     <div class="min-w-0 space-y-1">
       <div class="flex items-start gap-1">

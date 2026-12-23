@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
-import type { PantryLocationDetail, PantryStockDetail, StockState } from '@/api'
-import { useMediaQuery } from '@/layout/useMediaQuery'
+import type { PantryLocationDetail, PantryStockDetail } from '@/api'
+import { useMediaQuery } from '@/ui/useMediaQuery'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCombobox from '@/ui/AppCombobox.vue'
@@ -21,7 +21,7 @@ const props = defineProps<{
   run: (action: () => Promise<boolean>) => Promise<boolean>
 }>()
 
-const { problem, stockFood, setState, removeStock } = usePantry()
+const { problem, stockFood, setState, revert } = usePantry()
 const toast = useAppToast()
 const combobox = useTemplateRef<{ focus: () => void; blur: () => void }>('combobox')
 const holder = useTemplateRef<HTMLElement>('holder')
@@ -108,9 +108,12 @@ onBeforeUnmount(() => {
   if (full.value) releaseScreen()
 })
 
+/** Takes back the last change. Answers with why when it could not. */
+type Undo = () => Promise<string | null>
+
 interface Said {
   message: string
-  undo?: () => void
+  undo?: Undo
 }
 
 /** The last change, told in the full screen, where the keyboard would cover a toast. */
@@ -118,14 +121,16 @@ const said = ref<Said | null>(null)
 const refusal = ref<string | null>(null)
 let toastId: string | number | undefined
 
-function tell(words: string, undo?: () => void) {
+function tell(words: string, undo?: Undo) {
   if (full.value) {
     said.value = { message: words, undo }
     return
   }
   said.value = null
+  toast.takeUndo()
   if (toastId !== undefined) toast.take(toastId)
-  toastId = toast.say(words, undo && { label: 'Undo', run: undo })
+  if (undo) toast.offerUndo(words, undo)
+  else toastId = toast.say(words)
 }
 
 async function save(action: () => Promise<boolean>) {
@@ -135,9 +140,13 @@ async function save(action: () => Promise<boolean>) {
   return saved
 }
 
-async function undo(stockId: string, before: StockState | undefined) {
+/** The full screen's Undo, told on its line. */
+async function undoInPlace(undo: Undo) {
   said.value = null
-  if (await save(() => (before ? setState(stockId, before) : removeStock(stockId)))) tell('Undone.')
+  refusal.value = null
+  const failure = await undo()
+  if (failure) refusal.value = failure
+  else tell('Undone.')
 }
 
 let saving = false
@@ -159,10 +168,10 @@ async function pick({ name, foodId, stock, action }: AddOption) {
   try {
     if (!(await save(() => (stock ? setState(stock.id, 'Have') : stockFood(where.id, foodId ? { foodId } : { name }))))) return
     if (text.value === typed) text.value = ''
-    if (stock) tell(`Restocked ${name} in ${where.name}.`, () => void undo(stock.id, stock.state))
+    if (stock) tell(`Restocked ${name} in ${where.name}.`, () => revert(stock.id, stock.state))
     else {
       const added = findAddedStock(where.id, before, { foodId, name })
-      tell(`Added ${added?.name ?? name} to ${where.name}.`, added && (() => void undo(added.id, undefined)))
+      tell(`Added ${added?.name ?? name} to ${where.name}.`, added && (() => revert(added.id, undefined)))
     }
     await nextTick()
     focus()
@@ -242,7 +251,7 @@ defineExpose({ focus })
         <template v-if="full" #between>
           <div class="flex items-center justify-between gap-2" :class="said ? '' : 'sr-only'">
             <p role="status" class="min-w-0 break-words" data-pantry-add-said>{{ said?.message }}</p>
-            <AppButton v-if="said?.undo" variant="secondary" label="Undo" data-pantry-add-undo @mousedown.prevent @click="said.undo()" />
+            <AppButton v-if="said?.undo" variant="secondary" label="Undo" data-pantry-add-undo @mousedown.prevent @click="undoInPlace(said.undo)" />
           </div>
           <p v-if="refusal" class="text-tone-bad-ink" data-pantry-add-problem>{{ refusal }}</p>
         </template>

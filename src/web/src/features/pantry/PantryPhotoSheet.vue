@@ -4,7 +4,7 @@ import type { PantryLocationDetail, PantryPlacement } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import AppFilesInput from '@/ui/AppFilesInput.vue'
 import AppSelect from '@/ui/AppSelect.vue'
-import AppSheet from '@/ui/AppSheet.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import PantryFoodChoices from './PantryFoodChoices.vue'
 import { getFoodKey, type PantryFood } from './pantryFoods'
@@ -75,7 +75,7 @@ async function confirm() {
 </script>
 
 <template>
-  <AppSheet v-model:open="open" :title="mode === 'receipt' ? 'From a receipt' : 'Add from a photo'">
+  <AppSidePanel v-model:open="open" :title="mode === 'receipt' ? 'From a receipt' : 'Add from a photo'">
     <form v-if="stage === 'choose'" class="space-y-3" novalidate data-pantry-photo-choose @submit.prevent="read">
       <AppFilesInput v-model="files" label="Photos" accept="image/*" :hint="mode === 'receipt' ? 'A long receipt can go in up to three photos. They are not kept.' : 'One to three photos. They are not kept.'" name="pantry-photos" />
       <AppSelect v-model="location" label="Location for the photos" :options="options" />
@@ -95,5 +95,5 @@ async function confirm() {
         <AppButton type="submit" label="Put in pantry" :loading="working" :disabled="entries.length === 0" data-pantry-photo-confirm />
       </div>
     </form>
-  </AppSheet>
+  </AppSidePanel>
 </template>
