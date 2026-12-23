@@ -54,9 +54,9 @@ public static class LoggingExtensions
             options.Logger = app.Services.GetRequiredService<ILogger>();
             var usualLevel = options.GetLevel;
             options.GetLevel = (context, elapsed, failure) =>
-                IsPassingProbe(context, failure)
-                    ? LogEventLevel.Debug
-                    : usualLevel(context, elapsed, failure);
+                IsPassingProbe(context, failure) ? LogEventLevel.Debug
+                : IsAbandonedProbe(context, failure) ? LogEventLevel.Information
+                : usualLevel(context, elapsed, failure);
         });
         return app;
     }
@@ -64,5 +64,11 @@ public static class LoggingExtensions
     private static bool IsPassingProbe(HttpContext context, Exception? failure) =>
         failure is null
         && context.Response.StatusCode < StatusCodes.Status500InternalServerError
+        && ServiceDefaultsExtensions.IsHealthProbe(context.Request);
+
+    /// <summary>Whether the caller hung up before the probe answered, which Serilog reports as a 500 without its exception.</summary>
+    private static bool IsAbandonedProbe(HttpContext context, Exception? failure) =>
+        failure is OperationCanceledException
+        && context.RequestAborted.IsCancellationRequested
         && ServiceDefaultsExtensions.IsHealthProbe(context.Request);
 }

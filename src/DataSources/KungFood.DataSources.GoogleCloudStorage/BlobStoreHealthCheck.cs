@@ -15,7 +15,7 @@ internal sealed class BlobStoreHealthCheck(GoogleCloudStorageBlobStore store) : 
             await store.EnsureReachableAsync(cancellationToken);
             return HealthCheckResult.Healthy();
         }
-        catch (Exception unreachable)
+        catch (Exception unreachable) when (!cancellationToken.IsCancellationRequested)
         {
             return HealthCheckResult.Unhealthy("the blob bucket is unreachable.", unreachable);
         }
