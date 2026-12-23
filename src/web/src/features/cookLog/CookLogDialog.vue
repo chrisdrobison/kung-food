@@ -17,6 +17,9 @@ const props = defineProps<{
   cookedOn?: string
   eaterIds?: string[]
   plannedMeal?: CookLogPlannedMeal
+  /** Answers that the meal was not cooked, and says whether that was kept. */
+  skip?: () => Promise<boolean>
+  focusAfterClose?: () => HTMLElement | null | undefined
 }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
@@ -24,6 +27,7 @@ const emit = defineEmits<{ saved: [] }>()
 const form = useCookLogForm(() => props)
 const formId = useId()
 const useRows = ref<PantryUseRowDetail[]>([])
+const skipping = ref(false)
 
 watch(
   open,
@@ -41,14 +45,23 @@ async function save() {
   if (left.length > 0) useRows.value = left
   else open.value = false
 }
+
+async function notCooked() {
+  skipping.value = true
+  try {
+    if (await props.skip!()) open.value = false
+  } finally {
+    skipping.value = false
+  }
+}
 </script>
 
 <template>
-  <AppSidePanel v-model:open="open" :title="useRows.length > 0 ? 'What is left?' : 'How was it?'" :description="useRows.length > 0 ? undefined : recipeTitle" :portal="portal">
+  <AppSidePanel v-model:open="open" :title="useRows.length > 0 ? 'What is left?' : 'How was it?'" :description="useRows.length > 0 ? undefined : recipeTitle" :portal="portal" :focus-after-close="focusAfterClose">
     <PantryUseStep v-if="useRows.length > 0" :rows="useRows" :portal="portal" @close="open = false" />
     <CookLogFields v-else :model-value="form" :recipe-id="recipeId" :form-id="formId" @submit="save" />
     <template v-if="useRows.length === 0" #foot>
-      <CookLogFoot :form-id="formId" :working="form.working" :loading="form.loadingEaters" @cancel="open = false" />
+      <CookLogFoot :form-id="formId" :working="form.working || skipping" :loading="form.loadingEaters" :skippable="!!skip" @cancel="open = false" @skip="notCooked" />
     </template>
   </AppSidePanel>
 </template>

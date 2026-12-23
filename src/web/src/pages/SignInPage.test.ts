@@ -35,7 +35,7 @@ describe('sign-in page', () => {
     const app = await mountRoutedApp('/sign-in', ceremony)
     app.button('Sign in with a passkey').click()
     await app.settle()
-    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
     app.stop()
   })
 
@@ -62,7 +62,7 @@ describe('sign-in page', () => {
 
     app.button('Sign in with a passkey').click()
     await app.settle()
-    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
     app.stop()
   })
 
@@ -111,7 +111,7 @@ describe('sign-in page', () => {
       expect(readToasts()).toEqual([])
       app.button('Sign in with a passkey').click()
       await app.settle()
-      await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+      await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
       app.stop()
     })
 
@@ -170,7 +170,7 @@ describe('sign-in page', () => {
       const app = await mountRoutedApp('/sign-in?problem=external-email-in-use', { ...ceremony, ...google(true) })
       app.button('Sign in with a passkey').click()
       await app.settle()
-      await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+      await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
       app.stop()
     })
   })
@@ -252,7 +252,7 @@ describe('sign-in page', () => {
       expect(app.root.textContent).not.toContain('Open Kung Food')
       expect(app.button('Sign in with a password').disabled).toBe(false)
       await signInWith(app)
-      await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+      await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
       app.stop()
     })
   })

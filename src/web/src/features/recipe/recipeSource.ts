@@ -48,7 +48,8 @@ export function toFailure(error: unknown): Failure {
 /** Whether a failed read may fall back to the saved copy: not after a client error. */
 const mayUseSavedCopy = (error: unknown) => !(error instanceof ApiProblem && error.status < 500)
 
-async function loadFreshOrSaved<T>(key: string, fetch: () => Promise<T>): Promise<LoadedCopy<T>> {
+/** Reads from the server and keeps the answer on this device; when the server cannot be reached or fails, the kept copy. */
+export async function loadFreshOrSaved<T>(key: string, fetch: () => Promise<T>): Promise<LoadedCopy<T>> {
   const since = getOfflineEpoch()
   try {
     const data = await fetch()

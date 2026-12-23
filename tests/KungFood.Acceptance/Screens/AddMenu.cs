@@ -9,6 +9,11 @@ public static class AddMenu
 {
     public static async Task ChooseAsync(Device device, string way)
     {
+        if (new Uri(device.Page.Url).AbsolutePath != "/recipes")
+            await device
+                .Page.GetByRole(AriaRole.Navigation, new() { Name = "Main" })
+                .GetByRole(AriaRole.Link, new() { Name = "Recipes", Exact = true })
+                .ClickAsync();
         var main = device.Page.GetByRole(AriaRole.Main);
         var menu = main.GetByRole(AriaRole.Button, new() { Name = "Add a recipe", Exact = true });
         var empty = main.GetByRole(AriaRole.Link, new() { Name = way, Exact = true });

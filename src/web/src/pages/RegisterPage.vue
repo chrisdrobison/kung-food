@@ -75,9 +75,9 @@ async function arrive() {
     const [joined] = await household.refresh()
     if (joined) await household.choose(joined.id)
   } catch {
-    // The recipes page reads the households again.
+    // The next page reads the households again.
   }
-  return router.replace('/recipes')
+  return router.replace('/')
 }
 
 /** Whether the server refused the whole registration, not a field. */

@@ -9,9 +9,10 @@ import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useMediaQuery } from '@/ui/useMediaQuery'
 import CookedThisButton from '@/features/cookLog/CookedThisButton.vue'
 import { useCookLog } from '@/features/cookLog/useCookLog'
+import { readPlannedMeal } from './plannedMealQuery'
 import IngredientAmount from '../IngredientAmount.vue'
 import RecipeScale from '../RecipeScale.vue'
-import { parseScale, splitStepIntoPieces, formatIngredientAmount, formatIngredientLabel, describeShownIngredient, weightNote, type Ingredient, type Recipe } from '../recipeModel'
+import { parseScale, isScale, splitStepIntoPieces, formatIngredientAmount, formatIngredientLabel, describeShownIngredient, weightNote, type Ingredient, type Recipe } from '../recipeModel'
 import { formatFactor, computeServings, getServingsBase, formatServingsInput } from '../servings'
 import { useRecipeViewSettings } from '../useRecipeViewSettings'
 import { useWakeLock } from '../useWakeLock'
@@ -26,6 +27,9 @@ const props = defineProps<{ recipe: Recipe; offline?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const { scale, units, weightUnit } = useRecipeViewSettings(props.recipe.id)
+if (isScale(route.query.scale)) scale.value = route.query.scale
+const plannedMeal = computed(() => readPlannedMeal(route.query))
+const forgetPlannedMeal = () => void router.replace({ query: { ...route.query, week: undefined, meal: undefined } })
 const { unavailable: wakeUnavailable } = useWakeLock()
 useCookLog(props.recipe.id, props.recipe.cookLog ?? null)
 const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -120,7 +124,7 @@ watch(
   current,
   async (step) => {
     persist()
-    if (String(route.query.step) !== String(step)) await router.replace({ query: { ...route.query, step: String(step) } })
+    if (String(route.query.step) !== String(step) || route.query.scale !== undefined) await router.replace({ query: { ...route.query, scale: undefined, step: String(step) } })
   },
   { immediate: true },
 )
@@ -278,7 +282,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
         </section>
       </div>
       <div v-if="current === total" class="mx-auto max-w-[40rem] pb-4" data-cook-done>
-        <CookedThisButton :recipe-id="recipe.id" :recipe-title="recipe.title" :scale="scale" :offline="offline" portal="#kf-night" />
+        <CookedThisButton :recipe-id="recipe.id" :recipe-title="recipe.title" :scale="scale" :planned-meal="plannedMeal" :offline="offline" @saved="forgetPlannedMeal" portal="#kf-night" />
       </div>
       <div class="mx-auto max-w-[40rem] space-y-1 pb-4 text-sm text-ink-muted">
         <p v-if="wakeUnavailable" data-wake-note>This browser may let the screen sleep.</p>

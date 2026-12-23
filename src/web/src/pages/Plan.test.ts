@@ -199,7 +199,7 @@ describe('the plan page', () => {
     const entries = await readMenuEntries(findMealMenuButton(mealIn(app, tuesday)))
 
     expect(entries.map((entry) => entry.textContent!.trim())).toEqual(['Cook', 'Plan leftovers', 'Edit', 'Move', 'Remove'])
-    expect(entries[0]!.getAttribute('href')).toBe(`/recipes/${soupId}/cook`)
+    expect(entries[0]!.getAttribute('href')).toBe(`/recipes/${soupId}/cook?scale=1&week=2026-12-14&meal=m1`)
   })
 
   it('adds a recipe chosen from the search to a day', async () => {

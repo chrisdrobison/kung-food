@@ -92,7 +92,7 @@ describe('register page opened from a sign-up invite link', () => {
     const finish = app.requests.find((r) => r.url.endsWith('/register/finish'))!
     expect(await begin.json()).toEqual({ email: 'cook@example.com', displayName: 'Cook', invitation: token })
     expect(finish.headers.get('X-KF-Invitation')).toBe(token)
-    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
     expect(pendingSignUpInvite.read()).toBeNull()
     app.stop()
   })
@@ -107,7 +107,7 @@ describe('register page opened from a sign-up invite link', () => {
 
     const request = app.requests.find((r) => r.url.endsWith('/register/password'))!
     expect((await request.json()).invitation).toBe(token)
-    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
     expect(pendingSignUpInvite.read()).toBeNull()
     app.stop()
   })

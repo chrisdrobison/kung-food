@@ -39,3 +39,5 @@ Epic 543, issue 545, the first slice of [the design upgrade](../plans/12-design-
 ## Not built
 
 Tonight, red for Start cooking and step numbers, colours for people, admin's blue and side bar, and the layout of any screen. Each is a later slice of [plan 12](../plans/12-design-upgrade.md). The public cookbook page and the documentation site keep the earlier look.
+
+Added later: see [0174](0174-tonight-is-the-first-page.md). Tonight is built, and Start cooking there is orange.

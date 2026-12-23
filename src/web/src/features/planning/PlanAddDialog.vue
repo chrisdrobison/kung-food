@@ -13,6 +13,8 @@ const props = defineProps<{
   day: string
   /** Every meal of the week, for the meals leftovers can be of. */
   meals: PlannedMealDetail[]
+  /** Instead of "Add a meal on" the day. */
+  title?: string
   /** Whether the meal was kept. */
   add: (meal: NewPlannedMeal) => Promise<boolean>
 }>()
@@ -36,7 +38,7 @@ async function choose(meal: NewPlannedMeal) {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="`Add a meal on ${formatDayInWords(day)}`">
+  <AppDialog v-model:open="open" :title="title ?? `Add a meal on ${formatDayInWords(day)}`">
     <div class="space-y-3" data-plan-add-dialog>
       <AppButton variant="secondary" label="Eating out" :disabled="working" data-plan-add-eating-out @click="choose({ day, kind: 'EatingOut' })" />
       <AppButton

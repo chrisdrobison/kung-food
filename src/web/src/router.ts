@@ -16,7 +16,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('./pages/ResetPasswordPage.vue'),
     meta: { public: true },
   },
-  { path: '/', redirect: '/recipes' },
+  { path: '/', name: 'tonight', component: () => import('./pages/TonightPage.vue') },
   { path: '/recipes', name: 'recipes', component: () => import('./pages/RecipesPage.vue') },
   { path: '/recipes/new', name: 'recipe-new', component: () => import('./pages/RecipeNewPage.vue') },
   {

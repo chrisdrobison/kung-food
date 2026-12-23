@@ -233,7 +233,7 @@ describe('register page', () => {
       expect(app.button('Create account with a password').disabled).toBe(false)
       expect(app.root.textContent).not.toContain('Open Kung Food')
       await create(app)
-      await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+      await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
       app.stop()
     })
   })
@@ -281,7 +281,7 @@ describe('register page on a server that may be invite only', () => {
     app.stop()
   })
 
-  it('sends the invitation with a passkey, forgets it, chooses the joined household and goes to the recipes', async () => {
+  it('sends the invitation with a passkey, forgets it, chooses the joined household and goes to Tonight', async () => {
     pendingInvitation.keep(token)
     const app = await mountRoutedApp('/register?redirect=/households/join', { ...ceremony, ...joined })
     await fillIn(app)
@@ -290,7 +290,7 @@ describe('register page on a server that may be invite only', () => {
     const finish = app.requests.find((r) => r.url.endsWith('/register/finish'))!
     expect(await begin.json()).toEqual({ email: 'cook@example.com', displayName: 'Cook', invitation: token })
     expect(finish.headers.get('X-KF-Invitation')).toBe(token)
-    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
     expect(pendingInvitation.read()).toBeNull()
     app.stop()
   })
@@ -311,7 +311,7 @@ describe('register page on a server that may be invite only', () => {
       password: 'correct horse battery',
       invitation: token,
     })
-    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
     expect(pendingInvitation.read()).toBeNull()
     app.stop()
   })
