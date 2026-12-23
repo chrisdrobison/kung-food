@@ -12,6 +12,7 @@ import { onHouseholdChanged } from '@/features/household/householdChange'
 import { onOfflineCleared } from '@/features/offline/offlineStore'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppNavItem from '@/ui/AppNavItem.vue'
+import { usePublishedHeight } from '@/ui/usePublishedHeight'
 import { useAppToast } from '@/ui/useAppToast'
 import AccountLink from './AccountLink.vue'
 import BaoMark from './BaoMark.vue'
@@ -21,6 +22,9 @@ import { useMediaQuery } from '@/ui/useMediaQuery'
 
 const desktop = useMediaQuery('(min-width: 64rem)')
 const main = ref<HTMLElement | null>(null)
+const tabs = ref<HTMLElement | null>(null)
+// What sticks above the tab bar needs its real height.
+usePublishedHeight('--kf-tabs-height', tabs)
 const route = useRoute()
 const chrome = computed(() => !route.meta.public && !route.meta.fullscreen && !route.meta.admin)
 
@@ -123,6 +127,7 @@ const tabItems = computed(() =>
 
     <nav
       v-if="!desktop && chrome"
+      ref="tabs"
       aria-label="Main"
       class="kf-on-bar fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col bg-bar px-[max(0.5rem,env(safe-area-inset-left))] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >

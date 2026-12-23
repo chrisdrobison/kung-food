@@ -179,3 +179,4 @@ A test fails when a file has no row or a row has no file.
 | [0173](0173-the-recipe-page-and-how-it-went.md) | The recipe page starts with its picture or cover, one line of verdicts opens the panel "How it went", "How was it?" is the one form for a cook, the newest note stands above the steps, and a time in a step starts cook mode's timer | recipes, web | accepted |
 
 | [0174](0174-tonight-is-the-first-page.md) | Tonight is the first page: the day's dinner, the next five days, what to use and buy, and "How was it?"; weeks are kept on the device, cook mode answers the planned meal and the phone's You tab goes | planning, web | accepted |
+| [0175](0175-the-week-plan-has-a-shelf-and-a-panel.md) | The week plan has a shelf of dinners placed by press or drag, a meal panel with no Save, Suggest in the same panel, and reads the kept week offline | planning, web | accepted |

@@ -7,6 +7,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, makeFraction, soupId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
+import { openMealPanel } from '@/test/planFakes'
 import { stubViewport } from '@/test/viewport'
 import { readText } from '@/test/queries'
 
@@ -109,9 +110,7 @@ describe('which meals ask how it went', () => {
 
     const asking = [...app.root.querySelectorAll('[data-planned-meal]')].filter((r) => r.querySelector('[data-planned-ask]')).map((r) => r.getAttribute('data-meal-id'))
     expect(asking.sort()).toEqual(['now', 'past'])
-    expect(readText(row(app, 'past').querySelector('[data-planned-ask]'))).toContain('How did it go?')
-    expect(readText(row(app, 'past').querySelector('[data-planned-record]'))).toBe('Record it')
-    expect(readText(row(app, 'past').querySelector('[data-planned-skip]'))).toBe('Did not cook it')
+    expect(readText(row(app, 'past').querySelector('[data-planned-record]'))).toBe('How was it?')
   })
 
   it('does not ask for a meal that is cooked or skipped', async () => {
@@ -199,19 +198,21 @@ describe('recording it', () => {
     })
     const verdicts = [...row(app, 'm1').querySelectorAll('[data-planned-verdict]')]
     expect(verdicts.map((v) => [v.getAttribute('data-eater-id'), v.getAttribute('data-verdict'), readText(v)])).toEqual([
-      [robin.id, 'Refused', 'Robin: Refused'],
-      [sam.id, 'Loved', 'Sam: Loved'],
+      [robin.id, 'Refused', expect.stringContaining('Robin refused it')],
+      [sam.id, 'Loved', expect.stringContaining('Sam loved it')],
     ])
     expect(row(app, 'm1').querySelector('[data-planned-ask]')).toBeNull()
     expect(readText(row(app, 'm1').querySelector('[data-planned-cooked]'))).toMatch(/^Cooked/)
   })
 
-  it('says on the row when the entry is dated on another day than the meal', async () => {
+  it('says in the panel when the entry is dated on another day than the meal', async () => {
     current = makeWeekPlan([makeMeal('m1', yesterday, { outcome: { kind: 'Cooked', entryId: 'e1', cookedOn: today, verdicts: [] } })])
     const app = await open()
     await vi.waitFor(() => expect(row(app, 'm1').querySelector('[data-planned-cooked]')).not.toBeNull())
 
-    expect(readText(row(app, 'm1').querySelector('[data-planned-cooked]'))).toBe('Cooked on Wednesday 16 December')
+    await openMealPanel(row(app, 'm1'))
+
+    expect(readText(document.body.querySelector('[role="dialog"] [data-planned-cooked]'))).toBe('Cooked on Wednesday 16 December')
   })
 
   it('shows a refusal in the form and keeps the meal asking', async () => {
@@ -232,7 +233,7 @@ describe('recording it', () => {
 })
 
 describe('did not cook it', () => {
-  it('skips with the device date, shows Not cooked and no question, and asks again after Undo', async () => {
+  it('skips from How was it? with the device date, shows Not cooked, and asks again after Undo in the panel', async () => {
     current = makeWeekPlan([makeMeal('m1', yesterday)])
     const bodies: unknown[] = []
     const app = await open('/plan', {
@@ -243,15 +244,19 @@ describe('did not cook it', () => {
         return Response.json(current)
       },
     })
-    await vi.waitFor(() => expect(row(app, 'm1').querySelector('[data-planned-skip]')).not.toBeNull())
+    await vi.waitFor(() => expect(row(app, 'm1')).not.toBeNull())
+    row(app, 'm1').querySelector<HTMLButtonElement>('[data-planned-record]')!.click()
+    await vi.waitFor(() => expect(document.body.querySelector('[data-cook-log-skip]')).not.toBeNull())
 
-    row(app, 'm1').querySelector<HTMLButtonElement>('[data-planned-skip]')!.click()
+    document.body.querySelector<HTMLButtonElement>('[data-cook-log-skip]')!.click()
     await vi.waitFor(() => expect(row(app, 'm1').querySelector('[data-planned-skipped]')).not.toBeNull())
 
-    expect(readText(row(app, 'm1').querySelector('[data-planned-skipped]'))).toContain('Not cooked')
+    expect(readText(row(app, 'm1').querySelector('[data-planned-skipped]'))).toBe('Not cooked')
     expect(row(app, 'm1').querySelector('[data-planned-ask]')).toBeNull()
 
-    row(app, 'm1').querySelector<HTMLButtonElement>('[data-planned-unskip]')!.click()
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull())
+    await openMealPanel(row(app, 'm1'))
+    document.body.querySelector<HTMLButtonElement>('[role="dialog"] [data-planned-unskip]')!.click()
     await vi.waitFor(() => expect(row(app, 'm1').querySelector('[data-planned-ask]')).not.toBeNull())
     expect(bodies).toEqual([
       { skipped: true, today },
@@ -259,17 +264,29 @@ describe('did not cook it', () => {
     ])
     expect(row(app, 'm1').querySelector('[data-planned-skipped]')).toBeNull()
   })
+
+  it('closes the meal’s panel before How was it? opens', async () => {
+    current = makeWeekPlan([makeMeal('m1', yesterday)])
+    const app = await open()
+    await vi.waitFor(() => expect(row(app, 'm1')).not.toBeNull())
+    await openMealPanel(row(app, 'm1'))
+
+    document.body.querySelector<HTMLButtonElement>('[role="dialog"] [data-dinner-record]')!.click()
+
+    await vi.waitFor(() => expect(form()).not.toBeNull())
+    await vi.waitFor(() => expect(document.body.querySelector('[data-dinner-panel]')).toBeNull())
+  })
 })
 
 describe('the waiting banner', () => {
-  it('counts the meals waiting this week and last week and links to last week', async () => {
-    current = makeWeekPlan([makeMeal('m1', yesterday), makeMeal('later', tomorrow, { position: 1 })])
+  it('counts last week’s meals alone and links to it', async () => {
+    current = makeWeekPlan([makeMeal('m1', yesterday)])
     last = makeWeekPlan([makeMeal('l1', '2026-12-08')], lastMonday)
     const app = await open()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-waiting]')?.getAttribute('data-count')).toBe('2'))
+    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-waiting]')?.getAttribute('data-count')).toBe('1'))
 
     const banner = app.root.querySelector('[data-plan-waiting]')!
-    expect(readText(banner)).toContain('2 meals are waiting for an answer: 1 this week, 1 last week.')
+    expect(readText(banner)).toBe('1 meal from last week has no answer. Go to last week')
     const link = banner.querySelector('[data-plan-waiting-last-week]')!
     expect(link.getAttribute('href')).toBe(`/plan/${lastMonday}`)
 
@@ -279,42 +296,19 @@ describe('the waiting banner', () => {
     expect(app.root.querySelector('[data-plan-waiting]')).toBeNull()
   })
 
-  it('has no link when last week has nothing waiting, and counts a single meal in the singular', async () => {
+  it('is not there for this week’s meals, which ask on the day', async () => {
     current = makeWeekPlan([makeMeal('m1', yesterday)])
-    last = makeWeekPlan([makeMeal('l1', '2026-12-08', { outcome: { kind: 'Skipped' } }), makeMeal('l2', '2026-12-09', { kind: 'EatingOut', recipeId: null, title: null, position: 1 })], lastMonday)
+    last = makeWeekPlan([makeMeal('l1', '2026-12-08', { outcome: { kind: 'Skipped' } })], lastMonday)
     const app = await open()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-waiting]')).not.toBeNull())
+    await vi.waitFor(() => expect(row(app, 'm1')?.querySelector('[data-planned-ask]')).toBeTruthy())
+    await app.settle()
 
-    expect(readText(app.root.querySelector('[data-plan-waiting]'))).toBe('1 meal is waiting for an answer.')
-    expect(app.root.querySelector('[data-plan-waiting-last-week]')).toBeNull()
-  })
-
-  it('names only last week when this week has nothing waiting', async () => {
-    current = makeWeekPlan([makeMeal('later', tomorrow)])
-    last = makeWeekPlan([makeMeal('l1', '2026-12-08')], lastMonday)
-    const app = await open()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-waiting-last-week]')).not.toBeNull())
-
-    expect(readText(app.root.querySelector('[data-plan-waiting]'))).toContain('1 meal is waiting for an answer from last week.')
-  })
-
-  it('is not there when nothing waits, and falls away when the last meal is answered', async () => {
-    current = makeWeekPlan([makeMeal('m1', yesterday)])
-    const app = await open('/plan', {
-      [`PUT ${week(monday)}/meals/m1/skipped`]: () => {
-        current = makeWeekPlan([makeMeal('m1', yesterday, { outcome: { kind: 'Skipped' } })])
-        return Response.json(current)
-      },
-    })
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-waiting]')).not.toBeNull())
-
-    row(app, 'm1').querySelector<HTMLButtonElement>('[data-planned-skip]')!.click()
-
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-waiting]')).toBeNull())
+    expect(app.root.querySelector('[data-plan-waiting]')).toBeNull()
   })
 
   it('is only on the current week', async () => {
-    current = makeWeekPlan([makeMeal('m1', yesterday)])
+    current = makeWeekPlan([])
+    last = makeWeekPlan([makeMeal('l1', '2026-12-08')], lastMonday)
     const app = await open()
     await vi.waitFor(() => expect(app.root.querySelector('[data-plan-waiting]')).not.toBeNull())
 
@@ -323,28 +317,20 @@ describe('the waiting banner', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-plan-week]')!.getAttribute('data-week')).toBe('2026-12-21'))
     expect(app.root.querySelector('[data-plan-waiting]')).toBeNull()
   })
-
-  it('counts this week alone when last week could not be read', async () => {
-    current = makeWeekPlan([makeMeal('m1', yesterday)])
-    const app = await open('/plan', { [`GET ${week(lastMonday)}`]: () => Response.json({ title: 'Broken', status: 500 }, { status: 500 }) })
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-waiting]')).not.toBeNull())
-
-    expect(readText(app.root.querySelector('[data-plan-waiting]'))).toBe('1 meal is waiting for an answer.')
-  })
 })
 
 describe('offline', () => {
-  it('switches Record it, Did not cook it and Undo off', async () => {
+  it('switches How was it? and Undo off', async () => {
     current = makeWeekPlan([makeMeal('m1', yesterday), makeMeal('m2', yesterday, { outcome: { kind: 'Skipped' }, position: 1 })])
     const app = await open()
-    await vi.waitFor(() => expect(row(app, 'm1').querySelector('[data-planned-record]')).not.toBeNull())
+    await vi.waitFor(() => expect(row(app, 'm1')?.querySelector('[data-planned-record]')).toBeTruthy())
 
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
     window.dispatchEvent(new Event('offline'))
 
     await vi.waitFor(() => expect(row(app, 'm1').querySelector<HTMLButtonElement>('[data-planned-record]')!.disabled).toBe(true))
-    expect(row(app, 'm1').querySelector<HTMLButtonElement>('[data-planned-skip]')!.disabled).toBe(true)
-    expect(row(app, 'm2').querySelector<HTMLButtonElement>('[data-planned-unskip]')!.disabled).toBe(true)
+    await openMealPanel(row(app, 'm2'))
+    expect(document.body.querySelector<HTMLButtonElement>('[role="dialog"] [data-planned-unskip]')!.disabled).toBe(true)
     expect(findSentRequests(app, 'PUT', `${week(monday)}/meals/m1/skipped`)).toHaveLength(0)
   })
 })

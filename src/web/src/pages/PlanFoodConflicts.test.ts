@@ -4,11 +4,11 @@ import type { PlannedMealDetail, RecipeFoodConflictDetail, WeekPlanDetail } from
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMealMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soupId } from '@/test/recipeFakes'
+import { openMealPanel } from '@/test/planFakes'
 import { stubViewport } from '@/test/viewport'
-import { readText } from '@/test/queries'
+import { findDialog, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const week = `${base}/week-plans/2026-12-14`
@@ -84,91 +84,80 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const findShortWarnings = (element: Element) => [...element.querySelectorAll('[data-meal-warning]')]
+
+async function openPanelOf(app: Awaited<ReturnType<typeof open>>, id = 'm1') {
+  await vi.waitFor(() => expect(row(app, id)).not.toBeNull())
+  await openMealPanel(row(app, id))
+  return findDialog()!
+}
+
 describe('food warnings on the plan', () => {
-  it('lists a meal\'s warnings under its title, allergies first, grouped and worded as on the recipe page', async () => {
+  it('names each person’s foods on the meal, allergies first and said as such', async () => {
+    current = makeWeekPlan([makeMeal({ foodConflicts: [makeConflict(robin, 'Mushroom', 'Avoids'), makeConflict(sam, 'Peanut', 'Allergy')] })])
+    const app = await open()
+    await vi.waitFor(() => expect(row(app)).not.toBeNull())
+
+    expect(findShortWarnings(row(app)).map(readText)).toEqual(['Allergy. Sam: peanut', 'Robin: mushroom'])
+    expect(app.root.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('lists the warnings in full in the meal’s panel, grouped and worded as on the recipe page', async () => {
     current = makeWeekPlan([
-      makeMeal({
-        foodConflicts: [
-          makeConflict(sam, 'Peanut', 'Allergy'),
-          makeConflict(robin, 'Peanut', 'Allergy'),
-          makeConflict(robin, 'Mushroom', 'Avoids'),
-        ],
-      }),
+      makeMeal({ foodConflicts: [makeConflict(sam, 'Peanut', 'Allergy'), makeConflict(robin, 'Peanut', 'Allergy'), makeConflict(robin, 'Mushroom', 'Avoids')] }),
     ])
     const app = await open()
-    await vi.waitFor(() => expect(row(app).querySelector('[data-planned-conflicts]')).not.toBeNull())
+    const panel = await openPanelOf(app)
 
-    const list = row(app).querySelector('[data-planned-conflicts]')!
+    const list = panel.querySelector('[data-planned-conflicts]')!
     expect(list.tagName).toBe('UL')
     expect(list.getAttribute('aria-label')).toBe('Foods someone does not eat in Weeknight Dal')
-    expect(findAllNotices(row(app)).map(readText)).toEqual(['Contains peanut: Robin and Sam are allergic.', 'Contains mushroom: Robin does not eat it.'])
-    expect(findAllNotices(row(app)).map((n) => [n.getAttribute('data-kind'), n.getAttribute('data-food')])).toEqual([
+    expect(findAllNotices(panel).map(readText)).toEqual(['Contains peanut: Robin and Sam are allergic.', 'Contains mushroom: Robin does not eat it.'])
+    expect(findAllNotices(panel).map((n) => [n.getAttribute('data-kind'), n.getAttribute('data-food')])).toEqual([
       ['Allergy', 'peanut'],
       ['Avoids', 'mushroom'],
     ])
-    expect(app.root.querySelector('[role="alert"]')).toBeNull()
-    const title = row(app).querySelector('[data-planned-title]')!
-    expect(title.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('marks an allergy by an icon and weight as well as colour, and an avoided food without them', async () => {
     current = makeWeekPlan([makeMeal({ foodConflicts: [makeConflict(sam, 'Peanut', 'Allergy'), makeConflict(robin, 'Mushroom', 'Avoids')] })])
     const app = await open()
-    await vi.waitFor(() => expect(findAllNotices(row(app))).toHaveLength(2))
+    const panel = await openPanelOf(app)
 
-    const [allergy, avoids] = findAllNotices(row(app))
+    const [allergy, avoids] = findAllNotices(panel)
     expect(allergy!.className).toContain('font-semibold')
     expect(avoids!.className).not.toContain('font-semibold')
     expect(allergy!.querySelector('svg, [data-icon], span.iconify, i')?.outerHTML).not.toBe(avoids!.querySelector('svg, [data-icon], span.iconify, i')?.outerHTML)
   })
 
-  it('shows no list on a meal without warnings', async () => {
+  it('shows none on a meal without warnings', async () => {
     current = makeWeekPlan([makeMeal(), makeMeal({ id: 'm2', kind: 'EatingOut', recipeId: undefined, title: undefined })])
     const app = await open()
     await vi.waitFor(() => expect(row(app, 'm2')).not.toBeNull())
 
-    expect(app.root.querySelector('[data-planned-conflicts]')).toBeNull()
+    expect(app.root.querySelector('[data-meal-warning]')).toBeNull()
   })
 
-  it('wraps a long eater name inside the row', async () => {
+  it('wraps a long eater name', async () => {
     const long = { id: 'aaaaaaaa-0000-4000-8000-000000000003', name: longName }
     current = makeWeekPlan([makeMeal({ eaterIds: [long.id], everyone: false, foodConflicts: [makeConflict(long, 'Peanut', 'Allergy')] })], [sam, long])
     const app = await open()
-    await vi.waitFor(() => expect(findAllNotices(row(app))).toHaveLength(1))
+    const panel = await openPanelOf(app)
 
-    expect(readText(findAllNotices(row(app))[0])).toBe(`Contains peanut: ${longName} is allergic.`)
-    expect(findAllNotices(row(app))[0]!.querySelector('span.break-words')).not.toBeNull()
+    expect(readText(findAllNotices(panel)[0])).toBe(`Contains peanut: ${longName} is allergic.`)
+    expect(findAllNotices(panel)[0]!.querySelector('span.break-words')).not.toBeNull()
+    expect(findShortWarnings(row(app))[0]!.className).toContain('break-words')
   })
 
-  it('shows the leftovers\' own warnings', async () => {
+  it('shows the leftovers’ own warnings', async () => {
     current = makeWeekPlan([
       makeMeal(),
       makeMeal({ id: 'm2', day: '2026-12-17', kind: 'Leftovers', leftoversOf: 'm1', eaterIds: [robin.id], everyone: false, foodConflicts: [makeConflict(robin, 'Mushroom', 'Avoids')] }),
     ])
     const app = await open()
-    await vi.waitFor(() => expect(row(app, 'm2').querySelector('[data-planned-conflicts]')).not.toBeNull())
+    await vi.waitFor(() => expect(row(app, 'm2')).not.toBeNull())
 
-    expect(row(app, 'm2').querySelector('[data-planned-conflicts]')!.getAttribute('aria-label')).toBe('Foods someone does not eat in Leftovers of Weeknight Dal')
-    expect(row(app, 'm1').querySelector('[data-planned-conflicts]')).toBeNull()
-  })
-
-  it('takes the warnings from the answer to an edit, so unticking an eater removes theirs', async () => {
-    current = makeWeekPlan([makeMeal({ foodConflicts: [makeConflict(sam, 'Peanut', 'Allergy'), makeConflict(robin, 'Mushroom', 'Avoids')] })])
-    const app = await open({
-      [`PUT ${week}/meals/m1`]: () => {
-        current = makeWeekPlan([makeMeal({ eaterIds: [robin.id], everyone: false, foodConflicts: [makeConflict(robin, 'Mushroom', 'Avoids')] })])
-        return Response.json(current)
-      },
-    })
-    await vi.waitFor(() => expect(findAllNotices(row(app))).toHaveLength(2))
-
-    await chooseFromMealMenu(row(app), 'Edit')
-    await vi.waitFor(() => expect(document.body.querySelector('[data-plan-edit-form]')).not.toBeNull())
-    document.body.querySelector<HTMLElement>('[data-plan-edit-eater] [role="checkbox"]')!.click()
-    const save = () => [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => b.textContent?.includes('Save'))!
-    await vi.waitFor(() => expect(save().disabled).toBe(false))
-    save().click()
-
-    await vi.waitFor(() => expect(findAllNotices(row(app)).map(readText)).toEqual(['Contains mushroom: Robin does not eat it.']))
+    expect(findShortWarnings(row(app, 'm2'))).toHaveLength(1)
+    expect(findShortWarnings(row(app, 'm1'))).toHaveLength(0)
   })
 })

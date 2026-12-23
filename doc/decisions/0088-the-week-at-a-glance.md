@@ -35,3 +35,5 @@ Epic 340, issue 345. After [0087](0087-shopping-and-pantry-in-one-line-rows.md) 
 1. **A box for every meal.** Boxes inside a box ate the width a column needs.
 2. **Rendering the meals twice, once for each layout.** Two copies drift apart and double the work of every test.
 3. **A scrolling row of seven columns on a narrow window.** The week is no longer at a glance when part of it is off screen.
+
+Added later: see [0175](0175-the-week-plan-has-a-shelf-and-a-panel.md). The seven columns lose their block and lines, a meal is one button that opens a panel instead of a link and a menu, Add to shopping moves into the menu on a phone, and "How was it?" stays on the meal.

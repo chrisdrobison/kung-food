@@ -11,6 +11,18 @@ public sealed class PlanScreen(Device device)
 
     private ILocator Dialog => device.Page.GetByRole(AriaRole.Dialog);
 
+    private ILocator DinnerPanel =>
+        Dialog.Filter(new() { Has = device.Page.Locator("[data-dinner-panel]") });
+
+    private ILocator SuggestPanel =>
+        Dialog.Filter(new() { Has = device.Page.Locator("[data-suggest-panel]") });
+
+    private ILocator MoveDialog =>
+        Dialog.Filter(new() { Has = device.Page.Locator("[data-plan-move-form]") });
+
+    private ILocator LeftoversDialog =>
+        Dialog.Filter(new() { Has = device.Page.Locator("[data-plan-leftovers-form]") });
+
     public async Task OpenAsync()
     {
         await device
@@ -101,105 +113,71 @@ public sealed class PlanScreen(Device device)
             )
             .ToHaveCountAsync(1);
 
+    /// <summary>Opens Suggest a dinner and asks for every empty day of the week.</summary>
     public async Task SuggestMealsAsync()
     {
-        await Page.Locator("[data-plan-suggest]").ClickAsync();
-        var go = Dialog.Locator("[data-plan-suggest-go]");
-        await Expect(go).ToBeEnabledAsync();
-        await device.Page.RunAndWaitForResponseAsync(
-            () => go.ClickAsync(),
-            response =>
-                response.Url.EndsWith("/proposal", StringComparison.Ordinal)
-                && response.Request.Method == "POST"
-        );
-        await Expect(Dialog.Locator("[data-plan-proposed-day]").First).ToBeVisibleAsync();
+        await OpenSuggestPanelAsync();
+        var every = SuggestPanel.Locator("[data-suggest-every]");
+        if (await every.CountAsync() > 0)
+            await every.ClickAsync();
+        await WaitForSuggestionsAsync();
     }
 
-    private string? _kept;
     private List<string> _shown = [];
 
     public async Task SuggestMealsForTheFirstDaysAsync(int days, int leftoversNights)
     {
-        await Page.Locator("[data-plan-suggest]").ClickAsync();
-        var rows = Dialog.Locator("[data-plan-suggest-day]");
-        for (var index = await rows.CountAsync() - 1; index >= days; index--)
-            await rows.Nth(index).GetByRole(AriaRole.Checkbox).ClickAsync();
-        await Dialog
+        await OpenSuggestPanelAsync();
+        var chips = SuggestPanel.Locator("[data-suggest-day-chip]");
+        for (var index = 1; index < days; index++)
+            await chips.Nth(index).ClickAsync();
+        await SuggestPanel
             .Locator("[data-plan-suggest-leftovers] select")
             .SelectOptionAsync(leftoversNights.ToString());
-        await device.Page.RunAndWaitForResponseAsync(
-            () => Dialog.Locator("[data-plan-suggest-go]").ClickAsync(),
-            response =>
-                response.Url.EndsWith("/proposal", StringComparison.Ordinal)
-                && response.Request.Method == "POST"
-        );
-        await Expect(Dialog.Locator("[data-plan-proposed-day]").First).ToBeVisibleAsync();
+        await WaitForSuggestionsAsync();
     }
 
     public async Task ShouldSuggestMealsAndLeftoversAsync(int meals, int leftovers)
     {
-        await Expect(Dialog.Locator("[data-plan-proposed-pick]")).ToHaveCountAsync(meals);
-        await Expect(Dialog.Locator("[data-plan-proposed-leftovers]")).ToHaveCountAsync(leftovers);
-    }
-
-    public async Task KeepTheFirstSuggestionAsync()
-    {
-        _shown = [.. await Dialog.Locator("[data-plan-proposed-pick] a").AllInnerTextsAsync()];
-        _kept = _shown[0];
-        var keep = Dialog.Locator("[data-plan-proposed-keep]").First;
-        await keep.ClickAsync();
-        await Expect(keep).ToHaveAttributeAsync("aria-pressed", "true");
+        var days = SuggestPanel.Locator("[data-suggest-day]");
+        await Expect(days).ToHaveCountAsync(meals);
+        await Expect(days.Filter(new() { Has = device.Page.Locator("[data-suggest-double]") }))
+            .ToHaveCountAsync(leftovers);
     }
 
     public async Task AskForOtherSuggestionsAsync()
     {
+        _shown = [.. await SuggestPanel.Locator("[data-suggest-title]").AllInnerTextsAsync()];
         await device.Page.RunAndWaitForResponseAsync(
-            () => Dialog.Locator("[data-plan-suggest-others]").ClickAsync(),
-            response =>
-                response.Url.EndsWith("/proposal", StringComparison.Ordinal)
-                && response.Request.Method == "POST"
+            () => SuggestPanel.Locator("[data-suggest-others]").ClickAsync(),
+            IsProposal
         );
-        await Expect(Dialog.Locator("[data-plan-suggest-loading]")).ToHaveCountAsync(0);
+        await WaitForSuggestionsAsync();
     }
 
-    public async Task ShouldStillSuggestTheKeptMealAsync() =>
-        await Expect(Dialog.Locator("[data-plan-proposed-pick] a").First).ToHaveTextAsync(_kept!);
-
-    public async Task ShouldSuggestADifferentOtherMealAsync()
+    public async Task ShouldSuggestOnlyOtherMealsAsync()
     {
-        var now = await Dialog.Locator("[data-plan-proposed-pick] a").AllInnerTextsAsync();
-        await Assert.That(now.Where(title => title != _kept).Intersect(_shown)).IsEmpty();
-        await Assert.That(now.Count(title => title != _kept)).IsEqualTo(now.Count - 1);
+        var now = await SuggestPanel.Locator("[data-suggest-title]").AllInnerTextsAsync();
+        await Assert.That(now).IsNotEmpty();
+        await Assert.That(now.Intersect(_shown)).IsEmpty();
     }
-
-    public async Task ShouldListTheKeptMealAsync() =>
-        await Expect(Page.Locator("[data-planned-meal]").Filter(new() { HasText = _kept! }).First)
-            .ToBeVisibleAsync();
 
     public async Task ShouldListLeftoversMealsAsync(int count) =>
         await Expect(Page.Locator("[data-planned-leftovers-of]")).ToHaveCountAsync(count);
 
+    public async Task ShouldListRecipeMealsAsync(int count) =>
+        await Expect(Page.Locator("[data-planned-meal][data-kind='Recipe']"))
+            .ToHaveCountAsync(count);
+
     public async Task SuggestMealsForTodayWithoutAsync(string eater, int minutes)
     {
-        await Page.Locator("[data-plan-suggest]").ClickAsync();
-        var night = Dialog.Locator(
-            $"[data-plan-suggest-day][data-day='{await ReadTodayDateAsync()}']"
-        );
-        await night
-            .Locator("[data-plan-suggest-eater]")
+        await OpenSuggestPanelAsync();
+        await SuggestPanel
+            .Locator("[data-suggest-eater]")
             .Filter(new() { HasText = eater })
             .ClickAsync();
-        await night
-            .Locator("[data-plan-suggest-limit] select")
-            .SelectOptionAsync(minutes.ToString());
-        var go = Dialog.Locator("[data-plan-suggest-go]");
-        await device.Page.RunAndWaitForResponseAsync(
-            () => go.ClickAsync(),
-            response =>
-                response.Url.EndsWith("/proposal", StringComparison.Ordinal)
-                && response.Request.Method == "POST"
-        );
-        await Expect(Dialog.Locator("[data-plan-proposed-day]").First).ToBeVisibleAsync();
+        await SuggestPanel.Locator($"[data-suggest-time][data-minutes='{minutes}']").ClickAsync();
+        await WaitForSuggestionsAsync();
     }
 
     public async Task ShouldListTodayForOnlyAsync(string title, string eater)
@@ -210,17 +188,21 @@ public sealed class PlanScreen(Device device)
 
     public async Task ShouldSuggestForTodayAsync(string title, string reason)
     {
-        var pick = FindProposedMeal(await ReadTodayDateAsync())
-            .Locator("[data-plan-proposed-pick]");
-        await Expect(pick).ToContainTextAsync(title);
-        await Expect(pick.Locator("[data-plan-proposed-reason]").Filter(new() { HasText = reason }))
+        var first = FindSuggestedDay(await ReadTodayDateAsync())
+            .Locator("[data-suggest-dish]")
+            .First;
+        await Expect(first).ToContainTextAsync(title);
+        await Expect(first.Locator("[data-suggest-reason]").Filter(new() { HasText = reason }))
             .ToHaveCountAsync(1);
     }
 
     public async Task ShouldSuggestAsync(string title, string reason)
     {
-        var pick = Dialog.Locator("[data-plan-proposed-pick]").Filter(new() { HasText = title });
-        await Expect(pick.Locator("[data-plan-proposed-reason]").Filter(new() { HasText = reason }))
+        var dish = SuggestPanel
+            .Locator("[data-suggest-dish]")
+            .Filter(new() { HasText = title })
+            .First;
+        await Expect(dish.Locator("[data-suggest-reason]").Filter(new() { HasText = reason }))
             .ToHaveCountAsync(1);
     }
 
@@ -230,24 +212,28 @@ public sealed class PlanScreen(Device device)
 
     public async Task ShouldNotSuggestForTodayAsync(string title)
     {
-        var day = FindProposedMeal(await ReadTodayDateAsync());
+        var day = FindSuggestedDay(await ReadTodayDateAsync());
         await Expect(day).ToBeVisibleAsync();
         await Expect(day.Filter(new() { HasText = title })).ToHaveCountAsync(0);
     }
 
     public async Task ShouldSayLeftOutAsync(int count) =>
-        await Expect(Dialog.Locator("[data-plan-suggest-left-out]"))
+        await Expect(SuggestPanel.Locator("[data-plan-suggest-left-out]"))
             .ToHaveAttributeAsync("data-count", count.ToString());
 
+    /// <summary>Adds the first dish of each suggested day, then closes the panel.</summary>
     public async Task AddTheSuggestedMealsAsync()
     {
+        var all = SuggestPanel.Locator("[data-suggest-add-all]");
+        var add =
+            await all.CountAsync() > 0 ? all : SuggestPanel.Locator("[data-suggest-add]").First;
         await device.Page.RunAndWaitForResponseAsync(
-            () => Dialog.Locator("[data-plan-suggest-accept]").ClickAsync(),
+            () => add.ClickAsync(),
             response =>
                 response.Url.EndsWith("/proposal/accepted", StringComparison.Ordinal)
                 && response.Request.Method == "POST"
         );
-        await Expect(Dialog).ToBeHiddenAsync();
+        await ClosePanelAsync(SuggestPanel);
     }
 
     public async Task ShouldListTodayForEveryoneAsync(string title)
@@ -312,28 +298,38 @@ public sealed class PlanScreen(Device device)
 
     public async Task MoveWithTheKeyboardAsync(string title, string day)
     {
-        await FindMeal(title).GetByRole(AriaRole.Button, new() { Name = "More for" }).FocusAsync();
+        await FindMeal(title).Locator("[data-meal-button]").FocusAsync();
         await device.Page.Keyboard.PressAsync("Enter");
-        var move = device.Page.Locator("[role='menuitem'][data-planned-move]");
-        await Expect(move).ToBeVisibleAsync();
-        for (var presses = 0; presses < 10 && !await IsFocusedAsync(move); presses++)
-            await device.Page.Keyboard.PressAsync("ArrowDown");
+        await DinnerPanel.Locator("[data-dinner-move]").FocusAsync();
         await device.Page.Keyboard.PressAsync("Enter");
-        await Expect(Dialog).ToBeVisibleAsync();
-        var choice = Dialog.GetByLabel("Day", new() { Exact = true });
+        var choice = MoveDialog.GetByLabel("Day", new() { Exact = true });
         await choice.FocusAsync();
         await device.Page.Keyboard.TypeAsync(day);
         await device.Page.RunAndWaitForResponseAsync(
             async () =>
             {
-                await Dialog.Locator("[data-plan-move-confirm]").FocusAsync();
+                await MoveDialog.Locator("[data-plan-move-confirm]").FocusAsync();
                 await device.Page.Keyboard.PressAsync("Enter");
             },
             response =>
                 response.Url.EndsWith("/place", StringComparison.Ordinal)
                 && response.Request.Method == "PUT"
         );
-        await Expect(Dialog).ToBeHiddenAsync();
+        await Expect(MoveDialog).ToBeHiddenAsync();
+        await device.Page.Keyboard.PressAsync("Escape");
+        await Expect(DinnerPanel).ToBeHiddenAsync();
+    }
+
+    public async Task DragFromTheShelfAsync(string title, string day) =>
+        await RunAndWaitForNewMealAsync(() =>
+            FindCard(title).DragToAsync(FindDay(day).Locator("[data-plan-add]"))
+        );
+
+    public async Task HoldAndTapAsync(string title, string day)
+    {
+        await FindCard(title).TapAsync();
+        await Expect(FindCard(title)).ToHaveAttributeAsync("aria-pressed", "true");
+        await RunAndWaitForNewMealAsync(() => FindDay(day).Locator("[data-plan-add]").TapAsync());
     }
 
     public async Task PlanTheOpenRecipeAsync(string day)
@@ -358,44 +354,44 @@ public sealed class PlanScreen(Device device)
 
     public async Task PlanLeftoversAsync(string title, string day, bool keepScale)
     {
-        await ChooseFromMenuAsync(FindRecipeMeal(title), "planned-leftovers");
-        await Expect(Dialog.Locator("[data-plan-leftovers-form]")).ToBeVisibleAsync();
-        var choice = Dialog.Locator("[data-plan-leftovers-day] select");
+        await OpenMealAsync(FindRecipeMeal(title));
+        await DinnerPanel.Locator("[data-dinner-leftovers]").ClickAsync();
+        var choice = LeftoversDialog.Locator("[data-plan-leftovers-day] select");
         var value = await choice
             .Locator("option")
             .Filter(new() { HasText = day })
             .First.GetAttributeAsync("value");
         await choice.SelectOptionAsync(value!);
         if (keepScale)
-            await Dialog
+            await LeftoversDialog
                 .Locator("[data-plan-leftovers-keep-scale]")
                 .GetByRole(AriaRole.Checkbox)
                 .ClickAsync();
-        await device.Page.RunAndWaitForResponseAsync(
-            () => Dialog.Locator("[data-plan-leftovers-confirm]").ClickAsync(),
-            response =>
-                response.Url.EndsWith("/meals", StringComparison.Ordinal)
-                && response.Request.Method == "POST"
+        await RunAndWaitForNewMealAsync(() =>
+            LeftoversDialog.Locator("[data-plan-leftovers-confirm]").ClickAsync()
         );
-        await Expect(Dialog).ToBeHiddenAsync();
+        await Expect(LeftoversDialog).ToBeHiddenAsync();
+        await ClosePanelAsync(DinnerPanel);
     }
 
     public async Task MoveLeftoversAsync(string title, string day)
     {
-        await ChooseFromMenuAsync(FindLeftovers(title), "planned-move");
-        var choice = Dialog.GetByLabel("Day", new() { Exact = true });
+        await OpenMealAsync(FindLeftovers(title));
+        await DinnerPanel.Locator("[data-dinner-move]").ClickAsync();
+        var choice = MoveDialog.GetByLabel("Day", new() { Exact = true });
         var value = await choice
             .Locator("option")
             .Filter(new() { HasText = day })
             .First.GetAttributeAsync("value");
         await choice.SelectOptionAsync(value!);
         await device.Page.RunAndWaitForResponseAsync(
-            () => Dialog.Locator("[data-plan-move-confirm]").ClickAsync(),
+            () => MoveDialog.Locator("[data-plan-move-confirm]").ClickAsync(),
             response =>
                 response.Url.EndsWith("/place", StringComparison.Ordinal)
                 && response.Request.Method == "PUT"
         );
-        await Expect(Dialog).ToBeHiddenAsync();
+        await Expect(MoveDialog).ToBeHiddenAsync();
+        await ClosePanelAsync(DinnerPanel);
     }
 
     public async Task ShouldListLeftoversAsync(string day, string title, string cooked)
@@ -410,12 +406,16 @@ public sealed class PlanScreen(Device device)
 
     public async Task ShouldNotOfferLeftoversMoveAsync(string title, string day)
     {
-        await ChooseFromMenuAsync(FindLeftovers(title), "planned-move");
-        await Expect(Dialog.Locator("[data-plan-move-form]")).ToBeVisibleAsync();
-        await Expect(Dialog.Locator("[data-plan-move-day] option").Filter(new() { HasText = day }))
+        await OpenMealAsync(FindLeftovers(title));
+        await DinnerPanel.Locator("[data-dinner-move]").ClickAsync();
+        await Expect(MoveDialog).ToBeVisibleAsync();
+        await Expect(
+                MoveDialog.Locator("[data-plan-move-day] option").Filter(new() { HasText = day })
+            )
             .ToHaveCountAsync(0);
         await device.Page.Keyboard.PressAsync("Escape");
-        await Expect(Dialog).ToBeHiddenAsync();
+        await Expect(MoveDialog).ToBeHiddenAsync();
+        await ClosePanelAsync(DinnerPanel);
     }
 
     public async Task ShouldListForEveryoneAsync(string day, string title)
@@ -439,44 +439,79 @@ public sealed class PlanScreen(Device device)
         await Expect(device.Page.Locator("[data-recipe-planned]"))
             .ToContainTextAsync($"Planned for {day}");
 
-    public async Task ShouldWarnAsync(string title, string warning) =>
+    public async Task ShouldWarnAsync(string title, string warning)
+    {
+        await Expect(FindMeal(title).Locator("[data-meal-warning]")).ToHaveCountAsync(1);
+        await OpenMealAsync(FindMeal(title));
         await Expect(
-                FindMeal(title)
-                    .Locator("[data-planned-conflict]")
-                    .Filter(new() { HasText = warning })
+                DinnerPanel.Locator("[data-planned-conflict]").Filter(new() { HasText = warning })
             )
             .ToHaveCountAsync(1);
+        await ClosePanelAsync(DinnerPanel);
+    }
 
     public async Task ShouldNotWarnAsync(string title)
     {
         await Expect(FindMeal(title)).ToBeVisibleAsync();
-        await Expect(FindMeal(title).Locator("[data-planned-conflicts]")).ToHaveCountAsync(0);
+        await Expect(FindMeal(title).Locator("[data-meal-warning]")).ToHaveCountAsync(0);
     }
 
     public async Task TakeAnEaterOffAsync(string title, string eater)
     {
-        await ChooseFromMenuAsync(FindMeal(title), "planned-edit");
-        await Dialog.GetByRole(AriaRole.Checkbox, new() { Name = eater }).ClickAsync();
+        await OpenMealAsync(FindMeal(title));
         await device.Page.RunAndWaitForResponseAsync(
-            () => Dialog.Locator("[data-plan-edit-save]").ClickAsync(),
+            () =>
+                DinnerPanel
+                    .Locator("[data-dinner-eater]")
+                    .Filter(new() { HasText = eater })
+                    .ClickAsync(),
             response =>
                 response.Url.Contains("/meals/", StringComparison.Ordinal)
                 && response.Request.Method == "PUT"
         );
-        await Expect(Dialog).ToBeHiddenAsync();
+        await ClosePanelAsync(DinnerPanel);
     }
 
-    private async Task ChooseFromMenuAsync(ILocator meal, string hook)
+    private async Task OpenMealAsync(ILocator meal)
     {
-        await meal.GetByRole(AriaRole.Button, new() { Name = "More for" }).ClickAsync();
-        await device.Page.Locator($"[role='menuitem'][data-{hook}]").ClickAsync();
+        await meal.Locator("[data-meal-button]").ClickAsync();
+        await Expect(DinnerPanel).ToBeVisibleAsync();
     }
 
-    private static Task<bool> IsFocusedAsync(ILocator item) =>
-        item.EvaluateAsync<bool>("element => element === document.activeElement");
+    private async Task OpenSuggestPanelAsync()
+    {
+        await Page.Locator("[data-plan-suggest]").ClickAsync();
+        await Expect(SuggestPanel).ToBeVisibleAsync();
+    }
 
-    private ILocator FindProposedMeal(string date) =>
-        Dialog.Locator($"[data-plan-proposed-day][data-day='{date}']");
+    private async Task WaitForSuggestionsAsync()
+    {
+        await Expect(SuggestPanel.Locator("[data-suggest-results]"))
+            .ToHaveAttributeAsync("aria-busy", "false");
+        await Expect(SuggestPanel.Locator("[data-suggest-dish]").First).ToBeVisibleAsync();
+    }
+
+    private static async Task ClosePanelAsync(ILocator panel)
+    {
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+        await Expect(panel).ToBeHiddenAsync();
+    }
+
+    private Task RunAndWaitForNewMealAsync(Func<Task> act) =>
+        device.Page.RunAndWaitForResponseAsync(act, response =>
+            response.Url.EndsWith("/meals", StringComparison.Ordinal)
+            && response.Request.Method == "POST"
+        );
+
+    private static bool IsProposal(IResponse response) =>
+        response.Url.EndsWith("/proposal", StringComparison.Ordinal)
+        && response.Request.Method == "POST";
+
+    private ILocator FindCard(string title) =>
+        Page.Locator("[data-plan-card]").Filter(new() { HasText = title });
+
+    private ILocator FindSuggestedDay(string date) =>
+        SuggestPanel.Locator($"[data-suggest-day][data-day='{date}']");
 
     private ILocator Today => Page.Locator("[data-plan-day][data-today]");
 

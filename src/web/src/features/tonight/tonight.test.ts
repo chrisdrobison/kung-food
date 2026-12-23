@@ -8,7 +8,6 @@ import {
   findMealToAsk,
   listNextDays,
   listOtherMeals,
-  listShortWarnings,
   listUseSoon,
   listWeeksToRead,
 } from './tonight'
@@ -219,16 +218,6 @@ describe('items to buy by type', () => {
       ['Produce', 3],
       ['Dairy and Eggs', 2],
       ['Everything else', 6],
-    ])
-  })
-})
-
-describe('short food warnings', () => {
-  it('are one line for each eater, allergies first', () => {
-    const conflict = (eaterName: string, foodName: string, kind: 'Allergy' | 'Avoids') => ({ eaterId: eaterName, eaterName, food: foodName, foodName, kind, lineIds: [] })
-    expect(listShortWarnings([conflict('Robin', 'Olives', 'Avoids'), conflict('Casey', 'Sesame', 'Allergy'), conflict('Casey', 'Peanut', 'Allergy')])).toEqual([
-      { key: 'Allergy:Casey', allergy: true, text: 'Casey: peanut, sesame' },
-      { key: 'Avoids:Robin', allergy: false, text: 'Robin: olives' },
     ])
   })
 })

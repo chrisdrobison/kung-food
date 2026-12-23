@@ -38,22 +38,15 @@ public sealed class SuggestingMealsSteps(AppScreens screens)
     public Task ThenTheSuggestionsHave(int meals, int leftovers) =>
         screens.Plan.ShouldSuggestMealsAndLeftoversAsync(meals, leftovers);
 
-    [When("I keep the first suggested meal")]
-    public Task WhenIKeepTheFirstSuggestedMeal() => screens.Plan.KeepTheFirstSuggestionAsync();
-
     [When("I ask for other suggestions")]
     public Task WhenIAskForOtherSuggestions() => screens.Plan.AskForOtherSuggestionsAsync();
 
-    [Then("the kept meal is still suggested")]
-    public Task ThenTheKeptMealIsStillSuggested() =>
-        screens.Plan.ShouldStillSuggestTheKeptMealAsync();
+    [Then("every suggested meal is a different one")]
+    public Task ThenEveryMealIsDifferent() => screens.Plan.ShouldSuggestOnlyOtherMealsAsync();
 
-    [Then("the other suggested meal is a different one")]
-    public Task ThenTheOtherMealIsDifferent() =>
-        screens.Plan.ShouldSuggestADifferentOtherMealAsync();
-
-    [Then("the plan lists the kept meal")]
-    public Task ThenThePlanListsTheKeptMeal() => screens.Plan.ShouldListTheKeptMealAsync();
+    [Then("the plan lists {int} recipe meals")]
+    public Task ThenThePlanListsRecipeMeals(int count) =>
+        screens.Plan.ShouldListRecipeMealsAsync(count);
 
     [Then("the plan lists {int} leftovers meal")]
     public Task ThenThePlanListsLeftovers(int count) =>

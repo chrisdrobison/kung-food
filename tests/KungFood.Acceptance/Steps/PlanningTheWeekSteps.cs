@@ -64,6 +64,14 @@ public sealed class PlanningTheWeekSteps(AppScreens screens)
     public Task WhenIMoveWithTheKeyboard(string title, string day) =>
         screens.Plan.MoveWithTheKeyboardAsync(title, day);
 
+    [When("I drag {string} from the shelf onto {string}")]
+    public Task WhenIDragFromTheShelf(string title, string day) =>
+        screens.Plan.DragFromTheShelfAsync(title, day);
+
+    [When("I hold {string} and tap {string}")]
+    public Task WhenIHoldAndTap(string title, string day) =>
+        screens.Plan.HoldAndTapAsync(title, day);
+
     [When("I plan the recipe for {string} of this week")]
     public Task WhenIPlanTheRecipeFor(string day) => screens.Plan.PlanTheOpenRecipeAsync(day);
 

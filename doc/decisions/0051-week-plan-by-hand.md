@@ -44,3 +44,5 @@ The planner slices (issue 19): the plan as a proposal, the solver, explanations,
 5. **A per-meal row lock.** Positions in a day depend on the other meals, so the week is the unit that is locked.
 
 Added later: see [0174](0174-tonight-is-the-first-page.md). The web app keeps the weeks it reads, and Tonight shows them with no connection.
+
+Added later: see [0175](0175-the-week-plan-has-a-shelf-and-a-panel.md). The plan is filled from a shelf of dinners, and a change to a meal is saved without a Save button.

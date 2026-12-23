@@ -40,3 +40,5 @@ A prompt outside `/plan`, linking from cook mode, verdicts for leftovers and eat
 4. **Matching a meal to an entry by recipe and date.** Two cooks of a recipe on one day would be ambiguous.
 
 Added later: see [0174](0174-tonight-is-the-first-page.md). Tonight asks outside the plan, and cook mode answers a planned meal.
+
+Added later: see [0175](0175-the-week-plan-has-a-shelf-and-a-panel.md). "Did not cook it" is in the "How was it?" panel, and "Not cooked" is undone from the meal's panel.

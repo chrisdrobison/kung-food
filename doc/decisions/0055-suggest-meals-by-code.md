@@ -54,3 +54,5 @@ Dietary flags and allergens, time per night, variety by cuisine or protein, ingr
 2. **A model for the pick.** It forgets constraints and repeats itself; plan 05 keeps it for explaining.
 3. **Storing the proposal.** Nothing is saved before Accept (rule 3 in spirit); Suggest others and a swap would otherwise need a draft to clean up.
 4. **Accept re-running the proposer.** The member's swaps and drops would be lost, and the same facts could answer differently a moment later.
+
+Added later: see [0175](0175-the-week-plan-has-a-shelf-and-a-panel.md). The suggest sheet is a side panel that asks at once and adds one dish at a time.

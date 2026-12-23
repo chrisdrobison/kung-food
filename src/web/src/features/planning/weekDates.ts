@@ -43,16 +43,20 @@ export const formatShortDayMonth = (date: string) => `${formatDate(date, { weekd
 export const formatShortDay = (date: string) => `${formatDate(date, { weekday: 'short' })} ${formatDate(date, { day: 'numeric' })}`
 export const formatDayInWords = (date: string) => `${formatWeekday(date)} ${formatDayMonth(date)}`
 
-/** "14 to 20 December", or with both months when the week crosses one, and the year when it crosses that. */
-export function formatWeekInWords(monday: string) {
+/** "Sunday 27". */
+export const formatWeekdayNumber = (date: string) => `${formatWeekday(date)} ${formatDate(date, { day: 'numeric' })}`
+
+/** "21 to 27 December", with both months when the week crosses one, and years unless the whole week is in today's. `short` writes "Dec". */
+export function formatWeekInWords(monday: string, today: string, short = false) {
   const sunday = addDays(monday, 6)
-  const formatYear = (date: string) => formatDate(date, { year: 'numeric' })
-  if (formatYear(monday) !== formatYear(sunday)) return `${formatDayMonth(monday)} ${formatYear(monday)} to ${formatDayMonth(sunday)} ${formatYear(sunday)}`
-  const start = formatDate(monday, { day: 'numeric' })
-  const formatMonth = (date: string) => formatDate(date, { month: 'long' })
-  return formatMonth(monday) === formatMonth(sunday)
-    ? `${start} to ${formatDayMonth(sunday)} ${formatYear(sunday)}`
-    : `${formatDayMonth(monday)} to ${formatDayMonth(sunday)} ${formatYear(sunday)}`
+  const readYear = (date: string) => date.slice(0, 4)
+  const month = short ? ('short' as const) : ('long' as const)
+  const formatMonth = (date: string) => formatDate(date, { month }).slice(0, short ? 3 : undefined)
+  const formatEnd = (date: string) => `${formatDate(date, { day: 'numeric' })} ${formatMonth(date)}`
+  if (readYear(monday) !== readYear(sunday)) return `${formatEnd(monday)} ${readYear(monday)} to ${formatEnd(sunday)} ${readYear(sunday)}`
+  const year = readYear(sunday) === readYear(today) ? '' : ` ${readYear(sunday)}`
+  const start = formatMonth(monday) === formatMonth(sunday) ? formatDate(monday, { day: 'numeric' }) : formatEnd(monday)
+  return `${start} to ${formatEnd(sunday)}${year}`
 }
 
 /** "Thursday", with the date when it is more than six days after today. */

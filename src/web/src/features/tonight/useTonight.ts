@@ -6,7 +6,8 @@ import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { onOfflineCleared } from '@/features/offline/offlineStore'
 import { loadRecipeFit } from '@/features/pantry/pantrySource'
 import { usePantry } from '@/features/pantry/usePantry'
-import { findAllowedPlaces, getMealName } from '@/features/planning/plannedMeals'
+import { createMealSwaps } from '@/features/planning/mealSwaps'
+import { getMealName } from '@/features/planning/plannedMeals'
 import * as planning from '@/features/planning/planningSource'
 import { getMonday } from '@/features/planning/weekDates'
 import { loadRecipe, loadRecipeList, readKeptRecipeList, toFailure } from '@/features/recipe/recipeSource'
@@ -199,56 +200,20 @@ export function useTonight() {
     void readSuggested()
   }
 
-  const findAdded = (before: WeekPlanDetail | undefined, after: WeekPlanDetail) => after.meals.find((meal) => !before?.meals.some((held) => held.id === meal.id))!
-
-  /** Adds `meal` where `old` is, then removes `old`. Answers with the meal added, or with why nothing or only part of it was done. */
-  async function replaceMeal(old: PlannedMealDetail, meal: NewPlannedMeal) {
-    const monday = getMonday(old.day)
-    const before = weeks.value[monday]
-    let week: WeekPlanDetail
-    try {
-      week = await planning.addMeal(monday, meal)
-    } catch (error) {
-      return { added: null, failed: planning.getFailureMessage(error) }
-    }
-    const added = findAdded(before, week)
-    try {
-      if (week.meals.filter((other) => other.day === old.day).length > 2) {
-        const allowed = findAllowedPlaces(added, week.meals, old.day)
-        const place = allowed.includes(Number(old.position)) ? Number(old.position) : allowed[0]
-        if (place !== undefined) week = await planning.placeMeal(monday, added.id, old.day, place)
-      }
-      week = await planning.removeMeal(monday, old.id)
+  const swaps = createMealSwaps({
+    readHeld: (monday) => weeks.value[monday],
+    keepWeek: (week) => {
       keepWeek(week)
-    } catch {
-      await load()
-      return { added, failed: `Both ${getMealName(added)} and ${getMealName(old)} are planned.` }
-    }
-    readAfterChange()
-    return { added: week.meals.find((other) => other.id === added.id) ?? added, failed: null }
-  }
-
-  /** A meal as `old` was, to add again. */
-  const copyMeal = (old: PlannedMealDetail): NewPlannedMeal => ({
-    day: old.day,
-    kind: old.kind,
-    ...(old.eaterIds.length > 0 ? { eaterIds: old.eaterIds } : {}),
-    ...(old.note ? { note: old.note } : {}),
-    ...(old.kind === 'Recipe' ? { recipeId: old.recipeId, scale: old.scale } : {}),
-    ...(old.kind === 'Leftovers' ? { leftoversOf: old.leftoversOf } : {}),
+      readAfterChange()
+    },
+    reload: () => load(),
+    readToday: () => today.value,
   })
 
   async function undoSwap(old: PlannedMealDetail, added: PlannedMealDetail) {
     working.value = true
     try {
-      const { added: back, failed } = await replaceMeal(added, copyMeal(old))
-      if (failed || old.outcome.kind !== 'Skipped') return failed
-      try {
-        keepWeek(await planning.skipMeal(getMonday(old.day), back!.id, true, today.value))
-        return null
-      } catch {
-        return `${getMealName(old)} is planned again, but not marked as not cooked.`
-      }
+      return await swaps.undoSwap(old, added)
     } finally {
       working.value = false
     }
@@ -260,7 +225,7 @@ export function useTonight() {
     working.value = true
     problem.value = null
     const meal = { ...chosen, day: old.day, ...(old.eaterIds.length > 0 ? { eaterIds: old.eaterIds } : {}) }
-    const { added, failed } = await replaceMeal(old, meal)
+    const { added, failed } = await swaps.replaceMeal(old, meal)
     working.value = false
     if (failed) problem.value = failed
     if (!added || failed) return !!added

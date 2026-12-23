@@ -22,10 +22,6 @@ export async function chooseFromMenu(trigger: HTMLElement, name: string) {
   await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
 }
 
-export const findMealMenuButton = (row: ParentNode) => row.querySelector<HTMLButtonElement>('button[aria-label^="More for "]')!
-
-export const chooseFromMealMenu = (row: ParentNode, name: string) => chooseFromMenu(findMealMenuButton(row), name)
-
 export async function closeMenu() {
   pressKey(document.activeElement ?? document.body, 'Escape')
   await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())

@@ -35,10 +35,8 @@ describe('whether a meal asks how it went', () => {
 })
 
 describe('the banner words', () => {
-  it('say what is true of the counts', () => {
-    expect(formatWaitingWords(1, 0)).toBe('1 meal is waiting for an answer.')
-    expect(formatWaitingWords(2, 0)).toBe('2 meals are waiting for an answer.')
-    expect(formatWaitingWords(0, 1)).toBe('1 meal is waiting for an answer from last week.')
-    expect(formatWaitingWords(1, 1)).toBe('2 meals are waiting for an answer: 1 this week, 1 last week.')
+  it('name last week and count in the singular and plural', () => {
+    expect(formatWaitingWords(1)).toBe('1 meal from last week has no answer.')
+    expect(formatWaitingWords(2)).toBe('2 meals from last week have no answer.')
   })
 })

@@ -23,3 +23,20 @@ Feature: Planning the week
     Then the recipe says it is planned for "Sunday"
     When I open my plan
     Then "Sunday" lists the meal "Lentil soup" at "2×"
+
+  Scenario: A dinner dragged from the shelf onto a day is planned there
+    Given "Casey Cook" has created an account and is signed in
+    And my household has a recipe "Lentil soup" with the ingredient "lentils" and the step "Simmer."
+    When I open my plan
+    And I go to next week on my plan
+    And I drag "Lentil soup" from the shelf onto "Friday"
+    Then "Friday" lists the meal "Lentil soup" for everyone
+
+  @phone
+  Scenario: On a phone a held dinner is planned on the day that is tapped
+    Given "Casey Cook" has created an account and is signed in
+    And my household has a recipe "Lentil soup" with the ingredient "lentils" and the step "Simmer."
+    When I open my plan
+    And I go to next week on my plan
+    And I hold "Lentil soup" and tap "Friday"
+    Then "Friday" lists the meal "Lentil soup" for everyone

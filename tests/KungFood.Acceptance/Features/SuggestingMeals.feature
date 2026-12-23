@@ -26,7 +26,7 @@ Feature: Suggesting meals for the week
     When I add the suggested meals to my plan
     Then today lists the meal "Apple pie" for "Casey Cook" only
 
-  Scenario: A kept suggestion stays when others are asked for, and a leftovers night is planned after its meal
+  Scenario: Other suggestions replace the shown ones, and a dish cooked double plans its leftovers
     Given "Casey Cook" has created an account and is signed in
     And my household has a recipe "Apple pie" with the ingredient "apples" and the step "Bake."
     And my household has a recipe "Lentil soup" with the ingredient "lentils" and the step "Simmer."
@@ -41,11 +41,9 @@ Feature: Suggesting meals for the week
     And I go to next week on my plan
     And I ask for suggested meals for the first 3 days with 1 leftovers night
     Then the suggestions have 2 meals and 1 leftovers night
-    When I keep the first suggested meal
-    And I ask for other suggestions
-    Then the kept meal is still suggested
-    And the other suggested meal is a different one
+    When I ask for other suggestions
+    Then every suggested meal is a different one
     And the suggestions have 2 meals and 1 leftovers night
     When I add the suggested meals to my plan
-    Then the plan lists the kept meal
+    Then the plan lists 2 recipe meals
     And the plan lists 1 leftovers meal
