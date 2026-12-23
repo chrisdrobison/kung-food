@@ -196,6 +196,6 @@ watch(online, (now) => {
         <AppButton variant="secondary" label="Try again" @click="load" />
       </div>
     </template>
-    <PutInPantrySheet v-model:open="putting" :foods="checkedFoods.foods" :too-long="checkedFoods.tooLong" @done="(count) => toast.say(`Put ${count === 1 ? '1 food' : `${count} foods`} in the pantry.`)" />
+    <PutInPantrySheet v-model:open="putting" :foods="checkedFoods.foods" :too-long="checkedFoods.tooLong" @done="(count) => toast.say(`Put ${count === 1 ? '1 item' : `${count} items`} in the pantry.`)" />
   </div>
 </template>

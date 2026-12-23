@@ -44,6 +44,17 @@ internal static class EaterMapping
             conflict.LineIds
         );
 
+    /// <summary>Puts a search's match in the form the API answers with.</summary>
+    public static FoundFoodDetail ToDetail(this Domain.Foods.FoodMatch match) =>
+        new(
+            match.Food.Id,
+            match.Food.Name,
+            match.Food.Category.ToString(),
+            match.Food.Aisle.ToString(),
+            match.Exact,
+            match.MatchedName
+        );
+
     public static KnownFoodDetail ToDetail(this Domain.Foods.Food food) =>
         new(
             food.Id,

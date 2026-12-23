@@ -254,6 +254,24 @@ describe('Pantry: scan a barcode', () => {
     expect(findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('')
   })
 
+  it('takes words of the member’s own for a barcode with no product', async () => {
+    await start({ [code]: () => Response.json({ barcode: code, source: 'none', food: null, productName: null }) })
+    typeNumber(code)
+    await vi.waitFor(() => expect(part('[data-pantry-scan-choose]')).not.toBeNull())
+    part('[data-pantry-scan-choose]')!.click()
+    await vi.waitFor(() => expect(findDialog()!.querySelector('input[type="search"]')).not.toBeNull())
+
+    const search = findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!
+    search.value = 'hot honey'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(part('[data-pantry-typed]')).not.toBeNull(), { timeout: 2000 })
+    part('[data-pantry-typed] [data-pantry-add-food]')!.click()
+    await vi.waitFor(() => expect(readText(part('[data-pantry-food-name]'))).toBe('hot honey'))
+    confirm()
+
+    await vi.waitFor(() => expect(stocked).toEqual([{ entries: [{ name: 'hot honey', locationId: freezerId, barcode: code }] }]))
+  })
+
   it('shows the server’s sentence when Open Food Facts could not be reached, and still lets the member choose the food', async () => {
     await start({ [code]: () => makeProblemResponse(503, 'barcode-lookup-unavailable', 'Open Food Facts could not be reached. Choose the food yourself.') })
     typeNumber(code)

@@ -7,7 +7,7 @@ export type ScanResult =
   | { kind: 'unknown'; message: string }
 
 export const scanHint = 'Hold the barcode inside the frame.'
-export const scanInfo = "Kung Food looks the number up in your household's earlier scans, then on Open Food Facts. Nothing is added until you press Put in pantry."
+export const scanInfo = "A quick way to add a packet to your pantry. The barcode is looked up in your household's earlier scans, then in Open Food Facts, a public food database. You confirm before anything is added."
 export const noProductFound = 'No product found for this barcode.'
 
 export function toScanResult(lookup: PantryBarcodeLookupDetail): ScanResult {

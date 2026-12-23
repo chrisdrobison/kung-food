@@ -18,3 +18,5 @@ Date: 2026-12-21. Status: accepted.
 
 1. A failure that was missed cannot be read again. What was typed is still there, so the action can be repeated.
 2. A failure told in cook mode wears the app's theme, not the night one, because toasts are drawn on the page body.
+
+Added later: see [0165](0165-pantry-add-box.md): a toast can carry an Undo, and the pantry's full-screen add box on a phone says it on a line instead.

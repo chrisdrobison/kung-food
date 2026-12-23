@@ -160,7 +160,7 @@ describe('putting checked items in the pantry', () => {
 
     await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(sent).toEqual({ entries: [{ foodId: 'green-pea', locationId: freezerId }] })
-    await vi.waitFor(() => expect(readToasts()).toEqual(['Put 1 food in the pantry.']))
+    await vi.waitFor(() => expect(readToasts()).toEqual(['Put 1 item in the pantry.']))
     expect(cleared).toBe(false)
     expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(4)
   })

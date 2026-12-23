@@ -68,7 +68,7 @@ describe('the Sign-up invites section', () => {
     section(app).querySelector<HTMLButtonElement>('[data-info]')!.click()
     await vi.waitFor(() =>
       expect(readText(document.body.querySelector('[data-info-content]'))).toBe(
-        'A sign-up invite lets one person make an account and a household of their own, even when sign-ups are invite only. It works once, for 14 days. Bound to an email, only that email can use it.',
+        'A link that lets one new person make an account and a household of their own, even when sign-ups are invite only. It works once, for 14 days. If you enter an email, only that address can use it. To add someone to a household that exists, its owner invites them instead.',
       ),
     )
   })

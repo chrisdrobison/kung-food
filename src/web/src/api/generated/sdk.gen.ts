@@ -774,7 +774,8 @@ export const exportHousehold = <ThrowOnError extends boolean = true>(options: Op
  * Finds catalogue foods by name.
  *
  * A food is found by its name or any other name it goes by: names that are the text come first, then those that start with it, then
- * those with a word that starts with it, then those that contain it. Case, accents and plurals do not matter.
+ * those with a word that starts with it, then those that contain it; among equals a food's own name comes before its other names.
+ * Case, accents and plurals do not matter. When no name holds the text, the food a recipe line with that text is about is found.
  */
 export const searchFoods = <ThrowOnError extends boolean = true>(options: Options<SearchFoodsData, ThrowOnError>): RequestResult<SearchFoodsResponses, SearchFoodsErrors, ThrowOnError> => (options.client ?? client).get<SearchFoodsResponses, SearchFoodsErrors, ThrowOnError>({ url: '/api/households/{householdId}/foods', ...options });
 

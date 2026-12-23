@@ -9,6 +9,9 @@ export interface PantryFood {
 export const normalizeItemName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
 
 /** A food id is a slug, so it never clashes with an own item's key. */
+/** Whether the words can name an item: the server wants a letter or a digit. */
+export const canNameItem = (name: string) => /[\p{L}\p{N}]/u.test(name)
+
 export const getFoodKey = (food: PantryFood) => food.id ?? `own:${normalizeItemName(food.name)}`
 
 /** Whether two stocks are the same food or the same words. The server also matches plurals and accents, and refuses those itself. */

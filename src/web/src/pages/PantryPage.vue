@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { KnownFoodDetail, PantryAmount, StockState } from '@/api'
+import type { PantryAmount, StockState } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
 import { useLiveStore } from '@/features/live/useLiveStore'
 import { checkModelAvailable } from '@/features/models/modelUsageSource'
+import PantryAddBox from '@/features/pantry/PantryAddBox.vue'
 import PantryAddLocationForm from '@/features/pantry/PantryAddLocationForm.vue'
-import PantryFoodSearch from '@/features/pantry/PantryFoodSearch.vue'
 import PantryLocationSection from '@/features/pantry/PantryLocationSection.vue'
 import PantryLocationsDialog from '@/features/pantry/PantryLocationsDialog.vue'
 import PantryPhotoSheet from '@/features/pantry/PantryPhotoSheet.vue'
@@ -17,11 +17,8 @@ import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
-import AppSelect from '@/ui/AppSelect.vue'
-import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 
-const PLACE_KEY = 'kf-pantry-put-in'
 const online = useOnline()
 const {
   pantry,
@@ -34,7 +31,6 @@ const {
   reorderLocations,
   renameLocation,
   removeLocation,
-  stockFood,
   setState,
   setAmount,
   setUseBy,
@@ -54,32 +50,12 @@ const receipting = ref(false)
 const scanning = ref(false)
 const modelOffered = ref(false)
 const announcement = ref('')
-const toast = useAppToast()
-const place = ref('')
-const search = ref<InstanceType<typeof PantryFoodSearch> | null>(null)
+const addBox = ref<InstanceType<typeof PantryAddBox> | null>(null)
 const page = ref<HTMLElement | null>(null)
 
 const locations = computed(() => pantry.value?.locations ?? [])
 const locked = computed(() => working.value || !online.value)
 const foodCount = computed(() => locations.value.reduce((sum, location) => sum + location.stock.length, 0))
-const options = computed(() => locations.value.map((location) => ({ label: location.name, value: location.id })))
-const chosen = computed(() => locations.value.find((location) => location.id === place.value) ?? locations.value[0])
-
-const readRememberedPlace = () => {
-  try {
-    return localStorage.getItem(PLACE_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
-place.value = readRememberedPlace()
-watch(place, (value) => {
-  try {
-    localStorage.setItem(PLACE_KEY, value)
-  } catch {
-    // The choice then lasts only until the page closes.
-  }
-})
 
 const pantryMenu = computed<MenuItem[]>(() => [
   { label: 'Add a location', disabled: !online.value, onSelect: () => (addingLocation.value = true) },
@@ -113,7 +89,7 @@ async function removeRowAndMoveFocus(locationId: string, stockId: string, action
   const left = findRowMenus(locationId)
   const next = left.length > 0 ? left[Math.min(at, left.length - 1)] : undefined
   if (next) next.focus()
-  else search.value?.focus()
+  else addBox.value?.focus()
 }
 
 const getStockName = (stockId: string) => locations.value.flatMap((location) => location.stock).find((stock) => stock.id === stockId)?.name ?? ''
@@ -125,25 +101,18 @@ const changeState = async (stockId: string, state: StockState) => {
 const changeAmount = (stockId: string, amount: PantryAmount | null) => run(() => setAmount(stockId, amount))
 const changeUseBy = (stockId: string, useBy: string | null) => run(() => setUseBy(stockId, useBy))
 
-async function put(food: KnownFoodDetail) {
-  const where = chosen.value
-  if (!where) return
-  place.value = where.id
-  if (await run(() => stockFood(where.id, food.id))) {
-    toast.say(`Added ${food.name} to ${where.name}.`)
-    await nextTick()
-    search.value?.focus()
-  }
-}
-
-async function link(stockId: string, foodId: string, done: () => void) {
-  if (await run(() => linkStock(stockId, foodId))) done()
+async function link(stockId: string, foodId: string, settled: (linked: boolean) => void) {
+  settled(await run(() => linkStock(stockId, foodId)))
 }
 
 async function addNewLocation(name: string, done: () => void) {
+  const first = locations.value.length === 0
   if (await run(() => addLocation(name))) {
     done()
     addingLocation.value = false
+    if (!first) return
+    await nextTick()
+    addBox.value?.focus()
   }
 }
 
@@ -178,43 +147,29 @@ watch(online, (now) => {
       </div>
 
       <template v-else>
-        <header class="flex flex-wrap items-start gap-x-3 gap-y-2">
+        <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div class="flex min-h-(--kf-control) items-center gap-3">
             <h1 class="text-2xl font-semibold">Pantry</h1>
-            <p class="text-ink-muted" data-pantry-count>{{ foodCount }} {{ foodCount === 1 ? 'food' : 'foods' }}</p>
+            <p class="text-ink-muted" data-pantry-count>{{ foodCount }} {{ foodCount === 1 ? 'item' : 'items' }}</p>
           </div>
-          <div class="order-last w-full lg:order-none lg:ml-auto lg:w-auto lg:min-w-80 lg:max-w-md lg:flex-1">
-            <PantryFoodSearch
-              ref="search"
-              label="Add a food"
-              hide-label
-              action="Add"
-              :action-for="(name) => `Add ${name} to ${chosen?.name}`"
-              :held="chosen?.stock.flatMap((stock) => stock.foodId ?? []) ?? []"
-              :held-note="`Already in ${chosen?.name}.`"
-              :locked="locked"
-              @choose="put"
+          <div class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
+            <AppButton v-if="modelOffered" variant="secondary" icon="lucide:camera" :disabled="!online" data-pantry-photo @click="photographing = true"
+              ><span class="sr-only lg:not-sr-only">From a photo</span></AppButton
             >
-              <template #before-results>
-                <AppSelect v-if="locations.length > 1" :model-value="chosen?.id ?? ''" label="Put in" :options="options" @update:model-value="place = $event" />
+            <AppButton v-if="modelOffered" variant="secondary" icon="lucide:receipt" :disabled="!online" data-pantry-receipt @click="receipting = true"
+              ><span class="sr-only lg:not-sr-only">From a receipt</span></AppButton
+            >
+            <AppButton v-if="online" variant="secondary" icon="lucide:scan-barcode" data-pantry-scan-open @click="scanning = true"
+              ><span class="sr-only lg:hidden">Scan a barcode</span><span class="hidden lg:inline">Scan</span></AppButton
+            >
+            <AppMenu label="More for the pantry" :items="pantryMenu">
+              <template #trigger>
+                <AppIconButton icon="lucide:ellipsis" label="More for the pantry" :disabled="!online" />
               </template>
-            </PantryFoodSearch>
+            </AppMenu>
           </div>
-          <AppButton v-if="modelOffered" variant="secondary" icon="lucide:camera" :disabled="!online" class="ml-auto lg:ml-0" data-pantry-photo @click="photographing = true"
-            ><span class="sr-only lg:not-sr-only">From a photo</span></AppButton
-          >
-          <AppButton v-if="modelOffered" variant="secondary" icon="lucide:receipt" :disabled="!online" data-pantry-receipt @click="receipting = true"
-            ><span class="sr-only lg:not-sr-only">From a receipt</span></AppButton
-          >
-          <AppButton v-if="online" variant="secondary" icon="lucide:scan-barcode" :class="modelOffered ? '' : 'ml-auto lg:ml-0'" data-pantry-scan-open @click="scanning = true"
-            ><span class="sr-only lg:hidden">Scan a barcode</span><span class="hidden lg:inline">Scan</span></AppButton
-          >
-          <AppMenu label="More for the pantry" :items="pantryMenu" :class="modelOffered || online ? '' : 'ml-auto lg:ml-0'">
-            <template #trigger>
-              <AppIconButton icon="lucide:ellipsis" label="More for the pantry" :disabled="!online" />
-            </template>
-          </AppMenu>
         </header>
+        <PantryAddBox ref="addBox" class="mt-3 max-w-2xl" :locations="locations" :locked="locked" :run="run" />
 
         <div class="mt-4 space-y-4">
           <p v-if="!online" class="text-ink-muted" data-pantry-offline>{{ needsConnection }}</p>

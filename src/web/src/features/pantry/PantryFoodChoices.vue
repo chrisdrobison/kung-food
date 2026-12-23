@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { KnownFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
+import type { PantryLocationDetail, PantryPlacement } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppSelect from '@/ui/AppSelect.vue'
@@ -20,7 +20,7 @@ const props = defineProps<{
   notes?: Record<string, string | null | undefined>
 }>()
 const entries = defineModel<PantryPlacement[]>('entries', { default: () => [] })
-const emit = defineEmits<{ choose: [locationId: string]; change: [key: string, to: KnownFoodDetail] }>()
+const emit = defineEmits<{ choose: [locationId: string]; change: [key: string, to: PantryFood] }>()
 
 const ticked = ref<Record<string, boolean>>({})
 const where = ref<Record<string, string>>({})
@@ -48,10 +48,11 @@ function choose(key: string, locationId: string) {
   emit('choose', locationId)
 }
 
-function change(food: PantryFood, to: KnownFoodDetail) {
+function change(food: PantryFood, to: PantryFood) {
   const key = getFoodKey(food)
-  where.value[to.id] = findStockedLocationId(to) ?? where.value[key] ?? getStartingPlace(to)
-  ticked.value[to.id] = true
+  const next = getFoodKey(to)
+  where.value[next] = findStockedLocationId(to) ?? where.value[key] ?? getStartingPlace(to)
+  ticked.value[next] = true
   changing.value = null
   emit('change', key, to)
 }
@@ -96,7 +97,8 @@ watch(
         :label="`Change ${food.name} to`"
         action="Use"
         :action-for="(name) => `Use ${name} instead of ${food.name}`"
-        :held="foods.flatMap((held) => held.id ?? [])"
+        :held="foods.map(getFoodKey)"
+        own-words
         :start="food.id ? '' : food.name"
         @choose="change(food, $event)"
       />

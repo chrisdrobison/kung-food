@@ -164,11 +164,10 @@ onMounted(() => online.value && void load())
     :data-state="state"
   >
     <template #info>
-      <p>Give a token and the server address to Claude Code or another assistant that speaks MCP.</p>
-      <ul class="list-disc space-y-1 pl-5" data-mcp-about-permissions>
-        <li v-for="permission in tokenPermissions" :key="permission.value">{{ permission.label }}: {{ permission.detail }}</li>
-      </ul>
-      <p>What a token may do and when it stops working are chosen when it is made and cannot be changed afterwards.</p>
+      <p>Most people can skip this. To use Claude on the web or your phone, use Connections instead.</p>
+      <p>A token is a password for a tool that asks for one, such as Claude Code. When you make it, you see what the tool can read and tick what it may change.</p>
+      <p>Claude is told to ask you before it saves a recipe, plans a meal or removes an item, but the token would let it go ahead without asking.</p>
+      <p>A token cannot be edited. To allow something else, make a new one and revoke the old one.</p>
     </template>
     <div ref="root">
       <p class="sr-only" role="status" aria-live="polite" data-mcp-announcement>{{ announcement }}</p>

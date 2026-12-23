@@ -65,7 +65,7 @@ function buildLocationMenu(location: PantryLocationDetail, index: number): MenuI
   ]
 }
 
-const formatFoodCount = (count: number) => `${count} ${count === 1 ? 'food' : 'foods'}`
+const formatFoodCount = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`
 
 function update(value: boolean) {
   open.value = value

@@ -155,7 +155,7 @@ function addStepGroup() {
             <section class="space-y-2" aria-labelledby="editor-steps">
               <div class="flex items-center gap-1">
                 <h2 id="editor-steps" class="text-lg font-semibold">Steps</h2>
-                <AppInfo label="About linking ingredients"><p>Type @ to link an ingredient</p></AppInfo>
+                <AppInfo label="About linking ingredients"><p>Type @ in a step to link one of this recipe’s ingredients. Cook mode then shows that ingredient and its amount with the step, so you need not go back to the list.</p></AppInfo>
               </div>
               <AiMark v-if="editor.ai?.steps" part="steps" :text="formatAiMark(editor.ai)" />
               <AppSortable kind="step-group" list-id="step-groups" class="space-y-4" @move="moves.steps.dropGroup">

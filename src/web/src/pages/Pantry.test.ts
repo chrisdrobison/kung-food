@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PantryDetail, PantryLocationDetail } from '@/api'
+import type { FoundFoodDetail, PantryDetail, PantryLocationDetail } from '@/api'
 import { useLiveStore } from '@/features/live/useLiveStore'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
@@ -35,6 +35,8 @@ const makePeas = (state: 'Have' | 'Low' | 'Out' = 'Have') => ({ id: sid(1), food
 const makeFreezer = (stock: PantryLocationDetail['stock'] = []): PantryLocationDetail => ({ id: lid(1), name: 'Freezer', stock })
 const makeCupboard = (): PantryLocationDetail => ({ id: lid(2), name: 'Cupboard', stock: [] })
 
+const makeFound = (id: string, name: string, extra: Partial<FoundFoodDetail> = {}): FoundFoodDetail => ({ id, name, category: 'Vegetable', aisle: 'Produce', exact: false, ...extra })
+
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 
 function server(): Answers {
@@ -56,8 +58,8 @@ function server(): Answers {
     },
     [`GET ${base}/foods`]: () =>
       Response.json([
-        { id: 'peas', name: 'Peas', category: 'Vegetable', aisle: 'Frozen' },
-        { id: 'flour', name: 'Flour', category: 'Grain', aisle: 'BakingAndSweeteners' },
+        makeFound('peas', 'Peas'),
+        makeFound('flour', 'Flour'),
       ]),
   }
   for (let n = 1; n <= 3; n++) {
@@ -67,9 +69,12 @@ function server(): Answers {
       return bump()
     }
     routes[`POST ${pantryPath}/locations/${lid(n)}/stock`] = async (request) => {
-      const body = (await request.json()) as { foodId: string; state: 'Have' | 'Low' | 'Out' }
+      const body = (await request.json()) as { foodId?: string; name?: string; state: 'Have' | 'Low' | 'Out' }
       sent.stock = body
-      location(lid(n)).stock.push({ id: sid(nextStock++), foodId: body.foodId, name: body.foodId === 'peas' ? 'Peas' : 'Flour', state: body.state })
+      // As the server does, words that are exactly a catalogue name are kept as that food.
+      const foodId = body.foodId ?? ['peas', 'flour'].find((id) => id === body.name!.toLowerCase())
+      const name = foodId ? (foodId === 'peas' ? 'Peas' : 'Flour') : body.name!
+      location(lid(n)).stock.push({ id: sid(nextStock++), ...(foodId ? { foodId } : {}), name, state: body.state })
       return bump()
     }
     routes[`PUT ${pantryPath}/stock/${sid(n)}/state`] = async (request) => {
@@ -112,8 +117,8 @@ function server(): Answers {
 
 let mounted: { unmount: () => void } | null = null
 
-async function open(extra: Answers = {}) {
-  stubViewport(1360)
+async function open(extra: Answers = {}, width = 1360) {
+  stubViewport(width)
   stubContainerWidth(1120)
   const app = await mountRoutedApp(
     '/pantry',
@@ -149,7 +154,7 @@ async function choose(app: App, food: string, state: string) {
 
 const rowMenu = (app: App, name: string) => findMenuButton(app.root, `More for ${name}`)!
 const announced = (app: App) => readText(app.root.querySelector('[data-pantry-announce]'))
-const foodField = (app: App) => app.input('Add a food')
+const foodField = (app: App) => app.input('Add an item')
 
 async function choosePantryMenuItem(app: App, item: string) {
   await chooseFromMenu(findMenuButton(app.root, 'More for the pantry')!, item)
@@ -160,9 +165,43 @@ async function openManageLocations(app: App) {
   await vi.waitFor(() => expect(findDialog()).not.toBeNull())
 }
 
-async function findFood(app: App, typed: string) {
+const addBox = (app: App) => app.root.querySelector<HTMLElement>('[data-pantry-add-box]')!
+const findResult = (app: App, food: string) => app.root.querySelector<HTMLElement>(`[data-pantry-food-result][data-food-id="${food}"]`)
+const readResult = (app: App, food: string) =>
+  [...findResult(app, food)!.querySelectorAll('[data-pantry-result-part]')].map((part) => readText(part))
+const findPlace = (app: App, id: string) => app.root.querySelector<HTMLButtonElement>(`[data-pantry-add-place="${id}"]`)!
+
+/** Focuses the add field and types, as a member does. */
+function typeInAddBox(app: App, typed: string) {
+  foodField(app).focus()
   type(foodField(app), typed)
+}
+
+async function findFood(app: App, typed: string) {
+  typeInAddBox(app, typed)
   await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-food-result],[data-pantry-food-nothing]')).not.toBeNull(), { timeout: 2000 })
+}
+
+const findTypedRow = (app: App) => app.root.querySelector<HTMLElement>('[data-pantry-food-result][data-pantry-typed]')
+const listRows = (app: App) =>
+  [...app.root.querySelectorAll('[data-pantry-add-box] [data-pantry-food-result]')].map((result) =>
+    [...result.querySelectorAll('[data-pantry-result-part]')].map((part) => readText(part)),
+  )
+
+const press = (app: App, key: string) => foodField(app).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
+const countSent = (app: App, method: string, part: string) => app.requests.filter((r) => r.method === method && r.url.includes(part)).length
+
+async function openReady(extra: Answers = {}, width?: number) {
+  const app = await open(extra, width)
+  await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-add-box]')).not.toBeNull())
+  return app
+}
+
+const answerFoods = (...foods: FoundFoodDetail[]): Answers => ({ [`GET ${base}/foods`]: () => Response.json(foods) })
+
+function clickInToast(label: string) {
+  ;[...document.querySelectorAll<HTMLButtonElement>('[role="region"] li button')].find((button) => readText(button) === label)!.click()
 }
 
 async function chooseLocationRow(location: string, item: string) {
@@ -202,7 +241,7 @@ describe('the pantry page', () => {
     expect(readText(app.root.querySelector('[data-pantry-page]'))).not.toContain('such as')
   })
 
-  it('adds a first location, which then offers a field to add foods', async () => {
+  it('adds a first location, which then offers a field to add foods, with focus in it', async () => {
     pantry = { locations: [], version: 0 }
     const app = await open()
     await vi.waitFor(() => expect(app.root.querySelector('input[name="pantry-location"]')).not.toBeNull())
@@ -213,7 +252,7 @@ describe('the pantry page', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-location]')).not.toBeNull())
     expect(sent.addLocation).toEqual({ name: ' Freezer ' })
     expect(readText(app.root.querySelector('[data-pantry-location] h2'))).toBe('Freezer')
-    expect(foodField(app)).not.toBeNull()
+    await vi.waitFor(() => expect(document.activeElement).toBe(foodField(app)))
     expect(app.root.querySelector('input[name="pantry-location"]')).toBeNull()
   })
 
@@ -225,58 +264,364 @@ describe('the pantry page', () => {
     expect(sections.map((s) => readText(s.querySelector('h2')))).toEqual(['Freezer', 'Cupboard'])
     expect(sections.map((s) => s.getAttribute('data-location-id'))).toEqual([lid(1), lid(2)])
     expect(readText(row(app, 'peas')!.querySelector('[data-pantry-stock-name]'))).toBe('Peas')
-    expect(readText(app.root.querySelector('[data-pantry-count]'))).toBe('1 food')
+    expect(readText(app.root.querySelector('[data-pantry-count]'))).toBe('1 item')
     expect(app.root.querySelector('[data-pantry-empty]')).toBeNull()
   })
 
   describe('adding a food', () => {
     it('puts it in the only location as Have, empties the field and keeps focus there, and says what was added', async () => {
       pantry = { locations: [makeFreezer()], version: 3 }
-      const app = await open()
-      await vi.waitFor(() => expect(foodField(app)).not.toBeNull())
-      expect(app.root.querySelector('select')).toBeNull()
+      const app = await openReady()
+      expect(app.root.querySelector('[data-pantry-add-place]')).toBeNull()
 
       await findFood(app, 'pea')
-      app.root.querySelector<HTMLButtonElement>('[data-pantry-food-result][data-food-id="peas"] [data-pantry-add-food]')!.click()
+      expect(readResult(app, 'peas')).toEqual(['Peas', 'Add'])
+      findResult(app, 'peas')!.click()
 
       await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
       expect(sent.stock).toEqual({ foodId: 'peas', state: 'Have' })
-      expect(row(app, 'peas')!.getAttribute('data-state')).toBe('Have')
-      expect(foodField(app).value).toBe('')
+      await vi.waitFor(() => expect(foodField(app).value).toBe(''))
       expect(document.activeElement).toBe(foodField(app))
       await vi.waitFor(() => expect(readToasts()).toEqual(['Added Peas to Freezer.']))
     })
 
-    it('offers the locations to put it in only when there are two or more, and starts at the one used last', async () => {
-      const app = await open()
-      await vi.waitFor(() => expect(foodField(app)).not.toBeNull())
-      await findFood(app, 'flo')
-      const select = () => app.root.querySelector<HTMLSelectElement>('select')!
-      expect(app.root.querySelector('label[for="' + select().id + '"]')!.textContent).toBe('Put in')
-      expect(select().value).toBe(lid(1))
-      expect([...select().options].map((o) => o.textContent)).toEqual(['Freezer', 'Cupboard'])
+    it('shows the locations to add to when there are two or more, with one chosen, the one used last', async () => {
+      const app = await openReady()
+      const group = addBox(app).querySelector('[role="group"]')!
+      expect(readText(app.root.querySelector(`[id="${group.getAttribute('aria-labelledby')}"]`))).toBe('Add to')
+      const readPressed = (on: App) => [lid(1), lid(2)].map((id) => findPlace(on, id).getAttribute('aria-pressed'))
+      expect(readPressed(app)).toEqual(['true', 'false'])
 
-      select().value = lid(2)
-      select().dispatchEvent(new Event('change', { bubbles: true }))
-      app.root.querySelector<HTMLButtonElement>('[data-pantry-food-result][data-food-id="flour"] [data-pantry-add-food]')!.click()
+      findPlace(app, lid(2)).click()
+      await findFood(app, 'flo')
+      findResult(app, 'flour')!.click()
 
       await vi.waitFor(() => expect(readToasts()).toEqual(['Added Flour to Cupboard.']))
       expect(location(lid(2)).stock.map((s) => s.foodId)).toEqual(['flour'])
       mounted?.unmount()
-
-      const again = await open()
-      await vi.waitFor(() => expect(foodField(again)).not.toBeNull())
-      await findFood(again, 'pea')
-      expect(again.root.querySelector<HTMLSelectElement>('select')!.value).toBe(lid(2))
+      const again = await openReady()
+      expect(readPressed(again)).toEqual(['false', 'true'])
     })
 
-    it('says a food is already in the chosen location, and not that it is already here', async () => {
-      const app = await open({ [`GET ${base}/foods`]: () => Response.json([{ id: 'peas', name: 'Peas', category: 'Vegetable', aisle: 'Frozen' }]) })
-      await vi.waitFor(() => expect(foodField(app)).not.toBeNull())
+    it('restocks a food the chosen location is out of, and adds no second one', async () => {
+      pantry = { locations: [makeFreezer([makePeas('Out')]), makeCupboard()], version: 3 }
+      const app = await openReady()
+
+      await findFood(app, 'pea')
+      expect(readResult(app, 'peas')).toEqual(['Peas', 'Out', 'Restock'])
+      findResult(app, 'peas')!.click()
+
+      await vi.waitFor(() => expect(row(app, 'peas')!.getAttribute('data-state')).toBe('Have'))
+      expect(sent.state).toEqual({ state: 'Have' })
+      expect(countSent(app, 'POST', '/stock')).toBe(0)
+      await vi.waitFor(() => expect(readToasts()).toEqual(['Restocked Peas in Freezer.']))
+    })
+
+    it('says a food the chosen location has, and picking it changes nothing', async () => {
+      const app = await openReady()
+
+      await findFood(app, 'pea')
+      expect(readResult(app, 'peas')).toEqual(['Peas', 'Have', 'Already here'])
+      findResult(app, 'peas')!.click()
+
+      await vi.waitFor(() => expect(readToasts()).toEqual(['Peas is already in Freezer.']))
+      expect(app.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
+      expect(foodField(app).value).toBe('pea')
+    })
+
+    it('says where else a food is held, else which other name matched', async () => {
+      const app = await openReady(answerFoods(makeFound('peas', 'Peas', { matchedName: 'garden peas' }), makeFound('green-onion', 'Green onion', { matchedName: 'scallion' })))
+      findPlace(app, lid(2)).click()
+
+      await findFood(app, 'a')
+
+      expect(readResult(app, 'peas')).toEqual(['Peas', 'In Freezer', 'Add'])
+      expect(readResult(app, 'green-onion')).toEqual(['Green onion', 'scallion', 'Add'])
+    })
+
+    it('adds the exact match on Enter pressed before the results arrive, and only once', async () => {
+      const app = await openReady(answerFoods(makeFound('flour', 'Flour'), makeFound('peas', 'Peas', { exact: true })))
+
+      typeInAddBox(app, 'peas')
+      press(app, 'Enter')
+      press(app, 'Enter')
+      findPlace(app, lid(2)).click()
+
+      await vi.waitFor(() => expect(location(lid(2)).stock.map((s) => s.foodId)).toEqual(['peas']), { timeout: 2000 })
+      await pause(400)
+      expect(countSent(app, 'POST', '/stock')).toBe(1)
+      expect(foodField(app).value).toBe('')
+      expect(document.activeElement).toBe(foodField(app))
+    })
+
+    it('adds exactly what was typed on Enter when no food has that name, waiting for the results first', async () => {
+      const app = await openReady()
+      findPlace(app, lid(2)).click()
+
+      typeInAddBox(app, 'chili crisp')
+      press(app, 'Enter')
+      expect(countSent(app, 'POST', '/stock')).toBe(0)
+
+      await vi.waitFor(() => expect(location(lid(2)).stock.map((s) => s.name)).toEqual(['chili crisp']), { timeout: 2000 })
+      expect(sent.stock).toEqual({ name: 'chili crisp', state: 'Have' })
+      await expectToast('Added chili crisp to Cupboard.')
+      expect(foodField(app).value).toBe('')
+    })
+
+    it('ends the list with the typed text, after the foods and the own items that hold it', async () => {
+      pantry = {
+        locations: [
+          makeFreezer([{ id: sid(1), name: 'Peas and carrots mix', state: 'Low' }]),
+          { ...makeCupboard(), stock: [{ id: sid(2), name: 'Split PEA soup', state: 'Have' }, { id: sid(3), name: 'Dog food', state: 'Have' }] },
+        ],
+        version: 3,
+      }
+      const app = await openReady(answerFoods(makeFound('peas', 'Peas')))
+      findPlace(app, lid(2)).click()
 
       await findFood(app, 'pea')
 
-      expect(readText(app.root.querySelector('[data-pantry-food-nothing]'))).toBe('Already in Freezer.')
+      expect(listRows(app)).toEqual([
+        ['Peas', 'Add'],
+        ['Peas and carrots mix', 'In Freezer', 'Add'],
+        ['Split PEA soup', 'Have', 'Already here'],
+        ['“pea”', 'Your own item', 'Add'],
+      ])
+    })
+
+    it('restocks an own item of the chosen location, and takes it on Enter instead of adding the words again', async () => {
+      pantry = { locations: [makeFreezer([{ id: sid(1), name: 'Chili Crisp', state: 'Out' }])], version: 3 }
+      const app = await openReady(answerFoods())
+
+      await findFood(app, 'chili crisp')
+      expect(listRows(app)).toEqual([['Chili Crisp', 'Out', 'Restock']])
+      press(app, 'Enter')
+
+      await vi.waitFor(() => expect(stockOf(sid(1)).state).toBe('Have'))
+      expect(countSent(app, 'POST', '/stock')).toBe(0)
+      await expectToast('Restocked Chili Crisp in Freezer.')
+    })
+
+    it.each([
+      ['a food has exactly that name', () => answerFoods(makeFound('peas', 'Peas', { exact: true })), 'peas'],
+      ['the text has no letter or digit', () => answerFoods(), '!!'],
+    ])('has no row for the typed text when %s', async (_, answers, typed) => {
+      const app = await openReady(answers())
+
+      await findFood(app, typed)
+
+      expect(findTypedRow(app)).toBeNull()
+    })
+
+    it('takes the row for the typed text away while the results are for an earlier text', async () => {
+      let hold = false
+      const app = await openReady({ [`GET ${base}/foods`]: () => (hold ? new Promise<Response>(() => {}) : Response.json([makeFound('peas', 'Peas')])) })
+      await findFood(app, 'p')
+      expect(findTypedRow(app)).not.toBeNull()
+
+      hold = true
+      typeInAddBox(app, 'pe')
+
+      await vi.waitFor(() => expect(findTypedRow(app)).toBeNull())
+      expect(findResult(app, 'peas')).not.toBeNull()
+    })
+
+    it('still offers the typed text when the search failed, and undoes by what the server added under its own name', async () => {
+      const app = await openReady({ [`GET ${base}/foods`]: () => makeProblemResponse(500, 'internal', 'Something went wrong. Try again.') })
+      findPlace(app, lid(2)).click()
+      typeInAddBox(app, 'flour')
+      await vi.waitFor(() => expect(findTypedRow(app)).not.toBeNull(), { timeout: 2000 })
+      expect(app.root.querySelector('[data-pantry-search-failed]')).not.toBeNull()
+
+      findTypedRow(app)!.click()
+
+      await expectToast('Added Flour to Cupboard.')
+      clickInToast('Undo')
+      await vi.waitFor(() => expect(location(lid(2)).stock).toEqual([]))
+    })
+
+    it('forgets an Enter when the text changes before its results arrive', async () => {
+      const app = await openReady(answerFoods(makeFound('flour', 'Flour', { exact: true })))
+
+      typeInAddBox(app, 'flour')
+      press(app, 'Enter')
+      typeInAddBox(app, 'flours')
+      await vi.waitFor(() => expect(findResult(app, 'flour')).not.toBeNull(), { timeout: 2000 })
+      await pause(50)
+
+      expect(countSent(app, 'POST', '/stock')).toBe(0)
+    })
+
+    it('tells a screen reader how many foods there are, and says when there is none', async () => {
+      let foods = [makeFound('peas', 'Peas'), makeFound('flour', 'Flour')]
+      const app = await openReady({ [`GET ${base}/foods`]: () => Response.json(foods) })
+      const told = () => readText(addBox(app).querySelector('[data-pantry-add-status]'))
+
+      await findFood(app, 'p')
+      await vi.waitFor(() => expect(told()).toBe('3 to pick. Use the up and down arrows and Enter.'))
+
+      foods = []
+      typeInAddBox(app, '!!')
+      await vi.waitFor(() => expect(readText(app.root.querySelector('[data-pantry-food-nothing]'))).toBe('No food by that name.'), { timeout: 2000 })
+      expect(told()).toBe('No food by that name.')
+    })
+
+    it('keeps the old rows while newer ones load', async () => {
+      let hold = false
+      const app = await openReady({ [`GET ${base}/foods`]: () => (hold ? new Promise<Response>(() => {}) : Response.json([makeFound('peas', 'Peas')])) })
+      await findFood(app, 'p')
+
+      hold = true
+      typeInAddBox(app, 'pe')
+      await pause(400)
+
+      expect(findResult(app, 'peas')).not.toBeNull()
+    })
+
+    it('says a failed search among the results, and tries again', async () => {
+      let failing = true
+      const app = await openReady({
+        [`GET ${base}/foods`]: () => (failing ? makeProblemResponse(500, 'internal', 'Something went wrong. Try again.') : Response.json([makeFound('peas', 'Peas')])),
+      })
+
+      typeInAddBox(app, 'pea')
+      await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-search-failed]')).not.toBeNull(), { timeout: 2000 })
+      expect(readText(app.root.querySelector('[data-pantry-search-failed]'))).toContain('Something went wrong.')
+      failing = false
+      app.button('Try again').click()
+
+      await vi.waitFor(() => expect(findResult(app, 'peas')).not.toBeNull(), { timeout: 2000 })
+      expect(app.root.querySelector('[data-pantry-search-failed]')).toBeNull()
+    })
+
+    it('keeps the text and the results when the save is refused', async () => {
+      const app = await openReady({ [`POST ${pantryPath}/locations/${lid(2)}/stock`]: () => makeProblemResponse(400, 'pantry-food-unknown', 'Unknown.') })
+      findPlace(app, lid(2)).click()
+      await findFood(app, 'flo')
+
+      findResult(app, 'flour')!.click()
+
+      await expectToast('Kung Food does not know that food.')
+      expect(foodField(app).value).toBe('flo')
+      expect(findResult(app, 'flour')).not.toBeNull()
+      expect(document.activeElement).toBe(foodField(app))
+    })
+
+    it('closes the results on Escape, on focus leaving the box and on a press outside it', async () => {
+      const app = await openReady()
+      const isOpen = () => findResult(app, 'flour') !== null
+
+      await findFood(app, 'flo')
+      press(app, 'Escape')
+      await vi.waitFor(() => expect(isOpen()).toBe(false))
+
+      await findFood(app, 'flou')
+      findMenuButton(app.root, 'More for the pantry')!.focus()
+      await vi.waitFor(() => expect(isOpen()).toBe(false))
+
+      foodField(app).focus()
+      await vi.waitFor(() => expect(isOpen()).toBe(true))
+      app.root.querySelector('h1')!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      await vi.waitFor(() => expect(isOpen()).toBe(false))
+    })
+
+    describe('undo', () => {
+      it('takes away what was added, and keeps one toast for the last change', async () => {
+        const app = await openReady()
+        findPlace(app, lid(2)).click()
+        await findFood(app, 'pea')
+        findResult(app, 'peas')!.click()
+        await vi.waitFor(() => expect(readToasts()).toEqual(['Added Peas to Cupboard.']))
+        await findFood(app, 'flo')
+        findResult(app, 'flour')!.click()
+        await vi.waitFor(() => expect(readToasts()).toEqual(['Added Flour to Cupboard.']))
+
+        clickInToast('Undo')
+
+        await vi.waitFor(() => expect(location(lid(2)).stock.map((s) => s.foodId)).toEqual(['peas']))
+        await vi.waitFor(() => expect(readToasts()).toEqual(['Undone.']))
+      })
+
+      it('puts a restocked food back as it was', async () => {
+        pantry = { locations: [makeFreezer([makePeas('Low')]), makeCupboard()], version: 3 }
+        const app = await openReady()
+        await findFood(app, 'pea')
+        findResult(app, 'peas')!.click()
+        await vi.waitFor(() => expect(readToasts()).toEqual(['Restocked Peas in Freezer.']))
+
+        clickInToast('Undo')
+
+        await vi.waitFor(() => expect(row(app, 'peas')!.getAttribute('data-state')).toBe('Low'))
+        expect(countSent(app, 'DELETE', '/stock')).toBe(0)
+      })
+    })
+
+    describe('on a phone', () => {
+      const isFull = (app: App) => addBox(app).hasAttribute('data-full')
+      const done = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-pantry-add-done]')
+      const readLine = (app: App) => readText(addBox(app).querySelector('[data-pantry-add-said]'))
+
+      it('fills the screen while the field is in use, with the same field, until Done', async () => {
+        const app = await openReady({}, 390)
+        const field = foodField(app)
+        expect(isFull(app)).toBe(false)
+
+        field.focus()
+
+        await vi.waitFor(() => expect(isFull(app)).toBe(true))
+        expect(foodField(app)).toBe(field)
+        expect(document.documentElement.style.overflow).toBe('hidden')
+        done(app)!.click()
+        await vi.waitFor(() => expect(isFull(app)).toBe(false))
+        expect(document.activeElement).not.toBe(field)
+        expect(document.documentElement.style.overflow).toBe('')
+      })
+
+      it('gives the pantry back on a second Escape, or when focus goes elsewhere, but not on a bare blur', async () => {
+        const app = await openReady({}, 390)
+        await findFood(app, 'flo')
+        foodField(app).blur()
+        await pause(20)
+        expect(isFull(app)).toBe(true)
+
+        foodField(app).focus()
+        press(app, 'Escape')
+        await vi.waitFor(() => expect(findResult(app, 'flour')).toBeNull())
+        expect(isFull(app)).toBe(true)
+        press(app, 'Escape')
+        await vi.waitFor(() => expect(isFull(app)).toBe(false))
+
+        foodField(app).focus()
+        await vi.waitFor(() => expect(isFull(app)).toBe(true))
+        findMenuButton(app.root, 'More for the pantry')!.focus()
+        await vi.waitFor(() => expect(isFull(app)).toBe(false))
+      })
+
+      it('says the change under the field with Undo, and shows no toast', async () => {
+        const app = await openReady({}, 390)
+        await findFood(app, 'flo')
+
+        findResult(app, 'flour')!.click()
+
+        await vi.waitFor(() => expect(readLine(app)).toBe('Added Flour to Freezer.'))
+        expect(readToasts()).toEqual([])
+        expect(isFull(app)).toBe(true)
+        expect(document.activeElement).toBe(foodField(app))
+        app.root.querySelector<HTMLButtonElement>('[data-pantry-add-undo]')!.click()
+
+        await vi.waitFor(() => expect(readLine(app)).toBe('Undone.'))
+        expect(row(app, 'flour')).toBeNull()
+        expect(app.root.querySelector('[data-pantry-add-undo]')).toBeNull()
+      })
+
+      it('says why a save was refused inside the box', async () => {
+        const app = await openReady({ [`POST ${pantryPath}/locations/${lid(1)}/stock`]: () => makeProblemResponse(400, 'pantry-food-unknown', 'Unknown.') }, 390)
+        await findFood(app, 'flo')
+
+        findResult(app, 'flour')!.click()
+
+        await vi.waitFor(() => expect(readText(addBox(app).querySelector('[data-pantry-add-problem]'))).toBe('Kung Food does not know that food.'))
+      })
     })
   })
 
@@ -571,7 +916,7 @@ describe('the pantry page', () => {
 
     await chooseLocationRow(lid(1), 'Remove')
 
-    await vi.waitFor(() => expect(readText(findDialog())).toContain('Remove Freezer and the 1 food in it?'))
+    await vi.waitFor(() => expect(readText(findDialog())).toContain('Remove Freezer and the 1 item in it?'))
     expect(sent.removedLocation).toBeUndefined()
     findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-location-remove-confirm]')!.click()
 
@@ -849,5 +1194,19 @@ describe('an own item', () => {
 
     await expectToast('already in the location')
     expect(findDialog()).not.toBeNull()
+    expect(findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('flour')
+  })
+
+  it('lists a food the location already holds, and has no row for the words themselves', async () => {
+    pantry = { locations: [makeFreezer([mix(), { id: sid(2), foodId: 'flour', name: 'Flour', state: 'Out' }])], version: 3 }
+    const app = await open()
+    await vi.waitFor(() => expect(ownRow(app)).not.toBeNull())
+    await openChooseDialog(app)
+
+    const field = findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!
+    type(field, 'flour')
+
+    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-food-id="flour"]')).not.toBeNull(), { timeout: 2000 })
+    expect(findDialog()!.querySelector('[data-pantry-typed]')).toBeNull()
   })
 })

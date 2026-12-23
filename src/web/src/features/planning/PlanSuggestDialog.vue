@@ -242,7 +242,8 @@ async function confirm() {
         <div class="flex items-center gap-1">
           <h3 class="text-sm font-medium text-ink-muted">Days</h3>
           <AppInfo v-if="week.eaters.length > 1" label="About the days" data-plan-suggest-about>
-            <p>Tap a name to take them off a day.</p>
+            <p>Tick the days that need a meal, then tap the name of anyone who is not eating that day.</p>
+            <p>Meals are picked for the people who are eating. Ones they liked before come up more often, and ones with foods they do not eat are left out.</p>
           </AppInfo>
         </div>
         <ul class="divide-y divide-line">

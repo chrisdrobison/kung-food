@@ -26,8 +26,8 @@ onMounted(async () => {
 <template>
   <AccountSection id="model-usage" title="Model usage" info-label="About model usage" data-model-usage :data-state="state">
     <template #info>
-      <p>A model reads recipes for imports when the code cannot. Each household may spend up to a cap a month, in US dollars.</p>
-      <p>The month is the calendar month in UTC. Imports still work without a model.</p>
+      <p>Some features use an AI model, such as reading a recipe from a photo, reading a receipt and suggesting tags. Each use costs the server’s owner a little, so your household has a monthly limit.</p>
+      <p>At the limit those features stop until the 1st of next month. Everything else keeps working, including importing from most web pages.</p>
     </template>
     <AccountRows>
       <AccountRow name="This month">

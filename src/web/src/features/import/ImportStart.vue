@@ -122,11 +122,12 @@ async function submit() {
     <div class="flex items-center gap-1">
       <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Import a recipe</h1>
       <AppInfo label="About importing a recipe" data-import-about>
+        <p>Bring in a recipe from a web page, pasted text or a file instead of typing it in.</p>
         <p data-import-review-first>Nothing is saved until you have reviewed it.</p>
         <p v-if="source === 'file'" data-import-formats>
-          PDF, Word .docx or photo, up to 10 MB, or a Paprika .paprikarecipes file, up to 50 MB.
+          Choose a PDF, a Word .docx file or a photo, up to 10 MB, or recipes exported from the Paprika app (.paprikarecipes), up to 50 MB.
         </p>
-        <p v-else-if="source === 'text'" data-import-headings>Use an Ingredients heading and an Instructions heading.</p>
+        <p v-else-if="source === 'text'" data-import-headings>Put a line that says Ingredients above the ingredients and one that says Instructions above the steps, so Kung Food can tell them apart.</p>
       </AppInfo>
     </div>
     <form ref="form" class="mt-4 max-w-3xl space-y-4" novalidate @submit.prevent="submit">

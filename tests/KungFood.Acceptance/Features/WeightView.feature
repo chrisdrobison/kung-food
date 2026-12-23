@@ -10,7 +10,7 @@ Feature: Weight view
     Then the ingredient "all-purpose flour" shows "~250 g" and says it is an estimate
     And the ingredient "butter" shows "200 g" with no estimate mark
     And the ingredient "dragon fruit nectar" shows "240 mL" with no estimate mark
-    And I am told that "~" marks an estimate from USDA average weights
+    And I am told that "~" means the weight is an estimate
     When I set the servings to 6
     Then the ingredient "all-purpose flour" shows "~380 g" and says it is an estimate
     And the ingredient "butter" shows "300 g" with no estimate mark

@@ -210,7 +210,7 @@ describe('Pantry: add from a photo', () => {
     const search = rowOf('peas').querySelector<HTMLInputElement>('input[type="search"]')!
     search.value = 'rice'
     search.dispatchEvent(new Event('input', { bubbles: true }))
-    await vi.waitFor(() => expect(findAllResults(rowOf('peas')).map((r) => r.getAttribute('data-food-id'))).toEqual(['rice']), { timeout: 2000 })
+    await vi.waitFor(() => expect(findAllResults(rowOf('peas')).map((r) => r.getAttribute('data-food-id'))).toEqual(['rice', null]), { timeout: 2000 })
     useRice(rowOf('peas'))
 
     await vi.waitFor(() => expect(proposed()).toEqual(['rice', 'flour', null]))
@@ -253,6 +253,27 @@ describe('Pantry: add from a photo', () => {
     expect(tickOf('rice').getAttribute('aria-checked')).toBe('true')
     confirm()
     await vi.waitFor(() => expect(stocked).toEqual({ entries: expect.arrayContaining([{ foodId: 'rice', locationId: freezerId }]) }))
+  })
+
+  it('changes a suggested food to words of the member’s own', async () => {
+    const app = await open()
+    mounted = app
+    await openSheet(app)
+    await readPhotos('a.jpg')
+    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-pantry-photo-proposed]')).not.toBeNull())
+
+    rowOf('peas').querySelector<HTMLButtonElement>('[data-pantry-change-food]')!.click()
+    await vi.waitFor(() => expect(rowOf('peas').querySelector('input[type="search"]')).not.toBeNull())
+    const search = rowOf('peas').querySelector<HTMLInputElement>('input[type="search"]')!
+    search.value = 'pea shoots'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(rowOf('peas').querySelector('[data-pantry-typed]')).not.toBeNull(), { timeout: 2000 })
+    expect(readText(rowOf('peas').querySelector('[data-pantry-typed]'))).toContain('“pea shoots”')
+    rowOf('peas').querySelector<HTMLButtonElement>('[data-pantry-typed] [data-pantry-add-food]')!.click()
+
+    await vi.waitFor(() => expect(ownRows()).toHaveLength(2))
+    confirm()
+    await vi.waitFor(() => expect(stocked).toEqual({ entries: expect.arrayContaining([{ name: 'pea shoots', locationId: freezerId }]) }))
   })
 
   it('says so when no food was found', async () => {

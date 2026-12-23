@@ -328,4 +328,40 @@ public class OwnItemsOfThePantry
         await Assert.That(left.LineIds[Recipe]).IsEquivalentTo([line.LineId]);
         await Assert.That(left.Foods).IsEquivalentTo([new LeftOutFood("Chili crisp", true)]);
     }
+
+    [Test]
+    public async Task Words_that_name_a_food_another_entry_places_there_are_that_entry()
+    {
+        var (placements, problem) = PantryRules.ResolvePlacements(
+            [
+                new(Cupboard, null, Name: "Spinach"),
+                new(Cupboard, "spinach"),
+                new(Cupboard, null, Name: "Milk"),
+                new(Cupboard, null, Name: "whole milk"),
+                new(Fridge, null, Name: "milk"),
+            ],
+            Catalogue
+        );
+
+        await Assert.That(problem).IsNull();
+        await Assert
+            .That(placements!.Select(p => (p.LocationId, p.FoodId!)))
+            .IsEquivalentTo(
+                [(Cupboard, "spinach"), (Cupboard, "milk"), (Fridge, "milk")],
+                CollectionOrdering.Matching
+            );
+    }
+
+    [Test]
+    public async Task A_food_id_sent_twice_for_a_location_is_still_refused()
+    {
+        var (placements, _) = PantryRules.ResolvePlacements(
+            [new(Cupboard, "milk"), new(Cupboard, "milk")],
+            Catalogue
+        );
+
+        await Assert
+            .That(PantryRules.StockFoods(TwoLocations, placements!, Guid.NewGuid).Problem)
+            .IsEqualTo(PantryProblem.EntriesInvalid);
+    }
 }

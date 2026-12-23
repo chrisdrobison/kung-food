@@ -9,7 +9,7 @@ const emit = defineEmits<{
   amount: [stockId: string, amount: PantryAmount | null]
   useBy: [stockId: string, useBy: string | null]
   move: [stockId: string, locationId: string]
-  link: [stockId: string, foodId: string, done: () => void]
+  link: [stockId: string, foodId: string, settled: (linked: boolean) => void]
   remove: [stockId: string]
 }>()
 </script>
@@ -24,14 +24,13 @@ const emit = defineEmits<{
         :stock="stock"
         :location-name="location.name"
         :move-targets="others.filter((other) => !other.stock.some((held) => isSameStock(held, stock)))"
-        :held="location.stock.flatMap((held) => held.foodId ?? [])"
         :locked="locked"
         :offline="offline"
         @state="(state) => emit('state', stock.id, state)"
         @amount="(amount) => emit('amount', stock.id, amount)"
         @use-by="(useBy) => emit('useBy', stock.id, useBy)"
         @move="(locationId) => emit('move', stock.id, locationId)"
-        @link="(foodId, done) => emit('link', stock.id, foodId, done)"
+        @link="(foodId, settled) => emit('link', stock.id, foodId, settled)"
         @remove="emit('remove', stock.id)"
       />
     </ul>

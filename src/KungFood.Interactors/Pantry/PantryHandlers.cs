@@ -471,14 +471,9 @@ public static class PantryHandlers
     )
     {
         var catalogue = await foods.GetAsync(cancellationToken);
-        List<PantryPlacement> placements = [];
-        foreach (var entry in command.Entries)
-        {
-            var (item, problem) = PantryRules.ResolveItem(entry.FoodId, entry.Name, catalogue);
-            if (item is null)
-                return Result.Fail<PantryView>(ToError(problem!.Value));
-            placements.Add(entry with { FoodId = item.FoodId, Name = item.OwnName });
-        }
+        var (placements, problem) = PantryRules.ResolvePlacements(command.Entries, catalogue);
+        if (placements is null)
+            return Result.Fail<PantryView>(ToError(problem!.Value));
 
         List<RememberedBarcode> remember = [];
         foreach (var entry in placements.Where(e => e.Barcode is not null))

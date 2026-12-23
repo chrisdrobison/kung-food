@@ -104,7 +104,7 @@ describe('the shopping page', () => {
 
     findMenuButton(app.root, 'About estimated weights')!.click()
 
-    await vi.waitFor(() => expect(readText(document.body.querySelector('[data-weight-note]'))).toBe('~ marks an estimate from USDA average weights.'))
+    await vi.waitFor(() => expect(readText(document.body.querySelector('[data-weight-note]'))).toBe('~ means about: the weight is estimated from averages for that food.'))
   })
 
   it('has no info button when no amount is an estimate', async () => {

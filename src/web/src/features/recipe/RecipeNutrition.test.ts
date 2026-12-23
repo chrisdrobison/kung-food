@@ -90,10 +90,10 @@ describe('RecipeNutrition', () => {
 
     await openInfo(wrapper)
 
-    expect(info()!.textContent).toContain('Estimated from USDA averages and the weights in the weight view.')
-    expect(info()!.textContent).toContain('Not counted:')
+    expect(info()!.textContent).toContain('An estimate, worked out from the weight of each ingredient')
+    expect(info()!.textContent).toContain('Not counted, because')
     expect([...info()!.querySelectorAll('[data-nutrition-not-counted] li')].map((item) => item.textContent)).toEqual(['salt to taste', '1 cup dragon scales'])
-    expect(info()!.textContent).toContain('≥ means USDA has no value for some ingredients.')
+    expect(info()!.textContent).toContain('≥ means at least this much: some ingredients have no figure for it.')
   })
 
   it('leaves out the not counted list and the ≥ note when every line counts and no value is partial', async () => {

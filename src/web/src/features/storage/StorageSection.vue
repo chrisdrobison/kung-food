@@ -26,7 +26,8 @@ onMounted(async () => {
 <template>
   <AccountSection id="storage" title="Storage" info-label="About storage" data-storage :data-state="state">
     <template #info>
-      <p>Photos, imported files and uploaded archives count. Removing a photo frees its space at once.</p>
+      <p>The space your household’s photos and imported files take up on the server. Recipes themselves do not count.</p>
+      <p>If a limit is shown and you reach it, you cannot add more photos or files until you remove some. Removing a photo frees its space at once.</p>
     </template>
     <AccountRows>
       <AccountRow name="Photos and files">

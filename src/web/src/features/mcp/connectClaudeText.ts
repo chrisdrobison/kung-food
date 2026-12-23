@@ -38,8 +38,6 @@ export interface TokenPermission {
   label: string
   /** A few words shown beside the checkbox. */
   allows: string
-  /** The longer account, shown in the info popover after the label. */
-  detail: string
   /** How a token's row names it after "Can"; absent for the permission every token has. */
   can?: string
   hook?: string
@@ -50,14 +48,12 @@ export const tokenPermissions: readonly TokenPermission[] = [
   {
     value: readPermission,
     label: 'Read only',
-    allows: 'Recipes, meal plan and shopping list',
-    detail: 'every token can read this household’s recipes, meal plan and shopping list.',
+    allows: 'Recipes, cookbooks, plan, shopping, pantry and who eats here, with allergies',
   },
   {
     value: shoppingPermission,
     label: 'Change the shopping list',
     allows: 'Add, check off and remove items',
-    detail: 'add items, check them off and remove them, as you. Claude is asked to check with you before it removes anything, but the token itself can remove.',
     can: 'change the shopping list',
     hook: 'data-mcp-permission-shopping',
   },
@@ -65,7 +61,6 @@ export const tokenPermissions: readonly TokenPermission[] = [
     value: planPermission,
     label: 'Change the meal plan',
     allows: 'Add meals, not move or remove them',
-    detail: 'add meals, as you; it cannot move or remove them. Claude is asked to check with you before it adds, but the token itself can add.',
     can: 'add to the meal plan',
     hook: 'data-mcp-permission-plan',
   },
@@ -73,7 +68,6 @@ export const tokenPermissions: readonly TokenPermission[] = [
     value: recipesPermission,
     label: 'Add and change recipes',
     allows: 'Save recipes, not delete them',
-    detail: 'add recipes and change them, as you, a whole recipe at a time; every change is kept as a version you can restore, and it cannot delete a recipe or change its photo. Claude is asked to check with you before it saves, but the token itself can save.',
     can: 'add and change recipes',
     hook: 'data-mcp-permission-recipes',
   },
@@ -81,7 +75,6 @@ export const tokenPermissions: readonly TokenPermission[] = [
     value: cookLogPermission,
     label: 'Log what you cook',
     allows: 'Add cook log entries, not change them',
-    detail: 'add entries to a recipe’s cook log, with a date, a scale and each eater’s verdict, as you; it cannot change or delete an entry. Claude is asked to check with you before it logs, but the token itself can log.',
     can: 'log cooks',
     hook: 'data-mcp-permission-cook-log',
   },

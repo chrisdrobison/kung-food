@@ -55,7 +55,7 @@ describe('the Settings page', () => {
 
     app.root.querySelector<HTMLButtonElement>('[data-info]')!.click()
     await vi.waitFor(() =>
-      expect(readText(document.body.querySelector('[data-info-content]'))).toBe('Starts from Models:MonthlyCapUsd. Once saved, this value wins, with no restart.'),
+      expect(readText(document.body.querySelector('[data-info-content]'))).toBe('Keeps one household from running up your AI bill. At the budget its AI features stop until the 1st (UTC); everything else keeps working. The value saved here replaces Models:MonthlyCapUsd from the server configuration.'),
     )
   })
 
@@ -65,7 +65,7 @@ describe('the Settings page', () => {
     app.root.querySelector<HTMLButtonElement>('[aria-label="About the storage quota"]')!.click()
     await vi.waitFor(() =>
       expect(readText(document.body.querySelector('[data-info-content]'))).toBe(
-        'Photos, imported files and uploaded archives count. At the quota new uploads are refused; nothing stored is removed. A saved value replaces Storage:HouseholdQuotaMb.',
+        "Keeps one household from filling the server's storage. Photos, imported files and uploaded archives count. At the quota new photo, file and archive uploads are refused; other imports still work and nothing stored is removed. The value saved here replaces Storage:HouseholdQuotaMb from the server configuration.",
       ),
     )
   })
@@ -75,7 +75,7 @@ describe('the Settings page', () => {
 
     app.root.querySelector<HTMLButtonElement>('[aria-label="About the model ceiling"]')!.click()
     await vi.waitFor(() =>
-      expect(readText(document.body.querySelector('[data-info-content]'))).toBe("At the ceiling every household's AI pauses until the 1st (UTC). Empty means no ceiling."),
+      expect(readText(document.body.querySelector('[data-info-content]'))).toBe("Limits your total AI bill, however many households there are. At the ceiling AI features stop for everyone until the 1st (UTC). Leave it empty for no ceiling."),
     )
   })
 

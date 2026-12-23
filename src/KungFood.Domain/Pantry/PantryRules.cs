@@ -131,6 +131,33 @@ public static class PantryRules
             : (new PantryItem(null, clean), null);
     }
 
+    /// <summary>
+    /// Each placement with its words resolved by <see cref="ResolveItem"/>. Words that are a food another placement already puts in the
+    /// location are left out, unless they carry a barcode to remember.
+    /// </summary>
+    public static (
+        IReadOnlyList<PantryPlacement>? Placements,
+        PantryProblem? Problem
+    ) ResolvePlacements(IReadOnlyList<PantryPlacement> entries, FoodCatalogue catalogue)
+    {
+        var placed = entries
+            .Where(e => e.FoodId is not null)
+            .Select(e => (e.LocationId, e.FoodId!))
+            .ToHashSet();
+        List<PantryPlacement> resolved = [];
+        foreach (var entry in entries)
+        {
+            var (item, problem) = ResolveItem(entry.FoodId, entry.Name, catalogue);
+            if (item is null)
+                return (null, problem);
+            var named = entry.FoodId is null && item.FoodId is not null;
+            if (named && !placed.Add((entry.LocationId, item.FoodId!)) && entry.Barcode is null)
+                continue;
+            resolved.Add(entry with { FoodId = item.FoodId, Name = item.OwnName });
+        }
+        return (resolved, null);
+    }
+
     /// <summary>The words of an own item as they are kept, or null when they cannot name one.</summary>
     private static string? CleanItemName(string typed)
     {

@@ -131,7 +131,7 @@ describe('the Connect Claude section on the account page', () => {
     expect(readText(findHook(app, 'warning'))).toBe('Whoever holds a token can do what it allows, so revoke one that leaks.')
   })
 
-  it('keeps the longer account behind an info button: what each permission allows, that Claude asks first but the token can act, and that it cannot be changed', async () => {
+  it('keeps the longer account behind an info button: who needs a token, that Claude asks first but the token can act, and that it cannot be changed', async () => {
     const app = await open()
     expect(readText(section(app))).not.toContain('the token itself')
 
@@ -139,20 +139,9 @@ describe('the Connect Claude section on the account page', () => {
     await vi.waitFor(() => expect(about()).not.toBeNull())
 
     expect(findHook(app, 'about')!.getAttribute('aria-label')).toBe('About access tokens')
-    expect([...about()!.querySelectorAll('[data-mcp-about-permissions] li')].map((li) => readText(li)!.split(':')[0])).toEqual([
-      'Read only',
-      'Change the shopping list',
-      'Change the meal plan',
-      'Add and change recipes',
-      'Log what you cook',
-    ])
-    expect(readText(about())).toContain('it cannot change or delete an entry')
-    expect(readText(about())).toContain('it cannot delete a recipe')
-    expect(readText(about())).toContain('every token can read this household’s recipes, meal plan and shopping list')
-    expect(readText(about())).toContain('add items, check them off and remove them')
-    expect(readText(about())).toContain('before it removes anything, but the token itself can remove')
-    expect(readText(about())).toContain('it cannot move or remove them')
-    expect(readText(about())).toContain('cannot be changed afterwards')
+    expect(readText(about())).toContain('To use Claude on the web or your phone, use Connections instead.')
+    expect(readText(about())).toContain('the token would let it go ahead without asking')
+    expect(readText(about())).toContain('A token cannot be edited.')
     app.unmount()
   })
 
@@ -174,7 +163,7 @@ describe('the Connect Claude section on the account page', () => {
     expect(findBox(app, 'plan').getAttribute('aria-checked')).toBe('false')
     expect(readPermissionDescription(app, 'shopping')).toBe('Add, check off and remove items')
     expect(readPermissionDescription(app, 'plan')).toBe('Add meals, not move or remove them')
-    expect(readText(readOnlyBox(app).closest('[data-slot="item"]'))).toContain('Recipes, meal plan and shopping list')
+    expect(readText(readOnlyBox(app).closest('[data-slot="item"]'))).toContain('Recipes, cookbooks, plan, shopping, pantry and who eats here, with allergies')
   })
 
   it('sends the choice to change the shopping list, and no text grows when it is ticked', async () => {

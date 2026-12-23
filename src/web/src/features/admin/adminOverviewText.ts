@@ -55,4 +55,4 @@ export const buildStorageCheckLines = (o: Pick<AdminOverview, 'storageCheck'>) =
 export const storageCheckInfoLabel = 'About the storage check'
 
 export const storageCheckInfo =
-  'Once a day the server compares the bucket with the ledger. Unrecorded: a file with no ledger entry. Missing: an entry with no file. It reports; it deletes nothing.'
+  'Once a day the server checks that the files it has stored match its own list of them. Drift means they do not match. An unrecorded file takes up space but is not on the list. A missing file is on the list but gone, so a photo may not show. The check changes nothing.'

@@ -18,13 +18,11 @@ const props = defineProps<{
   locationName: string
   /** The locations that do not hold this food. */
   moveTargets: { id: string; name: string }[]
-  /** The foods this location holds, which an own item cannot be. */
-  held: string[]
   /** Items are off while a change is on its way or the connection is down; the buttons stay on while one is on its way. */
   locked: boolean
   offline: boolean
 }>()
-const emit = defineEmits<{ state: [state: StockState]; amount: [amount: PantryAmount | null]; useBy: [useBy: string | null]; move: [locationId: string]; link: [foodId: string, done: () => void]; remove: [] }>()
+const emit = defineEmits<{ state: [state: StockState]; amount: [amount: PantryAmount | null]; useBy: [useBy: string | null]; move: [locationId: string]; link: [foodId: string, settled: (linked: boolean) => void]; remove: [] }>()
 
 const states: { state: StockState; tone: 'neutral' | 'caution' | 'bad' }[] = [
   { state: 'Have', tone: 'neutral' },
@@ -46,6 +44,17 @@ const row = ref<HTMLElement | null>(null)
 const linking = ref(false)
 // The dialog stays once opened: a linked row is no longer an own item, and the dialog must still close and give focus back.
 const linkOffered = ref(false)
+
+let linkPending = false
+
+function chooseFood(foodId: string) {
+  if (linkPending || props.locked) return
+  linkPending = true
+  emit('link', foodId, (linked) => {
+    linkPending = false
+    if (linked) linking.value = false
+  })
+}
 
 const stateItems = computed<MenuItem[]>(() =>
   states.map(({ state }) => ({
@@ -173,11 +182,9 @@ function close() {
         label="Food"
         action="Use"
         :action-for="(food) => `Use ${food} for ${stock.name}`"
-        :held="held"
-        :held-note="`Already in ${locationName}.`"
-        :locked="locked"
+        :held="[]"
         :start="stock.name"
-        @choose="(food) => emit('link', food.id, () => (linking = false))"
+        @choose="(food) => chooseFood(food.id!)"
       />
       <template #actions>
         <AppButton variant="secondary" label="Cancel" @click="linking = false" />

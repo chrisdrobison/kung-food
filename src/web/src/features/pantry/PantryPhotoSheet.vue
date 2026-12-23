@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { KnownFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
+import type { PantryLocationDetail, PantryPlacement } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import AppFilesInput from '@/ui/AppFilesInput.vue'
 import AppSelect from '@/ui/AppSelect.vue'
@@ -59,7 +59,7 @@ async function read() {
   }
 }
 
-function change(key: string, to: KnownFoodDetail) {
+function change(key: string, to: PantryFood) {
   foods.value = foods.value.map((food) => (getFoodKey(food) === key ? { id: to.id, name: to.name } : food))
 }
 

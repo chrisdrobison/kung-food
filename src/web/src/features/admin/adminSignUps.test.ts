@@ -61,7 +61,7 @@ describe('the Sign-ups page', () => {
     app.root.querySelector<HTMLButtonElement>('[data-info]')!.click()
     await vi.waitFor(() =>
       expect(readText(document.body.querySelector('[data-info-content]'))).toBe(
-        'Household invitations still work when sign-ups are invite only. Owners can add their own people.',
+        'Choose Invite only to keep strangers off your server. Household owners can still invite people into their own household, and you can invite others with the sign-up invites below.',
       ),
     )
   })
