@@ -1,6 +1,6 @@
 # UX and visual design
 
-Status: direction chosen 2026-12-06; remaining screens not yet designed.
+Status: direction chosen 2026-12-06. A design upgrade is planned in [12](12-design-upgrade.md); this page describes each screen until its slice is built.
 
 Mock-ups: https://claude.ai/artifact/Te3FPQ1fXSwoW2atW5vnfP (a design canvas, private to the owner's account). Each direction shows the same recipe page on desktop plus a different phone screen.
 
