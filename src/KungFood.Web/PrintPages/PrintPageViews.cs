@@ -1,6 +1,8 @@
 using KungFood.Application.Cookbooks;
+using KungFood.Application.Recipes;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
+using KungFood.Kitchen;
 using KungFood.Web.PublicPages;
 
 namespace KungFood.Web.PrintPages;
@@ -60,6 +62,61 @@ internal static class PrintPageViews
         );
     }
 
+    public static PrintRecipePageView BuildPrintRecipePage(
+        PrintableRecipe printed,
+        Guid householdId,
+        RecipeAmountView units,
+        bool showsPhotos
+    )
+    {
+        var recipe = printed.Recipe;
+        var photo = PickPrintPhoto(recipe, householdId);
+        var address =
+            $"print?scale={Uri.EscapeDataString(printed.Factor.ToString())}&units={units}";
+        var lines = printed.IngredientGroups.SelectMany(g => g.Lines);
+        return new PrintRecipePageView(
+            showsPhotos,
+            photo is null ? null
+                : showsPhotos ? address + "&photos=false"
+                : address,
+            new PrintRecipeView(
+                null,
+                null,
+                recipe.Title,
+                RecipeParts.BuildFacts(recipe, printed.Factor),
+                showsPhotos ? photo : null,
+                [
+                    .. printed
+                        .IngredientGroups.Where(g => g.Lines.Count > 0)
+                        .Select(g => new PrintIngredientGroup(
+                            g.Name,
+                            [.. g.Lines.Select(BuildPrintLine)]
+                        )),
+                ],
+                RecipeParts.BuildStepSections(recipe),
+                recipe.Notes,
+                RecipeParts.GetSourceUrl(recipe)?.Host,
+                printed.Factor == Rational.One
+                    ? null
+                    : $"Scaled {RecipeAmounts.FormatFactor(printed.Factor)}. Amounts in the method are as written.",
+                lines.Any(l => l.Estimate)
+                    ? "~ means about: the weight is estimated from averages for that food."
+                    : null
+            )
+        );
+    }
+
+    private static PrintIngredientLine BuildPrintLine(ShownIngredientLine line) =>
+        new(
+            line.Amount.Length == 0 ? line.Label : $"{line.Amount} {line.Label}",
+            line.Remark switch
+            {
+                IngredientRemark.TasteAndAdjust => "taste and adjust",
+                IngredientRemark.NotScaled => "not scaled",
+                _ => null,
+            }
+        );
+
     private static PrintRecipeView BuildPrintRecipe(
         Recipe recipe,
         int number,
@@ -73,7 +130,14 @@ internal static class PrintPageViews
             recipe.Title,
             RecipeParts.BuildFacts(recipe),
             showsPhotos ? PickPrintPhoto(recipe, householdId) : null,
-            RecipeParts.BuildIngredientSections(recipe),
+            [
+                .. RecipeParts
+                    .BuildIngredientSections(recipe)
+                    .Select(g => new PrintIngredientGroup(
+                        g.Name,
+                        [.. g.Items.Select(text => new PrintIngredientLine(text))]
+                    )),
+            ],
             RecipeParts.BuildStepSections(recipe),
             recipe.Notes,
             RecipeParts.GetSourceUrl(recipe)?.Host

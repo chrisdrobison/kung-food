@@ -3727,6 +3727,8 @@ export type PublicCookbookLinkStatus = {
     createdAt: null | string;
 };
 
+export type RecipeAmountView = 'Us' | 'Metric' | 'Grams' | 'Ounces';
+
 /**
  * One difference between two versions of a recipe. Kind says which of the other members are set;
  * the rest are null. Quantities are exact fractions, never rounded.
@@ -11183,6 +11185,61 @@ export type PrintCookbookResponses = {
 };
 
 export type PrintCookbookResponse = PrintCookbookResponses[keyof PrintCookbookResponses];
+
+export type PrintRecipeData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The recipe's id.
+         */
+        recipeId: string;
+    };
+    query?: {
+        /**
+         * An exact amount to scale by, such as 3/2; the default is 1.
+         */
+        scale?: string;
+        /**
+         * What the amounts are shown in; the default is US units.
+         */
+        units?: RecipeAmountView;
+        /**
+         * False leaves the recipe's photo out; the default is to show it.
+         */
+        photos?: boolean;
+    };
+    url: '/api/households/{householdId}/recipes/{recipeId}/print';
+};
+
+export type PrintRecipeErrors = {
+    /**
+     * The scale is not an exact amount above 0, or the units are unknown.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such recipe in it.
+     */
+    404: ProblemDetails;
+};
+
+export type PrintRecipeError = PrintRecipeErrors[keyof PrintRecipeErrors];
+
+export type PrintRecipeResponses = {
+    /**
+     * The page, as HTML.
+     */
+    200: string;
+};
+
+export type PrintRecipeResponse = PrintRecipeResponses[keyof PrintRecipeResponses];
 
 export type ReadCalendarFeedData = {
     body?: never;

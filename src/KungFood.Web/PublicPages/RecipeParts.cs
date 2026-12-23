@@ -3,11 +3,13 @@ using KungFood.Kitchen;
 
 namespace KungFood.Web.PublicPages;
 
-/// <summary>What a recipe page and a print page both show of a recipe, as the recipe wrote it: no amount is worked out.</summary>
+/// <summary>What a public page and a print page both show of a recipe, as the recipe wrote it except for the yield at a scale.</summary>
 internal static class RecipeParts
 {
-    public static string? FormatYield(Recipe recipe) =>
-        RecipeScaling.FormatYield(recipe.Yield, Rational.One);
+    public static string? FormatYield(Recipe recipe) => FormatYield(recipe, Rational.One);
+
+    private static string? FormatYield(Recipe recipe, Rational factor) =>
+        RecipeScaling.FormatYield(recipe.Yield, factor);
 
     private static string GetYieldLabel(Recipe recipe) =>
         string.IsNullOrWhiteSpace(recipe.Yield?.Unit) ? "Servings" : "Yield";
@@ -16,11 +18,14 @@ internal static class RecipeParts
         recipe.TotalMinutes
         ?? (recipe.PrepMinutes is { } prep && recipe.CookMinutes is { } cook ? prep + cook : null);
 
-    public static List<FactView> BuildFacts(Recipe recipe)
+    public static List<FactView> BuildFacts(Recipe recipe) => BuildFacts(recipe, Rational.One);
+
+    /// <summary>Lists the recipe's facts, with the yield at <paramref name="factor"/>.</summary>
+    public static List<FactView> BuildFacts(Recipe recipe, Rational factor)
     {
         var facts = new List<FactView>();
-        if (!string.IsNullOrWhiteSpace(FormatYield(recipe)))
-            facts.Add(new FactView(GetYieldLabel(recipe), FormatYield(recipe)!));
+        if (FormatYield(recipe, factor) is { } made && !string.IsNullOrWhiteSpace(made))
+            facts.Add(new FactView(GetYieldLabel(recipe), made));
         if (recipe.PrepMinutes is > 0 and var prepMinutes)
             facts.Add(new FactView("Prep", PublicPageText.FormatMinutes(prepMinutes)));
         if (recipe.CookMinutes is > 0 and var cookMinutes)
