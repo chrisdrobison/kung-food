@@ -77,7 +77,7 @@ describe('session guard', () => {
     await router.push('/sign-in?redirect=/pantry')
     expect(where(router).fullPath).toBe('/pantry')
     await router.push('/register')
-    expect(where(router).fullPath).toBe('/recipes')
+    expect(where(router).fullPath).toBe('/')
   })
 
   it.each(['//evil.example', 'https://evil.example/x', '/\\evil.example', '/sign-in'])(
@@ -86,7 +86,7 @@ describe('session guard', () => {
       signedInOnServer = true
       const router = createAppRouter()
       await router.push({ name: 'sign-in', query: { redirect: target } })
-      expect(where(router).fullPath).toBe('/recipes')
+      expect(where(router).fullPath).toBe('/')
     },
   )
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { household } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 import { startTheme } from '@/ui/theme'
 import { expectToast } from '@/test/toasts'
@@ -19,6 +20,11 @@ const buildSignedInRoutes = (account: object) => ({
   'POST /api/auth/sign-out': () => new Response(null, { status: 204 }),
 })
 const signedIn = buildSignedInRoutes(casey)
+/** A suspended household has no Tonight, so it keeps the You tab. */
+const buildSuspendedRoutes = (account: object) => ({
+  ...buildSignedInRoutes(account),
+  'GET /api/households': () => Response.json([{ ...household, suspended: true }]),
+})
 
 const nav = (root: HTMLElement) => root.querySelector<HTMLElement>('nav[aria-label="Main"]')!
 const accountLink = (root: HTMLElement) => nav(root).querySelector<HTMLAnchorElement>('a[href="/account"]')
@@ -34,17 +40,17 @@ afterEach(() => {
 })
 
 describe('the phone shell', () => {
-  it('has five tabs, You last, and no signed-in block on the page', async () => {
+  it('has five tabs, Tonight first, no You tab and no signed-in block on the page', async () => {
     stubViewport(390)
     const app = await mountRoutedApp('/recipes', signedIn, true)
     const tabs = [...nav(app.root).querySelectorAll('a')]
 
     expect(tabs.map((a) => a.querySelector('span:last-child')?.textContent?.trim())).toEqual([
+      'Tonight',
       'Recipes',
       'Plan',
       'Pantry',
       'Shopping',
-      'You',
     ])
     expect(app.root.querySelector('main')!.textContent).not.toContain('Signed in as')
     expect(app.root.querySelector('main [aria-label="Account"]')).toBeNull()
@@ -55,7 +61,8 @@ describe('the phone shell', () => {
 
   it('names the tab with the member, and shows an avatar of initials that is hidden from assistive tech', async () => {
     stubViewport(390)
-    const app = await mountRoutedApp('/recipes', signedIn, true)
+    const app = await mountRoutedApp('/recipes', buildSuspendedRoutes(casey), true)
+    await vi.waitFor(() => expect(accountLink(app.root)).not.toBeNull())
     const tab = accountLink(app.root)!
 
     expect(tab.getAttribute('aria-label')).toBe('You, Casey Cook')
@@ -66,7 +73,8 @@ describe('the phone shell', () => {
 
   it('falls back to a person icon and a plain name when there is no usable display name', async () => {
     stubViewport(390)
-    const app = await mountRoutedApp('/recipes', buildSignedInRoutes({ ...cook, displayName: '  ' }), true)
+    const app = await mountRoutedApp('/recipes', buildSuspendedRoutes({ ...cook, displayName: '  ' }), true)
+    await vi.waitFor(() => expect(accountLink(app.root)).not.toBeNull())
     const tab = accountLink(app.root)!
 
     expect(tab.getAttribute('aria-label')).toBe('Your account')
@@ -77,7 +85,8 @@ describe('the phone shell', () => {
 
   it('marks the You tab current on the account page and nowhere else', async () => {
     stubViewport(390)
-    const app = await mountRoutedApp('/recipes', signedIn, true)
+    const app = await mountRoutedApp('/recipes', buildSuspendedRoutes(casey), true)
+    await vi.waitFor(() => expect(accountLink(app.root)).not.toBeNull())
     expect(accountLink(app.root)!.hasAttribute('aria-current')).toBe(false)
 
     accountLink(app.root)!.click()
@@ -90,11 +99,11 @@ describe('the phone shell', () => {
 
   it('keeps the You tab current on a child route of the account page', async () => {
     stubViewport(390)
-    const app = await mountRoutedApp('/recipes', signedIn, true)
+    const app = await mountRoutedApp('/recipes', buildSuspendedRoutes(casey), true)
     app.router.addRoute({ path: '/account/extra', component: { render: () => null } })
     await app.router.push('/account/extra')
     await app.settle()
-    expect(accountLink(app.root)!.getAttribute('aria-current')).toBe('page')
+    await vi.waitFor(() => expect(accountLink(app.root)?.getAttribute('aria-current')).toBe('page'))
     app.stop()
   })
 })

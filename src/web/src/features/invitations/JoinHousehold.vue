@@ -43,7 +43,7 @@ async function join() {
     const joined = await acceptToken(token)
     await household.refresh()
     await household.choose(joined.id)
-    await router.replace('/recipes')
+    await router.replace('/')
     pendingInvitation.forget()
   } catch (error) {
     if (error instanceof ApiProblem && error.type === 'urn:kungfood:problem:invitation-not-usable') {

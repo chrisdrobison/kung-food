@@ -42,3 +42,5 @@ The planner slices (issue 19): the plan as a proposal, the solver, explanations,
 3. **A foreign key from a meal to its recipe.** Deleting a recipe would silently empty the household's week.
 4. **Separate calls to move and to reorder.** One call with a day and a position does both, and cannot leave a gap.
 5. **A per-meal row lock.** Positions in a day depend on the other meals, so the week is the unit that is locked.
+
+Added later: see [0174](0174-tonight-is-the-first-page.md). The web app keeps the weeks it reads, and Tonight shows them with no connection.

@@ -5,17 +5,17 @@ using static Microsoft.Playwright.Assertions;
 
 namespace KungFood.Acceptance.Screens;
 
-/// <summary>The recipes page where a signed-in person lands.</summary>
+/// <summary>Tonight, the page where a signed-in person lands.</summary>
 public sealed class HomeScreen(Device device)
 {
     public async Task ShouldBeShownAsync()
     {
-        await Expect(device.Page).ToHaveURLAsync(new Regex("/recipes$"));
+        await Expect(device.Page).ToHaveURLAsync(new Regex("^https?://[^/]+/$"));
         await Expect(
-                device.Page.GetByRole(AriaRole.Heading, new() { Name = "Recipes", Exact = true })
+                device
+                    .Page.GetByRole(AriaRole.Navigation, new() { Name = "Main" })
+                    .GetByRole(AriaRole.Link, new() { Name = "Tonight", Exact = true })
             )
-            .ToBeVisibleAsync();
-        await Expect(device.Page.GetByRole(AriaRole.Navigation, new() { Name = "Main" }))
-            .ToBeVisibleAsync();
+            .ToHaveAttributeAsync("aria-current", "page");
     }
 }

@@ -18,4 +18,4 @@ The week plan. Decisions: by hand [ADR 0051](../../../doc/decisions/0051-week-pl
 
 ## Where things are
 
-`WeekPlansController` (`/week-plans/{monday}`, `/recipes/{id}/planned?from=`); `Mcp/PlanTools` with `WeekProposalReply`, `WeekPlanCommitReply` and `PlanningContextReply`. Web app: `features/planning/` and `pages/PlanPage.vue`. `usePlanWeek.ts` holds the calls; `plannedMeals.ts` the places that keep leftovers after their source, `asks` and the banner words; `PlanPage.vue` counts waiting meals with the device's date.
+`WeekPlansController` (`/week-plans/{monday}`, `/recipes/{id}/planned?from=`); `Mcp/PlanTools` with `WeekProposalReply`, `WeekPlanCommitReply` and `PlanningContextReply`. Web app: `features/planning/`, `pages/PlanPage.vue`, and `features/tonight/` with `pages/TonightPage.vue`, which reads the same weeks and keeps them on the device. `usePlanWeek.ts` holds the calls; `plannedMeals.ts` the places that keep leftovers after their source, `asks` and the banner words; `PlanPage.vue` counts waiting meals with the device's date.

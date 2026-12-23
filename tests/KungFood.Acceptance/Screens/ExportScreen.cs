@@ -14,10 +14,7 @@ public sealed class ExportScreen(Device device)
 
     private ILocator Main => device.Page.GetByRole(AriaRole.Main);
 
-    public Task OpenYourAccountAsync() =>
-        device
-            .Page.GetByRole(AriaRole.Link, new() { NameRegex = new("^(You|Your account)") })
-            .ClickAsync();
+    public Task OpenYourAccountAsync() => new AccountMenu(device).OpenYourAccountAsync();
 
     public async Task DownloadRecipeAsync()
     {

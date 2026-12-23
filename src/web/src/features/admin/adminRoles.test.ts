@@ -97,7 +97,7 @@ describe('making and removing an admin', () => {
     await chooseFromMenu(menuFor(app, ana.email), 'Remove admin')
     press('Remove admin')
 
-    await vi.waitFor(() => expect(app.where().path).toBe('/recipes'))
+    await vi.waitFor(() => expect(app.where().path).toBe('/'))
   })
 
   it('shows the server’s refusal for the last admin in the dialog', async () => {
@@ -147,7 +147,7 @@ describe('making and removing an admin', () => {
     await vi.waitFor(() => expect(readDialogText()).toContain('Sign in again'))
     press('Use a passkey')
 
-    await vi.waitFor(() => expect(app.where().path).toBe('/recipes'))
+    await vi.waitFor(() => expect(app.where().path).toBe('/'))
     expect(calls).toBe(1)
   })
 })

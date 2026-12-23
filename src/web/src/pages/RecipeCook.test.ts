@@ -9,7 +9,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { readScaleWords } from '@/test/recipeToolbar'
 import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
-import { findDialog } from '@/test/queries'
+import { findDialog, findRequests } from '@/test/queries'
 import { setVisibility } from '@/test/pageVisibility'
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
@@ -637,5 +637,65 @@ describe('changing the scale in cook mode', () => {
     await openScale(offline)
     await chooseScale('2×')
     expect(readStepIngredients(offline)).toEqual([['2 tbsp', 'olive oil']])
+  })
+})
+
+describe('cooking a planned meal', () => {
+  const week = '2026-12-14'
+  const mealId = '99999999-0000-4000-8000-000000000001'
+  const logPath = `POST /api/households/${householdId}/recipes/${soupId}/cook-log`
+  const eaters = { [`GET /api/households/${householdId}/eaters`]: () => Response.json([]) }
+
+  async function cookLast(query: string, answer: () => Response) {
+    const app = await openCook(query, linkedSoup, {
+      ...buildAnswerRoutes(),
+      ...eaters,
+      [logPath]: answer,
+    })
+    for (let at = 0; at < 10 && !app.root.querySelector('[data-cooked-this]'); at++) await press('ArrowRight')
+    const post = async () => {
+      app.root.querySelector<HTMLButtonElement>('[data-cooked-this]')!.click()
+      await vi.waitFor(() => expect(findDialog()?.querySelector<HTMLButtonElement>('[data-cook-log-save]')?.disabled).toBe(false))
+      findDialog()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
+      await flushPromises()
+    }
+    return { app, post }
+  }
+
+  const requests = (app: Mounted) => findRequests(app, 'POST', logPath.slice('POST '.length))
+
+  it('takes the scale from the address and answers the meal, after steps and a reload', async () => {
+    const { app, post } = await cookLast(`?scale=2&week=${week}&meal=${mealId}`, () => Response.json({ id: 'e' }))
+    expect(app.where().query).toEqual({ week, meal: mealId, step: app.where().query.step })
+
+    await post()
+
+    await vi.waitFor(() => expect(requests(app)).toHaveLength(1))
+    expect(await requests(app)[0]!.json()).toMatchObject({ scale: { numerator: 2, denominator: 1 }, plannedMeal: { week, mealId } })
+    await vi.waitFor(() => expect(app.where().query.meal).toBeUndefined())
+  })
+
+  it('keeps the cook without the meal when the meal is gone', async () => {
+    let answered = 0
+    const { app, post } = await cookLast(`?week=${week}&meal=${mealId}`, () =>
+      answered++ === 0 ? makeProblemResponse(404, 'no-such-planned-meal', 'That meal is gone.') : Response.json({ id: 'e' }),
+    )
+
+    await post()
+
+    await vi.waitFor(() => expect(requests(app)).toHaveLength(2))
+    expect(await requests(app)[1]!.json()).not.toHaveProperty('plannedMeal')
+  })
+
+  it.each([
+    ['a week that is not a Monday', `?week=2026-12-15&meal=${mealId}`],
+    ['a meal that is not an id', `?week=${week}&meal=dinner`],
+  ])('ignores %s', async (_, query) => {
+    const { app, post } = await cookLast(query, () => Response.json({ id: 'e' }))
+
+    await post()
+
+    await vi.waitFor(() => expect(requests(app)).toHaveLength(1))
+    expect(await requests(app)[0]!.json()).not.toHaveProperty('plannedMeal')
   })
 })

@@ -24,49 +24,56 @@ import {
   type WeekPlanDetail,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { toFailure } from '@/features/recipe/recipeSource'
+import { getOfflineEpoch, writeOffline } from '@/features/offline/offlineStore'
+import { loadFreshOrSaved, toFailure } from '@/features/recipe/recipeSource'
 import { formatDayInWords } from './weekDates'
 
 export const needsConnection = 'The week plan needs a connection.'
 
-export async function loadWeek(monday: string, signal?: AbortSignal): Promise<WeekPlanDetail> {
+const buildWeekKey = (householdId: string, monday: string) => `plan:${householdId}:${monday}`
+
+/** Asks for a week of the household in use and keeps the answer on this device for offline reading. */
+async function askForWeek<T>(monday: string, ask: (householdId: string) => Promise<T>, readPlan: (answer: T) => WeekPlanDetail) {
   const householdId = await useHouseholdStore().resolve()
-  return (await getWeekPlan({ path: { householdId, monday }, signal })).data
+  const since = getOfflineEpoch()
+  const answer = await ask(householdId)
+  await writeOffline(buildWeekKey(householdId, monday), readPlan(answer), since)
+  return answer
 }
 
-export async function addMeal(monday: string, meal: NewPlannedMeal): Promise<WeekPlanDetail> {
+const askForPlan = (monday: string, ask: (householdId: string) => Promise<{ data: WeekPlanDetail }>) =>
+  askForWeek(monday, async (householdId) => (await ask(householdId)).data, (week) => week)
+
+export const loadWeek = (monday: string, signal?: AbortSignal): Promise<WeekPlanDetail> =>
+  askForPlan(monday, (householdId) => getWeekPlan({ path: { householdId, monday }, signal }))
+
+/** A week as the server has it, or as kept on this device when the server cannot be reached or fails. */
+export async function readWeek(monday: string) {
   const householdId = await useHouseholdStore().resolve()
-  return (await addPlannedMeal({ path: { householdId, monday }, body: meal })).data
+  return loadFreshOrSaved<WeekPlanDetail>(buildWeekKey(householdId, monday), async () => (await getWeekPlan({ path: { householdId, monday } })).data)
 }
 
-export async function changeMeal(
-  monday: string,
-  mealId: string,
-  changes: { scale: Fraction; eaterIds: string[]; note: string | null },
-): Promise<WeekPlanDetail> {
-  const householdId = await useHouseholdStore().resolve()
-  return (await changePlannedMeal({ path: { householdId, monday, mealId }, body: changes })).data
-}
+export const addMeal = (monday: string, meal: NewPlannedMeal): Promise<WeekPlanDetail> =>
+  askForPlan(monday, (householdId) => addPlannedMeal({ path: { householdId, monday }, body: meal }))
 
-export async function placeMeal(monday: string, mealId: string, day: string, position: number): Promise<WeekPlanDetail> {
-  const householdId = await useHouseholdStore().resolve()
-  return (await placePlannedMeal({ path: { householdId, monday, mealId }, body: { day, position } })).data
-}
+export const changeMeal = (monday: string, mealId: string, changes: { scale: Fraction; eaterIds: string[]; note: string | null }): Promise<WeekPlanDetail> =>
+  askForPlan(monday, (householdId) => changePlannedMeal({ path: { householdId, monday, mealId }, body: changes }))
 
-export async function removeMeal(monday: string, mealId: string): Promise<WeekPlanDetail> {
-  const householdId = await useHouseholdStore().resolve()
-  return (await removePlannedMeal({ path: { householdId, monday, mealId } })).data
-}
+export const placeMeal = (monday: string, mealId: string, day: string, position: number): Promise<WeekPlanDetail> =>
+  askForPlan(monday, (householdId) => placePlannedMeal({ path: { householdId, monday, mealId }, body: { day, position } }))
 
-export async function skipMeal(monday: string, mealId: string, skipped: boolean, today: string): Promise<WeekPlanDetail> {
-  const householdId = await useHouseholdStore().resolve()
-  return (await skipPlannedMeal({ path: { householdId, monday, mealId }, body: { skipped, today } })).data
-}
+export const removeMeal = (monday: string, mealId: string): Promise<WeekPlanDetail> =>
+  askForPlan(monday, (householdId) => removePlannedMeal({ path: { householdId, monday, mealId } }))
 
-export async function addWeekToShopping(monday: string, mealIds: string[], leaveOutPantry: boolean): Promise<WeekAddedToShoppingListDetail> {
-  const householdId = await useHouseholdStore().resolve()
-  return (await addWeekToShoppingList({ path: { householdId, monday }, body: { mealIds, leaveOutPantry } })).data
-}
+export const skipMeal = (monday: string, mealId: string, skipped: boolean, today: string): Promise<WeekPlanDetail> =>
+  askForPlan(monday, (householdId) => skipPlannedMeal({ path: { householdId, monday, mealId }, body: { skipped, today } }))
+
+export const addWeekToShopping = (monday: string, mealIds: string[], leaveOutPantry: boolean): Promise<WeekAddedToShoppingListDetail> =>
+  askForWeek(
+    monday,
+    async (householdId) => (await addWeekToShoppingList({ path: { householdId, monday }, body: { mealIds, leaveOutPantry } })).data,
+    (added) => added.week,
+  )
 
 export async function proposeMeals(
   monday: string,
@@ -92,10 +99,8 @@ export async function readWishes(monday: string, days: string[], text: string): 
   return (await readWeekWishes({ path: { householdId, monday }, body: { days, text } })).data
 }
 
-export async function acceptProposal(monday: string, picks: ProposalPickRequest[]): Promise<WeekPlanDetail> {
-  const householdId = await useHouseholdStore().resolve()
-  return (await acceptWeekProposal({ path: { householdId, monday }, body: { picks } })).data
-}
+export const acceptProposal = (monday: string, picks: ProposalPickRequest[]): Promise<WeekPlanDetail> =>
+  askForPlan(monday, (householdId) => acceptWeekProposal({ path: { householdId, monday }, body: { picks } }))
 
 /** The first day on or after `from` the recipe is planned, or null. */
 export async function loadNextPlanned(recipeId: string, from: string): Promise<string | null> {

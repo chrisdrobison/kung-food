@@ -129,7 +129,8 @@ const tabItems = computed(() =>
       <template v-if="!household.suspended">
         <AppNavItem v-for="item in tabItems" :key="item.to" v-bind="item" layout="stacked" />
       </template>
-      <AccountLink layout="tab" />
+      <!-- A suspended household has no Tonight, which is where the account is reached otherwise. -->
+      <AccountLink v-else layout="tab" />
     </nav>
   </div>
 </template>

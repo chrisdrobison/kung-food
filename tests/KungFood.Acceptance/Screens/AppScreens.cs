@@ -14,6 +14,8 @@ public sealed class AppScreens(Device device)
 
     public HomeScreen Home { get; } = new(device);
 
+    public TonightScreen Tonight { get; } = new(device);
+
     public RecipesScreen Recipes { get; } = new(device);
 
     public CookModeScreen CookMode { get; } = new(device);

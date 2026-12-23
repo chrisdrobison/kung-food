@@ -39,6 +39,5 @@ public sealed class InvitationsScreen(Device device)
             .Page.GetByRole(AriaRole.Link, new() { Name = "Create an account" })
             .ClickAsync();
 
-    public Task ShouldBeOnTheRecipesAsync() =>
-        Expect(device.Page).ToHaveURLAsync(new Regex("/recipes$"));
+    public Task ShouldBeOnTonightAsync() => new HomeScreen(device).ShouldBeShownAsync();
 }

@@ -38,3 +38,5 @@ A prompt outside `/plan`, linking from cook mode, verdicts for leftovers and eat
 2. **An outcome stored on the meal.** It would drift from the cook log whenever an entry is changed or deleted.
 3. **A server count of waiting meals.** It would repeat the rule for what asks, which the page needs anyway.
 4. **Matching a meal to an entry by recipe and date.** Two cooks of a recipe on one day would be ambiguous.
+
+Added later: see [0174](0174-tonight-is-the-first-page.md). Tonight asks outside the plan, and cook mode answers a planned meal.

@@ -122,7 +122,7 @@ describe('the invitation page, for a visitor', () => {
 })
 
 describe('the invitation page, for someone signed in', () => {
-  it('joins on request, works in the household joined and lands on the recipes', async () => {
+  it('joins on request, works in the household joined and lands on Tonight', async () => {
     const app = await open(`/households/join#${token}`, buildSignedInRoutes())
     await vi.waitFor(() => expect(join(app)).not.toBeNull())
 
@@ -131,7 +131,7 @@ describe('the invitation page, for someone signed in', () => {
     expect(acceptCalls(app)).toHaveLength(0)
     join(app).click()
 
-    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
     expect(accepted).toEqual([{ token }])
     expect(useHouseholdStore().householdId).toBe(mapleId)
     expect(sessionStorage.getItem('kungfood.invitation')).toBeNull()
@@ -181,6 +181,6 @@ describe('the invitation page, for someone signed in', () => {
 
     reachable = true
     join(app).click()
-    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes'))
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
   })
 })

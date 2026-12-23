@@ -1,4 +1,5 @@
 import { reactive, ref, watch } from 'vue'
+import { ApiProblem } from '@/api'
 import type { CookLogEntryDetail, CookLogPlannedMeal, CookLogVerdictKind, CookLogVerdictRequest, EaterDetail, Fraction, PantryUseRowDetail } from '@/api'
 import { loadRecipeUse } from '@/features/pantry/pantrySource'
 import { getTodayDate } from '@/features/planning/weekDates'
@@ -26,6 +27,9 @@ export interface VerdictRow {
 }
 
 export type CookLogForm = ReturnType<typeof useCookLogForm>
+
+/** Whether the planned meal a cook named was removed while cooking. */
+const isMealGone = (error: unknown) => error instanceof ApiProblem && error.status === 404 && !!error.type?.endsWith(':no-such-planned-meal')
 
 /** What the "How was it?" form holds, and how it is filled and saved. */
 export function useCookLogForm(readTarget: () => CookFormTarget) {
@@ -126,7 +130,12 @@ export function useCookLogForm(readTarget: () => CookFormTarget) {
         onSaved()
         return []
       }
-      await recordCook(recipeId, body)
+      try {
+        await recordCook(recipeId, body)
+      } catch (error) {
+        if (!isMealGone(error)) throw error
+        await recordCook(recipeId, { ...body, plannedMeal: undefined })
+      }
       onSaved()
       return await readUse(recipeId, fraction)
     } catch (error) {

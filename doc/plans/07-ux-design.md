@@ -7,7 +7,7 @@ Mock-ups: https://claude.ai/artifact/Te3FPQ1fXSwoW2atW5vnfP (a design canvas, pr
 ## Layout principles, whichever direction wins
 
 1. **Desktop shows three things at once**: ingredients, method, and context (photo, verdicts, pantry fit, this week). Nothing is hidden behind tabs that fits on screen.
-2. **Phone uses tabs within a recipe** (Ingredients, Instructions, Notes) and a bottom bar for the four places you go while standing in a kitchen: Recipes, Plan, Pantry, List.
+2. **Phone uses tabs within a recipe** (Ingredients, Instructions, Notes) and a bottom bar for the five places you go while standing in a kitchen: Tonight, Recipes, Plan, Pantry, Shopping.
 3. **Ingredient groups are visible structure**, with a heading per group and steps labelled by the group they belong to.
 4. **Scale and unit controls sit on the ingredient panel**, in one row: servings and units in view, the factors and "scale by ingredient" in a menu ([ADR 0160](../decisions/0160-one-scale-and-units-row.md)).
 5. **Pantry status is on every ingredient line**: have, substitute available, buy. Status is a labelled chip, never colour alone.
@@ -54,7 +54,7 @@ Saffron means caution, the avatar and the "new in cookbooks" mark, and cook mode
 
 ### App shell
 
-- Window 64 rem (1024 px) and wider: a dark green side bar of 14.5 rem with the mark and name, the destinations (Recipes, Cookbooks, Plan, Menus, Pantry, Shopping), the Cookbooks group, and Admin and the account at its foot. Shopping shows how many items are left to buy. Narrower: a dark green bottom bar with Recipes, Plan, Pantry, Shopping and You as icon over label, padded for the device's safe areas.
+- Window 64 rem (1024 px) and wider: a dark green side bar of 14.5 rem with the mark and name, the destinations (Tonight, Recipes, Cookbooks, Plan, Menus, Pantry, Shopping), the Cookbooks group, and Admin and the account at its foot. Shopping shows how many items are left to buy. Narrower: a dark green bottom bar with Tonight, Recipes, Plan, Pantry and Shopping as icon over label, padded for the device's safe areas.
 - The current destination has `aria-current="page"` and semibold text on a pale ground, so it never relies on colour alone. A recipe page keeps Recipes current.
 - Recipe panels follow their container, not the window: from 900 px of content width two columns that share the width 2 to 3, the ingredients (at least 20 rem, kept in view while the page scrolls) and the instructions with the notes under them; tabs (Ingredients, Instructions and, when there are notes, Notes) below. At 1360 px the sidebar leaves about 1120 px, so two columns; at 390 px, tabs with the bottom bar showing. See [ADR 0086](../decisions/0086-ingredients-first-and-one-line-editor.md).
 - A "Skip to content" link is the first focus stop and moves focus to `main`.
@@ -87,7 +87,7 @@ The light tokens live in `src/web/src/theme.css`, the single source. Role names 
 
 ### Sign-in screens
 
-- Register and sign in are single-column forms, at most 24 rem wide and vertically centred, with no navigation: the shell hides the sidebar and bottom bar on routes marked public. The signed-in shell has one account entry: a row with the member's avatar and name at the foot of the sidebar (desktop), or a fifth You tab with the avatar after Shopping (phone). Both open the account page, which holds Appearance and Sign out.
+- Register and sign in are single-column forms, at most 24 rem wide and vertically centred, with no navigation: the shell hides the sidebar and bottom bar on routes marked public. The signed-in shell has one account entry: a row with the member's avatar and name at the foot of the sidebar (desktop), or, on a phone, a round avatar at the top right of Tonight (a suspended household, which has no Tonight, keeps a You tab). Both open the account page, which holds Appearance and Sign out.
 - Fields are labelled, an error is tied to its field (`aria-invalid`, described by the message) and focus moves to the first invalid field. A problem that belongs to no field shows as a toast ([ADR 0163](../decisions/0163-toasts-for-what-an-action-led-to.md)). Notices that are not errors, such as "You are offline", use the caution tone and `role="status"`.
 - `AppAlert` uses the chip tones, so its text pairs are the chip pairs already checked by `check:contrast`; it adds no new pairing. An alert always has an icon and words, never colour alone.
 - Screenshots: `doc/screenshots/66-sign-in-screens/`.
@@ -117,6 +117,10 @@ The text behind an info button opens with what the thing is for and why someone 
 4. Pantry and photo capture confirmation. The pantry page is done in epic 340 (issue 344): see "The shopping list and the pantry" below.
 5. Shopping list in store mode. The list's rows are done in epic 340 (issue 344), below.
 6. Library and search results.
+
+## Tonight
+
+`/` shows tonight's dinner with its picture, time, people and what the pantry has of it, then the next five days (tomorrow only on a phone), the foods to use soon, what is left to buy and "How was it?" for a recent dinner. With nothing planned it suggests a dish. It shows the kept week with no connection. See [ADR 0174](../decisions/0174-tonight-is-the-first-page.md); screenshots in `doc/screenshots/553-tonight/`.
 
 ## The recipe list and the side bar
 

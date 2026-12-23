@@ -14,6 +14,7 @@ import AppChip from '@/ui/AppChip.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppPhoto from '@/ui/AppPhoto.vue'
+import { buildCookAddress } from './cookAddress'
 import PlannedMealConflicts from './PlannedMealConflicts.vue'
 import PlanMealDialog from './PlanMealDialog.vue'
 import PlanMoveDialog from './PlanMoveDialog.vue'
@@ -71,7 +72,7 @@ const menuItems = computed<MenuItem[]>(() => {
   const items: MenuItem[] = []
   if (!props.meal.recipeGone) {
     if (props.meal.kind === 'Recipe') {
-      items.push({ label: 'Cook', icon: 'lucide:timer', to: `/recipes/${props.meal.recipeId}/cook`, data: { 'data-planned-cook': '' } })
+      items.push({ label: 'Cook', icon: 'lucide:timer', to: buildCookAddress(props.meal.recipeId!, props.meal.scale, props.week.week, cooked.value ? null : props.meal.id), data: { 'data-planned-cook': '' } })
       items.push({ label: 'Plan leftovers', icon: 'lucide:refrigerator', disabled: offline, data: { 'data-planned-leftovers': '' }, onSelect: () => emit('leftovers') })
     }
     items.push({ label: 'Edit', icon: 'lucide:pencil', disabled: offline, data: { 'data-planned-edit': '' }, onSelect: () => (editing.value = true) })

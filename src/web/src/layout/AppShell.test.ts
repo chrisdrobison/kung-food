@@ -8,8 +8,8 @@ import { mountApp } from '@/test/mountApp'
 import { stubViewport } from '@/test/viewport'
 import AppShell from './AppShell.vue'
 
-const tabs = ['Recipes', 'Plan', 'Pantry', 'Shopping']
-const side = ['Recipes', 'Cookbooks', 'Plan', 'Menus', 'Pantry', 'Shopping']
+const tabs = ['Tonight', 'Recipes', 'Plan', 'Pantry', 'Shopping']
+const side = ['Tonight', 'Recipes', 'Cookbooks', 'Plan', 'Menus', 'Pantry', 'Shopping']
 
 async function mountShell(width: number, path = '/recipes') {
   const viewport = stubViewport(width)
@@ -45,7 +45,7 @@ describe.each([
 
   it('keeps Recipes marked on a recipe page', async () => {
     const { findAllLinks } = await mountShell(width, '/recipes/any-recipe')
-    expect(findAllLinks()[0]!.getAttribute('aria-current')).toBe('page')
+    expect(findAllLinks()[1]!.getAttribute('aria-current')).toBe('page')
   })
 
   it('marks Cookbooks in the side bar, and Recipes in the bottom bar, on a cookbook page', async () => {
