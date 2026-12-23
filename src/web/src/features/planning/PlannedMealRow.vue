@@ -229,6 +229,7 @@ async function removeMeal() {
       v-if="recording && meal.recipeId"
       v-model:open="recording"
       :recipe-id="meal.recipeId"
+      :recipe-title="name"
       :scale="formatScaleText(meal.scale)"
       :cooked-on="meal.day"
       :eater-ids="meal.eaterIds"

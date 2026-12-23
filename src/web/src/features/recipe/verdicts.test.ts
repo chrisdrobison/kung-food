@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RecipeListItem } from '@/api'
-import { chooseTone, describeVerdict, isAwaitingVerdict, listPeople } from './verdicts'
+import { chooseTone, chooseToneAfter, describeVerdict, isAwaitingVerdict, listPeople } from './verdicts'
 
 const makeRecipe = (over: Partial<RecipeListItem> = {}): RecipeListItem => ({ id: 'r', title: 'r', createdAt: '2026-12-01T00:00:00Z', tags: [], ...over })
 const makeVerdict = (eaterId: string, eaterName: string, cookedOn = '2026-12-01') => ({ eaterId, eaterName, verdict: 'Loved' as const, cookedOn })
@@ -37,5 +37,15 @@ describe('asking how it was', () => {
     expect([asks('2026-12-16'), asks('2026-12-09'), asks('2026-12-08'), asks(undefined)]).toEqual([true, true, false, false])
     expect(asks('2026-12-15', '2026-12-15')).toBe(false)
     expect(asks('2026-12-15', '2026-11-01')).toBe(true)
+  })
+})
+
+describe("a person's colour beside a recipe", () => {
+  const listed = [{ id: '1', name: 'Robin' }, { id: '3', name: 'Sam' }]
+
+  it('is the one the list gives them, and follows those of the list for someone it does not have', () => {
+    expect(chooseToneAfter(listed, ['4', '3', '2'], '3')).toBe(chooseTone(listed, '3'))
+    expect(chooseToneAfter(listed, ['4', '3', '2'], '2')).toBe(2)
+    expect(chooseToneAfter(listed, ['4', '3', '2'], '4')).toBe(3)
   })
 })

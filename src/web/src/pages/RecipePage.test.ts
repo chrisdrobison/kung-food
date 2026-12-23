@@ -154,7 +154,7 @@ describe('opening a recipe', () => {
       'a handful of parsley, torn',
       'olive oil',
     ])
-    expect([...app.root.querySelectorAll('main ol li')].map((li) => li.textContent?.trim())).toEqual([
+    expect([...app.root.querySelectorAll('main [data-step-text]')].map((step) => step.textContent?.trim())).toEqual([
       'Warm the oil.',
       'Add the lentils.',
       'Serve hot.',
@@ -168,10 +168,10 @@ describe('opening a recipe', () => {
     expect(findEntryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
   })
 
-  it('offers a History link that opens the versions of the recipe', async () => {
+  it('offers a Versions link that opens the versions of the recipe', async () => {
     const app = await openRecipe(1360, 1120)
     await openMenu(findMenuButton(app.root, 'More for this recipe')!)
-    expect(findEntryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
+    expect(findEntryNamed('Versions')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
   })
 
   it('shows 1/3, a range, a count and a line with no quantity', async () => {
@@ -301,7 +301,7 @@ describe('a step that links ingredients', () => {
     const cached = JSON.parse(JSON.stringify(soup)) as typeof soup
     for (const group of cached.stepGroups) for (const step of group.steps) delete (step as { links?: unknown }).links
     const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(cached) })
-    expect([...app.root.querySelectorAll('main ol li')].map((li) => li.textContent?.trim())).toEqual([
+    expect([...app.root.querySelectorAll('main [data-step-text]')].map((step) => step.textContent?.trim())).toEqual([
       'Warm the oil.',
       'Add the lentils.',
       'Serve hot.',

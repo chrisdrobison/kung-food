@@ -142,7 +142,7 @@ describe('saving a copy of a shared recipe', () => {
 })
 
 describe('the line that says whose recipe a copy is', () => {
-  it('names the household as a link to the shared recipe, above the web address line', async () => {
+  it('names the household as a link to the shared recipe, after the web address line', async () => {
     const app = await open(`/recipes/${copyId}`)
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-copied-from]')).not.toBeNull())
@@ -154,7 +154,7 @@ describe('the line that says whose recipe a copy is', () => {
     expect(link.getAttribute('href')).toBe(sharedPath)
     const source = app.root.querySelector('[data-recipe-source]')!
     expect(readText(source)).toContain('Imported from example.com')
-    expect(line.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(source.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('is not shown for an ordinary recipe, nor for one kept before copies existed', async () => {

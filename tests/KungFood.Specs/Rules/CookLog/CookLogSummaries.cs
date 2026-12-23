@@ -150,4 +150,38 @@ public class CookLogSummaries
             .That(ties.Select(e => e.Id))
             .IsEquivalentTo([tied[1].Id, tied[0].Id], CollectionOrdering.Matching);
     }
+
+    [Test]
+    public async Task The_last_note_is_the_newest_cooks_note_with_its_date()
+    {
+        var older = CreateCookedEntry(Today.AddDays(-10)) with { Note = "First try." };
+        var newer = CreateCookedEntry(Today.AddDays(-2)) with { Note = "Less stock." };
+
+        var summary = CookLogRules.Summarise([older, newer])!;
+
+        await Assert
+            .That(summary.LastNote)
+            .IsEqualTo(new LastCookNote("Less stock.", Today.AddDays(-2)));
+    }
+
+    [Test]
+    public async Task A_newer_cook_with_no_note_leaves_the_note_of_the_one_before()
+    {
+        var noted = CreateCookedEntry(Today.AddDays(-10)) with { Note = "First try." };
+        var bare = CreateCookedEntry(Today.AddDays(-2));
+
+        var summary = CookLogRules.Summarise([bare, noted])!;
+
+        await Assert
+            .That(summary.LastNote)
+            .IsEqualTo(new LastCookNote("First try.", Today.AddDays(-10)));
+    }
+
+    [Test]
+    public async Task Cooks_without_a_note_have_no_last_note()
+    {
+        var summary = CookLogRules.Summarise([CreateCookedEntry(Today)])!;
+
+        await Assert.That(summary.LastNote).IsNull();
+    }
 }

@@ -15,11 +15,26 @@ public sealed class ShoppingScreen(Device device)
 
     public async Task AddTheOpenRecipeAsync()
     {
-        await Main.Locator("[data-add-to-shopping]").ClickAsync();
+        await OpenTheLinesOfTheRecipeAsync();
         await Dialog.Locator("[data-add-to-shopping-confirm]").ClickAsync();
         await Expect(device.Page.Locator("[data-add-to-shopping-done]")).ToBeVisibleAsync();
         await device.Page.Keyboard.PressAsync("Escape");
         await Expect(Dialog).ToBeHiddenAsync();
+    }
+
+    /// <summary>Presses Shop, or on a phone chooses Add to shopping in the recipe's menu.</summary>
+    private async Task OpenTheLinesOfTheRecipeAsync()
+    {
+        var more = Main.GetByRole(
+            AriaRole.Button,
+            new() { Name = "More for this recipe", Exact = true }
+        );
+        await Expect(more).ToBeVisibleAsync();
+        var shop = Main.Locator("[data-add-to-shopping]");
+        if (await shop.CountAsync() > 0)
+            await shop.ClickAsync();
+        else
+            await MoreMenu.ChooseAsync(device, Main, "More for this recipe", "Add to shopping");
     }
 
     public async Task OpenAsync()

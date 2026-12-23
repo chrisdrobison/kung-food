@@ -9,6 +9,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, linkedSoup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 import { setVisibility } from '@/test/pageVisibility'
+import { readText } from '@/test/queries'
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
 const timersKey = `kf-cook-timers:${soupId}`
@@ -464,20 +465,53 @@ describe('leaving and coming back', () => {
     expect(audio.starts).toBe(0)
   })
 
-  it('tells the member on the recipe page that a timer is still running, with a way back', async () => {
-    const app = await openCook('?step=3')
-    await tap(app, 'Start a 30 minute timer')
+})
+
+describe('timers on the recipe page', () => {
+  const findStepButtons = (app: Mounted) => [...app.root.querySelectorAll<HTMLButtonElement>('[data-step-timer]')]
+  const findTray = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-timer-tray]')
+
+  async function openRecipePage() {
+    const app = await openCook()
+    stubViewport(1360)
+    stubContainerWidth(1120)
     await app.router.push(`/recipes/${soupId}`)
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cook-timer-note]')).not.toBeNull())
-    const note = app.root.querySelector('[data-cook-timer-note]')!
-    expect(note.textContent!.replace(/\s+/g, ' ').trim()).toBe('A cook mode timer is still running. Open cook mode to see it.')
-    expect(note.querySelector('a')!.getAttribute('href')).toBe(`/recipes/${soupId}/cook`)
+    await vi.waitFor(() => expect(findStepButtons(app).length).toBeGreaterThan(0))
+    return app
+  }
+
+  it('starts a timer from a step, which lists it at the foot and shows the time left on the button', async () => {
+    const app = await openRecipePage()
+    const button = app.root.querySelector<HTMLButtonElement>('[data-step="3"] [data-step-timer]')!
+    expect(readText(button)).toBe('Start 30 min')
+    expect(findTray(app)).toBeNull()
+
+    button.click()
+
+    await vi.waitFor(() => expect(findTray(app)).not.toBeNull())
+    expect(readText(button)).toBe('30:00')
+    button.click()
+    await vi.waitFor(() => expect(document.activeElement?.hasAttribute('data-timer-id')).toBe(true))
+    expect(app.root.querySelectorAll('[data-timer-id]')).toHaveLength(1)
   })
 
-  it('says nothing on the recipe page without a running timer', async () => {
-    const app = await openCook('?step=3')
+  it('has the same timer in cook mode, and after the page is opened again', async () => {
+    const app = await openRecipePage()
+    app.root.querySelector<HTMLButtonElement>('[data-step="3"] [data-step-timer]')!.click()
+    await vi.waitFor(() => expect(findTray(app)).not.toBeNull())
+
+    await app.router.push(`/recipes/${soupId}/cook?step=3`)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-timer-id]')).not.toBeNull())
     await app.router.push(`/recipes/${soupId}`)
-    await vi.waitFor(() => expect(app.root.querySelector('main h1')?.textContent).toBe('Lentil soup'))
-    expect(app.root.querySelector('[data-cook-timer-note]')).toBeNull()
+
+    await vi.waitFor(() => expect(findTray(app)).not.toBeNull())
+    expect(readText(app.root.querySelector('[data-step="3"] [data-step-timer]'))).toMatch(/^(30:00|29:5\d)$/)
+  })
+
+  it('has no timer button on a step without a time', async () => {
+    const app = await openRecipePage()
+
+    const steps = [...app.root.querySelectorAll('[data-step]')]
+    expect(steps.some((step) => !step.querySelector('[data-step-timer]'))).toBe(true)
   })
 })

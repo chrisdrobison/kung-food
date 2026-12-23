@@ -26,6 +26,16 @@ public static class PantryRules
             .OfType<string>()
             .ToHashSet();
 
+    /// <summary>The catalogue foods on hand of which no stock is have.</summary>
+    public static IReadOnlySet<string> FindLowFoods(HouseholdPantry pantry) =>
+        pantry
+            .Locations.SelectMany(l => l.Stock)
+            .Where(s => s.FoodId is not null && s.State != StockState.Out)
+            .GroupBy(s => s.FoodId!)
+            .Where(g => g.All(s => s.State == StockState.Low))
+            .Select(g => g.Key)
+            .ToHashSet();
+
     /// <summary>The catalogue foods the pantry lists and has none of anywhere: every stock of each is out.</summary>
     public static IReadOnlySet<string> FindOutOfStockFoods(HouseholdPantry pantry) =>
         pantry

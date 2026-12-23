@@ -30,7 +30,7 @@ Feature: Importing recipes
     And I paste the address of the recipe page
     Then the draft's yield is "6" "servings" with prep 15, cook 40 and total 55 minutes
     When I save the recipe
-    Then the recipe is for 6 "servings" with the times "15 min", "40 min" and "55 min"
+    Then the recipe is for 6 "servings" with the times "15 min" and "40 min"
     And the amount of "brown lentils" is "1½ cups"
     When I set the servings to 9
     Then the amount of "brown lentils" is "2¼ cups"

@@ -60,7 +60,7 @@ async function openHistory(windowWidth = 1360, answers: Record<string, () => Res
   stubViewport(windowWidth)
   stubContainerWidth(windowWidth)
   const app = await mountRoutedApp(`/recipes/${soupId}/history`, answers, true)
-  await vi.waitFor(() => expect(app.root.textContent).not.toContain('Loading history'))
+  await vi.waitFor(() => expect(app.root.textContent).not.toContain('Loading versions'))
   await flushPromises()
   return app
 }
@@ -126,7 +126,7 @@ describe('the history of a recipe saved three times', () => {
   it('has a link back to the recipe above the title', async () => {
     const app = await openHistory()
     expect(app.root.querySelector('[data-back-to-recipe]')!.getAttribute('href')).toBe(`/recipes/${soupId}`)
-    expect(app.root.querySelector('main h1')!.textContent).toBe('History of Lentil soup')
+    expect(app.root.querySelector('main h1')!.textContent).toBe('Versions of Lentil soup')
   })
 
   it('works on a phone width', async () => {
@@ -220,7 +220,7 @@ describe('restoring a version', () => {
     findButtonIn(findEntries(app)[2]!, 'Restore version 1')!.click()
     await vi.waitFor(() => expect(findEntries(app)).toHaveLength(4))
 
-    await expectToast('Someone saved this recipe since you opened its history')
+    await expectToast('Someone saved this recipe since you opened its versions')
   })
 
   it('shows the problem the API gives when the restore fails, and keeps the list', async () => {

@@ -265,6 +265,9 @@ public class CookLogOverTheApi
             .IsEqualTo(
                 $$"""{"eaterId":"{{Robin}}","eaterName":"Robin","verdict":"Refused","cookedOn":"2026-12-05","note":"Too spicy"}"""
             );
+        await Assert
+            .That(summary.GetProperty("lastNote").GetRawText())
+            .IsEqualTo("""{"text":"Good","cookedOn":"2026-12-05"}""");
         await Assert.That((await never.Content.ReadAsStringAsync())).DoesNotContain("cookLog");
     }
 

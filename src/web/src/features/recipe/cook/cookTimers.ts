@@ -145,7 +145,3 @@ export function writeTimers(recipeId: string, version: number, timers: CookTimer
     // Without storage the timers last only while cook mode stays open.
   }
 }
-
-/** True when a timer kept for this recipe is still counting down. */
-export const hasRunningTimer = (recipeId: string, version: number, now = Date.now()) =>
-  readTimers(recipeId, version).some((timer) => timer.state === 'running' && timer.endsAt > now)

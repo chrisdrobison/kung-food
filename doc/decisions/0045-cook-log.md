@@ -38,3 +38,5 @@ Per-eater ratings over time in the planner, a "How did it go?" prompt after a pl
 Addendum: the cook log is in the archive and restored by [ADR 0069](0069-cook-log-in-the-archive.md).
 
 Added later: after a new cook is saved the sheet asks what is left in the pantry, see [ADR 0104](0104-what-is-left-after-cooking.md).
+
+Added later: see [0173](0173-the-recipe-page-and-how-it-went.md): the summary also gives the newest note, the entries are in the panel "How it went", and a verdict is chosen with four buttons.

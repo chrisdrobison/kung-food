@@ -23,7 +23,7 @@ public sealed class RecipeHistoryScreen(Device device)
 
     public async Task OpenAsync()
     {
-        await MoreMenu.ChooseAsync(device, Main, "More for this recipe", "History");
+        await MoreMenu.ChooseAsync(device, Main, "More for this recipe", "Versions");
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Version 1" }))
             .ToBeVisibleAsync();
     }

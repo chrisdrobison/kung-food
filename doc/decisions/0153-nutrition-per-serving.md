@@ -33,3 +33,5 @@ Issue 497, the nutrition item of epic 35, on top of the USDA data of [ADR 0046](
 ## Not built
 
 Nutrition in cook mode, print, the MCP tools, the shared cookbook page, the planner or shopping; nutrients beyond the eight (cholesterol, vitamins, minerals); % daily values; a household's own nutrition values or per-food corrections; nutrition of a linked sub-recipe; foods with no USDA mapping; Open Food Facts; a label in the FDA's visual format; scaled totals.
+
+Added later: see [0173](0173-the-recipe-page-and-how-it-went.md): on a wide screen nutrition is a section under Notes, not a tab beside Instructions.

@@ -83,7 +83,7 @@ async function mountDialog(props: { entry?: CookLogEntryDetail; portal?: string 
   const open = ref(true)
   const saved = vi.fn()
   wrapper = mountApp(
-    () => h(CookLogDialog, { recipeId, scale: '2', open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), onSaved: saved, ...props }),
+    () => h(CookLogDialog, { recipeId, recipeTitle: 'Lentil soup', scale: '2', open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), onSaved: saved, ...props }),
     { plugins: [pinia] },
   )
   await vi.waitFor(() => expect(findDialog()).not.toBeNull())
@@ -102,7 +102,9 @@ const type = (input: HTMLInputElement, value: string) => {
 }
 
 async function save() {
-  findDialog()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
+  const button = findDialog()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!
+  await vi.waitFor(() => expect(button.disabled).toBe(false))
+  button.click()
   await flushPromises()
 }
 

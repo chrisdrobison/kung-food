@@ -10,7 +10,7 @@ const props = withDefaults(
     to?: ButtonProps['to']
     external?: boolean
     newTab?: boolean
-    variant?: 'primary' | 'secondary' | 'quiet' | 'danger'
+    variant?: 'primary' | 'secondary' | 'quiet' | 'danger' | 'cook'
     small?: boolean
     icon?: AppIconName
     type?: 'button' | 'submit'
@@ -28,6 +28,8 @@ const style = computed(() => {
       return { color: 'neutral', variant: 'outline', extra: 'ring-edge' } as const
     case 'quiet':
       return { color: 'neutral', variant: 'ghost', extra: '' } as const
+    case 'cook':
+      return { color: 'primary', variant: 'solid', extra: 'bg-cook text-(--kf-on-cook) hover:bg-cook/90 active:bg-cook/90 disabled:bg-cook aria-disabled:bg-cook' } as const
     case 'danger':
       return { color: 'error', variant: 'solid', extra: 'bg-tone-bad text-tone-bad-ink hover:bg-tone-bad-line active:bg-tone-bad-line disabled:bg-tone-bad aria-disabled:bg-tone-bad' } as const
     default:

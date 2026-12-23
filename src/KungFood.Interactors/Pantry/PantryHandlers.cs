@@ -101,7 +101,8 @@ public static class PantryHandlers
                 substitutes,
                 similar,
                 PantryRules.FindDueSoonFoods(stocked, query.Today),
-                PantryRules.FindOnHandOwnKeys(stocked)
+                PantryRules.FindOnHandOwnKeys(stocked),
+                PantryRules.FindLowFoods(stocked)
             )
         );
     }

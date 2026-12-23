@@ -114,35 +114,25 @@ describe('AppPanels columns, sticky and under', () => {
     expect([...wrapper.root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Ingredients', 'Method', 'Notes'])
   })
 
-  it('shows a tab panel as a tab beside the panel it names, the first one selected, with the under panels in the first tab', async () => {
-    const wrapper = mountWith([panels[0]!, panels[1]!, { value: 'notes', label: 'Notes', under: 'method' }, { value: 'nutrition', label: 'Nutrition', tab: 'method' }])
-    await flushPromises()
-    expect(wrapper.root.querySelectorAll('.grid > section')).toHaveLength(2)
-    const method = wrapper.root.querySelector('[data-panel="method"]')!
-    expect([...method.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Method', 'Nutrition'])
-    expect([...method.querySelectorAll('h2')].map((h) => h.textContent?.trim())).toEqual(['Notes'])
-    expect(method.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Method')
-    const active = method.querySelector('[role="tabpanel"][data-state="active"]')!
-    expect(active.textContent).toContain('Method body')
-    expect(active.textContent).toContain('Notes body')
-    expect(active.textContent).not.toContain('Nutrition body')
-  })
+  it('shows what belongs above the tabs only when narrow, and tells the panels whether the page is wide', async () => {
+    const render = async (width: number) => {
+      stubContainerWidth(width)
+      const wrapper = mountApp(() =>
+        h(AppPanels, { panels: [panels[0], panels[1]] as never }, { above: () => h('p', 'Above the tabs'), ingredients: ({ wide }: { wide: boolean }) => h('p', wide ? 'Wide' : 'Narrow') }),
+      )
+      await flushPromises()
+      return wrapper.root
+    }
 
-  it('shows the tab panel when its tab is chosen', async () => {
-    const wrapper = mountWith([panels[0]!, panels[1]!, { value: 'nutrition', label: 'Nutrition', tab: 'method' }])
-    await flushPromises()
-    const tab = [...wrapper.root.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent?.includes('Nutrition'))!
-    tab.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
-    await flushPromises()
-    expect(wrapper.root.querySelector('[data-panel="method"] [role="tabpanel"][data-state="active"]')?.textContent).toContain('Nutrition body')
-  })
+    const narrow = await render(500)
+    const tabs = narrow.querySelector('[role="tablist"]')!
+    const above = [...narrow.querySelectorAll('p')].find((p) => p.textContent === 'Above the tabs')!
+    expect(above.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(narrow.textContent).toContain('Narrow')
+    document.body.innerHTML = ''
 
-  it('gives a tab panel its own tab when narrow', async () => {
-    stubContainerWidth(500)
-    const wrapper = mountApp(() =>
-      h(AppPanels, { panels: [panels[0], panels[1], { value: 'nutrition', label: 'Nutrition', tab: 'method' }] as never }, { ingredients: body('Ingredients'), method: body('Method'), nutrition: body('Nutrition') }),
-    )
-    await flushPromises()
-    expect([...wrapper.root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Ingredients', 'Method', 'Nutrition'])
+    const wide = await render(1100)
+    expect(wide.textContent).not.toContain('Above the tabs')
+    expect(wide.textContent).toContain('Wide')
   })
 })

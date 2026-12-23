@@ -19,7 +19,8 @@ internal static class CookLogMapping
                     v.CookedOn,
                     v.Note
                 )),
-            ]
+            ],
+            summary.LastNote is { } note ? new LastCookNoteDetail(note.Text, note.CookedOn) : null
         );
 
     public static CookLogEntryDetail ToDetail(this CookLogEntry entry) =>

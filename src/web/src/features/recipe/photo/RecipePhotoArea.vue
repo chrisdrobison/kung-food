@@ -13,8 +13,7 @@ import { photoAccept } from './recipePhoto'
 import type { HeldPhoto } from './useHeldPhoto'
 import { useRecipePhoto } from './useRecipePhoto'
 
-const props = defineProps<{ recipeId?: string; title: string; photo?: RecipePhotoDetail | null; mode?: 'view' | 'edit'; held?: HeldPhoto }>()
-const reading = computed(() => props.mode === 'view')
+const props = defineProps<{ recipeId?: string; title: string; photo?: RecipePhotoDetail | null; held?: HeldPhoto }>()
 useErrorToast(() => props.held?.problem.value)
 
 const { facts } = useRecipePhoto(props.recipeId ?? '', props.photo)
@@ -37,9 +36,6 @@ watch(
 
 const holding = computed(() => props.held?.file.value ?? null)
 const removing = computed(() => props.held?.removal.value === true)
-const sizes = computed(() => (reading.value ? '(min-width: 40rem) 15rem, 5.5rem' : '16rem'))
-// Reading shows a photo that exists; adding, replacing and removing are for the editor.
-const shown = computed(() => !reading.value || facts.value?.state === 'ready' || facts.value?.state === 'processing')
 const pendingState = computed(() => (holding.value ? 'new' : removing.value ? 'removal' : 'none'))
 const pendingWords = computed(() =>
   holding.value ? 'New photo, saved when you save the recipe' : removing.value ? 'The photo will be removed when you save the recipe' : '',
@@ -49,9 +45,8 @@ const previewable = computed(() => !previewBroken.value && !/hei[cf]/i.test(`${h
 
 <template>
   <section
-    v-if="shown"
     aria-label="Photo"
-    :class="reading ? 'w-22 space-y-2 sm:w-60' : 'max-sm:contents sm:space-y-2'"
+    class="max-sm:contents sm:space-y-2"
     data-recipe-photo
     :data-photo-state="facts?.state ?? 'none'"
     :data-photo-pending="pendingState"
@@ -76,9 +71,8 @@ const previewable = computed(() => !previewBroken.value && !/hei[cf]/i.test(`${h
       </template>
       <AppPhoto
         v-else-if="facts && facts.state !== 'failed'"
-        class="rounded-lg"
-        :class="[reading ? 'aspect-square sm:aspect-4/3' : 'w-full', removing ? 'opacity-50' : '']"
-        :fill="reading"
+        class="w-full rounded-lg"
+        :class="removing ? 'opacity-50' : ''"
         :alt="`Photo of ${title}`"
         :width="facts.width"
         :height="facts.height"
@@ -86,10 +80,10 @@ const previewable = computed(() => !previewBroken.value && !/hei[cf]/i.test(`${h
         :avif="facts.sources?.avif"
         :webp="facts.sources?.webp"
         :src="facts.sources?.src"
-        :sizes="sizes"
+        sizes="16rem"
       />
       <span
-        v-else-if="!reading"
+        v-else
         class="flex aspect-4/3 w-full items-center justify-center rounded-lg bg-sunken text-ink-muted"
         data-photo-empty
         aria-hidden="true"
@@ -103,7 +97,7 @@ const previewable = computed(() => !previewBroken.value && !/hei[cf]/i.test(`${h
         {{ facts.failureReason }}
       </AppAlert>
 
-      <template v-if="!reading && held">
+      <template v-if="held">
         <p :role="pendingWords ? 'status' : undefined" class="text-sm text-ink-muted" data-photo-pending-words>{{ pendingWords }}</p>
         <div class="-ml-(--kf-px) flex flex-col items-start">
           <AppFileInput
