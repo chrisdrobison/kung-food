@@ -232,7 +232,7 @@ async function deleteCookbook() {
         <AppIcon name="lucide:chevron-left" class="size-4" aria-hidden="true" />Cookbooks
       </RouterLink>
       <div class="flex items-center justify-between gap-3">
-        <h1 ref="heading" tabindex="-1" class="min-w-0 text-2xl font-semibold break-words outline-none" data-cookbook-name>
+        <h1 ref="heading" tabindex="-1" class="min-w-0 text-title font-semibold break-words outline-none" data-cookbook-name>
           {{ name }} <span class="ml-1 text-lg font-normal text-ink-muted" data-cookbook-count>{{ recipes.length }}</span>
         </h1>
         <div class="flex shrink-0 items-center gap-2">
@@ -245,7 +245,7 @@ async function deleteCookbook() {
       <CookbookActivityButton v-if="activity.has(cookbook.id)" class="mt-2" :cookbook-id="cookbook.id" :recipe-to="(id) => `/recipes/${id}`" />
     </template>
     <div v-else class="flex items-center justify-between gap-3">
-      <h1 ref="heading" tabindex="-1" class="min-w-0 text-2xl font-semibold break-words outline-none" data-cookbook-name>Order of {{ name }}</h1>
+      <h1 ref="heading" tabindex="-1" class="min-w-0 text-title font-semibold break-words outline-none" data-cookbook-name>Order of {{ name }}</h1>
       <AppButton label="Done" data-order-done @click="stopOrdering" />
     </div>
 

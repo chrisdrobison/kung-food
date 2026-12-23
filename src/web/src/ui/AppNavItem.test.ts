@@ -76,4 +76,15 @@ describe('AppNavItem', () => {
     expect((await mountItem('/', { badge: 99 })).link.querySelector('[data-nav-badge]')?.textContent?.trim()).toBe('99')
     expect((await mountItem('/', { badge: 100 })).link.querySelector('[data-nav-badge]')?.textContent?.trim()).toBe('99+')
   })
+
+  it('shows a count as a plain number that assistive technology skips, hidden at 0 and capped at 99+', async () => {
+    const { link } = await mountItem('/', { count: 2, accessibleName: 'Plan, 2 to buy' })
+    const count = link.querySelector('[data-nav-count]')!
+    expect(count.textContent?.trim()).toBe('2')
+    expect(count.getAttribute('aria-hidden')).toBe('true')
+    expect(link.getAttribute('aria-label')).toBe('Plan, 2 to buy')
+    expect(link.querySelector('[data-nav-badge]')).toBeNull()
+    expect((await mountItem('/', { count: 0 })).link.querySelector('[data-nav-count]')).toBeNull()
+    expect((await mountItem('/', { count: 100 })).link.querySelector('[data-nav-count]')?.textContent?.trim()).toBe('99+')
+  })
 })

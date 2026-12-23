@@ -4,7 +4,7 @@ import AppButton from '@/ui/AppButton.vue'
 
 <template>
   <div class="p-6">
-    <h1 class="text-2xl font-semibold">Kung Food</h1>
+    <h1 class="text-title font-semibold">Kung Food</h1>
     <AppButton class="mt-4" variant="secondary" icon="lucide:info" label="About" to="/about" />
   </div>
 </template>

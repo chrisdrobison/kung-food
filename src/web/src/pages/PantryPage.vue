@@ -131,7 +131,7 @@ watch(online, (now) => {
 
 <template>
   <div ref="page" class="p-4 md:p-6" data-pantry-page>
-    <h1 v-if="status !== 'ready' || locations.length === 0" class="text-2xl font-semibold">Pantry</h1>
+    <h1 v-if="status !== 'ready' || locations.length === 0" class="text-title font-semibold">Pantry</h1>
     <p v-if="!online && status !== 'ready'" class="mt-4 text-ink-muted" data-pantry-offline>{{ needsConnection }}</p>
 
     <template v-else>
@@ -149,7 +149,7 @@ watch(online, (now) => {
       <template v-else>
         <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div class="flex min-h-(--kf-control) items-center gap-3">
-            <h1 class="text-2xl font-semibold">Pantry</h1>
+            <h1 class="text-title font-semibold">Pantry</h1>
             <p class="text-ink-muted" data-pantry-count>{{ foodCount }} {{ foodCount === 1 ? 'item' : 'items' }}</p>
           </div>
           <div class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">

@@ -52,20 +52,32 @@ export const textMin = 4.5
 export const componentMin = 3
 
 // Every foreground/background pairing the wrappers and shell put on screen.
+// The bars are drawn in the light and dark themes only; cook mode has none.
+const appThemes = ['light', 'dark']
+const barPairs = [
+  { fg: '--kf-bar-ink', bg: '--kf-bar', min: textMin, use: 'text on a bar' },
+  { fg: '--kf-bar-muted', bg: '--kf-bar', min: textMin, use: 'muted text on a bar' },
+  { fg: '--kf-bar-current-ink', bg: '--kf-bar-current', min: textMin, use: 'current destination on a bar' },
+  { fg: '--kf-bar-focus', bg: '--kf-bar', min: componentMin, use: 'focus ring on a bar' },
+  { fg: '--kf-mark-ink', bg: '--kf-mark', min: textMin, use: 'avatar and new mark' },
+].map((pair) => ({ ...pair, themes: appThemes }))
+
 export const pairs = [
-  ...['--kf-ground', '--kf-surface', '--kf-sidebar', '--kf-sunken', '--kf-line'].flatMap((bg) => [
+  ...barPairs,
+  ...['--kf-ground', '--kf-surface', '--kf-sunken', '--kf-line'].flatMap((bg) => [
     { fg: '--kf-ink', bg, min: textMin, use: 'body text' },
     { fg: '--kf-muted', bg, min: textMin, use: 'muted text' },
   ]),
   { fg: '--kf-on-primary', bg: '--ui-primary', min: textMin, use: 'primary button label' },
-  { fg: '--kf-accent-soft-ink', bg: '--kf-accent-soft', min: textMin, use: 'current destination' },
+  { fg: '--kf-accent-soft-ink', bg: '--kf-accent-soft', min: textMin, use: 'soft accent' },
   { fg: '--kf-ink', bg: '--kf-accent-soft', min: textMin, use: 'text on today\'s column' },
   { fg: '--kf-muted', bg: '--kf-accent-soft', min: textMin, use: 'muted text on today\'s column' },
-  ...['--kf-surface', '--kf-ground'].flatMap((bg) => [
-    { fg: '--ui-primary', bg, min: textMin, use: 'primary-coloured text' },
-    { fg: '--ui-primary', bg, min: componentMin, use: 'primary boundary and indicator' },
+  ...['--kf-surface', '--kf-ground', '--kf-sunken'].flatMap((bg) => [
+    { fg: '--kf-link', bg, min: textMin, use: 'link and primary-coloured text' },
+    { fg: '--kf-link', bg, min: componentMin, use: 'primary-coloured indicator' },
   ]),
-  ...['--kf-surface', '--kf-ground', '--kf-sunken', '--kf-sidebar'].map((bg) => ({
+  { fg: '--kf-bad-ink', bg: '--kf-bad-line', min: textMin, use: 'delete button label under the pointer' },
+  ...['--kf-surface', '--kf-ground', '--kf-sunken'].map((bg) => ({
     fg: '--ui-error',
     bg,
     min: textMin,
@@ -90,6 +102,7 @@ export function evaluate(css) {
   const results = []
   for (const theme of themeNames) {
     for (const pair of pairs) {
+      if (pair.themes && !pair.themes.includes(theme)) continue
       try {
         const ratio = computeContrastRatio(themes[theme](`var(${pair.fg})`), themes[theme](`var(${pair.bg})`))
         results.push({ theme, ...pair, ratio, ok: ratio >= pair.min })

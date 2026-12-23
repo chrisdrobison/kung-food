@@ -15,7 +15,7 @@ const notFound = computed(() => failure.value?.kind === 'notFound')
   <SharedCookbookView v-if="status === 'ready' && data" :key="data.id" :cookbook="data" />
   <div v-else class="p-4 md:p-6">
     <p v-if="status === 'loading'" class="text-ink-muted">Loading the cookbook…</p>
-    <h1 v-else-if="notFound" class="text-2xl font-semibold" data-shared-not-found>Cookbook not found</h1>
+    <h1 v-else-if="notFound" class="text-title font-semibold" data-shared-not-found>Cookbook not found</h1>
     <div v-else class="space-y-3 sm:max-w-xl">
       <AppAlert title="Could not load this cookbook">{{ failure ? getFailureMessage(failure) : '' }}</AppAlert>
       <AppButton variant="secondary" label="Try again" @click="retry" />

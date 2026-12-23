@@ -26,7 +26,7 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
 const style = computed(() => {
   switch (props.variant) {
     case 'secondary':
-      return { color: 'neutral', variant: 'outline', extra: 'ring-default' } as const
+      return { color: 'neutral', variant: 'outline', extra: 'ring-edge' } as const
     case 'primary':
       return { color: 'primary', variant: 'solid', extra: '' } as const
     case 'danger':

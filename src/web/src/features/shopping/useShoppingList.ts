@@ -23,6 +23,7 @@ const dropped = ref<DroppedChange[]>([])
 
 // The highest version a notice has told of, how many changes of ours are in flight, and whether a read is running.
 let heard = 0
+let answers = 0
 let changing = 0
 let reading = false
 let readAgain = false
@@ -56,6 +57,9 @@ function forgetHeld() {
 
 onOfflineCleared(forgetHeld)
 onHouseholdChanged(forgetHeld)
+
+// Several followers on one connection share one subscription.
+const following = new WeakMap<object, { followers: number; stop: () => void }>()
 
 function showWaiting() {
   waiting.value = queue.length
@@ -98,6 +102,7 @@ export function useShoppingList() {
 
   /** Takes a list answer, ignoring an older one and keeping waiting changes on top. */
   function adopt(next: ShoppingListDetail, replace = false) {
+    answers += 1
     const shown = queue.length > 0 ? applyQueue(next, queue) : next
     if (replace || !list.value || getVersion(next) >= getVersion(list.value)) list.value = shown
     syncedAt.value = new Date().toISOString()
@@ -108,7 +113,7 @@ export function useShoppingList() {
 
   async function load() {
     const mine = generation
-    if (!list.value) status.value = 'loading'
+    if (!list.value || status.value === 'idle') status.value = 'loading'
     problem.value = null
     await hydrate()
     if (mine !== generation) return
@@ -119,10 +124,11 @@ export function useShoppingList() {
     }
     const done = queue.length > 0 ? await replay() : false
     if (!done) {
+      const answersBefore = answers
       try {
         const read = await source.loadShoppingList()
         if (mine !== generation) return
-        adopt(read, true)
+        adopt(read, answers === answersBefore)
       } catch (error) {
         if (mine !== generation) return
         if (list.value && source.mayRetry(error)) {
@@ -267,10 +273,11 @@ export function useShoppingList() {
       keepQueue()
     }
     reading = true
+    const answersBefore = answers
     try {
       const read = await source.loadShoppingList()
       if (mine !== generation) return false
-      adopt(read, true)
+      adopt(read, answers === answersBefore)
     } catch {
       return false
     } finally {
@@ -300,18 +307,20 @@ export function useShoppingList() {
       return
     }
     reading = true
-    const mine = generation
+    let outdated = false
     try {
       do {
         readAgain = false
+        const mine = generation
         try {
           const read = await source.loadShoppingList()
-          if (mine !== generation) return
-          adopt(read)
+          if (mine === generation) adopt(read)
         } catch {
-          return
+          if (mine === generation) return
         }
-      } while (readAgain && isBehind())
+        // Forgotten while reading: whoever asked meanwhile wants the list as it is now.
+        outdated = mine !== generation
+      } while (readAgain && (outdated || isBehind()))
     } finally {
       reading = false
     }
@@ -326,11 +335,39 @@ export function useShoppingList() {
   function catchUp() {
     if (isOfflineNow()) return
     if (queue.length > 0) void replay()
-    else if (status.value === 'ready') void refresh()
+    else if (status.value === 'ready' || (status.value === 'idle' && hydrated)) void refresh()
+  }
+
+  /** Brings the list up to date without showing an error: from the device, then by sending what waits or reading again. */
+  async function catchUpQuietly() {
+    const mine = generation
+    await hydrate()
+    if (mine !== generation || isOfflineNow()) return
+    if (queue.length > 0) void replay()
+    else await refresh()
   }
 
   /** Keeps the list in step with the household's other devices while the caller lives. Returns how to stop. */
   function follow() {
+    let shared = following.get(live)
+    if (!shared) {
+      shared = { followers: 0, stop: listenForChanges() }
+      following.set(live, shared)
+    }
+    shared.followers += 1
+    let stopped = false
+    return () => {
+      if (stopped) return
+      stopped = true
+      shared.followers -= 1
+      if (shared.followers > 0) return
+      shared.stop()
+      following.delete(live)
+    }
+  }
+
+  /** Listens for notices, reconnections and the return of the network. Returns how to stop. */
+  function listenForChanges() {
     heard = 0
     const stopNotices = live.onNotice('shopping-list', (version) => {
       heard = Math.max(heard, version)
@@ -359,6 +396,7 @@ export function useShoppingList() {
     load,
     follow,
     refresh,
+    catchUpQuietly,
     putRecipe: (recipeId: string, scale: Parameters<typeof source.putRecipeOnList>[1], leftOut: string[]) =>
       change(() => source.putRecipeOnList(recipeId, scale, leftOut)),
     addByHand,

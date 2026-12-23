@@ -93,7 +93,7 @@ function onKeydown(event: KeyboardEvent) {
       :disabled="disabled"
       size="md"
       class="w-full"
-      :ui="{ base: 'px-(--kf-px) py-(--kf-py) text-(length:--kf-field-text)' }"
+      :ui="{ base: 'px-(--kf-px) py-(--kf-py) text-(length:--kf-field-text) md:text-(length:--kf-field-text)' }"
       role="combobox"
       aria-autocomplete="list"
       :aria-expanded="open"

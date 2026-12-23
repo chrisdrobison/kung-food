@@ -52,7 +52,6 @@ async function open(path: string, extra: Answers = {}, withSheet = true) {
 }
 
 const toggles = () => [...sheet().querySelectorAll('[data-tag-toggle]')].map((b) => b.getAttribute('aria-label'))
-const sideTags = (app: App) => [...app.root.querySelectorAll('[data-side-group="tags"] [data-side-entry]')].map((a) => a.getAttribute('aria-label'))
 const notice = () => sheet().querySelector('[data-tag-rename-notice]')!.textContent!.trim()
 const newName = () => sheet().querySelector<HTMLInputElement>('[data-tag-rename-name] input')!
 
@@ -87,7 +86,6 @@ describe('renaming a tag from the recipe list', () => {
     await vi.waitFor(() => expect(notice()).toBe('Renamed Weeknight to Dinner.'))
     expect(sent).toEqual([{ from: 'Weeknight', to: 'Dinner' }])
     await vi.waitFor(() => expect(toggles()).toEqual(['Dinner (2)', 'Vegetarian (1)']))
-    await vi.waitFor(() => expect(sideTags(app)).toEqual(['Dinner, 2 recipes', 'Vegetarian, 1 recipe']))
     expect(sheet().querySelector('[data-tag-rename-name]')).toBeNull()
   })
 

@@ -45,7 +45,7 @@ async function deleteMenu() {
     <template v-else-if="menu">
       <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div class="min-w-0">
-          <h1 class="text-2xl font-semibold [overflow-wrap:anywhere]" data-menu-title>{{ menu.name }}</h1>
+          <h1 class="text-title font-semibold [overflow-wrap:anywhere]" data-menu-title>{{ menu.name }}</h1>
           <p class="text-ink-muted" data-menu-when>{{ formatMenuTimeInWords(menu.date, menu.serveTime) }}</p>
         </div>
         <div class="flex items-center gap-2">

@@ -143,13 +143,13 @@ async function submitPassword() {
 <template>
   <div class="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-4 sm:p-6">
     <div>
-      <p class="font-heading text-xl font-semibold">Kung Food</p>
-      <h1 v-if="inviteOnly" class="mt-4 text-2xl font-semibold">This server is invite only.</h1>
-      <h1 v-else-if="inviteOnly === false" class="mt-4 text-2xl font-semibold">Create your account</h1>
+      <p class="font-heading text-xl font-bold">Kung Food</p>
+      <h1 v-if="inviteOnly" class="mt-4 text-title font-semibold">This server is invite only.</h1>
+      <h1 v-else-if="inviteOnly === false" class="mt-4 text-title font-semibold">Create your account</h1>
     </div>
 
     <template v-if="deadInvite">
-      <h1 class="text-2xl font-semibold">{{ googleProblems['invitation-not-usable'].title }}</h1>
+      <h1 class="text-title font-semibold">{{ googleProblems['invitation-not-usable'].title }}</h1>
       <p>{{ googleProblems['invitation-not-usable'].message }}</p>
     </template>
 

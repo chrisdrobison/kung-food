@@ -76,7 +76,7 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
 
 <template>
   <div class="mx-auto max-w-2xl space-y-8 p-4 sm:p-6">
-    <h1 class="text-2xl font-semibold">UI wrappers</h1>
+    <h1 class="text-title font-semibold">UI wrappers</h1>
 
     <section class="space-y-3" aria-labelledby="g-button">
       <h2 id="g-button" class="text-lg font-semibold">Button</h2>
@@ -239,13 +239,14 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
     </section>
     <section class="space-y-3" aria-labelledby="g-nav">
       <h2 id="g-nav" class="text-lg font-semibold">Nav item</h2>
-      <div class="flex max-w-md gap-2">
+      <div class="kf-on-bar flex max-w-md gap-2 bg-bar p-2">
         <AppNavItem class="flex-1" label="Plan" to="/ui" icon="lucide:calendar-days" layout="stacked" />
         <AppNavItem class="flex-1" label="Pantry" to="/pantry" icon="lucide:refrigerator" layout="stacked" :badge="3" accessible-name="Pantry, 3 new" />
       </div>
-      <div class="max-w-xs space-y-1">
+      <div class="kf-on-bar max-w-xs space-y-1 bg-bar p-2">
         <AppNavItem label="Recipes" to="/recipes" icon="lucide:book-open" :badge="120" accessible-name="Recipes, 120 new" />
         <AppNavItem label="Gallery (current)" to="/ui" icon="lucide:list-checks" />
+        <AppNavItem label="Shopping" to="/shopping" icon="lucide:list-checks" :count="11" accessible-name="Shopping, 11 to buy" />
       </div>
     </section>
 

@@ -18,7 +18,7 @@ const notFound = computed(() => failure.value?.kind === 'notFound')
     <RecipeView :key="recipe.id" :recipe="recipe" :offline="fromCache" @corrected="reload" />
   </div>
   <div v-else class="p-4 md:p-6">
-    <h1 class="text-2xl font-semibold">{{ notFound ? 'Recipe not found' : status === 'loading' ? 'Loading recipe…' : 'Could not load the recipe' }}</h1>
+    <h1 class="text-title font-semibold">{{ notFound ? 'Recipe not found' : status === 'loading' ? 'Loading recipe…' : 'Could not load the recipe' }}</h1>
     <div v-if="status === 'failed' && !notFound" class="mt-4 space-y-3 sm:max-w-xl">
       <AppAlert>{{ failure?.message }}</AppAlert>
       <AppButton variant="secondary" label="Try again" @click="retry" />

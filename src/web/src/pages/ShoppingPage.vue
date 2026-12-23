@@ -127,13 +127,13 @@ watch(online, (now) => {
 <template>
   <div ref="page" class="p-4 md:p-6" data-shopping-page>
     <template v-if="!online && status !== 'ready'">
-      <h1 class="text-2xl font-semibold">Shopping</h1>
+      <h1 class="text-title font-semibold">Shopping</h1>
       <p class="mt-4 text-ink-muted" data-shopping-offline>{{ needsConnection }}</p>
     </template>
 
     <template v-else-if="status === 'ready'">
       <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 class="text-2xl font-semibold">Shopping</h1>
+        <h1 class="text-title font-semibold">Shopping</h1>
         <p v-if="items.length > 0" class="text-ink-muted" data-shopping-count>{{ checkedCount }} of {{ items.length }} checked</p>
         <AppInfo v-if="hasEstimate" label="About estimated weights"><p data-weight-note>{{ weightNote }}</p></AppInfo>
         <form class="order-last flex w-full items-center gap-2 lg:order-none lg:ml-auto lg:w-auto lg:min-w-96 lg:flex-1 lg:max-w-lg" novalidate @submit.prevent="add">
@@ -189,7 +189,7 @@ watch(online, (now) => {
     </template>
 
     <template v-else>
-      <h1 class="text-2xl font-semibold">Shopping</h1>
+      <h1 class="text-title font-semibold">Shopping</h1>
       <p v-if="status === 'loading' || status === 'idle'" class="mt-4 text-ink-muted">Loading the shopping list…</p>
       <div v-else class="mt-4 space-y-3 sm:max-w-xl">
         <AppAlert title="Could not load the shopping list" data-shopping-failed>{{ problem }}</AppAlert>

@@ -161,7 +161,7 @@ async function retryImport() {
 
     <div v-else class="p-4 md:p-6">
       <template v-if="phase === 'loading'">
-        <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">Opening the import…</h1>
+        <h1 data-page-heading tabindex="-1" class="text-title font-semibold">Opening the import…</h1>
       </template>
 
       <ImportChoice
@@ -172,7 +172,7 @@ async function retryImport() {
       />
 
       <template v-else-if="phase === 'progress' || phase === 'timedOut'">
-        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Importing a recipe</h1>
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-title font-semibold">Importing a recipe</h1>
         <div class="space-y-3 sm:max-w-xl">
           <p v-if="phase === 'progress'" data-progress>{{ progress }}</p>
           <AppAlert v-else tone="caution" title="This is taking longer than expected">
@@ -185,7 +185,7 @@ async function retryImport() {
       </template>
 
       <template v-else-if="phase === 'failed'">
-        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">This import did not work</h1>
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-title font-semibold">This import did not work</h1>
         <div class="space-y-3 sm:max-w-xl">
           <AppAlert title="Why it did not work">{{ detail?.failure?.message ?? 'The page could not be imported.' }}</AppAlert>
           <p v-if="file && fileName" class="break-all text-ink-muted">{{ fileName }}</p>
@@ -219,7 +219,7 @@ async function retryImport() {
       </template>
 
       <template v-else-if="phase === 'saved'">
-        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Already saved</h1>
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-title font-semibold">Already saved</h1>
         <div class="space-y-3 sm:max-w-xl">
           <p v-if="file">From the file {{ fileName }}.</p>
           <p v-else-if="pasted">From pasted text.</p>
@@ -234,7 +234,7 @@ async function retryImport() {
       </template>
 
       <template v-else-if="phase === 'recipeDeleted'">
-        <h1 data-page-heading data-recipe-deleted tabindex="-1" class="mb-4 text-2xl font-semibold">Recipe deleted</h1>
+        <h1 data-page-heading data-recipe-deleted tabindex="-1" class="mb-4 text-title font-semibold">Recipe deleted</h1>
         <div class="space-y-3 sm:max-w-xl">
           <p v-if="file && fileName" class="break-all text-ink-muted">{{ fileName }}</p>
           <p v-else-if="detail?.url" class="break-all text-ink-muted">{{ detail.url }}</p>
@@ -245,19 +245,19 @@ async function retryImport() {
       </template>
 
       <template v-else-if="phase === 'discarded'">
-        <h1 data-page-heading data-discarded tabindex="-1" class="mb-4 text-2xl font-semibold">Import discarded</h1>
+        <h1 data-page-heading data-discarded tabindex="-1" class="mb-4 text-title font-semibold">Import discarded</h1>
         <div class="space-y-3 sm:max-w-xl">
           <AppButton variant="secondary" label="Import a recipe" to="/recipes/import" />
         </div>
       </template>
 
       <template v-else-if="phase === 'notFound'">
-        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">Import not found</h1>
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-title font-semibold">Import not found</h1>
         <AppButton variant="secondary" label="Import a recipe" to="/recipes/import" />
       </template>
 
       <template v-else>
-        <h1 data-page-heading tabindex="-1" class="mb-4 text-2xl font-semibold">
+        <h1 data-page-heading tabindex="-1" class="mb-4 text-title font-semibold">
           {{ phase === 'unreachable' ? 'Importing needs a connection' : 'Could not open the import' }}
         </h1>
         <div class="space-y-3 sm:max-w-xl">

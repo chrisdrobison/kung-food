@@ -23,7 +23,7 @@ const openCreatedCookbook = (cookbook: { id: string }) => router.push(`/cookbook
   <div class="p-4 md:p-6">
     <div class="flex items-center justify-between gap-3">
       <div class="flex min-w-0 items-baseline gap-2">
-        <h1 class="text-2xl font-semibold">Cookbooks</h1>
+        <h1 class="text-title font-semibold">Cookbooks</h1>
         <span v-if="cookbooks" class="text-lg text-ink-muted" data-cookbooks-count>{{ cookbooks.length }}</span>
       </div>
       <AppButton label="New cookbook" data-new-cookbook @click="creating = true" />

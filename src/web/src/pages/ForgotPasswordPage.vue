@@ -32,8 +32,8 @@ async function submit() {
 <template>
   <div class="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-4 sm:p-6">
     <div>
-      <p class="font-heading text-xl font-semibold">Kung Food</p>
-      <h1 class="mt-4 text-2xl font-semibold">Forgot password</h1>
+      <p class="font-heading text-xl font-bold">Kung Food</p>
+      <h1 class="mt-4 text-title font-semibold">Forgot password</h1>
     </div>
 
     <AppAlert v-if="sent" tone="good" title="Check your email">

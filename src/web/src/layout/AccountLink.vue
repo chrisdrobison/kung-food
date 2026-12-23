@@ -22,6 +22,6 @@ const accessibleName = computed(() => {
     :accessible-name="accessibleName"
     :layout="layout === 'tab' ? 'stacked' : 'inline'"
   >
-    <template #icon><AppAvatar :name="name" /></template>
+    <template #icon><AppAvatar :name="name" :small="layout === 'tab'" /></template>
   </AppNavItem>
 </template>

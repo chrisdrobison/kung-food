@@ -22,7 +22,7 @@ const formatSavedAt = (savedAt: string) => new Date(savedAt).toLocaleString(unde
     <RouterLink :to="`/recipes/${recipeId}`" class="inline-flex min-h-(--kf-target) items-center gap-1 text-sm text-ink-muted underline" data-back-to-recipe>
       <AppIcon name="lucide:chevron-left" class="size-4" aria-hidden="true" />{{ title || 'Recipe' }}
     </RouterLink>
-    <h1 class="text-2xl font-semibold break-words">
+    <h1 class="text-title font-semibold break-words">
       {{ status === 'failed' ? (notFound ? 'Recipe not found' : 'Could not load the history') : title ? `History of ${title}` : 'History' }}
     </h1>
 

@@ -75,7 +75,7 @@ async function start(whole = false) {
 
 <template>
   <div data-import-choice class="max-w-3xl">
-    <h1 data-page-heading tabindex="-1" class="text-2xl font-semibold">{{ title }}</h1>
+    <h1 data-page-heading tabindex="-1" class="text-title font-semibold">{{ title }}</h1>
     <p class="break-words text-ink-muted" data-import-choice-name>{{ name }}</p>
     <div class="mt-4 space-y-4">
       <div class="sr-only" role="status" aria-live="polite">{{ started }}</div>

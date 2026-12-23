@@ -152,7 +152,7 @@ const buildPageLink = (to: number) => ({ query: { search: shownSearch.value || u
 
 <template>
   <div>
-    <h1 class="text-2xl font-semibold">Accounts</h1>
+    <h1 class="text-title font-semibold">Accounts</h1>
     <AppSearchField v-model="draft" class="mt-3" label="Search by email or name" @clear="clear" @submit="commit" />
     <AppAlert v-if="failed" class="mt-3" tone="caution">Could not load the accounts. Check your connection and reload.</AppAlert>
     <template v-else-if="list">

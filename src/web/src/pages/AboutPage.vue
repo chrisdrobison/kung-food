@@ -8,7 +8,7 @@ const items = [{ label: 'What is Kung Food?', content: 'Household recipes, meal 
 
 <template>
   <div class="p-6">
-    <h1 class="flex items-center gap-2 text-2xl font-semibold"><AppIcon name="lucide:info" />About</h1>
+    <h1 class="flex items-center gap-2 text-title font-semibold"><AppIcon name="lucide:info" />About</h1>
     <AppAccordion class="mt-4 max-w-xl" :items="items" />
     <AppButton class="mt-4" variant="secondary" icon="lucide:house" label="Home" to="/" />
   </div>

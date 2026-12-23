@@ -71,7 +71,7 @@ async function answer(allow: boolean) {
 
 <template>
   <div class="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-4 sm:p-6" data-consent :data-state="state">
-    <p class="font-heading text-xl font-semibold">Kung Food</p>
+    <p class="font-heading text-xl font-bold">Kung Food</p>
 
     <p v-if="state === 'empty'" class="text-ink-muted" data-consent-empty>{{ noRequest }}</p>
     <p v-else-if="state === 'loading'" class="text-ink-muted">Loading…</p>
@@ -80,7 +80,7 @@ async function answer(allow: boolean) {
     <template v-else-if="details">
       <div>
         <div class="flex items-center gap-1">
-          <h1 class="text-2xl font-semibold break-words" data-consent-who>{{ formatAskingTitle(details.clientHost) }}</h1>
+          <h1 class="text-title font-semibold break-words" data-consent-who>{{ formatAskingTitle(details.clientHost) }}</h1>
           <AppInfo label="About connecting an app" data-consent-about>
             <p v-for="line in aboutConsent" :key="line">{{ line }}</p>
           </AppInfo>

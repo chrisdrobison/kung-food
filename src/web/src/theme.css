@@ -8,17 +8,17 @@
 }
 
 @font-face {
-  font-family: 'Space Grotesk Variable';
+  font-family: 'Bricolage Grotesque Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 300 700;
-  src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 200 800;
+  src: url('@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2') format('woff2-variations');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @theme static {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
 
   --color-forest-50: #f0f8f4;
   --color-forest-100: #dff0e8;
@@ -58,14 +58,26 @@
 
   --color-ground: var(--kf-ground);
   --color-surface: var(--kf-surface);
-  --color-sidebar: var(--kf-sidebar);
   --color-sunken: var(--kf-sunken);
   --color-line: var(--kf-line);
   --color-ink: var(--kf-ink);
   --color-ink-muted: var(--kf-muted);
   --color-line-strong: var(--kf-line-strong);
+  --color-edge: var(--kf-edge);
   --color-accent-soft: var(--kf-accent-soft);
   --color-accent-soft-ink: var(--kf-accent-soft-ink);
+  /* Text in the main colour has its own shade: the button's green cannot be read on a dark page. */
+  --text-color-primary: var(--kf-link);
+  --text-title: var(--kf-title);
+
+  --color-bar: var(--kf-bar);
+  --color-bar-ink: var(--kf-bar-ink);
+  --color-bar-muted: var(--kf-bar-muted);
+  --color-bar-line: var(--kf-bar-line);
+  --color-bar-current: var(--kf-bar-current);
+  --color-bar-current-ink: var(--kf-bar-current-ink);
+  --color-mark: var(--kf-mark);
+  --color-mark-ink: var(--kf-mark-ink);
 
   --color-tone-good: var(--kf-good-bg);
   --color-tone-good-ink: var(--kf-good-ink);
@@ -79,33 +91,43 @@
 }
 
 :root {
-  --kf-control: 2.125rem;
-  --kf-control-sm: 1.75rem;
-  --kf-chip: 1.75rem;
+  --kf-control: 2.625rem;
+  --kf-control-sm: 2.125rem;
+  --kf-chip: 2.125rem;
   --kf-hit: 0px;
-  --kf-target: 2.125rem;
-  --kf-row: 2.375rem;
-  --kf-control-text: 0.875rem;
+  --kf-target: 2.625rem;
+  --kf-row: 2.75rem;
+  --kf-control-text: 0.9375rem;
+  --kf-control-sm-text: 0.875rem;
   --kf-chip-text: 0.875rem;
-  --kf-field-text: 0.875rem;
-  --kf-px: 0.625rem;
-  --kf-py: 0.375rem;
+  --kf-field-text: 1rem;
+  --kf-px: 0.875rem;
+  --kf-px-sm: 0.625rem;
+  --kf-py: 0.5rem;
   --kf-py-sm: 0.125rem;
   --kf-icon: 1.25rem;
   --kf-check: 1rem;
   --kf-radius: 0.375rem;
+  --kf-title: 1.875rem;
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --kf-title: 2.25rem;
+  }
 }
 
 @media (pointer: coarse) {
   :root {
-    --kf-control: 2.5rem;
-    --kf-control-sm: 2.5rem;
-    --kf-chip: 2rem;
+    --kf-control: 2.75rem;
+    --kf-control-sm: 2.75rem;
+    --kf-chip: 2.25rem;
     --kf-hit: 2.75rem;
     --kf-target: 2.75rem;
     --kf-row: 2.75rem;
     --kf-field-text: 1rem;
     --kf-px: 0.75rem;
+    --kf-px-sm: 0.75rem;
     --kf-py-sm: 0.25rem;
     --kf-check: 1.25rem;
   }
@@ -113,33 +135,44 @@
 
 :root,
 .light {
-  --kf-ground: #fbfcfa;
+  --kf-ground: #ffffff;
   --kf-surface: #ffffff;
-  --kf-sidebar: #f5f7f3;
-  --kf-sunken: #eff2ed;
+  --kf-sunken: #f1f4f0;
   --kf-line: #dfe5df;
   --kf-line-strong: #7d8b82;
-  --kf-ink: #141d18;
+  --kf-edge: #c3cec6;
+  --kf-ink: #131a16;
   --kf-muted: #56635b;
   --kf-primary: #173f30;
   --kf-on-primary: #ffffff;
-  --kf-accent-soft: #e3efe8;
+  --kf-link: #173f30;
+  --kf-accent-soft: #dff0e8;
   --kf-accent-soft-ink: #173f30;
   --kf-focus: var(--kf-ink);
+
+  --kf-bar: #143629;
+  --kf-bar-ink: #d5e3da;
+  --kf-bar-muted: #b9cfc2;
+  --kf-bar-line: #2f5545;
+  --kf-bar-current: #f5f6f1;
+  --kf-bar-current-ink: #173f30;
+  --kf-bar-focus: #f5f6f1;
+  --kf-mark: #f2b632;
+  --kf-mark-ink: #1b1503;
 
   --kf-good-bg: var(--kf-accent-soft);
   --kf-good-ink: var(--kf-accent-soft-ink);
   --kf-good-line: #c5e1d4;
   --kf-caution-bg: #ffefc9;
-  --kf-caution-ink: #7a4b00;
+  --kf-caution-ink: #6e4300;
   --kf-caution-line: #f0d28a;
-  --kf-bad-bg: #fde8e8;
-  --kf-bad-ink: #9b1c1c;
+  --kf-bad-bg: #fde4e2;
+  --kf-bad-ink: #8f1818;
   --kf-bad-line: #f5c2c2;
 
   --ui-radius: var(--kf-radius);
   --ui-primary: var(--kf-primary);
-  --ui-error: var(--color-red-700);
+  --ui-error: var(--kf-bad-ink);
 
   --ui-bg: var(--kf-surface);
   --ui-bg-muted: var(--kf-ground);
@@ -159,56 +192,68 @@
 }
 
 .dark {
-  --kf-ground: #101412;
-  --kf-surface: #171c19;
-  --kf-sidebar: #0c100e;
-  --kf-sunken: #1f2622;
-  --kf-line: #2a332e;
-  --kf-line-strong: #708077;
-  --kf-ink: #eef2ef;
-  --kf-muted: #a3afa8;
-  --kf-primary: #7fcba5;
-  --kf-on-primary: #08201a;
-  --kf-accent-soft: #1d3a2c;
-  --kf-accent-soft-ink: #b8e8d0;
+  --kf-ground: #111714;
+  --kf-surface: #1c2521;
+  --kf-sunken: #26312c;
+  --kf-line: #2b3631;
+  --kf-line-strong: #7d8f85;
+  --kf-edge: #4a5a52;
+  --kf-ink: #eef2ee;
+  --kf-muted: #a9b7ae;
+  --kf-primary: #2c7657;
+  --kf-on-primary: #ffffff;
+  --kf-link: #8fd3b3;
+  --kf-accent-soft: #1d4030;
+  --kf-accent-soft-ink: #8fd3b3;
+
+  --kf-bar: #0c1f17;
+  --kf-bar-line: #234436;
+  --kf-bar-current: #24503d;
+  --kf-bar-current-ink: #ffffff;
 
   --kf-good-line: #2f5a45;
-  --kf-caution-bg: #40300b;
-  --kf-caution-ink: #ffd98c;
+  --kf-caution-bg: #453411;
+  --kf-caution-ink: #f2c879;
   --kf-caution-line: #6b5215;
-  --kf-bad-bg: #4a1715;
-  --kf-bad-ink: #ffb4ab;
+  --kf-bad-bg: #4d2220;
+  --kf-bad-ink: #ffaaa3;
   --kf-bad-line: #7a2724;
 
-  --ui-error: var(--color-red-400);
+  --ui-error: var(--kf-bad-ink);
 }
 
-/** Cook mode's amber night palette and control sizes, in both app themes. */
+/** The dark green bars have their own focus ring, since the page's is dark on a light theme. */
+.kf-on-bar {
+  --kf-focus: var(--kf-bar-focus);
+}
+
+/** Cook mode's green and saffron palette and control sizes, in both app themes. */
 .kf-night {
   color-scheme: dark;
-  --kf-ground: #121416;
-  --kf-surface: #1c1f23;
-  --kf-sidebar: #121416;
-  --kf-sunken: #24282d;
-  --kf-line: #2e3338;
-  --kf-line-strong: #6b7580;
-  --kf-ink: #f2f3f4;
-  --kf-muted: #a8b0b8;
-  --kf-primary: #ffb020;
-  --kf-on-primary: #1c1f23;
-  --kf-accent-soft: #3a2c0a;
-  --kf-accent-soft-ink: #ffd98c;
+  --kf-ground: #0f261c;
+  --kf-surface: #163627;
+  --kf-sunken: #24503d;
+  --kf-line: #2f5544;
+  --kf-line-strong: #7f9f8f;
+  --kf-edge: #5b7d6c;
+  --kf-ink: #f5f6f1;
+  --kf-muted: #b5c9bd;
+  --kf-primary: #f2b632;
+  --kf-on-primary: #1b1503;
+  --kf-link: #f2b632;
+  --kf-accent-soft: #24503d;
+  --kf-accent-soft-ink: #f5f6f1;
   --kf-focus: var(--kf-ink);
 
-  --kf-good-bg: var(--color-forest-900);
-  --kf-good-ink: var(--color-forest-100);
-  --kf-good-line: var(--color-forest-500);
-  --kf-caution-bg: var(--color-saffron-900);
-  --kf-caution-ink: var(--color-saffron-100);
+  --kf-good-bg: #24503d;
+  --kf-good-ink: #dff0e8;
+  --kf-good-line: #5b7d6c;
+  --kf-caution-bg: #453411;
+  --kf-caution-ink: #f2c879;
   --kf-caution-line: var(--color-saffron-600);
-  --kf-bad-bg: var(--color-red-950);
-  --kf-bad-ink: var(--color-red-100);
-  --kf-bad-line: var(--color-red-700);
+  --kf-bad-bg: #4d2220;
+  --kf-bad-ink: #ffaaa3;
+  --kf-bad-line: #7a2724;
 
   --kf-control: 2.75rem;
   --kf-control-sm: 2.75rem;
@@ -216,9 +261,11 @@
   --kf-hit: 0px;
   --kf-target: 2.75rem;
   --kf-control-text: 1rem;
+  --kf-control-sm-text: 1rem;
   --kf-chip-text: 0.875rem;
   --kf-field-text: 1rem;
   --kf-px: 0.75rem;
+  --kf-px-sm: 0.75rem;
   --kf-py: 0.5rem;
   --kf-py-sm: 0.5rem;
   --kf-icon: 1.5rem;
@@ -226,14 +273,15 @@
 
   --color-ground: var(--kf-ground);
   --color-surface: var(--kf-surface);
-  --color-sidebar: var(--kf-sidebar);
   --color-sunken: var(--kf-sunken);
   --color-line: var(--kf-line);
   --color-ink: var(--kf-ink);
   --color-ink-muted: var(--kf-muted);
   --color-line-strong: var(--kf-line-strong);
+  --color-edge: var(--kf-edge);
   --color-accent-soft: var(--kf-accent-soft);
   --color-accent-soft-ink: var(--kf-accent-soft-ink);
+  --text-color-primary: var(--kf-link);
   --color-tone-good: var(--kf-good-bg);
   --color-tone-good-ink: var(--kf-good-ink);
   --color-tone-good-line: var(--kf-good-line);
@@ -244,7 +292,7 @@
   --color-tone-bad-ink: var(--kf-bad-ink);
   --color-tone-bad-line: var(--kf-bad-line);
   --ui-primary: var(--kf-primary);
-  --ui-error: var(--color-red-400);
+  --ui-error: var(--kf-bad-ink);
   --ui-bg: var(--kf-surface);
   --ui-bg-muted: var(--kf-ground);
   --ui-bg-elevated: var(--kf-sunken);
@@ -283,6 +331,20 @@
 .kf-focus-host:has(:focus-visible) {
   outline: 3px solid var(--kf-focus);
   outline-offset: 2px;
+}
+
+/* Unlayered too, so headings keep their weight whatever utility a page puts on them. */
+h1 {
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+h2,
+h3,
+h4 {
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
 [role='dialog']:focus-visible,

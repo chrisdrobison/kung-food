@@ -25,11 +25,11 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
 const style = computed(() => {
   switch (props.variant) {
     case 'secondary':
-      return { color: 'neutral', variant: 'outline', extra: 'ring-default' } as const
+      return { color: 'neutral', variant: 'outline', extra: 'ring-edge' } as const
     case 'quiet':
       return { color: 'neutral', variant: 'ghost', extra: '' } as const
     case 'danger':
-      return { color: 'error', variant: 'solid', extra: '' } as const
+      return { color: 'error', variant: 'solid', extra: 'bg-tone-bad text-tone-bad-ink hover:bg-tone-bad-line active:bg-tone-bad-line disabled:bg-tone-bad aria-disabled:bg-tone-bad' } as const
     default:
       return { color: 'primary', variant: 'solid', extra: '' } as const
   }
@@ -51,8 +51,10 @@ const style = computed(() => {
     size="md"
     :ui="{ leadingIcon: 'size-(--kf-icon)', trailingIcon: 'size-(--kf-icon)' }"
     :class="[
-      'kf-hit justify-center gap-2 px-(--kf-px) text-(length:--kf-control-text)',
-      props.small ? 'min-h-(--kf-control-sm) min-w-(--kf-control-sm) py-(--kf-py-sm)' : 'min-h-(--kf-control) min-w-(--kf-control) py-(--kf-py)',
+      'kf-hit justify-center gap-2',
+      props.small
+        ? 'min-h-(--kf-control-sm) min-w-(--kf-control-sm) px-(--kf-px-sm) py-(--kf-py-sm) text-(length:--kf-control-sm-text)'
+        : 'min-h-(--kf-control) min-w-(--kf-control) px-(--kf-px) py-(--kf-py) text-(length:--kf-control-text)',
       style.extra,
     ]"
     @click="emit('click', $event)"

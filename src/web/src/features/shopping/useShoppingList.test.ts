@@ -158,6 +158,38 @@ describe('following the shopping list', () => {
   })
 })
 
+describe('the list followed and read from two places at once', () => {
+  it('keeps the newer answer when an older read lands after it', async () => {
+    const { shopping } = await startFollowingList()
+    let answer: (list: ShoppingListDetail) => void = () => {}
+    load.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const opening = shopping.load()
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1))
+    load.mockResolvedValue(makeListAt(3))
+
+    await shopping.refresh()
+    answer(makeListAt(2))
+    await opening
+
+    expect(shopping.list.value?.version).toBe(3)
+  })
+
+  it('goes on following for the one that stays when the other stops', async () => {
+    const { shopping, hub, stop } = await startFollowingList()
+    const stopOther = shopping.follow()
+    load.mockResolvedValue(makeListAt(2))
+
+    stop()
+    hub.emit({ entity: 'shopping-list', version: 2 })
+
+    await vi.waitFor(() => expect(shopping.list.value?.version).toBe(2))
+    stopOther()
+    hub.emit({ entity: 'shopping-list', version: 3 })
+    await Promise.resolve()
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('ticking an item', () => {
   const makeWithItem = (version: number, checked: boolean): ShoppingListDetail => ({
     version,

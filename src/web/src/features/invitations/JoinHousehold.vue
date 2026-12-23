@@ -61,12 +61,12 @@ async function join() {
 <template>
   <div class="space-y-4 p-4 md:p-6 sm:max-w-xl" data-invitation-page>
     <template v-if="refusal">
-      <h1 ref="heading" tabindex="-1" class="text-2xl font-semibold outline-none" data-invitation-refusal>{{ notUsable }}</h1>
+      <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none" data-invitation-refusal>{{ notUsable }}</h1>
       <AppButton v-if="session.status === 'signedIn'" variant="secondary" label="Go to recipes" to="/recipes" />
       <AppButton v-else variant="secondary" label="Sign in" :to="{ path: '/sign-in' }" />
     </template>
     <template v-else>
-      <h1 ref="heading" tabindex="-1" class="text-2xl font-semibold outline-none">{{ invitedHeading }}</h1>
+      <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none">{{ invitedHeading }}</h1>
       <AppButton v-if="session.status === 'signedIn'" label="Join" :loading="working" data-invitation-join @click="join" />
       <template v-else>
         <p>{{ invitedLine }}</p>

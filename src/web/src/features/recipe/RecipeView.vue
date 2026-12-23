@@ -93,7 +93,7 @@ const menu = computed<MenuItem[]>(() => {
   <div class="p-4 md:p-6">
     <header class="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-rows-[auto_1fr]" data-recipe-header>
       <div class="min-w-0 space-y-2 sm:row-start-1">
-        <h1 class="text-2xl font-semibold break-words">{{ recipe.title }}</h1>
+        <h1 class="text-title font-semibold break-words">{{ recipe.title }}</h1>
         <RecipeCopiedFromLine :copied-from="recipe.copiedFrom" />
         <RecipeSourceLine :source="recipe.source" />
         <RecipeFactsRow :recipe="recipe" :factor="factor" />

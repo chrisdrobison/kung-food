@@ -25,7 +25,11 @@ public sealed class ShoppingScreen(Device device)
     public async Task OpenAsync()
     {
         await device
-            .Page.GetByRole(AriaRole.Link, new() { Name = "Shopping", Exact = true })
+            // The side bar's name also says how many items are left to buy.
+            .Page.GetByRole(
+                AriaRole.Link,
+                new() { NameRegex = new Regex("^Shopping(, \\d+ to buy)?$") }
+            )
             .Locator("visible=true")
             .ClickAsync();
         await Expect(device.Page).ToHaveURLAsync(new Regex("/shopping$"));

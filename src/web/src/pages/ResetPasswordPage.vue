@@ -40,8 +40,8 @@ async function submit() {
 <template>
   <div class="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-4 sm:p-6">
     <div>
-      <p class="font-heading text-xl font-semibold">Kung Food</p>
-      <h1 class="mt-4 text-2xl font-semibold">Set a new password</h1>
+      <p class="font-heading text-xl font-bold">Kung Food</p>
+      <h1 class="mt-4 text-title font-semibold">Set a new password</h1>
     </div>
 
     <template v-if="unusable">

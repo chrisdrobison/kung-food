@@ -20,6 +20,6 @@ withDefaults(
 
 <template>
   <UFormField :label="label" :hint="hint" :error="error" :ui="{ label: hideLabel ? 'sr-only' : 'block flex-1 pb-1', container: 'mt-0' }">
-    <UTextarea v-model="model" :name="name" :rows="rows" :disabled="disabled" size="md" class="w-full" :ui="{ base: 'px-(--kf-px) py-(--kf-py) text-(length:--kf-field-text)' }" />
+    <UTextarea v-model="model" :name="name" :rows="rows" :disabled="disabled" size="md" class="w-full" :ui="{ base: 'px-(--kf-px) py-(--kf-py) text-(length:--kf-field-text) md:text-(length:--kf-field-text)' }" />
   </UFormField>
 </template>
