@@ -139,7 +139,7 @@ describe('the filters without a connection', () => {
     await vi.waitFor(() => expect(titles(app.root)).toEqual(['Curry']))
     await openPanel(app.root)
     expect(document.body.querySelector('[data-pantry-reason]')!.textContent).toContain('The pantry needs a connection.')
-    expect(document.body.querySelector('[data-cookbook-offline]')!.textContent).toBe('Cookbooks need a connection.')
+    await vi.waitFor(() => expect(document.body.querySelector('[data-cookbook-offline]')?.textContent).toBe('Cookbooks need a connection.'))
   })
 })
 

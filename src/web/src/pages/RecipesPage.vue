@@ -186,6 +186,11 @@ const statusText = computed(() => {
   return [listText, pantryText.value].filter(Boolean).join(' ')
 })
 
+const statusTextShown = computed(() => !!statusText.value && !(filterOpen.value && wide.value))
+const pantryLinkShown = computed(() => wantsPantry.value && pantryProblem.value === 'empty' && !(filterOpen.value && wide.value))
+const clearShown = computed(() => noMatch.value || !!cookbookProblem.value)
+const statusRowShown = computed(() => statusTextShown.value || pantryLinkShown.value || clearShown.value)
+
 const householdTags = computed<TagCount[]>(() => (groups.loaded ? groups.tags : countTags(recipes.value ?? [])))
 const counted = computed(() => found.value ?? [])
 const cookbookCounts = computed(() => countByCookbook(counted.value, applied.value, fits.value))
@@ -424,12 +429,12 @@ async function showSavedVerdicts() {
           Searching the recipes kept on this device.
         </AppAlert>
         <AppAlert v-else-if="fromCache" tone="caution">Showing the recipes saved on this device. You may be offline.</AppAlert>
-        <div class="flex flex-wrap items-center gap-x-3 empty:hidden">
-          <p role="status" data-search-status :class="(filterOpen && wide) || !statusText ? 'sr-only' : noMatch ? '' : 'text-sm text-ink-muted'">{{ statusText }}</p>
-          <RouterLink v-if="wantsPantry && pantryProblem === 'empty' && !(filterOpen && wide)" to="/pantry" class="inline-flex min-h-(--kf-hit) items-center text-sm underline" data-pantry-link
+        <div :class="statusRowShown ? 'flex flex-wrap items-center gap-x-3' : 'sr-only'">
+          <p role="status" data-search-status :class="!statusTextShown ? 'sr-only' : noMatch ? '' : 'text-sm text-ink-muted'">{{ statusText }}</p>
+          <RouterLink v-if="pantryLinkShown" to="/pantry" class="inline-flex min-h-(--kf-hit) items-center text-sm underline" data-pantry-link
             >Open the pantry</RouterLink
           >
-          <AppButton v-if="noMatch || cookbookProblem" variant="quiet" small label="Clear" aria-label="Clear search and filters" data-clear-filters @click="clearAll" />
+          <AppButton v-if="clearShown" variant="quiet" small label="Clear" aria-label="Clear search and filters" data-clear-filters @click="clearAll" />
         </div>
         <AppAlert v-if="wantsPantry && pantryProblem === 'failed'" title="Could not check the pantry" data-pantry-failed>{{ pantry.message.value }}</AppAlert>
         <AppAlert v-if="term && search.failure.value" title="Could not search your recipes">{{ search.failure.value.message }}</AppAlert>
