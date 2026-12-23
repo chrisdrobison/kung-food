@@ -1,5 +1,4 @@
-import { enableAutoUnmount } from '@vue/test-utils'
-import { afterEach } from 'vitest'
+import { afterAll, afterEach } from 'vitest'
 
 class ResizeObserverStub {
   observe() {}
@@ -40,5 +39,13 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-// After the hook above, because hooks run last first: the apps go before the page is emptied.
-enableAutoUnmount(afterEach)
+// Node's intervals outlive the test page, so one left by a mounted app would run with no document.
+const startInterval = globalThis.setInterval
+const intervals: ReturnType<typeof setInterval>[] = []
+globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
+  const interval = startInterval(...args)
+  intervals.push(interval)
+  return interval
+}) as typeof setInterval
+
+afterAll(() => intervals.forEach((interval) => clearInterval(interval)))
