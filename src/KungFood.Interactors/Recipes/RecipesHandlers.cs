@@ -317,6 +317,50 @@ public static class RecipesHandlers
         return Result.Ok(RecipeScaling.Scale(recipe, factor.Value, query.Units));
     }
 
+    public static async Task<Result<PrintableRecipe>> Handle(
+        GetPrintableRecipe query,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
+        IFoodCatalogue foods,
+        IHouseholdFoodWeightRepository weights,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        if (
+            await recipes.FindAsync(householdId, query.RecipeId, cancellationToken) is not { } found
+        )
+            return Result.Fail<PrintableRecipe>(new NoSuchRecipe());
+
+        var factor = query.Scale is null
+            ? Rational.One
+            : IngredientLineParser.ParseAmount(query.Scale) ?? Rational.Zero;
+        if (!RecipeAmounts.IsScale(factor))
+            return Result.Fail<PrintableRecipe>(
+                new RecipeScaleInvalid(
+                    "The scale must be an exact amount above 0, such as 3/2, 2 or 1.5."
+                )
+            );
+
+        var recipe = await RecipeReading.WithFoodsAsync(
+            found,
+            householdId,
+            foods,
+            weights,
+            cancellationToken
+        ) with
+        {
+            Photo = await photos.FindAsync(householdId, found.Id, cancellationToken),
+        };
+        return Result.Ok(
+            new PrintableRecipe(
+                recipe,
+                factor,
+                RecipeAmounts.ShowIngredients(recipe, factor, query.View)
+            )
+        );
+    }
+
     private static Result<Rational> ResolveScaleFactor(Recipe recipe, GetScaledRecipe query)
     {
         if (query.Scale is not null && query.Servings is not null)

@@ -25,16 +25,19 @@ public static class RecipeScaling
             ]
         );
 
+    /// <summary>Writes the line's words after its amount: the food and its note, or the original text when it has no food.</summary>
+    internal static string FormatLabel(IngredientLine line) =>
+        line.Food is null ? line.Text
+        : line.Note is null ? line.Food
+        : $"{line.Food}, {line.Note}";
+
     private static ScaledIngredientLine Scale(
         IngredientLine line,
         Rational factor,
         RecipeUnits units
     )
     {
-        var label =
-            line.Food is null ? line.Text
-            : line.Note is null ? line.Food
-            : $"{line.Food}, {line.Note}";
+        var label = FormatLabel(line);
         if (line.Quantity is not { } quantity)
             return new ScaledIngredientLine(line.Id, "", label, false, line.Text);
 

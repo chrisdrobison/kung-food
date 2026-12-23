@@ -29,6 +29,8 @@ Issue 494, the printable cookbook item of epic 35, on top of [ADR 0041](0041-coo
 
 Printing a shared cookbook, the public page's print, printing one recipe, a PDF made on the server, page numbers in the contents, a running header or footer, choosing recipes or sections, scale, units or weights, a cover photo, two recipes to a page, an MCP tool.
 
+Added later: printing one recipe is built, see [ADR 0168](0168-printing-a-recipe.md).
+
 ## Not chosen
 
 1. **A PDF made on the server with a library.** A dependency, fonts and a layout engine for what the browser already does, and a file that is a second copy of the recipes.

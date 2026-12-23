@@ -1,0 +1,102 @@
+<article class="recipe" id="@(Recipe.Number is null ? null : $"recipe-{Recipe.Number}")">
+    @if (Recipe.Part is not null)
+    {
+        <h2 class="part">@Recipe.Part</h2>
+    }
+    <header class="head">
+        @if (Recipe.Number is null)
+        {
+            <h1>@Recipe.Title</h1>
+        }
+        else
+        {
+            <h2><span>@Recipe.Number</span> @Recipe.Title</h2>
+        }
+        @if (Recipe.Facts.Count > 0)
+        {
+            <dl class="facts">
+                @foreach (var fact in Recipe.Facts)
+                {
+                    <div><dt>@fact.Label</dt><dd>@fact.Value</dd></div>
+                }
+            </dl>
+        }
+        @if (Recipe.ScaledLine is not null)
+        {
+            <p>@Recipe.ScaledLine</p>
+        }
+    </header>
+    @if (Recipe.Photo is { } photo)
+    {
+        <img class="photo" src="@photo.Src" alt="@Recipe.Title" width="@photo.Width" height="@photo.Height" loading="eager">
+    }
+    <div class="cols">
+        @if (Recipe.Ingredients.Count > 0)
+        {
+            <section>
+                <h3>Ingredients</h3>
+                @foreach (var group in Recipe.Ingredients)
+                {
+                    @if (group.Name is not null)
+                    {
+                        <h4>@group.Name</h4>
+                    }
+                    <ul class="ingredients">
+                        @foreach (var line in group.Lines)
+                        {
+                            @if (line.Remark is null)
+                            {
+                                <li>@line.Text</li>
+                            }
+                            else
+                            {
+                                <li>@line.Text<br><small>@line.Remark</small></li>
+                            }
+                        }
+                    </ul>
+                }
+                @if (Recipe.WeightNote is not null)
+                {
+                    <p><small>@Recipe.WeightNote</small></p>
+                }
+            </section>
+        }
+        @if (Recipe.Steps.Count > 0)
+        {
+            <section>
+                <h3>Method</h3>
+                @foreach (var group in Recipe.Steps)
+                {
+                    @if (group.Name is not null)
+                    {
+                        <h4>@group.Name</h4>
+                    }
+                    <ol class="steps">
+                        @foreach (var step in group.Items)
+                        {
+                            <li>@step</li>
+                        }
+                    </ol>
+                }
+            </section>
+        }
+    </div>
+    @if (Recipe.Notes.Count > 0)
+    {
+        <section class="notes">
+            <h3>Notes</h3>
+            @foreach (var note in Recipe.Notes)
+            {
+                <p>@note</p>
+            }
+        </section>
+    }
+    @if (Recipe.SourceHost is not null)
+    {
+        <p class="source">From @Recipe.SourceHost</p>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public required PrintRecipeView Recipe { get; set; }
+}

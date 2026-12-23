@@ -1,0 +1,27 @@
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="light">
+    <title>@Model.Recipe.Title</title>
+    <style>@((MarkupString)PrintPageStyles.Css)</style>
+</head>
+<body>
+    <div class="bar">
+        <button type="button" id="print">Print</button>
+        @if (Model.ToggleHref is not null)
+        {
+            <a href="@Model.ToggleHref">@(Model.ShowsPhotos ? "Leave out photo" : "Show photo")</a>
+        }
+        <p>To save a PDF, choose Save as PDF in the print dialog.</p>
+    </div>
+    <PrintedRecipe Recipe="Model.Recipe" />
+    @((MarkupString)("<script>" + PrintPageScript.Js + "</script>"))
+</body>
+</html>
+
+@code {
+    [Parameter, EditorRequired] public required PrintRecipePageView Model { get; set; }
+}

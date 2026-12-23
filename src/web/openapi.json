@@ -11011,6 +11011,106 @@
         }
       }
     },
+    "/api/households/{householdId}/recipes/{recipeId}/print": {
+      "get": {
+        "tags": [
+          "PrintedRecipes"
+        ],
+        "summary": "Prints a recipe.",
+        "description": "The recipe as HTML for the browser\u0027s print dialog, its ingredients worked out at a scale and in units as the recipe page shows them. Amounts written in the method stay as written.",
+        "operationId": "PrintRecipe",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recipeId",
+            "in": "path",
+            "description": "The recipe\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scale",
+            "in": "query",
+            "description": "An exact amount to scale by, such as 3/2; the default is 1.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "units",
+            "in": "query",
+            "description": "What the amounts are shown in; the default is US units.",
+            "schema": {
+              "default": "Us",
+              "$ref": "#/components/schemas/RecipeAmountView"
+            }
+          },
+          {
+            "name": "photos",
+            "in": "query",
+            "description": "False leaves the recipe\u0027s photo out; the default is to show it.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page, as HTML.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The scale is not an exact amount above 0, or the units are unknown.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such recipe in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/calendar/{secret}.ics": {
       "get": {
         "tags": [
@@ -22255,6 +22355,15 @@
         },
         "description": "The public link of a cookbook: where its page is, or nothing when the page is off."
       },
+      "RecipeAmountView": {
+        "enum": [
+          "Us",
+          "Metric",
+          "Grams",
+          "Ounces"
+        ],
+        "type": "string"
+      },
       "RecipeChangeDetail": {
         "required": [
           "kind",
@@ -24805,6 +24914,9 @@
     },
     {
       "name": "PrintedCookbooks"
+    },
+    {
+      "name": "PrintedRecipes"
     },
     {
       "name": "PublicCalendarFeed"

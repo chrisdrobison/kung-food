@@ -116,6 +116,13 @@ internal static class Problems
         "The household has no recipe with that id, whether reading, editing or deleting it, or adding it to a menu. Another household's recipe is the same response, and so is a recipe that was already deleted. For `shared-cookbooks` it is also a recipe that is not in the cookbook."
     );
 
+    internal static readonly Problem RecipeScaleInvalid = new(
+        "urn:kungfood:problem:recipe-scale-invalid",
+        "That scale cannot be used",
+        StatusCodes.Status400BadRequest,
+        "The `scale` of `GET .../recipes/{recipeId}/print` is not an exact amount above 0 with a numerator and a denominator of at most 30 digits, such as `3/2`, `2` or `1.5`."
+    );
+
     internal static readonly Problem NoSuchRecipeVersion = new(
         "urn:kungfood:problem:no-such-recipe-version",
         "No such recipe version",
