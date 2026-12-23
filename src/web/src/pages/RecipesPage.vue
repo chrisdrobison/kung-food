@@ -227,32 +227,33 @@ const statusText = computed(() => {
   <div class="p-4 md:p-6">
     <!-- Two lines when a side panel leaves too little room for one. -->
     <div class="@container">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 lg:@min-[44rem]:flex-nowrap">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 lg:@min-[52rem]:flex-nowrap">
         <div class="flex items-baseline gap-2">
           <h1 class="text-title font-semibold">Recipes</h1>
           <span v-if="desktop && recipes?.length" class="text-lg text-ink-muted tabular-nums" data-recipe-count>{{ recipes.length }}</span>
         </div>
         <template v-if="recipes && recipes.length > 0">
-          <AppMenu label="Add a recipe" :items="addItems" class="order-2 ml-auto lg:@min-[44rem]:order-4">
+          <AppMenu label="Add a recipe" :items="addItems" class="order-2 ml-auto lg:@min-[52rem]:order-4">
             <template #trigger>
               <AppButton v-if="desktop" label="Add" icon="lucide:plus" aria-label="Add a recipe" data-add-recipe />
               <AppIconButton v-else icon="lucide:plus" label="Add a recipe" variant="primary" full data-add-recipe />
             </template>
           </AppMenu>
-          <div class="order-3 flex w-full items-center gap-2 lg:@min-[44rem]:w-auto lg:@min-[44rem]:flex-1 lg:@min-[44rem]:justify-end">
+          <div class="order-3 flex w-full items-center gap-2 lg:@min-[52rem]:w-auto lg:@min-[52rem]:flex-1 lg:@min-[52rem]:justify-end">
             <AppSearchField
               v-model="draft"
               label="Search recipes"
               placeholder="Search recipes"
               hide-label
               :maxlength="searchMaxLength"
-              class="min-w-0 flex-1 lg:@min-[44rem]:max-w-md lg:@min-[44rem]:basis-96"
+              class="min-w-0 flex-1 lg:@min-[52rem]:max-w-md lg:@min-[52rem]:basis-96"
               data-testid="recipe-search"
               @clear="clear"
               @submit="commit"
             />
             <AppToggleChip
               v-if="desktop"
+              class="shrink-0"
               icon="lucide:chef-hat"
               label="What can I make"
               :pressed="pantryOn"
@@ -264,6 +265,7 @@ const statusText = computed(() => {
               variant="secondary"
               :label="filtersOn > 0 ? `Filter · ${filtersOn}` : 'Filter'"
               icon="lucide:sliders-horizontal"
+              class="shrink-0"
               :aria-label="filterName"
               data-filter-open
               @click="filterOpen = true"
