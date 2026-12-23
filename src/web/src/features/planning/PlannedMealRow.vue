@@ -5,13 +5,13 @@ import type { Fraction, PlannedMealDetail, WeekPlanDetail } from '@/api'
 import CookLogDialog from '@/features/cookLog/CookLogDialog.vue'
 import { formatScaleText, getVerdictTone } from '@/features/cookLog/cookLog'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import RecipeCover from '@/features/recipe/cover/RecipeCover.vue'
 import { buildPhotoFacts } from '@/features/recipe/photo/recipePhoto'
 import { formatFactor, formatMinutes } from '@/features/recipe/servings'
 import { parseScale } from '@/features/recipe/recipeModel'
 import AppButton from '@/ui/AppButton.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppDialog from '@/ui/AppDialog.vue'
-import AppIcon from '@/ui/AppIcon.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppPhoto from '@/ui/AppPhoto.vue'
 import PlannedMealConflicts from './PlannedMealConflicts.vue'
@@ -131,8 +131,8 @@ async function removeMeal() {
         :webp="facts.sources?.webp"
         :src="facts.sources?.src"
       />
-      <span v-else class="flex size-full items-center justify-center bg-sunken text-ink-muted" data-planned-photo-empty aria-hidden="true">
-        <AppIcon name="lucide:image" class="size-6" />
+      <span v-else class="block size-full" data-planned-photo-empty aria-hidden="true">
+        <RecipeCover :title="name" />
       </span>
     </RouterLink>
     <div class="min-w-0 space-y-1">

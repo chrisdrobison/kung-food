@@ -17,7 +17,7 @@ import { TAG_FILTER_MAX, countTags, renameTagIn, buildTagKey, parseTagsFromAddre
 import { useCookbooksAndTagsStore } from '@/features/recipe/useCookbooksAndTagsStore'
 import { useRecipeList } from '@/features/recipe/useRecipes'
 import { useRecipeSearch } from '@/features/recipe/useRecipeSearch'
-import { useMediaQuery } from '@/layout/useMediaQuery'
+import { useMediaQuery } from '@/ui/useMediaQuery'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
@@ -225,59 +225,62 @@ const statusText = computed(() => {
 
 <template>
   <div class="p-4 md:p-6">
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 lg:flex-nowrap">
-      <div class="flex items-baseline gap-2">
-        <h1 class="text-title font-semibold">Recipes</h1>
-        <span v-if="desktop && recipes?.length" class="text-lg text-ink-muted tabular-nums" data-recipe-count>{{ recipes.length }}</span>
-      </div>
-      <template v-if="recipes && recipes.length > 0">
-        <AppMenu label="Add a recipe" :items="addItems" class="order-2 ml-auto lg:order-4">
-          <template #trigger>
-            <AppButton v-if="desktop" label="Add" icon="lucide:plus" aria-label="Add a recipe" data-add-recipe />
-            <AppIconButton v-else icon="lucide:plus" label="Add a recipe" variant="primary" full data-add-recipe />
-          </template>
-        </AppMenu>
-        <div class="order-3 flex w-full items-center gap-2 lg:w-auto lg:flex-1 lg:justify-end">
-          <AppSearchField
-            v-model="draft"
-            label="Search recipes"
-            placeholder="Search recipes"
-            hide-label
-            :maxlength="searchMaxLength"
-            class="min-w-0 flex-1 lg:max-w-md lg:flex-none lg:basis-96"
-            data-testid="recipe-search"
-            @clear="clear"
-            @submit="commit"
-          />
-          <AppToggleChip
-            v-if="desktop"
-            icon="lucide:chef-hat"
-            label="What can I make"
-            :pressed="pantryOn"
-            data-pantry-sort
-            @toggle="togglePantry"
-          />
-          <AppButton
-            v-if="desktop"
-            variant="secondary"
-            :label="filtersOn > 0 ? `Filter · ${filtersOn}` : 'Filter'"
-            icon="lucide:sliders-horizontal"
-            :aria-label="filterName"
-            data-filter-open
-            @click="filterOpen = true"
-          />
-          <AppIconButton
-            v-else
-            icon="lucide:sliders-horizontal"
-            :label="filterName"
-            :badge="filtersOn"
-            variant="secondary"
-            full
-            data-filter-open
-            @click="filterOpen = true"
-          />
+    <!-- Two lines when a side panel leaves too little room for one. -->
+    <div class="@container">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 lg:@min-[44rem]:flex-nowrap">
+        <div class="flex items-baseline gap-2">
+          <h1 class="text-title font-semibold">Recipes</h1>
+          <span v-if="desktop && recipes?.length" class="text-lg text-ink-muted tabular-nums" data-recipe-count>{{ recipes.length }}</span>
         </div>
-      </template>
+        <template v-if="recipes && recipes.length > 0">
+          <AppMenu label="Add a recipe" :items="addItems" class="order-2 ml-auto lg:@min-[44rem]:order-4">
+            <template #trigger>
+              <AppButton v-if="desktop" label="Add" icon="lucide:plus" aria-label="Add a recipe" data-add-recipe />
+              <AppIconButton v-else icon="lucide:plus" label="Add a recipe" variant="primary" full data-add-recipe />
+            </template>
+          </AppMenu>
+          <div class="order-3 flex w-full items-center gap-2 lg:@min-[44rem]:w-auto lg:@min-[44rem]:flex-1 lg:@min-[44rem]:justify-end">
+            <AppSearchField
+              v-model="draft"
+              label="Search recipes"
+              placeholder="Search recipes"
+              hide-label
+              :maxlength="searchMaxLength"
+              class="min-w-0 flex-1 lg:@min-[44rem]:max-w-md lg:@min-[44rem]:basis-96"
+              data-testid="recipe-search"
+              @clear="clear"
+              @submit="commit"
+            />
+            <AppToggleChip
+              v-if="desktop"
+              icon="lucide:chef-hat"
+              label="What can I make"
+              :pressed="pantryOn"
+              data-pantry-sort
+              @toggle="togglePantry"
+            />
+            <AppButton
+              v-if="desktop"
+              variant="secondary"
+              :label="filtersOn > 0 ? `Filter · ${filtersOn}` : 'Filter'"
+              icon="lucide:sliders-horizontal"
+              :aria-label="filterName"
+              data-filter-open
+              @click="filterOpen = true"
+            />
+            <AppIconButton
+              v-else
+              icon="lucide:sliders-horizontal"
+              :label="filterName"
+              :badge="filtersOn"
+              variant="secondary"
+              full
+              data-filter-open
+              @click="filterOpen = true"
+            />
+          </div>
+        </template>
+      </div>
     </div>
     <RouterLink
       v-if="!desktop && activity.total > 0"

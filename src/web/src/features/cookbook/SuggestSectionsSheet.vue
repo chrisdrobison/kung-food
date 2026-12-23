@@ -8,7 +8,7 @@ import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppField from '@/ui/AppField.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
-import AppSheet from '@/ui/AppSheet.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { type SuggestedSection, getFailureMessage, formatRecipeCount } from './cookbookSource'
 import type { AcceptedSections, SectionSuggestion } from './useCookbookRecipes'
@@ -144,7 +144,7 @@ const focusAfterClose = () => (focusTarget.value ? props.focusAfter?.(focusTarge
 </script>
 
 <template>
-  <AppSheet v-model:open="open" title="Suggest sections" :focus-after-close="focusAfterClose">
+  <AppSidePanel v-model:open="open" title="Suggest sections" :focus-after-close="focusAfterClose">
     <p v-if="stage === 'asking'" class="text-ink-muted" role="status" data-suggest-asking>Sorting the recipes…</p>
 
     <div v-else-if="stage === 'failed'" class="space-y-3" data-suggest-failed>
@@ -206,5 +206,5 @@ const focusAfterClose = () => (focusTarget.value ? props.focusAfter?.(focusTarge
         <AppButton type="submit" label="Use these sections" :loading="working" :disabled="chosen.length === 0" data-suggest-confirm />
       </div>
     </form>
-  </AppSheet>
+  </AppSidePanel>
 </template>

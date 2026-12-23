@@ -1,4 +1,5 @@
 import { defineComponent, h, ref, type VNode } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountApp } from '@/test/mountApp'
 import { expectToast, readToasts } from '@/test/toasts'
@@ -75,5 +76,64 @@ describe('a toast', () => {
 
     await vi.waitFor(() => expect(readOut('polite')).toEqual(['Copied.']))
     expect(readOut('assertive')).toEqual(['Could not save You are offline.'])
+  })
+})
+
+const findUndoButtons = () => [...document.querySelectorAll<HTMLButtonElement>('[role="region"] li button')].filter((button) => button.textContent?.trim() === 'Undo')
+
+async function findUndo() {
+  await vi.waitFor(() => expect(findUndoButtons()).toHaveLength(1))
+  return findUndoButtons()[0]!
+}
+
+describe('offerUndo', () => {
+  it('keeps only the last change to undo', async () => {
+    const toast = open().toast
+    const first = vi.fn()
+    const second = vi.fn()
+    toast.offerUndo('Removed Peas.', first)
+    await findUndo()
+    toast.offerUndo('Removed Rice.', second)
+    await vi.waitFor(() => expect(readToasts()).toEqual(['Removed Rice.']))
+
+    ;(await findUndo()).click()
+
+    expect(first).not.toHaveBeenCalled()
+    expect(second).toHaveBeenCalledOnce()
+  })
+
+  it('undoes once, then says so', async () => {
+    const toast = open().toast
+    const undo = vi.fn(async () => null)
+    toast.offerUndo('Removed Peas.', undo)
+    const button = await findUndo()
+
+    button.click()
+    button.click()
+    await flushPromises()
+
+    expect(undo).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(readToasts()).toEqual(['Undone.']))
+  })
+
+  it('says why when the undo is refused', async () => {
+    const toast = open().toast
+    toast.offerUndo('Removed Peas.', async () => 'That location is gone.')
+
+    ;(await findUndo()).click()
+
+    await expectToast('That location is gone.')
+  })
+
+  it('takes a waiting Undo away', async () => {
+    const toast = open().toast
+    const undo = vi.fn()
+    toast.offerUndo('Removed Peas.', undo)
+    await findUndo()
+
+    toast.takeUndo()
+
+    await vi.waitFor(() => expect(readToasts()).toEqual([]))
+    expect(undo).not.toHaveBeenCalled()
   })
 })

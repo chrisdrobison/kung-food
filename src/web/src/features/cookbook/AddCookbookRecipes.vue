@@ -92,7 +92,7 @@ async function choose(recipe: RecipeListItem) {
           data-add-row
           :data-recipe-id="recipe.id"
         >
-          <RecipeThumbnail :household-id="household.householdId" :recipe-id="recipe.id" :photo="recipe.photo" />
+          <RecipeThumbnail :household-id="household.householdId" :recipe-id="recipe.id" :title="recipe.title" :photo="recipe.photo" />
           <span class="min-w-0 flex-1 break-words font-semibold">{{ recipe.title }}</span>
           <AppButton
             v-if="held.has(recipe.id)"

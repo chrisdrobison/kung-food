@@ -7,7 +7,7 @@ import type { PantryFood } from '@/features/pantry/pantryFoods'
 import { usePantry } from '@/features/pantry/usePantry'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppSheet from '@/ui/AppSheet.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 
 defineProps<{ foods: PantryFood[]; tooLong: number }>()
@@ -50,7 +50,7 @@ async function confirm() {
 </script>
 
 <template>
-  <AppSheet v-model:open="open" title="Put in pantry">
+  <AppSidePanel v-model:open="open" title="Put in pantry">
     <p v-if="status === 'loading' || status === 'idle'" class="text-ink-muted">Loading the pantry…</p>
     <AppAlert v-else-if="status === 'failed'" data-pantry-put-problem>{{ problem }}</AppAlert>
     <p v-else-if="locations.length === 0" class="space-y-2" data-pantry-put-no-location>
@@ -67,5 +67,5 @@ async function confirm() {
         <AppButton type="submit" label="Put in pantry" :loading="working" :disabled="entries.length === 0" data-pantry-put-confirm />
       </div>
     </form>
-  </AppSheet>
+  </AppSidePanel>
 </template>

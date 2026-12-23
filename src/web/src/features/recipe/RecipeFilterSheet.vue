@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppButton from '@/ui/AppButton.vue'
-import AppSheet from '@/ui/AppSheet.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 import RenameTag from './RenameTag.vue'
 import { buildTagKey, type TagCount } from './tags'
@@ -20,7 +20,7 @@ const open = defineModel<boolean>('open', { default: false })
 </script>
 
 <template>
-  <AppSheet v-model:open="open" title="Filter" data-filter-sheet>
+  <AppSidePanel v-model:open="open" title="Filter" beside data-filter-sheet>
     <div class="space-y-5 pb-2">
       <section class="space-y-2" aria-labelledby="filter-cookbooks" data-cookbook-filter>
         <p id="filter-cookbooks" class="text-sm font-medium">Cookbooks</p>
@@ -56,5 +56,5 @@ const open = defineModel<boolean>('open', { default: false })
         <p role="status" class="text-sm text-ink-muted" data-tag-rename-notice>{{ renameNotice }}</p>
       </section>
     </div>
-  </AppSheet>
+  </AppSidePanel>
 </template>

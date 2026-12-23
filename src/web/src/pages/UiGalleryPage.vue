@@ -16,7 +16,8 @@ import AppPhoto from '@/ui/AppPhoto.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
 import AppSelect from '@/ui/AppSelect.vue'
-import AppSheet from '@/ui/AppSheet.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
+import RecipeCover from '@/features/recipe/cover/RecipeCover.vue'
 import AppStateButton from '@/ui/AppStateButton.vue'
 import AppStepper from '@/ui/AppStepper.vue'
 import AppTabs from '@/ui/AppTabs.vue'
@@ -55,7 +56,14 @@ const unitOptions = [
 ]
 const step = ref('')
 const search = ref('')
-const sheetOpen = ref(false)
+const panelOver = ref(false)
+const panelBeside = ref(false)
+const panelNote = ref('')
+// One title for each drawing, then two that name nothing known and get the plate and the pot.
+const coverTitles = [
+  'Lemon cake', 'Mushroom barley', 'Fish on rice', 'Tomato soup', 'Rye bread', 'Apple cake', 'Chicken thighs',
+  'Beef short plate', 'Spinach', 'Pasta', 'Egg rice', 'Roast vegetables', 'Coffee', 'Weeknight dinner', 'Grandma’s favourite',
+]
 const clicks = ref(0)
 const picked = ref('')
 const menuItems = [
@@ -171,6 +179,8 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
         <AppButton variant="secondary" label="Something worked" @click="toast.say('“Lentil soup” was deleted.')" />
         <AppButton variant="secondary" label="Something failed" @click="toast.fail('That passkey did not sign you in.', 'Could not sign you in')" />
         <AppButton variant="secondary" label="Fail in a dialog" @click="failInDialog = true" />
+        <AppButton variant="secondary" label="Something to undo" @click="toast.offerUndo('Removed Peas from Freezer.', () => {})" />
+        <AppButton variant="secondary" label="An undo that fails" @click="toast.offerUndo('Removed Rice from Cupboard.', async () => 'Could not reach Kung Food.')" />
       </div>
       <AppDialog v-model:open="failInDialog" title="Delete this recipe?">
         <p>The dialog stays open when it fails.</p>
@@ -227,15 +237,41 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
       </AppTabs>
     </section>
 
-    <section class="space-y-3" aria-labelledby="g-sheet">
-      <h2 id="g-sheet" class="text-lg font-semibold">Sheet</h2>
-      <AppButton label="Open sheet" variant="secondary" @click="sheetOpen = true" />
-      <AppSheet v-model:open="sheetOpen" title="Scale this recipe">
-        <div class="space-y-4">
-          <AppSegmentedControl v-model="scale" label="Sheet scale" :options="scaleOptions" />
-          <AppButton label="Done" @click="sheetOpen = false" />
-        </div>
-      </AppSheet>
+    <section class="space-y-3" aria-labelledby="g-panel">
+      <h2 id="g-panel" class="text-lg font-semibold">Side panel</h2>
+      <div class="flex flex-wrap gap-2">
+        <AppButton label="Panel over the page" variant="secondary" @click="panelOver = true" />
+        <AppButton label="Panel beside the page" variant="secondary" @click="panelBeside = true" />
+      </div>
+      <AppSidePanel v-model:open="panelOver" title="Scale this recipe" description="For this cook only.">
+        <template #actions>
+          <AppButton variant="secondary" label="Reset" small @click="scale = scaleOptions[0]!.value" />
+        </template>
+        <AppSegmentedControl v-model="scale" label="Panel scale" :options="scaleOptions" />
+        <template #foot>
+          <AppButton label="Done" @click="panelOver = false" />
+        </template>
+      </AppSidePanel>
+      <AppSidePanel v-model:open="panelBeside" title="Activity" description="The page stays in use." beside>
+        <template #actions>
+          <AppButton variant="secondary" label="Refresh" small @click="toast.say('Refreshed.')" />
+        </template>
+        <AppField v-model="panelNote" label="Note" />
+        <template #foot>
+          <AppButton label="Done" @click="panelBeside = false" />
+        </template>
+      </AppSidePanel>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-covers">
+      <h2 id="g-covers" class="text-lg font-semibold">Covers</h2>
+      <p class="text-ink-muted">For a recipe with no photo.</p>
+      <ul class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+        <li v-for="title in coverTitles" :key="title">
+          <span class="block aspect-4/3 overflow-hidden rounded-lg"><RecipeCover :title="title" /></span>
+          <span class="text-sm">{{ title }}</span>
+        </li>
+      </ul>
     </section>
     <section class="space-y-3" aria-labelledby="g-nav">
       <h2 id="g-nav" class="text-lg font-semibold">Nav item</h2>

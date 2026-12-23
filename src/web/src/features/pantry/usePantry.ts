@@ -1,8 +1,9 @@
 import { ref } from 'vue'
-import type { PantryAmount, PantryDetail, PantryPlacement, PantryStockUpdate, StockState } from '@/api'
+import type { PantryAmount, PantryDetail, PantryPlacement, PantryStockDetail, PantryStockUpdate, StockState } from '@/api'
 import { onHouseholdChanged } from '@/features/household/householdChange'
 import { useLiveStore } from '@/features/live/useLiveStore'
 import { onOfflineCleared } from '@/features/offline/offlineStore'
+import { isSameStock } from './pantryFoods'
 import * as source from './pantrySource'
 
 const pantry = ref<PantryDetail | null>(null)
@@ -61,25 +62,50 @@ export function usePantry() {
     settle()
   }
 
-  async function change(run: () => Promise<PantryDetail>): Promise<boolean> {
+  /** Sends a change and takes its answer. Returns why it failed, without keeping that in `problem`. */
+  async function attempt(run: () => Promise<PantryDetail>): Promise<string | null> {
     const mine = generation
-    problem.value = null
     changing += 1
     try {
       const answer = await run()
       if (mine === generation) adopt(answer)
-      return true
+      return null
     } catch (error) {
-      if (mine === generation) {
-        problem.value = source.getFailureMessage(error)
-        if (source.isGone(error)) void refresh()
-      }
-      return false
+      if (mine === generation && source.isGone(error)) void refresh()
+      return source.getFailureMessage(error)
     } finally {
       changing -= 1
       settle()
     }
   }
+
+  async function change(run: () => Promise<PantryDetail>): Promise<boolean> {
+    const mine = generation
+    problem.value = null
+    const failure = await attempt(run)
+    if (failure !== null && mine === generation) problem.value = failure
+    return failure === null
+  }
+
+  /** Stocks a removed food again where it was, as it was. Returns why it failed. */
+  async function putBack(locationId: string, removed: PantryStockDetail): Promise<string | null> {
+    const mine = generation
+    let added: PantryStockDetail | undefined
+    const failure = await attempt(async () => {
+      const item = removed.foodId ? { foodId: removed.foodId } : { name: removed.name }
+      const answer = await source.stockFood(locationId, item, removed.state)
+      added = answer.locations.find((location) => location.id === locationId)?.stock.find((held) => isSameStock(held, removed))
+      return answer
+    })
+    const { amount, useBy, state } = removed
+    if (failure !== null || mine !== generation || !added || !(amount || useBy)) return failure
+    const stockId = added.id
+    return attempt(() => source.setStocks([{ stockId, state, amount, useBy }]))
+  }
+
+  /** Takes back an add or a restock: sets the state from before, or removes what was added. Returns why it failed. */
+  const revert = (stockId: string, before: StockState | undefined) =>
+    attempt(() => (before ? source.setState(stockId, before) : source.removeStock(stockId)))
 
   /** Reads the pantry again, once, and again if a newer notice arrived meanwhile. Failing quietly leaves what is held. */
   async function refresh() {
@@ -139,6 +165,8 @@ export function usePantry() {
     load,
     follow,
     refresh,
+    putBack,
+    revert,
     addLocation: (name: string) => change(() => source.addLocation(name)),
     reorderLocations: (locationIds: string[]) => change(() => source.reorderLocations(locationIds)),
     renameLocation: (locationId: string, name: string) => change(() => source.renameLocation(locationId, name)),

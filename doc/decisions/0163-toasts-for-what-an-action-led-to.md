@@ -20,3 +20,5 @@ Date: 2026-12-21. Status: accepted.
 2. A failure told in cook mode wears the app's theme, not the night one, because toasts are drawn on the page body.
 
 Added later: see [0165](0165-pantry-add-box.md): a toast can carry an Undo, and the pantry's full-screen add box on a phone says it on a line instead.
+
+Added later: see [0171](0171-side-panel-undo-on-a-toast-and-drawn-covers.md): a toast's Undo is one for the whole app and goes with the household or the sign-in, and on a desktop toasts stand left of an open panel.

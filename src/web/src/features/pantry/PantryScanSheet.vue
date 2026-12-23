@@ -5,7 +5,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
 import AppInfo from '@/ui/AppInfo.vue'
-import AppSheet from '@/ui/AppSheet.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { openDetector, readPhoto, startCamera, type Detector, type RunningCamera } from './barcodeReader'
@@ -183,7 +183,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <AppSheet v-model:open="open" title="Scan a barcode">
+  <AppSidePanel v-model:open="open" title="Scan a barcode">
     <div class="space-y-3" data-pantry-scan>
       <template v-if="step === 'scanning'">
         <div v-show="camera !== 'unavailable'" class="space-y-2">
@@ -251,5 +251,5 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </div>
-  </AppSheet>
+  </AppSidePanel>
 </template>

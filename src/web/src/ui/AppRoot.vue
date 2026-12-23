@@ -4,8 +4,8 @@ import { useToast } from '@nuxt/ui/composables/useToast'
 
 const { toasts } = useToast()
 
-// On a phone a toast sits above the tab bar.
-const toaster = { ui: { viewport: 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] lg:bottom-4' } }
+// On a phone a toast sits above the tab bar; on a desktop it stands left of an open side panel.
+const toaster = { ui: { viewport: 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] lg:right-[calc(var(--kf-panel-width,0px)+1rem)] lg:bottom-4' } }
 </script>
 
 <template>

@@ -4,7 +4,7 @@ import type { CookLogEntryDetail, CookLogPlannedMeal, CookLogVerdictKind, CookLo
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppSelect from '@/ui/AppSelect.vue'
-import AppSheet from '@/ui/AppSheet.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import PantryUseStep from '@/features/pantry/PantryUseStep.vue'
@@ -165,7 +165,7 @@ async function save() {
 </script>
 
 <template>
-  <AppSheet v-model:open="open" :title="step === 'use' ? 'What is left?' : entry ? 'Change this cook' : 'I cooked this'" :portal="portal">
+  <AppSidePanel v-model:open="open" :title="step === 'use' ? 'What is left?' : entry ? 'Change this cook' : 'I cooked this'" :portal="portal">
     <PantryUseStep v-if="step === 'use'" :rows="useRows" :portal="portal" @close="open = false" />
     <form v-else class="space-y-4" data-cook-log-form novalidate @submit.prevent="save">
       <AppField
@@ -216,5 +216,5 @@ async function save() {
         <AppButton type="submit" :label="entry ? 'Save changes' : 'Save'" :loading="working" data-cook-log-save />
       </div>
     </form>
-  </AppSheet>
+  </AppSidePanel>
 </template>

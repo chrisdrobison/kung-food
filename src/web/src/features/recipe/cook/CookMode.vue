@@ -5,8 +5,8 @@ import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppInfo from '@/ui/AppInfo.vue'
-import AppSheet from '@/ui/AppSheet.vue'
-import { useMediaQuery } from '@/layout/useMediaQuery'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
+import { useMediaQuery } from '@/ui/useMediaQuery'
 import CookedThisButton from '@/features/cookLog/CookedThisButton.vue'
 import { useCookLog } from '@/features/cookLog/useCookLog'
 import IngredientAmount from '../IngredientAmount.vue'
@@ -317,11 +317,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
       <AppButton v-else class="min-h-14! text-lg" label="Finish" @click="finishCooking" />
     </footer>
 
-    <AppSheet v-model:open="scaleOpen" title="Scale" portal="#kf-night">
+    <AppSidePanel v-model:open="scaleOpen" title="Scale" portal="#kf-night">
       <RecipeScale v-model="scale" :recipe-yield="recipe.yield" :groups="recipe.groups" :step-groups="recipe.stepGroups" portal="#kf-night" large />
-    </AppSheet>
+    </AppSidePanel>
 
-    <AppSheet v-model:open="panelOpen" title="Ingredients" portal="#kf-night">
+    <AppSidePanel v-model:open="panelOpen" title="Ingredients" portal="#kf-night">
       <section
         v-for="group in recipe.groups"
         :key="group.id"
@@ -347,6 +347,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
       <div v-if="hasEstimate(allIngredients)" class="flex justify-end">
         <AppInfo label="About estimated weights" portal="#kf-night"><p data-weight-note>{{ weightNote }}</p></AppInfo>
       </div>
-    </AppSheet>
+    </AppSidePanel>
   </div>
 </template>

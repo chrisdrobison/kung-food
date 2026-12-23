@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FoundFoodDetail, PantryDetail, PantryLocationDetail } from '@/api'
+import { announceHouseholdChanged } from '@/features/household/householdChange'
 import { useLiveStore } from '@/features/live/useLiveStore'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
@@ -93,6 +94,12 @@ function server(): Answers {
     routes[`DELETE ${pantryPath}/stock/${sid(n)}`] = () => {
       sent.removedStock = sid(n)
       pantry.locations.forEach((l) => (l.stock = l.stock.filter((s) => s.id !== sid(n))))
+      return bump()
+    }
+    routes[`PUT ${pantryPath}/stock`] = async (request) => {
+      const body = (await request.json()) as { entries: (Record<string, unknown> & { stockId: string })[] }
+      sent.stocks = body
+      for (const { stockId, ...values } of body.entries) Object.assign(stockOf(stockId), values)
       return bump()
     }
     routes[`PUT ${pantryPath}/stock/${sid(n)}/food`] = async (request) => {
@@ -853,6 +860,81 @@ describe('the pantry page', () => {
     })
 
     describe('removing a food', () => {
+      const amount = { quantity: { numerator: '1', denominator: '2' }, unit: 'kg' }
+      const findHeld = () => location(lid(1)).stock
+
+      async function removeAndUndo(app: App, name: string) {
+        await chooseFromMenu(rowMenu(app, name), 'Remove from Freezer')
+        await vi.waitFor(() => expect(readToasts()).toEqual([`Removed ${name} from Freezer.`]))
+        clickInToast('Undo')
+      }
+
+      it('is undone with its state, amount and use-by date', async () => {
+        pantry = { locations: [makeFreezer([{ ...makePeas('Low'), amount, useBy: '2026-12-30' }]), makeCupboard()], version: 3 }
+        const app = await openReady()
+
+        await removeAndUndo(app, 'Peas')
+
+        await vi.waitFor(() => expect(readToasts()).toEqual(['Undone.']))
+        expect(findHeld()).toEqual([{ id: sid(2), foodId: 'peas', name: 'Peas', state: 'Low', amount, useBy: '2026-12-30' }])
+        await vi.waitFor(() => expect(row(app, 'peas')!.getAttribute('data-state')).toBe('Low'))
+      })
+
+      it('is undone by stocking it again, when it had no amount or date', async () => {
+        const app = await openReady()
+
+        await removeAndUndo(app, 'Peas')
+
+        await vi.waitFor(() => expect(readToasts()).toEqual(['Undone.']))
+        expect(sent.stock).toEqual({ foodId: 'peas', state: 'Have' })
+        expect(countSent(app, 'PUT', '/pantry/stock')).toBe(0)
+      })
+
+      it('is undone by its name when it is an own item', async () => {
+        pantry = { locations: [makeFreezer([{ id: sid(1), name: 'Grandma’s jam', state: 'Out' }]), makeCupboard()], version: 3 }
+        const app = await openReady()
+
+        await removeAndUndo(app, 'Grandma’s jam')
+
+        await vi.waitFor(() => expect(readToasts()).toEqual(['Undone.']))
+        expect(sent.stock).toEqual({ name: 'Grandma’s jam', state: 'Out' })
+      })
+
+      it.each([
+        ['stocking it', 'POST', `${pantryPath}/locations/${lid(1)}/stock`],
+        ['setting its date', 'PUT', `${pantryPath}/stock`],
+      ])('says why when %s is refused on Undo', async (_, method, path) => {
+        pantry = { locations: [makeFreezer([{ ...makePeas(), useBy: '2026-12-30' }]), makeCupboard()], version: 3 }
+        const app = await openReady({ [`${method} ${path}`]: () => makeProblemResponse(409, 'pantry-full', 'The pantry is full.') })
+
+        await removeAndUndo(app, 'Peas')
+
+        await vi.waitFor(() => expect(readToasts()).toEqual([expect.stringContaining('The pantry is full.')]))
+      })
+
+      it('offers no Undo when it is refused', async () => {
+        const app = await openReady({ [`DELETE ${pantryPath}/stock/${sid(1)}`]: () => makeProblemResponse(500, 'internal', 'Something went wrong. Try again.') })
+
+        await chooseFromMenu(rowMenu(app, 'Peas'), 'Remove from Freezer')
+
+        await expectToast('Something went wrong.')
+        expect(document.querySelector('[role="region"] li')!.textContent).not.toContain('Undo')
+        expect(row(app, 'peas')).not.toBeNull()
+      })
+
+      it.each([
+        ['the household changes', () => announceHouseholdChanged()],
+        ['the device’s data is cleared', () => void clearOffline()],
+      ])('takes the Undo away when %s', async (_, leave) => {
+        const app = await openReady()
+        await chooseFromMenu(rowMenu(app, 'Peas'), 'Remove from Freezer')
+        await vi.waitFor(() => expect(readToasts()).toEqual(['Removed Peas from Freezer.']))
+
+        leave()
+
+        await vi.waitFor(() => expect(readToasts()).toEqual([]))
+      })
+
       const makeStocked = () => {
         pantry = {
           locations: [
@@ -875,7 +957,7 @@ describe('the pantry page', () => {
         await chooseFromMenu(rowMenu(app, 'Peas'), 'Remove from Freezer')
 
         await vi.waitFor(() => expect(row(app, 'peas')).toBeNull())
-        expect(announced(app)).toBe('Removed Peas from Freezer.')
+        await vi.waitFor(() => expect(readToasts()).toEqual(['Removed Peas from Freezer.']))
         await vi.waitFor(() => expect(document.activeElement).toBe(rowMenu(app, 'Rice')))
       })
 
