@@ -32,7 +32,8 @@ public sealed record RecipePantryFit(
         Substitutes substitutes,
         SimilarFoods similar,
         IReadOnlyDictionary<string, DateOnly> dueSoon,
-        IReadOnlySet<string>? ownOnHand = null
+        IReadOnlySet<string>? ownOnHand = null,
+        IReadOnlySet<string>? low = null
     )
     {
         var read = lines
@@ -88,7 +89,17 @@ public sealed record RecipePantryFit(
             fit.ToBuy,
             [.. read.Where(l => l.Fit == LineFit.Substitute).Select(l => l.Food!.Name).Distinct()],
             fit.Unrecognised,
-            [.. read.Select(l => new RecipeLineFit(l.LineId, l.Fit, l.Substitute?.How, l.Similar))],
+            [
+                .. read.Select(l => new RecipeLineFit(
+                    l.LineId,
+                    l.Fit,
+                    l.Substitute?.How,
+                    l.Similar,
+                    l.Fit == LineFit.OnHand
+                        && l.Food is not null
+                        && low?.Contains(l.Food.Id) == true
+                )),
+            ],
             [
                 .. read.Where(l => l.Food is not null && dueSoon.ContainsKey(l.Food.Id))
                     .Select(l => l.Food!)

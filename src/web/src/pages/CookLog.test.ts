@@ -6,7 +6,7 @@ import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { chooseFromMenu, findEntryNamed, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
-import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+import { makeFraction, household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 import { readText } from '@/test/queries'
 
@@ -50,13 +50,41 @@ async function open(extra: Answers = {}) {
   stubContainerWidth(1120)
   const app = await mountRoutedApp(`/recipes/${soupId}`, buildAnswerRoutes(extra), true)
   mounted.push(app)
-  await vi.waitFor(() => expect(app.root.textContent).toContain('Cooked'))
+  await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-header]')).not.toBeNull())
   return app
 }
 
-const sheet = () => document.body.querySelector<HTMLElement>('[data-cook-log-form]')
+type App = Awaited<ReturnType<typeof open>>
+
+const findPanel = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+const findForm = () => document.body.querySelector<HTMLFormElement>('[data-cook-log-form]')
+const listEntries = () => [...document.body.querySelectorAll<HTMLElement>('[data-cook-log-entry]')]
+const readPanelTitle = () => readText(findPanel()!.querySelector('h2'))
+const findVerdictLine = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-verdict-line]')
+const pressInPanel = (selector: string) => findPanel()!.querySelector<HTMLButtonElement>(selector)!.click()
+const pressVerdict = (name: string) => pressInPanel(`button[aria-label="${name}"]`)
+const findVerdict = (name: string) => findPanel()!.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
+
+async function openHistory(app: App) {
+  findVerdictLine(app)!.click()
+  await vi.waitFor(() => expect(listEntries().length).toBeGreaterThan(0))
+}
+
+async function openFormFromMenu(app: App) {
+  await chooseFromMenu(findMenuButton(app.root, 'More for this recipe')!, 'I cooked this')
+  await vi.waitFor(() => expect(findForm()?.querySelectorAll('[data-verdict-eater]')).toHaveLength(2))
+}
+
+function typeInto(selector: string, value: string) {
+  const field = findForm()!.querySelector<HTMLInputElement>(selector)!
+  field.value = value
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+const older: CookLogEntryDetail = { ...entry, id: 'bbbbbbbb-0000-4000-8000-000000000002', cookedOn: '2025-11-20', scale: { numerator: 1, denominator: 1 }, verdicts: [], note: null }
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T12:00:00') })
   entries = [entry]
   detail = { ...soup, cookLog: summary }
   localStorage.clear()
@@ -68,191 +96,253 @@ afterEach(() => {
     app.stop()
     app.unmount()
   })
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
-describe('the cook log on a recipe', () => {
-  it('shows when it was last cooked, how often and each eater latest verdict as words', async () => {
+describe('the verdict line of a recipe', () => {
+  it('shows each latest verdict and the count, and opens How it went with the cooks newest first', async () => {
+    entries = [entry, older]
+    detail = { ...soup, cookLog: { ...summary, timesCooked: 2 } }
     const app = await open()
 
-    const section = app.root.querySelector('[data-cook-log-summary]')!
-    expect(readText(section)).not.toContain('Last cooked')
-    expect(readText(app.root.querySelector('[data-recipe-facts]'))).toMatch(/Cooked .+ ago/)
-    expect(readText(section.querySelector('[data-cook-count]'))).toBe('Cooked once')
-    expect(readText(section.querySelector('[data-latest-verdict]'))).toBe('Robin: Refused')
-    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
-    expect(readText(app.root.querySelector('[data-cook-log-entry]'))).toContain('Doubled for a party')
+    const line = findVerdictLine(app)!
+    expect(readText(line.querySelector('[data-latest-verdict]'))).toContain('Robin refused it')
+    expect(readText(line.querySelector('[data-cook-count]'))).toBe('Cooked 2 times')
+    expect(app.requests.some((request) => request.url.endsWith('/cook-log'))).toBe(false)
+    line.focus()
+    await openHistory(app)
+
+    expect(readPanelTitle()).toBe('How it went')
+    expect(listEntries().map((row) => readText(row.querySelector('[data-cook-date]')))).toEqual(['1 December', '20 November 2025'])
+    expect(readText(listEntries()[0]!)).toContain('Doubled for a party')
+    expect(readText(listEntries()[0]!)).toContain('Robin · Too spicy')
+    pressInPanel('button[aria-label="Close"]')
+    await vi.waitFor(() => expect(findPanel()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(line))
   })
 
-  it('shows nothing about cooking in the facts when the recipe was never cooked', async () => {
+  it('is absent for a recipe never cooked, which keeps I cooked this in the menu', async () => {
     detail = { ...soup }
     entries = []
     const app = await open()
 
-    expect(app.root.querySelector('[data-cook-log-summary]')).toBeNull()
-    expect(app.root.querySelector('[data-cook-log-none]')).toBeNull()
+    expect(findVerdictLine(app)).toBeNull()
     expect(app.root.textContent).not.toContain('Not cooked yet.')
-    expect(readText(app.root.querySelector('main'))).not.toMatch(/Cooked .+ ago/)
+    await openFormFromMenu(app)
+
+    expect(readPanelTitle()).toBe('How was it?')
+    expect(readText(findPanel())).toContain(soup.title)
+    pressInPanel('[data-cook-log-cancel]')
+    await vi.waitFor(() => expect(findPanel()).toBeNull())
   })
 
-  it('records a cook with a verdict for one eater and shows the new summary', async () => {
-    let sent: unknown = null
-    const app = await open({
-      [`POST ${logPath}`]: async (request) => {
-        sent = await request.json()
-        const saved: CookLogEntryDetail = {
-          ...entry,
-          id: 'bbbbbbbb-0000-4000-8000-000000000002',
-          cookedOn: '2026-12-09',
-          scale: { numerator: 1, denominator: 1 },
-          verdicts: [{ eaterId: sam.id, eaterName: 'Sam', verdict: 'Loved' }],
-          note: null,
-        }
-        entries = [saved, entry]
-        detail = {
-          ...soup,
-          cookLog: {
-            lastCookedOn: '2026-12-09',
-            timesCooked: 2,
-            verdicts: [
-              { eaterId: robin.id, eaterName: 'Robin', verdict: 'Refused', cookedOn: '2026-12-01' },
-              { eaterId: sam.id, eaterName: 'Sam', verdict: 'Loved', cookedOn: '2026-12-09' },
-            ],
-          },
-        }
-        return Response.json(saved, { status: 201 })
-      },
-    })
-
-    app.root.querySelector<HTMLButtonElement>('[data-cooked-this]')!.click()
-    await vi.waitFor(() => expect(sheet()!.querySelectorAll('[data-verdict-eater]')).toHaveLength(2))
-    const select = sheet()!.querySelector<HTMLSelectElement>(`[data-verdict-eater="${sam.id}"] select`)!
-    select.value = 'Loved'
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-    sheet()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
-
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cook-count]')?.textContent).toBe('Cooked 2 times'))
-    expect(sent).toMatchObject({ scale: { numerator: 1, denominator: 1 }, verdicts: [{ eaterId: sam.id, verdict: 'Loved' }] })
-    expect(app.root.querySelectorAll('[data-latest-verdict]')).toHaveLength(2)
-  })
-
-  it('refuses a missing scale without asking the server', async () => {
-    const app = await open({ [`POST ${logPath}`]: () => makeProblemResponse(500, 'never', 'Should not be asked.') })
-
-    app.root.querySelector<HTMLButtonElement>('[data-cooked-this]')!.click()
-    await vi.waitFor(() => expect(sheet()).not.toBeNull())
-    const field = sheet()!.querySelector<HTMLInputElement>('input[name="cook-scale"]')!
-    field.value = 'lots'
-    field.dispatchEvent(new Event('input', { bubbles: true }))
-    sheet()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
-
-    await vi.waitFor(() => expect(readText(sheet())).toContain('whole number or a fraction'))
-    expect(app.requests.some((request) => request.method === 'POST')).toBe(false)
-  })
-
-  it('clears the scale message when the scale is changed', async () => {
+  it('stays on the copy on the device, where the panel says the list needs a connection', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     const app = await open()
-    app.root.querySelector<HTMLButtonElement>('[data-cooked-this]')!.click()
-    await vi.waitFor(() => expect(sheet()).not.toBeNull())
-    const field = sheet()!.querySelector<HTMLInputElement>('input[name="cook-scale"]')!
-    field.value = 'lots'
-    field.dispatchEvent(new Event('input', { bubbles: true }))
-    sheet()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
-    await vi.waitFor(() => expect(readText(sheet())).toContain('whole number or a fraction'))
 
-    field.value = '2'
-    field.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(readText(findVerdictLine(app)!.querySelector('[data-cook-count]'))).toBe('Cooked once')
+    findVerdictLine(app)!.click()
 
-    await vi.waitFor(() => expect(readText(sheet())).not.toContain('whole number or a fraction'))
+    await vi.waitFor(() => expect(readText(document.body.querySelector('[data-cook-log-offline]'))).toBe('The list of cooks needs a connection.'))
+    expect(findPanel()!.querySelector<HTMLButtonElement>('[data-cook-log-add]')!.disabled).toBe(true)
+  })
+})
+
+describe('the list of cooks', () => {
+  it.each([
+    { recipeYield: { amount: makeFraction(6), amountTo: null, unit: 'servings' }, made: '12 servings' },
+    { recipeYield: undefined, made: '2×' },
+  ])('says what a doubled cook made: $made', async ({ recipeYield, made }) => {
+    detail = { ...soup, cookLog: summary, yield: recipeYield } as RecipeDetail
+    const app = await open()
+
+    await openHistory(app)
+
+    expect(readText(listEntries()[0]!.querySelector('[data-cook-made]'))).toBe(made)
   })
 
-  it('names no planned meal when recorded from the recipe page', async () => {
+  it('says the list could not be read and reads it again on Try again', async () => {
+    // A recipe of its own: the entries of one already read stay on show when a later read fails.
+    const otherId = '22222222-0000-4000-8000-00000000000f'
+    let failing = true
+    stubViewport(1360)
+    stubContainerWidth(1120)
+    const app = await mountRoutedApp(
+      `/recipes/${otherId}`,
+      buildAnswerRoutes({
+        [`GET ${base}/recipes/${otherId}`]: () => Response.json({ ...detail, id: otherId }),
+        [`GET ${base}/recipes/${otherId}/cook-log`]: () => (failing ? makeProblemResponse(500, 'broken', 'The server broke.') : Response.json(entries)),
+      }),
+      true,
+    )
+    mounted.push(app)
+    await vi.waitFor(() => expect(findVerdictLine(app)).not.toBeNull())
+
+    findVerdictLine(app)!.click()
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('The server broke.'))
+    failing = false
+    ;[...findPanel()!.querySelectorAll('button')].find((button) => readText(button) === 'Try again')!.click()
+
+    await vi.waitFor(() => expect(listEntries()).toHaveLength(1))
+  })
+
+  it('records a cook from the history, shows the history again with it on top and updates the page', async () => {
     let sent: Record<string, unknown> = {}
     const app = await open({
       [`POST ${logPath}`]: async (request) => {
         sent = (await request.json()) as Record<string, unknown>
-        return Response.json(entry, { status: 201 })
+        const saved: CookLogEntryDetail = { ...older, id: 'bbbbbbbb-0000-4000-8000-000000000003', cookedOn: '2026-12-23', verdicts: [{ eaterId: sam.id, eaterName: 'Sam', verdict: 'Loved' }] }
+        entries = [saved, entry]
+        detail = { ...soup, cookLog: { ...summary, timesCooked: 2, lastCookedOn: '2026-12-23' } }
+        return Response.json(saved, { status: 201 })
       },
     })
-    app.root.querySelector<HTMLButtonElement>('[data-cooked-this]')!.click()
-    await vi.waitFor(() => expect(sheet()!.querySelectorAll('[data-verdict-eater]')).toHaveLength(2))
-    expect(sheet()!.querySelector('[data-verdict-add]')).toBeNull()
+    await openHistory(app)
 
-    sheet()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
+    pressInPanel('[data-cook-log-add]')
+    await vi.waitFor(() => expect(findForm()?.querySelectorAll('[data-verdict-eater]')).toHaveLength(2))
+    expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+    await vi.waitFor(() => expect(findForm()!.contains(document.activeElement)).toBe(true))
+    pressVerdict('Sam: Loved')
+    await vi.waitFor(() => expect(findVerdict('Sam: Loved').getAttribute('aria-pressed')).toBe('true'))
+    pressInPanel('[data-cook-log-save]')
 
-    await vi.waitFor(() => expect(Object.keys(sent).length).toBeGreaterThan(0))
+    await vi.waitFor(() => expect(listEntries().map((row) => readText(row.querySelector('[data-cook-date]')))).toEqual(['23 December', '1 December']))
+    expect(readPanelTitle()).toBe('How it went')
+    await vi.waitFor(() => expect(document.activeElement).toBe(findPanel()!.querySelector('[data-cook-log-add]')))
+    await vi.waitFor(() => expect(readText(app.root.querySelector('[data-cook-count]'))).toBe('Cooked 2 times'))
+    expect(sent).toMatchObject({ scale: { numerator: 1, denominator: 1 }, verdicts: [{ eaterId: sam.id, verdict: 'Loved' }] })
     expect('plannedMeal' in sent).toBe(false)
   })
 
-  it('shows on the recipe list when a recipe was last cooked, and says so of one never cooked', async () => {
-    const item = { id: soupId, title: 'Lentil soup', createdAt: '2026-12-01T10:00:00Z', tags: [] as string[] }
-    const never = { ...item, id: '22222222-0000-4000-8000-000000000009', title: 'Soda bread' }
-    stubViewport(1360)
-    stubContainerWidth(1120)
-    const app = await mountRoutedApp('/recipes', buildAnswerRoutes({ [`GET ${base}/recipes`]: () => Response.json([{ ...item, lastCookedOn: '2000-01-01' }, never]) }), true)
-    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-recipe-list] li')).toHaveLength(2))
+  it('takes a verdict off when it is pressed again, and sends none', async () => {
+    let sent: { verdicts?: unknown[] } = {}
+    const app = await open({
+      [`POST ${logPath}`]: async (request) => {
+        sent = (await request.json()) as { verdicts: unknown[] }
+        return Response.json(entry, { status: 201 })
+      },
+    })
+    await openFormFromMenu(app)
 
-    const marks = app.root.querySelectorAll('[data-recipe-line]')
-    expect([...marks].map((mark) => readText(mark))).toEqual(['Cooked on 1 January 2000', 'Never cooked'])
+    pressVerdict('Sam: Loved')
+    await vi.waitFor(() => expect(findForm()!.querySelector('[data-verdict-add-note]')).not.toBeNull())
+    pressVerdict('Sam: Loved')
+    await vi.waitFor(() => expect(findVerdict('Sam: Loved').getAttribute('aria-pressed')).toBe('false'))
+    expect(findForm()!.querySelector('[data-verdict-add-note]')).toBeNull()
+    pressInPanel('[data-cook-log-save]')
+
+    await vi.waitFor(() => expect(sent.verdicts).toEqual([]))
+    await vi.waitFor(() => expect(findPanel()).toBeNull())
   })
 
-  it('keeps Edit and Delete of an entry in a menu named for its date, Delete last and as a danger', async () => {
+  it('gives a verdict a note field on Add a note', async () => {
     const app = await open()
-    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
-    const entryRow = app.root.querySelector('[data-cook-log-entry]')!
-    expect(entryRow.querySelector('[data-cook-log-edit], [data-cook-log-delete]')).toBeNull()
+    await openFormFromMenu(app)
 
-    await openMenu(findMenuButton(entryRow, 'More for the cook on 1 December 2026')!)
+    pressVerdict('Sam: Liked')
+    await vi.waitFor(() => expect(findForm()!.querySelector('[data-verdict-add-note]')).not.toBeNull())
+    pressInPanel('[data-verdict-add-note]')
+
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe(`verdict-note-${sam.id}`))
+  })
+
+  it('shows the note a verdict already has when the cook is changed, and saves it changed', async () => {
+    let sent: { verdicts?: unknown[] } = {}
+    const app = await open({
+      [`PUT ${logPath}/${entry.id}`]: async (request) => {
+        sent = (await request.json()) as { verdicts: unknown[] }
+        return Response.json(entry)
+      },
+    })
+    await openHistory(app)
+
+    await chooseFromMenu(findMenuButton(document.body, 'More for the cook on 1 December 2026')!, 'Edit')
+    await vi.waitFor(() => expect(findForm()?.querySelector(`input[name="verdict-note-${robin.id}"]`)).not.toBeNull())
+    expect(findForm()!.querySelector<HTMLInputElement>(`input[name="verdict-note-${robin.id}"]`)!.value).toBe('Too spicy')
+    expect(findVerdict('Robin: Refused').getAttribute('aria-pressed')).toBe('true')
+    typeInto(`input[name="verdict-note-${robin.id}"]`, 'Far too spicy')
+    pressInPanel('[data-cook-log-save]')
+
+    await vi.waitFor(() => expect(sent.verdicts).toEqual([{ eaterId: robin.id, verdict: 'Refused', note: 'Far too spicy' }]))
+    await vi.waitFor(() => expect(document.activeElement).toBe(findMenuButton(document.body, 'More for the cook on 1 December 2026')))
+  })
+
+  it('cannot be saved before the household is read, so a changed cook keeps its verdicts', async () => {
+    let answerEaters = () => {}
+    const app = await open({
+      [`GET ${base}/eaters`]: () => new Promise<Response>((resolve) => (answerEaters = () => resolve(Response.json([robin, sam])))),
+      [`PUT ${logPath}/${entry.id}`]: () => Response.json(entry),
+    })
+    await openHistory(app)
+    await chooseFromMenu(findMenuButton(document.body, 'More for the cook on 1 December 2026')!, 'Edit')
+    await vi.waitFor(() => expect(findForm()).not.toBeNull())
+
+    expect(findPanel()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.disabled).toBe(true)
+    findForm()!.requestSubmit()
+    await vi.waitFor(() => expect(readText(findForm())).toContain('Loading the household'))
+    expect(app.requests.some((request) => request.method === 'PUT')).toBe(false)
+
+    answerEaters()
+    await vi.waitFor(() => expect(findPanel()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.disabled).toBe(false))
+    expect(findVerdict('Robin: Refused').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('refuses a scale that is no number without asking the server, until it is changed', async () => {
+    const app = await open()
+    await openFormFromMenu(app)
+
+    typeInto('input[name="cook-scale"]', 'lots')
+    pressInPanel('[data-cook-log-save]')
+    await vi.waitFor(() => expect(readText(findForm())).toContain('whole number or a fraction'))
+    expect(app.requests.some((request) => request.method === 'POST')).toBe(false)
+
+    typeInto('input[name="cook-scale"]', '2')
+    await vi.waitFor(() => expect(readText(findForm())).not.toContain('whole number or a fraction'))
+  })
+
+  it('keeps Edit and Delete of a cook in a menu named for its date, both off without a connection', async () => {
+    const app = await open()
+    await openHistory(app)
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    window.dispatchEvent(new Event('offline'))
+    await vi.waitFor(() => expect(document.body.querySelector('[data-cook-log-offline]')).not.toBeNull())
+
+    await openMenu(findMenuButton(document.body, 'More for the cook on 1 December 2026')!)
 
     expect(findMenuEntries().map((item) => item.textContent?.trim())).toEqual(['Edit', 'Delete'])
     expect(findEntryNamed('Delete')!.className).toContain('text-error')
-  })
-
-  it('opens the editor from the menu', async () => {
-    const app = await open()
-    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
-
-    await chooseFromMenu(findMenuButton(app.root, 'More for the cook on 1 December 2026')!, 'Edit')
-
-    await vi.waitFor(() => expect(sheet()).not.toBeNull())
-  })
-
-  it('disables Edit and Delete in the menu when the connection is lost', async () => {
-    const app = await open()
-    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-    window.dispatchEvent(new Event('offline'))
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cook-log-offline]')).not.toBeNull())
-
-    await openMenu(findMenuButton(app.root, 'More for the cook on 1 December 2026')!)
-
     expect(findEntryNamed('Edit')!.getAttribute('data-disabled')).not.toBeNull()
     expect(findEntryNamed('Delete')!.getAttribute('data-disabled')).not.toBeNull()
   })
 
-  it('deletes an entry after asking and puts focus on the next entry menu', async () => {
-    const second = { ...entry, id: 'bbbbbbbb-0000-4000-8000-000000000002', cookedOn: '2026-11-20' }
-    entries = [entry, second]
+  async function deleteCook(date: string) {
+    await chooseFromMenu(findMenuButton(document.body, `More for the cook on ${date}`)!, 'Delete')
+    await vi.waitFor(() => expect(document.body.querySelector('[data-cook-log-confirm-delete]')).not.toBeNull())
+    document.body.querySelector<HTMLButtonElement>('[data-cook-log-confirm-delete]')!.click()
+  }
+
+  it('deletes a cook after asking and puts focus on the menu of the next', async () => {
+    entries = [entry, older]
     detail = { ...soup, cookLog: { ...summary, timesCooked: 2 } }
     const app = await open({
       [`DELETE ${logPath}/${entry.id}`]: () => {
-        entries = [second]
-        detail = { ...soup, cookLog: { ...summary, timesCooked: 1, lastCookedOn: '2026-11-20' } }
+        entries = [older]
+        detail = { ...soup, cookLog: { ...summary, timesCooked: 1 } }
         return new Response(null, { status: 204 })
       },
     })
-    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(2))
+    await openHistory(app)
 
-    await chooseFromMenu(findMenuButton(app.root, 'More for the cook on 1 December 2026')!, 'Delete')
-    await vi.waitFor(() => expect(document.body.querySelector('[data-cook-log-confirm-delete]')).not.toBeNull())
-    document.body.querySelector<HTMLButtonElement>('[data-cook-log-confirm-delete]')!.click()
+    await deleteCook('1 December 2026')
 
-    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
-    await vi.waitFor(() => expect(document.activeElement).toBe(findMenuButton(app.root, 'More for the cook on 20 November 2026')))
+    await vi.waitFor(() => expect(listEntries()).toHaveLength(1))
+    await vi.waitFor(() => expect(document.activeElement).toBe(findMenuButton(document.body, 'More for the cook on 20 November 2025')))
   })
 
-  it('puts focus on the Cooked this button after the last entry is deleted', async () => {
+  it('says Not cooked yet and puts focus on I cooked this after the last cook is deleted', async () => {
     const app = await open({
       [`DELETE ${logPath}/${entry.id}`]: () => {
         entries = []
@@ -260,31 +350,26 @@ describe('the cook log on a recipe', () => {
         return new Response(null, { status: 204 })
       },
     })
-    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(1))
+    await openHistory(app)
 
-    await chooseFromMenu(findMenuButton(app.root, 'More for the cook on 1 December 2026')!, 'Delete')
-    await vi.waitFor(() => expect(document.body.querySelector('[data-cook-log-confirm-delete]')).not.toBeNull())
-    document.body.querySelector<HTMLButtonElement>('[data-cook-log-confirm-delete]')!.click()
+    await deleteCook('1 December 2026')
 
-    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-cook-log-entry]')).toHaveLength(0))
-    await vi.waitFor(() => expect(document.activeElement).toBe(app.root.querySelector('[data-cooked-this]')))
+    await vi.waitFor(() => expect(readText(findPanel()!.querySelector('[data-cook-log-none]'))).toBe('Not cooked yet.'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(findPanel()!.querySelector('[data-cook-log-add]')))
   })
+})
 
-  it('draws no Cooked section for a recipe never cooked', async () => {
-    detail = { ...soup }
-    entries = []
-    const app = await open()
+describe('the recipe list', () => {
+  it('shows when a recipe was last cooked, and says so of one never cooked', async () => {
+    const item = { id: soupId, title: 'Lentil soup', createdAt: '2026-12-01T10:00:00Z', tags: [] as string[] }
+    const never = { ...item, id: '22222222-0000-4000-8000-000000000009', title: 'Soda bread' }
+    stubViewport(1360)
+    stubContainerWidth(1120)
+    const app = await mountRoutedApp('/recipes', buildAnswerRoutes({ [`GET ${base}/recipes`]: () => Response.json([{ ...item, lastCookedOn: '2000-01-01' }, never]) }), true)
+    mounted.push(app)
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-recipe-list] li')).toHaveLength(2))
 
-    expect(app.root.querySelector('[data-cook-log-section]')).toBeNull()
-    expect([...app.root.querySelectorAll('h2')].map((heading) => heading.textContent?.trim())).not.toContain('Cooked')
-  })
-
-  it('keeps the Cooked section and its offline line offline when there is a summary', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-    const app = await open()
-
-    expect(app.root.querySelector('[data-cook-log-section] h2')?.textContent).toBe('Cooked')
-    expect(app.root.querySelector('[data-cook-log-summary]')).not.toBeNull()
-    expect(readText(app.root.querySelector('[data-cook-log-offline]'))).toBe('The list of cooks and changing it need a connection.')
+    const marks = app.root.querySelectorAll('[data-recipe-line]')
+    expect([...marks].map((mark) => readText(mark))).toEqual(['Cooked on 1 January 2000', 'Never cooked'])
   })
 })

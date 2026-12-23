@@ -31,3 +31,5 @@ The ingredients panel began with four rows of controls: units, servings, the fac
 1. **One button that opens a sheet with everything.** Calmest, but servings takes an extra tap and the sheet covers the amounts it changes.
 2. **Servings in the header.** On a wide screen the header scrolls away while the ingredients stay.
 3. **The row pinned above the tab bar.** Two stacked bars on every phone screen, for about one more line.
+
+Added later: see [0173](0173-the-recipe-page-and-how-it-went.md): the row stays, but the picture above it leaves about three ingredients above a phone's tab bar.

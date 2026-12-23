@@ -4,7 +4,7 @@
 
 ## Rules
 
-1. `CookLogEntry` (Domain) holds the date cooked, an exact scale, a note and its `EaterVerdict`s. `CookLogRules` checks them and computes the `CookLogSummary` (last cooked, times cooked, each eater's latest verdict) from the entries. Nothing is stored on the recipe; the Recipes handlers attach the summary and the list's last cooked date.
+1. `CookLogEntry` (Domain) holds the date cooked, an exact scale, a note and its `EaterVerdict`s. `CookLogRules` checks them and computes the `CookLogSummary` (last cooked, times cooked, each eater's latest verdict, the newest note) from the entries. Nothing is stored on the recipe; the Recipes handlers attach the summary and the list's last cooked date.
 2. Tables `CookLogEntries` and `CookLogVerdicts`: household id on both, cascade from `Recipes` and `CookLogEntries`, no foreign key to eaters.
 3. `CookLogEntry.PlannedMealId` (nullable, no foreign key, unique per household where set) says which planned meal an entry answers. `RecordCookLogEntry` may carry a `PlannedMealReference` (week and meal id); the handler checks it against `IWeekPlanRepository` before adding (the meal is in the household's week, is a recipe meal of this recipe, has no entry) and clears a skip on it.
 4. Planning reads this slice through `ICookLogRepository` only: `ListForPlannedMealsAsync`, `ListLastCookedAsync` and `ListRecentVerdictsAsync`, each one query.
@@ -14,4 +14,4 @@
 
 ## Where things are
 
-`CookLogController` serves `/recipes/{r}/cook-log`. Web app: `features/cookLog/` (the sheet, the section, the button used on the recipe page and in cook mode, and `CookLogDialog.vue`, which takes a planned meal's date, scale and eaters, and after a new cook goes on to the pantry's "What is left?" step, [ADR 0104](../../../doc/decisions/0104-what-is-left-after-cooking.md)).
+`CookLogController` serves `/recipes/{r}/cook-log`. Web app: `features/cookLog/` (`CookHistoryPanel.vue` on the recipe page, [ADR 0173](../../../doc/decisions/0173-the-recipe-page-and-how-it-went.md); `CookLogDialog.vue` in cook mode, on the plan and on the recipe list, which takes a planned meal's date, scale and eaters. Both use one form, `useCookLogForm.ts`, and after a new cook go on to the pantry's "What is left?" step, [ADR 0104](../../../doc/decisions/0104-what-is-left-after-cooking.md)).

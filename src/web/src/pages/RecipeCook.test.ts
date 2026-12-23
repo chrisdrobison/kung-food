@@ -126,7 +126,7 @@ describe('the Cook button', () => {
     stubContainerWidth(390)
     const app = track(await mountRoutedApp(`/recipes/${soupId}`, buildAnswerRoutes(), true))
     await vi.waitFor(() => expect(app.root.querySelector('main h1')?.textContent).toBe('Lentil soup'))
-    const cookLink = [...app.root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.trim() === 'Cook')!
+    const cookLink = [...app.root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.trim() === 'Start cooking')!
     expect(cookLink.getAttribute('href')).toBe(cookPath())
   })
 

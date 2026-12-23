@@ -294,7 +294,7 @@ function clearAll() {
   void router.replace({ query: { ...route.query, ...buildFilterQuery(noFilters), q: undefined, sort: undefined } })
 }
 
-const asked = ref<{ recipeId: string; entry: CookLogEntryDetail } | null>(null)
+const asked = ref<{ recipeId: string; title: string; entry: CookLogEntryDetail } | null>(null)
 const askOpen = ref(false)
 const askProblem = ref<string | null>(null)
 useErrorToast(askProblem)
@@ -305,7 +305,7 @@ async function askHowItWas(recipeId: string) {
   try {
     const [entry] = await loadCookLog(recipeId)
     if (!entry) return void (await reload())
-    asked.value = { recipeId, entry }
+    asked.value = { recipeId, title: recipes.value?.find((recipe) => recipe.id === recipeId)?.title ?? '', entry }
     askOpen.value = true
   } catch (error) {
     askProblem.value = getFailureMessage(error)
@@ -489,8 +489,8 @@ async function showSavedVerdicts() {
       v-if="asked"
       :key="asked.entry.id"
       v-model:open="askOpen"
-      title="How was it?"
       :recipe-id="asked.recipeId"
+      :recipe-title="asked.title"
       :scale="formatScaleText(asked.entry.scale)"
       :entry="asked.entry"
       @saved="showSavedVerdicts"

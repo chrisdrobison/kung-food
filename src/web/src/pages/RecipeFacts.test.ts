@@ -85,10 +85,12 @@ describe('the facts of a recipe', () => {
     expect(list.closest('main')!.querySelector('h1')!.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('shows the sum of prep and cook as the total when the recipe gives none, and never stores it', async () => {
-    const app = await openRecipe(openImportWithFacts({ prepMinutes: 40, cookMinutes: 50 }))
+  it('shows no total that is only the sum of prep and cook, whether the recipe gives it or not', async () => {
+    const derived = await openRecipe(openImportWithFacts({ prepMinutes: 40, cookMinutes: 50 }))
+    expect(readFacts(derived).map(([key]) => key)).toEqual(['prep', 'cook'])
 
-    expect(readFacts(app).find(([key]) => key === 'total')).toEqual(['total', 'Total', '1 hr 30 min'])
+    const stored = await openRecipe(openImportWithFacts({ prepMinutes: 40, cookMinutes: 50, totalMinutes: 90 }))
+    expect(readFacts(stored).map(([key]) => key)).toEqual(['prep', 'cook'])
   })
 
   it('shows no total when only one of prep and cook is given', async () => {

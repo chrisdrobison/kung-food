@@ -23,10 +23,10 @@ const formatSavedAt = (savedAt: string) => new Date(savedAt).toLocaleString(unde
       <AppIcon name="lucide:chevron-left" class="size-4" aria-hidden="true" />{{ title || 'Recipe' }}
     </RouterLink>
     <h1 class="text-title font-semibold break-words">
-      {{ status === 'failed' ? (notFound ? 'Recipe not found' : 'Could not load the history') : title ? `History of ${title}` : 'History' }}
+      {{ status === 'failed' ? (notFound ? 'Recipe not found' : 'Could not load the versions') : title ? `Versions of ${title}` : 'Versions' }}
     </h1>
 
-    <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading history…</p>
+    <p v-if="status === 'loading'" class="mt-4 text-ink-muted">Loading versions…</p>
 
     <div v-else-if="status === 'failed' && !notFound" class="mt-4 space-y-3 sm:max-w-xl">
       <AppAlert>{{ failure?.message }}</AppAlert>

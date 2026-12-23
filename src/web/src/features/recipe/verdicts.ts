@@ -20,6 +20,14 @@ export function listPeople(recipes: readonly RecipeListItem[]): Person[] {
 export const chooseTone = (people: readonly Person[], id: string) =>
   Math.max(0, people.map((person) => person.id).sort().indexOf(id)) % PERSON_TONES
 
+/** A person's colour when some have no verdict on any recipe: they take the places after those who have. */
+export function chooseToneAfter(people: readonly Person[], others: readonly string[], id: string): number {
+  const known = new Set(people.map((person) => person.id))
+  if (known.has(id)) return chooseTone(people, id)
+  const rest = others.filter((other) => !known.has(other)).sort()
+  return (known.size + Math.max(0, rest.indexOf(id))) % PERSON_TONES
+}
+
 const whatTheyDid: Record<CookLogVerdictKind, string> = { Loved: 'loved', Liked: 'liked', Tolerated: 'tolerated', Refused: 'refused' }
 
 export const describeVerdict = (name: string, verdict: CookLogVerdictKind) => `${name} ${whatTheyDid[verdict]} it`

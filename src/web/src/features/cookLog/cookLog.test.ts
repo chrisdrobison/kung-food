@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { formatDateInWords, parseScaleFraction, formatScaleText, formatTimesCooked, formatTimeSince } from './cookLog'
+import { createRational } from '@/kitchen'
+import { describeMadeAmount, formatCookDate, formatDateInWords, parseScaleFraction, formatScaleText, formatTimesCooked, formatTimeSince } from './cookLog'
 
 describe('the date a recipe was cooked in words', () => {
   const today = '2026-12-10'
@@ -43,5 +44,27 @@ describe('how many times', () => {
   it('says once, then a count', () => {
     expect(formatTimesCooked(1)).toBe('Cooked once')
     expect(formatTimesCooked(3)).toBe('Cooked 3 times')
+  })
+})
+
+describe('the date of one cook', () => {
+  it('has its year only when it is not this year', () => {
+    expect(formatCookDate('2026-12-17', '2026-12-23')).toBe('17 December')
+    expect(formatCookDate('2025-12-17', '2026-12-23')).toBe('17 December 2025')
+  })
+})
+
+describe('what a cook made', () => {
+  const ratio = (numerator: number, denominator = 1) => ({ numerator, denominator })
+  const sixServings = { amount: createRational(6n), unit: 'servings' }
+
+  it.each([
+    { recipeYield: sixServings, scale: ratio(1), made: '6 servings' },
+    { recipeYield: sixServings, scale: ratio(2), made: '12 servings' },
+    { recipeYield: { ...sixServings, amountTo: createRational(8n) }, scale: ratio(1, 2), made: '3 to 4 servings' },
+    { recipeYield: undefined, scale: ratio(2), made: '2×' },
+    { recipeYield: undefined, scale: ratio(1), made: null },
+  ])('is $made', ({ recipeYield, scale, made }) => {
+    expect(describeMadeAmount(recipeYield, scale)).toBe(made)
   })
 })

@@ -37,7 +37,7 @@ public sealed class CookModeScreen(Device device)
     {
         await device
             .Page.GetByRole(AriaRole.Main)
-            .GetByRole(AriaRole.Link, new() { Name = "Cook", Exact = true })
+            .GetByRole(AriaRole.Link, new() { Name = "Start cooking", Exact = true })
             .ClickAsync();
         await Expect(Heading).ToBeVisibleAsync();
     }

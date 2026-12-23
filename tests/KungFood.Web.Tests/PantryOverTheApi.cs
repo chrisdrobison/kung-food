@@ -147,6 +147,7 @@ public class PantryOverTheApi
         using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var line = Guid.NewGuid();
         var sub = Guid.NewGuid();
+        var low = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<GetRecipePantryFit>(q =>
                 q.Caller.HouseholdId == Household && q.RecipeId == RecipeId && q.Today == Today
             )
@@ -159,6 +160,7 @@ public class PantryOverTheApi
                         0,
                         [
                             new(line, LineFit.ToBuy, null, ["Trout", "Mackerel"]),
+                            new(low, LineFit.OnHand, null, [], true),
                             new(sub, LineFit.Substitute, "Use kefir.", []),
                         ],
                         [new FoodDueSoon("Leek", Today)]
@@ -173,7 +175,7 @@ public class PantryOverTheApi
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""{"stocked":true,"missing":["Leek"],"substituted":["Buttermilk"],"unrecognised":0,"lines":[{"lineId":"{{line}}","fit":"ToBuy","substitute":null,"similar":["Trout","Mackerel"]},{"lineId":"{{sub}}","fit":"Substitute","substitute":"Use kefir.","similar":[]}],"useSoon":[{"name":"Leek","useBy":"2026-12-16"}]}"""
+                $$"""{"stocked":true,"missing":["Leek"],"substituted":["Buttermilk"],"unrecognised":0,"lines":[{"lineId":"{{line}}","fit":"ToBuy","substitute":null,"similar":["Trout","Mackerel"],"low":false},{"lineId":"{{low}}","fit":"OnHand","substitute":null,"similar":[],"low":true},{"lineId":"{{sub}}","fit":"Substitute","substitute":"Use kefir.","similar":[],"low":false}],"useSoon":[{"name":"Leek","useBy":"2026-12-16"}]}"""
             );
     }
 

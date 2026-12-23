@@ -121,7 +121,11 @@ public static class CookLogRules
                 .. latest
                     .Values.OrderBy(v => v.EaterName, StringComparer.InvariantCultureIgnoreCase)
                     .ThenBy(v => v.EaterId),
-            ]
+            ],
+            newest
+                .Where(entry => !string.IsNullOrWhiteSpace(entry.Note))
+                .Select(entry => new LastCookNote(entry.Note!, entry.CookedOn))
+                .FirstOrDefault()
         );
     }
 }

@@ -1077,6 +1077,7 @@ export type CookLogSummaryDetail = {
      * Each eater's latest verdict (by date cooked, then by when it was recorded), by eater name.
      */
     verdicts: Array<CookLogLatestVerdictDetail>;
+    lastNote?: null | LastCookNoteDetail;
 };
 
 /**
@@ -2203,6 +2204,20 @@ export type KnownFoodDetail = {
  * How a food's amount behaves when a recipe is scaled.
  */
 export type KnownFoodScaleMode = 'linear' | 'discrete' | 'sublinear' | 'fixed' | 'toTaste';
+
+/**
+ * The note of the newest cook that has one.
+ */
+export type LastCookNoteDetail = {
+    /**
+     * The note as written.
+     */
+    text: string;
+    /**
+     * The date of that cook, `yyyy-MM-dd`.
+     */
+    cookedOn: string;
+};
 
 /**
  * A food on hand that was kept off the shopping list.
@@ -3990,6 +4005,10 @@ export type RecipeLineFitDetail = {
      * The names of at most two foods on hand that are like the food to buy; empty unless Fit is to buy. The line is still to buy.
      */
     similar: Array<string>;
+    /**
+     * Whether the line's food is on hand and no stock of it is have. Never set for a line an own item covers.
+     */
+    low: boolean;
 };
 
 /**

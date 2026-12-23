@@ -13,27 +13,28 @@ public sealed class CookLogScreen(Device device)
 
     public async Task RecordCookAsync(string lovedBy, string refusedBy)
     {
-        await Main.Locator("[data-cooked-this]").ClickAsync();
+        await OpenFormAsync();
         await Expect(Form.Locator("[data-verdict-eater]")).ToHaveCountAsync(2);
         await SaveVerdictsAsync(lovedBy, refusedBy);
     }
 
-    public async Task OpenFormAsync() => await Main.Locator("[data-cooked-this]").ClickAsync();
+    public Task OpenFormAsync() =>
+        MoreMenu.ChooseAsync(device, Main, "More for this recipe", "I cooked this");
 
     public async Task ShouldHaveARowForAsync(string eater) =>
         await Expect(FindVerdictGroup(eater)).ToBeVisibleAsync();
 
     public async Task CloseFormAsync()
     {
-        await Form.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
+        await device.Page.Locator("[data-cook-log-cancel]").ClickAsync();
         await Expect(Form).ToHaveCountAsync(0);
     }
 
     public async Task SaveVerdictsAsync(string lovedBy, string refusedBy)
     {
-        await FindVerdictGroup(lovedBy).SelectOptionAsync("Loved");
-        await FindVerdictGroup(refusedBy).SelectOptionAsync("Refused");
-        await Form.Locator("[data-cook-log-save]").ClickAsync();
+        await PressVerdictAsync(lovedBy, "Loved");
+        await PressVerdictAsync(refusedBy, "Refused");
+        await device.Page.Locator("[data-cook-log-save]").ClickAsync();
         await Expect(Form).ToHaveCountAsync(0);
     }
 
@@ -48,10 +49,10 @@ public sealed class CookLogScreen(Device device)
 
     public async Task ShouldSayCookedOnceTodayAsync()
     {
-        var summary = Main.Locator("[data-cook-log-summary]");
-        await Expect(summary.Locator("[data-cook-count]")).ToHaveTextAsync("Cooked once");
-        await Expect(Main.Locator("[data-recipe-facts] [data-fact='cooked']"))
-            .ToContainTextAsync("Cooked today");
+        await Expect(Main.Locator("[data-verdict-line] [data-cook-count]"))
+            .ToHaveTextAsync("Cooked once");
+        await Expect(Main.Locator("[data-recipe-facts] [data-fact='cooked'] dd"))
+            .ToHaveTextAsync("today");
     }
 
     public async Task ShouldShowTheLatestVerdictAsync(string eater, string verdict) =>
@@ -61,7 +62,7 @@ public sealed class CookLogScreen(Device device)
                         new()
                         {
                             HasTextRegex = new Regex(
-                                $"^\\s*{Regex.Escape($"{eater}: {verdict}")}\\s*$"
+                                $"{Regex.Escape($"{eater} {verdict.ToLowerInvariant()} it")}\\s*$"
                             ),
                         }
                     )
@@ -77,6 +78,10 @@ public sealed class CookLogScreen(Device device)
             .ToHaveTextAsync("Cooked today");
 
     private ILocator FindVerdictGroup(string eater) =>
-        Form.GetByRole(AriaRole.Group, new() { Name = eater, Exact = true })
-            .GetByRole(AriaRole.Combobox);
+        Form.GetByRole(AriaRole.Group, new() { Name = eater, Exact = true });
+
+    private Task PressVerdictAsync(string eater, string verdict) =>
+        FindVerdictGroup(eater)
+            .GetByRole(AriaRole.Button, new() { Name = $"{eater}: {verdict}", Exact = true })
+            .ClickAsync();
 }

@@ -57,12 +57,10 @@ describe('How was it? on a card', () => {
 
     app.root.querySelector<HTMLButtonElement>('[data-how-was-it]')!.click()
 
-    await vi.waitFor(() => expect(document.body.querySelector('[data-verdict-eater] select')).not.toBeNull())
+    await vi.waitFor(() => expect(document.body.querySelector('button[aria-label="Sam: Loved"]')).not.toBeNull())
     expect(document.body.querySelector('[role="dialog"]')!.textContent).toContain('How was it?')
     expect(document.body.querySelector<HTMLInputElement>('input[name="cooked-on"]')!.value).toBe('2026-12-15')
-    const select = document.body.querySelector<HTMLSelectElement>('[data-verdict-eater] select')!
-    select.value = 'Loved'
-    select.dispatchEvent(new Event('change', { bubbles: true }))
+    document.body.querySelector<HTMLButtonElement>('button[aria-label="Sam: Loved"]')!.click()
     document.body.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
 
     await vi.waitFor(() => expect(verdicts(app.root)).toEqual(['SSam loved it']))

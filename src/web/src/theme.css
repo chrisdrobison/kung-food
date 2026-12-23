@@ -56,6 +56,9 @@
   --color-sage-900: #16211c;
   --color-sage-950: #0e1612;
 
+  --color-tint: var(--kf-tint);
+  --color-cook: var(--kf-cook);
+  --color-cook-text: var(--kf-cook-text);
   --color-ground: var(--kf-ground);
   --color-surface: var(--kf-surface);
   --color-sunken: var(--kf-sunken);
@@ -149,6 +152,12 @@
   --kf-accent-soft: #dff0e8;
   --kf-accent-soft-ink: #173f30;
   --kf-focus: var(--kf-ink);
+  /* The tint of a page header. */
+  --kf-tint: var(--kf-sunken);
+  /* Start cooking's orange, and orange text such as the step numbers. */
+  --kf-cook: #c2401c;
+  --kf-on-cook: #ffffff;
+  --kf-cook-text: #c2401c;
 
   --kf-bar: #143629;
   --kf-bar-ink: #d5e3da;
@@ -241,6 +250,8 @@
   --kf-link: #8fd3b3;
   --kf-accent-soft: #1d4030;
   --kf-accent-soft-ink: #8fd3b3;
+  --kf-tint: var(--kf-surface);
+  --kf-cook-text: #f59a76;
 
   --kf-bar: #0c1f17;
   --kf-bar-line: #234436;

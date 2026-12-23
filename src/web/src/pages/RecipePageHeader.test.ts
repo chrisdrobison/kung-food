@@ -59,26 +59,37 @@ afterEach(() => {
 })
 
 describe('the buttons on a recipe', () => {
-  it('are Cook, Plan, Add to shopping and Cooked this, and a menu named More for this recipe', async () => {
+  it('are Start cooking, Plan and Shop, and a menu named More for this recipe', async () => {
     const app = await open()
 
     const names = readButtonNames(app)
-    for (const name of ['Cook', 'Plan', 'Add to shopping', 'Cooked this', 'More for this recipe']) expect(names).toContain(name)
-    for (const gone of ['Edit', 'History', 'Delete', 'Download recipe', 'Cookbooks', 'Plan this', 'Add to shopping list'])
+    for (const name of ['Start cooking', 'Plan', 'Shop', 'More for this recipe']) expect(names).toContain(name)
+    for (const gone of ['Edit', 'History', 'Versions', 'Delete', 'Download recipe', 'Cookbooks', 'Plan this', 'Add to shopping list', 'I cooked this'])
       expect(names).not.toContain(gone)
   })
 
-  it('keep Edit, Cookbooks, History, Download and Print in the menu with Delete last', async () => {
+  it('keep I cooked this, Edit, Cookbooks, Versions, Download and Print in the menu with Delete last', async () => {
     const app = await open()
 
     await openMenu(moreForThisRecipe(app))
 
-    expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['Edit', 'Cookbooks', 'History', 'Download', 'Print', 'Delete'])
+    expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['I cooked this', 'Edit', 'Cookbooks', 'Versions', 'Download', 'Print', 'Delete'])
     expect(findEntryNamed('Edit')!.getAttribute('href')).toBe(`/recipes/${soupId}/edit`)
-    expect(findEntryNamed('History')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
+    expect(findEntryNamed('Versions')!.getAttribute('href')).toBe(`/recipes/${soupId}/history`)
     const download = findEntryNamed('Download')!
     expect(download.getAttribute('href')).toBe(`${base}/recipes/${soupId}/export`)
     expect(download.hasAttribute('download')).toBe(true)
+  })
+
+  it('move Shop into the menu on a phone as Add to shopping, which opens the lines', async () => {
+    const app = await open(soup, { [`GET ${base}/shopping-list`]: () => Response.json({ items: [] }) }, 150)
+
+    expect(readButtonNames(app)).not.toContain('Shop')
+    await openMenu(moreForThisRecipe(app))
+    expect(findMenuEntries().map((entry) => readText(entry))).toContain('Add to shopping')
+    findEntryNamed('Add to shopping')!.click()
+
+    await vi.waitFor(() => expect(readText(document.body.querySelector('[role="dialog"] h2'))).toBe('Add to shopping list'))
   })
 
   it.each([
@@ -96,10 +107,10 @@ describe('the buttons on a recipe', () => {
     expect(opened).toHaveBeenCalledWith(`${base}/recipes/${soupId}/print?${query}`, '_blank')
   })
 
-  it('leave Cook out of a recipe with no steps', async () => {
+  it('leave Start cooking out of a recipe with no steps', async () => {
     const app = await open({ ...soup, stepGroups: [] })
 
-    expect(readButtonNames(app)).not.toContain('Cook')
+    expect(readButtonNames(app)).not.toContain('Start cooking')
   })
 
   it('ask before deleting from the menu, and give focus back to the menu button on Cancel', async () => {
@@ -148,29 +159,54 @@ describe('the header of a recipe', () => {
     const app = await open({ ...soup, foodConflicts: [conflict] } as RecipeDetail)
 
     const warning = app.root.querySelector('[data-recipe-conflict]')!
-    const cookLink = [...app.root.querySelectorAll('a')].find((a) => readText(a) === 'Cook')!
+    const cookLink = [...app.root.querySelectorAll('a')].find((a) => readText(a) === 'Start cooking')!
     expect(warning.compareDocumentPosition(cookLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('shows the facts on one line with when it was last cooked, and the Cooked section leaves that out', async () => {
+  const cookedFiveDaysAgo = () => {
     const week = new Date()
     week.setDate(week.getDate() - 5)
-    const cooked = getTodayDate(week)
-    const app = await open({
+    return {
       ...soup,
-      prepMinutes: 15,
-      cookMinutes: 25,
+      prepMinutes: 10,
+      cookMinutes: 35,
       yield: { amount: makeFraction(4), amountTo: null, unit: 'servings' },
-      cookLog: { lastCookedOn: cooked, timesCooked: 3, verdicts: [] },
-    } as RecipeDetail)
+      cookLog: { lastCookedOn: getTodayDate(week), timesCooked: 3, verdicts: [] },
+    } as RecipeDetail
+  }
+
+  it('shows Prep, Cook and Last cooked as labels over values, with no total that is only their sum', async () => {
+    const app = await open(cookedFiveDaysAgo())
 
     const facts = app.root.querySelector('[data-recipe-facts]')!
-    expect(readText(facts)).not.toContain('servings')
-    expect(readText(facts)).toContain('Prep 15 min')
-    expect(readText(facts)).toContain('Cooked 5 days ago')
-    const log = app.root.querySelector('[data-cook-log-section]')!
-    expect(readText(log)).toContain('Cooked 3 times')
-    expect(readText(log)).not.toContain('Last cooked')
+    expect([...facts.querySelectorAll('[data-fact]')].map((fact) => readText(fact))).toEqual(['Prep10 min', 'Cook35 min', 'Last cooked5 days ago'])
+  })
+
+  it('shows the facts as one line on a phone', async () => {
+    const app = await open(cookedFiveDaysAgo(), {}, 150)
+
+    const facts = app.root.querySelector('[data-recipe-facts]')!
+    expect([...facts.querySelectorAll('dt, dd')].map((part) => readText(part)).join(' ')).toBe('Prep 10 min Cook 35 min cooked 5 days ago')
+  })
+
+  it('show a cover in the place of the picture when there is no photo', async () => {
+    const app = await open()
+
+    const picture = app.root.querySelector('[data-recipe-header] [data-recipe-photo]')!
+    expect(picture.getAttribute('data-photo-state')).toBe('none')
+    expect(picture.querySelector('img')).toBeNull()
+    expect(picture.querySelector('[data-recipe-cover]')).not.toBeNull()
+  })
+
+  it.each([
+    { from: '/recipes?tag=soup', to: '/recipes?tag=soup' },
+    { from: '/shopping', to: '/recipes' },
+  ])('goes back from the picture on a phone to $to when the member came from $from', async ({ from, to }) => {
+    window.history.replaceState({ back: from }, '')
+    const app = await open(soup, {}, 150)
+
+    expect(app.root.querySelector('[data-back-to-recipes]')!.getAttribute('href')).toBe(to)
+    window.history.replaceState(null, '')
   })
 
   it('says nothing about where a pasted or file import came from', async () => {
@@ -184,7 +220,7 @@ describe('the header of a recipe', () => {
     expect(app.root.textContent).not.toContain('Imported from')
   })
 
-  it('shows In and the cookbooks only when the recipe is in one, and no line saying it is not', async () => {
+  it('names the cookbooks only when the recipe is in one, and no line saying it is not', async () => {
     const none = await open()
     expect(none.root.querySelector('[data-recipe-cookbook-links]')).toBeNull()
     expect(none.root.textContent).not.toContain('Not in a cookbook yet')
@@ -203,7 +239,7 @@ describe('the header of a recipe', () => {
         ]),
     })
     await vi.waitFor(() => expect(held.root.querySelector('[data-recipe-cookbook-links]')).not.toBeNull())
-    expect(readText(held.root.querySelector('[data-recipe-cookbook-links]'))).toBe('In Weeknights, Baking')
+    expect(readText(held.root.querySelector('[data-recipe-cookbook-links]'))).toBe('Weeknights and Baking')
   })
 })
 
@@ -221,9 +257,9 @@ describe('a recipe shown from the copy on the device', () => {
     expect(offlineApp.root.querySelectorAll('[data-offline-needs]')).toHaveLength(1)
     const disabled = (label: string) => [...offlineApp.root.querySelectorAll('button')].find((b) => readText(b) === label)!.disabled
     expect(disabled('Plan')).toBe(true)
-    expect(disabled('Add to shopping')).toBe(true)
-    expect(disabled('Cooked this')).toBe(true)
+    expect(disabled('Shop')).toBe(true)
     await openMenu(moreForThisRecipe(offlineApp))
+    expect(findEntryNamed('I cooked this')!.hasAttribute('data-disabled')).toBe(true)
     expect(findEntryNamed('Delete')!.hasAttribute('data-disabled')).toBe(true)
     expect(findEntryNamed('Download')!.hasAttribute('data-disabled')).toBe(true)
     expect(findEntryNamed('Print')!.hasAttribute('data-disabled')).toBe(true)

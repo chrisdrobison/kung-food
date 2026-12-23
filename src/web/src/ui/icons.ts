@@ -19,6 +19,7 @@ export const appIcons = [
   'lucide:download',
   'lucide:ellipsis',
   'lucide:file-up',
+  'lucide:flame',
   'lucide:globe',
   'lucide:grip-vertical',
   'lucide:hash',

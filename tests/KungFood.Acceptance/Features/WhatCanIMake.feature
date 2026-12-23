@@ -14,8 +14,8 @@ Feature: What can I make
     And I open my recipes
     And I open the recipe "Leek and rice"
     Then the recipe says "Buy leek"
-    And the line "rice" is marked "In the pantry"
-    And the line "leeks" is marked "To buy"
+    And the line "rice" has no mark
+    And the line "leeks" is marked "Buy"
     And the line "salt" has no mark
     When I add the recipe to the shopping list
     And I open my shopping list

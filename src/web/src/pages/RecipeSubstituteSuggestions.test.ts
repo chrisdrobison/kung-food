@@ -84,7 +84,7 @@ describe('suggesting substitutes on a recipe', () => {
     expect(asked).toBe(1)
     expect(readText(findRow(app, 'flour').querySelector('[data-fit-suggestion]'))).toBe('Try yogurt. The sauce will be sharper.')
     expect(findRow(app, 'flour').querySelector('[data-fit-similar]')).toBeNull()
-    expect(readText(findRow(app, 'garlic').querySelector('[data-fit-mark]'))).toBe('To buy')
+    expect(readText(findRow(app, 'garlic').querySelector('[data-fit-mark]'))).toBe('Buy')
     expect(readText(findRow(app, 'oil').querySelector('[data-fit-mark]'))).toBe('Substitute')
     expect(readText(app.root.querySelector('[data-fit-words]'))).toBe('Buy garlic and flour · 1 substitute')
   })
@@ -123,7 +123,7 @@ describe('suggesting substitutes on a recipe', () => {
     button(app)!.click()
 
     await vi.waitFor(() => expect(readText(app.root.querySelector('[data-suggest-refusal]'))).toBe('This household has spent its model budget for the month.'))
-    expect(readText(findRow(app, 'flour').querySelector('[data-fit-mark]'))).toBe('To buy')
+    expect(readText(findRow(app, 'flour').querySelector('[data-fit-mark]'))).toBe('Buy')
   })
 
   it('has the suggestions only while the page is open', async () => {
@@ -138,7 +138,7 @@ describe('suggesting substitutes on a recipe', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-fit-words]')).not.toBeNull())
 
     expect(app.root.querySelector('[data-fit-suggestion]')).toBeNull()
-    expect(readText(findRow(app, 'flour').querySelector('[data-fit-mark]'))).toBe('To buy')
+    expect(readText(findRow(app, 'flour').querySelector('[data-fit-mark]'))).toBe('Buy')
   })
 
   it('adds one sentence to the words about the pantry marks', async () => {

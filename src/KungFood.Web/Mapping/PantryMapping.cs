@@ -44,7 +44,8 @@ internal static class PantryMapping
                     l.LineId,
                     Enum.Parse<Contracts.LineFit>(l.Fit.ToString()),
                     l.Substitute,
-                    l.Similar
+                    l.Similar,
+                    l.Low
                 )),
             ],
             fit.UseSoon.ToDetail()

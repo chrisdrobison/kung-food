@@ -6,11 +6,12 @@ import { parseScaleFraction } from '@/features/cookLog/cookLog'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppSelect from '@/ui/AppSelect.vue'
+import type { AppIconName } from '@/ui/icons'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { addMeal, getFailureMessage, needsConnection } from './planningSource'
 import { addDays, formatDayInWords, getTodayDate, getMonday, listWeekDays } from './weekDates'
 
-const props = defineProps<{ recipeId: string; title: string; scale: string; offline?: boolean; label?: string; describedby?: string }>()
+const props = defineProps<{ recipeId: string; title: string; scale: string; offline?: boolean; label?: string; describedby?: string; icon?: AppIconName }>()
 const emit = defineEmits<{ planned: [] }>()
 
 const online = useOnline()
@@ -58,6 +59,7 @@ async function plan() {
     <AppButton
       variant="secondary"
       :label="label ?? 'Plan this'"
+      :icon="icon"
       :disabled="blocked"
       :aria-describedby="blocked ? noteId : undefined"
       data-plan-this

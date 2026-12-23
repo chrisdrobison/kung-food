@@ -182,12 +182,10 @@ describe('recording it', () => {
     row(app, 'm1').querySelector<HTMLButtonElement>('[data-planned-record]')!.click()
     await vi.waitFor(() => expect(form()!.querySelectorAll('[data-verdict-eater]')).toHaveLength(2))
     for (const [id, verdict] of [[sam.id, 'Loved'], [robin.id, 'Refused']] as const) {
-      const select = form()!.querySelector<HTMLSelectElement>(`[data-verdict-eater="${id}"] select`)!
-      select.value = verdict
-      select.dispatchEvent(new Event('change', { bubbles: true }))
+      form()!.querySelector<HTMLButtonElement>(`[data-verdict-eater="${id}"] button[aria-label$=": ${verdict}"]`)!.click()
     }
 
-    form()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
+    document.body.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
 
     await vi.waitFor(() => expect(row(app, 'm1').querySelector('[data-planned-cooked]')).not.toBeNull())
     expect(body).toMatchObject({
@@ -226,7 +224,7 @@ describe('recording it', () => {
     row(app, 'm1').querySelector<HTMLButtonElement>('[data-planned-record]')!.click()
     await vi.waitFor(() => expect(form()).not.toBeNull())
 
-    form()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
+    document.body.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
 
     await expectToast('already has a cook log entry')
     expect(row(app, 'm1').querySelector('[data-planned-ask]')).not.toBeNull()

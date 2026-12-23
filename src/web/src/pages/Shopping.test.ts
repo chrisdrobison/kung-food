@@ -404,7 +404,7 @@ describe('adding a recipe to the shopping list', () => {
 
     expect(readText(app.root.querySelector('[data-fit-words]'))).toBe('Buy garlic · 1 substitute · 2 to check')
     const marks = [...app.root.querySelectorAll('[data-ingredient]')].map((row) => readText(row.querySelector('[data-fit-mark]')) ?? '')
-    expect(marks).toEqual(['In the pantry', 'To buy', 'Check', '', 'Check', 'Substitute'])
+    expect(marks).toEqual(['', 'Buy', 'Check', '', 'Check', 'Substitute'])
     expect([...app.root.querySelectorAll('[data-fit-substitute]')].map((how) => readText(how))).toEqual(['Use the same amount of butter.'])
     app.root.querySelector<HTMLButtonElement>('[data-add-to-shopping]')!.click()
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
@@ -412,6 +412,18 @@ describe('adding a recipe to the shopping list', () => {
     const ticks = [...dialog()!.querySelectorAll<HTMLElement>('[data-add-to-shopping-tick] [role="checkbox"]')]
     expect(ticks.map((tick) => tick.getAttribute('aria-checked'))).toEqual(['false', 'true', 'true', 'false', 'true', 'false'])
     expect(readText(dialog()!.querySelector('[data-add-to-shopping-fit]'))).toBe('What you have, what has a substitute, and staples are not ticked.')
+  })
+
+  it('marks a food on hand Low when it is running low, and leaves one it has enough of unmarked', async () => {
+    const makeFit = (lineId: string, fit: string, low: boolean) => ({ lineId, fit, low, substitute: null, similar: [] })
+    const app = await open(`/recipes/${soupId}`, {
+      [`GET ${base}/pantry/recipes/${soupId}`]: () =>
+        Response.json({ stocked: true, missing: ['Chilli'], substituted: [], unrecognised: 0, useSoon: [], lines: [makeFit('flour', 'OnHand', true), makeFit('garlic', 'OnHand', false), makeFit('chilli', 'ToBuy', false)] }),
+    })
+    await vi.waitFor(() => expect(app.root.querySelector('[data-fit-words]')).not.toBeNull())
+
+    const marks = [...app.root.querySelectorAll('[data-ingredient]')].slice(0, 3).map((row) => readText(row.querySelector('[data-fit-mark]')) ?? '')
+    expect(marks).toEqual(['Low', '', 'Buy'])
   })
 
   it('names the similar foods on hand under a line still marked to buy', async () => {
@@ -432,7 +444,7 @@ describe('adding a recipe to the shopping list', () => {
     await vi.waitFor(() => expect(app.root.querySelector('[data-fit-words]')).not.toBeNull())
 
     const rows = [...app.root.querySelectorAll('[data-ingredient]')]
-    expect(rows.slice(0, 2).map((row) => readText(row.querySelector('[data-fit-mark]')))).toEqual(['To buy', 'To buy'])
+    expect(rows.slice(0, 2).map((row) => readText(row.querySelector('[data-fit-mark]')))).toEqual(['Buy', 'Buy'])
     expect(rows.slice(0, 2).map((row) => readText(row.querySelector('[data-fit-similar]')))).toEqual(['Similar: trout and mackerel', 'Similar: trout'])
     expect(rows[2]?.querySelector('[data-fit-similar]')).toBeNull()
   })

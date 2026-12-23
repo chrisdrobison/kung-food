@@ -70,14 +70,14 @@ afterEach(() => {
 })
 
 describe('deleting a recipe', () => {
-  it('is the last item of the recipe menu, after Edit and History, on any recipe', async () => {
+  it('is the last item of the recipe menu, after Edit and Versions, on any recipe', async () => {
     const app = await openRecipe()
 
     expect(app.button('Delete')).toBeUndefined()
     expect(app.button('Undo import')).toBeUndefined()
     await openMenu(menuTrigger(app))
     const names = [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim())
-    expect(names).toContain('History')
+    expect(names).toContain('Versions')
     expect(names).toContain('Edit')
     expect(names.at(-1)).toBe('Delete')
   })

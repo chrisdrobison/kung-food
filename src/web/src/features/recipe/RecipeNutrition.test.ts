@@ -51,12 +51,6 @@ async function openInfo(wrapper: { root: HTMLElement }) {
   await flushPromises()
 }
 
-async function openNutritionTab(wrapper: { root: HTMLElement }) {
-  const tab = [...wrapper.root.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent?.includes('Nutrition'))!
-  tab.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
-  await flushPromises()
-}
-
 describe('RecipeNutrition', () => {
   it('says what the numbers are for and how many ingredients are in them', () => {
     expect(mountSection(makeNutrition()).text('[data-nutrition-basis]')).toBe('Per serving, from 9 of 12 ingredients.')
@@ -145,17 +139,16 @@ describe('the Nutrition panel of a recipe', () => {
     return wrapper
   }
 
-  it('is a Nutrition tab beside Instructions, with the texts of the lines not counted in the info', async () => {
+  it('is a section under Instructions on a wide page, with the texts of the lines not counted in the info', async () => {
     const wrapper = await mountPanels(makeRecipe({ nutrition: makeNutrition({ notCounted: ['salt'] }) }))
 
-    expect([...wrapper.root.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim())).toEqual(['Instructions', 'Nutrition'])
-    await openNutritionTab(wrapper)
+    expect([...wrapper.root.querySelectorAll('[data-panel="method"] h2')].map((heading) => heading.textContent?.trim())).toEqual(['Instructions', 'Nutrition'])
     await openInfo(wrapper)
     expect(info()!.textContent).toContain('salt to taste')
   })
 
-  it('has no Nutrition tab when the recipe has no nutrition, or the page is not meant to show it', async () => {
-    expect((await mountPanels(makeRecipe({}))).root.querySelector('[role="tab"]')).toBeNull()
+  it('has no Nutrition section when the recipe has no nutrition, or the page is not meant to show it', async () => {
+    expect((await mountPanels(makeRecipe({}))).root.textContent).not.toContain('Nutrition')
     mounted?.unmount()
     expect((await mountPanels(makeRecipe({ nutrition: makeNutrition() }), false)).root.querySelector('[data-nutrition]')).toBeNull()
   })

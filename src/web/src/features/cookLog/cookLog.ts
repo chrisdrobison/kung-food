@@ -1,6 +1,7 @@
 import type { CookLogVerdictKind, Fraction } from '@/api'
-import { ratioToString } from '@/kitchen'
-import { parseScale } from '@/features/recipe/recipeModel'
+import { createRational, equals, formatYield, ratioToString, scaleYield } from '@/kitchen'
+import { parseScale, type RecipeYield } from '@/features/recipe/recipeModel'
+import { computeServings, formatFactor, getServingsUnit } from '@/features/recipe/servings'
 
 export const NOTE_MAX_LENGTH = 1000
 export const VERDICT_NOTE_MAX_LENGTH = 200
@@ -22,6 +23,19 @@ export const toDayNumber = (date: string) => {
 
 export const formatDateInWords = (date: string) =>
   new Date(toDayNumber(date) * 86_400_000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+/** The date of a cook in words, with its year only when it is not this year. */
+export const formatCookDate = (date: string, today: string) =>
+  date.slice(0, 4) === today.slice(0, 4) ? formatDateInWords(date).replace(/ \d{4}$/, '') : formatDateInWords(date)
+
+/** What a cook made: the recipe's yield at its scale, or the scale alone when the yield has no amount and it was not 1. */
+export function describeMadeAmount(recipeYield: RecipeYield | undefined, scale: Fraction): string | null {
+  const factor = parseScale(formatScaleText(scale))
+  if (!recipeYield?.amount) return equals(factor, createRational(1n)) ? null : formatFactor(factor)
+  const made = scaleYield(recipeYield.amount, recipeYield.amountTo, factor)
+  const unit = made.amountTo ? recipeYield.unit || 'servings' : getServingsUnit(recipeYield, computeServings(recipeYield.amount, factor))
+  return `${formatYield(made)} ${unit}`
+}
 
 /** "today", "yesterday", "3 days ago", "5 weeks ago", then the date in words. */
 export function formatTimeSince(date: string, today: string): string {

@@ -66,6 +66,12 @@ export async function loadRecipeList() {
   return loadFreshOrSaved<RecipeListItem[]>(`recipes:${householdId}`, async () => (await listRecipes({ path: { householdId } })).data)
 }
 
+/** The recipe list kept on this device, without asking the server. */
+export async function readKeptRecipeList(): Promise<RecipeListItem[] | undefined> {
+  const householdId = await useHouseholdStore().getKnownHouseholdId()
+  return householdId ? readOffline<RecipeListItem[]>(`recipes:${householdId}`) : undefined
+}
+
 /** The household's tags with their counts. When the server cannot answer, the tags of the saved list are counted; null when there is none. */
 export async function loadRecipeTags(): Promise<TagCount[] | null> {
   try {

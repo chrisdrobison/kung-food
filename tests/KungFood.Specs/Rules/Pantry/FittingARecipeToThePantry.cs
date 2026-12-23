@@ -31,7 +31,8 @@ public class FittingARecipeToThePantry
             PantryRules.FindOutOfStockFoods(pantry),
             Substitutes.None,
             SimilarFoods.None,
-            new Dictionary<string, DateOnly>()
+            new Dictionary<string, DateOnly>(),
+            low: PantryRules.FindLowFoods(pantry)
         );
 
     private static LineFit[] GetLineFits(RecipePantryFit fit) => [.. fit.Lines.Select(l => l.Fit)];
@@ -69,6 +70,72 @@ public class FittingARecipeToThePantry
         await Assert
             .That(GetLineFits(fit))
             .IsEquivalentTo([LineFit.OnHand], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task A_food_is_low_only_when_every_stock_of_it_on_hand_is_low()
+    {
+        var pantry = new HouseholdPantry([
+            new PantryLocation(
+                Guid.NewGuid(),
+                "Fridge",
+                [
+                    new PantryStock(Guid.NewGuid(), "leek", StockState.Low, null),
+                    new PantryStock(Guid.NewGuid(), "carrot", StockState.Low, null),
+                    new PantryStock(Guid.NewGuid(), "rice", StockState.Out, null),
+                ]
+            ),
+            new PantryLocation(
+                Guid.NewGuid(),
+                "Freezer",
+                [
+                    new PantryStock(Guid.NewGuid(), "leek", StockState.Out, null),
+                    new PantryStock(Guid.NewGuid(), "carrot", StockState.Have, null),
+                ]
+            ),
+        ]);
+
+        var fit = ComputeFit(
+            pantry,
+            CreateLine("1 leek"),
+            CreateLine("1 carrot"),
+            CreateLine("1 cup rice")
+        );
+
+        await Assert
+            .That(fit.Lines.Select(l => (l.Fit, l.Low)))
+            .IsEquivalentTo(
+                [(LineFit.OnHand, true), (LineFit.OnHand, false), (LineFit.ToBuy, false)],
+                CollectionOrdering.Matching
+            );
+    }
+
+    [Test]
+    public async Task A_line_an_own_item_covers_is_not_low()
+    {
+        var pantry = new HouseholdPantry([
+            new PantryLocation(
+                Guid.NewGuid(),
+                "Cupboard",
+                [new PantryStock(Guid.NewGuid(), null, StockState.Low, null, OwnName: "gochujang")]
+            ),
+        ]);
+
+        var fit = RecipePantryFit.AssessRecipe(
+            [CreateLine("gochujang")],
+            Catalogue,
+            PantryRules.FindOnHandFoods(pantry),
+            PantryRules.FindOutOfStockFoods(pantry),
+            Substitutes.None,
+            SimilarFoods.None,
+            new Dictionary<string, DateOnly>(),
+            PantryRules.FindOnHandOwnKeys(pantry),
+            PantryRules.FindLowFoods(pantry)
+        );
+
+        await Assert
+            .That(fit.Lines.Select(l => (l.Fit, l.Low)))
+            .IsEquivalentTo([(LineFit.OnHand, false)], CollectionOrdering.Matching);
     }
 
     [Test]

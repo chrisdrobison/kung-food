@@ -17469,6 +17469,17 @@
               "$ref": "#/components/schemas/CookLogLatestVerdictDetail"
             },
             "description": "Each eater\u0027s latest verdict (by date cooked, then by when it was recorded), by eater name."
+          },
+          "lastNote": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The note of the newest cook that has one; null when no cook has a note.",
+                "$ref": "#/components/schemas/LastCookNoteDetail"
+              }
+            ]
           }
         },
         "description": "What a recipe\u0027s cook log comes to. A recipe never cooked has none."
@@ -19494,6 +19505,25 @@
         ],
         "type": "string",
         "description": "How a food\u0027s amount behaves when a recipe is scaled."
+      },
+      "LastCookNoteDetail": {
+        "required": [
+          "text",
+          "cookedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The note as written."
+          },
+          "cookedOn": {
+            "type": "string",
+            "description": "The date of that cook, \u0060yyyy-MM-dd\u0060.",
+            "format": "date"
+          }
+        },
+        "description": "The note of the newest cook that has one."
       },
       "LeftOutFoodDetail": {
         "required": [
@@ -22929,7 +22959,8 @@
           "lineId",
           "fit",
           "substitute",
-          "similar"
+          "similar",
+          "low"
         ],
         "type": "object",
         "properties": {
@@ -22955,6 +22986,10 @@
               "type": "string"
             },
             "description": "The names of at most two foods on hand that are like the food to buy; empty unless Fit is to buy. The line is still to buy."
+          },
+          "low": {
+            "type": "boolean",
+            "description": "Whether the line\u0027s food is on hand and no stock of it is have. Never set for a line an own item covers."
           }
         },
         "description": "What the pantry says of one ingredient line."

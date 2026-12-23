@@ -11,6 +11,12 @@ export interface CookStep {
 export const buildCookSteps = (recipe: Pick<Recipe, 'stepGroups'>): CookStep[] =>
   recipe.stepGroups.flatMap((group) => group.steps.map((step) => ({ step, group: group.title })))
 
+/** What a step's timer is called: its number, with its group's name when it has one. */
+export const formatStepName = (steps: readonly CookStep[], step: number) => {
+  const group = steps[step - 1]?.group
+  return group ? `Step ${step} (${group})` : `Step ${step}`
+}
+
 /** The step a `?step=` value names, from 1; step 1 for anything that is not a step; null when there is no value. */
 export function parseStepFromQuery(value: unknown, total: number): number | null {
   const text = Array.isArray(value) ? value[0] : value

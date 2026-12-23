@@ -77,7 +77,7 @@ export function useRecipeHistory(recipeId: string) {
       confirming.value = null
       if (error instanceof ApiProblem && error.type === 'urn:kungfood:problem:recipe-changed') {
         await load()
-        problem.value = 'Someone saved this recipe since you opened its history, so nothing was restored. Choose again.'
+        problem.value = 'Someone saved this recipe since you opened its versions, so nothing was restored. Choose again.'
       } else {
         problem.value = toFailure(error).message
       }

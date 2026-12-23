@@ -215,10 +215,10 @@ describe('a shared recipe', () => {
     const page = app.root.querySelector('[data-shared-recipe-page]')!
 
     expect(page.querySelector('button[aria-label="More for this recipe"]')).toBeNull()
-    for (const label of ['Cook', 'Plan', 'Add to shopping', 'Cooked this', 'Edit', 'History', 'Delete']) {
+    for (const label of ['Start cooking', 'Plan', 'Shop', 'I cooked this', 'Edit', 'Versions', 'Delete']) {
       expect([...page.querySelectorAll('button, a')].some((e) => readText(e) === label)).toBe(false)
     }
-    expect(page.querySelector('[data-recipe-tags], [data-cook-log], [data-fit-words], [data-fit-mark], [data-offline-needs]')).toBeNull()
+    expect(page.querySelector('[data-recipe-tags], [data-verdict-line], [data-last-note], [data-step-timer], [data-fit-words], [data-fit-mark], [data-offline-needs]')).toBeNull()
     expect(app.requests.some((r) => /pantry|cook-log|planned|fit/.test(new URL(r.url).pathname))).toBe(false)
   })
 

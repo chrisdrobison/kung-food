@@ -15,7 +15,7 @@ import { parseScale, splitStepIntoPieces, formatIngredientAmount, formatIngredie
 import { formatFactor, computeServings, getServingsBase, formatServingsInput } from '../servings'
 import { useRecipeViewSettings } from '../useRecipeViewSettings'
 import { useWakeLock } from '../useWakeLock'
-import { clearProgress, buildCookSteps, readProgress, parseStepFromQuery, splitStepIntoSegments, getSwipeDirection, writeProgress } from './cookSteps'
+import { clearProgress, buildCookSteps, formatStepName, readProgress, parseStepFromQuery, splitStepIntoSegments, getSwipeDirection, writeProgress } from './cookSteps'
 import { formatClock, getMillisecondsLeft, formatRange, formatSpokenDuration, buildTimerId, addArticle } from './cookTimers'
 import CookTimerTray from './CookTimerTray.vue'
 import { findStepTimes, type StepTime } from './stepTimes'
@@ -79,10 +79,7 @@ const scaleOpen = ref(false)
 
 const position = computed(() => `Step ${current.value} of ${total}`)
 
-const stepName = (step: number) => {
-  const group = steps[step - 1]?.group
-  return group ? `Step ${step} (${group})` : `Step ${step}`
-}
+const stepName = (step: number) => formatStepName(steps, step)
 const cookTimers = useCookTimers(props.recipe.id, version, stepName)
 const times = computed(() => findStepTimes(entry.value.step.text))
 const cut = computed(() => splitStepIntoSegments(pieces.value, times.value, (lineId) => ingredients.value.has(lineId)))
@@ -281,7 +278,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
         </section>
       </div>
       <div v-if="current === total" class="mx-auto max-w-[40rem] pb-4" data-cook-done>
-        <CookedThisButton :recipe-id="recipe.id" :scale="scale" :offline="offline" portal="#kf-night" large />
+        <CookedThisButton :recipe-id="recipe.id" :recipe-title="recipe.title" :scale="scale" :offline="offline" portal="#kf-night" />
       </div>
       <div class="mx-auto max-w-[40rem] space-y-1 pb-4 text-sm text-ink-muted">
         <p v-if="wakeUnavailable" data-wake-note>This browser may let the screen sleep.</p>

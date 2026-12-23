@@ -44,3 +44,5 @@ Added later: see [ADR 0108](0108-leave-the-pantry-off-a-weeks-list.md): the pant
 Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): a line the catalogue does not know is on hand when an own item has its words.
 
 Added later: see [0172](0172-the-recipe-list-shows-verdicts-and-filters-on-the-device.md): "Can make now", and the order in the Filters panel, which replace the "What can I make" toggle.
+
+Added later: see [0173](0173-the-recipe-page-and-how-it-went.md): on the recipe page only a line that needs something has a mark, "Low" is one of them, and the words are under the list.
