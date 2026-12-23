@@ -157,8 +157,8 @@ const formatSimilarWords = (lineId: string) => formatSimilarFoods(fitOfLine.valu
       <CorrectWeightDialog v-if="correctWeights" v-model:open="correctOpen" :ingredient="correcting" @changed="emit('corrected')" />
     </template>
     <template #method>
-      <section v-for="group in stepGroups" :key="group.id" class="mb-5">
-        <h3 v-if="group.title" class="mb-2 font-semibold">{{ group.title }}</h3>
+      <section v-for="group in stepGroups" :key="group.id" class="mb-8">
+        <h3 v-if="group.title" class="mb-2 rounded-md bg-sunken px-3 py-1.5 font-semibold">{{ group.title }}</h3>
         <ol :start="group.start" class="list-decimal space-y-3 pl-5">
           <li v-for="step in group.steps" :key="step.id">
             <template v-for="(piece, at) in splitStepIntoPieces(step)" :key="at">
