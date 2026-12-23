@@ -4,7 +4,7 @@ The request and response types of the HTTP API. They are the shapes in the OpenA
 
 ## References
 
-No project and no package beyond the framework. Only `KungFood.Web` references it (`DependencyRules`).
+No project and no package beyond the framework. Under `src/`, only `KungFood.Web` references it (`DependencyRules`); [`tools/sample-data`](../../tools/sample-data/README.md) references it too, so a change of a shape breaks its build.
 
 ## Rules
 

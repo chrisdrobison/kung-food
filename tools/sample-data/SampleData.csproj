@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>KungFood.SampleData</AssemblyName>
+    <RootNamespace>KungFood.SampleData</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/KungFood.Contracts/KungFood.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Data/**/*.json;Data/**/*.jpg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

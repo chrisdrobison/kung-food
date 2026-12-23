@@ -1,0 +1,1842 @@
+[
+  {
+    "key": "pancakes",
+    "household": "home",
+    "title": "Walnut and honey pancakes",
+    "yield": {
+      "amount": "4",
+      "unit": "servings"
+    },
+    "prepMinutes": 10,
+    "cookMinutes": 20,
+    "tags": [
+      "breakfast",
+      "vegetarian",
+      "weekend"
+    ],
+    "notes": [
+      "Keep finished pancakes warm on a rack in a 200 °F oven, not in a pile."
+    ],
+    "photo": "pancakes.jpg",
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "2 cups flour",
+            "quantity": "2",
+            "unit": "cup",
+            "food": "flour",
+            "note": null
+          },
+          {
+            "text": "2 tbsp sugar",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "sugar",
+            "note": null
+          },
+          {
+            "text": "2 tsp baking powder",
+            "quantity": "2",
+            "unit": "tsp",
+            "food": "baking powder",
+            "note": null
+          },
+          {
+            "text": "1/2 tsp salt",
+            "quantity": "1/2",
+            "unit": "tsp",
+            "food": "salt",
+            "note": null
+          },
+          {
+            "text": "1 3/4 cups milk",
+            "quantity": "1 3/4",
+            "unit": "cup",
+            "food": "milk",
+            "note": null
+          },
+          {
+            "text": "2 eggs",
+            "quantity": "2",
+            "unit": null,
+            "food": "eggs",
+            "note": null,
+            "ref": "eggs"
+          },
+          {
+            "text": "3 tbsp butter, melted",
+            "quantity": "3",
+            "unit": "tbsp",
+            "food": "butter",
+            "note": "melted"
+          },
+          {
+            "text": "1/2 cup walnuts, chopped",
+            "quantity": "1/2",
+            "unit": "cup",
+            "food": "walnuts",
+            "note": "chopped",
+            "ref": "walnuts"
+          },
+          {
+            "text": "1/4 cup honey, for serving",
+            "quantity": "1/4",
+            "unit": "cup",
+            "food": "honey",
+            "note": "for serving"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Whisk the [flour], [sugar], [baking powder] and [salt] in a wide bowl.",
+          "Beat the [eggs] into the [milk], then pour it over the flour and stir until only small lumps are left.",
+          "Stir in 2 tablespoons of the [melted butter](butter). Rest the batter for 5 minutes.",
+          "Heat a pan over medium heat and brush it with the last of the butter. Cook a ladle of batter for 2 minutes, until bubbles open on top, then turn it and cook 1 minute more.",
+          "Stack the pancakes, scatter over the [walnuts] and pour on the [honey]."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "roast-chicken",
+    "household": "home",
+    "title": "Roast chicken legs with potatoes",
+    "yield": {
+      "amount": "4",
+      "unit": "servings"
+    },
+    "prepMinutes": 15,
+    "cookMinutes": 50,
+    "tags": [
+      "dinner",
+      "family"
+    ],
+    "notes": [
+      "Any leftover chicken goes into the minestrone."
+    ],
+    "photo": "roast-chicken.jpg",
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "4 chicken legs, about 2 1/2 lb",
+            "quantity": "4",
+            "unit": null,
+            "food": "chicken pieces",
+            "note": "about 2 1/2 lb",
+            "ref": "chicken"
+          },
+          {
+            "text": "1 1/2 lb potatoes, in 1 inch pieces",
+            "quantity": "1 1/2",
+            "unit": "lb",
+            "food": "potatoes",
+            "note": "in 1 inch pieces",
+            "ref": "potatoes"
+          },
+          {
+            "text": "3 tbsp olive oil",
+            "quantity": "3",
+            "unit": "tbsp",
+            "food": "olive oil",
+            "note": null
+          },
+          {
+            "text": "4 cloves garlic, unpeeled",
+            "quantity": "4",
+            "unit": null,
+            "food": "cloves garlic",
+            "note": "unpeeled",
+            "ref": "garlic"
+          },
+          {
+            "text": "1 tbsp thyme leaves",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "thyme leaves",
+            "note": null,
+            "ref": "thyme"
+          },
+          {
+            "text": "2 tsp paprika",
+            "quantity": "2",
+            "unit": "tsp",
+            "food": "paprika",
+            "note": null
+          },
+          {
+            "text": "1 1/2 tsp kosher salt",
+            "quantity": "1 1/2",
+            "unit": "tsp",
+            "food": "kosher salt",
+            "note": null,
+            "ref": "salt"
+          },
+          {
+            "text": "1 lemon, halved",
+            "quantity": "1",
+            "unit": null,
+            "food": "lemon",
+            "note": "halved"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Heat the oven to 425 °F. Dry the [chicken] well with paper towels.",
+          "Toss the [potatoes] and [garlic] with half of the [olive oil] and half of the [salt] on a large tray.",
+          "Rub the chicken with the rest of the oil and salt, the [paprika] and the [thyme]. Set it on top of the potatoes.",
+          "Roast for 45 minutes, turning the potatoes once, until the thickest part of the leg reads 175 °F.",
+          "Squeeze the [lemon] over everything and rest it for 5 minutes."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "lasagna",
+    "household": "home",
+    "title": "Beef lasagna",
+    "yield": {
+      "amount": "8",
+      "unit": "servings"
+    },
+    "prepMinutes": 35,
+    "cookMinutes": 75,
+    "tags": [
+      "dinner",
+      "family",
+      "freezes well"
+    ],
+    "notes": [
+      "Freeze it in portions once it is cold. It keeps for 3 months."
+    ],
+    "photo": "lasagna.jpg",
+    "ingredients": [
+      {
+        "name": "Meat sauce",
+        "lines": [
+          {
+            "text": "2 tbsp olive oil",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "olive oil",
+            "note": null
+          },
+          {
+            "text": "1 onion, finely chopped",
+            "quantity": "1",
+            "unit": null,
+            "food": "onion",
+            "note": "finely chopped"
+          },
+          {
+            "text": "3 cloves garlic, sliced",
+            "quantity": "3",
+            "unit": null,
+            "food": "cloves garlic",
+            "note": "sliced",
+            "ref": "garlic"
+          },
+          {
+            "text": "1 1/2 lb ground beef",
+            "quantity": "1 1/2",
+            "unit": "lb",
+            "food": "ground beef",
+            "note": null,
+            "ref": "beef"
+          },
+          {
+            "text": "28 oz canned tomatoes, crushed",
+            "quantity": "28",
+            "unit": "oz",
+            "food": "canned tomatoes",
+            "note": "crushed",
+            "ref": "tomatoes"
+          },
+          {
+            "text": "2 tbsp tomato paste",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "tomato paste",
+            "note": null
+          },
+          {
+            "text": "1 tsp oregano",
+            "quantity": "1",
+            "unit": "tsp",
+            "food": "oregano",
+            "note": null
+          }
+        ]
+      },
+      {
+        "name": "White sauce",
+        "lines": [
+          {
+            "text": "4 tbsp butter",
+            "quantity": "4",
+            "unit": "tbsp",
+            "food": "butter",
+            "note": null
+          },
+          {
+            "text": "1/3 cup flour",
+            "quantity": "1/3",
+            "unit": "cup",
+            "food": "flour",
+            "note": null
+          },
+          {
+            "text": "3 cups milk",
+            "quantity": "3",
+            "unit": "cup",
+            "food": "milk",
+            "note": null
+          },
+          {
+            "text": "1/4 tsp nutmeg",
+            "quantity": "1/4",
+            "unit": "tsp",
+            "food": "nutmeg",
+            "note": null
+          }
+        ]
+      },
+      {
+        "name": "To build",
+        "lines": [
+          {
+            "text": "12 oz lasagna noodles",
+            "quantity": "12",
+            "unit": "oz",
+            "food": "lasagna noodles",
+            "note": null,
+            "ref": "noodles"
+          },
+          {
+            "text": "2 cups mozzarella, grated",
+            "quantity": "2",
+            "unit": "cup",
+            "food": "mozzarella",
+            "note": "grated"
+          },
+          {
+            "text": "1 cup parmesan, grated",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "parmesan",
+            "note": "grated"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": "Meat sauce",
+        "steps": [
+          "Soften the [onion] in the [olive oil] for 8 minutes. Add the [garlic] and cook 1 minute.",
+          "Add the [beef] and brown it, breaking it up.",
+          "Stir in the [tomato paste], [tomatoes] and [oregano]. Simmer for 25 minutes."
+        ]
+      },
+      {
+        "name": "White sauce",
+        "steps": [
+          "Melt the [butter], stir in the [flour] and cook for 1 minute.",
+          "Whisk in the [milk] a little at a time. Simmer for 3 minutes until it coats a spoon, then add the [nutmeg]."
+        ]
+      },
+      {
+        "name": "Build and bake",
+        "steps": [
+          "Heat the oven to 375 °F. Boil the [noodles] until nearly tender.",
+          "Layer meat sauce, noodles and white sauce in a 9 by 13 inch dish, three times over. Finish with the [mozzarella] and [parmesan].",
+          "Bake for 40 minutes until brown at the edges. Rest it for 15 minutes before cutting."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "zucchini-omelette",
+    "household": "home",
+    "title": "Zucchini omelette",
+    "yield": {
+      "amount": "2",
+      "unit": "servings"
+    },
+    "prepMinutes": 5,
+    "cookMinutes": 12,
+    "tags": [
+      "breakfast",
+      "quick",
+      "vegetarian"
+    ],
+    "notes": [],
+    "photo": "zucchini-omelette.jpg",
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "1 zucchini, thinly sliced",
+            "quantity": "1",
+            "unit": null,
+            "food": "zucchini",
+            "note": "thinly sliced"
+          },
+          {
+            "text": "1 tbsp olive oil",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "olive oil",
+            "note": null
+          },
+          {
+            "text": "5 eggs",
+            "quantity": "5",
+            "unit": null,
+            "food": "eggs",
+            "note": null,
+            "ref": "eggs"
+          },
+          {
+            "text": "2 tbsp milk",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "milk",
+            "note": null
+          },
+          {
+            "text": "1/4 cup parmesan, grated",
+            "quantity": "1/4",
+            "unit": "cup",
+            "food": "parmesan",
+            "note": "grated"
+          },
+          {
+            "text": "1/4 tsp black pepper",
+            "quantity": "1/4",
+            "unit": "tsp",
+            "food": "black pepper",
+            "note": null,
+            "ref": "pepper"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Fry the [zucchini] in the [olive oil] over medium heat for 5 minutes, until golden on both sides.",
+          "Beat the [eggs] with the [milk], [parmesan] and [pepper].",
+          "Pour the eggs over the zucchini. Cook for 5 minutes over low heat, lifting the edge to let the liquid run under.",
+          "Slide it onto a plate and cut it in half."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "pad-thai",
+    "household": "home",
+    "title": "Pad thai with tofu",
+    "yield": {
+      "amount": "3",
+      "unit": "servings"
+    },
+    "prepMinutes": 20,
+    "cookMinutes": 10,
+    "tags": [
+      "dinner",
+      "noodles",
+      "vegetarian"
+    ],
+    "notes": [
+      "Leave the peanuts off for Juno and use toasted sesame seeds."
+    ],
+    "photo": "pad-thai.jpg",
+    "ingredients": [
+      {
+        "name": "Sauce",
+        "lines": [
+          {
+            "text": "3 tbsp tamarind paste",
+            "quantity": "3",
+            "unit": "tbsp",
+            "food": "tamarind paste",
+            "note": null,
+            "ref": "tamarind"
+          },
+          {
+            "text": "2 tbsp soy sauce",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "soy sauce",
+            "note": null
+          },
+          {
+            "text": "2 tbsp brown sugar",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "brown sugar",
+            "note": null
+          }
+        ]
+      },
+      {
+        "name": "Noodles",
+        "lines": [
+          {
+            "text": "8 oz rice noodles, flat",
+            "quantity": "8",
+            "unit": "oz",
+            "food": "rice noodles",
+            "note": "flat",
+            "ref": "noodles"
+          },
+          {
+            "text": "3 tbsp vegetable oil",
+            "quantity": "3",
+            "unit": "tbsp",
+            "food": "vegetable oil",
+            "note": null,
+            "ref": "oil"
+          },
+          {
+            "text": "8 oz firm tofu, in small cubes",
+            "quantity": "8",
+            "unit": "oz",
+            "food": "firm tofu",
+            "note": "in small cubes",
+            "ref": "tofu"
+          },
+          {
+            "text": "2 eggs",
+            "quantity": "2",
+            "unit": null,
+            "food": "eggs",
+            "note": null,
+            "ref": "eggs"
+          },
+          {
+            "text": "2 cups bean sprouts",
+            "quantity": "2",
+            "unit": "cup",
+            "food": "bean sprouts",
+            "note": null,
+            "ref": "bean sprouts"
+          },
+          {
+            "text": "3 green onions, in 1 inch lengths",
+            "quantity": "3",
+            "unit": null,
+            "food": "green onions",
+            "note": "in 1 inch lengths",
+            "ref": "green onions"
+          },
+          {
+            "text": "1/3 cup peanuts, crushed",
+            "quantity": "1/3",
+            "unit": "cup",
+            "food": "peanuts",
+            "note": "crushed",
+            "ref": "peanuts"
+          },
+          {
+            "text": "1 lime, in wedges",
+            "quantity": "1",
+            "unit": null,
+            "food": "lime",
+            "note": "in wedges"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Soak the [noodles] in warm water for 20 minutes, until they bend easily. Drain them.",
+          "Stir the [tamarind], [soy sauce] and [brown sugar] together until smooth.",
+          "Heat the [oil] in a wok over high heat. Fry the [tofu] for 4 minutes until gold.",
+          "Push the tofu aside, crack in the [eggs] and scramble them.",
+          "Add the noodles and the sauce. Toss for 2 minutes, then add the [bean sprouts] and [green onions] for 1 minute more.",
+          "Serve with the [peanuts] and the [lime]."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "butter-chicken",
+    "household": "home",
+    "title": "Butter chicken",
+    "yield": {
+      "amount": "4",
+      "unit": "servings"
+    },
+    "prepMinutes": 20,
+    "cookMinutes": 35,
+    "tags": [
+      "dinner",
+      "curry"
+    ],
+    "notes": [],
+    "photo": "butter-chicken.jpg",
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "1 1/2 lb chicken thighs, boneless, in large pieces",
+            "quantity": "1 1/2",
+            "unit": "lb",
+            "food": "chicken thighs",
+            "note": "boneless, in large pieces",
+            "ref": "chicken"
+          },
+          {
+            "text": "1/2 cup yogurt",
+            "quantity": "1/2",
+            "unit": "cup",
+            "food": "yogurt",
+            "note": null
+          },
+          {
+            "text": "1 tbsp garam masala",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "garam masala",
+            "note": null
+          },
+          {
+            "text": "1 tsp turmeric",
+            "quantity": "1",
+            "unit": "tsp",
+            "food": "turmeric",
+            "note": null
+          },
+          {
+            "text": "4 tbsp butter",
+            "quantity": "4",
+            "unit": "tbsp",
+            "food": "butter",
+            "note": null
+          },
+          {
+            "text": "1 onion, finely chopped",
+            "quantity": "1",
+            "unit": null,
+            "food": "onion",
+            "note": "finely chopped"
+          },
+          {
+            "text": "4 cloves garlic, grated",
+            "quantity": "4",
+            "unit": null,
+            "food": "cloves garlic",
+            "note": "grated",
+            "ref": "garlic"
+          },
+          {
+            "text": "1 tbsp ginger, grated",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "ginger",
+            "note": "grated"
+          },
+          {
+            "text": "15 oz tomato sauce",
+            "quantity": "15",
+            "unit": "oz",
+            "food": "tomato sauce",
+            "note": null
+          },
+          {
+            "text": "1/2 cup heavy cream",
+            "quantity": "1/2",
+            "unit": "cup",
+            "food": "heavy cream",
+            "note": null,
+            "ref": "cream"
+          },
+          {
+            "text": "1 1/2 cups basmati rice, for serving",
+            "quantity": "1 1/2",
+            "unit": "cup",
+            "food": "basmati rice",
+            "note": "for serving",
+            "ref": "rice"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Mix the [chicken] with the [yogurt], [turmeric] and half of the [garam masala]. Leave it for 15 minutes.",
+          "Brown the chicken in half of the [butter] over high heat, about 6 minutes. Lift it out.",
+          "Soften the [onion] in the rest of the butter for 8 minutes. Add the [garlic], [ginger] and the rest of the garam masala and cook for 1 minute.",
+          "Pour in the [tomato sauce] and simmer for 10 minutes. Meanwhile cook the [rice].",
+          "Stir in the [cream], return the chicken and simmer for 8 minutes until it is cooked through."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "minestrone",
+    "household": "home",
+    "title": "Shell pasta minestrone",
+    "yield": {
+      "amount": "6",
+      "unit": "servings"
+    },
+    "prepMinutes": 15,
+    "cookMinutes": 35,
+    "tags": [
+      "dinner",
+      "soup",
+      "vegetarian",
+      "freezes well"
+    ],
+    "notes": [
+      "Cook the pasta apart if you plan to freeze it, or it turns soft."
+    ],
+    "photo": "minestrone.jpg",
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "2 tbsp olive oil",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "olive oil",
+            "note": null
+          },
+          {
+            "text": "1 onion, chopped",
+            "quantity": "1",
+            "unit": null,
+            "food": "onion",
+            "note": "chopped"
+          },
+          {
+            "text": "2 carrots, diced",
+            "quantity": "2",
+            "unit": null,
+            "food": "carrots",
+            "note": "diced",
+            "ref": "carrots"
+          },
+          {
+            "text": "2 celery stalks, diced",
+            "quantity": "2",
+            "unit": null,
+            "food": "celery stalks",
+            "note": "diced",
+            "ref": "celery"
+          },
+          {
+            "text": "2 cloves garlic, sliced",
+            "quantity": "2",
+            "unit": null,
+            "food": "cloves garlic",
+            "note": "sliced",
+            "ref": "garlic"
+          },
+          {
+            "text": "14 oz canned tomatoes, diced",
+            "quantity": "14",
+            "unit": "oz",
+            "food": "canned tomatoes",
+            "note": "diced",
+            "ref": "tomatoes"
+          },
+          {
+            "text": "6 cups vegetable stock",
+            "quantity": "6",
+            "unit": "cup",
+            "food": "vegetable stock",
+            "note": null,
+            "ref": "stock"
+          },
+          {
+            "text": "15 oz cannellini beans, drained",
+            "quantity": "15",
+            "unit": "oz",
+            "food": "cannellini beans",
+            "note": "drained",
+            "ref": "beans"
+          },
+          {
+            "text": "1 cup small shell pasta",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "small shell pasta",
+            "note": null,
+            "ref": "pasta"
+          },
+          {
+            "text": "3 cups spinach",
+            "quantity": "3",
+            "unit": "cup",
+            "food": "spinach",
+            "note": null
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Cook the [onion], [carrots] and [celery] in the [olive oil] for 10 minutes. Add the [garlic] for the last minute.",
+          "Add the [tomatoes] and the [stock] and simmer for 15 minutes.",
+          "Stir in the [beans] and the [pasta]. Simmer for 9 minutes, until the pasta is tender.",
+          "Take it off the heat and stir in the [spinach]."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "baked-rigatoni",
+    "household": "home",
+    "title": "Baked rigatoni and cheese",
+    "yield": {
+      "amount": "6",
+      "unit": "servings"
+    },
+    "prepMinutes": 15,
+    "cookMinutes": 35,
+    "tags": [
+      "dinner",
+      "family",
+      "vegetarian"
+    ],
+    "notes": [],
+    "photo": "baked-rigatoni.jpg",
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "1 lb rigatoni",
+            "quantity": "1",
+            "unit": "lb",
+            "food": "rigatoni",
+            "note": null
+          },
+          {
+            "text": "4 tbsp butter",
+            "quantity": "4",
+            "unit": "tbsp",
+            "food": "butter",
+            "note": null
+          },
+          {
+            "text": "1/4 cup flour",
+            "quantity": "1/4",
+            "unit": "cup",
+            "food": "flour",
+            "note": null
+          },
+          {
+            "text": "3 cups milk",
+            "quantity": "3",
+            "unit": "cup",
+            "food": "milk",
+            "note": null
+          },
+          {
+            "text": "2 tsp Dijon mustard",
+            "quantity": "2",
+            "unit": "tsp",
+            "food": "Dijon mustard",
+            "note": null,
+            "ref": "mustard"
+          },
+          {
+            "text": "3 cups cheddar, grated",
+            "quantity": "3",
+            "unit": "cup",
+            "food": "cheddar",
+            "note": "grated"
+          },
+          {
+            "text": "1/2 cup parmesan, grated",
+            "quantity": "1/2",
+            "unit": "cup",
+            "food": "parmesan",
+            "note": "grated"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Heat the oven to 400 °F. Boil the [rigatoni] for 2 minutes less than the packet says.",
+          "Melt the [butter], stir in the [flour] and cook for 1 minute. Whisk in the [milk] and simmer for 4 minutes.",
+          "Off the heat, stir in the [mustard] and two thirds of the [cheddar] until smooth.",
+          "Fold in the pasta, tip it into a dish and cover it with the rest of the cheddar and the [parmesan].",
+          "Bake for 20 minutes until the top is brown."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "spinach-quiche",
+    "household": "home",
+    "title": "Mushroom and spinach quiche",
+    "yield": {
+      "amount": "6",
+      "unit": "servings"
+    },
+    "prepMinutes": 20,
+    "cookMinutes": 45,
+    "tags": [
+      "lunch",
+      "vegetarian"
+    ],
+    "notes": [],
+    "photo": "spinach-quiche.jpg",
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "1 pie crust",
+            "quantity": "1",
+            "unit": null,
+            "food": "pie crust",
+            "note": null,
+            "ref": "crust"
+          },
+          {
+            "text": "1 tbsp butter",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "butter",
+            "note": null
+          },
+          {
+            "text": "8 oz mushrooms, sliced",
+            "quantity": "8",
+            "unit": "oz",
+            "food": "mushrooms",
+            "note": "sliced",
+            "ref": "mushrooms"
+          },
+          {
+            "text": "4 cups spinach",
+            "quantity": "4",
+            "unit": "cup",
+            "food": "spinach",
+            "note": null
+          },
+          {
+            "text": "4 eggs",
+            "quantity": "4",
+            "unit": null,
+            "food": "eggs",
+            "note": null,
+            "ref": "eggs"
+          },
+          {
+            "text": "1 cup heavy cream",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "heavy cream",
+            "note": null,
+            "ref": "cream"
+          },
+          {
+            "text": "1/2 cup milk",
+            "quantity": "1/2",
+            "unit": "cup",
+            "food": "milk",
+            "note": null
+          },
+          {
+            "text": "1 cup cheddar, grated",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "cheddar",
+            "note": "grated"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Heat the oven to 375 °F. Line a 9 inch tin with the [crust] and bake it for 12 minutes.",
+          "Fry the [mushrooms] in the [butter] for 7 minutes, until dry and brown. Add the [spinach] and stir until it wilts.",
+          "Whisk the [eggs], [cream] and [milk].",
+          "Spread the vegetables and the [cheddar] over the crust and pour in the eggs.",
+          "Bake for 32 minutes, until the middle only just wobbles. Cool it for 10 minutes."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "beef-curry",
+    "household": "home",
+    "title": "Beef curry rice",
+    "yield": {
+      "amount": "5",
+      "unit": "servings"
+    },
+    "prepMinutes": 20,
+    "cookMinutes": 90,
+    "tags": [
+      "dinner",
+      "curry",
+      "freezes well"
+    ],
+    "notes": [
+      "Better the next day."
+    ],
+    "photo": "beef-curry.jpg",
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "1 1/2 lb beef stew meat",
+            "quantity": "1 1/2",
+            "unit": "lb",
+            "food": "beef stew meat",
+            "note": null,
+            "ref": "beef"
+          },
+          {
+            "text": "2 tbsp vegetable oil",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "vegetable oil",
+            "note": null,
+            "ref": "oil"
+          },
+          {
+            "text": "2 onions, sliced",
+            "quantity": "2",
+            "unit": null,
+            "food": "onions",
+            "note": "sliced",
+            "ref": "onions"
+          },
+          {
+            "text": "3 carrots, in chunks",
+            "quantity": "3",
+            "unit": null,
+            "food": "carrots",
+            "note": "in chunks",
+            "ref": "carrots"
+          },
+          {
+            "text": "1 lb potatoes, in chunks",
+            "quantity": "1",
+            "unit": "lb",
+            "food": "potatoes",
+            "note": "in chunks",
+            "ref": "potatoes"
+          },
+          {
+            "text": "3 tbsp flour",
+            "quantity": "3",
+            "unit": "tbsp",
+            "food": "flour",
+            "note": null
+          },
+          {
+            "text": "2 tbsp curry powder",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "curry powder",
+            "note": null
+          },
+          {
+            "text": "4 cups beef stock",
+            "quantity": "4",
+            "unit": "cup",
+            "food": "beef stock",
+            "note": null,
+            "ref": "stock"
+          },
+          {
+            "text": "2 tbsp soy sauce",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "soy sauce",
+            "note": null
+          },
+          {
+            "text": "1 tbsp honey",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "honey",
+            "note": null
+          },
+          {
+            "text": "2 cups sushi rice",
+            "quantity": "2",
+            "unit": "cup",
+            "food": "sushi rice",
+            "note": null,
+            "ref": "rice"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Brown the [beef] in the [oil] in a heavy pot, about 8 minutes. Lift it out.",
+          "Cook the [onions] in the same pot for 12 minutes, until deep gold.",
+          "Stir in the [flour] and [curry powder] for 1 minute. Pour in the [stock], stirring.",
+          "Return the beef and simmer, covered, for 45 minutes.",
+          "Add the [carrots], [potatoes], [soy sauce] and [honey]. Simmer for 25 minutes. Meanwhile cook the [rice].",
+          "Serve the curry beside the rice."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "salmon-salad",
+    "household": "home",
+    "title": "Teriyaki salmon salad",
+    "yield": {
+      "amount": "2",
+      "unit": "servings"
+    },
+    "prepMinutes": 15,
+    "cookMinutes": 10,
+    "tags": [
+      "dinner",
+      "quick",
+      "salad"
+    ],
+    "notes": [],
+    "photo": "salmon-salad.jpg",
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "12 oz salmon fillet, in 2 pieces",
+            "quantity": "12",
+            "unit": "oz",
+            "food": "salmon fillet",
+            "note": "in 2 pieces",
+            "ref": "salmon"
+          },
+          {
+            "text": "3 tbsp soy sauce",
+            "quantity": "3",
+            "unit": "tbsp",
+            "food": "soy sauce",
+            "note": null
+          },
+          {
+            "text": "2 tbsp mirin",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "mirin",
+            "note": null
+          },
+          {
+            "text": "1 tbsp honey",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "honey",
+            "note": null
+          },
+          {
+            "text": "1 tsp cornstarch",
+            "quantity": "1",
+            "unit": "tsp",
+            "food": "cornstarch",
+            "note": null
+          },
+          {
+            "text": "4 cups arugula",
+            "quantity": "4",
+            "unit": "cup",
+            "food": "arugula",
+            "note": null
+          },
+          {
+            "text": "1 cucumber, sliced",
+            "quantity": "1",
+            "unit": null,
+            "food": "cucumber",
+            "note": "sliced"
+          },
+          {
+            "text": "1 tbsp sesame oil",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "sesame oil",
+            "note": null
+          },
+          {
+            "text": "1 tbsp rice vinegar",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "rice vinegar",
+            "note": null
+          },
+          {
+            "text": "1 tbsp sesame seeds",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "sesame seeds",
+            "note": null,
+            "ref": "sesame seeds"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Stir the [soy sauce], [mirin], [honey] and [cornstarch] together.",
+          "Sear the [salmon] in a hot nonstick pan for 3 minutes on each side.",
+          "Pour in the sauce and let it bubble for 1 minute, spooning it over the fish.",
+          "Toss the [arugula] and [cucumber] with the [sesame oil] and [rice vinegar].",
+          "Set the salmon on the salad and scatter over the [sesame seeds]."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "chicken-tacos",
+    "household": "home",
+    "title": "Chipotle chicken tacos",
+    "yield": {
+      "amount": "4",
+      "unit": "servings"
+    },
+    "prepMinutes": 15,
+    "cookMinutes": 25,
+    "tags": [
+      "dinner",
+      "quick",
+      "family"
+    ],
+    "notes": [
+      "Use half the chipotle for Juno."
+    ],
+    "photo": "chicken-tacos.jpg",
+    "ingredients": [
+      {
+        "name": "Chicken",
+        "lines": [
+          {
+            "text": "1 1/2 lb chicken breast",
+            "quantity": "1 1/2",
+            "unit": "lb",
+            "food": "chicken breast",
+            "note": null,
+            "ref": "chicken"
+          },
+          {
+            "text": "1 tbsp vegetable oil",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "vegetable oil",
+            "note": null,
+            "ref": "oil"
+          },
+          {
+            "text": "1 onion, sliced",
+            "quantity": "1",
+            "unit": null,
+            "food": "onion",
+            "note": "sliced"
+          },
+          {
+            "text": "2 tbsp chipotle in adobo, chopped",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "chipotle in adobo",
+            "note": "chopped",
+            "ref": "chipotle"
+          },
+          {
+            "text": "8 oz tomato sauce",
+            "quantity": "8",
+            "unit": "oz",
+            "food": "tomato sauce",
+            "note": null
+          }
+        ]
+      },
+      {
+        "name": "Salsa",
+        "lines": [
+          {
+            "text": "2 tomatoes, diced",
+            "quantity": "2",
+            "unit": null,
+            "food": "tomatoes",
+            "note": "diced",
+            "ref": "tomatoes"
+          },
+          {
+            "text": "1/4 cup cilantro, chopped",
+            "quantity": "1/4",
+            "unit": "cup",
+            "food": "cilantro",
+            "note": "chopped"
+          },
+          {
+            "text": "1 lime",
+            "quantity": "1",
+            "unit": null,
+            "food": "lime",
+            "note": null
+          }
+        ]
+      },
+      {
+        "name": "To serve",
+        "lines": [
+          {
+            "text": "12 corn tortillas",
+            "quantity": "12",
+            "unit": null,
+            "food": "corn tortillas",
+            "note": null,
+            "ref": "tortillas"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Soften the [onion] in the [oil] for 6 minutes.",
+          "Add the [chipotle], [tomato sauce] and [chicken]. Cover and simmer for 18 minutes.",
+          "Meanwhile mix the [tomatoes] and [cilantro] with the juice of the [lime].",
+          "Shred the chicken with two forks and stir it back into the sauce.",
+          "Warm the [tortillas] in a dry pan and fill them with chicken and salsa."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "lentil-soup",
+    "household": "home",
+    "title": "Red lentil soup",
+    "yield": {
+      "amount": "4",
+      "unit": "servings"
+    },
+    "prepMinutes": 10,
+    "cookMinutes": 25,
+    "tags": [
+      "dinner",
+      "soup",
+      "quick",
+      "vegetarian",
+      "vegan"
+    ],
+    "notes": [],
+    "photo": null,
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "2 tbsp olive oil",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "olive oil",
+            "note": null
+          },
+          {
+            "text": "1 onion, chopped",
+            "quantity": "1",
+            "unit": null,
+            "food": "onion",
+            "note": "chopped"
+          },
+          {
+            "text": "3 cloves garlic, sliced",
+            "quantity": "3",
+            "unit": null,
+            "food": "cloves garlic",
+            "note": "sliced",
+            "ref": "garlic"
+          },
+          {
+            "text": "2 tsp cumin",
+            "quantity": "2",
+            "unit": "tsp",
+            "food": "cumin",
+            "note": null
+          },
+          {
+            "text": "1 1/2 cups red lentils, rinsed",
+            "quantity": "1 1/2",
+            "unit": "cup",
+            "food": "red lentils",
+            "note": "rinsed",
+            "ref": "lentils"
+          },
+          {
+            "text": "6 cups vegetable stock",
+            "quantity": "6",
+            "unit": "cup",
+            "food": "vegetable stock",
+            "note": null,
+            "ref": "stock"
+          },
+          {
+            "text": "1 lemon",
+            "quantity": "1",
+            "unit": null,
+            "food": "lemon",
+            "note": null
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Soften the [onion] in the [olive oil] for 7 minutes. Add the [garlic] and [cumin] for 1 minute.",
+          "Add the [lentils] and [stock] and simmer for 18 minutes.",
+          "Blend half of it, stir it back in and season with the juice of the [lemon]."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "hummus",
+    "household": "home",
+    "title": "Smooth hummus",
+    "yield": {
+      "amount": "6",
+      "unit": "servings"
+    },
+    "prepMinutes": 15,
+    "cookMinutes": null,
+    "tags": [
+      "snack",
+      "quick",
+      "vegetarian",
+      "vegan"
+    ],
+    "notes": [],
+    "photo": null,
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "15 oz chickpeas, drained",
+            "quantity": "15",
+            "unit": "oz",
+            "food": "chickpeas",
+            "note": "drained",
+            "ref": "chickpeas"
+          },
+          {
+            "text": "1/3 cup tahini",
+            "quantity": "1/3",
+            "unit": "cup",
+            "food": "tahini",
+            "note": null
+          },
+          {
+            "text": "1 clove garlic",
+            "quantity": "1",
+            "unit": null,
+            "food": "clove garlic",
+            "note": null,
+            "ref": "garlic"
+          },
+          {
+            "text": "2 tbsp lemon juice",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "lemon juice",
+            "note": null
+          },
+          {
+            "text": "1/2 tsp salt",
+            "quantity": "1/2",
+            "unit": "tsp",
+            "food": "salt",
+            "note": null
+          },
+          {
+            "text": "3 tbsp cold water",
+            "quantity": "3",
+            "unit": "tbsp",
+            "food": "cold water",
+            "note": null,
+            "ref": "water"
+          },
+          {
+            "text": "2 tbsp olive oil, to finish",
+            "quantity": "2",
+            "unit": "tbsp",
+            "food": "olive oil",
+            "note": "to finish"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Blend the [tahini], [lemon juice], [garlic] and [salt] until thick and pale.",
+          "Add the [chickpeas] and the [water] and blend for 3 minutes.",
+          "Spread it in a bowl and pour over the [olive oil]."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "overnight-oats",
+    "household": "home",
+    "title": "Overnight oats",
+    "yield": {
+      "amount": "2",
+      "unit": "servings"
+    },
+    "prepMinutes": 5,
+    "cookMinutes": null,
+    "tags": [
+      "breakfast",
+      "quick",
+      "vegetarian"
+    ],
+    "notes": [],
+    "photo": null,
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "1 cup rolled oats",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "rolled oats",
+            "note": null,
+            "ref": "oats"
+          },
+          {
+            "text": "1 cup milk",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "milk",
+            "note": null
+          },
+          {
+            "text": "1/2 cup Greek yogurt",
+            "quantity": "1/2",
+            "unit": "cup",
+            "food": "Greek yogurt",
+            "note": null,
+            "ref": "yogurt"
+          },
+          {
+            "text": "1 tbsp maple syrup",
+            "quantity": "1",
+            "unit": "tbsp",
+            "food": "maple syrup",
+            "note": null
+          },
+          {
+            "text": "1 cup blueberries",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "blueberries",
+            "note": null,
+            "ref": "blueberries"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Stir the [oats], [milk], [yogurt] and [maple syrup] together in a jar.",
+          "Chill it for at least 6 hours.",
+          "Top it with the [blueberries]."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "chocolate-cake",
+    "household": "friends",
+    "title": "Chocolate layer cake",
+    "yield": {
+      "amount": "12",
+      "unit": "slices"
+    },
+    "prepMinutes": 30,
+    "cookMinutes": 35,
+    "tags": [
+      "dessert",
+      "baking",
+      "birthday"
+    ],
+    "notes": [],
+    "photo": "chocolate-cake.jpg",
+    "ingredients": [
+      {
+        "name": "Cake",
+        "lines": [
+          {
+            "text": "2 cups flour",
+            "quantity": "2",
+            "unit": "cup",
+            "food": "flour",
+            "note": null
+          },
+          {
+            "text": "2 cups sugar",
+            "quantity": "2",
+            "unit": "cup",
+            "food": "sugar",
+            "note": null
+          },
+          {
+            "text": "3/4 cup cocoa powder",
+            "quantity": "3/4",
+            "unit": "cup",
+            "food": "cocoa powder",
+            "note": null,
+            "ref": "cocoa"
+          },
+          {
+            "text": "2 tsp baking soda",
+            "quantity": "2",
+            "unit": "tsp",
+            "food": "baking soda",
+            "note": null
+          },
+          {
+            "text": "1 tsp salt",
+            "quantity": "1",
+            "unit": "tsp",
+            "food": "salt",
+            "note": null
+          },
+          {
+            "text": "2 eggs",
+            "quantity": "2",
+            "unit": null,
+            "food": "eggs",
+            "note": null,
+            "ref": "eggs"
+          },
+          {
+            "text": "1 cup buttermilk",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "buttermilk",
+            "note": null
+          },
+          {
+            "text": "1/2 cup vegetable oil",
+            "quantity": "1/2",
+            "unit": "cup",
+            "food": "vegetable oil",
+            "note": null,
+            "ref": "oil"
+          },
+          {
+            "text": "1 cup hot coffee",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "hot coffee",
+            "note": null,
+            "ref": "coffee"
+          }
+        ]
+      },
+      {
+        "name": "Frosting",
+        "lines": [
+          {
+            "text": "1 cup butter, soft",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "butter",
+            "note": "soft"
+          },
+          {
+            "text": "3 cups powdered sugar",
+            "quantity": "3",
+            "unit": "cup",
+            "food": "powdered sugar",
+            "note": null
+          },
+          {
+            "text": "1/2 cup cocoa powder",
+            "quantity": "1/2",
+            "unit": "cup",
+            "food": "cocoa powder",
+            "note": null,
+            "ref": "frosting cocoa"
+          },
+          {
+            "text": "1/4 cup heavy cream",
+            "quantity": "1/4",
+            "unit": "cup",
+            "food": "heavy cream",
+            "note": null,
+            "ref": "cream"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": "Cake",
+        "steps": [
+          "Heat the oven to 350 °F. Line two 9 inch round tins.",
+          "Whisk the [flour], [sugar], [cocoa], [baking soda] and [salt].",
+          "Beat in the [eggs], [buttermilk] and [oil], then the [coffee]. The batter is thin.",
+          "Bake for 32 minutes. Cool the cakes completely."
+        ]
+      },
+      {
+        "name": "Frosting",
+        "steps": [
+          "Beat the [butter] until pale. Beat in the [powdered sugar], the [cocoa](frosting cocoa) and the [cream].",
+          "Cut each cake in two and stack the four layers with frosting between them."
+        ]
+      }
+    ]
+  },
+  {
+    "key": "blueberry-cake",
+    "household": "friends",
+    "title": "Lemon, almond and blueberry cake",
+    "yield": {
+      "amount": "10",
+      "unit": "slices"
+    },
+    "prepMinutes": 15,
+    "cookMinutes": 50,
+    "tags": [
+      "dessert",
+      "baking"
+    ],
+    "notes": [],
+    "photo": "blueberry-cake.jpg",
+    "ingredients": [
+      {
+        "name": null,
+        "lines": [
+          {
+            "text": "3/4 cup butter, soft",
+            "quantity": "3/4",
+            "unit": "cup",
+            "food": "butter",
+            "note": "soft"
+          },
+          {
+            "text": "1 cup sugar",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "sugar",
+            "note": null
+          },
+          {
+            "text": "3 eggs",
+            "quantity": "3",
+            "unit": null,
+            "food": "eggs",
+            "note": null,
+            "ref": "eggs"
+          },
+          {
+            "text": "1 1/4 cups flour",
+            "quantity": "1 1/4",
+            "unit": "cup",
+            "food": "flour",
+            "note": null
+          },
+          {
+            "text": "1 cup almond flour",
+            "quantity": "1",
+            "unit": "cup",
+            "food": "almond flour",
+            "note": null
+          },
+          {
+            "text": "2 tsp baking powder",
+            "quantity": "2",
+            "unit": "tsp",
+            "food": "baking powder",
+            "note": null
+          },
+          {
+            "text": "1 lemon, zest and juice",
+            "quantity": "1",
+            "unit": null,
+            "food": "lemon",
+            "note": "zest and juice"
+          },
+          {
+            "text": "1 1/2 cups blueberries",
+            "quantity": "1 1/2",
+            "unit": "cup",
+            "food": "blueberries",
+            "note": null,
+            "ref": "blueberries"
+          },
+          {
+            "text": "1/4 cup sliced almonds",
+            "quantity": "1/4",
+            "unit": "cup",
+            "food": "sliced almonds",
+            "note": null,
+            "ref": "almonds"
+          }
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": null,
+        "steps": [
+          "Heat the oven to 350 °F. Line a 9 inch springform tin.",
+          "Beat the [butter] and [sugar] for 4 minutes, until pale. Beat in the [eggs] one at a time.",
+          "Fold in the [flour], [almond flour], [baking powder] and the zest and juice of the [lemon].",
+          "Fold in half of the [blueberries]. Spread the batter in the tin and scatter over the rest with the [almonds].",
+          "Bake for 48 minutes, until a skewer comes out clean. Cool it in the tin."
+        ]
+      }
+    ]
+  }
+]

@@ -32,6 +32,7 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/food-weights/FoodWeights.csproj" />
+    <Project Path="tools/sample-data/SampleData.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/KungFood.Integration.Tests/KungFood.Integration.Tests.csproj" />
