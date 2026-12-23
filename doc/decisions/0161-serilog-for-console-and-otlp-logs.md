@@ -11,7 +11,7 @@ Date: 2026-12-21. Status: accepted.
 1. **Serilog is the only logger** of the API and the migrator, set up once in `KungFood.ServiceDefaults` (`LoggingExtensions`). Code still logs through `ILogger<T>` and names no Serilog type.
 2. **Two sinks**: the console, and OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. The OTLP sink reads the same `OTEL_*` settings as the traces and metrics, which stay on the OpenTelemetry SDK.
 3. **One line for each request**, written when it ends, with the method, path, status and time (`UseRequestLogging`, first in the pipeline). `Microsoft.AspNetCore` logs from Warning up.
-4. **A health probe that passes is logged at Debug**, so it is not shown. A failing one is an Error like any 5xx.
+4. **A health probe that passes is logged at Debug**, so it is not shown. A failing one is an Error like any 5xx. One whose caller hung up first is logged at Information: Serilog writes it as a 500, but it says nothing about the server.
 5. **SQL is logged from Warning up.** EF Core and Npgsql each logged every command at Information. The traces still carry each command's text, and setting `Serilog:MinimumLevel:Override:Npgsql.Command` to `Information` logs it again.
 6. **Levels come from the `Serilog` configuration section.** `Logging` is no longer read.
 
