@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
-import type { PantryLocationDetail, StockState } from '@/api'
+import type { PantryLocationDetail, PantryStockDetail, StockState } from '@/api'
 import { useMediaQuery } from '@/layout/useMediaQuery'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCombobox from '@/ui/AppCombobox.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 import { useAppToast } from '@/ui/useAppToast'
-import { buildAddOptions, findExactOption, type AddOption } from './pantryAdd'
+import { buildAddOptions, findStartOption, type AddOption } from './pantryAdd'
+import { isSameStock } from './pantryFoods'
 import { useFoodSearch } from './useFoodSearch'
 import { usePantry } from './usePantry'
 
@@ -46,13 +47,15 @@ const chosen = computed(() => props.locations.find((location) => location.id ===
 const text = ref('')
 const open = ref(false)
 const { found, problem: searchProblem, isCurrent, retry, waitForCurrent } = useFoodSearch(text)
-const options = computed(() => buildAddOptions(found.value ?? [], props.locations, chosen.value?.id ?? ''))
-const exact = computed(() => findExactOption(options.value))
-const message = computed(() => searchProblem.value ?? (isCurrent.value && found.value?.length === 0 ? 'No food by that name.' : undefined))
+const options = computed(() => buildAddOptions(found.value ?? [], isCurrent.value ? text.value : null, props.locations, chosen.value?.id ?? ''))
+const start = computed(() => findStartOption(options.value))
+const nothing = 'No food by that name.'
+const message = computed(() => searchProblem.value ?? (isCurrent.value && found.value && options.value.length === 0 ? nothing : undefined))
 const status = computed(() => {
-  if (!open.value || !isCurrent.value || !found.value) return ''
-  const count = found.value.length
-  return count === 0 ? 'No food by that name.' : `${count} ${count === 1 ? 'food' : 'foods'}. Use the up and down arrows and Enter.`
+  if (!open.value || !isCurrent.value) return ''
+  const count = options.value.length
+  if (count === 0) return found.value ? nothing : ''
+  return `${count} to pick. Use the up and down arrows and Enter.`
 })
 
 // Under 768 px the box fills the screen while its field is in use.
@@ -139,18 +142,28 @@ async function undo(stockId: string, before: StockState | undefined) {
 
 let saving = false
 
-async function pick({ food, stock, action }: AddOption) {
+/** Finds the stock a save added. The server may keep typed words under a food's name, and another device may have added something too. */
+function findAddedStock(locationId: string, before: ReadonlySet<string>, wanted: { foodId?: string; name: string }): PantryStockDetail | undefined {
+  const added = props.locations.find((location) => location.id === locationId)?.stock.filter((held) => !before.has(held.id)) ?? []
+  return added.find((held) => isSameStock(held, wanted)) ?? added[0]
+}
+
+async function pick({ name, foodId, stock, action }: AddOption) {
   const where = chosen.value
   if (!where || saving || props.locked) return
   place.value = where.id
-  if (action === 'Already here') return tell(`${food.name} is already in ${where.name}.`)
+  if (action === 'Already here') return tell(`${name} is already in ${where.name}.`)
   const typed = text.value
+  const before = new Set(where.stock.map((held) => held.id))
   saving = true
   try {
-    if (!(await save(() => (stock ? setState(stock.id, 'Have') : stockFood(where.id, food.id))))) return
-    const stockId = stock?.id ?? props.locations.find((location) => location.id === where.id)?.stock.find((held) => held.foodId === food.id)?.id
+    if (!(await save(() => (stock ? setState(stock.id, 'Have') : stockFood(where.id, foodId ? { foodId } : { name }))))) return
     if (text.value === typed) text.value = ''
-    tell(stock ? `Restocked ${food.name} in ${where.name}.` : `Added ${food.name} to ${where.name}.`, stockId ? () => void undo(stockId, stock?.state) : undefined)
+    if (stock) tell(`Restocked ${name} in ${where.name}.`, () => void undo(stock.id, stock.state))
+    else {
+      const added = findAddedStock(where.id, before, { foodId, name })
+      tell(`Added ${added?.name ?? name} to ${where.name}.`, added && (() => void undo(added.id, undefined)))
+    }
     await nextTick()
     focus()
   } finally {
@@ -160,14 +173,14 @@ async function pick({ food, stock, action }: AddOption) {
 
 let awaited: string | null = null
 
-/** Enter with no row active: once the results for the text are in, picks the food it names exactly. */
+/** Enter with no row active: once the results for the text are in, picks what would be active. */
 async function pickExactWhenFound() {
   const typed = text.value
   if (!typed.trim() || isCurrent.value || awaited === typed) return
   awaited = typed
   const current = await waitForCurrent()
   if (awaited === typed) awaited = null
-  const named = options.value[exact.value]
+  const named = options.value[start.value]
   if (current && open.value && named) await pick(named)
 }
 
@@ -192,15 +205,15 @@ defineExpose({ focus })
         ref="combobox"
         v-model="text"
         v-model:open="open"
-        label="Add a food"
-        placeholder="Add a food"
+        label="Add an item"
+        placeholder="Add an item"
         hide-label
         clear-label="Clear the food search"
         :maxlength="100"
         :inline="full"
         :options="options"
-        :option-key="(option: AddOption) => option.food.id"
-        :start="exact"
+        :option-key="(option: AddOption) => option.key"
+        :start="start"
         :stale="!isCurrent"
         :message="message"
         @pick="pick"
@@ -234,9 +247,9 @@ defineExpose({ focus })
           <p v-if="refusal" class="text-tone-bad-ink" data-pantry-add-problem>{{ refusal }}</p>
         </template>
         <template #option="{ option }">
-          <div class="flex w-full items-center gap-3" data-pantry-food-result :data-food-id="option.food.id">
+          <div class="flex w-full items-center gap-3" data-pantry-food-result :data-food-id="option.foodId" :data-own-item="option.foodId ? undefined : ''" :data-pantry-typed="option.typed ? '' : undefined">
             <span class="min-w-0 flex-1 break-words">
-              <span data-pantry-result-part>{{ option.food.name }}</span>
+              <span data-pantry-result-part>{{ option.typed ? `“${option.name}”` : option.name }}</span>
               <span v-if="option.note" class="ml-2 text-sm text-ink-muted" data-pantry-result-part>{{ option.note }}</span>
             </span>
             <span class="shrink-0 text-sm font-medium" :class="option.action === 'Already here' ? 'text-ink-muted' : 'text-primary'" data-pantry-result-part>{{ option.action }}</span>

@@ -7,7 +7,7 @@ namespace KungFood.Domain.Pantry;
 /// <param name="Stocked">Whether the pantry has anything on hand; when not, the rest is empty.</param>
 /// <param name="Missing">The names of the foods to buy, once each, in recipe order.</param>
 /// <param name="Substituted">The names of the foods something on hand can stand in for, once each, in recipe order.</param>
-/// <param name="Unrecognised">How many lines the catalogue does not know.</param>
+/// <param name="Unrecognised">How many lines the catalogue does not know and no own item covers.</param>
 /// <param name="Lines">The fits of the lines with text.</param>
 /// <param name="UseSoon">The recipe's foods due soon in the pantry, soonest first, without those only a substitute would use.</param>
 public sealed record RecipePantryFit(
@@ -31,7 +31,8 @@ public sealed record RecipePantryFit(
         IReadOnlySet<string> outOfStock,
         Substitutes substitutes,
         SimilarFoods similar,
-        IReadOnlyDictionary<string, DateOnly> dueSoon
+        IReadOnlyDictionary<string, DateOnly> dueSoon,
+        IReadOnlySet<string>? ownOnHand = null
     )
     {
         var read = lines
@@ -39,7 +40,14 @@ public sealed record RecipePantryFit(
             .Select(l =>
             {
                 var food = catalogue.Match(l.Text, l.Food);
-                var fit = PantryRules.JudgeLineFit(food, onHand, outOfStock);
+                var fit = PantryRules.JudgeLineFit(
+                    food,
+                    onHand,
+                    outOfStock,
+                    food is null
+                        && ownOnHand is not null
+                        && PantryRules.IsCoveredByOwnItem(l.Text, l.Food, ownOnHand)
+                );
                 var substitute =
                     fit == LineFit.ToBuy
                         ? substitutes.FindSubstitute(food!.Id, catalogue, onHand, outOfStock)
@@ -71,7 +79,7 @@ public sealed record RecipePantryFit(
                 .. read.Where(l => l.Food is not null && l.Fit != LineFit.Substitute)
                     .Select(l => new LineFood(l.LineId, l.Food!)),
             ],
-            read.Count(l => l.Food is null),
+            read.Count(l => l.Fit == LineFit.Unrecognised),
             onHand,
             outOfStock
         );

@@ -282,7 +282,7 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     /// <param name="locationId">The location's id.</param>
     /// <param name="request">The food, its state and an optional amount.</param>
     /// <response code="200">The pantry as it is now.</response>
-    /// <response code="400">The food is missing or not in the catalogue (`pantry-food-unknown`), or the amount is not valid (`pantry-amount-invalid`). Or the request header is missing.</response>
+    /// <response code="400">The food is not in the catalogue (`pantry-food-unknown`), the food and name are not one valid thing (`pantry-item-name-invalid`), or the amount is not valid (`pantry-amount-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such location in its pantry.</response>
     /// <response code="409">The location already holds that food (`pantry-food-already-stocked`).</response>
@@ -305,12 +305,12 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
             )
         );
 
-    /// <summary>Puts catalogue foods in locations as have, in one change.</summary>
+    /// <summary>Puts catalogue foods and own items in locations as have, in one change.</summary>
     /// <remarks>Each food is added to its location when absent, or turned to have when low or out; an exact amount already on a stock is left as it is. An entry's `barcode`, when given, is remembered for the household as that entry's food in the same change, replacing the food an earlier one remembered. All or nothing: one refused entry changes none. A request that changes nothing answers the pantry as it is, with no new version.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="request">1 to 100 entries, each a food and a location, and optionally the barcode scanned; a food at most once per location.</param>
     /// <response code="200">The pantry as it is now.</response>
-    /// <response code="400">There are no entries, more than 100, or a food twice for one location (`pantry-entries-invalid`); a food is missing or not in the catalogue (`pantry-food-unknown`); a barcode is not valid (`pantry-barcode-invalid`). Or the request header is missing.</response>
+    /// <response code="400">There are no entries, more than 100, or a food twice for one location (`pantry-entries-invalid`); a food is not in the catalogue (`pantry-food-unknown`); an entry's food and name are not one valid thing (`pantry-item-name-invalid`); a barcode is not valid (`pantry-barcode-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or an entry names no such location in its pantry.</response>
     [HttpPost("stock", Name = "StockPantryFoods")]
@@ -611,6 +611,35 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
             )
         );
 
+    /// <summary>Turns an own item into a catalogue food.</summary>
+    /// <remarks>The stock keeps its id, state, amount and use-by day.</remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="stockId">The id of an own item's stock.</param>
+    /// <param name="request">The catalogue food.</param>
+    /// <response code="200">The pantry as it is now.</response>
+    /// <response code="400">The food is missing or not in the catalogue (`pantry-food-unknown`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no own item with that id in its pantry (`no-such-pantry-stock`).</response>
+    /// <response code="409">The location already holds that food (`pantry-food-already-stocked`).</response>
+    [HttpPut("stock/{stockId:guid}/food", Name = "LinkPantryStock")]
+    [ProducesResponseType<PantryDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult<PantryDetail>> LinkStock(
+        Guid householdId,
+        Guid stockId,
+        PantryStockFoodLink request,
+        CancellationToken cancellationToken
+    ) =>
+        ToResponse(
+            await bus.InvokeAsync<Result<PantryView>>(
+                new LinkPantryStock(HttpContext.GetCaller(), stockId, request.FoodId),
+                cancellationToken
+            )
+        );
+
     /// <summary>Removes a stock.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="stockId">The stock's id.</param>
@@ -719,6 +748,13 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
                     Problems.PantryFoodUnknown.Status,
                     Problems.PantryFoodUnknown.CreateProblemDetails(
                         "Name a food of the catalogue by its id."
+                    )
+                );
+            case PantryItemNameInvalid:
+                return StatusCode(
+                    Problems.PantryItemNameInvalid.Status,
+                    Problems.PantryItemNameInvalid.CreateProblemDetails(
+                        "Give a food, or a name of 1 to 100 characters with a letter or digit."
                     )
                 );
             case PantryFoodAlreadyStocked:

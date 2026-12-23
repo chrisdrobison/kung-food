@@ -162,7 +162,7 @@ public class StockingThePantryByHand
         var noLocation = await App.Stock(sam, Guid.NewGuid(), "green-pea");
 
         await Assert.That(unknown.HasError<PantryFoodUnknown>()).IsTrue();
-        await Assert.That(noFood.HasError<PantryFoodUnknown>()).IsTrue();
+        await Assert.That(noFood.HasError<PantryItemNameInvalid>()).IsTrue();
         await Assert.That(badAmount.HasError<PantryAmountInvalid>()).IsTrue();
         await Assert.That(noLocation.HasError<NoSuchPantryLocation>()).IsTrue();
         await Assert.That((await App.GetPantryAsync(sam)).FindLocation("Freezer").Stock).IsEmpty();

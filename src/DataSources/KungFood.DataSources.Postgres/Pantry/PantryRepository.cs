@@ -170,6 +170,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
             Id = stock.Id,
             LocationId = locationId,
             FoodId = stock.FoodId,
+            OwnName = stock.OwnName,
             State = stock.State,
             AmountNumerator = stock.Amount?.Lo.Numerator,
             AmountDenominator = stock.Amount?.Lo.Denominator,
@@ -188,6 +189,7 @@ internal sealed class PantryRepository(KungFoodDbContext db) : IPantryRepository
                     row.AmountUnit is null ? null : Unit.Find(row.AmountUnit)
                 )
                 : null,
-            row.UseBy
+            row.UseBy,
+            row.OwnName
         );
 }

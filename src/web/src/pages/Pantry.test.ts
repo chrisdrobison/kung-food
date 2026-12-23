@@ -69,9 +69,12 @@ function server(): Answers {
       return bump()
     }
     routes[`POST ${pantryPath}/locations/${lid(n)}/stock`] = async (request) => {
-      const body = (await request.json()) as { foodId: string; state: 'Have' | 'Low' | 'Out' }
+      const body = (await request.json()) as { foodId?: string; name?: string; state: 'Have' | 'Low' | 'Out' }
       sent.stock = body
-      location(lid(n)).stock.push({ id: sid(nextStock++), foodId: body.foodId, name: body.foodId === 'peas' ? 'Peas' : 'Flour', state: body.state })
+      // As the server does, words that are exactly a catalogue name are kept as that food.
+      const foodId = body.foodId ?? ['peas', 'flour'].find((id) => id === body.name!.toLowerCase())
+      const name = foodId ? (foodId === 'peas' ? 'Peas' : 'Flour') : body.name!
+      location(lid(n)).stock.push({ id: sid(nextStock++), ...(foodId ? { foodId } : {}), name, state: body.state })
       return bump()
     }
     routes[`PUT ${pantryPath}/stock/${sid(n)}/state`] = async (request) => {
@@ -90,6 +93,12 @@ function server(): Answers {
     routes[`DELETE ${pantryPath}/stock/${sid(n)}`] = () => {
       sent.removedStock = sid(n)
       pantry.locations.forEach((l) => (l.stock = l.stock.filter((s) => s.id !== sid(n))))
+      return bump()
+    }
+    routes[`PUT ${pantryPath}/stock/${sid(n)}/food`] = async (request) => {
+      const body = (await request.json()) as { foodId: string }
+      sent.link = body
+      Object.assign(stockOf(sid(n)), { foodId: body.foodId, name: 'Flour' })
       return bump()
     }
     routes[`PUT ${pantryPath}/stock/${sid(n)}/use-by`] = async (request) => {
@@ -145,7 +154,7 @@ async function choose(app: App, food: string, state: string) {
 
 const rowMenu = (app: App, name: string) => findMenuButton(app.root, `More for ${name}`)!
 const announced = (app: App) => readText(app.root.querySelector('[data-pantry-announce]'))
-const foodField = (app: App) => app.input('Add a food')
+const foodField = (app: App) => app.input('Add an item')
 
 async function choosePantryMenuItem(app: App, item: string) {
   await chooseFromMenu(findMenuButton(app.root, 'More for the pantry')!, item)
@@ -172,6 +181,12 @@ async function findFood(app: App, typed: string) {
   typeInAddBox(app, typed)
   await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-food-result],[data-pantry-food-nothing]')).not.toBeNull(), { timeout: 2000 })
 }
+
+const findTypedRow = (app: App) => app.root.querySelector<HTMLElement>('[data-pantry-food-result][data-pantry-typed]')
+const listRows = (app: App) =>
+  [...app.root.querySelectorAll('[data-pantry-add-box] [data-pantry-food-result]')].map((result) =>
+    [...result.querySelectorAll('[data-pantry-result-part]')].map((part) => readText(part)),
+  )
 
 const press = (app: App, key: string) => foodField(app).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -249,7 +264,7 @@ describe('the pantry page', () => {
     expect(sections.map((s) => readText(s.querySelector('h2')))).toEqual(['Freezer', 'Cupboard'])
     expect(sections.map((s) => s.getAttribute('data-location-id'))).toEqual([lid(1), lid(2)])
     expect(readText(row(app, 'peas')!.querySelector('[data-pantry-stock-name]'))).toBe('Peas')
-    expect(readText(app.root.querySelector('[data-pantry-count]'))).toBe('1 food')
+    expect(readText(app.root.querySelector('[data-pantry-count]'))).toBe('1 item')
     expect(app.root.querySelector('[data-pantry-empty]')).toBeNull()
   })
 
@@ -339,17 +354,102 @@ describe('the pantry page', () => {
       expect(document.activeElement).toBe(foodField(app))
     })
 
-    it('adds nothing on Enter when no food has that name', async () => {
+    it('adds exactly what was typed on Enter when no food has that name, waiting for the results first', async () => {
       const app = await openReady()
+      findPlace(app, lid(2)).click()
 
-      typeInAddBox(app, 'flo')
+      typeInAddBox(app, 'chili crisp')
       press(app, 'Enter')
-      await vi.waitFor(() => expect(findResult(app, 'flour')).not.toBeNull(), { timeout: 2000 })
-      press(app, 'Enter')
-      await pause(50)
+      expect(countSent(app, 'POST', '/stock')).toBe(0)
 
-      expect(app.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
-      expect(foodField(app).value).toBe('flo')
+      await vi.waitFor(() => expect(location(lid(2)).stock.map((s) => s.name)).toEqual(['chili crisp']), { timeout: 2000 })
+      expect(sent.stock).toEqual({ name: 'chili crisp', state: 'Have' })
+      await expectToast('Added chili crisp to Cupboard.')
+      expect(foodField(app).value).toBe('')
+    })
+
+    it('ends the list with the typed text, after the foods and the own items that hold it', async () => {
+      pantry = {
+        locations: [
+          makeFreezer([{ id: sid(1), name: 'Peas and carrots mix', state: 'Low' }]),
+          { ...makeCupboard(), stock: [{ id: sid(2), name: 'Split PEA soup', state: 'Have' }, { id: sid(3), name: 'Dog food', state: 'Have' }] },
+        ],
+        version: 3,
+      }
+      const app = await openReady(answerFoods(makeFound('peas', 'Peas')))
+      findPlace(app, lid(2)).click()
+
+      await findFood(app, 'pea')
+
+      expect(listRows(app)).toEqual([
+        ['Peas', 'Add'],
+        ['Peas and carrots mix', 'In Freezer', 'Add'],
+        ['Split PEA soup', 'Have', 'Already here'],
+        ['“pea”', 'New item', 'Add'],
+      ])
+    })
+
+    it('restocks an own item of the chosen location, and takes it on Enter instead of adding the words again', async () => {
+      pantry = { locations: [makeFreezer([{ id: sid(1), name: 'Chili Crisp', state: 'Out' }])], version: 3 }
+      const app = await openReady(answerFoods())
+
+      await findFood(app, 'chili crisp')
+      expect(listRows(app)).toEqual([['Chili Crisp', 'Out', 'Restock']])
+      press(app, 'Enter')
+
+      await vi.waitFor(() => expect(stockOf(sid(1)).state).toBe('Have'))
+      expect(countSent(app, 'POST', '/stock')).toBe(0)
+      await expectToast('Restocked Chili Crisp in Freezer.')
+    })
+
+    it('adds an own item held elsewhere under its own words on Enter, with no row that calls it new', async () => {
+      pantry = { locations: [makeFreezer([{ id: sid(1), name: 'Chili Crisp', state: 'Have' }]), makeCupboard()], version: 3 }
+      const app = await openReady(answerFoods())
+      findPlace(app, lid(2)).click()
+
+      await findFood(app, 'chili crisp')
+      expect(listRows(app)).toEqual([['Chili Crisp', 'In Freezer', 'Add']])
+      press(app, 'Enter')
+
+      await vi.waitFor(() => expect(sent.stock).toEqual({ name: 'Chili Crisp', state: 'Have' }))
+    })
+
+    it.each([
+      ['a food has exactly that name', () => answerFoods(makeFound('peas', 'Peas', { exact: true })), 'peas'],
+      ['the text has no letter or digit', () => answerFoods(), '!!'],
+    ])('has no row for the typed text when %s', async (_, answers, typed) => {
+      const app = await openReady(answers())
+
+      await findFood(app, typed)
+
+      expect(findTypedRow(app)).toBeNull()
+    })
+
+    it('takes the row for the typed text away while the results are for an earlier text', async () => {
+      let hold = false
+      const app = await openReady({ [`GET ${base}/foods`]: () => (hold ? new Promise<Response>(() => {}) : Response.json([makeFound('peas', 'Peas')])) })
+      await findFood(app, 'p')
+      expect(findTypedRow(app)).not.toBeNull()
+
+      hold = true
+      typeInAddBox(app, 'pe')
+
+      await vi.waitFor(() => expect(findTypedRow(app)).toBeNull())
+      expect(findResult(app, 'peas')).not.toBeNull()
+    })
+
+    it('still offers the typed text when the search failed, and undoes by what the server added under its own name', async () => {
+      const app = await openReady({ [`GET ${base}/foods`]: () => makeProblemResponse(500, 'internal', 'Something went wrong. Try again.') })
+      findPlace(app, lid(2)).click()
+      typeInAddBox(app, 'flour')
+      await vi.waitFor(() => expect(findTypedRow(app)).not.toBeNull(), { timeout: 2000 })
+      expect(app.root.querySelector('[data-pantry-search-failed]')).not.toBeNull()
+
+      findTypedRow(app)!.click()
+
+      await expectToast('Added Flour to Cupboard.')
+      clickInToast('Undo')
+      await vi.waitFor(() => expect(location(lid(2)).stock).toEqual([]))
     })
 
     it('forgets an Enter when the text changes before its results arrive', async () => {
@@ -370,10 +470,10 @@ describe('the pantry page', () => {
       const told = () => readText(addBox(app).querySelector('[data-pantry-add-status]'))
 
       await findFood(app, 'p')
-      await vi.waitFor(() => expect(told()).toBe('2 foods. Use the up and down arrows and Enter.'))
+      await vi.waitFor(() => expect(told()).toBe('3 to pick. Use the up and down arrows and Enter.'))
 
       foods = []
-      typeInAddBox(app, 'pz')
+      typeInAddBox(app, '!!')
       await vi.waitFor(() => expect(readText(app.root.querySelector('[data-pantry-food-nothing]'))).toBe('No food by that name.'), { timeout: 2000 })
       expect(told()).toBe('No food by that name.')
     })
@@ -828,7 +928,7 @@ describe('the pantry page', () => {
 
     await chooseLocationRow(lid(1), 'Remove')
 
-    await vi.waitFor(() => expect(readText(findDialog())).toContain('Remove Freezer and the 1 food in it?'))
+    await vi.waitFor(() => expect(readText(findDialog())).toContain('Remove Freezer and the 1 item in it?'))
     expect(sent.removedLocation).toBeUndefined()
     findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-location-remove-confirm]')!.click()
 
@@ -1023,5 +1123,102 @@ describe('the pantry page', () => {
       await vi.waitFor(() => expect(row(app, 'peas')).toBeNull())
       expect(reads(app)).toBe(before + 1)
     })
+  })
+})
+
+describe('an own item', () => {
+  const mix = () => ({ id: sid(1), name: 'Frozen peas mix', state: 'Low' as const })
+  const ownRow = (app: App) => app.root.querySelector<HTMLElement>('[data-pantry-stock][data-own-item]')
+
+  async function openChooseDialog(app: App) {
+    await chooseFromMenu(rowMenu(app, 'Frozen peas mix'), 'Choose a food')
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+  }
+
+  const useFlour = async () => {
+    const field = findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!
+    type(field, 'flour')
+    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-food-id="flour"]')).not.toBeNull(), { timeout: 2000 })
+    findDialog()!.querySelector<HTMLButtonElement>('[data-food-id="flour"] [data-pantry-add-food]')!.click()
+  }
+
+  beforeEach(() => {
+    pantry = { locations: [makeFreezer([mix()]), makeCupboard()], version: 3 }
+  })
+
+  it('is a row like any other, with Choose a food first in its menu', async () => {
+    const app = await open()
+    await vi.waitFor(() => expect(ownRow(app)).not.toBeNull())
+    expect(ownRow(app)!.hasAttribute('data-food-id')).toBe(false)
+    expect(readText(ownRow(app)!.querySelector('[data-pantry-stock-name]'))).toBe('Frozen peas mix')
+
+    await openMenu(rowMenu(app, 'Frozen peas mix'))
+
+    expect(findMenuEntries()[0]!.textContent?.trim()).toBe('Choose a food')
+  })
+
+  it('has no Choose a food on a food', async () => {
+    pantry = { locations: [makeFreezer([makePeas()])], version: 3 }
+    const app = await open()
+    await vi.waitFor(() => expect(row(app, 'peas')).not.toBeNull())
+
+    await openMenu(rowMenu(app, 'Peas'))
+
+    expect(findMenuEntries().map((entry) => entry.textContent?.trim())).not.toContain('Choose a food')
+  })
+
+  it('is offered a move to a location that does not hold the same words', async () => {
+    pantry = {
+      locations: [makeFreezer([mix()]), { ...makeCupboard(), stock: [{ id: sid(2), name: 'frozen  peas mix', state: 'Have' }] }, { id: lid(3), name: 'Shelf', stock: [{ id: sid(3), name: 'Dog food', state: 'Have' }] }],
+      version: 3,
+    }
+    const app = await open()
+    await vi.waitFor(() => expect(ownRow(app)).not.toBeNull())
+
+    await openMenu(rowMenu(app, 'Frozen peas mix'))
+
+    expect(findMenuEntries().map((entry) => entry.textContent?.trim()).filter((entry) => entry?.startsWith('Move'))).toEqual(['Move to Shelf'])
+  })
+
+  it('becomes the food chosen for it, searching from its words, and focus goes back to the row menu', async () => {
+    const app = await open()
+    await vi.waitFor(() => expect(ownRow(app)).not.toBeNull())
+    await openChooseDialog(app)
+    expect(readText(findDialog())).toContain('Food for “Frozen peas mix”')
+    expect(findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('Frozen peas mix')
+
+    await useFlour()
+
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    expect(sent.link).toEqual({ foodId: 'flour' })
+    await vi.waitFor(() => expect(row(app, 'flour')).not.toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(rowMenu(app, 'Flour')))
+  })
+
+  it('keeps the dialog open when the food is refused', async () => {
+    const app = await open({
+      [`PUT ${pantryPath}/stock/${sid(1)}/food`]: () => makeProblemResponse(409, 'pantry-food-already-stocked', 'Already there.'),
+    })
+    await vi.waitFor(() => expect(ownRow(app)).not.toBeNull())
+    await openChooseDialog(app)
+
+    await useFlour()
+
+    await expectToast('already in the location')
+    expect(findDialog()).not.toBeNull()
+    expect(findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('flour')
+  })
+
+  it('lists a food the location already holds, and has no row for the words themselves', async () => {
+    pantry = { locations: [makeFreezer([mix(), { id: sid(2), foodId: 'flour', name: 'Flour', state: 'Out' }])], version: 3 }
+    const app = await open()
+    await vi.waitFor(() => expect(ownRow(app)).not.toBeNull())
+    await openChooseDialog(app)
+
+    const field = findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!
+    type(field, 'flour')
+
+    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-food-id="flour"]')).not.toBeNull(), { timeout: 2000 })
+    expect(findDialog()!.querySelector('[data-pantry-typed]')).toBeNull()
   })
 })

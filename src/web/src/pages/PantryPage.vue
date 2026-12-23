@@ -35,6 +35,7 @@ const {
   setAmount,
   setUseBy,
   moveStock,
+  linkStock,
   removeStock,
 } = usePantry()
 useErrorToast(() => (status.value === 'ready' ? problem.value : null))
@@ -100,6 +101,10 @@ const changeState = async (stockId: string, state: StockState) => {
 const changeAmount = (stockId: string, amount: PantryAmount | null) => run(() => setAmount(stockId, amount))
 const changeUseBy = (stockId: string, useBy: string | null) => run(() => setUseBy(stockId, useBy))
 
+async function link(stockId: string, foodId: string, settled: (linked: boolean) => void) {
+  settled(await run(() => linkStock(stockId, foodId)))
+}
+
 async function addNewLocation(name: string, done: () => void) {
   const first = locations.value.length === 0
   if (await run(() => addLocation(name))) {
@@ -145,7 +150,7 @@ watch(online, (now) => {
         <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div class="flex min-h-(--kf-control) items-center gap-3">
             <h1 class="text-2xl font-semibold">Pantry</h1>
-            <p class="text-ink-muted" data-pantry-count>{{ foodCount }} {{ foodCount === 1 ? 'food' : 'foods' }}</p>
+            <p class="text-ink-muted" data-pantry-count>{{ foodCount }} {{ foodCount === 1 ? 'item' : 'items' }}</p>
           </div>
           <div class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
             <AppButton v-if="modelOffered" variant="secondary" icon="lucide:camera" :disabled="!online" data-pantry-photo @click="photographing = true"
@@ -184,6 +189,7 @@ watch(online, (now) => {
               @state="changeState"
               @amount="changeAmount"
               @use-by="changeUseBy"
+              @link="link"
               @move="(stockId, locationId) => removeRowAndMoveFocus(location.id, stockId, () => moveStock(stockId, locationId), `Moved ${getStockName(stockId)} to ${locations.find((l) => l.id === locationId)?.name}.`)"
               @remove="(stockId) => removeRowAndMoveFocus(location.id, stockId, () => removeStock(stockId), `Removed ${getStockName(stockId)} from ${location.name}.`)"
             />

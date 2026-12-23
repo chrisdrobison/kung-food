@@ -32,3 +32,5 @@ Issue 327, the first slice of the pantry ([plan 06](../plans/06-shopping-pantry-
 3. **Matching typed text to a food in the command.** Two ways to find a food, and a wrong match would stock the wrong thing; the member picks.
 
 Added later: cooking proposing what is left is built, see [ADR 0104](0104-what-is-left-after-cooking.md).
+
+Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): a stock may also be an own item, the member's words, which changes points 3 and 5.

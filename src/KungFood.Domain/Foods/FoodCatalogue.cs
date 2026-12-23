@@ -100,17 +100,30 @@ public sealed class FoodCatalogue
         : key.Contains(query, StringComparison.Ordinal) ? 3
         : -1;
 
-    /// <summary>The food a line's food text is about, or null when the catalogue does not know it or is in doubt.</summary>
-    public Food? Match(string? foodText)
+    /// <summary>The food one of whose names is the text, by <see cref="FoodKey"/>, with no descriptor words taken off; null when none.</summary>
+    public Food? FindByName(string name) => _byName.GetValueOrDefault(FoodKey.BuildFoodKey(name));
+
+    /// <summary>The words of a food text that <see cref="Match"/> reads, as one key; empty when there are none.</summary>
+    public static string BuildHeadKey(string? foodText) =>
+        string.Join(' ', SplitHeadWords(foodText));
+
+    /// <summary>The words before the first comma, without parentheses and a trailing phrase such as "to taste".</summary>
+    private static IReadOnlyList<string> SplitHeadWords(string? foodText)
     {
         if (string.IsNullOrWhiteSpace(foodText))
-            return null;
+            return [];
 
         var head = FoodKey.WithoutParentheses(foodText);
         var cut = head.IndexOfAny([',', ';']);
-        var words = FoodDescriptors.WithoutTrailingPhrases(
+        return FoodDescriptors.WithoutTrailingPhrases(
             FoodKey.SplitWords(cut < 0 ? head : head[..cut])
         );
+    }
+
+    /// <summary>The food a line's food text is about, or null when the catalogue does not know it or is in doubt.</summary>
+    public Food? Match(string? foodText)
+    {
+        var words = SplitHeadWords(foodText);
         if (words.Count == 0)
             return null;
         if (_byName.TryGetValue(string.Join(' ', words), out var whole))

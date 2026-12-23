@@ -102,7 +102,7 @@ public class StockOfThePantry
 
         await Assert.That(moved.Locations[0].Stock).IsEmpty();
         await Assert
-            .That(moved.Locations[1].Stock.Select(s => s.FoodId))
+            .That(moved.Locations[1].Stock.Select(s => s.FoodId!))
             .IsEquivalentTo(["rice", "peas"]);
         await Assert
             .That(moved.Locations[1].Stock[^1])

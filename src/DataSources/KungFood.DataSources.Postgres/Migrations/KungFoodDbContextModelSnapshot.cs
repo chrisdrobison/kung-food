@@ -19,13 +19,13 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221002000_AddHouseholdDeletionNotices";
+    public override string LastMigrationId => "20261222224953_PantryOwnItems";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
@@ -1624,12 +1624,15 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)");
 
                 b.Property<string>("FoodId")
-                    .IsRequired()
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)");
 
                 b.Property<Guid>("LocationId")
                     .HasColumnType("uuid");
+
+                b.Property<string>("OwnName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
 
                 b.Property<string>("State")
                     .IsRequired()
@@ -1647,6 +1650,8 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("PantryStocks", t =>
                     {
                         t.HasCheckConstraint("CK_PantryStocks_Amount", "(\"AmountNumerator\" IS NULL AND \"AmountDenominator\" IS NULL AND \"AmountUnit\" IS NULL) OR (\"AmountNumerator\" > 0 AND \"AmountDenominator\" > 0)");
+
+                        t.HasCheckConstraint("CK_PantryStocks_FoodOrOwnName", "(\"FoodId\" IS NULL) <> (\"OwnName\" IS NULL)");
                     });
             });
 

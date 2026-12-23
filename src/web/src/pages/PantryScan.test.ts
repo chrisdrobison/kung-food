@@ -215,13 +215,26 @@ describe('Pantry: scan a barcode', () => {
     expect(part('[data-pantry-put]')).toBeNull()
   })
 
-  it('says what Open Food Facts calls a product it could not match and searches from that name', async () => {
+  it('offers a product that matched no food as an own item under its name, and puts it in', async () => {
     await start({ [code]: () => Response.json(makeMatched({ food: null, productName: 'Zesty Pickle' })) })
     typeNumber(code)
 
-    await vi.waitFor(() => expect(part('[data-pantry-scan-message]')).not.toBeNull())
-    expect(readText(part('[data-pantry-scan-message]'))).toBe('Open Food Facts calls it “Zesty Pickle”. Choose the food it is.')
-    part('[data-pantry-scan-choose]')!.click()
+    await vi.waitFor(() => expect(readText(part('[data-pantry-food-name]'))).toBe('Zesty Pickle'))
+    expect(part('[data-pantry-put][data-own-item]')).not.toBeNull()
+    expect(readText(part('[data-pantry-food-note]'))).toBe('New item')
+    expect(part('[data-pantry-scan-choose]')).toBeNull()
+    confirm()
+
+    await vi.waitFor(() => expect(stocked).toEqual([{ entries: [{ name: 'Zesty Pickle', locationId: freezerId, barcode: code }] }]))
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Zesty Pickle is in Freezer.'))
+  })
+
+  it('changes an own item scanned to a food, searching from its name', async () => {
+    await start({ [code]: () => Response.json(makeMatched({ food: null, productName: 'Zesty Pickle' })) })
+    typeNumber(code)
+    await vi.waitFor(() => expect(part('[data-pantry-change-food]')).not.toBeNull())
+
+    part('[data-pantry-change-food]')!.click()
     await vi.waitFor(() => expect(searched).toEqual(['Zesty Pickle']), { timeout: 2000 })
     await vi.waitFor(() => expect(findDialog()!.querySelector('[data-pantry-add-food]')).not.toBeNull(), { timeout: 2000 })
     findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-add-food]')!.click()
@@ -239,6 +252,24 @@ describe('Pantry: scan a barcode', () => {
     part('[data-pantry-scan-choose]')!.click()
     await vi.waitFor(() => expect(findDialog()!.querySelector('input[type="search"]')).not.toBeNull())
     expect(findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('')
+  })
+
+  it('takes words of the member’s own for a barcode with no product', async () => {
+    await start({ [code]: () => Response.json({ barcode: code, source: 'none', food: null, productName: null }) })
+    typeNumber(code)
+    await vi.waitFor(() => expect(part('[data-pantry-scan-choose]')).not.toBeNull())
+    part('[data-pantry-scan-choose]')!.click()
+    await vi.waitFor(() => expect(findDialog()!.querySelector('input[type="search"]')).not.toBeNull())
+
+    const search = findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!
+    search.value = 'hot honey'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(part('[data-pantry-typed]')).not.toBeNull(), { timeout: 2000 })
+    part('[data-pantry-typed] [data-pantry-add-food]')!.click()
+    await vi.waitFor(() => expect(readText(part('[data-pantry-food-name]'))).toBe('hot honey'))
+    confirm()
+
+    await vi.waitFor(() => expect(stocked).toEqual([{ entries: [{ name: 'hot honey', locationId: freezerId, barcode: code }] }]))
   })
 
   it('shows the server’s sentence when Open Food Facts could not be reached, and still lets the member choose the food', async () => {

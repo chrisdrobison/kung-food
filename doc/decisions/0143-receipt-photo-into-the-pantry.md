@@ -34,3 +34,5 @@ Amounts, counts, weights or prices from receipt lines; keeping the receipt or it
 - **A separate OCR engine (Tesseract or similar), then a model.** One vision call reads the text and expands it; a second engine is a second thing to run and tune. Neither was measured on real receipts.
 - **A table of shop abbreviations.** It would never be complete and differs by shop and country; the model expands them and the member confirms.
 - **A new answer shape or new guards.** The names are the shelf photo's names, so its answer and its guards apply as they are.
+
+Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): a line that matched no food is listed unticked and can be put in as an own item.

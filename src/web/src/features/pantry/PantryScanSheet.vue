@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import type { FoundFoodDetail, PantryLocationDetail, PantryPlacement } from '@/api'
+import type { PantryLocationDetail, PantryPlacement } from '@/api'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
@@ -10,8 +10,9 @@ import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { openDetector, readPhoto, startCamera, type Detector, type RunningCamera } from './barcodeReader'
 import PantryFoodChoices from './PantryFoodChoices.vue'
+import type { PantryFood } from './pantryFoods'
 import PantryFoodSearch from './PantryFoodSearch.vue'
-import { describeLookupFailure, toScanResult, scanHint, scanInfo, formatScanToast, type ScanFood, type ScanResult } from './pantryScan'
+import { describeLookupFailure, toScanResult, scanHint, scanInfo, formatScanToast, type ScanResult } from './pantryScan'
 import { lookUpBarcode } from './pantrySource'
 import { usePantry } from './usePantry'
 
@@ -33,7 +34,7 @@ useErrorToast(refusal)
 const result = ref<ScanResult | null>(null)
 const failure = ref<{ message: string; canChoose: boolean } | null>(null)
 const barcode = ref<string | null>(null)
-const chosen = ref<ScanFood | null>(null)
+const chosen = ref<PantryFood | null>(null)
 const choosing = ref(false)
 const lastLocation = ref('')
 const entries = ref<PantryPlacement[]>([])
@@ -44,14 +45,13 @@ let running: RunningCamera | undefined
 let detector: Promise<Detector> | undefined
 let session = 0
 
-const shown = computed<ScanFood | null>(() => chosen.value ?? (result.value?.kind === 'food' ? result.value.food : null))
+const shown = computed<PantryFood | null>(() => chosen.value ?? (result.value?.kind === 'food' ? result.value.food : null))
 const foods = computed(() => (shown.value ? [shown.value] : []))
 const notes = computed(() => {
   const note = result.value?.kind === 'food' && !chosen.value ? result.value.productName : null
-  return shown.value && note ? { [shown.value.id]: note } : {}
+  return shown.value?.id && note ? { [shown.value.id]: note } : {}
 })
 const message = computed(() => failure.value?.message ?? (result.value && result.value.kind !== 'food' ? result.value.message : null))
-const searchStart = computed(() => (result.value?.kind === 'unmatched' ? result.value.productName : ''))
 const canChoose = computed(() => (failure.value ? failure.value.canChoose : result.value !== null && result.value.kind !== 'food'))
 
 function stopCamera() {
@@ -136,11 +136,11 @@ async function readPicture(file: File | null) {
   }
 }
 
-function change(_foodId: string, to: FoundFoodDetail) {
+function change(_key: string, to: PantryFood) {
   chosen.value = { id: to.id, name: to.name }
 }
 
-function pick(food: FoundFoodDetail) {
+function pick(food: PantryFood) {
   chosen.value = { id: food.id, name: food.name }
   choosing.value = false
 }
@@ -240,7 +240,7 @@ onBeforeUnmount(() => {
               action="Use"
               :action-for="(name) => `Use ${name} for this barcode`"
               :held="[]"
-              :start="searchStart"
+              own-words
               @choose="pick"
             />
           </template>

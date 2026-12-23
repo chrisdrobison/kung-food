@@ -17,12 +17,8 @@ describe('toScanResult', () => {
     expect(toScanResult(makeLookup({ source: 'household', food: chickpeas }))).toMatchObject({ kind: 'food', productName: null })
   })
 
-  it('names the product Open Food Facts found when it matched no food', () => {
-    expect(toScanResult(makeLookup({ source: 'openFoodFacts', productName: 'Zesty Pickle' }))).toEqual({
-      kind: 'unmatched',
-      productName: 'Zesty Pickle',
-      message: 'Open Food Facts calls it “Zesty Pickle”. Choose the food it is.',
-    })
+  it('is an own item named by the product when it matched no food', () => {
+    expect(toScanResult(makeLookup({ source: 'openFoodFacts', productName: 'Zesty Pickle' }))).toEqual({ kind: 'food', food: { name: 'Zesty Pickle' }, stockedIn: null, productName: null })
   })
 
   it.each([makeLookup({ source: 'none' }), makeLookup({ source: 'openFoodFacts', productName: null })])('says nothing was found for %j', (answer) => {

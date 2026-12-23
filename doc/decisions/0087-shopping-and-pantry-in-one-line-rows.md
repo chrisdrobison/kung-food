@@ -38,3 +38,5 @@ Epic 340, issue 344. After [0086](0086-ingredients-first-and-one-line-editor.md)
 3. **Removing and adding again instead of a move.** It lost the state and the amount, and two commands left a food in no place if the second failed.
 
 Added later: see [0165](0165-pantry-add-box.md): the add field has its own line under the header, and location chips replace "Put in".
+
+Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): Put checked in pantry is offered whenever something is checked.

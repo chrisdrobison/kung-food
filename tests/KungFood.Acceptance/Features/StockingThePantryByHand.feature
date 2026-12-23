@@ -23,6 +23,13 @@ Feature: Stocking the pantry by hand
     And I open my pantry
     Then the pantry shows "rice" under "Cupboard" as "Have"
 
+  Scenario: Words the catalogue does not know are added as typed with Enter
+    Given "Casey Cook" has created an account and is signed in
+    When I open my pantry
+    And I add the location "Cupboard" to the pantry
+    And I type "chili crisp" for "Cupboard" in the pantry's add box and press Enter
+    Then the pantry shows my own item "chili crisp" under "Cupboard" as "Have"
+
   Scenario: Searching for a food moves nothing under the add box
     Given "Casey Cook" has created an account and is signed in
     When I open my pantry

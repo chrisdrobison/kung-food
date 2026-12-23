@@ -227,7 +227,7 @@ describe('the shopping page', () => {
       expect(readText(app.root.querySelector('[data-checked="true"] [data-shopping-amount]'))).toBe('2 tbsp + 3½ oz')
 
       await openMenu(findMenuButton(app.root, 'More for the shopping list')!)
-      expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['Show metric units', 'Clear checked'])
+      expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['Show metric units', 'Put checked in pantry', 'Clear checked'])
       findEntryNamed('Show metric units')!.click()
 
       await vi.waitFor(() => expect(readText(app.root.querySelector('[data-checked="true"] [data-shopping-amount]'))).toBe('30 mL + 100 g'))
@@ -244,21 +244,12 @@ describe('the shopping page', () => {
       expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['Show metric units'])
     })
 
-    it('offers Put checked in pantry when a checked item is a food, and not when only items that are not foods are checked', async () => {
-      list = { aisles: [{ aisle: 'Produce', items: [{ ...lemons, checked: true }, glitter] }], version: 1 }
-      const app = await open('/shopping')
-      await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(2))
-      await openMenu(findMenuButton(app.root, 'More for the shopping list')!)
-
-      expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['Show metric units', 'Put checked in pantry', 'Clear checked'])
-    })
-
-    it('does not offer Put checked in pantry when only items that are not foods are checked', async () => {
+    it('offers Put checked in pantry when only items that are not foods are checked', async () => {
       const app = await open('/shopping')
       await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(3))
       await openMenu(findMenuButton(app.root, 'More for the shopping list')!)
 
-      expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['Show metric units', 'Clear checked'])
+      expect(findMenuEntries().map((entry) => readText(entry))).toEqual(['Show metric units', 'Put checked in pantry', 'Clear checked'])
     })
   })
 
@@ -537,6 +528,7 @@ describe('the shopping page without a connection', () => {
     await openMenu(findMenuButton(app.root, 'More for the shopping list')!)
     expect(findMenuEntries().map((entry) => [readText(entry), entry.hasAttribute('data-disabled')])).toEqual([
       ['Show metric units', false],
+      ['Put checked in pantry', true],
       ['Clear checked', true],
     ])
   })

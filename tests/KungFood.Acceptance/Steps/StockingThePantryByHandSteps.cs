@@ -16,6 +16,14 @@ public sealed class StockingThePantryByHandSteps(AppScreens screens)
     public Task WhenIAddAFood(string search, string location) =>
         screens.Pantry.AddFoodAsync(location, search);
 
+    [When("I type {string} for {string} in the pantry's add box and press Enter")]
+    public Task WhenITypeAndPressEnter(string words, string location) =>
+        screens.Pantry.EnterInAddBoxAsync(location, words);
+
+    [Then("the pantry shows my own item {string} under {string} as {string}")]
+    public Task ThenThePantryShowsMyOwnItem(string name, string location, string state) =>
+        screens.Pantry.ShouldShowOwnItemAsync(location, name, state);
+
     [When("I search for {string} in the pantry's add box")]
     public Task WhenISearchInTheAddBox(string search) => screens.Pantry.SearchInAddBoxAsync(search);
 

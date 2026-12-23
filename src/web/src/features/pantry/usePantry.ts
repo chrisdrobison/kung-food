@@ -143,13 +143,14 @@ export function usePantry() {
     reorderLocations: (locationIds: string[]) => change(() => source.reorderLocations(locationIds)),
     renameLocation: (locationId: string, name: string) => change(() => source.renameLocation(locationId, name)),
     removeLocation: (locationId: string) => change(() => source.removeLocation(locationId)),
-    stockFood: (locationId: string, foodId: string) => change(() => source.stockFood(locationId, foodId)),
+    stockFood: (locationId: string, item: { foodId?: string; name?: string }) => change(() => source.stockFood(locationId, item)),
     stockFoods: (entries: PantryPlacement[]) => change(() => source.stockFoods(entries)),
     setState: (stockId: string, state: StockState) => change(() => source.setState(stockId, state)),
     setAmount: (stockId: string, amount: PantryAmount | null) => change(() => source.setAmount(stockId, amount)),
     setUseBy: (stockId: string, useBy: string | null) => change(() => source.setUseBy(stockId, useBy)),
     setStocks: (entries: PantryStockUpdate[]) => change(() => source.setStocks(entries)),
     moveStock: (stockId: string, locationId: string) => change(() => source.moveStock(stockId, locationId)),
+    linkStock: (stockId: string, foodId: string) => change(() => source.linkStock(stockId, foodId)),
     removeStock: (stockId: string) => change(() => source.removeStock(stockId)),
   }
 }

@@ -125,7 +125,8 @@ internal static class PantryMapping
             request.State.ToDomain(),
             request.Amount?.Quantity?.Numerator,
             request.Amount?.Quantity?.Denominator,
-            request.Amount?.Unit
+            request.Amount?.Unit,
+            request.Name
         );
 
     public static MarkPantryFoodsOnHand ToCommand(
@@ -137,8 +138,9 @@ internal static class PantryMapping
             [
                 .. (request.Entries ?? []).Select(e => new Domain.Pantry.PantryPlacement(
                     e.LocationId,
-                    e.FoodId ?? "",
-                    e.Barcode
+                    e.FoodId,
+                    e.Barcode,
+                    e.Name
                 )),
             ]
         );
@@ -180,9 +182,9 @@ internal static class PantryMapping
     private static PantryStockDetail ToDetail(PantryStockView view) =>
         new(
             view.Stock.Id,
-            view.Stock.FoodId,
             view.Name,
             Enum.Parse<Contracts.StockState>(view.Stock.State.ToString()),
+            view.Stock.FoodId,
             view.Stock.Amount is { } amount ? ToDetail(amount) : null,
             view.Stock.UseBy
         );

@@ -59,7 +59,8 @@ public static class PantryHandlers
                         cancellationToken
                     )
                 ),
-                PantryRules.FindDueSoonFoods(stocked, query.Today)
+                PantryRules.FindDueSoonFoods(stocked, query.Today),
+                PantryRules.FindOnHandOwnKeys(stocked)
             )
         );
     }
@@ -99,7 +100,8 @@ public static class PantryHandlers
                 PantryRules.FindOutOfStockFoods(stocked),
                 substitutes,
                 similar,
-                PantryRules.FindDueSoonFoods(stocked, query.Today)
+                PantryRules.FindDueSoonFoods(stocked, query.Today),
+                PantryRules.FindOnHandOwnKeys(stocked)
             )
         );
     }
@@ -324,7 +326,8 @@ public static class PantryHandlers
             PantryRules.FindOutOfStockFoods(stocked),
             Substitutes.Curated.Without(excluded),
             SimilarFoods.None,
-            new Dictionary<string, DateOnly>()
+            new Dictionary<string, DateOnly>(),
+            PantryRules.FindOnHandOwnKeys(stocked)
         );
         var toBuy = SubstituteSuggestions.SelectLinesToBuy(lines, fit, catalogue);
         var usable = onHand.Where(id => !excluded.Contains(id)).ToHashSet();
@@ -432,8 +435,13 @@ public static class PantryHandlers
             )
         )
             return Result.Fail<PantryView>(new PantryAmountInvalid());
-        if ((await foods.GetAsync(cancellationToken)).Find(command.FoodId ?? "") is not { } food)
-            return Result.Fail<PantryView>(new PantryFoodUnknown());
+        var (item, problem) = PantryRules.ResolveItem(
+            command.FoodId,
+            command.Name,
+            await foods.GetAsync(cancellationToken)
+        );
+        if (item is null)
+            return Result.Fail<PantryView>(ToError(problem!.Value));
 
         return await ChangeAsync(
             command.Caller,
@@ -442,9 +450,10 @@ public static class PantryHandlers
                     current,
                     command.LocationId,
                     Guid.CreateVersion7(),
-                    food.Id,
+                    item.FoodId,
                     command.State,
-                    amount
+                    amount,
+                    item.OwnName
                 ),
             pantry,
             notices,
@@ -462,21 +471,24 @@ public static class PantryHandlers
     )
     {
         var catalogue = await foods.GetAsync(cancellationToken);
-        if (command.Entries.Any(e => catalogue.Find(e.FoodId ?? "") is null))
-            return Result.Fail<PantryView>(new PantryFoodUnknown());
+        var (placements, problem) = PantryRules.ResolvePlacements(command.Entries, catalogue);
+        if (placements is null)
+            return Result.Fail<PantryView>(ToError(problem!.Value));
 
         List<RememberedBarcode> remember = [];
-        foreach (var entry in command.Entries.Where(e => e.Barcode is not null))
+        foreach (var entry in placements.Where(e => e.Barcode is not null))
         {
             if (!Barcode.TryParse(entry.Barcode, out var barcode))
                 return Result.Fail<PantryView>(new PantryBarcodeInvalid());
+            if (entry.FoodId is null)
+                continue;
             remember.RemoveAll(r => r.Barcode == barcode);
             remember.Add(new RememberedBarcode(barcode, entry.FoodId));
         }
 
         return await ChangeAsync(
             command.Caller,
-            current => PantryRules.StockFoods(current, command.Entries, Guid.CreateVersion7),
+            current => PantryRules.StockFoods(current, placements, Guid.CreateVersion7),
             pantry,
             notices,
             foods,
@@ -596,6 +608,27 @@ public static class PantryHandlers
             cancellationToken
         );
 
+    public static async Task<Result<PantryView>> Handle(
+        LinkPantryStock command,
+        IPantryRepository pantry,
+        ILiveNotices notices,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        if ((await foods.GetAsync(cancellationToken)).Find(command.FoodId ?? "") is not { } food)
+            return Result.Fail<PantryView>(new PantryFoodUnknown());
+
+        return await ChangeAsync(
+            command.Caller,
+            current => PantryRules.LinkStock(current, command.StockId, food.Id),
+            pantry,
+            notices,
+            foods,
+            cancellationToken
+        );
+    }
+
     public static Task<Result<PantryView>> Handle(
         RemovePantryStock command,
         IPantryRepository pantry,
@@ -669,6 +702,8 @@ public static class PantryHandlers
             PantryProblem.OrderInvalid => new PantryOrderInvalid(),
             PantryProblem.EntriesInvalid => new PantryEntriesInvalid(),
             PantryProblem.UseByInvalid => new PantryUseByInvalid(),
+            PantryProblem.ItemNameInvalid => new PantryItemNameInvalid(),
+            PantryProblem.FoodUnknown => new PantryFoodUnknown(),
             _ => throw new ArgumentOutOfRangeException(nameof(problem)),
         };
 }

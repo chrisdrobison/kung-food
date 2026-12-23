@@ -17,7 +17,8 @@ public sealed record PantryRecipeFits(bool Stocked, IReadOnlyList<RecipeShortfal
         IReadOnlySet<string> onHand,
         IReadOnlySet<string> outOfStock,
         Substitutes substitutes,
-        IReadOnlyDictionary<string, DateOnly> dueSoon
+        IReadOnlyDictionary<string, DateOnly> dueSoon,
+        IReadOnlySet<string>? ownOnHand = null
     ) =>
         new(
             true,
@@ -34,7 +35,8 @@ public sealed record PantryRecipeFits(bool Stocked, IReadOnlyList<RecipeShortfal
                             outOfStock,
                             substitutes,
                             SimilarFoods.None,
-                            dueSoon
+                            dueSoon,
+                            ownOnHand
                         );
                         return new RecipeShortfall(
                             g.Key,

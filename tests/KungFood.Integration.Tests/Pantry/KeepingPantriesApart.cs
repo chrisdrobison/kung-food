@@ -37,6 +37,26 @@ public class KeepingPantriesApart
         var theirMove = await App.Send<Result<PantryView>>(
             new MovePantryStock(alex, peas.Id, freezer.Id)
         );
+        var own = (
+            await App.Send<Result<PantryView>>(
+                new StockPantryFood(
+                    sam,
+                    freezer.Id,
+                    null,
+                    StockState.Have,
+                    null,
+                    null,
+                    null,
+                    "Peas mix"
+                )
+            )
+        )
+            .Value.FindLocation("Freezer")
+            .Stock.Single(s => s.Stock.OwnName is not null)
+            .Stock;
+        var theirLink = await App.Send<Result<PantryView>>(
+            new LinkPantryStock(alex, own.Id, "rice")
+        );
         var theirDelete = await App.Send<Result<PantryView>>(new RemovePantryStock(alex, peas.Id));
         await App.AddLocation(alex, "Freezer");
 
@@ -48,6 +68,7 @@ public class KeepingPantriesApart
         await Assert.That(theirState.HasError<NoSuchPantryStock>()).IsTrue();
         await Assert.That(theirMove.HasError<NoSuchPantryStock>()).IsTrue();
         await Assert.That(theirDelete.HasError<NoSuchPantryStock>()).IsTrue();
+        await Assert.That(theirLink.HasError<NoSuchPantryStock>()).IsTrue();
         var ours = (await App.GetPantryAsync(sam)).FindStock("Freezer", "green-pea");
         await Assert.That(ours.Stock.State).IsEqualTo(StockState.Have);
         await Assert.That((await App.GetPantryAsync(alex)).FindLocation("Freezer").Stock).IsEmpty();

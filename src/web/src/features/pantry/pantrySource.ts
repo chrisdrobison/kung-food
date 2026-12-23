@@ -5,6 +5,7 @@ import {
   getRecipePantryFit,
   getRecipePantryFits,
   getRecipePantryUse,
+  linkPantryStock,
   lookUpPantryBarcode,
   movePantryStock,
   proposePantryFoodsFromPhotos,
@@ -68,9 +69,9 @@ export async function removeLocation(locationId: string): Promise<PantryDetail> 
   return (await removePantryLocation({ path: { householdId, locationId } })).data
 }
 
-export async function stockFood(locationId: string, foodId: string, state: StockState = 'Have'): Promise<PantryDetail> {
+export async function stockFood(locationId: string, item: { foodId?: string; name?: string }, state: StockState = 'Have'): Promise<PantryDetail> {
   const householdId = await resolveHouseholdId()
-  return (await stockPantryFood({ path: { householdId, locationId }, body: { foodId, state } })).data
+  return (await stockPantryFood({ path: { householdId, locationId }, body: { ...item, state } })).data
 }
 
 export async function stockFoods(entries: PantryPlacement[]): Promise<PantryDetail> {
@@ -133,6 +134,11 @@ export async function moveStock(stockId: string, locationId: string): Promise<Pa
   return (await movePantryStock({ path: { householdId, stockId }, body: { locationId } })).data
 }
 
+export async function linkStock(stockId: string, foodId: string): Promise<PantryDetail> {
+  const householdId = await resolveHouseholdId()
+  return (await linkPantryStock({ path: { householdId, stockId }, body: { foodId } })).data
+}
+
 export async function removeStock(stockId: string): Promise<PantryDetail> {
   const householdId = await resolveHouseholdId()
   return (await removePantryStock({ path: { householdId, stockId } })).data
@@ -149,6 +155,7 @@ const sentences: Record<string, string> = {
   'no-such-pantry-stock': 'That food is no longer there.',
   'pantry-food-unknown': 'Kung Food does not know that food.',
   'pantry-food-already-stocked': 'That food is already in the location.',
+  'pantry-item-name-invalid': 'A name is 1 to 100 characters, with a letter or digit.',
   'pantry-amount-invalid': 'The amount must be above 0.',
   'pantry-use-by-invalid': 'The use-by date must be from 2000 to 2100.',
   'pantry-entries-invalid': 'Choose between 1 and 100 foods, each once per location.',

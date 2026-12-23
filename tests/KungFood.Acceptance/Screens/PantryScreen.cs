@@ -44,15 +44,32 @@ public sealed class PantryScreen(Device device)
 
     public async Task AddFoodAsync(string location, string search)
     {
+        await ChooseAddPlaceAsync(location);
+        await AddField.FillAsync(search);
+        await Expect(FirstResult).ToBeVisibleAsync();
+        await SaveFromAddBoxAsync(location, () => FirstResult.ClickAsync());
+    }
+
+    /// <summary>Types words in the add box and presses Enter, which adds them as typed.</summary>
+    public async Task EnterInAddBoxAsync(string location, string words)
+    {
+        await ChooseAddPlaceAsync(location);
+        await AddField.FillAsync(words);
+        await SaveFromAddBoxAsync(location, () => AddField.PressAsync("Enter"));
+    }
+
+    private async Task ChooseAddPlaceAsync(string location)
+    {
         var place = Page.GetByRole(AriaRole.Group, new() { Name = "Add to" })
             .GetByRole(AriaRole.Button, new() { Name = location, Exact = true });
         if (await place.CountAsync() > 0)
             await place.ClickAsync();
-        await AddField.FillAsync(search);
-        await Expect(FirstResult).ToBeVisibleAsync();
-        await device.Page.RunAndWaitForResponseAsync(
-            () => FirstResult.ClickAsync(),
-            response => response.Url.EndsWith("/stock", StringComparison.Ordinal)
+    }
+
+    private async Task SaveFromAddBoxAsync(string location, Func<Task> save)
+    {
+        await device.Page.RunAndWaitForResponseAsync(save, response =>
+            response.Url.EndsWith("/stock", StringComparison.Ordinal)
         );
         // On a phone the add box fills the screen, and says it there.
         var done = Page.Locator("[data-pantry-add-done]");
@@ -86,7 +103,7 @@ public sealed class PantryScreen(Device device)
     private async Task<double> MeasureFirstLocationTopAsync() =>
         (await Page.Locator("[data-pantry-location]").First.BoundingBoxAsync())!.Y;
 
-    private ILocator AddField => Page.GetByRole(AriaRole.Combobox, new() { Name = "Add a food" });
+    private ILocator AddField => Page.GetByRole(AriaRole.Combobox, new() { Name = "Add an item" });
 
     private ILocator FirstResult => Page.Locator("[data-pantry-food-result]").First;
 
@@ -172,6 +189,14 @@ public sealed class PantryScreen(Device device)
         await Expect(
                 FindLocation(location)
                     .Locator($"[data-pantry-stock][data-food-id='{foodId}'][data-state='{state}']")
+            )
+            .ToBeVisibleAsync();
+
+    public async Task ShouldShowOwnItemAsync(string location, string name, string state) =>
+        await Expect(
+                FindLocation(location)
+                    .Locator($"[data-pantry-stock][data-own-item][data-state='{state}']")
+                    .Filter(new() { HasText = name })
             )
             .ToBeVisibleAsync();
 

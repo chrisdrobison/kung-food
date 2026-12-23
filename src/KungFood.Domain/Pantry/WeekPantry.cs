@@ -11,7 +11,7 @@ public static class WeekPantry
     /// The lines of the week's recipes, in share order, that the pantry covers: those <see cref="PantryRules.JudgeLineFit"/> says are on
     /// hand or a staple. A line that is not covered and stands for a recipe in <paramref name="linked"/> has that recipe's lines judged
     /// too, one level only, and recorded under the outer recipe. Substitutes are not consulted and amounts are not compared. A pantry
-    /// with nothing on hand leaves out nothing.
+    /// with no catalogue food on hand leaves out nothing.
     /// </summary>
     public static WeekLeftOut FindLeftOutLines(
         IEnumerable<Recipe> recipes,
@@ -29,6 +29,7 @@ public static class WeekPantry
             .Where(s => s.State == StockState.Have)
             .Select(s => s.FoodId)
             .ToHashSet();
+        var ownOnHand = PantryRules.FindOnHandOwnKeys(pantry);
 
         var ids = new Dictionary<Guid, HashSet<Guid>>();
         var named = new List<LeftOutFood>();
@@ -49,15 +50,38 @@ public static class WeekPantry
         bool LeaveOutIfCovered(Guid recipeId, IngredientLine line)
         {
             var food = catalogue.Match(line.Text, line.Food);
-            var fit = PantryRules.JudgeLineFit(food, onHand, outOfStock);
+            var own =
+                food is null && PantryRules.IsCoveredByOwnItem(line.Text, line.Food, ownOnHand)
+                    ? FindOwnItem(pantry, line)
+                    : null;
+            var fit = PantryRules.JudgeLineFit(food, onHand, outOfStock, own is not null);
             if (fit is not (LineFit.OnHand or LineFit.Staple))
                 return false;
             if (!ids.TryGetValue(recipeId, out var left))
                 ids[recipeId] = left = [];
             left.Add(line.Id);
-            if (fit == LineFit.OnHand && named.TrueForAll(n => n.Name != food!.Name))
-                named.Add(new LeftOutFood(food!.Name, !have.Contains(food.Id)));
+            if (fit != LineFit.OnHand)
+                return true;
+            var covering = own ?? new LeftOutFood(food!.Name, !have.Contains(food.Id));
+            if (named.TrueForAll(n => n.Name != covering.Name))
+                named.Add(covering);
             return true;
         }
+    }
+
+    /// <summary>The own item on hand that covers a line, as it is named in the list: under one that is have when there is one.</summary>
+    private static LeftOutFood FindOwnItem(HouseholdPantry pantry, IngredientLine line)
+    {
+        var key = FoodCatalogue.BuildHeadKey(RecipeFoods.ReadFoodText(line.Text, line.Food));
+        var stock = pantry
+            .Locations.SelectMany(l => l.Stock)
+            .Where(s =>
+                s.State != StockState.Out
+                && s.OwnName is not null
+                && FoodKey.BuildFoodKey(s.OwnName) == key
+            )
+            .OrderBy(s => s.State != StockState.Have)
+            .First();
+        return new LeftOutFood(stock.OwnName!, stock.State != StockState.Have);
     }
 }
