@@ -264,12 +264,21 @@ public static class RecipesHandlers
             eaters,
             cancellationToken
         );
+        var foodsToCheck = await RecipeFoodsToCheck.ReadAsync(
+            householdId,
+            roster,
+            [found.Id],
+            recipes,
+            foods,
+            cancellationToken
+        );
         return Result.Ok(
             RecipeReading.AnnotateFoods(
                 found,
                 await foods.GetAsync(cancellationToken),
                 roster,
-                await weights.ListAsync(householdId, cancellationToken)
+                await weights.ListAsync(householdId, cancellationToken),
+                foodsToCheck.GetValueOrDefault(found.Id, [])
             ) with
             {
                 Photo = await photos.FindAsync(householdId, query.RecipeId, cancellationToken),

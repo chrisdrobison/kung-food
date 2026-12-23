@@ -33,4 +33,4 @@ Issue 327, the first slice of the pantry ([plan 06](../plans/06-shopping-pantry-
 
 Added later: cooking proposing what is left is built, see [ADR 0104](0104-what-is-left-after-cooking.md).
 
-Added later: see [ADR 0166](0166-own-items-in-the-pantry.md): a stock may also be an own item, the member's words, which changes points 3 and 5.
+Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): a stock may also be an own item, the member's words, which changes points 3 and 5.

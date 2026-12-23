@@ -8,6 +8,7 @@ import AppCombobox from '@/ui/AppCombobox.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 import { useAppToast } from '@/ui/useAppToast'
 import { buildAddOptions, findStartOption, type AddOption } from './pantryAdd'
+import { isSameStock } from './pantryFoods'
 import { useFoodSearch } from './useFoodSearch'
 import { usePantry } from './usePantry'
 
@@ -141,10 +142,10 @@ async function undo(stockId: string, before: StockState | undefined) {
 
 let saving = false
 
-/** Finds the stock a save added or restocked: the server may keep typed words under a food's name. */
-function findChangedStock(locationId: string, before: ReadonlyMap<string, StockState>): PantryStockDetail | undefined {
-  const after = props.locations.find((location) => location.id === locationId)?.stock ?? []
-  return after.find((held) => !before.has(held.id)) ?? after.find((held) => before.get(held.id) !== held.state)
+/** Finds the stock a save added. The server may keep typed words under a food's name, and another device may have added something too. */
+function findAddedStock(locationId: string, before: ReadonlySet<string>, wanted: { foodId?: string; name: string }): PantryStockDetail | undefined {
+  const added = props.locations.find((location) => location.id === locationId)?.stock.filter((held) => !before.has(held.id)) ?? []
+  return added.find((held) => isSameStock(held, wanted)) ?? added[0]
 }
 
 async function pick({ name, foodId, stock, action }: AddOption) {
@@ -153,16 +154,16 @@ async function pick({ name, foodId, stock, action }: AddOption) {
   place.value = where.id
   if (action === 'Already here') return tell(`${name} is already in ${where.name}.`)
   const typed = text.value
-  const before = new Map(where.stock.map((held) => [held.id, held.state]))
+  const before = new Set(where.stock.map((held) => held.id))
   saving = true
   try {
     if (!(await save(() => (stock ? setState(stock.id, 'Have') : stockFood(where.id, foodId ? { foodId } : { name }))))) return
     if (text.value === typed) text.value = ''
-    const changed = findChangedStock(where.id, before)
-    if (changed) {
-      const was = before.get(changed.id)
-      tell(`${was ? 'Restocked' : 'Added'} ${changed.name} ${was ? 'in' : 'to'} ${where.name}.`, () => void undo(changed.id, was))
-    } else tell(`${name} is already in ${where.name}.`)
+    if (stock) tell(`Restocked ${name} in ${where.name}.`, () => void undo(stock.id, stock.state))
+    else {
+      const added = findAddedStock(where.id, before, { foodId, name })
+      tell(`Added ${added?.name ?? name} to ${where.name}.`, added && (() => void undo(added.id, undefined)))
+    }
     await nextTick()
     focus()
   } finally {

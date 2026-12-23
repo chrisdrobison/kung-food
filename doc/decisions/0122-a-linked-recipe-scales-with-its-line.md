@@ -37,3 +37,5 @@ The shopping list, pantry fit, eater conflicts and the week plan following a lin
 3. **A weight for a count line through food weights.** A count against a weight yield stays unscaled until a slice asks for it.
 4. **Following nested links.** A factor is for one link; walking links needs the loop guard ([ADR 0115](0115-an-ingredient-line-links-to-a-recipe.md), cost 1).
 5. **Remembering that a scale came from a link.** The scale is the page's own once it is kept.
+
+Added later: see [ADR 0166](0166-food-warnings-and-the-pantry-follow-a-linked-recipe.md): food warnings follow a link.

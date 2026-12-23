@@ -321,11 +321,25 @@ public class OwnItemsOfThePantry
     {
         var pantry = AddFood(TwoLocations, Cupboard, "milk");
         pantry = AddOwn(pantry, Cupboard, "Chili crisp", StockState.Low);
-        var line = CreateLine("2 tbsp chili crisp");
+        var line = new IngredientLine(Guid.NewGuid(), "2 tbsp chili crisp", null, null, null);
+        var recipe = new Recipe(
+            Recipe,
+            "Noodles",
+            [new IngredientGroup(Guid.NewGuid(), null, [line])],
+            [],
+            default,
+            default,
+            1
+        );
 
-        var left = WeekPantry.FindLeftOutLines([line], Catalogue, pantry);
+        var left = WeekPantry.FindLeftOutLines(
+            [recipe],
+            new Dictionary<Guid, Recipe>(),
+            Catalogue,
+            pantry
+        );
 
-        await Assert.That(left.LineIds[Recipe]).IsEquivalentTo([line.LineId]);
+        await Assert.That(left.LineIds[Recipe]).IsEquivalentTo([line.Id]);
         await Assert.That(left.Foods).IsEquivalentTo([new LeftOutFood("Chili crisp", true)]);
     }
 

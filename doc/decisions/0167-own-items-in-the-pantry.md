@@ -1,4 +1,4 @@
-# 0166: The pantry also holds own items, in the member's words
+# 0167: The pantry also holds own items, in the member's words
 
 Date: 2026-12-22. Status: accepted.
 

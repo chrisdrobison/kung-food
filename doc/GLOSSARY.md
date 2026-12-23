@@ -38,7 +38,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Pantry | What a household has in the house: its locations and the foods and own items stocked in each ([ADR 0079](decisions/0079-pantry-by-hand.md)). Type: `HouseholdPantry`. |
 | Location (pantry) | A place the household names itself, such as Freezer. Its name is 1 to 40 characters and unique in the household ignoring case. Type: `PantryLocation`. |
 | Stock | A catalogue food or an own item in one location with a state (have, low or out) and an optional exact amount. Each is in a location once. Type: `PantryStock`. |
-| Own item | Something stocked in the pantry in the member's own words, because no catalogue food is it ([ADR 0166](decisions/0166-own-items-in-the-pantry.md)). |
+| Own item | Something stocked in the pantry in the member's own words, because no catalogue food is it ([ADR 0167](decisions/0167-own-items-in-the-pantry.md)). |
 | Contribution | What one ingredient line adds to a shopping item: its recipe, text, exact amount and scale. |
 | Cook mode | A full-screen layout for cooking, one step at a time ([ADR 0039](decisions/0039-cook-mode.md)). |
 | Copy (of a shared recipe) | A copy of a shared recipe saved into your household, with the other household's name and a link to the original. The two are separate afterwards ([ADR 0096](decisions/0096-saving-a-copy-of-a-shared-recipe.md)). |

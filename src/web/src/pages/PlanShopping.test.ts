@@ -273,7 +273,7 @@ describe('adding the week to the shopping list', () => {
       expect(leaveOutBox()!.getAttribute('aria-checked')).toBe('true')
       findDialog()!.querySelector<HTMLButtonElement>('[data-plan-shop-pantry] [data-info]')!.click()
       await vi.waitFor(() =>
-        expect(readText(document.body.querySelector('[data-info-content]'))).toBe('So you do not buy what you already have. Foods in your pantry stay off the list. So do staples such as salt and oil, unless your pantry says they are out. It does not check that you have enough, and ingredients of a linked recipe go on the list even if you have them.'),
+        expect(readText(document.body.querySelector('[data-info-content]'))).toBe('So you do not buy what you already have. Foods in your pantry stay off the list. So do staples such as salt and oil, unless your pantry says they are out. It does not check that you have enough.'),
       )
 
       confirm().click()

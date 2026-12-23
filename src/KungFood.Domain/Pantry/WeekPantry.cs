@@ -1,5 +1,6 @@
 using KungFood.Domain.Foods;
 using KungFood.Domain.Recipes;
+using KungFood.Domain.Shopping;
 
 namespace KungFood.Domain.Pantry;
 
@@ -8,11 +9,13 @@ public static class WeekPantry
 {
     /// <summary>
     /// The lines of the week's recipes, in share order, that the pantry covers: those <see cref="PantryRules.JudgeLineFit"/> says are on
-    /// hand or a staple. Substitutes are not consulted and amounts are not compared. A pantry with no catalogue food on hand leaves out
-    /// nothing.
+    /// hand or a staple. A line that is not covered and stands for a recipe in <paramref name="linked"/> has that recipe's lines judged
+    /// too, one level only, and recorded under the outer recipe. Substitutes are not consulted and amounts are not compared. A pantry
+    /// with no catalogue food on hand leaves out nothing.
     /// </summary>
     public static WeekLeftOut FindLeftOutLines(
-        IEnumerable<RecipeLineText> lines,
+        IEnumerable<Recipe> recipes,
+        IReadOnlyDictionary<Guid, Recipe> linked,
         FoodCatalogue catalogue,
         HouseholdPantry pantry
     )
@@ -30,7 +33,21 @@ public static class WeekPantry
 
         var ids = new Dictionary<Guid, HashSet<Guid>>();
         var named = new List<LeftOutFood>();
-        foreach (var line in lines)
+        foreach (var recipe in recipes)
+        foreach (var line in recipe.IngredientGroups.SelectMany(g => g.Lines))
+        {
+            if (LeaveOutIfCovered(recipe.Id, line))
+                continue;
+            if (ShoppingEntries.FindLinkedRecipe(line, linked) is { } inner)
+                foreach (var innerLine in inner.IngredientGroups.SelectMany(g => g.Lines))
+                    LeaveOutIfCovered(recipe.Id, innerLine);
+        }
+        return new WeekLeftOut(
+            ids.ToDictionary(e => e.Key, e => (IReadOnlySet<Guid>)e.Value),
+            named
+        );
+
+        bool LeaveOutIfCovered(Guid recipeId, IngredientLine line)
         {
             var food = catalogue.Match(line.Text, line.Food);
             var own =
@@ -39,24 +56,21 @@ public static class WeekPantry
                     : null;
             var fit = PantryRules.JudgeLineFit(food, onHand, outOfStock, own is not null);
             if (fit is not (LineFit.OnHand or LineFit.Staple))
-                continue;
-            if (!ids.TryGetValue(line.RecipeId, out var recipe))
-                ids[line.RecipeId] = recipe = [];
-            recipe.Add(line.LineId);
+                return false;
+            if (!ids.TryGetValue(recipeId, out var left))
+                ids[recipeId] = left = [];
+            left.Add(line.Id);
             if (fit != LineFit.OnHand)
-                continue;
-            var left = own ?? new LeftOutFood(food!.Name, !have.Contains(food.Id));
-            if (named.TrueForAll(n => n.Name != left.Name))
-                named.Add(left);
+                return true;
+            var covering = own ?? new LeftOutFood(food!.Name, !have.Contains(food.Id));
+            if (named.TrueForAll(n => n.Name != covering.Name))
+                named.Add(covering);
+            return true;
         }
-        return new WeekLeftOut(
-            ids.ToDictionary(e => e.Key, e => (IReadOnlySet<Guid>)e.Value),
-            named
-        );
     }
 
     /// <summary>The own item on hand that covers a line, as it is named in the list: under one that is have when there is one.</summary>
-    private static LeftOutFood FindOwnItem(HouseholdPantry pantry, RecipeLineText line)
+    private static LeftOutFood FindOwnItem(HouseholdPantry pantry, IngredientLine line)
     {
         var key = FoodCatalogue.BuildHeadKey(RecipeFoods.ReadFoodText(line.Text, line.Food));
         var stock = pantry

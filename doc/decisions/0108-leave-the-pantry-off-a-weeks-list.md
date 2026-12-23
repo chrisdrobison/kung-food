@@ -28,4 +28,6 @@ Issue 392, the last open item of "Shopping list subtracts pantry stock" in epic 
 
 Comparing amounts, substitutes keeping a line off the week's list, a preview of the week's lines before adding, choosing lines one by one, remembering the box, an MCP tool that adds a week to the list, and adding a week offline.
 
-Added later: see [ADR 0166](0166-own-items-in-the-pantry.md): a line an own item covers is left out and named too.
+Added later: see [ADR 0166](0166-food-warnings-and-the-pantry-follow-a-linked-recipe.md) for the lines of a linked recipe.
+
+Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): a line an own item covers is left out and named too.

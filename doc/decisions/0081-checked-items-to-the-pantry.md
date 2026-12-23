@@ -26,4 +26,4 @@ Issue 330, after the pantry by hand ([ADR 0079](0079-pantry-by-hand.md)) and the
 2. **A command per food.** Many versions, many notices and a half-done result when one fails.
 3. **Clearing the list in the same step.** Hides a destructive change inside a stocking one.
 
-Added later: see [ADR 0166](0166-own-items-in-the-pantry.md): checked items that are not foods are offered as own items.
+Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): checked items that are not foods are offered as own items.

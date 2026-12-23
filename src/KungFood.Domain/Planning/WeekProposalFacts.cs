@@ -18,6 +18,9 @@ namespace KungFood.Domain.Planning;
 /// <param name="UnrecognisedByRecipe">How many of each recipe's lines the catalogue does not know.</param>
 /// <param name="OutOfStock">The foods the pantry lists with none anywhere, which make a staple to buy.</param>
 /// <param name="UseBy">The dates of the foods on hand; a food is on hand only up to its last day.</param>
+/// <param name="FoodsToAvoidByRecipe">
+/// The foods, linked recipes' included, that decide what a recipe may not be proposed for; null means <paramref name="FoodsByRecipe"/>.
+/// </param>
 public sealed record WeekProposalFacts(
     IReadOnlyList<CandidateRecipe> Recipes,
     IReadOnlyList<ProposalVerdict> Verdicts,
@@ -36,5 +39,6 @@ public sealed record WeekProposalFacts(
     IReadOnlySet<string>? OnHand = null,
     IReadOnlyDictionary<Guid, int>? UnrecognisedByRecipe = null,
     IReadOnlySet<string>? OutOfStock = null,
-    IReadOnlyDictionary<string, FoodUseBy>? UseBy = null
+    IReadOnlyDictionary<string, FoodUseBy>? UseBy = null,
+    IReadOnlyDictionary<Guid, IReadOnlyList<LineFood>>? FoodsToAvoidByRecipe = null
 );

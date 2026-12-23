@@ -41,4 +41,4 @@ Added later: see [ADR 0108](0108-leave-the-pantry-off-a-weeks-list.md): the pant
 1. **Putting the fit on the recipe list and recipe responses.** Those are kept on the device for offline use and the pantry is not, so a kept fit would be stale or wrong.
 2. **Hiding the recipes that need shopping.** A household that wants the store sometimes would lose recipes from view; ordering gives the same help without it.
 
-Added later: see [ADR 0166](0166-own-items-in-the-pantry.md): a line the catalogue does not know is on hand when an own item has its words.
+Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): a line the catalogue does not know is on hand when an own item has its words.

@@ -1,6 +1,7 @@
 using KungFood.Domain.Foods;
 using KungFood.Domain.Pantry;
 using KungFood.Domain.Recipes;
+using KungFood.Kitchen;
 using TUnit.Assertions.Enums;
 
 namespace KungFood.Specs.Rules.Pantry;
@@ -25,7 +26,41 @@ public class LeavingOutThePantryFromAWeek
     private static WeekLeftOut ComputeLeftOut(
         HouseholdPantry pantry,
         params RecipeLineText[] lines
-    ) => WeekPantry.FindLeftOutLines(lines, Catalogue, pantry);
+    ) =>
+        WeekPantry.FindLeftOutLines(
+            lines
+                .GroupBy(l => l.RecipeId)
+                .Select(g =>
+                    CreateRecipe(g.Key, [.. g.Select(l => CreateIngredientLine(l.LineId, l.Text))])
+                ),
+            new Dictionary<Guid, Recipe>(),
+            Catalogue,
+            pantry
+        );
+
+    private static IngredientLine CreateIngredientLine(Guid id, string text) =>
+        new(id, text, null, null, null);
+
+    private static Recipe CreateRecipe(Guid id, params IngredientLine[] lines) =>
+        new(
+            id,
+            "Dish",
+            [new IngredientGroup(Guid.NewGuid(), null, lines)],
+            [],
+            default,
+            default,
+            1
+        );
+
+    private static IngredientLine CreateLinkingLine(string food, Recipe linked, bool hasFactor) =>
+        CreateIngredientLine(Guid.NewGuid(), food) with
+        {
+            Food = food,
+            Quantity = hasFactor ? Quantity.Exact(Rational.One, null) : null,
+            SubRecipeId = linked.Id,
+            SubRecipeTitle = linked.Title,
+            SubRecipeYield = new RecipeYield(Rational.One, null, food),
+        };
 
     private static IReadOnlySet<Guid> GetLeftOutLineIds(WeekLeftOut left, Guid recipe) =>
         left.LineIds.GetValueOrDefault(recipe) ?? new HashSet<Guid>();
@@ -158,6 +193,66 @@ public class LeavingOutThePantryFromAWeek
             CreatePantry(("rice", StockState.Out)),
             CreateLine(Risotto, "1 cup rice"),
             CreateLine(Risotto, "1 tsp salt")
+        );
+
+        await Assert.That(GetLeftOutLineIds(left, Risotto)).IsEmpty();
+        await Assert.That(left.Foods).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_linked_recipes_lines_are_judged_and_recorded_under_the_outer_recipe()
+    {
+        var rice = CreateIngredientLine(Guid.NewGuid(), "1 cup rice");
+        var leek = CreateIngredientLine(Guid.NewGuid(), "2 leeks");
+        var filling = CreateRecipe(Guid.NewGuid(), rice, leek);
+        var link = CreateLinkingLine("filling", filling, hasFactor: true);
+
+        var left = WeekPantry.FindLeftOutLines(
+            [CreateRecipe(Risotto, link)],
+            new Dictionary<Guid, Recipe> { [filling.Id] = filling },
+            Catalogue,
+            CreatePantry(("rice", StockState.Have))
+        );
+
+        await Assert.That(GetLeftOutLineIds(left, Risotto)).IsEquivalentTo([rice.Id]);
+        await Assert.That(left.LineIds.Keys).IsEquivalentTo([Risotto]);
+        await Assert.That(left.Foods).IsEquivalentTo([new LeftOutFood("Rice", false)]);
+    }
+
+    [Test]
+    public async Task A_linking_line_whose_own_food_is_on_hand_is_left_out_and_its_recipe_is_not_looked_at()
+    {
+        var filling = CreateRecipe(
+            Guid.NewGuid(),
+            CreateIngredientLine(Guid.NewGuid(), "1 cup rice")
+        );
+        var link = CreateLinkingLine("egg", filling, hasFactor: true);
+
+        var left = WeekPantry.FindLeftOutLines(
+            [CreateRecipe(Risotto, link)],
+            new Dictionary<Guid, Recipe> { [filling.Id] = filling },
+            Catalogue,
+            CreatePantry(("rice", StockState.Have), ("egg", StockState.Have))
+        );
+
+        await Assert.That(GetLeftOutLineIds(left, Risotto)).IsEquivalentTo([link.Id]);
+        await Assert.That(left.Foods).IsEquivalentTo([new LeftOutFood("Egg", false)]);
+    }
+
+    [Test]
+    public async Task A_link_with_no_factor_is_judged_as_itself_only()
+    {
+        var filling = CreateRecipe(
+            Guid.NewGuid(),
+            CreateIngredientLine(Guid.NewGuid(), "1 cup rice")
+        );
+        var link = CreateLinkingLine("filling", filling, hasFactor: false);
+
+        var left = WeekPantry.FindLeftOutLines(
+            [CreateRecipe(Risotto, link)],
+            new Dictionary<Guid, Recipe> { [filling.Id] = filling },
+            Catalogue,
+            CreatePantry(("rice", StockState.Have))
         );
 
         await Assert.That(GetLeftOutLineIds(left, Risotto)).IsEmpty();

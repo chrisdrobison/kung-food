@@ -38,4 +38,4 @@ Issue 530. "Add a food" sat in the pantry header. Its results pushed the pantry 
 3. **Hiding held foods**, as before.
 4. **Adding the first result on Enter.** "chees" would add whatever sorts first.
 
-Added later: see [ADR 0166](0166-own-items-in-the-pantry.md): point 4 also lists own items and ends with the typed words; point 5 starts from the typed words when nothing is exact.
+Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): point 4 also lists own items and ends with the typed words; point 5 starts from the typed words when nothing is exact.

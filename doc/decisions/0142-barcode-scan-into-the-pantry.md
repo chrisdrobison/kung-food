@@ -40,4 +40,4 @@ UPC-E, GTIN-14 and QR codes; USDA Branded foods as a source; an amount or count 
 4. **Remembering at the lookup.** Nothing is saved until the member confirms; a wrong guess would then be proposed again.
 5. **A separate command to remember a barcode.** The confirm is the one place a food is stocked, so the barcode rides on it and cannot be stored without the stock.
 
-Added later: see [ADR 0166](0166-own-items-in-the-pantry.md): a product that matched no food is proposed as an own item, and its barcode is not remembered.
+Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): a product that matched no food is proposed as an own item, and its barcode is not remembered.

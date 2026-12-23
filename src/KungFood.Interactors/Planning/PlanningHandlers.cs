@@ -11,6 +11,7 @@ using KungFood.Domain.Planning;
 using KungFood.Domain.Recipes;
 using KungFood.Domain.Shopping;
 using KungFood.Interactors.Models;
+using KungFood.Interactors.Recipes;
 using KungFood.Interactors.Shopping;
 using KungFood.Kitchen;
 using KungFood.Repositories;
@@ -424,22 +425,20 @@ public static class PlanningHandlers
         if (found.Count == 0)
             return Result.Fail<WeekAddedToShoppingList>(new NoRecipeMealsToShop());
 
-        var leftOut = command.LeaveOutPantry
-            ? WeekPantry.FindLeftOutLines(
-                found.SelectMany(f =>
-                    f.Recipe.IngredientGroups.SelectMany(g => g.Lines)
-                        .Select(l => new RecipeLineText(f.Recipe.Id, l.Id, l.Text, l.Food))
-                ),
-                catalogue,
-                await pantry.GetAsync(householdId, cancellationToken)
-            )
-            : WeekLeftOut.Nothing;
         var linked = await LinkedRecipesToShop.ReadAsync(
             recipes,
             householdId,
             found.Select(f => f.Recipe),
             cancellationToken
         );
+        var leftOut = command.LeaveOutPantry
+            ? WeekPantry.FindLeftOutLines(
+                found.Select(f => f.Recipe),
+                linked,
+                catalogue,
+                await pantry.GetAsync(householdId, cancellationToken)
+            )
+            : WeekLeftOut.Nothing;
         var shares = found
             .Select(f =>
                 (
@@ -676,7 +675,8 @@ public static class PlanningHandlers
         var verdicts = await ListVerdictsAsync(householdId, roster, cookLog, cancellationToken);
         var catalogue = await foods.GetAsync(cancellationToken);
         var lines = await recipes.ListIngredientLinesAsync(householdId, cancellationToken);
-        var foodsByRecipe = GroupFoodsByRecipe(lines, catalogue);
+        var foodsByRecipe = RecipeFoods.MatchLinesByRecipe(lines, catalogue);
+        var foodsToAvoid = LinkedFoods.IncludeLinkedFoods(foodsByRecipe, lines);
         var stocked =
             query.PantryFirst == PantryFirst.Off
                 ? null
@@ -699,7 +699,7 @@ public static class PlanningHandlers
                 nights
                     .Where(n => n.BudgetMinutes is not null)
                     .ToDictionary(n => n.Day, n => n.BudgetMinutes!.Value),
-                new PlanCheckFacts(known, verdicts, foodsByRecipe)
+                new PlanCheckFacts(known, verdicts, foodsToAvoid)
             )
             .Where(m => m.Faults.Count > 0)
             .ToList();
@@ -736,7 +736,8 @@ public static class PlanningHandlers
                             PantryRules.FindOnHandOwnKeys(stocked)
                         ),
                     stocked is null ? null : PantryRules.FindOutOfStockFoods(stocked),
-                    stocked is null ? null : PantryRules.FindUseByDates(stocked, query.Today)
+                    stocked is null ? null : PantryRules.FindUseByDates(stocked, query.Today),
+                    foodsToAvoid
                 )
             )
         );
@@ -985,7 +986,7 @@ public static class PlanningHandlers
             new PlanCheckFacts(
                 listed,
                 await ListVerdictsAsync(householdId, roster, cookLog, cancellationToken),
-                await ReadMealFoodsAsync(
+                await RecipeFoodsToCheck.ReadAsync(
                     householdId,
                     roster,
                     [.. meals.Select(m => m.RecipeId).Distinct()],
@@ -1018,26 +1019,6 @@ public static class PlanningHandlers
                 )),
         ];
     }
-
-    /// <summary>The matched foods of the named recipes; empty when no eater excludes a food.</summary>
-    private static async Task<Dictionary<Guid, IReadOnlyList<LineFood>>> ReadMealFoodsAsync(
-        Guid householdId,
-        IReadOnlyList<Eater> roster,
-        IReadOnlyList<Guid> recipeIds,
-        IRecipeRepository recipes,
-        IFoodCatalogue foods,
-        CancellationToken cancellationToken
-    ) =>
-        roster.Any(e => e.FoodExclusions.Count > 0)
-            ? GroupFoodsByRecipe(
-                await recipes.ListIngredientLinesByRecipeIdsAsync(
-                    householdId,
-                    recipeIds,
-                    cancellationToken
-                ),
-                await foods.GetAsync(cancellationToken)
-            )
-            : [];
 
     /// <summary>Resolves each preference's tag to the household's spelling and its food to the catalogue's.</summary>
     private static async Task<Result<IReadOnlyList<WeekPreference>>> ResolvePreferencesAsync(
@@ -1102,17 +1083,6 @@ public static class PlanningHandlers
             LeftoversProblem.SourceNotRecipe => new LeftoversSourceInvalid(),
             _ => new LeftoversBeforeSource(sourceMoved),
         };
-
-    private static Dictionary<Guid, IReadOnlyList<LineFood>> GroupFoodsByRecipe(
-        IReadOnlyList<RecipeLineText> lines,
-        FoodCatalogue catalogue
-    ) =>
-        lines
-            .GroupBy(l => l.RecipeId)
-            .ToDictionary(
-                g => g.Key,
-                g => RecipeFoods.MatchLines(g.Select(l => (l.LineId, l.Text, l.Food)), catalogue)
-            );
 
     private static Result<PlannedMeal> CreateMeal(
         ProposalPick pick,
@@ -1261,17 +1231,14 @@ public static class PlanningHandlers
         }
         var roster = await ReadRosterAsync(householdId, households, eaters, cancellationToken);
         var recipeIds = plan.Meals.Select(m => m.RecipeId).OfType<Guid>().Distinct().ToList();
-        var foodsByRecipe =
-            recipeIds.Count > 0 && roster.Any(e => e.FoodExclusions.Count > 0)
-                ? GroupFoodsByRecipe(
-                    await recipes.ListIngredientLinesByRecipeIdsAsync(
-                        householdId,
-                        recipeIds,
-                        cancellationToken
-                    ),
-                    await foods.GetAsync(cancellationToken)
-                )
-                : [];
+        var foodsByRecipe = await RecipeFoodsToCheck.ReadAsync(
+            householdId,
+            roster,
+            recipeIds,
+            recipes,
+            foods,
+            cancellationToken
+        );
         return WeekPlanRules.BuildView(plan, roster, listings, answers, foodsByRecipe);
     }
 }

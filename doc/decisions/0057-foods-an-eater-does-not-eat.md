@@ -41,3 +41,5 @@ Diet labels and food groups (vegetarian, nut free, halal), "may contain" and tra
 2. **Storing matches or conflicts on the recipe.** They would go stale whenever the catalogue or an eater's list changed; the matcher already runs on every read.
 3. **A conflicts query per recipe in the proposer.** One query for all lines does the same work without a read per recipe.
 4. **A warning that says a recipe is safe.** Absence of a warning is not evidence, so no wording or icon says so.
+
+Added later: see [ADR 0166](0166-food-warnings-and-the-pantry-follow-a-linked-recipe.md) for the foods of a linked recipe.

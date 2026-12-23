@@ -3931,7 +3931,7 @@ export type RecipeDetail = {
     tags?: null | Array<string>;
     cookLog?: null | CookLogSummaryDetail;
     /**
-     * Foods on the recipe's lines that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change.
+     * Foods on the recipe's lines, or in a recipe they link to, that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change.
      */
     foodConflicts?: null | Array<RecipeFoodConflictDetail>;
     copiedFrom?: null | RecipeCopyOriginDetail;
@@ -3963,7 +3963,7 @@ export type RecipeFoodConflictDetail = {
      */
     kind: FoodExclusionKind;
     /**
-     * The recipe's ingredient lines the catalogue matched to the food, in recipe order.
+     * The recipe's ingredient lines the catalogue matched to the food, or that link to a recipe with the food in it, in recipe order.
      */
     lineIds: Array<string>;
 };

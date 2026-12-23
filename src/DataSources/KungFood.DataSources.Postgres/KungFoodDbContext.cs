@@ -25,6 +25,7 @@ using KungFood.DataSources.Postgres.Recipes;
 using KungFood.DataSources.Postgres.Shopping;
 using KungFood.DataSources.Postgres.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace KungFood.DataSources.Postgres;
@@ -133,6 +134,14 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
     public DbSet<FoodPortion> FoodPortions => Set<FoodPortion>();
 
     public DbSet<FoodSeedState> FoodSeedStates => Set<FoodSeedState>();
+
+    /// <summary>
+    /// Turns off EF's scalar collection warning, which mistakes the <c>tsvector</c> columns for arrays.
+    /// </summary>
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        optionsBuilder.ConfigureWarnings(warnings =>
+            warnings.Ignore(CoreEventId.AccidentalScalarCollection)
+        );
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -367,12 +376,15 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .Property(r => r.YieldUnit)
                 .HasMaxLength(Domain.Recipes.RecipeRules.YieldUnitMaxLength);
             recipe
-                .Property(r => r.Notes)
+                .PrimitiveCollection(r => r.Notes)
                 .HasColumnType("text[]")
                 .HasDefaultValueSql("'{}'::text[]");
-            recipe.Property(r => r.Tags).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]");
             recipe
-                .Property(r => r.TagKeys)
+                .PrimitiveCollection(r => r.Tags)
+                .HasColumnType("text[]")
+                .HasDefaultValueSql("'{}'::text[]");
+            recipe
+                .PrimitiveCollection(r => r.TagKeys)
                 .HasColumnType("text[]")
                 .HasDefaultValueSql("'{}'::text[]");
             recipe.HasIndex(r => r.TagKeys).HasMethod("gin");
@@ -1061,11 +1073,11 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             search.HasIndex(s => s.Vector).HasMethod("gin");
             search.HasIndex(s => s.Text).HasMethod("gin").HasOperators("gin_trgm_ops");
             search
-                .Property(s => s.FoodLineIds)
+                .PrimitiveCollection(s => s.FoodLineIds)
                 .HasColumnType("uuid[]")
                 .HasDefaultValueSql("'{}'::uuid[]");
             search
-                .Property(s => s.FoodNames)
+                .PrimitiveCollection(s => s.FoodNames)
                 .HasColumnType("text[]")
                 .HasDefaultValueSql("'{}'::text[]");
             search

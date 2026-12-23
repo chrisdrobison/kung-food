@@ -22745,7 +22745,7 @@
             "items": {
               "$ref": "#/components/schemas/RecipeFoodConflictDetail"
             },
-            "description": "Foods on the recipe\u0027s lines that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change."
+            "description": "Foods on the recipe\u0027s lines, or in a recipe they link to, that an eater of the household does not eat: allergies first, then foods avoided, by food then eater name. Present on a read of the recipe, empty when there is none; absent in the answer to a create, update, restore or photo change."
           },
           "copiedFrom": {
             "oneOf": [
@@ -22810,7 +22810,7 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "The recipe\u0027s ingredient lines the catalogue matched to the food, in recipe order."
+            "description": "The recipe\u0027s ingredient lines the catalogue matched to the food, or that link to a recipe with the food in it, in recipe order."
           }
         },
         "description": "An eater who does not eat a food that some lines of a recipe are about."
