@@ -16,7 +16,7 @@ const props = defineProps<{
   changeable?: boolean
   /** The foods are not ticked: each is put in, so its name is plain text. */
   plain?: boolean
-  /** A muted line under a food's name, by food id; an own item says it is one. */
+  /** A muted line under a food's name, by food id; an own item no location stocks says it is new. */
   notes?: Record<string, string | null | undefined>
 }>()
 const entries = defineModel<PantryPlacement[]>('entries', { default: () => [] })
@@ -62,7 +62,10 @@ function toPlacement(food: PantryFood): PantryPlacement {
   return food.id ? { foodId: food.id, locationId } : { name: food.name, locationId }
 }
 
-const getNote = (food: PantryFood) => (food.id ? props.notes?.[food.id] : 'Your own item')
+function getNote(food: PantryFood) {
+  if (food.id) return props.notes?.[food.id]
+  return findStockedLocationId(food) ? null : 'New item'
+}
 
 watch(() => props.foods, arrange, { immediate: true })
 watch(

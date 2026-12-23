@@ -46,7 +46,7 @@ const choices = computed((): { key: string; food: PantryFood; shown: string; typ
     </p>
     <ul v-if="choices.length > 0" class="divide-y divide-line" data-pantry-food-results>
       <li v-for="choice in choices" :key="choice.key" class="flex items-center justify-between gap-2 py-1" data-pantry-food-result :data-food-id="choice.food.id" :data-pantry-typed="choice.typed ? '' : undefined">
-        <span class="min-w-0 break-words">{{ choice.shown }}<span v-if="choice.typed" class="ml-2 text-sm text-ink-muted">Your own item</span></span>
+        <span class="min-w-0 break-words">{{ choice.shown }}<span v-if="choice.typed" class="ml-2 text-sm text-ink-muted">New item</span></span>
         <AppButton variant="secondary" :label="action" :aria-label="actionFor(choice.food.name)" data-pantry-add-food @click="emit('choose', choice.food)" />
       </li>
     </ul>

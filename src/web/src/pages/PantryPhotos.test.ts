@@ -228,7 +228,7 @@ describe('Pantry: add from a photo', () => {
     await readPhotos('a.jpg')
     await vi.waitFor(() => expect(ownRows()).toHaveLength(1))
     expect(proposed()).toEqual(['peas', 'flour', null])
-    expect(readText(ownRows()[0]!.querySelector('[data-pantry-food-note]'))).toBe('Your own item')
+    expect(readText(ownRows()[0]!.querySelector('[data-pantry-food-note]'))).toBe('New item')
 
     ownRows()[0]!.querySelector<HTMLElement>('[role="checkbox"]')!.click()
     await vi.waitFor(() => expect(ownRows()[0]!.querySelector('[role="checkbox"]')!.getAttribute('aria-checked')).toBe('true'))

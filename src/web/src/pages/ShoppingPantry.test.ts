@@ -119,7 +119,7 @@ describe('putting checked items in the pantry', () => {
     expect(selectOf('green-pea').value).toBe(freezerId)
     expect(selectOf('rice').value).toBe(cupboardId)
     expect(readText(ownRows()[0])).toContain('Dog food')
-    expect(readText(ownRows()[0]!.querySelector('[data-pantry-food-note]'))).toBe('Your own item')
+    expect(readText(ownRows()[0]!.querySelector('[data-pantry-food-note]'))).toBe('New item')
     expect(ownRows()[0]!.querySelector('[role="checkbox"]')!.getAttribute('aria-checked')).toBe('true')
     expect(findDialog()!.querySelector('[data-pantry-put-too-long]')).toBeNull()
   })
@@ -135,6 +135,17 @@ describe('putting checked items in the pantry', () => {
 
     await vi.waitFor(() => expect(findRows()).toHaveLength(1))
     expect(readText(findDialog()!.querySelector('[data-pantry-put-too-long]'))).toBe(sentence)
+  })
+
+  it('does not call an own item the pantry already holds new', async () => {
+    pantry.locations[1]!.stock.push({ id: 'e9', name: 'Dog Food', state: 'Out' })
+    seedListItems(makeItem(3, 'Dog food', null))
+    const app = await open()
+
+    await openSheet(app)
+
+    await vi.waitFor(() => expect(findRows()).toHaveLength(1))
+    expect(ownRows()[0]!.querySelector('[data-pantry-food-note]')).toBeNull()
   })
 
   it('puts a checked item that is not a food in as an own item under its words', async () => {

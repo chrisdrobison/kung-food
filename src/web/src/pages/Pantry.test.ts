@@ -385,7 +385,7 @@ describe('the pantry page', () => {
         ['Peas', 'Add'],
         ['Peas and carrots mix', 'In Freezer', 'Add'],
         ['Split PEA soup', 'Have', 'Already here'],
-        ['“pea”', 'Your own item', 'Add'],
+        ['“pea”', 'New item', 'Add'],
       ])
     })
 
@@ -400,6 +400,18 @@ describe('the pantry page', () => {
       await vi.waitFor(() => expect(stockOf(sid(1)).state).toBe('Have'))
       expect(countSent(app, 'POST', '/stock')).toBe(0)
       await expectToast('Restocked Chili Crisp in Freezer.')
+    })
+
+    it('adds an own item held elsewhere under its own words on Enter, with no row that calls it new', async () => {
+      pantry = { locations: [makeFreezer([{ id: sid(1), name: 'Chili Crisp', state: 'Have' }]), makeCupboard()], version: 3 }
+      const app = await openReady(answerFoods())
+      findPlace(app, lid(2)).click()
+
+      await findFood(app, 'chili crisp')
+      expect(listRows(app)).toEqual([['Chili Crisp', 'In Freezer', 'Add']])
+      press(app, 'Enter')
+
+      await vi.waitFor(() => expect(sent.stock).toEqual({ name: 'Chili Crisp', state: 'Have' }))
     })
 
     it.each([

@@ -221,7 +221,7 @@ describe('Pantry: scan a barcode', () => {
 
     await vi.waitFor(() => expect(readText(part('[data-pantry-food-name]'))).toBe('Zesty Pickle'))
     expect(part('[data-pantry-put][data-own-item]')).not.toBeNull()
-    expect(readText(part('[data-pantry-food-note]'))).toBe('Your own item')
+    expect(readText(part('[data-pantry-food-note]'))).toBe('New item')
     expect(part('[data-pantry-scan-choose]')).toBeNull()
     confirm()
 

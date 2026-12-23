@@ -62,15 +62,15 @@ export function buildAddOptions(
   )
   for (const [key, name] of own) {
     const parts = buildHeldParts((held) => !held.foodId && normalizeItemName(held.name) === key, locations, chosenId)
-    options.push({ key: `own:${key}`, name, exact: key === wanted && !!parts.stock, ...parts })
+    options.push({ key: `own:${key}`, name, exact: key === wanted, ...parts })
   }
 
   if (canNameItem(text) && !options.some((option) => option.exact))
-    options.push({ key: 'typed', name: text.trim(), action: 'Add', note: 'Your own item', exact: false, typed: true })
+    options.push({ key: 'typed', name: text.trim(), action: 'Add', note: 'New item', exact: false, typed: true })
   return options
 }
 
-/** Where Enter starts: the exact food, else the own item of that name here, else the typed words; -1 when there is none of these. */
+/** Where Enter starts: the exact food, else the own item of that name, else the typed words; -1 when there is none of these. */
 export function findStartOption(options: readonly AddOption[]) {
   const exact = options.findIndex((option) => option.exact)
   return exact >= 0 ? exact : options.findIndex((option) => option.typed)
