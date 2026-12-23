@@ -140,7 +140,7 @@ describe('adding the week to the shopping list', () => {
 
     await vi.waitFor(() => expect(shopButton(app).disabled).toBe(true))
     expect(app.root.querySelector('[data-plan-shop-reason]')).toBeNull()
-    expect(readText(app.root.querySelector('[data-plan-offline]'))).toBe('Offline: this is the week as last read, and changing it needs a connection.')
+    expect(readText(app.root.querySelector('[data-plan-offline]'))).toBe('Offline: the plan as last read on this device.')
     expect(shopButton(app).getAttribute('aria-describedby')).toBe('plan-offline-note')
   })
 

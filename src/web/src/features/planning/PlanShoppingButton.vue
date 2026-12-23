@@ -11,6 +11,8 @@ const props = defineProps<{
   online: boolean
   /** The answer, or null when the change was not kept. */
   add: (mealIds: string[], leaveOutPantry: boolean) => Promise<WeekAddedToShoppingListDetail | null>
+  /** Draws only the dialog, for a page that has the action in a menu. */
+  dialogOnly?: boolean
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -20,6 +22,7 @@ const describedBy = computed(() => (!props.online ? offlineNoteId : reason.value
 
 <template>
   <AppButton
+    v-if="!dialogOnly"
     variant="secondary"
     label="Add to shopping"
     :disabled="!online || reason !== null"

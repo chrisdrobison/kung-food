@@ -152,7 +152,15 @@ The pantry header is the title with the number of foods, one field "Add a food" 
 
 ## The week plan
 
-The heading is the week ("14 to 20 December 2026") with icon buttons for the week before and after, and "This week" when another week is open. Suggest meals is the one filled button, then Add to shopping and a menu "More for the plan" with the calendar feed, which opens in a dialog. Why a button is off is one muted line under the header. From 1280 px the days are seven equal columns in one outlined block, today tinted and marked "Today", Add at the foot of each; narrower they are one under the other with Add at the right of the day's name. A meal has no box: a photo (a plain tile when the recipe has none), the name, then time and scale on one line, and below it only what there is to say (who eats, a note, food warnings). Its menu "More for {name}" has Cook, Plan leftovers, Edit, Move and Remove. "How did it go?" and the verdicts stay on the meal. See [ADR 0088](../decisions/0088-the-week-at-a-glance.md); screenshots in `doc/screenshots/345-week-plan/`.
+The heading is the week ("21 to 27 December"; the year only when the week is not wholly in this year) with arrows for the week before and after, and "This week" when another week is open. Suggest a dinner is the one filled button, then Add to shopping and "More for the plan" (Menus, Calendar feed). On a phone Suggest is an icon, and Add to shopping and This week are in the menu. From 1024 px the days are seven equal columns; narrower, a row per day.
+
+A meal is one button (picture, name, time and scale) that opens its panel. Under it only what there is to say: who eats, a note, a box per person with foods they do not eat, and "How was it?" after its day. An empty day is a dashed "Add a dinner".
+
+"Pick a dinner" at the foot is a shelf of recipes not in the week, with the chips All, Have it all and 30 min or less. A card is pressed and then a day or a meal, or dragged with a mouse; on a dinner still to come it swaps, elsewhere it adds. Each has Undo.
+
+The meal's panel holds who is eating, the food warnings in full, how much to cook, what to buy and the note, saved as they change, then Start cooking, Plan leftovers, See the recipe, Move and Remove. Suggest a dinner is the same panel: days, eaters, time and pantry, and up to three dishes a day to add. Offline the plan reads the kept week and changes are off.
+
+See [ADR 0175](../decisions/0175-the-week-plan-has-a-shelf-and-a-panel.md); screenshots in `doc/screenshots/555-week-plan/`.
 
 ## The account page and import
 

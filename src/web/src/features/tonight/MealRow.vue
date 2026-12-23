@@ -4,8 +4,8 @@ import { RouterLink } from 'vue-router'
 import type { PlannedMealDetail } from '@/api'
 import { getMealName } from '@/features/planning/plannedMeals'
 import AppIcon from '@/ui/AppIcon.vue'
-import MealPicture from './MealPicture.vue'
-import MealWarnings from './MealWarnings.vue'
+import MealPicture from '@/features/planning/MealPicture.vue'
+import MealWarnings from '@/features/planning/MealWarnings.vue'
 import { describeMealLines } from './mealLines'
 
 const props = defineProps<{ meal: PlannedMealDetail; label: string; more?: number }>()

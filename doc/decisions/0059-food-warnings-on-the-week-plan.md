@@ -38,3 +38,5 @@ Blocking the plan, warnings on the shopping list and in cook mode, Suggest meals
 4. **Storing conflicts on the plan.** They would go stale when a recipe, the catalogue or an eater's list changed.
 
 Added later: see [ADR 0166](0166-food-warnings-and-the-pantry-follow-a-linked-recipe.md) for the foods of a linked recipe.
+
+Added later: see [0175](0175-the-week-plan-has-a-shelf-and-a-panel.md). A meal on the week shows one short box per person; the full sentences are in its panel.

@@ -43,3 +43,5 @@ Use-by dates, substitutes, taking the pantry off the shopping list, `get_plannin
 1. **A filter on recipes the pantry cannot make.** It could empty a night, and a household that wants the store sometimes would have no way to say so.
 2. **Reading the pantry always.** The default answer must stay as it was, and a household that never uses the setting should not pay for the read.
 3. **Pantry points outside the night points.** Then a food-heavy week could be chosen whole against the recipes that entered the beam, and the alternates would not follow the setting.
+
+Added later: see [0175](0175-the-week-plan-has-a-shelf-and-a-panel.md). The select is in the Suggest panel.

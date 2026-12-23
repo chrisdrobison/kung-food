@@ -11,7 +11,7 @@ import { formatDayInWords, getMonday } from '@/features/planning/weekDates'
 import { chooseToneAfter } from '@/features/recipe/verdicts'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppDialog from '@/ui/AppDialog.vue'
+import LeftoversGoDialog from '@/features/planning/LeftoversGoDialog.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useMediaQuery } from '@/ui/useMediaQuery'
@@ -194,13 +194,15 @@ async function reloadAfterSheet() {
       </div>
     </template>
 
-    <AppDialog v-if="confirming" :open="true" :title="`Swap ${getMealName(confirming)}?`" @update:open="(now) => !now && (confirming = null)">
-      <p>{{ leftoverDays.length === 1 ? 'Its 1 leftover goes' : `Its ${leftoverDays.length} leftovers go` }} with it: {{ leftoverDays.join(', ') }}.</p>
-      <template #actions>
-        <AppButton variant="secondary" label="Keep it" @click="confirming = null" />
-        <AppButton label="Swap" data-swap-confirm-yes @click="confirmSwap" />
-      </template>
-    </AppDialog>
+    <LeftoversGoDialog
+      v-if="confirming"
+      :title="`Swap ${getMealName(confirming)}?`"
+      :days="leftoverDays"
+      confirm-label="Swap"
+      confirm-hook="data-swap-confirm-yes"
+      @keep="confirming = null"
+      @confirm="confirmSwap"
+    />
     <PlanAddDialog
       v-if="picking"
       :open="true"

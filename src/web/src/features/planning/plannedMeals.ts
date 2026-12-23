@@ -30,23 +30,18 @@ export function findAllowedPlaces(meal: PlannedMealDetail, meals: PlannedMealDet
   return first < 0 ? every : every.filter((at) => at <= first)
 }
 
-/** Whether a meal asks "How did it go?": a recipe meal with its recipe, on `today` (the device's date) or earlier, with nothing recorded for it. */
+/** Whether a meal asks "How was it?": a recipe meal with its recipe, on `today` (the device's date) or earlier, with nothing recorded for it. */
 export const isAwaitingOutcome = (meal: PlannedMealDetail, today: string) =>
   meal.kind === 'Recipe' && !meal.recipeGone && meal.day <= today && meal.outcome.kind === 'None'
 
 /** How many meals of the week ask. */
 export const countAwaitingMeals = (week: WeekPlanDetail | null, today: string) => (week?.meals ?? []).filter((meal) => isAwaitingOutcome(meal, today)).length
 
-/** "2 meals are waiting for an answer: 1 this week, 1 last week." in the words that are true of the counts. */
-export function formatWaitingWords(thisWeek: number, lastWeek: number) {
-  const total = thisWeek + lastWeek
-  const meals = total === 1 ? '1 meal is' : `${total} meals are`
-  if (thisWeek > 0 && lastWeek > 0) return `${meals} waiting for an answer: ${thisWeek} this week, ${lastWeek} last week.`
-  if (lastWeek > 0) return `${meals} waiting for an answer from last week.`
-  return `${meals} waiting for an answer.`
-}
+/** "1 meal from last week has no answer." */
+export const formatWaitingWords = (count: number) =>
+  count === 1 ? '1 meal from last week has no answer.' : `${count} meals from last week have no answer.`
 
-/** Why Suggest meals is off while online, or null. */
+/** Why Suggest a dinner is off while online, or null. */
 export const getSuggestDisabledReason = (week: WeekPlanDetail, today: string) =>
   listWeekDays(week.week).some((day) => day >= today) ? null : 'This week is over.'
 

@@ -43,3 +43,5 @@ The dinner panel, Swap with a shelf of dishes, the plan's new look, the food pan
 1. **A swap endpoint.** The three calls exist, and a failure between them is visible and harmless.
 2. **A meal time on a planned meal.** It is one more choice for every meal, to order two on the few days that have two.
 3. **The recipe page as the offline copy of tonight.** It does not say which recipe tonight is.
+
+Added later: see [0175](0175-the-week-plan-has-a-shelf-and-a-panel.md). The plan page reads a kept week offline too.

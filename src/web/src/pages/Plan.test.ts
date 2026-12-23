@@ -1,20 +1,14 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PlannedMealDetail, WeekPlanDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { cook } from '@/test/authFakes'
-import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMealMenu, findMealMenuButton, readMenuEntries } from '@/test/menus'
+import { buildPlanAnswers, buildWeekPath, findDay, findMeal, findMealButton, friday, listMealTitles, makeMeal, makeWeekPlan, makeWorld, monday, openPlan, readSentBodies, robin, tuesday, type PlanWorld, wednesday } from '@/test/planFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { household, householdId, makeFraction, soupId } from '@/test/recipeFakes'
+import { chooseFromMenu, findMenuButton, readMenuEntries } from '@/test/menus'
+import { findDialog, findRequests, readText } from '@/test/queries'
+import { makeFraction, soupId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, readText } from '@/test/queries'
 
-const base = `/api/households/${householdId}`
-const week = (monday: string) => `${base}/week-plans/${monday}`
-const sam = { id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'Sam' }
-const robin = { id: 'aaaaaaaa-0000-4000-8000-000000000002', name: 'Robin' }
 const photo = {
   state: 'Ready' as const,
   width: 800,
@@ -24,68 +18,13 @@ const photo = {
   variants: [{ edge: 640, width: 640, height: 480 }],
   failureReason: null,
 }
-const breadId = '55555555-0000-4000-8000-000000000001'
 
-const makeRecipeItem = (id: string, title: string) => ({ id, title, createdAt: '2026-12-01T10:00:00Z', tags: [] as string[] })
-
-const makeMeal = (id: string, day: string, position: number, over: Partial<PlannedMealDetail> = {}): PlannedMealDetail => ({
-  id,
-  day,
-  position,
-  kind: 'Recipe',
-  recipeGone: false,
-  scale: makeFraction(1),
-  eaterIds: [sam.id, robin.id],
-  everyone: true,
-  foodConflicts: [],
-  outcome: { kind: 'None' },
-  recipeId: soupId,
-  title: 'Lentil soup',
-  ...over,
-})
-
-const monday = '2026-12-14'
-const tuesday = '2026-12-15'
-const wednesday = '2026-12-16'
-const friday = '2026-12-18'
-
-let current: WeekPlanDetail
-const makeWeekPlan = (meals: PlannedMealDetail[], date = monday, addedToShoppingAt: string | null = null): WeekPlanDetail => ({
-  week: date,
-  eaters: [sam, robin],
-  meals,
-  addedToShoppingAt,
-})
-
-type Answers = Record<string, (request: Request) => Response | Promise<Response>>
-const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
-  'GET /api/auth/me': () => Response.json(cook),
-  'GET /api/households': () => Response.json([household]),
-  [`GET ${base}/recipes`]: () => Response.json([makeRecipeItem(soupId, 'Lentil soup'), makeRecipeItem(breadId, 'Soda bread')]),
-  [`GET ${week(monday)}`]: () => Response.json(current),
-  [`GET ${week('2026-12-21')}`]: () => Response.json(makeWeekPlan([], '2026-12-21')),
-  [`GET ${week('2026-12-07')}`]: () => Response.json(makeWeekPlan([], '2026-12-07')),
-  ...extra,
-})
-
-async function open(path: string, extra: Answers = {}) {
-  stubViewport(1360)
-  stubContainerWidth(1120)
-  return mountRoutedApp(path, buildAnswerRoutes(extra), true)
-}
-
-const inDialog = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement
-const day = (app: Awaited<ReturnType<typeof open>>, date: string) => app.root.querySelector<HTMLElement>(`[data-plan-day][data-date="${date}"]`)!
-const findAllTitles = (element: Element) => [...element.querySelectorAll('[data-planned-title]')].map(readText)
-const ready = (app: Awaited<ReturnType<typeof open>>) => vi.waitFor(() => expect(app.root.querySelector('[data-plan-day]')).not.toBeNull())
-const mealIn = (app: Awaited<ReturnType<typeof open>>, date: string, at = 0) => day(app, date).querySelectorAll('[data-planned-meal]')[at]!
-const findPostedRequests = (app: Awaited<ReturnType<typeof open>>, method: string, path: string) =>
-  app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
+let world: PlanWorld
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
-  current = makeWeekPlan([])
+  world = makeWorld()
   localStorage.clear()
   await clearOffline()
 })
@@ -98,47 +37,73 @@ afterEach(() => {
 
 describe('the plan page', () => {
   it('shows the current week by the device date, seven days with today marked', async () => {
-    const app = await open('/plan')
-    await ready(app)
+    const app = await openPlan(world)
 
     expect(app.root.querySelector('[data-plan-week]')!.getAttribute('data-week')).toBe(monday)
     const days = [...app.root.querySelectorAll('[data-plan-day]')]
-    expect(days.map((d) => d.getAttribute('data-date'))).toEqual([
-      '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20',
-    ])
+    expect(days.map((d) => d.getAttribute('data-date'))).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'])
     expect(days.filter((d) => d.hasAttribute('data-today')).map((d) => d.getAttribute('data-date'))).toEqual([wednesday])
-    expect(readText(app.root.querySelector('[data-plan-week-title]'))).toBe('Plan, 14 to 20 December 2026')
-    expect(readText(day(app, wednesday).querySelector('[data-plan-today]'))).toBe('Today')
-    expect(day(app, wednesday).querySelector('h2')!.textContent).toContain('Wednesday 16 December')
-    expect(app.root.querySelector('[data-planned-meal]')).toBeNull()
+    expect(readText(app.root.querySelector('[data-plan-week-title]'))).toBe('Plan, 14 to 20 December')
+    expect(readText(findDay(app, wednesday).querySelector('[data-plan-today]'))).toBe('Today')
+    expect(findDay(app, wednesday).querySelector('h2')!.textContent).toContain('Wednesday 16 December')
   })
 
-  it('shows one filled button, Suggest meals, and the other actions quiet or in a menu', async () => {
-    current = makeWeekPlan([makeMeal('m1', tuesday, 0)])
-    const app = await open('/plan')
-    await ready(app)
+  it('shortens the heading on a phone and puts the year on a week of another year', async () => {
+    const app = await openPlan(world, { [`GET ${buildWeekPath('2027-01-04')}`]: () => Response.json(makeWeekPlan([], '2027-01-04')) }, { path: '/plan/2027-01-04', width: 390 })
 
-    const filled = [...app.root.querySelectorAll('button')].filter((b) => b.className.includes('bg-primary'))
-    expect(filled.map((b) => b.hasAttribute('data-plan-suggest'))).toEqual([true])
-    expect(findMealMenuButton(app.root)).not.toBeNull()
-    expect(app.root.querySelector('button[aria-label="More for the plan"]')).not.toBeNull()
+    expect(readText(app.root.querySelector('[data-plan-week-title]'))).toBe('Plan, 4 to 10 Jan 2027')
+  })
+
+  it('has one filled button, Suggest a dinner, with Add to shopping beside it and the rest in a menu', async () => {
+    world.meals = [makeMeal('m1', tuesday)]
+    const app = await openPlan(world)
+
+    const actions = app.root.querySelector<HTMLElement>('[data-plan-actions]')!
+    const filled = [...actions.querySelectorAll('button')].filter((b) => b.className.includes('bg-primary'))
+    expect(filled.map((b) => b.textContent!.trim())).toEqual(['Suggest a dinner'])
+    expect(actions.querySelector('[data-plan-shop]')!.textContent!.trim()).toBe('Add to shopping')
+    const entries = await readMenuEntries(findMenuButton(actions, 'More for the plan')!)
+    expect(entries.map((entry) => entry.textContent!.trim())).toEqual(['Menus', 'Calendar feed'])
+  })
+
+  it('moves Add to shopping and This week into the menu on a phone', async () => {
+    world.meals = [makeMeal('m1', tuesday)]
+    const app = await openPlan(world, {}, { path: '/plan/2026-12-21', width: 390, pointer: 'coarse' })
+
+    const actions = app.root.querySelector<HTMLElement>('[data-plan-actions]')!
+    expect(actions.querySelector('[data-plan-shop]')).toBeNull()
+    expect(app.root.querySelector('[data-plan-this-week]')).toBeNull()
+    expect(actions.querySelector('[data-plan-suggest]')!.getAttribute('aria-label')).toBe('Suggest a dinner')
+    const trigger = findMenuButton(actions, 'More for the plan')!
+    const entries = await readMenuEntries(trigger)
+    expect(entries.map((entry) => entry.textContent!.trim())).toEqual(['Add to shopping', 'This week', 'Menus', 'Calendar feed'])
+    await chooseFromMenu(trigger, 'This week')
+    await vi.waitFor(() => expect(app.where().path).toBe('/plan/2026-12-14'))
+  })
+
+  it.each([
+    ['fine', 'Drag a recipe onto a day, or click it and then click a day.'],
+    ['coarse', 'Tap a recipe below, then tap its day.'],
+  ] as const)('says how to place a recipe with a %s pointer', async (pointer, words) => {
+    const app = await openPlan(world, {}, { pointer })
+
+    await vi.waitFor(() => expect(readText(app.root.querySelector('[data-plan-hint]'))).toBe(words))
   })
 
   it('goes to the previous and the next week, and back to this week, with the week in the address', async () => {
-    const app = await open('/plan')
-    await ready(app)
+    const app = await openPlan(world)
     expect(app.root.querySelector('[data-plan-this-week]')).toBeNull()
 
     app.root.querySelector<HTMLButtonElement>('[data-plan-next]')!.click()
     await vi.waitFor(() => expect(app.where().path).toBe('/plan/2026-12-21'))
     await vi.waitFor(() => expect(app.root.querySelector('[data-plan-week]')!.getAttribute('data-week')).toBe('2026-12-21'))
-    expect(findPostedRequests(app, 'GET', week('2026-12-21')).length).toBe(1)
-    expect(app.root.querySelector('[data-plan-this-week]')).not.toBeNull()
+    expect(findRequests(app, 'GET', buildWeekPath('2026-12-21')).length).toBe(1)
 
     app.root.querySelector<HTMLButtonElement>('[data-plan-prev]')!.click()
     await vi.waitFor(() => expect(app.where().path).toBe('/plan/2026-12-14'))
     app.root.querySelector<HTMLButtonElement>('[data-plan-prev]')!.click()
     await vi.waitFor(() => expect(app.where().path).toBe('/plan/2026-12-07'))
+    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-this-week]')).not.toBeNull())
     app.root.querySelector<HTMLButtonElement>('[data-plan-this-week]')!.click()
     await vi.waitFor(() => expect(app.where().path).toBe('/plan/2026-12-14'))
     await vi.waitFor(() => expect(document.activeElement).toBe(app.root.querySelector('[data-plan-week-title]')))
@@ -146,259 +111,144 @@ describe('the plan page', () => {
   })
 
   it('moves an address that is not a Monday to the week of that date, and one that is not a date to this week', async () => {
-    const app = await open('/plan/2026-12-16')
+    const app = await openPlan(world, {}, { path: '/plan/2026-12-16' })
     await vi.waitFor(() => expect(app.where().path).toBe('/plan/2026-12-14'))
     await app.router.push('/plan/soon')
     await vi.waitFor(() => expect(app.where().path).toBe('/plan/2026-12-14'))
   })
 
-  it('shows a meal with its title linked to the recipe, its scale, who is eating and its note', async () => {
-    current = makeWeekPlan([
-      makeMeal('m1', tuesday, 0, { scale: makeFraction(2), eaterIds: [robin.id], everyone: false, note: 'Less spice', totalMinutes: 40, photo }),
-      makeMeal('m2', tuesday, 1, { kind: 'EatingOut', recipeId: null, title: null }),
-    ])
-    const app = await open('/plan')
-    await vi.waitFor(() => expect(day(app, tuesday).querySelectorAll('[data-planned-meal]')).toHaveLength(2))
+  it('shows each meal as one button with its picture, name, time and scale, and who eats and the note under it', async () => {
+    world.meals = [
+      makeMeal('m1', tuesday, { scale: makeFraction(2), eaterIds: [robin.id], everyone: false, note: 'Less spice', totalMinutes: 40, photo }),
+      makeMeal('m2', tuesday, { position: 1, kind: 'EatingOut', recipeId: null, title: null, note: "Robin's, 5 pm" }),
+    ]
+    const app = await openPlan(world)
 
-    const [first, second] = [...day(app, tuesday).querySelectorAll('[data-planned-meal]')]
-    expect(first!.querySelector('a[data-planned-title]')!.getAttribute('href')).toBe(`/recipes/${soupId}`)
-    expect(readText(first!.querySelector('[data-planned-scale]'))).toBe('2×')
-    expect(readText(first!.querySelector('[data-planned-eaters]'))).toBe('Eating: Robin')
-    expect(readText(first!.querySelector('[data-planned-note]'))).toBe('Less spice')
-    expect(readText(first!.querySelector('[data-planned-time]'))).toBe('40 min')
-    expect(first!.querySelector('[data-planned-photo]')).not.toBeNull()
-    expect(first!.getAttribute('data-kind')).toBe('Recipe')
-    expect(readText(second!.querySelector('[data-planned-title]'))).toBe('Eating out')
-    expect(second!.getAttribute('data-kind')).toBe('EatingOut')
-    expect(second!.querySelector('a')).toBeNull()
-    expect(second!.querySelector('[data-planned-scale]')).toBeNull()
-    expect(second!.querySelector('[data-planned-eaters]')).toBeNull()
-    expect(second!.querySelector('[data-planned-time]')).toBeNull()
-    expect(second!.querySelector('[data-planned-photo]')).toBeNull()
-    expect(second!.querySelector('[data-planned-photo-empty]')).toBeNull()
+    const first = findMeal(app, 'm1')
+    expect(first.getAttribute('data-kind')).toBe('Recipe')
+    expect(findMealButton(app, 'm1').getAttribute('aria-label')).toBe('Lentil soup, Tuesday 15 December')
+    expect(readText(first.querySelector('[data-planned-title]'))).toBe('Lentil soup')
+    expect(readText(first.querySelector('[data-planned-time]'))).toBe('40 min')
+    expect(readText(first.querySelector('[data-planned-scale]'))).toBe('2×')
+    expect(first.querySelector('[data-planned-photo]')).not.toBeNull()
+    expect(readText(first.querySelector('[data-planned-eaters]'))).toBe('Eating: Robin')
+    expect(readText(first.querySelector('[data-planned-note]'))).toBe('Less spice')
+
+    const second = findMeal(app, 'm2')
+    expect(readText(second.querySelector('[data-planned-title]'))).toBe('Eating out')
+    expect(second.textContent).toContain("Robin's, 5 pm")
+    expect(second.querySelector('[data-planned-photo]')).toBeNull()
+    expect(second.querySelector('[data-planned-photo-empty]')).toBeNull()
+    expect(second.querySelector('[data-planned-eaters]')).toBeNull()
   })
 
-  it('shows an empty tile for a recipe without a photo, and an Add button on an empty day', async () => {
-    current = makeWeekPlan([makeMeal('m1', tuesday, 0)])
-    const app = await open('/plan')
-    await ready(app)
+  it('draws a cover for a recipe with no photo and says a deleted one is deleted', async () => {
+    world.meals = [makeMeal('m1', tuesday), makeMeal('m2', friday, { recipeGone: true })]
+    const app = await openPlan(world)
 
-    await vi.waitFor(() => expect(mealIn(app, tuesday).querySelector('[data-planned-photo-empty]')).not.toBeNull())
-    expect(mealIn(app, tuesday).querySelector('[data-planned-photo]')).toBeNull()
-    expect(day(app, friday).querySelectorAll('[data-planned-meal]')).toHaveLength(0)
-    const add = day(app, friday).querySelector('[data-plan-add]')!
-    expect(add.textContent!.trim()).toBe('Add')
-    expect(add.getAttribute('aria-label')).toBe('Add a meal on Friday 18 December')
+    expect(findMeal(app, 'm1').querySelector('[data-planned-photo-empty]')).not.toBeNull()
+    const gone = findMeal(app, 'm2')
+    expect(readText(gone.querySelector('[data-planned-gone]'))).toBe('This recipe was deleted.')
+    expect(gone.querySelector('[data-planned-photo-empty]')).toBeNull()
   })
 
-  it('offers Cook as a link to cook mode in the meal menu', async () => {
-    current = makeWeekPlan([makeMeal('m1', tuesday, 0)])
-    const app = await open('/plan')
-    await ready(app)
+  it('offers Add a dinner on an empty day and another meal in the heading of a day that has one', async () => {
+    world.meals = [makeMeal('m1', tuesday)]
+    const app = await openPlan(world)
 
-    const entries = await readMenuEntries(findMealMenuButton(mealIn(app, tuesday)))
-
-    expect(entries.map((entry) => entry.textContent!.trim())).toEqual(['Cook', 'Plan leftovers', 'Edit', 'Move', 'Remove'])
-    expect(entries[0]!.getAttribute('href')).toBe(`/recipes/${soupId}/cook?scale=1&week=2026-12-14&meal=m1`)
+    const empty = findDay(app, friday)
+    expect(empty.querySelector('[data-plan-add]')!.getAttribute('aria-label')).toBe('Add a dinner on Friday 18 December')
+    expect(empty.textContent).toContain('Add a dinner')
+    expect(empty.textContent).toContain('Nothing planned')
+    expect(findDay(app, tuesday).querySelectorAll('[data-plan-add]')).toHaveLength(1)
+    expect(findDay(app, tuesday).querySelector('[data-plan-add]')!.getAttribute('aria-label')).toBe('Add another meal on Tuesday 15 December')
   })
 
-  it('adds a recipe chosen from the search to a day', async () => {
-    let sent: unknown = null
-    const app = await open('/plan', {
-      [`POST ${week(monday)}/meals`]: async (request) => {
-        sent = await request.json()
-        current = makeWeekPlan([makeMeal('m1', tuesday, 0)])
-        return Response.json(current)
+  it('adds a recipe chosen from the search to a day, and focus goes back to the day', async () => {
+    const app = await openPlan(world, {
+      [`POST ${buildWeekPath(monday)}/meals`]: () => {
+        world.meals = [makeMeal('m1', tuesday)]
+        return Response.json(makeWeekPlan(world.meals))
       },
     })
-    await ready(app)
 
-    day(app, tuesday).querySelector<HTMLButtonElement>('[data-plan-add]')!.click()
+    findDay(app, tuesday).querySelector<HTMLButtonElement>('[data-plan-add]')!.click()
     await vi.waitFor(() => expect(findDialog()!.querySelectorAll('[data-plan-add-result]')).toHaveLength(2))
     ;[...findDialog()!.querySelectorAll<HTMLButtonElement>('[data-plan-add-result]')].find((b) => b.textContent?.includes('Lentil'))!.click()
 
-    await vi.waitFor(() => expect(findAllTitles(day(app, tuesday))).toEqual(['Lentil soup']))
-    expect(sent).toEqual({ day: tuesday, kind: 'Recipe', recipeId: soupId })
+    await vi.waitFor(() => expect(listMealTitles(app, tuesday)).toEqual(['Lentil soup']))
+    expect(await readSentBodies(app, 'POST', `${buildWeekPath(monday)}/meals`)).toEqual([{ day: tuesday, kind: 'Recipe', recipeId: soupId }])
     await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(findDay(app, tuesday).querySelector('[data-plan-add]')))
   })
 
-  it('adds eating out to a day', async () => {
-    let sent: unknown = null
-    const app = await open('/plan', {
-      [`POST ${week(monday)}/meals`]: async (request) => {
-        sent = await request.json()
-        current = makeWeekPlan([makeMeal('m1', wednesday, 0, { kind: 'EatingOut', recipeId: null, title: null })])
-        return Response.json(current)
+  it('adds eating out to a day, and says what the server refused', async () => {
+    let refuse = false
+    const app = await openPlan(world, {
+      [`POST ${buildWeekPath(monday)}/meals`]: () => {
+        if (refuse)
+          return Response.json(
+            { type: 'urn:kungfood:problem:plan-day-full', title: 'The day is full', status: 409, detail: 'A day holds at most 12 meals.' },
+            { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+          )
+        world.meals = [makeMeal('m1', wednesday, { kind: 'EatingOut', recipeId: null, title: null })]
+        return Response.json(makeWeekPlan(world.meals))
       },
     })
-    await ready(app)
+    const chooseEatingOut = async (date: string) => {
+      findDay(app, date).querySelector<HTMLButtonElement>('[data-plan-add]')!.click()
+      await vi.waitFor(() => expect(findDialog()?.querySelector('[data-plan-add-eating-out]')).toBeTruthy())
+      findDialog()!.querySelector<HTMLButtonElement>('[data-plan-add-eating-out]')!.click()
+    }
 
-    day(app, wednesday).querySelector<HTMLButtonElement>('[data-plan-add]')!.click()
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-add-eating-out]')).not.toBeNull())
-    findDialog()!.querySelector<HTMLButtonElement>('[data-plan-add-eating-out]')!.click()
+    await chooseEatingOut(wednesday)
+    await vi.waitFor(() => expect(listMealTitles(app, wednesday)).toEqual(['Eating out']))
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
 
-    await vi.waitFor(() => expect(findAllTitles(day(app, wednesday))).toEqual(['Eating out']))
-    expect(sent).toEqual({ day: wednesday, kind: 'EatingOut' })
-    expect(day(app, wednesday).querySelector('a[data-planned-title]')).toBeNull()
-  })
-
-  it('says what the server refused in the open dialog and keeps the day as it was', async () => {
-    const app = await open('/plan', {
-      [`POST ${week(monday)}/meals`]: () =>
-        Response.json(
-          { type: 'urn:kungfood:problem:plan-day-full', title: 'The day is full', status: 409, detail: 'A day holds at most 12 meals.' },
-          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
-        ),
-    })
-    await ready(app)
-
-    day(app, tuesday).querySelector<HTMLButtonElement>('[data-plan-add]')!.click()
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-add-eating-out]')).not.toBeNull())
-    findDialog()!.querySelector<HTMLButtonElement>('[data-plan-add-eating-out]')!.click()
-
+    refuse = true
+    await chooseEatingOut(tuesday)
     await expectToast('A day holds at most 12 meals.')
-    expect(day(app, tuesday).querySelectorAll('[data-planned-meal]')).toHaveLength(0)
+    expect(listMealTitles(app, tuesday)).toEqual([])
   })
 
-  it('changes the scale, the eaters and the note of a meal', async () => {
-    current = makeWeekPlan([makeMeal('m1', tuesday, 0)])
-    let sent: unknown = null
-    const app = await open('/plan', {
-      [`PUT ${week(monday)}/meals/m1`]: async (request) => {
-        sent = await request.json()
-        current = makeWeekPlan([makeMeal('m1', tuesday, 0, { scale: makeFraction(3, 2), eaterIds: [robin.id], everyone: false, note: 'Mild' })])
-        return Response.json(current)
-      },
-    })
-    await ready(app)
-
-    await chooseFromMealMenu(mealIn(app, tuesday), 'Edit')
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-edit-form]')).not.toBeNull())
-    app.type(findDialog()!.querySelector<HTMLInputElement>('input[name="scale"]')!, '3/2')
-    app.type(findDialog()!.querySelector<HTMLInputElement>('input[name="note"]')!, 'Mild')
-    findDialog()!.querySelector<HTMLElement>('[data-plan-edit-eater] [role="checkbox"]')!.click()
-    await vi.waitFor(() => expect(inDialog('Save').disabled).toBe(false))
-    inDialog('Save').click()
-
-    await vi.waitFor(() => expect(readText(day(app, tuesday).querySelector('[data-planned-scale]'))).toBe('1½×'))
-    expect(sent).toEqual({ scale: makeFraction(3, 2), eaterIds: [robin.id], note: 'Mild' })
-    expect(readText(day(app, tuesday).querySelector('[data-planned-eaters]'))).toBe('Eating: Robin')
-  })
-
-  it('refuses a scale that is not a whole number or a fraction before asking the server', async () => {
-    current = makeWeekPlan([makeMeal('m1', tuesday, 0)])
-    const app = await open('/plan')
-    await ready(app)
-
-    await chooseFromMealMenu(mealIn(app, tuesday), 'Edit')
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-edit-form]')).not.toBeNull())
-    app.type(findDialog()!.querySelector<HTMLInputElement>('input[name="scale"]')!, '0')
-    inDialog('Save').click()
-
-    await vi.waitFor(() => expect(findDialog()!.textContent).toContain('Enter the scale as a whole number or a fraction'))
-    expect(findPostedRequests(app, 'PUT', `${week(monday)}/meals/m1`)).toHaveLength(0)
-  })
-
-  it('moves a meal to another day by choosing the day and the place with the keyboard controls', async () => {
-    current = makeWeekPlan([makeMeal('m1', tuesday, 0), makeMeal('m2', friday, 0, { title: 'Soda bread', recipeId: breadId })])
-    let sent: unknown = null
-    const app = await open('/plan', {
-      [`PUT ${week(monday)}/meals/m1/place`]: async (request) => {
-        sent = await request.json()
-        current = makeWeekPlan([makeMeal('m2', friday, 0, { title: 'Soda bread', recipeId: breadId }), makeMeal('m1', friday, 1)])
-        return Response.json(current)
-      },
-    })
-    await ready(app)
-
-    await chooseFromMealMenu(mealIn(app, tuesday), 'Move')
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-move-form]')).not.toBeNull())
-    const select = findDialog()!.querySelector<HTMLSelectElement>('[data-plan-move-day] select')!
-    select.value = friday
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-    await vi.waitFor(() =>
-      expect(findDialog()!.querySelector<HTMLSelectElement>('[data-plan-move-position] select')!.selectedOptions[0]!.textContent).toBe('After Soda bread'),
-    )
-    inDialog('Move').click()
-
-    await vi.waitFor(() => expect(findAllTitles(day(app, tuesday))).toEqual([]))
-    expect(findAllTitles(day(app, friday))).toEqual(['Soda bread', 'Lentil soup'])
-    expect(sent).toEqual({ day: friday, position: 1 })
-    await vi.waitFor(() => expect(document.activeElement).toBe(day(app, tuesday).querySelector('[data-plan-add]')))
-  })
-
-  it('reorders the meals of a day by choosing the first place', async () => {
-    current = makeWeekPlan([makeMeal('m1', tuesday, 0), makeMeal('m2', tuesday, 1, { title: 'Soda bread', recipeId: breadId })])
-    let sent: unknown = null
-    const app = await open('/plan', {
-      [`PUT ${week(monday)}/meals/m2/place`]: async (request) => {
-        sent = await request.json()
-        current = makeWeekPlan([makeMeal('m2', tuesday, 0, { title: 'Soda bread', recipeId: breadId }), makeMeal('m1', tuesday, 1)])
-        return Response.json(current)
-      },
-    })
-    await vi.waitFor(() => expect(day(app, tuesday).querySelectorAll('[data-planned-meal]')).toHaveLength(2))
-
-    await chooseFromMealMenu(mealIn(app, tuesday, 1), 'Move')
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-move-form]')).not.toBeNull())
-    const select = findDialog()!.querySelector<HTMLSelectElement>('[data-plan-move-position] select')!
-    select.value = '0'
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-    inDialog('Move').click()
-
-    await vi.waitFor(() => expect(findAllTitles(day(app, tuesday))).toEqual(['Soda bread', 'Lentil soup']))
-    expect(sent).toEqual({ day: tuesday, position: 0 })
-  })
-
-  it('removes a meal', async () => {
-    current = makeWeekPlan([makeMeal('m1', tuesday, 0)])
-    const app = await open('/plan', {
-      [`DELETE ${week(monday)}/meals/m1`]: () => {
-        current = makeWeekPlan([])
-        return Response.json(current)
-      },
-    })
-    await ready(app)
-
-    await chooseFromMealMenu(mealIn(app, tuesday), 'Remove')
-
-    await vi.waitFor(() => expect(day(app, tuesday).querySelectorAll('[data-planned-meal]')).toHaveLength(0))
-  })
-
-  it('says a meal whose recipe was deleted and offers only Remove', async () => {
-    current = makeWeekPlan([makeMeal('m1', tuesday, 0, { recipeGone: true })])
-    const app = await open('/plan')
-    await vi.waitFor(() => expect(day(app, tuesday).querySelector('[data-planned-gone]')).not.toBeNull())
-
-    const row = mealIn(app, tuesday)
-    expect(readText(row.querySelector('[data-planned-title]'))).toBe('Lentil soup')
-    expect(row.querySelector('a')).toBeNull()
-    expect(row.querySelector('[data-planned-photo]')).toBeNull()
-    expect(row.querySelector('[data-planned-photo-empty]')).toBeNull()
-    const entries = await readMenuEntries(findMealMenuButton(row))
-    expect(entries.map((entry) => entry.textContent!.trim())).toEqual(['Remove'])
-  })
-
-  it('says a connection is needed and asks the server for nothing while offline', async () => {
+  it('shows the week kept on the device when the server cannot be reached, with every change off', async () => {
+    world.meals = [makeMeal('m1', tuesday)]
+    const first = await openPlan(world)
+    first.unmount()
+    document.body.innerHTML = ''
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
-    const app = await open('/plan')
+    stubViewport(1360, 'fine')
+    const app = await mountRoutedApp('/plan', { ...buildPlanAnswers(world), [`GET ${buildWeekPath(monday)}`]: () => Promise.reject(new TypeError('Failed to fetch')) }, true)
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-offline]')).not.toBeNull())
-    expect(readText(app.root.querySelector('[data-plan-offline]'))).toBe('The week plan needs a connection.')
-    expect(findPostedRequests(app, 'GET', week(monday))).toHaveLength(0)
+    await vi.waitFor(() => expect(listMealTitles(app, tuesday)).toEqual(['Lentil soup']))
+    expect(readText(app.root.querySelector('[data-plan-offline]'))).toBe('Offline: the plan as last read on this device.')
+    for (const hook of ['add', 'suggest', 'shop']) expect(app.root.querySelector<HTMLButtonElement>(`[data-plan-${hook}]`)!.disabled).toBe(true)
+    expect(app.root.querySelector('[data-plan-suggest]')!.getAttribute('aria-describedby')).toBe('plan-offline-note')
+    expect(app.root.querySelector('[data-plan-shelf]')).toBeNull()
+  })
+
+  it('says a connection is needed when nothing of the week is kept', async () => {
+    vi.stubGlobal('navigator', { ...navigator, onLine: false })
+    stubViewport(1360, 'fine')
+    const app = await mountRoutedApp('/plan', { ...buildPlanAnswers(world), [`GET ${buildWeekPath(monday)}`]: () => Promise.reject(new TypeError('Failed to fetch')) }, true)
+
+    await vi.waitFor(() => expect(readText(app.root.querySelector('[data-plan-offline]'))).toBe('The week plan needs a connection.'))
     expect(app.root.querySelector('[data-plan-day]')).toBeNull()
   })
 
   it('says it could not load the week and tries again', async () => {
     let fail = true
-    const app = await open('/plan', {
-      [`GET ${week(monday)}`]: () => (fail ? Response.json({ title: 'Broken', status: 500 }, { status: 500 }) : Response.json(current)),
-    })
+    stubViewport(1360, 'fine')
+    const app = await mountRoutedApp(
+      '/plan',
+      { ...buildPlanAnswers(world), [`GET ${buildWeekPath(monday)}`]: () => (fail ? Response.json({ title: 'Broken', status: 500 }, { status: 500 }) : Response.json(makeWeekPlan([]))) },
+      true,
+    )
     await vi.waitFor(() => expect(app.root.querySelector('[data-plan-problem]')).not.toBeNull())
 
     fail = false
     app.button('Try again').click()
 
-    await ready(app)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-day]')).not.toBeNull())
   })
 })

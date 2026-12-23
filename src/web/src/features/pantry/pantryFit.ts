@@ -47,7 +47,8 @@ export function formatUseSoonWords({ useSoon }: Pick<FitFacts, 'useSoon'>, today
   return useSoon.length > 1 ? `${when} and ${useSoon.length - 1} more soon` : when
 }
 
-const countToBuy = (fit: FitFacts) => fit.missing.length + Number(fit.unrecognised)
+/** How many things the store trip has for this recipe: foods to buy and lines to check. */
+export const countToBuy = (fit: FitFacts) => fit.missing.length + Number(fit.unrecognised)
 
 /** The recipes with the fewest things to buy first, then the fewest substitutes, each group in the order it came; a recipe with no fit goes last. */
 export function sortByFewestToBuy<T>(items: readonly T[], fitOf: (item: T) => FitFacts | undefined): T[] {

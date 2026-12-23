@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useSlots, watch } from 'vue'
 import USlideover from '@nuxt/ui/components/Slideover.vue'
 import { useMediaQuery } from './useMediaQuery'
 import { usePublishedRootProperty } from './usePublishedRootProperty'
@@ -48,6 +48,8 @@ function returnFocus(event: Event) {
   target.focus()
 }
 
+const slots = useSlots()
+
 const content = computed(() => ({
   onCloseAutoFocus: returnFocus,
   onInteractOutside: (event: Event) => {
@@ -68,11 +70,16 @@ const ui = computed(() => ({
       : 'mx-auto max-h-[90dvh] max-w-xl rounded-t-[1.125rem]',
     standsBeside.value ? 'xl:w-88 xl:border-l xl:border-line xl:shadow-none sm:xl:shadow-none' : '',
   ].join(' '),
-  header: 'flex min-h-0 items-center gap-2.5 p-0 pt-5.5 pr-3 pb-2.5 pl-5 sm:p-0 sm:pt-5.5 sm:pr-3 sm:pb-2.5 sm:pl-5',
+  header: [
+    'flex min-h-0 items-center gap-2.5 p-0 pr-3 pb-2.5 pl-5 sm:p-0 sm:pr-3 sm:pb-2.5 sm:pl-5',
+    slots.picture ? 'relative pt-41 sm:pt-41' : 'pt-5.5 sm:pt-5.5',
+  ].join(' '),
   wrapper: 'mr-auto min-w-0',
   title: 'font-heading text-[1.625rem] leading-[1.12] font-bold break-words',
   description: 'mt-0.5 text-[0.9375rem] text-ink-muted',
-  close: 'kf-hit relative! top-auto! end-auto! min-h-(--kf-control-sm) min-w-(--kf-control-sm) shrink-0 justify-center',
+  close: slots.picture
+    ? 'absolute! top-3! end-3! z-10 size-11 justify-center rounded-full bg-surface text-ink shadow-md hover:bg-tint'
+    : 'kf-hit relative! top-auto! end-auto! min-h-(--kf-control-sm) min-w-(--kf-control-sm) shrink-0 justify-center',
   body: 'p-0 px-5 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-0 sm:px-5 sm:pt-1 sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]',
   footer: 'flex-wrap justify-end gap-2 border-t border-line p-0 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-0 sm:px-5 sm:pt-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]',
 }))
@@ -91,6 +98,9 @@ const ui = computed(() => ({
     :ui="ui"
   >
     <template #actions>
+      <span v-if="$slots.picture" class="absolute inset-x-0 top-0 block h-37.5 overflow-hidden max-lg:rounded-t-[1.125rem]" data-panel-picture>
+        <slot name="picture" />
+      </span>
       <slot name="actions" />
     </template>
     <template #body>

@@ -1,4 +1,4 @@
-import type { PantryDetail, PlannedEaterDetail, PlannedMealDetail, RecipeFoodConflictDetail, RecipePantryFitDetail, ShoppingListDetail } from '@/api'
+import type { PantryDetail, PlannedEaterDetail, PlannedMealDetail, RecipePantryFitDetail, ShoppingListDetail } from '@/api'
 import { toDayNumber } from '@/features/cookLog/cookLog'
 import { getWeekday } from '@/features/pantry/pantryUseBy'
 import { compareByPlace, isAwaitingOutcome } from '@/features/planning/plannedMeals'
@@ -142,28 +142,4 @@ export function countToBuy(list: ShoppingListDetail): { total: number; types: Ty
   if (types.length <= namesShown) return { total, types }
   const [first, second] = types
   return { total, types: [first!, second!, { name: 'Everything else', count: total - first!.count - second!.count }] }
-}
-
-export interface ShortWarning {
-  key: string
-  allergy: boolean
-  text: string
-}
-
-const compareNames = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' })
-
-/** "Casey: sesame": one line for each eater and kind, allergies first. */
-export function listShortWarnings(conflicts: readonly RecipeFoodConflictDetail[]): ShortWarning[] {
-  const lines = new Map<string, RecipeFoodConflictDetail[]>()
-  for (const conflict of conflicts) {
-    const key = `${conflict.kind}:${conflict.eaterName}`
-    lines.set(key, [...(lines.get(key) ?? []), conflict])
-  }
-  return [...lines.entries()]
-    .map(([key, members]) => ({
-      key,
-      allergy: members[0]!.kind === 'Allergy',
-      text: `${members[0]!.eaterName}: ${members.map((member) => member.foodName.toLowerCase()).sort(compareNames).join(', ')}`,
-    }))
-    .sort((a, b) => Number(b.allergy) - Number(a.allergy) || compareNames(a.text, b.text))
 }
