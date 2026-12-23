@@ -130,6 +130,12 @@ public interface ICookbookRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Every recipe each of the household's cookbooks holds, in one query and in no promised order.</summary>
+    Task<IReadOnlyList<CookbookMembership>> ListMembershipsAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>The household's cookbooks that hold the recipe, by name, then id.</summary>
     Task<IReadOnlyList<CookbookRef>> ListForRecipeAsync(
         Guid householdId,

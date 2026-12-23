@@ -49,8 +49,7 @@ watch(open, (now) => {
   failed.value = null
 })
 
-const noTags = ref<string[]>([])
-const search = useRecipeSearch(text, noTags)
+const search = useRecipeSearch(text)
 
 const all = computed(() => everyRecipe.value?.data.value ?? [])
 const rows = computed<RecipeListItem[]>(() => (text.value ? (search.results.value ?? []) : all.value))

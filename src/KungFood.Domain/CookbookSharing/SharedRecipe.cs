@@ -3,7 +3,7 @@ using KungFood.Domain.Recipes;
 
 namespace KungFood.Domain.CookbookSharing;
 
-/// <summary>What another household may see of a recipe: never its cook log, tags, how it came in or whose copy it is.</summary>
+/// <summary>What another household may see of a recipe: never its cook log, tags, cookbooks, how it came in or whose copy it is.</summary>
 public static class SharedRecipe
 {
     public static Recipe HidePrivateParts(Recipe recipe) =>
@@ -32,5 +32,7 @@ public static class SharedRecipe
             Tags = null,
             LastCookedOn = null,
             Match = null,
+            Verdicts = null,
+            CookbookIds = null,
         };
 }

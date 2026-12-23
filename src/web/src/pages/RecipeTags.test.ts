@@ -231,7 +231,7 @@ describe('filtering the recipe list by tag', () => {
     const app = await open('/recipes', buildListRoutes(seen))
     await openFilterSheet(app)
     findAllToggles()[0]!.click()
-    await vi.waitFor(() => expect(status(app)).toBe('2 recipes tagged Weeknight.'))
+    await vi.waitFor(() => expect(status(app)).toBe('2 of 3 recipes.'))
     expect([app.where().query.tag].flat()).toEqual(['Weeknight'])
     expect(titles(app)).toEqual(['Lentil soup', 'Barley stew'])
     expect(findAllToggles()[0]!.getAttribute('aria-pressed')).toBe('true')
@@ -242,7 +242,7 @@ describe('filtering the recipe list by tag', () => {
     const app = await open('/recipes?tag=Weeknight', buildListRoutes())
     await openFilterSheet(app)
     findAllToggles()[1]!.click()
-    await vi.waitFor(() => expect(status(app)).toBe('1 recipe tagged Weeknight and Vegetarian.'))
+    await vi.waitFor(() => expect(status(app)).toBe('1 of 3 recipes.'))
     expect(app.where().fullPath).toContain('tag=Weeknight&tag=Vegetarian')
     expect(titles(app)).toEqual(['Lentil soup'])
   })
@@ -257,15 +257,15 @@ describe('filtering the recipe list by tag', () => {
         return Response.json(url.searchParams.has('q') ? [everything[0]] : everything)
       },
     })
-    await vi.waitFor(() => expect(status(app)).toBe('1 recipe matches "lentl" tagged weeknight.'))
+    await vi.waitFor(() => expect(status(app)).toBe('1 recipe matches "lentl".'))
     const last = seen.at(-1)!
     expect(last.searchParams.get('q')).toBe('lentl')
-    expect(last.searchParams.getAll('tag')).toEqual(['weeknight'])
+    expect(last.searchParams.has('tag')).toBe(false)
   })
 
   it('says so when no recipe has the tags, and clears the search and the filters together', async () => {
     const app = await open('/recipes?tag=Vegetarian&tag=nothing', buildListRoutes())
-    await vi.waitFor(() => expect(status(app)).toBe('No recipes tagged Vegetarian and nothing.'))
+    await vi.waitFor(() => expect(status(app)).toBe('No recipes match these filters.'))
     const clear = app.root.querySelector<HTMLButtonElement>('[data-clear-filters]')!
     expect(clear.getAttribute('aria-label')).toBe('Clear search and filters')
     clear.click()
@@ -294,7 +294,7 @@ describe('filtering the recipe list by tag', () => {
     await writeOffline(`recipes:${householdId}`, everything)
     const app = await open('/recipes?tag=Weeknight')
     await vi.waitFor(() => expect(titles(app)).toEqual(['Lentil soup', 'Barley stew']))
-    expect(app.root.querySelector('[data-search-on-device]')).not.toBeNull()
+    expect(app.root.textContent).toContain('Showing the recipes saved on this device.')
     await openFilterSheet(app)
     expect(findAllToggles().map((b) => b.getAttribute('aria-label'))).toEqual(['Weeknight (2)', 'Vegetarian (1)'])
   })

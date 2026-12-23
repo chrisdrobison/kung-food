@@ -16,6 +16,11 @@ describe('the line under a recipe in a list', () => {
     expect(formatRecipeLine(undefined, '2026-12-14', today)).toBe('Cooked yesterday')
   })
 
+  it('says never cooked only where asked to', () => {
+    expect(formatRecipeLine(60, undefined, today, true)).toBe('1 hr · never cooked')
+    expect(formatRecipeLine(undefined, undefined, today, true)).toBe('Never cooked')
+  })
+
   it('is empty for a recipe with neither', () => {
     expect(formatRecipeLine(undefined, undefined, today)).toBe('')
   })

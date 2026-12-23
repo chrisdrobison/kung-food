@@ -22,6 +22,8 @@ const props = defineProps<{
   cookedOn?: string
   eaterIds?: string[]
   plannedMeal?: CookLogPlannedMeal
+  /** The panel's title, instead of the one for adding or changing a cook. */
+  title?: string
 }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
@@ -165,7 +167,7 @@ async function save() {
 </script>
 
 <template>
-  <AppSidePanel v-model:open="open" :title="step === 'use' ? 'What is left?' : entry ? 'Change this cook' : 'I cooked this'" :portal="portal">
+  <AppSidePanel v-model:open="open" :title="step === 'use' ? 'What is left?' : (title ?? (entry ? 'Change this cook' : 'I cooked this'))" :portal="portal">
     <PantryUseStep v-if="step === 'use'" :rows="useRows" :portal="portal" @close="open = false" />
     <form v-else class="space-y-4" data-cook-log-form novalidate @submit.prevent="save">
       <AppField

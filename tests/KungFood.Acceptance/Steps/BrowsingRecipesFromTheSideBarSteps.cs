@@ -31,10 +31,6 @@ public sealed class BrowsingRecipesFromTheSideBarSteps(AppScreens screens, Recip
     public Task ThenTheFirstRecipeStartsInTheTopQuarter() =>
         screens.SideBar.FirstRecipeShouldStartInTheTopQuarterAsync();
 
-    [Then("the chip row of cookbooks and tags scrolls sideways")]
-    public Task ThenTheChipRowScrollsSideways() =>
-        screens.SideBar.ChipRowShouldScrollSidewaysAsync();
-
     [Then("the page does not scroll sideways")]
     public Task ThenThePageDoesNotScrollSideways() =>
         screens.SideBar.PageShouldNotScrollSidewaysAsync();

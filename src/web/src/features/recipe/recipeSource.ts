@@ -85,26 +85,16 @@ export interface Searched {
   fromDevice: boolean
 }
 
-/** Searches the recipes; with a cookbook only the server can answer. */
-export async function searchRecipeList(
-  text: string,
-  tags: readonly string[],
-  cookbookId: string | null,
-  signal?: AbortSignal,
-): Promise<Searched> {
+export async function searchRecipeList(text: string, signal?: AbortSignal): Promise<Searched> {
   const householdId = await useHouseholdStore().resolve()
   try {
-    const { data } = await listRecipes({
-      path: { householdId },
-      query: { ...(text ? { q: text } : {}), ...(tags.length > 0 ? { tag: [...tags] } : {}), ...(cookbookId ? { cookbook: cookbookId } : {}) },
-      signal,
-    })
+    const { data } = await listRecipes({ path: { householdId }, query: { q: text }, signal })
     return { data, fromDevice: false }
   } catch (error) {
-    if (signal?.aborted || cookbookId || !mayUseSavedCopy(error)) throw error
+    if (signal?.aborted || !mayUseSavedCopy(error)) throw error
     const list = (await readOffline<RecipeListItem[]>(`recipes:${householdId}`)) ?? []
     const details = await readOfflineWithPrefix<RecipeDetail>(`recipe:${householdId}:`)
-    return { data: searchKept(list, details, text, tags), fromDevice: true }
+    return { data: searchKept(list, details, text), fromDevice: true }
   }
 }
 
@@ -115,6 +105,7 @@ async function keepSaved(householdId: string, detail: RecipeDetail, since: numbe
   await writeOffline(`recipe:${householdId}:${detail.id}`, detail, since)
   const list = await readOffline<RecipeListItem[]>(`recipes:${householdId}`)
   if (!list) return
+  const before = list.find((r) => r.id === detail.id)
   const shown = listTimeFacts(recipeFromApi(detail)).find((fact) => fact.key === 'total')?.minutes
   const item: RecipeListItem = {
     id: detail.id,
@@ -124,6 +115,8 @@ async function keepSaved(householdId: string, detail: RecipeDetail, since: numbe
     ...(detail.photo ? { photo: detail.photo } : {}),
     ...(detail.cookLog ? { lastCookedOn: detail.cookLog.lastCookedOn } : {}),
     ...(shown === undefined ? {} : { totalMinutes: shown }),
+    ...(before?.verdicts ? { verdicts: before.verdicts } : {}),
+    ...(before?.cookbookIds ? { cookbookIds: before.cookbookIds } : {}),
   }
   await writeOffline(`recipes:${householdId}`, [...list.filter((r) => r.id !== detail.id), item].sort(compareByTitle), since)
 }

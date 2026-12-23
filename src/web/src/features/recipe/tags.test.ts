@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import type { RecipeListItem } from '@/api'
-import { formatListStatus } from './listStatus'
 import { addNotice, addTags, cleanTag, countTags, hasEveryTag, renameTagIn, suggestTags, buildTagKey, getTagNameRefusal, parseTagsFromAddress } from './tags'
 
 const makeItem = (id: string, createdAt: string, tags: string[]): RecipeListItem => ({ id, title: id, createdAt, tags })
@@ -84,22 +83,6 @@ describe('the tags in the address', () => {
     expect(parseTagsFromAddress('solo')).toEqual(['solo'])
     expect(parseTagsFromAddress(undefined)).toEqual([])
     expect(parseTagsFromAddress(Array.from({ length: 14 }, (_, at) => `t${at}`))).toHaveLength(10)
-  })
-})
-
-describe('what the list says it is showing', () => {
-  it.each([
-    [{ term: '', tags: ['weeknight'], count: 3 }, '3 recipes tagged weeknight.'],
-    [{ term: '', tags: ['weeknight'], count: 1 }, '1 recipe tagged weeknight.'],
-    [{ term: '', tags: ['weeknight', 'vegetarian'], count: 0 }, 'No recipes tagged weeknight and vegetarian.'],
-    [{ term: 'lentl', tags: ['weeknight', 'vegetarian'], count: 2 }, '2 recipes match "lentl" tagged weeknight and vegetarian.'],
-    [{ term: 'lentl', tags: [], count: 1 }, '1 recipe matches "lentl".'],
-    [{ term: 'lentl', tags: ['soup'], count: 0 }, 'No recipes match "lentl" tagged soup.'],
-    [{ term: '', tags: ['a', 'b', 'c'], count: 2 }, '2 recipes tagged a, b and c.'],
-    [{ term: '', tags: [], count: 1, cookbook: 'Sundays' }, '1 recipe in the cookbook Sundays.'],
-    [{ term: 'soup', tags: ['quick'], count: 0, cookbook: 'Sundays' }, 'No recipes match "soup" tagged quick in the cookbook Sundays.'],
-  ])('says it for %j', (input, words) => {
-    expect(formatListStatus(input)).toBe(words)
   })
 })
 

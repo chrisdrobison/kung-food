@@ -4022,6 +4022,36 @@ export type RecipeListItem = {
      * The recipe's total time in minutes, or when it has none but has both prep and cook time, their sum: the time the recipe page shows. Absent when neither.
      */
     totalMinutes?: null | number | string;
+    /**
+     * The newest verdict of each eater in the household now, in the household's order. Absent when there is none, and in a cookbook's list.
+     */
+    verdicts?: null | Array<RecipeListVerdictDetail>;
+    /**
+     * The household's cookbooks that hold the recipe. Absent when none does, and in a cookbook's list.
+     */
+    cookbookIds?: null | Array<string>;
+};
+
+/**
+ * An eater's newest verdict on a recipe, on a list.
+ */
+export type RecipeListVerdictDetail = {
+    /**
+     * The eater's id.
+     */
+    eaterId: string;
+    /**
+     * The name the eater has now.
+     */
+    eaterName: string;
+    /**
+     * What the eater thought.
+     */
+    verdict: CookLogVerdictKind;
+    /**
+     * The date of the cook that holds this verdict.
+     */
+    cookedOn: string;
 };
 
 /**

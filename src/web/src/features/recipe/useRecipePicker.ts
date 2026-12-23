@@ -33,8 +33,7 @@ export function useRecipePicker(open: Ref<boolean>) {
     draft.value = text.value = ''
   })
 
-  const noTags = ref<string[]>([])
-  const search = useRecipeSearch(text, noTags)
+  const search = useRecipeSearch(text)
 
   const all = computed(() => everyRecipe.value?.data.value ?? [])
   const rows = computed<RecipeListItem[]>(() => (text.value ? (search.results.value ?? []) : all.value))

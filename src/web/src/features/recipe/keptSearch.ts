@@ -1,5 +1,4 @@
 import type { RecipeDetail, RecipeListItem } from '@/api'
-import { hasEveryTag, buildTagKey } from './tags'
 
 /** Lower case with accents taken off, so "Jalapeño" and "jalapeno" are the same word. */
 export const foldAccentsAndCase = (text: string) =>
@@ -8,17 +7,15 @@ export const foldAccentsAndCase = (text: string) =>
     .replace(/\p{M}/gu, '')
     .toLowerCase()
 
-/** Searches kept recipes by title, tag and ingredient, ignoring case and accents, in that order of match. Tags filter first. */
-export function searchKept(list: RecipeListItem[], details: RecipeDetail[], text: string, tags: readonly string[] = []): RecipeListItem[] {
-  const keys = tags.map(buildTagKey)
-  const inScope = keys.length === 0 ? list : list.filter((item) => hasEveryTag(item.tags, keys))
+/** Searches kept recipes by title, tag and ingredient, ignoring case and accents, in that order of match. */
+export function searchKept(list: RecipeListItem[], details: RecipeDetail[], text: string): RecipeListItem[] {
   const wanted = foldAccentsAndCase(text.trim())
-  if (!wanted) return keys.length === 0 ? [] : inScope.map((item) => ({ ...item, match: null }))
+  if (!wanted) return []
   const kept = new Map(details.map((d) => [d.id, d]))
   const byTitle: RecipeListItem[] = []
   const byTag: RecipeListItem[] = []
   const byLine: RecipeListItem[] = []
-  for (const item of inScope) {
+  for (const item of list) {
     if (foldAccentsAndCase(item.title).includes(wanted)) {
       byTitle.push({ ...item, match: null })
       continue

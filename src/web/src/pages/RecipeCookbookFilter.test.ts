@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecipeListItem } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { makeProblemResponse, cook } from '@/test/authFakes'
+import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -10,9 +10,9 @@ import { stubViewport } from '@/test/viewport'
 const base = `/api/households/${householdId}`
 const sundays = '33333333-0000-4000-8000-000000000001'
 const quick = '33333333-0000-4000-8000-000000000002'
-const makeItem = (id: string, title: string): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags: [] })
-const everything = [makeItem('a', 'Lentil soup'), makeItem('b', 'Barley stew'), makeItem('c', 'Pancakes')]
-const inSundays = [makeItem('b', 'Barley stew')]
+const makeItem = (id: string, title: string, cookbookIds?: string[]): RecipeListItem => ({ id, title, createdAt: '2026-12-01T00:00:00Z', tags: [], cookbookIds })
+const everything = [makeItem('a', 'Lentil soup'), makeItem('b', 'Barley stew', [sundays]), makeItem('c', 'Pancakes')]
+const gone = '33333333-0000-4000-8000-000000000009'
 const cookbooks = [
   { id: sundays, name: 'Sundays', recipeCount: 1 },
   { id: quick, name: 'Quick', recipeCount: 0 },
@@ -25,8 +25,7 @@ const online = {
 const titles = (root: HTMLElement) => [...root.querySelectorAll('main ul[data-recipe-list] [data-recipe-title]')].map((e) => e.textContent?.trim())
 const status = (root: HTMLElement) => root.querySelector('[data-search-status]')!.textContent!.trim()
 const listed = (requests: Request[]) => requests.filter((r) => new URL(r.url).pathname === `${base}/recipes`).map((r) => new URL(r.url).searchParams)
-const answerList = (request: Request) =>
-  Response.json(new URL(request.url).searchParams.get('cookbook') === sundays ? inSundays : everything)
+const answerList = () => Response.json(everything)
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 async function open(path: string, answers: Answers = {}) {
@@ -56,16 +55,17 @@ describe('filtering the recipes list by cookbook', () => {
     const app = await open('/recipes')
     await vi.waitFor(() => expect(app.root.querySelector('[data-filter-open]')).not.toBeNull())
     await openSheet(app)
-    expect(findAllToggles().map((t) => t.textContent?.trim())).toEqual(['Sundays', 'Quick'])
+    await vi.waitFor(() => expect(findAllToggles().map((t) => t.getAttribute('aria-label'))).toEqual(['Sundays (1)', 'Quick (0)']))
+    expect(findAllToggles()[1]!.disabled).toBe(true)
 
     findAllToggles()[0]!.click()
 
     await vi.waitFor(() => expect(titles(app.root)).toEqual(['Barley stew']))
     expect(app.where().query.cookbook).toBe(sundays)
-    expect(status(app.root)).toBe('1 recipe in the cookbook Sundays.')
-    expect(listed(app.requests).at(-1)!.get('cookbook')).toBe(sundays)
+    expect(status(app.root)).toBe('1 of 3 recipes.')
+    expect(listed(app.requests).every((q) => !q.has('cookbook'))).toBe(true)
     expect(findAllToggles()[0]!.getAttribute('aria-pressed')).toBe('true')
-    expect(app.root.querySelector('[data-filter-open]')!.getAttribute('aria-label')).toBe('Filter, 1 on')
+    expect(app.root.querySelector('[data-filter-open]')!.getAttribute('aria-label')).toBe('Filters, 1 on')
 
     findAllToggles()[0]!.click()
 
@@ -87,34 +87,27 @@ describe('filtering the recipes list by cookbook', () => {
     expect(app.input('Search recipes').value).toBe('')
   })
 
-  it('reads the cookbook from the address and asks with the search and the tags as well', async () => {
-    const app = await open(`/recipes?cookbook=${sundays}&q=barley&tag=soup`)
+  it('reads the cookbook from the address and narrows the answer of the search, asking the server with the words only', async () => {
+    const app = await open(`/recipes?cookbook=${sundays}&q=barley`)
 
     await vi.waitFor(() => expect(findAllSideEntries(app.root)[0]?.getAttribute('aria-current')).toBe('true'))
-    await vi.waitFor(() => {
-      const asked = listed(app.requests).at(-1)!
-      expect([asked.get('q'), asked.getAll('tag'), asked.get('cookbook')]).toEqual(['barley', ['soup'], sundays])
-    })
+    await vi.waitFor(() => expect(titles(app.root)).toEqual(['Barley stew']))
+    const asked = listed(app.requests).at(-1)!
+    expect([...asked.keys()]).toEqual(['q'])
   })
 
-  it('draws no cookbook group when the household has none, and the sheet still leads to the cookbooks page', async () => {
+  it('draws no cookbook group and no cookbook choices when the household has none', async () => {
     const app = await open('/recipes', { [`GET ${base}/cookbooks`]: () => Response.json([]) })
     await app.settle()
     await openSheet(app)
 
     expect(app.root.querySelector('[data-side-group="cookbooks"]')).toBeNull()
     expect(app.root.textContent).not.toContain('Cookbooks need a connection')
-    expect(document.body.querySelector('[data-cookbook-toggle]')).toBeNull()
-    expect(document.body.querySelector('[data-cookbook-filter] a[href="/cookbooks"]')?.textContent).toContain('Edit cookbooks')
+    expect(document.body.querySelector('[data-cookbook-filter]')).toBeNull()
   })
 
   it('says a cookbook that is not in the household is not, and offers to clear it', async () => {
-    const app = await open(`/recipes?cookbook=${quick}`, {
-      [`GET ${base}/recipes`]: (request) =>
-        new URL(request.url).searchParams.has('cookbook')
-          ? makeProblemResponse(404, 'no-such-cookbook', 'There is no cookbook with that id in this household.')
-          : Response.json(everything),
-    })
+    const app = await open(`/recipes?cookbook=${gone}`)
 
     await vi.waitFor(() => expect(app.root.textContent).toContain('That cookbook is not in this household.'))
     expect(titles(app.root)).toEqual([])
@@ -122,6 +115,7 @@ describe('filtering the recipes list by cookbook', () => {
     app.root.querySelector<HTMLButtonElement>('[data-clear-filters]')!.click()
 
     await vi.waitFor(() => expect(app.where().query.cookbook).toBeUndefined())
+    expect(titles(app.root)).toEqual(['Lentil soup', 'Barley stew', 'Pancakes'])
   })
 
   it('ignores a cookbook in the address that is not an id', async () => {
@@ -135,7 +129,6 @@ describe('filtering the recipes list by cookbook', () => {
     const offline = () => Promise.reject(new TypeError('Failed to fetch')) as never
     const app = await open(`/recipes?cookbook=${sundays}`, {
       [`GET ${base}/cookbooks`]: offline,
-      [`GET ${base}/recipes`]: (request) => (new URL(request.url).searchParams.has('cookbook') ? offline() : Response.json(everything)),
     })
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-cookbooks-offline]')!.textContent).toBe('Cookbooks need a connection.'))

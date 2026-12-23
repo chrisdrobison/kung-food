@@ -48,6 +48,31 @@ public class FilteringRecipesByCookbook
     }
 
     [Test]
+    public async Task The_list_and_search_give_each_recipe_every_cookbook_that_holds_it()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var stew = await App.MakeRecipe(sam, "Lentil stew");
+        var salad = await App.MakeRecipe(sam, "Salad");
+        var sundays = await App.MakeCookbook(sam, "Sundays");
+        var winter = await App.MakeCookbook(sam, "Winter");
+        await App.Add(sam, sundays, stew);
+        await App.Add(sam, winter, stew);
+
+        var listed = (
+            await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(sam))
+        ).Value;
+        var searched = (
+            await App.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(sam, "lentil"))
+        ).Value;
+
+        await Assert
+            .That(listed.Single(r => r.Id == stew.Id).CookbookIds!)
+            .IsEquivalentTo([sundays.Id, winter.Id]);
+        await Assert.That(searched.Single().CookbookIds!).IsEquivalentTo([sundays.Id, winter.Id]);
+        await Assert.That(listed.Single(r => r.Id == salad.Id).CookbookIds).IsNull();
+    }
+
+    [Test]
     public async Task A_cookbook_of_another_household_or_one_that_is_gone_is_refused_and_lists_nothing()
     {
         var sam = await App.CreateHouseholdAsync();

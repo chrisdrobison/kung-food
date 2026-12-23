@@ -62,6 +62,15 @@ const barPairs = [
   { fg: '--kf-mark-ink', bg: '--kf-mark', min: textMin, use: 'avatar and new mark' },
 ].map((pair) => ({ ...pair, themes: appThemes }))
 
+// The initials of the people who gave a verdict.
+const personPairs = [1, 2, 3, 4, 5, 6].map((n) => ({
+  fg: '--kf-mark-ink',
+  bg: `--kf-person-${n}`,
+  min: textMin,
+  use: `initial on person colour ${n}`,
+  themes: appThemes,
+}))
+
 // Covers are drawn in the light and dark themes only.
 const coverPairs = ['citrus', 'mushroom', 'fish', 'bowl', 'loaf', 'cake', 'poultry', 'meat', 'leaf', 'noodles', 'egg', 'root', 'cup'].map((name) => ({
   fg: `--kf-cover-${name}-ink`,
@@ -74,6 +83,7 @@ const coverPairs = ['citrus', 'mushroom', 'fish', 'bowl', 'loaf', 'cake', 'poult
 export const pairs = [
   ...barPairs,
   ...coverPairs,
+  ...personPairs,
   ...['--kf-ground', '--kf-surface', '--kf-sunken', '--kf-line'].flatMap((bg) => [
     { fg: '--kf-ink', bg, min: textMin, use: 'body text' },
     { fg: '--kf-muted', bg, min: textMin, use: 'muted text' },

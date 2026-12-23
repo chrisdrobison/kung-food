@@ -269,13 +269,20 @@ public class CookLogOverTheApi
     }
 
     [Test]
-    public async Task The_recipe_list_carries_the_last_cooked_date_only_for_a_recipe_that_was_cooked()
+    public async Task The_recipe_list_carries_the_cook_log_and_cookbooks_only_for_a_recipe_that_has_them()
     {
         using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListRecipes>()
             .RespondWith(
                 Result.Ok<IReadOnlyList<RecipeListing>>([
-                    new RecipeListing(RecipeId, "Chili", Day, LastCookedOn: Cooked),
+                    new RecipeListing(
+                        RecipeId,
+                        "Chili",
+                        Day,
+                        LastCookedOn: Cooked,
+                        Verdicts: [new ListedVerdict(Robin, "Robin", Verdict.Refused, Cooked)],
+                        CookbookIds: [Household]
+                    ),
                     new RecipeListing(Guid.NewGuid(), "Soup", Day),
                 ])
             );
@@ -288,6 +295,16 @@ public class CookLogOverTheApi
             .ToList();
         await Assert.That(items[0].GetProperty("lastCookedOn").GetString()).IsEqualTo("2026-12-05");
         await Assert.That(items[1].TryGetProperty("lastCookedOn", out _)).IsFalse();
+        await Assert
+            .That(items[0].GetProperty("verdicts").GetRawText())
+            .IsEqualTo(
+                $$"""[{"eaterId":"{{Robin}}","eaterName":"Robin","verdict":"Refused","cookedOn":"2026-12-05"}]"""
+            );
+        await Assert
+            .That(items[0].GetProperty("cookbookIds").GetRawText())
+            .IsEqualTo($$"""["{{Household}}"]""");
+        await Assert.That(items[1].TryGetProperty("verdicts", out _)).IsFalse();
+        await Assert.That(items[1].TryGetProperty("cookbookIds", out _)).IsFalse();
     }
 
     [Test]

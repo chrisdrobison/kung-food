@@ -149,10 +149,10 @@ describe('the side bar cookbooks', () => {
     expect(findAllEntries(app.root, 'cookbooks')).toEqual([])
   })
 
-  it('is not on a phone, where the chip row takes its place', async () => {
+  it('is not on a phone', async () => {
     stubViewport(390)
     const app = await mountRoutedApp('/recipes', buildAnswerRoutes(), true)
-    await vi.waitFor(() => expect(app.root.querySelector('[data-chip-row]')).not.toBeNull())
+    await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-list]')).not.toBeNull())
 
     expect(app.root.querySelector('[data-side-group]')).toBeNull()
   })

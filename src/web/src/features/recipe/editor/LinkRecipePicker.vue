@@ -11,7 +11,7 @@ const emit = defineEmits<{ choose: [recipe: SubRecipe] }>()
 
 const text = ref('')
 const list = useRecipeList()
-const search = useRecipeSearch(text, ref([]))
+const search = useRecipeSearch(text)
 
 const loaded = computed(() => (text.value ? search.results.value : list.data.value))
 const shown = computed(() => (loaded.value ?? []).filter((recipe) => recipe.id !== props.excludeId))

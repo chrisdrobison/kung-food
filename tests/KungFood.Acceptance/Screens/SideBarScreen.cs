@@ -37,23 +37,12 @@ public sealed class SideBarScreen(Device device)
     /// <summary>Fails when the first recipe starts below the top share of the screen.</summary>
     private async Task FirstRecipeShouldStartWithinAsync(int share)
     {
-        var first = device.Page.Locator("[data-recipe-list] li").First;
+        var first = device.Page.Locator("[data-recipe-list] > li").First;
         await Expect(first).ToBeVisibleAsync();
         var top = (await first.BoundingBoxAsync())!.Y;
         var height = device.Page.ViewportSize!.Height;
         if (top > height / (double)share)
             throw new Exception($"The first recipe starts {top} px down a {height} px screen");
-    }
-
-    public async Task ChipRowShouldScrollSidewaysAsync()
-    {
-        var row = device.Page.GetByRole(AriaRole.Group, new() { Name = "Cookbooks and tags" });
-        await Expect(row).ToBeVisibleAsync();
-        var overflows = await row.EvaluateAsync<bool>(
-            "row => row.scrollWidth > row.clientWidth && getComputedStyle(row).overflowX === 'auto'"
-        );
-        if (!overflows)
-            throw new Exception("The chip row does not scroll sideways");
     }
 
     public async Task PageShouldNotScrollSidewaysAsync()

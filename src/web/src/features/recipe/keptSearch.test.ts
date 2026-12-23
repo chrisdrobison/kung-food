@@ -54,16 +54,6 @@ describe('searching the kept recipes by tag', () => {
     { ...makeItem('salsa', 'Salsa'), tags: ['Vegetarian'] },
   ]
 
-  it('lists, in list order, the recipes that have every tag when there are no words', () => {
-    expect(searchKept(tagged, [], '', ['weeknight']).map((r) => r.title)).toEqual(['Apple pie', 'Lentil soup'])
-    expect(searchKept(tagged, [], '', ['WEEKNIGHT', 'vegetarian']).map((r) => r.title)).toEqual(['Lentil soup'])
-  })
-
-  it('searches only within the tagged recipes', () => {
-    expect(searchKept(tagged, [], 'sal', ['weeknight'])).toEqual([])
-    expect(searchKept(tagged, [], 'lentil', ['weeknight']).map((r) => r.title)).toEqual(['Lentil soup'])
-  })
-
   it('finds a recipe by a tag after the titles, and names the tag', () => {
     const found = searchKept(tagged, [], 'veg')
     expect(found).toEqual([

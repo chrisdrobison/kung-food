@@ -42,3 +42,5 @@ Semantic similarity with pgvector and rank fusion with it, tags (built in [0038]
 2. **A search engine outside Postgres.** Plan 01 rejected `pg_search` and a separate service; this slice stays inside the one database and its row-level security.
 3. **Reciprocal rank fusion now.** Two rankings are not yet two sources.
 4. **Computing `match` in application code over the matched recipes.** It would have needed a second implementation of stemming and similarity to be right for fuzzy matches.
+
+Added later: see [0172](0172-the-recipe-list-shows-verdicts-and-filters-on-the-device.md): a search gives at most 200 recipes, and the list filters its answer on the device.

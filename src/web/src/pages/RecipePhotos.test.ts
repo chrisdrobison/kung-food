@@ -511,7 +511,7 @@ describe('photos in the recipe list', () => {
     expect(rows[2]!.querySelector('img')).toBeNull()
     expect(rows[2]!.querySelector('[data-recipe-cover]')).toBeNull()
     expect(rows[3]!.querySelector('[data-recipe-thumbnail-empty] [data-recipe-cover="bowl"]')).not.toBeNull()
-    expect(rows.map((r) => r.textContent?.trim())).toEqual(['Lentil soup', 'Apple pie', 'Toast', 'Stew'])
+    expect(rows.map((r) => r.querySelector('[data-recipe-title]')!.textContent)).toEqual(['Lentil soup', 'Apple pie', 'Toast', 'Stew'])
   })
 })
 

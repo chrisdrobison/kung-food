@@ -12,9 +12,9 @@ Feature: Tagging recipes
     And I save the recipe
     Then the recipe shows the tags "quick" and "weeknight"
     When I follow the tag "weeknight"
-    Then the list shows the recipes "Chickpea stew", "Flatbread" and "Lentil soup" and says "3 recipes tagged weeknight."
+    Then the list shows the recipes "Chickpea stew", "Flatbread" and "Lentil soup" and says "3 of 3 recipes."
     When I filter the list by the tag "vegetarian"
-    Then the list shows the recipes "Chickpea stew" and says "1 recipe tagged weeknight and vegetarian."
+    Then the list shows the recipes "Chickpea stew" and says "1 of 3 recipes."
     When I remove the filter "weeknight"
     And I remove the filter "vegetarian"
     Then the list shows the recipes "Chickpea stew", "Flatbread" and "Lentil soup"
@@ -29,4 +29,4 @@ Feature: Tagging recipes
     When I rename the tag "vegetarian" to "Dinner"
     Then the tag filter offers only "dinner (2)"
     When I filter the list by the tag "dinner"
-    Then the list shows the recipes "Chickpea stew" and "Lentil soup" and says "2 recipes tagged dinner."
+    Then the list shows the recipes "Chickpea stew" and "Lentil soup" and says "2 of 2 recipes."

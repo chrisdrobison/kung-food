@@ -151,7 +151,19 @@ internal static class RecipeMapping
                 )
                 : null,
             listing.LastCookedOn,
-            listing.ShownMinutes
+            listing.ShownMinutes,
+            listing.Verdicts is { } verdicts
+                ?
+                [
+                    .. verdicts.Select(v => new RecipeListVerdictDetail(
+                        v.EaterId,
+                        v.EaterName,
+                        Enum.Parse<CookLogVerdictKind>(v.Verdict.ToString()),
+                        v.CookedOn
+                    )),
+                ]
+                : null,
+            listing.CookbookIds
         );
 
     public static CreateRecipe ToCommand(this NewRecipe request, Domain.Households.Caller caller) =>
