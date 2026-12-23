@@ -1,3 +1,4 @@
+import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach } from 'vitest'
 
 class ResizeObserverStub {
@@ -38,3 +39,6 @@ Element.prototype.releasePointerCapture ??= () => {}
 afterEach(() => {
   document.body.innerHTML = ''
 })
+
+// After the hook above, because hooks run last first: the apps go before the page is emptied.
+enableAutoUnmount(afterEach)
