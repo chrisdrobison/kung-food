@@ -10,6 +10,7 @@ import { isDragging } from '@/ui/sortable'
 import { useErrorToast } from '@/ui/useErrorToast'
 import LastCookNote from '../LastCookNote.vue'
 import RecipePhotoArea from '../photo/RecipePhotoArea.vue'
+import type { CopiedPhoto } from '../photo/recipePhoto'
 import { useHeldPhoto, type HeldPhotoState } from '../photo/useHeldPhoto'
 import AiMark from './AiMark.vue'
 import { formatAiMark } from './aiReview'
@@ -24,9 +25,18 @@ import { formatPlural, provideEditorMoves } from './useEditorMoves'
 import { provideOpenItem, type ItemRef } from './useOpenItem'
 import { useRecipeSave } from './useRecipeSave'
 
-const props = withDefaults(defineProps<{ recipe?: RecipeDetail; imported?: ImportedDraft; target?: RecipeEditorTarget }>(), {
-  target: () => ownRecipeTarget,
-})
+const props = withDefaults(
+  defineProps<{
+    recipe?: RecipeDetail
+    imported?: ImportedDraft
+    target?: RecipeEditorTarget
+    /** The picture an import copied from its source. */
+    copiedPhoto?: CopiedPhoto | null
+    /** The `aside` slot stands as a column beside the recipe. */
+    columnOpen?: boolean
+  }>(),
+  { copiedPhoto: null, target: () => ownRecipeTarget },
+)
 
 const router = useRouter()
 const root = ref<HTMLElement | null>(null)
@@ -37,6 +47,7 @@ const editor = createRecipeEditor(props.recipe ?? props.imported, {
   capture: () => heldPhoto.capture(),
   restore: (kept) => heldPhoto.restore(kept as HeldPhotoState),
   isSame: (kept) => heldPhoto.isSame(kept as HeldPhotoState),
+  isRemoved: () => heldPhoto.removal.value,
 })
 
 const creating = !props.recipe && !props.imported
@@ -74,7 +85,7 @@ const unsaved = computed(() => editor.dirty.value || heldPhoto.pending.value)
 const { working, errors, alert, conflict, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value, heldPhoto, props.target, {
   reveal,
   key: () => open.current.value?.key,
-})
+}, props.imported?.creation)
 useErrorToast(
   () => alert.value?.message,
   () => alert.value?.title,
@@ -164,6 +175,8 @@ function addHeading(list: ListKind) {
 
 const listToCheck = computed(() => editor.draft.ingredientGroups.flatMap((group) => group.lines).filter(needsCheck))
 
+const originalsToCheck = computed(() => listToCheck.value.map((line) => line.imported!.original))
+
 function goToFirstToCheck() {
   const row = root.value?.querySelector<HTMLElement>(`[data-item="${listToCheck.value[0]!.key}"] :is([data-row], input)`)
   row?.scrollIntoView?.({ block: 'center' })
@@ -194,15 +207,14 @@ const hint = computed(() => (props.recipe || props.imported ? 'Click anything to
         @undo="undo"
       />
 
-      <div :inert="working || undefined" :class="$slots.aside ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start' : ''">
+      <div :inert="working || undefined" :class="columnOpen ? 'grid grid-cols-[minmax(0,1fr)_22rem] items-start' : ''">
         <div class="min-w-0">
-          <div class="space-y-3 px-4 pt-3 empty:hidden md:px-6 xl:px-10">
+          <div class="px-4 pt-3 empty:hidden md:px-6 xl:px-10" :class="imported ? 'space-y-4 xl:pt-6' : 'space-y-3'">
             <AppAlert v-if="conflict" title="Someone else saved this recipe first">
               <p>Your changes are still here; loading the latest version replaces them.</p>
               <AppButton class="mt-2" variant="secondary" label="Load the latest version" @click="reload" />
             </AppAlert>
             <p v-if="target.notice" class="text-ink-muted" data-editor-notice>{{ target.notice }}</p>
-            <slot name="notice" />
             <p v-if="source || listToCheck.length > 0" class="font-semibold text-(--kf-caution-ink)" data-import-source>
               <AppIcon :name="editor.ai ? 'lucide:sparkles' : (imported?.from?.icon ?? 'lucide:link')" class="mr-1.5 inline size-4 align-[-0.125em]" aria-hidden="true" />
               <span v-if="source">{{ source }}{{ ' ' }}</span>
@@ -210,6 +222,7 @@ const hint = computed(() => (props.recipe || props.imported ? 'Click anything to
                 {{ formatPlural(listToCheck.length, 'line') }} to check.
               </button>
             </p>
+            <slot name="notice" />
           </div>
 
           <EditorHeader
@@ -219,14 +232,17 @@ const hint = computed(() => (props.recipe || props.imported ? 'Click anything to
             :tinted="!imported"
             :bringable="creating && target.own"
           >
+            <template v-if="imported" #above>
+              <RecipePhotoArea :title="editor.draft.title" :copied="copiedPhoto" :held="heldPhoto" />
+            </template>
             <template v-if="pictured" #picture>
               <RecipePhotoArea class="flex-1" :recipe-id="recipe?.id" :title="recipe?.title ?? editor.draft.title" :photo="recipe?.photo" :held="heldPhoto" />
             </template>
           </EditorHeader>
 
           <div
-            class="grid gap-x-13 gap-y-8 px-4 py-6 md:px-6 lg:px-4 xl:px-10 @min-[860px]:items-start"
-            :class="$slots.aside ? '' : '@min-[860px]:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]'"
+            class="grid gap-x-13 gap-y-8 px-4 py-6 md:px-6 xl:px-10 @min-[860px]:items-start"
+            :class="[imported ? '' : 'lg:px-4', columnOpen ? '' : '@min-[860px]:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]']"
           >
             <section aria-labelledby="editor-ingredients" data-editor-list="ingredient">
               <h2 id="editor-ingredients" class="mb-3 text-[1.75rem] font-extrabold">Ingredients</h2>
@@ -273,7 +289,9 @@ const hint = computed(() => (props.recipe || props.imported ? 'Click anything to
             </div>
           </div>
         </div>
-        <aside v-if="$slots.aside" class="px-4 py-6 lg:self-stretch lg:border-l lg:border-line"><slot name="aside" /></aside>
+        <div v-if="$slots.aside" :class="columnOpen ? 'self-stretch border-l border-line bg-surface' : 'contents'">
+          <slot name="aside" :to-check="originalsToCheck" />
+        </div>
       </div>
     </form>
   </div>

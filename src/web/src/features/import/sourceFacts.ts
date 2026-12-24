@@ -21,14 +21,43 @@ export const formatAiMethodSentence = (draft: ImportDraftDetail) =>
         ? "The page has no recipe data, so AI copied the recipe from the page's text."
         : null
 
-/** What the draft lacks, in the words of the source: a page, or the text a member pasted or a file gave. */
-export function findDraftGaps(draft: ImportDraftDetail, pasted = false) {
-  const where = draft.method === 'ImageRead' ? 'in the file' : pasted ? 'in the text' : 'on the page'
-  const gaps: string[] = []
-  if (!draft.completeness.hasName) gaps.push(`No title was found ${where}.`)
-  if (!draft.completeness.hasIngredients) gaps.push(`Fewer than two ingredients were found ${where}.`)
-  if (!draft.completeness.hasSteps) gaps.push(`No steps were found ${where}.`)
-  return gaps
+/** What a draft was read from: a web page, pasted text, a file's text, or a scan or photo. */
+export type SourceKind = 'page' | 'text' | 'fileText' | 'scan'
+
+/** The source's name, the button that shows it, and where something was not found in it. */
+export const sourceWords: Record<SourceKind, { name: string; show: string; where: string }> = {
+  page: { name: 'The page', show: 'Show the page', where: 'on the page' },
+  text: { name: 'The pasted text', show: 'Show the text', where: 'in the text' },
+  fileText: { name: "The file's text", show: 'Show the text', where: 'in the file' },
+  scan: { name: 'The file', show: 'Show the file', where: 'in the file' },
+}
+
+export function getSourceKind(draft: ImportDraftDetail, pasted: boolean, file: boolean): SourceKind {
+  if (draft.method === 'ImageRead') return 'scan'
+  return file ? 'fileText' : pasted ? 'text' : 'page'
+}
+
+/** Only a page's recipe data is read for a yield and times reliably enough to say they are not there. */
+const readsFacts = (method: ImportDraftDetail['method']) => method === 'JsonLd' || method === 'Microdata'
+
+/** Only recipe data shows what a page did not say; a reading by headings or AI only shows what was not found. */
+export function formatUnsaidHeading(method: ImportDraftDetail['method'], kind: SourceKind) {
+  return readsFacts(method) ? "The page didn't say" : `Not found ${sourceWords[kind].where}`
+}
+
+/** Names what the source did not say, of what a recipe can hold; never the total time. */
+export function listUnsaid(draft: ImportDraftDetail) {
+  const { hasName, hasIngredients, hasSteps } = draft.completeness
+  const hasOne = draft.ingredientGroups.some((group) => group.lines.length > 0)
+  const unsaid: string[] = []
+  if (!hasName) unsaid.push('Title')
+  if (!hasIngredients) unsaid.push(hasOne ? 'More than one ingredient' : 'Ingredients')
+  if (!hasSteps) unsaid.push('Instructions')
+  if (!readsFacts(draft.method)) return unsaid
+  if (!draft.yield && !draft.parsedYield) unsaid.push('How much it makes')
+  if (!(Number(draft.prepTimeSeconds) > 0)) unsaid.push('Prep time')
+  if (!(Number(draft.cookTimeSeconds) > 0)) unsaid.push('Cook time')
+  return unsaid
 }
 
 export function formatDuration(seconds: number | string | null) {
@@ -40,17 +69,18 @@ export function formatDuration(seconds: number | string | null) {
   return [hours > 0 ? `${hours} h` : '', rest > 0 ? `${rest} min` : ''].filter(Boolean).join(' ')
 }
 
-/** What the page says about yield and times, as it said them. The review editor starts from them. */
-export function listPageFacts(draft: ImportDraftDetail) {
-  const facts: { label: string; value: string }[] = []
-  if (draft.yield) facts.push({ label: 'Yield', value: draft.yield })
-  for (const [label, seconds] of [
-    ['Prep time', draft.prepTimeSeconds],
-    ['Cook time', draft.cookTimeSeconds],
-    ['Total time', draft.totalTimeSeconds],
+/** Lists the yield and times a page's recipe data or a Paprika file gave that the editor could not take. */
+export function listLeftovers(draft: ImportDraftDetail) {
+  const leftovers: { label: string; value: string }[] = []
+  if (!readsFacts(draft.method) && draft.method !== 'PaprikaFile') return leftovers
+  if (draft.yield && !draft.parsedYield) leftovers.push({ label: 'Yield', value: draft.yield })
+  for (const [label, seconds, minutes] of [
+    ['Prep time', draft.prepTimeSeconds, draft.prepMinutes],
+    ['Cook time', draft.cookTimeSeconds, draft.cookMinutes],
+    ['Total time', draft.totalTimeSeconds, draft.totalMinutes],
   ] as const) {
     const text = formatDuration(seconds)
-    if (text) facts.push({ label, value: text })
+    if (text && (minutes === null || minutes === undefined)) leftovers.push({ label, value: text })
   }
-  return facts
+  return leftovers
 }

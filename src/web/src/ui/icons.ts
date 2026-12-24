@@ -3,6 +3,7 @@ export const appIcons = [
   'lucide:arrow-down',
   'lucide:arrow-right-left',
   'lucide:arrow-up',
+  'lucide:arrow-up-right',
   'lucide:arrow-up-down',
   'lucide:book',
   'lucide:book-open',

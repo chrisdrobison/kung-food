@@ -13,13 +13,13 @@ const buildPreviewAddress = (householdId: string, importId: string, version: str
 
 /**
  * What the review shows of the page's photo: nothing for an import with no photo, a quiet wait while it is copied, the preview
- * once it is kept and a quiet line when it could not be. `searching` is false once the wait was given up.
+ * once it is kept and a quiet line when it could not be, which includes a wait that was given up (`searching` false).
  */
 export function getImportPhotoFacts(detail: ImportDetail | null, householdId: string | null, searching: boolean): ImportPhotoFacts | null {
   const image = detail?.image
   if (!detail || !image) return null
-  if (image.state === 'Fetching') return searching ? { state: 'fetching', width: 0, height: 0, src: null } : null
-  if (image.state === 'Failed') return { state: 'failed', width: 0, height: 0, src: null }
+  if (image.state === 'Fetching' && searching) return { state: 'fetching', width: 0, height: 0, src: null }
+  if (image.state !== 'Kept') return { state: 'failed', width: 0, height: 0, src: null }
   if (!householdId) return null
   return { state: 'kept', width: Number(image.width), height: Number(image.height), src: buildPreviewAddress(householdId, detail.id, image.version) }
 }

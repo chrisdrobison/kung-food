@@ -222,6 +222,94 @@ describe('reading a drafted import while its page photo is being copied', () => 
     expect(load.mock.calls.length).toBeLessThanOrEqual(5)
   })
 
+  it('says a read asked for afresh failed, though the photo is still awaited', async () => {
+    const { phase, retry } = watchImport([makeDrafted(fetching), new TypeError('Failed to fetch')])
+    await vi.advanceTimersByTimeAsync(0)
+
+    void retry()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(phase.value).toBe('unreachable')
+  })
+
+  it('takes the wait for the photo up again after it was stopped, going on when the server cannot be reached', async () => {
+    const { load, phase, detail: read, stop, resume } = watchImport([makeDrafted(fetching), new TypeError('Failed to fetch'), makeDrafted(kept)])
+    await vi.advanceTimersByTimeAsync(0)
+    stop()
+
+    void resume()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(phase.value).toBe('drafted')
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(read.value?.image?.state).toBe('Kept')
+  })
+
+  it('goes on waiting for the photo when the server answers that it is broken for a moment', async () => {
+    const { phase, searching, detail } = watchImport([makeDrafted(fetching), new ApiProblem(502, undefined), makeDrafted(kept)])
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(phase.value).toBe('drafted')
+    expect(searching.value).toBe(false)
+    expect(detail.value!.image!.state).toBe('Kept')
+  })
+
+  it('reads nothing when the wait is taken up again and no photo is awaited', async () => {
+    const { load, phase, resume } = watchImport([makeDrafted(kept), new TypeError('Failed to fetch')])
+    await vi.advanceTimersByTimeAsync(0)
+
+    void resume()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(phase.value).toBe('drafted')
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads again after a poll that could not reach the server', async () => {
+    const { phase, detail: read, searching } = watchImport([makeDrafted(fetching), new TypeError('Failed to fetch'), makeDrafted(kept)])
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(phase.value).toBe('drafted')
+    expect(searching.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(read.value?.image?.state).toBe('Kept')
+  })
+
+  it('gives the wait up at the limit while the server stays out of reach', async () => {
+    const { load, phase, searching } = watchImport([makeDrafted(fetching), new TypeError('Failed to fetch')], { giveUpMs: 3000 })
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(phase.value).toBe('drafted')
+    expect(searching.value).toBe(false)
+    expect(load.mock.calls.length).toBeLessThanOrEqual(5)
+  })
+
+  it('keeps the draft on screen and ends the wait when a poll is refused', async () => {
+    const { load, phase, searching } = watchImport([makeDrafted(fetching), new ApiProblem(403, undefined)])
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(phase.value).toBe('drafted')
+    expect(searching.value).toBe(false)
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads nothing more once the page was left, however it is asked', async () => {
+    const { load, retry, resume } = watchImport([makeDrafted(fetching)])
+    await vi.advanceTimersByTimeAsync(0)
+    scope?.stop()
+
+    void resume()
+    void retry()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
   it('stops reading when the page is left', async () => {
     const { load } = watchImport([makeDrafted(fetching)])
     await vi.advanceTimersByTimeAsync(0)

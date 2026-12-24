@@ -1,20 +1,20 @@
 import type { ImportDuplicateDetail } from '@/api'
 
-export interface DuplicateNotice {
-  title: string
-  items: { recipeId: string; title: string; why: string; to: string }[]
+export interface DuplicateLine {
+  lead: string
+  items: { recipeId: string; title: string; to: string }[]
 }
 
-const describeDuplicateReason = (reason: ImportDuplicateDetail['reason']) =>
-  reason === 'SameSource' ? 'saved from the same page' : 'a similar title and the same kind of ingredients'
-
-/** What to tell the member about the recipes they already have that a draft looks like; null when there are none. */
-export function buildDuplicateNotice(duplicates: readonly ImportDuplicateDetail[] | undefined): DuplicateNotice | null {
-  if (!duplicates || duplicates.length === 0) return null
-  return {
-    title: duplicates.some((d) => d.reason === 'SameSource')
-      ? 'You already have this recipe from the same page'
-      : 'This looks like a recipe you already have',
-    items: duplicates.map((d) => ({ recipeId: d.recipeId, title: d.title, why: describeDuplicateReason(d.reason), to: `/recipes/${d.recipeId}` })),
-  }
+/**
+ * The lines that tell the member about recipes they already have that a draft looks like: those saved from the same page
+ * first, then those that only look alike. Empty when there are none.
+ */
+export function buildDuplicateNotice(duplicates: readonly ImportDuplicateDetail[] | undefined): DuplicateLine[] {
+  const listUnder = (lead: string, same: boolean) => ({
+    lead,
+    items: (duplicates ?? [])
+      .filter((d) => (d.reason === 'SameSource') === same)
+      .map((d) => ({ recipeId: d.recipeId, title: d.title, to: `/recipes/${d.recipeId}` })),
+  })
+  return [listUnder('You already have this page:', true), listUnder('You may already have it:', false)].filter((line) => line.items.length > 0)
 }
