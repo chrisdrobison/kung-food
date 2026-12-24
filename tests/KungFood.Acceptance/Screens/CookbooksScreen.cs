@@ -18,8 +18,8 @@ public sealed class CookbooksScreen(Device device)
     public async Task OpenListAsync()
     {
         await device
-            .Page.GetByRole(AriaRole.Link, new() { Name = "Cookbooks", Exact = true })
-            .Locator("visible=true")
+            .Page.GetByRole(AriaRole.Navigation, new() { Name = "Main" })
+            .GetByRole(AriaRole.Link, new() { NameRegex = new Regex("^Cookbooks(, \\d+ new)?$") })
             .ClickAsync();
         await Expect(device.Page).ToHaveURLAsync(new Regex("/cookbooks$"));
         await Expect(Main.GetByText("Loading cookbooks")).ToHaveCountAsync(0);

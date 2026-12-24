@@ -52,6 +52,8 @@ public class ReadingTheAdminOverview
     {
         var ana = await RegisteredAccount.RegisterAsync(App, "Ana");
         var ben = await RegisteredAccount.RegisterAsync(App, "Ben");
+        App.Clock.Set(Noon);
+        var before = await GetOverviewAsync();
         App.Clock.Set(new DateTimeOffset(2031, 2, 27, 9, 0, 0, TimeSpan.Zero));
         await SpendAsync(ana.Caller, 5m);
         App.Clock.Set(Noon);
@@ -60,7 +62,7 @@ public class ReadingTheAdminOverview
 
         var overview = await GetOverviewAsync();
 
-        await Assert.That(overview.SpendUsd).IsEqualTo(3m);
+        await Assert.That(overview.SpendUsd - before.SpendUsd).IsEqualTo(3m);
         await Assert
             .That(overview.SpendMonthStart)
             .IsEqualTo(new DateTimeOffset(2031, 3, 1, 0, 0, 0, TimeSpan.Zero));
