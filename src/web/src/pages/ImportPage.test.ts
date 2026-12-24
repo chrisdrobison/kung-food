@@ -7,6 +7,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { pressAndWait } from '@/test/pressAndWait'
 import { household, householdId, soup } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
+import { stubViewport } from '@/test/viewport'
 
 const imports = `/api/households/${householdId}/imports`
 const recipes = `/api/households/${householdId}/recipes`
@@ -54,6 +55,9 @@ const makeDraft = (over: Partial<ImportDraftDetail> = {}): ImportDraftDetail => 
   ...over,
 })
 
+/** A draft of a text, a file or a scan: nothing reads a yield or times from those. */
+const makeUnstructuredDraft = (over: Partial<ImportDraftDetail> = {}) => makeDraft({ yield: null, prepTimeSeconds: null, sourceUrl: null, ...over })
+
 const makeDetail = (over: Partial<ImportDetail> = {}): ImportDetail => ({
   id: importId,
   url: 'https://recipes.example/pancakes',
@@ -77,7 +81,10 @@ type App = Awaited<ReturnType<typeof mountRoutedApp>>
 type Answers = Record<string, () => Response>
 const mounted: App[] = []
 
-async function open(path: string, answers: Answers = {}) {
+let viewport: ReturnType<typeof stubViewport>
+
+async function open(path: string, answers: Answers = {}, width = 1280) {
+  viewport = stubViewport(width)
   const app = await mountRoutedApp(path, { ...base, ...answers })
   mounted.push(app)
   await vi.waitFor(() => expect(app.root.querySelector('[data-page-heading]')?.textContent).not.toMatch(/^(Opening the import|Loading)/))
@@ -98,6 +105,7 @@ beforeEach(async () => {
 afterEach(() => {
   mounted.splice(0).forEach((app) => app.unmount())
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('an import of a file', () => {
@@ -117,7 +125,7 @@ describe('an import of a file', () => {
   })
 
   it('shows the file name and its text beside the draft, and labels the lines "From the file"', async () => {
-    const app = await openImportView({ draft: makeDraft({ method: 'DocumentText', sourceUrl: null }) })
+    const app = await openImportView({ draft: makeUnstructuredDraft({ method: 'DocumentText', sourceUrl: null }) })
 
     const panel = app.root.querySelector('[data-source-panel]')!
     expect(panel.querySelector('h2')!.textContent).toBe("The file's text")
@@ -127,8 +135,9 @@ describe('an import of a file', () => {
     expect(region.getAttribute('aria-label')).toBe('The text taken from the file')
     expect(region.getAttribute('tabindex')).toBe('0')
     expect(region.textContent).toContain('1 cup flour')
-    expect(panel.textContent).toContain('No steps were found in the text.')
-    expect(app.root.querySelector('[role="status"]')!.textContent).toContain("beside the file's text")
+    expect(panel.querySelector('[data-source-gaps] li')!.textContent).toBe('Instructions')
+    expect(panel.querySelector('[data-source-gaps] h3')!.textContent).toBe('Not found in the file')
+    expect(app.root.querySelector('[role="status"]')!.textContent).toContain("Check it against the file's text, then save it.")
   })
 
   it('shows a Paprika draft with its tags and the recipe beside it', async () => {
@@ -139,6 +148,7 @@ describe('an import of a file', () => {
     })
 
     const panel = app.root.querySelector('[data-source-panel]')!
+    expect(panel.querySelector('[data-source-facts] h3')!.textContent).toBe('Also in the file')
     expect(panel.querySelector('[data-source-file]')!.textContent).toBe('library.paprikarecipes')
     expect(panel.querySelector('[data-source-method]')).toBeNull()
     expect(panel.querySelector('[data-pasted-text]')!.textContent).toContain('2 cups red lentils')
@@ -150,7 +160,7 @@ describe('an import of a file', () => {
     const app = await openImportView({
       fileName: 'card.jpg',
       text: null,
-      draft: makeDraft({ method: 'ImageRead', sourceUrl: null, aiFilled: { title: true, ingredients: true, steps: true }, needsAiReview: true }),
+      draft: makeUnstructuredDraft({ method: 'ImageRead', sourceUrl: null, aiFilled: { title: true, ingredients: true, steps: true }, needsAiReview: true }),
     })
 
     const panel = app.root.querySelector('[data-source-panel]')!
@@ -158,6 +168,7 @@ describe('an import of a file', () => {
     expect(panel.querySelector('[data-source-file]')!.textContent).toBe('card.jpg')
     expect(panel.querySelector('[data-source-method]')).toBeNull()
     expect(panel.querySelector('[data-pasted-text]')).toBeNull()
+    expect(panel.querySelector('[data-source-facts]')).toBeNull()
     expect(app.root.querySelector('[data-import-source]')!.textContent).toContain('Read from your file by AI.')
     expect(app.root.querySelector('[data-ai-mark="steps"]')!.textContent).toContain('Read by AI')
     expect(app.root.querySelector('[role="status"]')!.textContent).toContain('Check it against your file')
@@ -175,14 +186,14 @@ describe('an import of a file', () => {
   })
 
   it('shows the file name as text, never as markup', async () => {
-    const app = await openImportView({ fileName: '<img src=x>.pdf', draft: makeDraft({ method: 'DocumentText', sourceUrl: null }) })
+    const app = await openImportView({ fileName: '<img src=x>.pdf', draft: makeUnstructuredDraft({ method: 'DocumentText', sourceUrl: null }) })
 
     expect(app.root.querySelector('[data-source-file]')!.textContent).toBe('<img src=x>.pdf')
     expect(app.root.querySelector('[data-source-panel] img')).toBeNull()
   })
 
   it('says in the unsplit notice, for a file too, that all the text is in the first step', async () => {
-    const app = await openImportView({ draft: makeDraft({ method: 'DocumentText', sourceUrl: null, unsplit: true }) })
+    const app = await openImportView({ draft: makeUnstructuredDraft({ method: 'DocumentText', sourceUrl: null, unsplit: true }) })
 
     expect(app.root.querySelector('[data-unsplit-notice]')!.textContent).toContain('No Ingredients or Instructions heading was found, so all the text is in the first step.')
   })
@@ -243,7 +254,7 @@ describe('a draft', () => {
   const openDraft = () =>
     open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()) })
 
-  it('shows the draft in the editor with the page beside it: a link that opens in a new tab, the method, the author, the notes and what is missing', async () => {
+  it('shows the draft in the editor with the page beside it: its host, a link that opens in a new tab, the author and what it did not say', async () => {
     const app = await openDraft()
 
     expect(app.input('Title').value).toBe('Buttermilk Pancakes')
@@ -255,13 +266,25 @@ describe('a draft', () => {
     expect(link.getAttribute('href')).toBe('https://www.recipes.example/pancakes-final')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
-    expect(link.textContent).toContain('Buttermilk Pancakes')
-    const panel = app.root.querySelector('[data-source-panel]')!.textContent!
-    expect(panel).not.toContain('JSON-LD')
-    expect(panel).toContain('Author: Jane Cook')
-    expect(panel).toContain('Keeps two days.')
-    expect(panel).toContain('No steps were found on the page.')
+    expect(link.textContent).toContain('Open the page')
+    const panel = app.root.querySelector('[data-source-panel]')!
+    expect(panel.querySelector('h2')!.textContent).toBe('The page')
+    expect(panel.textContent).toContain('recipes.example')
+    expect(panel.textContent).toContain('By Jane Cook')
+    expect(panel.textContent).not.toContain('JSON-LD')
+    expect(panel.textContent).not.toContain('Keeps two days.')
+    expect(panel.querySelector('[data-source-facts]')!.textContent).toContain('4 servings')
+    expect(panel.querySelector('[data-source-gaps] h3')!.textContent).toBe("The page didn't say")
+    expect([...panel.querySelectorAll('[data-source-gaps] li')].map((li) => li.textContent)).toEqual(['Instructions', 'Cook time'])
     expect(app.root.querySelector('iframe')).toBeNull()
+  })
+
+  it('has no "did not say" heading for a page that gave everything', async () => {
+    const complete = makeDraft({ completeness: { hasName: true, hasIngredients: true, hasSteps: true, hasImage: false }, cookTimeSeconds: 900, cookMinutes: 15 })
+    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ draft: complete })) })
+
+    expect(app.root.querySelector('[data-source-panel]')).not.toBeNull()
+    expect(app.root.querySelector('[data-source-gaps]')).toBeNull()
   })
 
   const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
@@ -312,17 +335,10 @@ describe('a draft', () => {
 
   it('offers no AI retry for a scan, which AI has read already', async () => {
     const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ draft: makeDraft({ method: 'ImageRead' }) })),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ draft: makeUnstructuredDraft({ method: 'ImageRead' }) })),
     })
 
     expect(app.button('Retry with AI')).toBeUndefined()
-  })
-
-  it('gives the review editor no photo picker of its own', async () => {
-    const app = await openDraft()
-
-    expect(app.root.querySelector('[data-recipe-photo]')).toBeNull()
-    expect(app.root.querySelector('input[type="file"][name="photo"]')).toBeNull()
   })
 
   it('moves focus to the heading when the draft appears', async () => {
@@ -639,26 +655,9 @@ describe('a draft a model filled in', () => {
 describe('a draft of a recipe the household already has', () => {
   const existing = '44444444-0000-4000-8000-000000000001'
   const sameSource = { recipeId: existing, title: 'Our pancakes', reason: 'SameSource' as const }
-  const similar = { recipeId: '44444444-0000-4000-8000-000000000002', title: 'Fluffy pancakes', reason: 'SimilarContent' as const }
   const openWith = (duplicates: ImportDetail['duplicates'], extra: Answers = {}, over: Partial<ImportDetail> = {}) =>
     open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ duplicates, ...over })), ...extra })
   const notice = (app: App) => app.root.querySelector('[data-duplicate-notice]')
-
-  it('tells the member plainly when the same page is already in the library and lists the recipe as a link', async () => {
-    const app = await openWith([sameSource])
-
-    expect(notice(app)!.textContent).toContain('You already have this recipe from the same page')
-    expect(notice(app)!.textContent).toContain('saved from the same page')
-    const link = [...notice(app)!.querySelectorAll('a')].find((a) => a.textContent === 'Our pancakes')!
-    expect(link.getAttribute('href')).toBe(`/recipes/${existing}`)
-  })
-
-  it('says a recipe only looks like one they have when no listed recipe came from the same page', async () => {
-    const app = await openWith([similar])
-
-    expect(notice(app)!.textContent).toContain('This looks like a recipe you already have')
-    expect(notice(app)!.textContent).toContain('a similar title')
-  })
 
   it('shows no notice when the draft has no duplicates', async () => {
     const app = await openWith([])
@@ -669,15 +668,16 @@ describe('a draft of a recipe the household already has', () => {
   it('announces the duplicate when the draft appears', async () => {
     const app = await openWith([sameSource])
 
-    expect(app.root.querySelector('[role="status"].sr-only')!.textContent).toContain('You already have this recipe from the same page')
+    expect(app.root.querySelector('[role="status"].sr-only')!.textContent).toContain('You already have this page: Our pancakes.')
   })
 
-  it('saves anyway with the normal Save button and sends nothing extra for the duplicate', async () => {
+  it('shows the notice, saves anyway with the normal Save button and sends nothing extra for the duplicate', async () => {
     const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
     const app = await openWith([sameSource], {
       [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
       [`GET ${recipes}/new-recipe`]: () => Response.json(created),
     })
+    expect(notice(app)).not.toBeNull()
 
     await pressAndWait(app.button('Save recipe'))
 
@@ -707,63 +707,81 @@ describe('a draft of a recipe the household already has', () => {
     await vi.waitFor(() => expect(app.root.querySelector('h1')?.textContent).toBe('Recipe not found'))
   })
 
-  it('shows the duplicate notice before the AI notice when both apply', async () => {
-    const app = await openWith(
-      [sameSource],
-      {},
-      { draft: makeDraft({ method: 'PageText', aiFilled: { title: true, ingredients: false, steps: false }, needsAiReview: true }) },
-    )
+  it('puts what to do first: where it was read from, then the buttons, the duplicate and the unsplit notice', async () => {
+    const app = await openWith([sameSource], {}, { draft: makeDraft({ unsplit: true }) })
 
-    const order = notice(app)!.compareDocumentPosition(app.root.querySelector('[data-import-source]')!)
-    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const inOrder = ['[data-import-source]', '[data-retry-with-ai]', '[data-duplicate-notice]', '[data-unsplit-notice]', '[name="title"]'].map(
+      (selector) => app.root.querySelector(selector)!,
+    )
+    inOrder.slice(1).forEach((element, index) => expect(inOrder[index]!.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
   })
 })
 
-describe('the photo copied from the page', () => {
+describe('the photo above the title', () => {
   const keptImage = { state: 'Kept', width: 1200, height: 800, version: 'abc123', failureReason: null } as const
-  const makeImportWithImage = (image: ImportDetail['image'], over: Partial<ImportDraftDetail> = {}) =>
-    makeDetail({ draft: makeDraft({ imageUrl: 'https://cdn.example/pancakes.jpg', ...over }), image })
-  const openWith = async (image: ImportDetail['image'], extra: Answers = {}) => {
-    const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeImportWithImage(image)), ...extra })
-    if (image) await vi.waitFor(() => expect(app.root.querySelector('[data-import-photo]')).not.toBeNull())
-    return app
-  }
+  const fetchingImage = { state: 'Fetching', width: 0, height: 0, version: '', failureReason: null } as const
+  const failedImage = { state: 'Failed', width: 0, height: 0, version: '', failureReason: 'The page\'s picture is too small.' } as const
   const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
-  const buildSavingRoutes = (): Answers => ({
+  const photoPath = `${recipes}/new-recipe/photo`
+  const refusePhoto = () => makeRefusalResponse(400, 'photo-invalid', 'That file is not a photo.')
+
+  const buildSavingRoutes = (put = () => new Response(null, { status: 202 })): Answers => ({
     [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
     [`GET ${recipes}/new-recipe`]: () => Response.json(created),
+    [`PUT ${photoPath}`]: put,
+    [`DELETE ${photoPath}`]: () => new Response(null, { status: 204 }),
   })
-  const keep = (app: App) => app.root.querySelector<HTMLElement>('[data-import-photo-keep] [role="checkbox"]')!
-  const saveRecipeInEditor = async (app: App) => {
-    await pressAndWait(app.button('Save recipe'))
-    return (await posted(app, recipes)[0]!.json()) as NewRecipe
+  const openWith = async (image: ImportDetail['image'], extra: Answers = buildSavingRoutes()) => {
+    const app = await open(`/recipes/import/${importId}`, {
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ draft: makeDraft({ imageUrl: 'https://cdn.example/pancakes.jpg' }), image })),
+      ...extra,
+    })
+    if (image) await vi.waitFor(() => expect(findArea(app).getAttribute('data-photo-state')).toBe(image.state.toLowerCase()))
+    return app
   }
+  const findArea = (app: App) => app.root.querySelector<HTMLElement>('[data-import-photo]')!
+  const listSent = (app: App) => app.requests.filter((r) => r.method !== 'GET').map((r) => `${r.method} ${new URL(r.url).pathname}`)
+  const readSaved = async (app: App) => (await posted(app, recipes)[0]!.json()) as NewRecipe
+  const chooseFile = async (app: App, name = 'mine.jpg') => {
+    const input = findArea(app).querySelector<HTMLInputElement>('input[type="file"]')!
+    Object.defineProperty(input, 'files', { value: [new File(['x'], name, { type: 'image/jpeg' })], configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await app.settle()
+  }
+  const countChanges = (app: App) => app.root.querySelector('[data-editor-changes]')?.textContent ?? ''
+  const readPickerLabel = (app: App) => findArea(app).querySelector('label')!.textContent!.trim()
 
-  it('shows the kept preview from our own address with Keep this photo ticked', async () => {
+  beforeAll(() => {
+    URL.createObjectURL ??= () => 'blob:preview'
+    URL.revokeObjectURL ??= () => {}
+  })
+
+  it('shows our copy of the page\'s photo above the title, to change or remove, and keeps it on save', async () => {
     const app = await openWith(keptImage)
 
-    const photo = app.root.querySelector('[data-import-photo]')!
-    expect(photo.getAttribute('data-photo-state')).toBe('kept')
-    const img = photo.querySelector('img')!
+    const img = findArea(app).querySelector('img')!
     expect(img.getAttribute('src')).toBe(`/api/households/${householdId}/imports/${importId}/image?v=abc123`)
-    expect(img.getAttribute('width')).toBe('1200')
-    expect(keep(app).getAttribute('aria-checked')).toBe('true')
-    expect(photo.textContent).toContain('Keep this photo')
-    expect(photo.textContent).not.toContain('Copied from the page')
+    expect(img.getAttribute('alt')).toBe('The photo copied from the page')
+    expect(findArea(app).compareDocumentPosition(app.input('Title')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(readPickerLabel(app)).toBe('Change photo')
+    expect(app.button('Remove photo')).toBeTruthy()
+    expect(app.root.querySelector('[data-import-photo] [role="checkbox"]')).toBeNull()
+
+    await pressAndWait(app.button('Save recipe'))
+
+    expect((await readSaved(app)).keepPhoto).toBe(true)
+    expect(listSent(app)).toEqual([`POST ${recipes}`])
   })
 
-  it('shows a Paprika recipe\'s photo with its alt text and no page to copy it from', async () => {
+  it('shows a Paprika recipe\'s photo as the one from the file', async () => {
     const app = await open(`/recipes/import/${importId}`, {
       [`GET ${imports}/${importId}`]: () =>
         Response.json(
           makeDetail({ kind: 'File', url: null, fileName: 'library.paprikarecipes', text: 'Soup', draft: makeDraft({ method: 'PaprikaFile', sourceUrl: null }), image: keptImage }),
         ),
     })
-    await vi.waitFor(() => expect(app.root.querySelector('[data-import-photo]')).not.toBeNull())
 
-    const photo = app.root.querySelector('[data-import-photo]')!
-    expect(photo.textContent).not.toContain('From the file.')
-    expect(photo.querySelector('img')!.getAttribute('alt')).toBe('The photo from the file')
+    await vi.waitFor(() => expect(findArea(app).querySelector('img')!.getAttribute('alt')).toBe('The photo from the file'))
   })
 
   it('never shows or fetches the address the page gave for its image', async () => {
@@ -774,56 +792,317 @@ describe('the photo copied from the page', () => {
     expect(app.requests.every((request) => !request.url.includes('cdn.example'))).toBe(true)
   })
 
-  it('sends keepPhoto true when it is left ticked and false once it is unticked', async () => {
-    const ticked = await openWith(keptImage, buildSavingRoutes())
-    expect((await saveRecipeInEditor(ticked)).keepPhoto).toBe(true)
-
-    const unticked = await openWith(keptImage, buildSavingRoutes())
-    keep(unticked).click()
-    await unticked.settle()
-    expect(keep(unticked).getAttribute('aria-checked')).toBe('false')
-    expect((await saveRecipeInEditor(unticked)).keepPhoto).toBe(false)
-  })
-
-  it('can be reached and changed from the keyboard', async () => {
+  it('counts removing the photo as a change that Undo takes back, and saves a removed one with no photo request', async () => {
     const app = await openWith(keptImage)
 
-    keep(app).focus()
-    expect(document.activeElement).toBe(keep(app))
-    expect(keep(app).tagName).toBe('BUTTON')
+    app.button('Remove photo').click()
+    await app.settle()
+    expect(countChanges(app)).toBe('1 change')
+    expect(app.button('Keep the photo')).toBeTruthy()
+
+    app.button('Undo').click()
+    await app.settle()
+    expect(countChanges(app)).toBe('')
+    expect(app.button('Remove photo')).toBeTruthy()
+
+    app.button('Remove photo').click()
+    await app.settle()
+    await pressAndWait(app.button('Save recipe'))
+
+    expect((await readSaved(app)).keepPhoto).toBe(false)
+    expect(listSent(app)).toEqual([`POST ${recipes}`])
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes/new-recipe'))
   })
 
-  it('shows a quiet wait while the photo is being copied, sends keepPhoto false and shows no picture', async () => {
-    const app = await openWith({ state: 'Fetching', width: 0, height: 0, version: '', failureReason: null }, buildSavingRoutes())
+  it('asks before leaving when only the photo changed', async () => {
+    const app = await openWith(keptImage)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
 
-    const photo = app.root.querySelector('[data-import-photo]')!
-    expect(photo.getAttribute('data-photo-state')).toBe('fetching')
-    expect(photo.textContent).toContain("Looking for the page's photo")
-    expect(app.root.querySelector('[data-import-photo] img')).toBeNull()
-    expect((await saveRecipeInEditor(app)).keepPhoto).toBe(false)
+    app.button('Remove photo').click()
+    await app.settle()
+    await app.router.push('/recipes')
+
+    expect(confirm).toHaveBeenCalled()
   })
 
-  it('shows one quiet line when the photo could not be copied, and no picture or box', async () => {
-    const app = await openWith(
-      { state: 'Failed', width: 0, height: 0, version: '', failureReason: 'The page\'s picture is too small to be a photo, so it was not copied.' },
-      buildSavingRoutes(),
-    )
+  it('makes the recipe and then sends it the photo the member chose instead', async () => {
+    const app = await openWith(keptImage)
 
-    const photo = app.root.querySelector('[data-import-photo]')!
-    expect(photo.getAttribute('data-photo-state')).toBe('failed')
-    expect(photo.textContent).toBe("The page's photo could not be copied.")
-    expect(app.root.querySelector('[data-import-photo] img, [data-import-photo-keep]')).toBeNull()
-    expect((await saveRecipeInEditor(app)).keepPhoto).toBe(false)
+    await chooseFile(app)
+    await pressAndWait(app.button('Save recipe'))
+
+    expect(listSent(app)).toEqual([`POST ${recipes}`, `PUT ${photoPath}`])
+    expect((await readSaved(app)).keepPhoto).toBe(true)
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/recipes/new-recipe'))
   })
 
-  it('shows nothing and sends nothing about a photo for an import that has none', async () => {
-    const app = await open(`/recipes/import/${importId}`, {
-      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()),
-      ...buildSavingRoutes(),
+  it('keeps the one recipe when that photo is refused, says so and sends only the photo again', async () => {
+    const app = await openWith(keptImage, buildSavingRoutes(refusePhoto))
+
+    await chooseFile(app)
+    await pressAndWait(app.button('Save recipe'))
+    await expectToast('The recipe was saved, but the photo was not')
+    await pressAndWait(app.button('Save recipe'))
+
+    expect(listSent(app)).toEqual([`POST ${recipes}`, `PUT ${photoPath}`, `PUT ${photoPath}`])
+    expect(app.where().fullPath).toBe(`/recipes/import/${importId}`)
+  })
+
+  it('deletes a photo removed after the recipe was made', async () => {
+    const app = await openWith(keptImage, buildSavingRoutes(refusePhoto))
+    await chooseFile(app)
+    await pressAndWait(app.button('Save recipe'))
+
+    app.button('Discard new photo').click()
+    await app.settle()
+    app.button('Remove photo').click()
+    await app.settle()
+    await pressAndWait(app.button('Save recipe'))
+
+    expect(listSent(app)).toEqual([`POST ${recipes}`, `PUT ${photoPath}`, `DELETE ${photoPath}`])
+  })
+
+  it('says the photo is being looked for, and saves without it when it has not arrived', async () => {
+    const app = await openWith(fetchingImage)
+
+    expect(findArea(app).querySelector('[role="status"]')!.textContent).toContain("Looking for the page's photo…")
+    expect(readPickerLabel(app)).toBe('Add a photo')
+    expect(findArea(app).querySelector('img')).toBeNull()
+    await pressAndWait(app.button('Save recipe'))
+
+    expect((await readSaved(app)).keepPhoto).toBe(false)
+    expect(listSent(app)).toEqual([`POST ${recipes}`])
+  })
+
+  const arriveLater = () => {
+    const answer = { image: fetchingImage as ImportDetail['image'] }
+    const routes = {
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ image: answer.image })),
+    }
+    return { answer, routes }
+  }
+
+  it('shows the photo where it was looked for when it arrives', async () => {
+    const { answer, routes } = arriveLater()
+    const app = await openWith(fetchingImage, routes)
+
+    answer.image = keptImage
+
+    await vi.waitFor(() => expect(findArea(app).querySelector('img')).not.toBeNull(), { timeout: 4000 })
+    expect(findArea(app).getAttribute('data-photo-state')).toBe('kept')
+  })
+
+  it('leaves the photo the member chose while waiting when the page\'s arrives', async () => {
+    const { answer, routes } = arriveLater()
+    const app = await openWith(fetchingImage, routes)
+    await chooseFile(app)
+
+    answer.image = keptImage
+
+    await vi.waitFor(() => expect(findArea(app).getAttribute('data-photo-state')).toBe('kept'), { timeout: 4000 })
+    expect(findArea(app).querySelector('[data-photo-preview]')).not.toBeNull()
+    expect(countChanges(app)).toBe('1 change')
+  })
+
+  it('looks for the photo again after the recipe was refused, keeping what was typed', async () => {
+    const { answer, routes } = arriveLater()
+    const app = await openWith(fetchingImage, { ...routes, [`POST ${recipes}`]: () => makeRefusalResponse(400, 'recipe-invalid', 'This is not valid.') })
+    app.type(app.input('Title'), 'Pancakes, my way')
+    await pressAndWait(app.button('Save recipe'))
+
+    answer.image = keptImage
+
+    await vi.waitFor(() => expect(findArea(app).querySelector('img')).not.toBeNull(), { timeout: 4000 })
+    expect(app.input('Title').value).toBe('Pancakes, my way')
+  })
+
+  it('stays in the editor after a refused photo, whatever the import says by then', async () => {
+    const answer = { state: 'Drafted' as ImportDetail['state'] }
+    const app = await openWith(fetchingImage, {
+      ...buildSavingRoutes(refusePhoto),
+      [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ state: answer.state, image: fetchingImage })),
+    })
+    await chooseFile(app)
+    await pressAndWait(app.button('Save recipe'))
+
+    answer.state = 'Saved'
+    await new Promise((resolve) => setTimeout(resolve, 1800))
+
+    expect(app.root.querySelector('h1')!.textContent).toBe('New recipe')
+    expect(findArea(app).querySelector('[data-photo-preview]')).not.toBeNull()
+    app.button('Discard new photo').click()
+    await app.settle()
+    expect(findArea(app).textContent).not.toContain('Looking for')
+    expect(readPickerLabel(app)).toBe('Add a photo')
+  })
+
+  it.each([
+    ['could not be copied', failedImage, false],
+    ['was never there', undefined, undefined],
+  ] as const)('offers to add a photo, with no empty box, when the page\'s %s', async (_, image, keepPhoto) => {
+    const app = await openWith(image)
+
+    expect(findArea(app).querySelector('[data-photo-picture]')).toBeNull()
+    expect(findArea(app).textContent!.includes("The page's photo could not be copied.")).toBe(image !== undefined)
+    expect(readPickerLabel(app)).toBe('Add a photo')
+    await chooseFile(app)
+    await pressAndWait(app.button('Save recipe'))
+
+    expect((await readSaved(app)).keepPhoto).toBe(keepPhoto)
+    expect(listSent(app)).toEqual([`POST ${recipes}`, `PUT ${photoPath}`])
+  })
+
+  it('sends nothing about a photo for an import with none', async () => {
+    const app = await openWith(undefined)
+
+    await pressAndWait(app.button('Save recipe'))
+
+    expect('keepPhoto' in (await readSaved(app))).toBe(false)
+    expect(listSent(app)).toEqual([`POST ${recipes}`])
+  })
+})
+
+describe('the source of a draft', () => {
+  const openDetail = (over: Partial<ImportDetail> = {}, width = 1280) =>
+    open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail(over)) }, width)
+  const openPasted = (text: string, over: Partial<ImportDraftDetail> = {}) =>
+    openDetail({ kind: 'Text', url: null, snapshot: null, text, draft: makeUnstructuredDraft({ method: 'PastedText', sourceUrl: null, ...over }) })
+  const findPanel = (root: ParentNode) => root.querySelector<HTMLElement>('[data-source-panel]')
+  const listMarks = (root: ParentNode) => [...root.querySelectorAll('[data-source-panel] mark')].map((mark) => mark.textContent)
+  const doubtful = makePageLine({ text: 'juice of ½ lemon', quantity: null, unit: null, food: 'juice of ½ lemon', note: null, doubtful: true })
+
+  it('lists every ingredient as written under its headings and highlights a line until it is checked', async () => {
+    const app = await openDetail({
+      draft: makeDraft({
+        ingredientGroups: [
+          { name: 'Batter', lines: [makePageLine()] },
+          { name: 'To serve', lines: [doubtful] },
+        ],
+      }),
     })
 
-    expect(app.root.querySelector('[data-import-photo]')).toBeNull()
-    expect('keepPhoto' in (await saveRecipeInEditor(app))).toBe(false)
+    const written = app.root.querySelector('[data-source-written]')!
+    expect([...written.querySelectorAll('h3, h4, li')].map((e) => e.textContent!.trim())).toEqual([
+      'Ingredients, as written',
+      'Batter',
+      '1 1/2 cups flour, sifted',
+      'To serve',
+      'juice of ½ lemon (to check)',
+    ])
+    expect(listMarks(app.root)).toEqual(['juice of ½ lemon'])
+
+    app.root.querySelector<HTMLButtonElement>('button[aria-label="Looks right: juice of ½ lemon"]')!.click()
+    await app.settle()
+    expect(listMarks(app.root)).toEqual([])
+
+    app.button('Undo').click()
+    await app.settle()
+    expect(listMarks(app.root)).toEqual(['juice of ½ lemon'])
+  })
+
+  it('highlights the line in pasted text, leaving the text as it was and its markup as text', async () => {
+    const pasted = 'Stew <b>night</b>\n\nIngredients\njuice of ½ lemon'
+    const app = await openPasted(pasted, { ingredientGroups: [{ name: null, lines: [doubtful] }] })
+
+    const region = app.root.querySelector('[aria-label="The text you pasted"]')!
+    expect(region.textContent).toBe(pasted)
+    expect(region.querySelector('b')).toBeNull()
+    expect(listMarks(app.root)).toEqual(['juice of ½ lemon'])
+    expect(findPanel(app.root)!.querySelector('h2')!.textContent).toBe('The pasted text')
+  })
+
+  it('stands beside the recipe on a wide screen until closed, and comes back', async () => {
+    const app = await openDetail()
+    expect(app.button('Show the page')).toBeUndefined()
+
+    app.button('Close').click()
+    await app.settle()
+    expect(findPanel(app.root)).toBeNull()
+    expect(document.activeElement).toBe(app.button('Show the page'))
+
+    app.button('Show the page').click()
+    await app.settle()
+    expect(app.button('Show the page')).toBeUndefined()
+    expect(document.activeElement).toBe(findPanel(app.root)!.querySelector('h2'))
+  })
+
+  const findSheet = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+  const showSheet = async (app: App, label = 'Show the page') => {
+    app.button(label).focus()
+    app.button(label).click()
+    await vi.waitFor(() => expect(findSheet()).not.toBeNull())
+  }
+
+  it('is not on the page of a narrower screen until asked for, and closing it keeps what was typed', async () => {
+    const app = await openDetail({}, 1024)
+    expect(findPanel(document.body)).toBeNull()
+    app.type(app.input('Title'), 'Pancakes, my way')
+
+    await showSheet(app)
+
+    expect(findSheet()!.textContent).toContain('Open the page')
+    expect([...findSheet()!.querySelectorAll('h2')].filter((h) => h.textContent!.trim() === 'The page')).toHaveLength(1)
+    findSheet()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
+    await vi.waitFor(() => expect(findSheet()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(app.button('Show the page')))
+    expect(app.input('Title').value).toBe('Pancakes, my way')
+  })
+
+  it('moves into the column, closed before or not, when the window grows while the sheet is open, without starting the recipe again', async () => {
+    const app = await openDetail({}, 1024)
+    const title = app.input('Title')
+    app.type(title, 'Pancakes, my way')
+    viewport.resize(1280)
+    await app.settle()
+    findPanel(app.root)!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
+    viewport.resize(1024)
+    await app.settle()
+    await showSheet(app)
+
+    viewport.resize(1280)
+
+    await vi.waitFor(() => expect(findSheet()).toBeNull())
+    expect(app.input('Title')).toBe(title)
+    expect(title.value).toBe('Pancakes, my way')
+    await vi.waitFor(() => expect(document.activeElement).toBe(findPanel(app.root)!.querySelector('h2')))
+  })
+
+  it('moves focus to the button when the window narrows from inside the column, and not from the recipe', async () => {
+    const app = await openDetail()
+    app.input('Title').focus()
+
+    viewport.resize(1024)
+    await app.settle()
+    expect(document.activeElement).toBe(app.input('Title'))
+
+    viewport.resize(1280)
+    await app.settle()
+    expect(document.activeElement).toBe(app.input('Title'))
+    findPanel(app.root)!.querySelector<HTMLAnchorElement>('[data-source-link]')!.focus()
+    viewport.resize(1024)
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(app.button('Show the page')))
+  })
+
+  it("moves focus from the button to the column's heading when the column takes its place", async () => {
+    const app = await openDetail({}, 1024)
+    app.button('Show the page').focus()
+
+    viewport.resize(1280)
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(findPanel(app.root)!.querySelector('h2')))
+  })
+
+  it.each([
+    ['The pasted text', 'Show the text', { kind: 'Text', url: null, snapshot: null, text: 'Stew' }, 'PastedText'],
+    ["The file's text", 'Show the text', { kind: 'File', url: null, snapshot: null, text: 'Stew', fileName: 'stew.pdf' }, 'DocumentText'],
+    ['The file', 'Show the file', { kind: 'File', url: null, snapshot: null, text: null, fileName: 'card.jpg' }, 'ImageRead'],
+  ] as const)('calls the source "%s" behind "%s"', async (name, label, over, method) => {
+    const app = await openDetail({ ...over, draft: makeUnstructuredDraft({ method }) }, 390)
+
+    await showSheet(app, label)
+
+    expect(findSheet()!.querySelector('h2')!.textContent!.trim()).toBe(name)
   })
 })
 

@@ -173,17 +173,17 @@ Feature: Importing recipes
     When I choose to import a recipe from a web address
     And I paste the address of the recipe page
     Then a draft appears titled "Smoky Lentil & Tomato Stew" with 8 ingredients and 4 steps
-    And the photo copied from the page is shown with "Keep this photo" ticked
+    And the photo copied from the page is shown
     When I save the recipe
     Then the recipe "Smoky Lentil & Tomato Stew" shows its photo from our own storage
 
-  Scenario: A member declines the page's photo and the recipe has none
+  Scenario: A member removes the page's photo and the recipe has none
     Given "Casey Cook" has created an account and is signed in
     And a recipe site publishes the page "lentil-stew" with a photo
     When I choose to import a recipe from a web address
     And I paste the address of the recipe page
-    Then the photo copied from the page is shown with "Keep this photo" ticked
-    When I untick "Keep this photo"
+    Then the photo copied from the page is shown
+    When I remove the photo from the draft
     And I save the recipe
     Then the recipe "Smoky Lentil & Tomato Stew" has no photo
 
@@ -197,7 +197,7 @@ Feature: Importing recipes
     And I open "Pear Tart" from the queue
     Then a draft appears titled "Pear Tart" with 4 ingredients and 3 steps
     And the tags "Dessert" and "Weeknight" are offered on the draft
-    And the photo from the file is shown with "Keep this photo" ticked
+    And the photo from the file is shown
     When I save the recipe
     Then I see the recipe "Pear Tart" imported from the file "library.paprikarecipes"
     And the recipe shows the tags "Dessert" and "Weeknight"

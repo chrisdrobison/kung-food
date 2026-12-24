@@ -7,24 +7,18 @@ const similar: ImportDuplicateDetail = { recipeId: 'b', title: 'Fluffy pancakes'
 
 describe('telling the member about a recipe they already have', () => {
   it('says nothing when there are no duplicates', () => {
-    expect(buildDuplicateNotice([])).toBeNull()
-    expect(buildDuplicateNotice(undefined)).toBeNull()
+    expect(buildDuplicateNotice([])).toEqual([])
+    expect(buildDuplicateNotice(undefined)).toEqual([])
   })
 
-  it('says the recipe is from the same page when any duplicate came from it, even if a similar one is listed first', () => {
-    expect(buildDuplicateNotice([similar, same])!.title).toBe('You already have this recipe from the same page')
-  })
-
-  it('says it only looks like a recipe they have when none came from the same page', () => {
-    expect(buildDuplicateNotice([similar])!.title).toBe('This looks like a recipe you already have')
-  })
-
-  it('lists each recipe in the order given, with a link to open it and the reason in words', () => {
-    const notice = buildDuplicateNotice([same, similar])!
-
-    expect(notice.items).toEqual([
-      { recipeId: 'a', title: 'Our pancakes', why: 'saved from the same page', to: '/recipes/a' },
-      { recipeId: 'b', title: 'Fluffy pancakes', why: 'a similar title and the same kind of ingredients', to: '/recipes/b' },
+  it('puts a recipe saved from the same page first and the ones that look alike on their own line', () => {
+    expect(buildDuplicateNotice([similar, same])).toEqual([
+      { lead: 'You already have this page:', items: [{ recipeId: 'a', title: 'Our pancakes', to: '/recipes/a' }] },
+      { lead: 'You may already have it:', items: [{ recipeId: 'b', title: 'Fluffy pancakes', to: '/recipes/b' }] },
     ])
+  })
+
+  it('has one line when none came from the same page', () => {
+    expect(buildDuplicateNotice([similar]).map((line) => line.lead)).toEqual(['You may already have it:'])
   })
 })

@@ -153,18 +153,16 @@ public sealed class ImportScreen(Device device)
         await Expect(chips.Filter(new() { HasText = second })).ToHaveCountAsync(1);
     }
 
-    public async Task ShouldShowThePagePhotoTickedAsync(string label)
+    public async Task ShouldShowThePagePhotoAsync()
     {
         await Expect(PagePhoto.GetByRole(AriaRole.Img))
             .ToBeVisibleAsync(new() { Timeout = 90_000 });
         await Expect(PagePhoto.GetByRole(AriaRole.Img))
             .ToHaveAttributeAsync("src", new Regex(@"^/api/households/.+/imports/.+/image\?v="));
-        await Expect(PagePhoto.GetByRole(AriaRole.Checkbox, new() { Name = label }))
-            .ToBeCheckedAsync();
     }
 
-    public Task UntickPhotoAsync(string label) =>
-        PagePhoto.GetByRole(AriaRole.Checkbox, new() { Name = label }).UncheckAsync();
+    public Task RemovePhotoAsync() =>
+        PagePhoto.GetByRole(AriaRole.Button, new() { Name = "Remove photo" }).ClickAsync();
 
     public async Task ShouldShowDraftAsync(string title, int ingredients, int steps)
     {
@@ -183,19 +181,18 @@ public sealed class ImportScreen(Device device)
 
     public async Task ShouldWarnOfADuplicateAsync()
     {
-        await Expect(DuplicateNotice)
-            .ToContainTextAsync("You already have this recipe from the same page");
+        await Expect(DuplicateNotice).ToContainTextAsync("You already have this page:");
     }
 
     public async Task ShouldNotWarnOfADuplicateAsync() =>
-        await Expect(Main.GetByText("You already have this recipe")).ToHaveCountAsync(0);
+        await Expect(Main.GetByText("You already have this page")).ToHaveCountAsync(0);
 
     public Task OpenTheExistingRecipeAsync(string title) =>
         DuplicateNotice.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
 
     public async Task ShouldLinkToTheSourceBesideTheDraftAsync(Uri address)
     {
-        var link = SourcePanel.GetByRole(AriaRole.Link, new() { Name = "Smoky Lentil" });
+        var link = SourcePanel.GetByRole(AriaRole.Link, new() { Name = "Open the page" });
         await Expect(link).ToBeVisibleAsync();
         await Expect(link).ToHaveAttributeAsync("href", address.AbsoluteUri);
         await Expect(link).ToHaveAttributeAsync("target", "_blank");

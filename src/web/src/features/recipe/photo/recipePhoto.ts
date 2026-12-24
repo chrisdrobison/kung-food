@@ -22,6 +22,15 @@ export interface PhotoFacts {
   sources: PhotoSources | null
 }
 
+/** The picture an import copied from its source, shown before there is a recipe to hold one. */
+export interface CopiedPhoto {
+  state: 'fetching' | 'kept' | 'failed'
+  width: number
+  height: number
+  src: string | null
+  fromFile: boolean
+}
+
 export interface PhotoOwner {
   householdId: string
   recipeId: string

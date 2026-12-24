@@ -9,14 +9,15 @@ import { toFailure } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
+import { useMediaQuery } from '@/ui/useMediaQuery'
 import DiscardImport from './DiscardImport.vue'
 import DuplicateNotice from './DuplicateNotice.vue'
-import ImportPhoto from './ImportPhoto.vue'
+import ImportSource from './ImportSource.vue'
 import { getImportPhotoFacts, getKeepPhotoChoice } from './importPhoto'
 import { buildDuplicateNotice } from './duplicateNotice'
 import { startImportOf } from './importSource'
 import ImportSourcePanel from './ImportSourcePanel.vue'
-import { getHost, isLinkable } from './sourceFacts'
+import { getHost, getSourceKind, isLinkable, sourceWords } from './sourceFacts'
 import RetryWithAi from './RetryWithAi.vue'
 import { useImport } from './useImport'
 
@@ -24,13 +25,59 @@ const props = defineProps<{ importId: string }>()
 
 const router = useRouter()
 const root = ref<HTMLElement | null>(null)
-const { detail, failure, phase, searching, retry } = useImport(props.importId)
+const { detail, failure, phase, searching, retry, resume, stop } = useImport(props.importId)
 const householdId = ref<string | null>(null)
-const keepPhoto = ref(true)
 onMounted(async () => {
   householdId.value = await useHouseholdStore().resolve().catch(() => null)
 })
-const photo = computed(() => getImportPhotoFacts(detail.value, householdId.value, searching.value))
+/** Set once the recipe was made without the copied photo, which then no longer lies under the member's own. */
+const madeWithoutPhoto = ref(false)
+const photo = computed(() => {
+  const facts = madeWithoutPhoto.value ? null : getImportPhotoFacts(detail.value, householdId.value, searching.value)
+  return facts && { ...facts, fromFile: file.value }
+})
+const creation = {
+  stopReading: stop,
+  resumeReading: () => void resume(),
+  notePhotoOutcome: (keptPhoto: boolean) => (madeWithoutPhoto.value = !keptPhoto),
+}
+
+const wide = useMediaQuery('(min-width: 80rem)')
+const columnOpen = ref(true)
+const sheetOpen = ref(false)
+const beside = computed(() => wide.value && columnOpen.value)
+/** Keeps focus on the source when the window crosses 80rem and the place it was in goes away. */
+watch(wide, async (now) => {
+  if (now) {
+    if (!sheetOpen.value) {
+      // The column takes the button's place.
+      if (columnOpen.value && document.activeElement?.matches('[data-show-source]')) {
+        await nextTick()
+        root.value?.querySelector<HTMLElement>('[data-source-heading]')?.focus()
+      }
+      return
+    }
+    // The closing sheet sends focus to the column's heading.
+    columnOpen.value = true
+    sheetOpen.value = false
+  } else if (root.value?.querySelector('[data-source-panel]')?.contains(document.activeElement)) {
+    await nextTick()
+    root.value.querySelector<HTMLElement>('[data-show-source]')?.focus()
+  }
+})
+
+async function showSource() {
+  if (!wide.value) return void (sheetOpen.value = true)
+  columnOpen.value = true
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('[data-source-heading]')?.focus()
+}
+
+async function closeColumn() {
+  columnOpen.value = false
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('[data-show-source]')?.focus()
+}
 const parentLink = computed(() =>
   detail.value?.parentId ? { name: 'import', params: { importId: detail.value.parentId } } : null,
 )
@@ -47,6 +94,7 @@ const bookmarkable = computed(
     ['BadStatus', 'Unreachable', 'TimedOut'].includes(detail.value?.failure?.code ?? ''),
 )
 const scan = computed(() => detail.value?.draft?.method === 'ImageRead')
+const sourceKind = computed(() => (detail.value?.draft ? getSourceKind(detail.value.draft, pasted.value, file.value) : 'page'))
 const textToRead = computed(() => !['ImageRead', 'PaprikaFile'].includes(detail.value?.draft?.method ?? ''))
 const aiReadings = ref(0)
 const fileName = computed(() => detail.value?.fileName ?? '')
@@ -73,7 +121,11 @@ const announcement = computed(() => {
     case 'discarded':
       return 'This import was discarded.'
     case 'drafted':
-      return `${aiReadings.value > 0 ? 'AI read the recipe again.' : 'The recipe was read.'} ${duplicates.value ? `${duplicates.value.title}. ` : ''}${scan.value ? 'Check it against your file, then save it.' : `Review it beside the ${file.value ? "file's text" : pasted.value ? 'text' : 'page'} and save it.`}`
+      return [
+        aiReadings.value > 0 ? 'AI read the recipe again.' : 'The recipe was read.',
+        ...duplicates.value.map((line) => `${line.lead} ${line.items.map((item) => item.title).join(', ')}.`),
+        `Check it against ${scan.value ? 'your file' : `the ${file.value ? "file's text" : pasted.value ? 'text' : 'page'}`}, then save it.`,
+      ].join(' ')
     case 'saved':
       return 'A recipe was already saved from this import.'
     case 'recipeDeleted':
@@ -101,7 +153,7 @@ const readFrom = computed(() => {
 
 const imported = computed(() =>
   detail.value?.draft
-    ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value, file.value), ai: getAiReview(detail.value.draft), keepPhoto: () => getKeepPhotoChoice(detail.value, keepPhoto.value), from: readFrom.value }
+    ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value, file.value), ai: getAiReview(detail.value.draft), keepPhoto: (removed: boolean) => getKeepPhotoChoice(detail.value, !removed), creation, from: readFrom.value }
     : null,
 )
 
@@ -139,28 +191,29 @@ async function retryImport() {
   <div ref="root">
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
 
-    <RecipeEditor v-if="phase === 'drafted' && imported" :key="aiReadings" :imported="imported">
-      <template v-if="duplicates || detail!.draft!.unsplit || parentLink || photo || textToRead" #notice>
-        <div v-if="parentLink">
-          <AppButton variant="quiet" :label="`Back to the other recipes in this ${file ? 'file' : 'text'}`" :to="parentLink" data-back-to-choice />
+    <RecipeEditor v-if="phase === 'drafted' && imported" :key="aiReadings" :imported="imported" :copied-photo="photo" :column-open="beside">
+      <template #notice>
+        <div v-if="!beside || textToRead || parentLink" class="flex flex-wrap gap-3">
+          <AppButton v-if="!beside" variant="secondary" :icon="readFrom?.icon ?? 'lucide:link'" :label="sourceWords[sourceKind].show" data-show-source @click="showSource" />
+          <RetryWithAi v-if="textToRead" :import-id="importId" @read="readWithAi" />
+          <AppButton v-if="parentLink" variant="quiet" :label="`Back to the other recipes in this ${file ? 'file' : 'text'}`" :to="parentLink" data-back-to-choice />
         </div>
-        <ImportPhoto v-if="photo" v-model:keep="keepPhoto" :photo="photo" :of-file="file" />
-        <div v-if="textToRead">
-          <RetryWithAi :import-id="importId" @read="readWithAi" />
-        </div>
-        <DuplicateNotice v-if="duplicates" :notice="duplicates" />
+        <DuplicateNotice v-if="duplicates.length > 0" :lines="duplicates" />
         <AppAlert v-if="detail!.draft!.unsplit" tone="caution" title="This text could not be split" data-unsplit-notice>
           No Ingredients or Instructions heading was found, so all the text is in the first step.
         </AppAlert>
       </template>
-      <template #aside>
-        <ImportSourcePanel
-          :draft="detail!.draft!"
-          :source-url="sourceUrl"
-          :pasted-text="pasted ? (detail!.text ?? '') : undefined"
-          :file-name="file ? fileName : undefined"
-          :drive-file-id="file ? detail!.driveFileId : undefined"
-        />
+      <template #aside="{ toCheck }">
+        <ImportSource v-model:sheet="sheetOpen" :name="sourceWords[sourceKind].name" :column="beside" @close="closeColumn">
+          <ImportSourcePanel
+            :draft="detail!.draft!"
+            :source-url="sourceUrl"
+            :pasted-text="pasted ? (detail!.text ?? '') : undefined"
+            :file-name="file ? fileName : undefined"
+            :drive-file-id="file ? detail!.driveFileId : undefined"
+            :to-check="toCheck"
+          />
+        </ImportSource>
       </template>
     </RecipeEditor>
 

@@ -34,3 +34,5 @@ Issue 142. A recipe page names a hero image in its structured data. The draft ca
 3. **Copying the original to a new blob on save.** Moving ownership is one row change and cannot leave two copies.
 
 Added later: see [ADR 0162](0162-an-import-ignores-robots-txt.md). robots.txt is no longer read for a photo either.
+
+Added later: see [ADR 0184](0184-check-an-import-with-its-photo-and-source.md). The checkbox of item 6 is replaced by the editor's photo buttons.

@@ -33,3 +33,5 @@ Issue 140, step 7 of [plan 03](../plans/03-import.md): importing a recipe the ho
 2. **A server-side confirmation to save a duplicate.** The member is told; the review screen is the confirmation.
 3. **The image perceptual hash of the plan's step 7.** Recipes keep no images yet (issue 142), so there is nothing to hash.
 4. **A model to judge sameness.** Slow, costs money, and the decision is cheap to make by rule.
+
+Added later: see [ADR 0184](0184-check-an-import-with-its-photo-and-source.md). The notice of item 8 is plain lines in new words.

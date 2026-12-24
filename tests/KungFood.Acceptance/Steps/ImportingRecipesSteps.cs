@@ -41,12 +41,11 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     public Task GivenARecipeSitePublishesWithAPhoto(string page) =>
         site.PublishAsync(page, withPhoto: true);
 
-    [Then("the photo copied from the page is shown with {string} ticked")]
-    public Task ThenThePagePhotoIsShown(string label) =>
-        screens.Import.ShouldShowThePagePhotoTickedAsync(label);
+    [Then("the photo copied from the page is shown")]
+    public Task ThenThePagePhotoIsShown() => screens.Import.ShouldShowThePagePhotoAsync();
 
-    [When("I untick {string}")]
-    public Task WhenIUntick(string label) => screens.Import.UntickPhotoAsync(label);
+    [When("I remove the photo from the draft")]
+    public Task WhenIRemoveThePhoto() => screens.Import.RemovePhotoAsync();
 
     [Then("the recipe {string} shows its photo from our own storage")]
     public Task ThenTheRecipeShowsItsOwnPhoto(string title) =>
@@ -104,9 +103,8 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     public Task ThenTheTagsAreOffered(string first, string second) =>
         screens.Import.ShouldOfferTagsAsync(first, second);
 
-    [Then("the photo from the file is shown with {string} ticked")]
-    public Task ThenTheFilePhotoIsShown(string label) =>
-        screens.Import.ShouldShowThePagePhotoTickedAsync(label);
+    [Then("the photo from the file is shown")]
+    public Task ThenTheFilePhotoIsShown() => screens.Import.ShouldShowThePagePhotoAsync();
 
     [Then("I am told the file holds {int} recipes")]
     public Task ThenTheFileHolds(int count) => screens.Import.ShouldOfferAChoiceOfAsync(count);

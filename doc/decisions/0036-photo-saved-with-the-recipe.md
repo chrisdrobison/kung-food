@@ -32,3 +32,5 @@ One rule for the editor: nothing is stored until Save, photo included. The sente
 2. **Keeping the immediate send and only adding a photo to a new recipe.** The editor would keep two rules.
 
 Added later: see [ADR 0128](0128-crop-and-rotate-in-the-browser.md): the held photo can be taken with the camera and cropped and rotated before Save.
+
+Added later: see [ADR 0184](0184-check-an-import-with-its-photo-and-source.md). The import review editor has the photo area, in place of the checkbox of item 6.
