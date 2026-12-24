@@ -95,15 +95,15 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
             ? CreatedAtRoute(
                 "GetCookbook",
                 new { householdId, cookbookId = created.Value.Id },
-                created.Value.ToListItem()
+                created.Value.ToNewListItem()
             )
             : ToRefusal(created);
     }
 
-    /// <summary>Renames a cookbook and replaces its description.</summary>
+    /// <summary>Renames a cookbook, replaces its description and, when one is given, its colour.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="cookbookId">The cookbook's id.</param>
-    /// <param name="request">What the name and description become.</param>
+    /// <param name="request">What the name, description and colour become.</param>
     /// <response code="200">The cookbook as changed.</response>
     /// <response code="400">The name is blank or over 80 characters, or the description is over 500, or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
@@ -122,16 +122,81 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
         CancellationToken cancellationToken
     )
     {
-        var updated = await bus.InvokeAsync<Result<Cookbook>>(
+        var updated = await bus.InvokeAsync<Result<CookbookListing>>(
             new UpdateCookbook(
                 HttpContext.GetCaller(),
                 cookbookId,
                 request.Name ?? "",
-                request.Description
+                request.Description,
+                request.Colour?.ToDomain()
             ),
             cancellationToken
         );
         return updated.IsSuccess ? Ok(updated.Value.ToListItem()) : ToRefusal(updated);
+    }
+
+    /// <summary>Chooses which recipe's picture a cookbook shows.</summary>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="request">The recipe, or null to go back to the first with a photo.</param>
+    /// <response code="204">The cookbook shows that recipe's picture while the recipe is in it.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, no such cookbook in it, or the recipe is not in the cookbook.</response>
+    [HttpPut("cookbooks/{cookbookId:guid}/cover", Name = "SetCookbookCover")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> SetCover(
+        Guid householdId,
+        Guid cookbookId,
+        CookbookCoverChange request,
+        CancellationToken cancellationToken
+    )
+    {
+        var set = await bus.InvokeAsync<Result>(
+            new SetCookbookCover(HttpContext.GetCaller(), cookbookId, request.RecipeId),
+            cancellationToken
+        );
+        return set.IsSuccess ? NoContent() : ToRefusal(set);
+    }
+
+    /// <summary>Says that recipes found as likely duplicates are different, or takes that back.</summary>
+    /// <remarks>
+    /// It is kept for the household, for every two of the recipes, and holds in every cookbook. Marking recipes already marked is fine.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="cookbookId">The cookbook's id.</param>
+    /// <param name="request">The recipes and which way.</param>
+    /// <response code="204">The household's pairs are as asked.</response>
+    /// <response code="400">The request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such cookbook in it.</response>
+    /// <response code="409">The ids are not 2 to 50 recipes of the cookbook, each once. Nothing changed.</response>
+    [HttpPut("cookbooks/{cookbookId:guid}/duplicates/different", Name = "SetRecipesDifferent")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, Problems.ContentType)]
+    public async Task<ActionResult> SetDifferent(
+        Guid householdId,
+        Guid cookbookId,
+        CookbookDifferentRecipes request,
+        CancellationToken cancellationToken
+    )
+    {
+        var set = await bus.InvokeAsync<Result>(
+            new SetRecipesDifferent(
+                HttpContext.GetCaller(),
+                cookbookId,
+                request.RecipeIds ?? [],
+                request.Different
+            ),
+            cancellationToken
+        );
+        return set.IsSuccess ? NoContent() : ToRefusal(set);
     }
 
     /// <summary>Deletes a cookbook. Its recipes are kept.</summary>
@@ -596,6 +661,13 @@ public sealed class CookbooksController(IMessageBus bus) : ControllerBase
                     Problems.CookbookSectionsMismatch.Status,
                     Problems.CookbookSectionsMismatch.CreateProblemDetails(
                         "Those sections no longer fit the cookbook. Read it again."
+                    )
+                );
+            case CookbookDuplicatesMismatch:
+                return StatusCode(
+                    Problems.CookbookDuplicatesMismatch.Status,
+                    Problems.CookbookDuplicatesMismatch.CreateProblemDetails(
+                        "Those recipes no longer fit the cookbook. Read it again."
                     )
                 );
             case SuggestedTagsMismatch:

@@ -64,7 +64,7 @@ The editor edits this structure directly:
 
 ## Cookbooks
 
-A cookbook is a named, ordered collection of a household's recipes: a name of 1 to 80 characters (unique in the household by `TextKey`, case and accent blind), an optional description of up to 500, and up to 500 recipes in the cookbook's own order. A recipe can be in many cookbooks and does not know them, so recipe versions are unchanged. A cookbook can be created, renamed, described, deleted (the recipes stay), filled from the cookbook page or the recipe page and put in order by drag or by keyboard; deleting a recipe takes it out of every cookbook. Online only. See [ADR 0041](../decisions/0041-cookbooks.md).
+A cookbook is a named, ordered collection of a household's recipes: a name of 1 to 80 characters (unique in the household by `TextKey`, case and accent blind), an optional description of up to 500, and up to 500 recipes in the cookbook's own order. A recipe can be in many cookbooks and does not know them, so recipe versions are unchanged. A cookbook can be created, renamed, described, deleted (the recipes stay), filled from the cookbook page or the recipe page and put in order by drag or by keyboard; deleting a recipe takes it out of every cookbook. It has one of six colours and a cover picture, which is one of its recipes ([ADR 0182](../decisions/0182-a-shelf-of-covers-and-panels-for-a-cookbook.md)). Online only. See [ADR 0041](../decisions/0041-cookbooks.md).
 
 ## Eaters
 

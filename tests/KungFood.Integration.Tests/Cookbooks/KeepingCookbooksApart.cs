@@ -31,7 +31,7 @@ public class KeepingCookbooksApart
                 await App.Send<Result<CookbookContents>>(new GetCookbook(alex, cookbook.Id))
             ).ToResult(),
             (
-                await App.Send<Result<Cookbook>>(
+                await App.Send<Result<CookbookListing>>(
                     new UpdateCookbook(alex, cookbook.Id, "Mine now", null)
                 )
             ).ToResult(),

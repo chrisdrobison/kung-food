@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224150409_AddImportFoundCount";
+    public override string LastMigrationId => "20261224150748_CookbookCovers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -623,6 +623,14 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
+                b.Property<string>("Colour")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<Guid?>("CoverRecipeId")
+                    .HasColumnType("uuid");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -720,6 +728,27 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("CookbookSections", t =>
                     {
                         t.HasCheckConstraint("CK_CookbookSections_Position", "\"Position\" >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Cookbooks.DifferentRecipePair", b =>
+            {
+                b.Property<Guid>("HouseholdId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("FirstRecipeId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("SecondRecipeId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("HouseholdId", "FirstRecipeId", "SecondRecipeId");
+
+                b.HasIndex("HouseholdId", "SecondRecipeId");
+
+                b.ToTable("DifferentRecipes", t =>
+                    {
+                        t.HasCheckConstraint("CK_DifferentRecipes_Order", "\"FirstRecipeId\" < \"SecondRecipeId\"");
                     });
             });
 
@@ -2637,6 +2666,21 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("KungFood.DataSources.Postgres.Cookbooks.Cookbook", null)
                     .WithMany()
                     .HasForeignKey("HouseholdId", "CookbookId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("KungFood.DataSources.Postgres.Cookbooks.DifferentRecipePair", b =>
+            {
+                b.HasOne("KungFood.DataSources.Postgres.Recipes.Recipe", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "FirstRecipeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("KungFood.DataSources.Postgres.Recipes.Recipe", null)
+                    .WithMany()
+                    .HasForeignKey("HouseholdId", "SecondRecipeId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

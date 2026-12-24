@@ -3,6 +3,7 @@ import { nextTick, ref, watch } from 'vue'
 import { useOnline } from '@/features/export/useOnline'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
@@ -40,49 +41,44 @@ async function confirmOff() {
   await turnOff()
   asking.value = false
   await nextTick()
-  root.value?.querySelector<HTMLElement>('[data-public-page-on]')?.focus()
+  root.value?.querySelector<HTMLElement>('[data-public-page-on] [role="checkbox"]')?.focus()
+}
+
+/** The box shows what the server has, so a press only asks for the change. */
+function handlePress(on: boolean) {
+  if (on) void turnOnAndShow()
+  else asking.value = true
 }
 
 const copyLink = () => copy(root.value?.querySelector<HTMLInputElement>('[data-public-page-link]') ?? null)
 </script>
 
 <template>
-  <section ref="root" class="space-y-3" aria-labelledby="public-page-heading" data-public-page>
+  <section ref="root" class="space-y-3 border-t border-line pt-4" aria-label="Public page" data-public-page>
     <p class="sr-only" role="status" aria-live="polite" data-public-page-announcement>{{ announcement }}</p>
-    <h3 id="public-page-heading" class="font-semibold">{{ publicPageHeading }}</h3>
-    <div class="flex items-center gap-1">
-      <p>{{ publicPageLine }}</p>
-      <AppInfo label="About the public page"><p>{{ publicPageInfo }}</p></AppInfo>
+    <div data-public-page-on>
+      <AppCheckbox
+        :label="publicPageHeading"
+        :model-value="!!link"
+        :disabled="!online || !loaded || working"
+        :describedby="online ? undefined : 'cookbook-share-offline'"
+        @update:model-value="handlePress"
+      />
+      <div class="flex items-center gap-1">
+        <p class="text-ink-muted">{{ publicPageLine }}</p>
+        <AppInfo label="About the public page"><p>{{ publicPageInfo }}</p></AppInfo>
+      </div>
     </div>
 
     <AppAlert v-if="problem && !loaded" data-public-page-problem>{{ problem }}</AppAlert>
 
-    <template v-if="loaded || !online">
-      <div v-if="link" class="space-y-3" data-public-page-made>
-        <AppField label="Public link" :model-value="link" readonly autocomplete="off" :input-attrs="{ 'data-public-page-link': '' }" />
-        <div class="flex flex-wrap gap-2">
-          <AppButton variant="secondary" label="Copy link" data-public-page-copy @click="copyLink" />
-          <AppButton variant="secondary" label="Open page" external new-tab :to="link" data-public-page-open />
-          <AppButton
-            variant="quiet"
-            label="Turn off"
-            :disabled="!online || working"
-            :aria-describedby="online ? undefined : 'cookbook-share-offline'"
-            data-public-page-off
-            @click="asking = true"
-          />
-        </div>
+    <div v-if="link" class="space-y-3" data-public-page-made>
+      <AppField label="Public link" :model-value="link" readonly autocomplete="off" :input-attrs="{ 'data-public-page-link': '' }" />
+      <div class="flex flex-wrap gap-2">
+        <AppButton variant="secondary" label="Copy link" data-public-page-copy @click="copyLink" />
+        <AppButton variant="secondary" label="Open page" external new-tab :to="link" data-public-page-open />
       </div>
-      <AppButton
-        v-else
-        label="Turn on"
-        :disabled="!online"
-        :loading="working"
-        :aria-describedby="online ? undefined : 'cookbook-share-offline'"
-        data-public-page-on
-        @click="turnOnAndShow"
-      />
-    </template>
+    </div>
 
     <AppDialog v-model:open="asking" :title="turnOffQuestion">
       <p data-public-page-warning>{{ turnOffWarning }}</p>

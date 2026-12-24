@@ -5,6 +5,7 @@ using KungFood.Domain.Cookbooks;
 using KungFood.Domain.Models;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Interactors.Models;
+using KungFood.Interactors.Recipes;
 using KungFood.Repositories;
 using Wolverine.Attributes;
 
@@ -16,14 +17,30 @@ public static class CookbooksHandlers
     public static async Task<IReadOnlyList<CookbookListing>> Handle(
         ListCookbooks query,
         ICookbookRepository cookbooks,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
+        ICookbookShareRepository shares,
+        IHouseholdRepository households,
         CancellationToken cancellationToken
-    ) => await cookbooks.ListAsync(query.Caller.HouseholdId, cancellationToken);
+    ) =>
+        await CookbookListingReading.ReadListingsAsync(
+            query.Caller.HouseholdId,
+            await cookbooks.ListAsync(query.Caller.HouseholdId, cancellationToken),
+            recipes,
+            photos,
+            shares,
+            households,
+            cancellationToken
+        );
 
     public static async Task<Result<CookbookContents>> Handle(
         GetCookbook query,
         ICookbookRepository cookbooks,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
+        ICookLogRepository cookLog,
+        IHouseholdRepository households,
+        IEaterRepository eaters,
         CancellationToken cancellationToken
     )
     {
@@ -37,11 +54,18 @@ public static class CookbooksHandlers
         return Result.Ok(
             new CookbookContents(
                 cookbook,
-                await CookbookRecipes.ListAsync(
+                await RecipeListingCooking.AddCookingAsync(
                     householdId,
-                    cookbook,
-                    recipes,
-                    photos,
+                    await CookbookRecipes.ListAsync(
+                        householdId,
+                        cookbook,
+                        recipes,
+                        photos,
+                        cancellationToken
+                    ),
+                    cookLog,
+                    households,
+                    eaters,
                     cancellationToken
                 )
             )
@@ -100,7 +124,12 @@ public static class CookbooksHandlers
             now,
             now,
             []
-        );
+        )
+        {
+            Colour = CookbookColours.PickLeastUsed(
+                (await cookbooks.ListAsync(householdId, cancellationToken)).Select(c => c.Colour)
+            ),
+        };
         return
             await cookbooks.FindIdByNameKeyAsync(householdId, cookbook.NameKey, cancellationToken)
                 is not null
@@ -109,9 +138,13 @@ public static class CookbooksHandlers
             : Result.Ok(cookbook);
     }
 
-    public static async Task<Result<Cookbook>> Handle(
+    public static async Task<Result<CookbookListing>> Handle(
         UpdateCookbook command,
         ICookbookRepository cookbooks,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
+        ICookbookShareRepository shares,
+        IHouseholdRepository households,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -121,14 +154,17 @@ public static class CookbooksHandlers
             await cookbooks.FindAsync(householdId, command.CookbookId, cancellationToken)
             is not { } current
         )
-            return Result.Fail<Cookbook>(new NoSuchCookbook());
+            return Result.Fail<CookbookListing>(new NoSuchCookbook());
         if (FindCookbookRefusal(command.Name, command.Description) is { } refusal)
-            return Result.Fail<Cookbook>(refusal);
+            return Result.Fail<CookbookListing>(refusal);
 
         var updated = current with
         {
             Name = CookbookRules.CleanName(command.Name),
             Description = CookbookRules.CleanDescription(command.Description),
+            // A number outside the enum binds from JSON; it changes nothing.
+            Colour =
+                command.Colour is { } colour && Enum.IsDefined(colour) ? colour : current.Colour,
             UpdatedAt = clock.GetUtcNow(),
         };
         var holder = await cookbooks.FindIdByNameKeyAsync(
@@ -136,11 +172,22 @@ public static class CookbooksHandlers
             updated.NameKey,
             cancellationToken
         );
-        return
+        if (
             (holder is not null && holder != current.Id)
             || !await cookbooks.UpdateDetailsAsync(householdId, updated, cancellationToken)
-            ? Result.Fail<Cookbook>(new CookbookNameTaken())
-            : Result.Ok(updated);
+        )
+            return Result.Fail<CookbookListing>(new CookbookNameTaken());
+
+        var listings = await CookbookListingReading.ReadListingsAsync(
+            householdId,
+            [updated],
+            recipes,
+            photos,
+            shares,
+            households,
+            cancellationToken
+        );
+        return Result.Ok(listings[0]);
     }
 
     public static async Task<Result> Handle(
@@ -155,6 +202,56 @@ public static class CookbooksHandlers
         )
             ? Result.Ok()
             : Result.Fail(new NoSuchCookbook());
+
+    public static async Task<Result> Handle(
+        SetCookbookCover command,
+        ICookbookRepository cookbooks,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await cookbooks.FindAsync(householdId, command.CookbookId, cancellationToken)
+            is not { } cookbook
+        )
+            return Result.Fail(new NoSuchCookbook());
+        if (command.RecipeId is { } recipeId && !cookbook.RecipeIds.Contains(recipeId))
+            return Result.Fail(new NoSuchRecipe());
+
+        return await cookbooks.SetCoverAsync(
+            householdId,
+            command.CookbookId,
+            command.RecipeId,
+            clock.GetUtcNow(),
+            cancellationToken
+        )
+            ? Result.Ok()
+            : Result.Fail(new NoSuchCookbook());
+    }
+
+    public static async Task<Result> Handle(
+        SetRecipesDifferent command,
+        ICookbookRepository cookbooks,
+        IDifferentRecipesRepository different,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = command.Caller.HouseholdId;
+        if (
+            await cookbooks.FindAsync(householdId, command.CookbookId, cancellationToken)
+            is not { } cookbook
+        )
+            return Result.Fail(new NoSuchCookbook());
+        if (!CookbookRules.IsDifferentMarkFor(command.RecipeIds, cookbook))
+            return Result.Fail(new CookbookDuplicatesMismatch());
+
+        if (command.Different)
+            await different.RememberAllAsync(householdId, command.RecipeIds, cancellationToken);
+        else
+            await different.ForgetAllAsync(householdId, command.RecipeIds, cancellationToken);
+        return Result.Ok();
+    }
 
     public static async Task<Result> Handle(
         AddRecipeToCookbook command,
@@ -290,6 +387,7 @@ public static class CookbooksHandlers
         FindCookbookDuplicates query,
         ICookbookRepository cookbooks,
         IRecipeRepository recipes,
+        IDifferentRecipesRepository different,
         CancellationToken cancellationToken
     )
     {
@@ -309,7 +407,8 @@ public static class CookbooksHandlers
                     householdId,
                     cookbook.RecipeIds,
                     cancellationToken
-                )
+                ),
+                await different.ListAmongAsync(householdId, cookbook.RecipeIds, cancellationToken)
             )
         );
     }

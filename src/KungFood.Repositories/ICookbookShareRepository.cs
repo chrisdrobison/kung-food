@@ -72,6 +72,12 @@ public interface ICookbookShareRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Each household that has accepted one of the household's cookbooks, with the cookbook.</summary>
+    Task<IReadOnlyList<CookbookShareReader>> ListAcceptedReadersAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>The reading household stops reading the cookbook. False when it did not.</summary>
     Task<bool> LeaveAsync(
         Guid householdId,

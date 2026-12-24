@@ -1,3 +1,5 @@
+using KungFood.Domain.Cookbooks;
+
 namespace KungFood.DataSources.Postgres.Cookbooks;
 
 public sealed class Cookbook
@@ -11,6 +13,11 @@ public sealed class Cookbook
     public string NameKey { get; set; } = "";
 
     public string? Description { get; set; }
+
+    public CookbookColour Colour { get; set; }
+
+    /// <summary>The recipe chosen for the picture. Not a foreign key: it is kept when the recipe is taken out of the cookbook.</summary>
+    public Guid? CoverRecipeId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

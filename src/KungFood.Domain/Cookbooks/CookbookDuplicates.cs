@@ -11,11 +11,12 @@ public static class CookbookDuplicates
 
     /// <summary>
     /// The groups of two or more recipes among <paramref name="recipeIds"/> that look alike, in the order of their first recipe.
-    /// A recipe with no fingerprint is left out.
+    /// A recipe with no fingerprint is left out, and two recipes of a pair in <paramref name="different"/> are never linked to each other.
     /// </summary>
     public static IReadOnlyList<DuplicateGroup> Find(
         IReadOnlyList<Guid> recipeIds,
-        IReadOnlyList<RecipeFingerprint> fingerprints
+        IReadOnlyList<RecipeFingerprint> fingerprints,
+        IReadOnlySet<RecipePair>? different = null
     )
     {
         var byId = fingerprints.GroupBy(f => f.Id).ToDictionary(g => g.Key, g => g.First());
@@ -29,7 +30,10 @@ public static class CookbookDuplicates
         var linked = new List<(int A, int B, LookalikeReason Reason)>();
         for (var a = 0; a < recipes.Length; a++)
         for (var b = a + 1; b < recipes.Length; b++)
-            if (FindLookalikeReason(recipes[a], recipes[b]) is { } reason)
+            if (
+                different?.Contains(new RecipePair(recipes[a].Id, recipes[b].Id)) != true
+                && FindLookalikeReason(recipes[a], recipes[b]) is { } reason
+            )
             {
                 linked.Add((a, b, reason));
                 parent[FindRoot(parent, a)] = FindRoot(parent, b);

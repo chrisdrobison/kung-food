@@ -93,6 +93,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<CookbookSection> CookbookSections => Set<CookbookSection>();
 
+    public DbSet<DifferentRecipePair> DifferentRecipes => Set<DifferentRecipePair>();
+
     public DbSet<CookLogEntry> CookLogEntries => Set<CookLogEntry>();
 
     public DbSet<CookLogVerdict> CookLogVerdicts => Set<CookLogVerdict>();
@@ -545,6 +547,7 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             cookbook
                 .Property(c => c.Description)
                 .HasMaxLength(Domain.Cookbooks.CookbookRules.DescriptionMaxLength);
+            cookbook.Property(c => c.Colour).HasConversion<string>().HasMaxLength(10);
             cookbook
                 .HasIndex(c => new { c.HouseholdId, c.NameKey })
                 .HasDatabaseName(CookbookEntityNames.NameIndex)
@@ -553,6 +556,31 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 .HasOne<Household>()
                 .WithMany()
                 .HasForeignKey(c => c.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DifferentRecipePair>(pair =>
+        {
+            pair.ToTable("DifferentRecipes", table =>
+                table.HasCheckConstraint(
+                    "CK_DifferentRecipes_Order",
+                    "\"FirstRecipeId\" < \"SecondRecipeId\""
+                )
+            );
+            pair.HasKey(p => new
+            {
+                p.HouseholdId,
+                p.FirstRecipeId,
+                p.SecondRecipeId,
+            });
+            pair.HasIndex(p => new { p.HouseholdId, p.SecondRecipeId });
+            pair.HasOne<Recipe>()
+                .WithMany()
+                .HasForeignKey(p => new { p.HouseholdId, p.FirstRecipeId })
+                .OnDelete(DeleteBehavior.Cascade);
+            pair.HasOne<Recipe>()
+                .WithMany()
+                .HasForeignKey(p => new { p.HouseholdId, p.SecondRecipeId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

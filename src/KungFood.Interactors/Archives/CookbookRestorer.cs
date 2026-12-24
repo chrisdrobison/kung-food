@@ -47,7 +47,10 @@ internal sealed class CookbookRestorer(
             return;
         }
 
-        foreach (var (typed, description, recipes, sectionNames) in books)
+        var colours = (await cookbooks.ListAsync(householdId, cancellationToken))
+            .Select(c => c.Colour)
+            .ToList();
+        foreach (var (typed, description, recipes, sectionNames, colour, coverId) in books)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var name = CookbookRules.CleanName(typed);
@@ -88,9 +91,14 @@ internal sealed class CookbookRestorer(
                             [.. inSection[x.Key].Select(r => r.Id)]
                         )),
                     ]
-                );
+                )
+                {
+                    Colour = colour ?? CookbookColours.PickLeastUsed(colours),
+                    CoverRecipeId = kept.Any(r => r.Id == coverId) ? coverId : null,
+                };
                 if (await cookbooks.AddAsync(householdId, made, cancellationToken))
                 {
+                    colours.Add(made.Colour);
                     Made.Add(name);
                     if (kept.Count < recipes.Count)
                         ReportFullCookbook(name);
@@ -188,7 +196,14 @@ internal sealed class CookbookRestorer(
                     && recipeByPath.TryGetValue(path, out var id)
                     && !recipes.Any(r => r.Id == id)
                 )
-                    recipes.Add(new ArchivedCookbookRecipe(id, ReadString(recipe, "section")));
+                    recipes.Add(
+                        new ArchivedCookbookRecipe(
+                            id,
+                            ReadString(recipe, "section"),
+                            recipe.TryGetProperty("cover", out var cover)
+                                && cover.ValueKind == JsonValueKind.True
+                        )
+                    );
 
             List<string> sections = [];
             if (
@@ -208,7 +223,12 @@ internal sealed class CookbookRestorer(
                     RejectNul(book.GetProperty("name").GetString() ?? ""),
                     ReadString(book, "description"),
                     recipes,
-                    sections
+                    sections,
+                    book.TryGetProperty("colour", out var colour)
+                    && colour.ValueKind == JsonValueKind.String
+                        ? CookbookColours.FindByName(colour.GetString())
+                        : null,
+                    recipes.FirstOrDefault(r => r.IsCover)?.Id
                 )
             );
         }

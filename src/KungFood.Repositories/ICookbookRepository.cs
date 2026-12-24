@@ -8,8 +8,8 @@ namespace KungFood.Repositories;
 /// </summary>
 public interface ICookbookRepository
 {
-    /// <summary>The household's cookbooks by name, then id, each with how many recipes it holds.</summary>
-    Task<IReadOnlyList<CookbookListing>> ListAsync(
+    /// <summary>Every cookbook of the household, as <see cref="FindAsync"/> reads one, by name, then id.</summary>
+    Task<IReadOnlyList<Cookbook>> ListAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     );
@@ -36,12 +36,24 @@ public interface ICookbookRepository
     );
 
     /// <summary>
-    /// Replaces the name, description and updated time of the household's cookbook with the same id; its recipes are left alone.
+    /// Replaces the name, description, colour and updated time of the household's cookbook with the same id; its recipes are left alone.
     /// False, with nothing changed, when another cookbook of the household has the same name key or there is no such cookbook.
     /// </summary>
     Task<bool> UpdateDetailsAsync(
         Guid householdId,
         Cookbook cookbook,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Keeps the recipe a member chose for the cookbook's picture, or none, whether or not it is in the cookbook. False when the
+    /// household has no such cookbook.
+    /// </summary>
+    Task<bool> SetCoverAsync(
+        Guid householdId,
+        Guid cookbookId,
+        Guid? recipeId,
+        DateTimeOffset at,
         CancellationToken cancellationToken = default
     );
 

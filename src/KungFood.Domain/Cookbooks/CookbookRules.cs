@@ -9,6 +9,8 @@ public static class CookbookRules
     public const int DescriptionMaxLength = 500;
     public const int MaxRecipes = 500;
     public const int MaxSections = 50;
+    public const int DifferentMinRecipes = 2;
+    public const int DifferentMaxRecipes = 50;
 
     /// <summary>The name trimmed with inner whitespace collapsed; empty when nothing is left.</summary>
     public static string CleanName(string? typed) => TextKey.Clean(typed) ?? "";
@@ -79,4 +81,13 @@ public static class CookbookRules
                 && t.RecipeIds.All(held.Contains)
             );
     }
+
+    /// <summary>
+    /// Whether the recipes can be marked as different from each other, or unmarked: 2 to 50 of them, none twice, all in
+    /// <paramref name="current"/>.
+    /// </summary>
+    public static bool IsDifferentMarkFor(IReadOnlyList<Guid> recipeIds, Cookbook current) =>
+        recipeIds.Count is >= DifferentMinRecipes and <= DifferentMaxRecipes
+        && recipeIds.Distinct().Count() == recipeIds.Count
+        && recipeIds.All(current.RecipeIds.ToHashSet().Contains);
 }

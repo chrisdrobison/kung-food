@@ -10,3 +10,10 @@ export const readToasts = () =>
 /** Waits for one toast, with these words in it. */
 export const expectToast = (words: string | RegExp) =>
   vi.waitFor(() => expect(readToasts()).toEqual([typeof words === 'string' ? expect.stringContaining(words) : expect.stringMatching(words)]))
+
+/** Presses the Undo of the toast on screen, once it is there. */
+export async function pressUndo() {
+  const find = () => [...document.querySelectorAll<HTMLButtonElement>('[role="region"] li button')].find((button) => button.textContent?.trim() === 'Undo')
+  await vi.waitFor(() => expect(find()).toBeDefined())
+  find()!.click()
+}

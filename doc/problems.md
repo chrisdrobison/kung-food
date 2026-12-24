@@ -29,6 +29,7 @@ Other refusals, such as a body that does not parse, a path that does not exist o
 | `urn:kungfood:problem:cook-log-verdict-invalid` | 400 | A verdict names an eater who is not in the household and holds no verdict on the entry being changed (`reason` is `unknown-eater`), or two verdicts name the same eater (`repeated-eater`). Nothing is saved. |
 | `urn:kungfood:problem:cookbook-already-yours` | 409 | A member of the household that has a cookbook tried to accept a link to it. The link is not used up. |
 | `urn:kungfood:problem:cookbook-description-too-long` | 400 | A cookbook's description is over 500 characters once trimmed. Nothing is changed. |
+| `urn:kungfood:problem:cookbook-duplicates-mismatch` | 409 | The recipes sent to `PUT .../cookbooks/{cookbookId}/duplicates/different` are not 2 to 50 recipes of the cookbook, each once. Nothing is changed; read the cookbook again. |
 | `urn:kungfood:problem:cookbook-full` | 409 | Adding a recipe to a cookbook that already holds 500 (`CookbookRules.MaxRecipes`). Nothing is changed. |
 | `urn:kungfood:problem:cookbook-name-invalid` | 400 | A cookbook's name is blank once trimmed (`reason` is `blank`) or over 80 characters once whitespace runs are made one space (`too-long`). Nothing is changed. |
 | `urn:kungfood:problem:cookbook-name-taken` | 409 | Another cookbook of the household has the same name, ignoring case and accents. Nothing is changed. |

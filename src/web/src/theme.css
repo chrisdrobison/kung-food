@@ -218,6 +218,23 @@
   --kf-cover-cup: #6b5a86;
   --kf-cover-cup-ink: #f1ecf8;
 
+  /* The colours a cookbook can have, the same in both themes, with the ink for its name. */
+  --kf-book-green: #173f30;
+  --kf-book-green-ink: #ffffff;
+  --kf-book-rust: #7a2e17;
+  --kf-book-rust-ink: #ffffff;
+  --kf-book-saffron: #f2b632;
+  --kf-book-saffron-ink: #1b1503;
+  --kf-book-blue: #235c74;
+  --kf-book-blue-ink: #ffffff;
+  --kf-book-cream: #efe3cb;
+  --kf-book-cream-ink: #1b1503;
+  --kf-book-plum: #6b3a5b;
+  --kf-book-plum-ink: #ffffff;
+  /* The spine of a drawn book, laid over its colour and picture. */
+  --kf-book-spine: rgb(0 0 0 / 0.2);
+  --kf-book-crease: rgb(255 255 255 / 0.22);
+
   --ui-radius: var(--kf-radius);
   --ui-primary: var(--kf-primary);
   --ui-error: var(--kf-bad-ink);

@@ -427,7 +427,9 @@ public class SharingACookbook
         var results = new[]
         {
             (
-                await App.Send<Result<Cookbook>>(new UpdateCookbook(b, cookbook.Id, "Mine", null))
+                await App.Send<Result<CookbookListing>>(
+                    new UpdateCookbook(b, cookbook.Id, "Mine", null)
+                )
             ).ToResult(),
             await App.Send<Result>(new DeleteCookbook(b, cookbook.Id)),
             await App.Send<Result>(new RemoveRecipeFromCookbook(b, cookbook.Id, pie.Id)),

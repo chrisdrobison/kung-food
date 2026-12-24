@@ -1,30 +1,37 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { RecipeListItem } from '@/api'
+import { getTodayDate } from '@/features/planning/weekDates'
 import RecipeThumbnail from '@/features/recipe/photo/RecipeThumbnail.vue'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import { formatRecipeLine } from '@/features/recipe/recipeLine'
 import { useRecipeList } from '@/features/recipe/useRecipes'
 import { useRecipeSearch } from '@/features/recipe/useRecipeSearch'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppDialog from '@/ui/AppDialog.vue'
+import AppIconButton from '@/ui/AppIconButton.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { getFailureMessage } from './cookbookSource'
 
+/** Every recipe of the household, each with a button that adds it to the cookbook or takes it out at once. */
 const props = defineProps<{
   cookbookName: string
-  /** The ids of the recipes the cookbook already holds. */
+  /** The ids of the recipes the cookbook holds. */
   held: ReadonlySet<string>
   add: (recipe: RecipeListItem) => Promise<boolean>
+  /** Takes the recipe out and offers Undo. */
+  takeOut: (recipeId: string) => Promise<boolean>
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const household = useHouseholdStore()
+const today = getTodayDate()
 const searchPause = 250
 const searchMaxLength = 200
 
-// Only read while the dialog is open, so it always shows the household's recipes as they are now.
+// Only read while the panel is open, so it always shows the household's recipes as they are now.
 const everyRecipe = shallowRef<ReturnType<typeof useRecipeList> | null>(null)
 watch(
   open,
@@ -45,7 +52,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 watch(open, (now) => {
   if (now) return
   clearTimeout(timer)
-  draft.value = text.value = ''
+  draft.value = text.value = status.value = ''
   failed.value = null
 })
 
@@ -58,63 +65,69 @@ const loadFailure = computed(() =>
   text.value ? search.failure.value : everyRecipe.value?.status.value === 'failed' ? everyRecipe.value.failure.value : null,
 )
 
-const adding = ref<string | null>(null)
+const busy = ref(new Set<string>())
 const failed = ref<string | null>(null)
 useErrorToast(failed)
 const status = ref('')
 
-async function choose(recipe: RecipeListItem) {
-  if (adding.value) return
-  adding.value = recipe.id
+const describeTime = (recipe: RecipeListItem) =>
+  formatRecipeLine(recipe.totalMinutes == null ? undefined : Number(recipe.totalMinutes), undefined, today, false)
+
+let lastPressed: HTMLElement | null = null
+
+/** Focuses the pressed button again, which lost focus while it was switched off, unless the member has moved on. */
+async function keepFocusOn(button: HTMLElement) {
+  await nextTick()
+  const active = document.activeElement
+  if (!active || active.contains(button)) button.focus({ preventScroll: true })
+}
+
+async function toggle(recipe: RecipeListItem, event: MouseEvent) {
+  if (busy.value.has(recipe.id)) return
+  const button = event.currentTarget as HTMLElement
+  const focused = document.activeElement === button
+  lastPressed = button
+  busy.value.add(recipe.id)
   failed.value = null
   status.value = ''
-  const added = await props.add(recipe)
-  adding.value = null
-  if (added) status.value = `${recipe.title} added to ${props.cookbookName}.`
+  if (props.held.has(recipe.id)) await props.takeOut(recipe.id)
+  else if (await props.add(recipe)) status.value = `${recipe.title} added to ${props.cookbookName}.`
   else failed.value = `${recipe.title} could not be added.`
+  busy.value.delete(recipe.id)
+  if (focused && lastPressed === button) await keepFocusOn(button)
 }
 </script>
 
 <template>
-  <AppDialog v-model:open="open" title="Add recipes">
+  <AppSidePanel v-model:open="open" beside title="Add recipes">
     <div class="space-y-3" data-add-recipes>
-      <AppSearchField v-model="draft" label="Search recipes" :maxlength="searchMaxLength" data-testid="add-recipes-search" @clear="draft = ''" />
-      <p role="status" class="text-sm text-ink-muted" data-add-status>{{ status }}</p>
+      <AppSearchField v-model="draft" label="Search your recipes" hide-label placeholder="Search your recipes" :maxlength="searchMaxLength" data-testid="add-recipes-search" @clear="draft = ''" />
+      <p role="status" class="sr-only" data-add-status>{{ status }}</p>
       <AppAlert v-if="loadFailure">{{ getFailureMessage(loadFailure) }}</AppAlert>
       <p v-else-if="loading" class="text-ink-muted">Loading recipes…</p>
       <p v-else-if="rows.length === 0 && text" class="text-ink-muted">No recipes match that search.</p>
-      <ul v-else-if="rows.length > 0" class="grid gap-2" data-add-list>
-        <li
-          v-for="recipe in rows"
-          :key="recipe.id"
-          class="flex items-center gap-2 rounded-lg border border-line bg-surface p-2"
-          data-add-row
-          :data-recipe-id="recipe.id"
-        >
-          <RecipeThumbnail :household-id="household.householdId" :recipe-id="recipe.id" :title="recipe.title" :photo="recipe.photo" />
-          <span class="min-w-0 flex-1 break-words font-semibold">{{ recipe.title }}</span>
-          <AppButton
-            v-if="held.has(recipe.id)"
-            variant="quiet"
-            label="Added"
-            disabled
-            :aria-label="`${recipe.title} is already in ${cookbookName}`"
-            data-recipe-added
-          />
-          <AppButton
-            v-else
-            variant="secondary"
-            label="Add"
-            :loading="adding === recipe.id"
-            :aria-label="`Add ${recipe.title} to ${cookbookName}`"
-            data-recipe-add
-            @click="choose(recipe)"
+      <ul v-else-if="rows.length > 0" class="divide-y divide-line border-y border-line" data-add-list>
+        <li v-for="recipe in rows" :key="recipe.id" class="flex min-h-17 items-center gap-3 py-2" data-add-row :data-recipe-id="recipe.id">
+          <RecipeThumbnail class="h-11.5! w-13.5!" :household-id="household.householdId" :recipe-id="recipe.id" :title="recipe.title" :photo="recipe.photo" />
+          <span class="min-w-0 flex-1 leading-tight">
+            <span class="block font-semibold [overflow-wrap:anywhere]">{{ recipe.title }}</span>
+            <span v-if="describeTime(recipe)" class="block text-sm text-ink-muted">{{ describeTime(recipe) }}</span>
+          </span>
+          <AppIconButton
+            full
+            :variant="held.has(recipe.id) ? 'primary' : 'secondary'"
+            :icon="held.has(recipe.id) ? 'lucide:check' : 'lucide:plus'"
+            class="shrink-0 rounded-full!"
+            :label="held.has(recipe.id) ? `Take out ${recipe.title}` : `Add ${recipe.title}`"
+            :loading="busy.has(recipe.id)"
+            v-bind="held.has(recipe.id) ? { 'data-recipe-added': '' } : { 'data-recipe-add': '' }"
+            @click="toggle(recipe, $event)"
           />
         </li>
       </ul>
     </div>
-    <template #actions>
-      <AppButton label="Done" @click="open = false" />
+    <template #foot>
+      <AppButton class="flex-1" label="Done" data-add-done @click="open = false" />
     </template>
-  </AppDialog>
+  </AppSidePanel>
 </template>

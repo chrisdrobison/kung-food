@@ -3292,7 +3292,7 @@
         "tags": [
           "Cookbooks"
         ],
-        "summary": "Renames a cookbook and replaces its description.",
+        "summary": "Renames a cookbook, replaces its description and, when one is given, its colour.",
         "operationId": "UpdateCookbook",
         "parameters": [
           {
@@ -3317,7 +3317,7 @@
           }
         ],
         "requestBody": {
-          "description": "What the name and description become.",
+          "description": "What the name, description and colour become.",
           "content": {
             "application/json": {
               "schema": {
@@ -3444,6 +3444,191 @@
           },
           "404": {
             "description": "There is no such household, or no such cookbook in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/cookbooks/{cookbookId}/cover": {
+      "put": {
+        "tags": [
+          "Cookbooks"
+        ],
+        "summary": "Chooses which recipe\u0027s picture a cookbook shows.",
+        "operationId": "SetCookbookCover",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The recipe, or null to go back to the first with a photo.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookCoverChange"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookCoverChange"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookCoverChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The cookbook shows that recipe\u0027s picture while the recipe is in it."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such cookbook in it, or the recipe is not in the cookbook.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{householdId}/cookbooks/{cookbookId}/duplicates/different": {
+      "put": {
+        "tags": [
+          "Cookbooks"
+        ],
+        "summary": "Says that recipes found as likely duplicates are different, or takes that back.",
+        "description": "It is kept for the household, for every two of the recipes, and holds in every cookbook. Marking recipes already marked is fine.",
+        "operationId": "SetRecipesDifferent",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cookbookId",
+            "in": "path",
+            "description": "The cookbook\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The recipes and which way.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookDifferentRecipes"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookDifferentRecipes"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CookbookDifferentRecipes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The household\u0027s pairs are as asked."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such cookbook in it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The ids are not 2 to 50 recipes of the cookbook, each once. Nothing changed.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -17184,9 +17369,84 @@
               "string"
             ],
             "description": "The new description. Omitted or blank removes it."
+          },
+          "colour": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The new colour. Omitted leaves it as it is.",
+                "$ref": "#/components/schemas/CookbookColour"
+              }
+            ]
           }
         },
-        "description": "What a cookbook\u0027s name and description become. Its recipes are not touched."
+        "description": "What a cookbook\u0027s name, description and colour become. Its recipes are not touched."
+      },
+      "CookbookColour": {
+        "enum": [
+          "Green",
+          "Rust",
+          "Saffron",
+          "Blue",
+          "Cream",
+          "Plum"
+        ],
+        "type": "string",
+        "description": "The colour a cookbook\u0027s book is drawn in."
+      },
+      "CookbookCoverChange": {
+        "required": [
+          "recipeId"
+        ],
+        "type": "object",
+        "properties": {
+          "recipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A recipe in the cookbook. Null or omitted goes back to the first with a photo.",
+            "format": "uuid"
+          }
+        },
+        "description": "Which recipe a cookbook\u0027s picture comes from."
+      },
+      "CookbookCoverDetail": {
+        "required": [
+          "recipeId",
+          "title",
+          "chosen"
+        ],
+        "type": "object",
+        "properties": {
+          "recipeId": {
+            "type": "string",
+            "description": "The recipe it comes from.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "That recipe\u0027s name."
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether a member chose the recipe."
+          },
+          "photo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The recipe\u0027s photo. Absent when it has none.",
+                "$ref": "#/components/schemas/RecipePhotoDetail"
+              }
+            ]
+          }
+        },
+        "description": "A cookbook\u0027s picture, taken from one of its recipes."
       },
       "CookbookDetail": {
         "required": [
@@ -17229,6 +17489,31 @@
           }
         },
         "description": "A cookbook with its recipes."
+      },
+      "CookbookDifferentRecipes": {
+        "required": [
+          "recipeIds",
+          "different"
+        ],
+        "type": "object",
+        "properties": {
+          "recipeIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "2 to 50 recipes of the cookbook, each once."
+          },
+          "different": {
+            "type": "boolean",
+            "description": "True remembers that every two of them are different; false forgets it."
+          }
+        },
+        "description": "Recipes that look alike but are not the same dish."
       },
       "CookbookDuplicateGroup": {
         "required": [
@@ -17284,7 +17569,9 @@
         "required": [
           "id",
           "name",
-          "recipeCount"
+          "recipeCount",
+          "colour",
+          "sharedWith"
         ],
         "type": "object",
         "properties": {
@@ -17306,12 +17593,34 @@
             "description": "How many recipes it holds.",
             "format": "int32"
           },
+          "colour": {
+            "description": "Its colour.",
+            "$ref": "#/components/schemas/CookbookColour"
+          },
+          "sharedWith": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the households that have accepted it, by name. Empty when none has."
+          },
           "description": {
             "type": [
               "null",
               "string"
             ],
             "description": "What it is for. Absent when it has none."
+          },
+          "cover": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Its picture. Absent when it holds no recipe.",
+                "$ref": "#/components/schemas/CookbookCoverDetail"
+              }
+            ]
           }
         },
         "description": "One cookbook in a list."
@@ -23442,7 +23751,7 @@
               "null",
               "string"
             ],
-            "description": "The newest date the recipe was cooked on, \u0060yyyy-MM-dd\u0060. Absent when it has no cook log entry.",
+            "description": "The newest date the recipe was cooked on, \u0060yyyy-MM-dd\u0060. Absent when it has no cook log entry, and in another household\u0027s cookbook.",
             "format": "date"
           },
           "totalMinutes": {
@@ -23463,7 +23772,7 @@
             "items": {
               "$ref": "#/components/schemas/RecipeListVerdictDetail"
             },
-            "description": "The newest verdict of each eater in the household now, in the household\u0027s order. Absent when there is none, and in a cookbook\u0027s list."
+            "description": "The newest verdict of each eater in the household now, in the household\u0027s order. Absent when there is none, and in another household\u0027s cookbook."
           },
           "cookbookIds": {
             "type": [
@@ -24086,7 +24395,8 @@
           "id",
           "name",
           "recipeCount",
-          "householdName"
+          "householdName",
+          "colour"
         ],
         "type": "object",
         "properties": {
@@ -24112,12 +24422,27 @@
             "type": "string",
             "description": "The name of the household that has it."
           },
+          "colour": {
+            "description": "Its colour.",
+            "$ref": "#/components/schemas/CookbookColour"
+          },
           "description": {
             "type": [
               "null",
               "string"
             ],
             "description": "What it is for. Absent when it has none."
+          },
+          "cover": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Its picture. Absent when it holds no recipe.",
+                "$ref": "#/components/schemas/CookbookCoverDetail"
+              }
+            ]
           }
         },
         "description": "One cookbook of another household that the household reads."

@@ -15,6 +15,8 @@ import {
   turnOffPublicCookbookLink,
   turnOnPublicCookbookLink,
   updateSharedRecipe,
+  type CookbookColour,
+  type CookbookCoverDetail,
   type CookbookShareRole,
   type RecipeDetail,
   type RecipeListItem,
@@ -25,6 +27,8 @@ import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { getOfflineEpoch } from '@/features/offline/offlineStore'
 import { recipeFromApi } from '@/features/recipe/recipeFromApi'
 import { keepMadeRecipe } from '@/features/recipe/recipeSource'
+import { limitRequestTime } from '@/features/cookbook/cookbookSource'
+import { announceRecipesChanged } from '@/features/recipe/recipesChange'
 import type { Recipe } from '@/features/recipe/recipeModel'
 
 export type ShareRole = CookbookShareRole
@@ -49,6 +53,8 @@ export interface SharedCookbookSummary {
   name: string
   recipeCount: number
   householdName: string
+  colour: CookbookColour
+  cover: CookbookCoverDetail | null
 }
 
 export interface SharedCookbookContents {
@@ -107,6 +113,7 @@ export async function changeShareRole(cookbookId: string, shareId: string, role:
 export async function endShare(cookbookId: string, shareId: string) {
   const householdId = await useHouseholdStore().resolve()
   await endCookbookShare({ path: { householdId, cookbookId, shareId } })
+  announceRecipesChanged()
 }
 
 export async function acceptLink(token: string): Promise<{ id: string }> {
@@ -123,12 +130,14 @@ export async function loadSharedCookbooks(): Promise<SharedCookbookSummary[]> {
     name: item.name,
     recipeCount: Number(item.recipeCount),
     householdName: item.householdName,
+    colour: item.colour,
+    cover: item.cover ?? null,
   }))
 }
 
 export async function loadSharedCookbook(cookbookId: string): Promise<SharedCookbookContents> {
   const householdId = await useHouseholdStore().resolve()
-  const { data } = await getSharedCookbook({ path: { householdId, cookbookId } })
+  const { data } = await getSharedCookbook({ ...limitRequestTime(), path: { householdId, cookbookId } })
   return {
     id: data.id,
     name: data.name,
@@ -142,12 +151,12 @@ export async function loadSharedCookbook(cookbookId: string): Promise<SharedCook
 
 export async function saveSharedOrder(cookbookId: string, order: { recipeIds: string[]; sections: { id: string; recipeIds: string[] }[] }) {
   const householdId = await useHouseholdStore().resolve()
-  await setSharedCookbookOrder({ path: { householdId, cookbookId }, body: order })
+  await setSharedCookbookOrder({ ...limitRequestTime(), path: { householdId, cookbookId }, body: order })
 }
 
 export async function takeOutOfShared(cookbookId: string, recipeId: string) {
   const householdId = await useHouseholdStore().resolve()
-  await takeRecipeOutOfSharedCookbook({ path: { householdId, cookbookId, recipeId } })
+  await takeRecipeOutOfSharedCookbook({ ...limitRequestTime(), path: { householdId, cookbookId, recipeId } })
 }
 
 export async function leaveShared(cookbookId: string) {

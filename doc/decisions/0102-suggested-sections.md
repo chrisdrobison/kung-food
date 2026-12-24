@@ -57,3 +57,5 @@ Moving recipes that are in a section (misplaced recipes), suggested tags (added 
 2. **Sorting recipes already in a section again.** A person put them there.
 3. **A literal before-and-after tree.** Before, every recipe listed is in no section, so that side says nothing. One line says what the cookbook becomes.
 4. **Making each section and then setting the order with the existing calls.** It is not all or nothing: a refusal halfway leaves a cookbook with some of the sections.
+
+Added later: see [ADR 0182](0182-a-shelf-of-covers-and-panels-for-a-cookbook.md): the suggested names are fields in a side panel, and the button stands beside New section.
