@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { nextTick, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import EntryPage from '@/features/session/EntryPage.vue'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import { setNewPassword } from '@/features/session/passwordReset'
-import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 
 const router = useRouter()
 const form = ref<HTMLElement | null>(null)
+const heading = ref<HTMLElement | null>(null)
 const token = ref(window.location.hash.replace(/^#/, ''))
 const password = ref('')
 const passwordError = ref<string>()
@@ -29,6 +30,8 @@ async function submit() {
   if (!result) return router.replace({ name: 'sign-in', query: { notice: 'password-changed' } })
   if (result.unusable) {
     unusable.value = true
+    await nextTick()
+    heading.value?.focus()
     return
   }
   if (result.field === 'password') passwordError.value = result.message
@@ -38,25 +41,14 @@ async function submit() {
 </script>
 
 <template>
-  <div class="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-4 sm:p-6">
-    <div>
-      <p class="font-heading text-xl font-bold">Kung Food</p>
-      <h1 class="mt-4 text-title font-semibold">Set a new password</h1>
-    </div>
+  <EntryPage>
+    <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none">
+      {{ unusable ? 'This link no longer works' : 'Set a new password' }}
+    </h1>
 
-    <template v-if="unusable">
-      <AppAlert title="This link no longer works">Ask for a new one.</AppAlert>
-      <p>
-        <RouterLink
-          :to="{ name: 'forgot-password' }"
-          class="inline-flex min-h-(--kf-hit) items-center font-medium text-primary underline"
-        >
-          Forgot password
-        </RouterLink>
-      </p>
-    </template>
+    <AppButton v-if="unusable" class="w-full" label="Get a new link" :to="{ name: 'forgot-password' }" />
 
-    <form v-else ref="form" class="space-y-4" novalidate @submit.prevent="submit">
+    <form v-else ref="form" class="flex flex-col gap-4" novalidate @submit.prevent="submit">
       <AppField
         v-model="password"
         label="New password"
@@ -68,5 +60,5 @@ async function submit() {
       />
       <AppButton class="w-full" type="submit" label="Save password" :loading="working" />
     </form>
-  </div>
+  </EntryPage>
 </template>

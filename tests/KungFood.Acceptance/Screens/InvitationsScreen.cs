@@ -28,7 +28,7 @@ public sealed class InvitationsScreen(Device device)
         await Expect(
                 device.Page.GetByRole(
                     AriaRole.Heading,
-                    new() { Name = "You are invited to join a household." }
+                    new() { Name = "You’re invited to join a household" }
                 )
             )
             .ToBeVisibleAsync();

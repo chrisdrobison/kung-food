@@ -16,6 +16,15 @@ import {
 } from '@/api'
 import { pendingSignUpInvite } from '@/features/invitations/pendingInvitation'
 import { bindOfflineAccount, clearOffline } from '@/features/offline/offlineStore'
+import {
+  forgetGooglePress,
+  forgetLastSignIn,
+  hasPressedGoogle,
+  keepLastSignIn,
+  readLastSignIn,
+  renameLastSignIn,
+  type SignInWay,
+} from './lastSignIn'
 import { createPasskey, getPasskey, PasskeyError, requirePasskeys } from './passkeys'
 
 export type SessionStatus = 'unknown' | 'signedIn' | 'signedOut' | 'unreachable'
@@ -70,6 +79,7 @@ export const useSessionStore = defineStore('session', () => {
   const hinted = ref(readSignedInHint())
   const choseToLeave = ref(false)
   let loading: Promise<void> | null = null
+  let latest: AbortController | null = null
 
   const isInstanceAdmin = computed(() => account.value?.isInstanceAdmin === true)
   const mayWorkOffline = computed(() => status.value === 'unreachable' && hinted.value)
@@ -84,7 +94,33 @@ export const useSessionStore = defineStore('session', () => {
     void bindOfflineAccount(next.id)
   }
 
+  function enterBy(way: SignInWay, next: AccountSummary) {
+    forgetGooglePress()
+    keepLastSignIn(next, way)
+    enter(next)
+  }
+
+  function dropQuestion() {
+    latest?.abort()
+    latest = null
+    loading = null
+  }
+
+  function enterFromThisPage(way: SignInWay, next: AccountSummary) {
+    dropQuestion()
+    enterBy(way, next)
+  }
+
+  function recordFoundSession(found: AccountSummary) {
+    if (hasPressedGoogle()) return enterBy('google', found)
+    const kept = readLastSignIn()
+    if (kept && kept.accountId !== found.id) forgetLastSignIn()
+    else renameLastSignIn(found)
+    enter(found)
+  }
+
   function leave() {
+    if (account.value) renameLastSignIn(account.value)
     account.value = null
     status.value = 'signedOut'
     hinted.value = false
@@ -101,21 +137,36 @@ export const useSessionStore = defineStore('session', () => {
     return loading
   }
 
-  async function ask() {
+  /** Asks anew, replacing the question in flight. */
+  function reload() {
+    latest?.abort()
+    loading = ask()
+    return loading
+  }
+
+  /** A question that has been replaced writes nothing, and ends when the newer one does. */
+  async function ask(): Promise<void> {
     const controller = new AbortController()
+    latest = controller
     const giveUp = setTimeout(() => controller.abort(), offlineTimeout)
     try {
-      enter((await getSignedInAccount({ signal: controller.signal })).data)
+      const { data } = await getSignedInAccount({ signal: controller.signal })
+      if (controller === latest) recordFoundSession(data)
     } catch (error) {
-      if (error instanceof ApiProblem && error.status === 401) void leave()
-      else {
+      if (controller !== latest) {
+        // Superseded: the newer question or the sign-in says what is so.
+      } else if (error instanceof ApiProblem && error.status === 401) {
+        forgetGooglePress()
+        void leave()
+      } else {
         account.value = null
         status.value = 'unreachable'
       }
     } finally {
       clearTimeout(giveUp)
-      loading = null
     }
+    if (controller !== latest) return loading ?? undefined
+    loading = null
   }
 
   async function register(email: string, displayName: string, invitation?: string): Promise<SignInFailure | null> {
@@ -127,7 +178,7 @@ export const useSessionStore = defineStore('session', () => {
         body: credential as JsonElement,
         headers: invitation ? { 'X-KF-Invitation': invitation } : undefined,
       })
-      enter(data)
+      enterFromThisPage('passkey', data)
       return null
     } catch (error) {
       return toFailure(error)
@@ -140,7 +191,7 @@ export const useSessionStore = defineStore('session', () => {
       const { data: options } = await beginSignIn()
       const credential = await getPasskey(options)
       const { data } = await finishSignIn({ body: credential as JsonElement })
-      enter(data)
+      enterFromThisPage('passkey', data)
       return null
     } catch (error) {
       return toFailure(error)
@@ -155,7 +206,7 @@ export const useSessionStore = defineStore('session', () => {
   ): Promise<SignInFailure | null> {
     try {
       const { data } = await registerWithPasswordApi({ body: { email, displayName, password, invitation } })
-      enter(data)
+      enterFromThisPage('password', data)
       return null
     } catch (error) {
       return toFailure(error)
@@ -165,9 +216,11 @@ export const useSessionStore = defineStore('session', () => {
   async function signInWithPassword(email: string, password: string): Promise<SignInFailure | null> {
     try {
       const { data } = await signInWithPasswordApi({ body: { email, password } })
-      enter(data)
+      enterFromThisPage('password', data)
       return null
     } catch (error) {
+      if (error instanceof ApiProblem && error.type === 'urn:kungfood:problem:sign-in-failed')
+        return { field: 'password', message: 'That email and password do not match.' }
       return toFailure(error)
     }
   }
@@ -178,6 +231,7 @@ export const useSessionStore = defineStore('session', () => {
     } catch (error) {
       if (!(error instanceof ApiProblem && error.status === 401)) return toFailure(error)
     }
+    dropQuestion()
     const cleared = leave()
     choseToLeave.value = true
     await cleared
@@ -191,6 +245,7 @@ export const useSessionStore = defineStore('session', () => {
     choseToLeave,
     mayWorkOffline,
     load,
+    reload,
     register,
     registerWithPassword,
     signIn,

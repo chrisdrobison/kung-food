@@ -15,7 +15,7 @@ public sealed class RegisterScreen(Device device)
         await device.Page.GetByLabel("Email").FillAsync(email);
         await device.Page.GetByLabel("Your name").FillAsync(name);
         await device
-            .Page.GetByRole(AriaRole.Button, new() { Name = "Create account with a passkey" })
+            .Page.GetByRole(AriaRole.Button, new() { Name = "Create it with a passkey" })
             .ClickAsync();
     }
 
@@ -27,9 +27,12 @@ public sealed class RegisterScreen(Device device)
             .ToBeVisibleAsync();
         await device.Page.GetByLabel("Email").FillAsync(email);
         await device.Page.GetByLabel("Your name").FillAsync(name);
-        await device.Page.GetByLabel("Password").FillAsync(password);
         await device
-            .Page.GetByRole(AriaRole.Button, new() { Name = "Create account with a password" })
+            .Page.GetByRole(AriaRole.Button, new() { Name = "Use a password instead" })
+            .ClickAsync();
+        await device.Page.GetByLabel("Password", new() { Exact = true }).FillAsync(password);
+        await device
+            .Page.GetByRole(AriaRole.Button, new() { Name = "Create account", Exact = true })
             .ClickAsync();
     }
 }

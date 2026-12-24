@@ -2,7 +2,7 @@ import { watch } from 'vue'
 import type { RouteLocationNormalized, Router } from 'vue-router'
 import { useSessionStore } from './useSessionStore'
 
-const entryRoutes = ['sign-in', 'register']
+const entryRoutes = ['sign-in', 'register', 'welcome']
 
 /** The path to return to after entry: inside the app and never an entry page. */
 export function getReturnTarget(route: Pick<RouteLocationNormalized, 'query'>) {
@@ -39,7 +39,7 @@ export function installSessionGuard(router: Router) {
     },
   )
 
-  const recheckSession = () => void session.load()
+  const recheckSession = () => void session.reload()
   window.addEventListener('online', recheckSession)
 
   return () => {
