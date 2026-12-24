@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
-
 import AppIcon from './AppIcon.vue'
 import type { AppIconName } from './icons'
 
@@ -19,8 +18,12 @@ defineProps<{
   compact?: boolean
   /** With `compact`, for a row that shows the file's name itself: the label is outlined like a secondary button and the name is not drawn. */
   inRow?: boolean
-  /** With `compact`, an icon before the label. */
+  /** With `compact`: an icon before the label. */
   icon?: AppIconName
+  /** With `compact`: drawn as the main button. */
+  filled?: boolean
+  /** With `compact`: as wide as its place. */
+  stretch?: boolean
   /** With `compact`, a dark label with white text that reads on any photo; the file's name is not drawn. */
   onPicture?: boolean
 }>()
@@ -40,13 +43,18 @@ function onFileChange(event: Event) {
   model.value = (event.target as HTMLInputElement).files?.[0] ?? null
 }
 
+defineExpose({
+  /** Opens the file chooser, for a button elsewhere that asks for a file. */
+  openPicker: () => input.value?.click(),
+})
+
 watch(model, (file) => {
   if (!file && input.value) input.value.value = ''
 })
 </script>
 
 <template>
-  <div v-if="compact" class="flex flex-col items-start">
+  <div v-if="compact" :class="['flex flex-col', stretch ? 'items-stretch' : 'items-start']">
     <input
       :id="id"
       ref="input"
@@ -61,11 +69,16 @@ watch(model, (file) => {
     <label
       :for="id"
       :class="[
-        'kf-hit inline-flex min-h-(--kf-control) cursor-pointer items-center gap-2 rounded-md px-(--kf-px) text-(length:--kf-control-text) font-medium whitespace-nowrap peer-disabled:cursor-not-allowed peer-disabled:opacity-75 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--kf-focus)',
-        onPicture ? 'bg-(--kf-on-picture) text-(--kf-on-picture-ink)' : 'text-ink hover:bg-sunken peer-disabled:hover:bg-transparent',
-        inRow ? 'ring ring-inset ring-edge' : '',
+        'kf-hit inline-flex min-h-(--kf-control) cursor-pointer items-center justify-center gap-2 rounded-md px-(--kf-px) text-(length:--kf-control-text) font-medium whitespace-nowrap peer-disabled:cursor-not-allowed peer-disabled:opacity-75 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--kf-focus)',
+        onPicture
+          ? 'bg-(--kf-on-picture) text-(--kf-on-picture-ink)'
+          : filled
+            ? 'bg-primary text-(--kf-on-primary) hover:bg-primary/90'
+            : inRow
+              ? 'bg-default text-ink ring ring-inset ring-edge hover:bg-elevated peer-disabled:hover:bg-default'
+              : 'text-ink hover:bg-sunken peer-disabled:hover:bg-transparent',
       ]"
-      ><AppIcon v-if="icon" :name="icon" aria-hidden="true" />{{ label }}</label
+      ><AppIcon v-if="icon" :name="icon" class="size-(--kf-icon)" aria-hidden="true" />{{ label }}</label
     >
     <p v-if="chosen && !inRow && !onPicture" class="break-all text-sm text-ink-muted" data-file-chosen>{{ chosen }}</p>
     <p v-if="error" class="text-error">{{ error }}</p>

@@ -14,6 +14,7 @@ import {
   type ImportListItem,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
+import { toFailure } from '@/features/recipe/recipeSource'
 
 /** Starts an import of a web address; imports are not kept for offline use. */
 export async function startImportOf(url: string): Promise<ImportDetail> {
@@ -65,6 +66,12 @@ export async function loadImport(importId: string): Promise<ImportDetail> {
 export async function loadImportQueue(): Promise<ImportListItem[]> {
   const householdId = await useHouseholdStore().resolve()
   return (await listImports({ path: { householdId } })).data
+}
+
+/** The words for recipes that could not be asked for. */
+export function describeStartFailure(error: unknown): string {
+  const reason = toFailure(error)
+  return reason.kind === 'unreachable' ? 'Importing needs a connection. Try again when you are back online.' : reason.message
 }
 
 export async function chooseRecipesOf(importId: string, indexes: number[]): Promise<ImportDetail[]> {

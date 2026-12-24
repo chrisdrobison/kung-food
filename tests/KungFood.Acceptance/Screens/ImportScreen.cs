@@ -7,6 +7,8 @@ namespace KungFood.Acceptance.Screens;
 
 public sealed class ImportScreen(Device device)
 {
+    private const string Prompt = "Paste a link, or the whole recipe";
+
     private string? _importPage;
 
     private ILocator Main => device.Page.GetByRole(AriaRole.Main);
@@ -23,16 +25,16 @@ public sealed class ImportScreen(Device device)
     public async Task StartImportAsync()
     {
         await AddMenu.ChooseAsync(device, "Web address");
-        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Import a recipe" }))
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Bring in a recipe" }))
             .ToBeVisibleAsync();
     }
 
-    public Task ChoosePastedTextAsync() =>
-        Main.GetByRole(AriaRole.Radio, new() { Name = "Pasted text" })
-            .CheckAsync(new() { Force = true });
+    private ILocator Box => Main.GetByRole(AriaRole.Textbox, new() { Name = Prompt });
 
-    public Task ChooseFileAsync() =>
-        Main.GetByRole(AriaRole.Radio, new() { Name = "File" }).CheckAsync(new() { Force = true });
+    private ILocator GetTheRecipe =>
+        Main.GetByRole(AriaRole.Button, new() { Name = "Get the recipe" });
+
+    private ILocator Choice => device.Page.Locator("[data-import-choice]");
 
     public async Task ImportFileAsync(
         string name,
@@ -40,7 +42,12 @@ public sealed class ImportScreen(Device device)
         string mimeType = "application/pdf"
     )
     {
-        await Main.GetByLabel("Recipe file")
+        await ChooseFileAsync(name, content, mimeType);
+        await GetTheRecipeAsync();
+    }
+
+    public Task ChooseFileAsync(string name, byte[] content, string mimeType = "application/pdf") =>
+        Main.GetByLabel("Choose a file or photo")
             .SetInputFilesAsync(
                 new FilePayload
                 {
@@ -49,57 +56,53 @@ public sealed class ImportScreen(Device device)
                     Buffer = content,
                 }
             );
-        await Main.GetByRole(AriaRole.Button, new() { Name = "Import file" }).ClickAsync();
-    }
+
+    public Task GetTheRecipeAsync() => GetTheRecipe.ClickAsync();
 
     private ILocator Queue => Main.Locator("[data-import-queue]");
 
     public async Task ShouldOfferAChoiceOfAsync(int count) =>
         await Expect(
-                Main.GetByRole(
-                    AriaRole.Heading,
-                    new() { Name = $"This file holds {count} recipes" }
-                )
+                device.Page.GetByRole(AriaRole.Heading, new() { Name = $"{count} recipes found" })
             )
             .ToBeVisibleAsync();
 
     public async Task ChooseRecipesAsync(params string[] titles)
     {
+        await Choice.GetByRole(AriaRole.Button, new() { Name = "Untick all" }).ClickAsync();
         foreach (var title in titles)
-            await Main.GetByRole(AriaRole.Checkbox, new() { Name = title }).CheckAsync();
-        await Main.GetByRole(AriaRole.Button, new() { Name = "Import the selected recipes" })
-            .ClickAsync();
-        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Already chosen" }))
-            .ToBeVisibleAsync();
+            await Choice.GetByRole(AriaRole.Checkbox, new() { Name = title }).CheckAsync();
+        await device.Page.Locator("[data-choose]").ClickAsync();
+        await Expect(Choice).ToHaveCountAsync(0);
     }
 
     public async Task OpenTheImportScreenAsync()
     {
         await device.Page.GotoAsync("/recipes/import");
-        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Import a recipe" }))
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "Bring in a recipe" }))
             .ToBeVisibleAsync();
     }
 
     public async Task ShouldQueueUnderAsync(string document, params string[] titles)
     {
-        await Expect(Queue.GetByRole(AriaRole.Heading, new() { Name = "Imports in progress" }))
+        await Expect(Queue.GetByRole(AriaRole.Heading, new() { Name = "Not saved yet" }))
             .ToBeVisibleAsync();
         await Expect(Queue.Locator("[data-import-item]").Filter(new() { HasText = document }).First)
-            .ToContainTextAsync("Waiting for you to choose recipes");
+            .ToContainTextAsync("1 more recipe in it");
         foreach (var title in titles)
             await Expect(
                     Queue
                         .Locator("[data-import-children] [data-import-item]")
                         .Filter(new() { HasText = title })
                 )
-                .ToContainTextAsync("Ready to review");
+                .ToContainTextAsync("Ready to check");
     }
 
     public Task OpenFromTheQueueAsync(string name) =>
-        Queue.GetByRole(AriaRole.Link, new() { Name = name }).ClickAsync();
+        Queue.GetByRole(AriaRole.Link, new() { Name = name, Exact = true }).ClickAsync();
 
     public async Task ShouldSayScansAreReadByAiAsync() =>
-        await Expect(Main).ToContainTextAsync("A scan or photo is sent to an AI model.");
+        await Expect(Main).ToContainTextAsync("A scan is sent to an AI model.");
 
     public async Task ShouldShowTheFileTextAsync(string fragment) =>
         await Expect(
@@ -116,8 +119,8 @@ public sealed class ImportScreen(Device device)
 
     public async Task ImportTextAsync(string text)
     {
-        await Main.GetByRole(AriaRole.Textbox, new() { Name = "Recipe text" }).FillAsync(text);
-        await Main.GetByRole(AriaRole.Button, new() { Name = "Import recipe" }).ClickAsync();
+        await Box.FillAsync(text);
+        await GetTheRecipe.ClickAsync();
     }
 
     public async Task ShouldShowThePastedTextAsync(string fragment) =>
@@ -138,12 +141,7 @@ public sealed class ImportScreen(Device device)
         await Expect(Main.GetByRole(AriaRole.Textbox, new() { Name = "Title" }))
             .ToHaveValueAsync(title);
 
-    public async Task ImportAsync(Uri address)
-    {
-        await Main.GetByRole(AriaRole.Textbox, new() { Name = "Recipe web address" })
-            .FillAsync(address.AbsoluteUri);
-        await Main.GetByRole(AriaRole.Button, new() { Name = "Import recipe" }).ClickAsync();
-    }
+    public Task ImportAsync(Uri address) => ImportTextAsync(address.AbsoluteUri);
 
     private ILocator PagePhoto => Main.Locator("[data-import-photo][data-photo-state=kept]");
 

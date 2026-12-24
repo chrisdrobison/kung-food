@@ -11,7 +11,6 @@ import AppButton from '@/ui/AppButton.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import DiscardImport from './DiscardImport.vue'
 import DuplicateNotice from './DuplicateNotice.vue'
-import ImportChoice from './ImportChoice.vue'
 import ImportPhoto from './ImportPhoto.vue'
 import { getImportPhotoFacts, getKeepPhotoChoice } from './importPhoto'
 import { buildDuplicateNotice } from './duplicateNotice'
@@ -71,8 +70,6 @@ const announcement = computed(() => {
       return 'The import is taking longer than expected.'
     case 'failed':
       return 'The import did not work.'
-    case 'choose':
-      return `The ${file.value ? 'file' : 'text'} holds ${detail.value?.found?.length ?? 'several'} recipes. Choose which to import.`
     case 'discarded':
       return 'This import was discarded.'
     case 'drafted':
@@ -108,7 +105,8 @@ const imported = computed(() =>
     : null,
 )
 
-watch(phase, async () => {
+watch(phase, async (now) => {
+  if (now === 'choose') return void router.replace({ name: 'import-start', query: { choose: props.importId } })
   await nextTick()
   root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
 })
@@ -167,16 +165,9 @@ async function retryImport() {
     </RecipeEditor>
 
     <div v-else class="p-4 md:p-6">
-      <template v-if="phase === 'loading'">
+      <template v-if="phase === 'loading' || phase === 'choose'">
         <h1 data-page-heading tabindex="-1" class="text-title font-semibold">Opening the import…</h1>
       </template>
-
-      <ImportChoice
-        v-else-if="phase === 'choose' && detail"
-        :detail="detail"
-        @chosen="retry"
-        @discarded="router.push({ name: 'import-start' })"
-      />
 
       <template v-else-if="phase === 'progress' || phase === 'timedOut'">
         <h1 data-page-heading tabindex="-1" class="mb-4 text-title font-semibold">Importing a recipe</h1>
@@ -220,7 +211,7 @@ async function retryImport() {
           </div>
           <div v-else class="flex flex-wrap gap-3">
             <AppButton label="Try again" :loading="retrying" @click="retryImport" />
-            <AppButton variant="quiet" label="Import another address" to="/recipes/import" />
+            <AppButton variant="quiet" label="Bring in another recipe" to="/recipes/import" />
           </div>
         </div>
       </template>
@@ -254,13 +245,13 @@ async function retryImport() {
       <template v-else-if="phase === 'discarded'">
         <h1 data-page-heading data-discarded tabindex="-1" class="mb-4 text-title font-semibold">Import discarded</h1>
         <div class="space-y-3 sm:max-w-xl">
-          <AppButton variant="secondary" label="Import a recipe" to="/recipes/import" />
+          <AppButton variant="secondary" label="Bring in a recipe" to="/recipes/import" />
         </div>
       </template>
 
       <template v-else-if="phase === 'notFound'">
         <h1 data-page-heading tabindex="-1" class="mb-4 text-title font-semibold">Import not found</h1>
-        <AppButton variant="secondary" label="Import a recipe" to="/recipes/import" />
+        <AppButton variant="secondary" label="Bring in a recipe" to="/recipes/import" />
       </template>
 
       <template v-else>

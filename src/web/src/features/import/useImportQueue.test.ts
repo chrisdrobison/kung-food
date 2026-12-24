@@ -1,7 +1,7 @@
 import { effectScope, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImportListItem, ImportState } from '@/api'
-import { groupQueue, getStateLabel, useImportQueue } from './useImportQueue'
+import { groupQueue, useImportQueue } from './useImportQueue'
 
 const makeItem = (id: string, state: ImportState, over: Partial<ImportListItem> = {}): ImportListItem => ({
   id,
@@ -56,13 +56,6 @@ describe('grouping the queue', () => {
     expect(entries[1]!.children).toEqual([])
   })
 
-  it('names each state for a member', () => {
-    expect(getStateLabel('Queued')).toBe('Being read')
-    expect(getStateLabel('Fetched')).toBe('Being read')
-    expect(getStateLabel('NeedsChoice')).toBe('Waiting for you to choose recipes')
-    expect(getStateLabel('Drafted')).toBe('Ready to review')
-    expect(getStateLabel('Failed')).toBe('Did not work')
-  })
 })
 
 describe('reading the queue while something is being read', () => {

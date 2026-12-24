@@ -222,6 +222,7 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         Guid householdId,
         Guid importId,
         ImportSnapshot snapshot,
+        int foundCount,
         CancellationToken cancellationToken = default
     ) =>
         await db.RunInHouseholdAsync(
@@ -245,7 +246,8 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
                                 .SetProperty(i => i.SnapshotSha256, snapshot.Sha256)
                                 .SetProperty(i => i.SnapshotContentType, snapshot.ContentType)
                                 .SetProperty(i => i.SnapshotSize, snapshot.Size)
-                                .SetProperty(i => i.SnapshotCharset, snapshot.Charset),
+                                .SetProperty(i => i.SnapshotCharset, snapshot.Charset)
+                                .SetProperty(i => i.FoundCount, foundCount),
                         cancellationToken
                     ),
             cancellationToken
@@ -277,27 +279,62 @@ internal sealed class ImportRepository(KungFoodDbContext db) : IImportRepository
         int limit,
         CancellationToken cancellationToken = default
     ) =>
-        [
-            .. (
-                await db.RunInHouseholdAsync(
+        await db.RunInHouseholdAsync(
+            householdId,
+            async () =>
+            {
+                var rows = await db
+                    .Imports.AsNoTracking()
+                    .Where(i =>
+                        i.HouseholdId == householdId
+                        && i.Status != ImportStatus.Saved
+                        && i.Status != ImportStatus.RecipeDeleted
+                        && i.Status != ImportStatus.Discarded
+                    )
+                    .OrderByDescending(i => i.StartedAt)
+                    .ThenByDescending(i => i.Id)
+                    .Take(limit)
+                    .ToListAsync(cancellationToken);
+                var chosen = await CountChosenAsync(
                     householdId,
-                    () =>
-                        db
-                            .Imports.AsNoTracking()
-                            .Where(i =>
-                                i.HouseholdId == householdId
-                                && i.Status != ImportStatus.Saved
-                                && i.Status != ImportStatus.RecipeDeleted
-                                && i.Status != ImportStatus.Discarded
-                            )
-                            .OrderByDescending(i => i.StartedAt)
-                            .ThenByDescending(i => i.Id)
-                            .Take(limit)
-                            .ToListAsync(cancellationToken),
+                    [
+                        .. rows.Where(row => row.Status == ImportStatus.NeedsChoice)
+                            .Select(row => row.Id),
+                    ],
                     cancellationToken
+                );
+                return (IReadOnlyList<Domain.Imports.Import>)
+                    [
+                        .. rows.Select(row =>
+                            row.ToDomain() with
+                            {
+                                ChosenCount = chosen.GetValueOrDefault(row.Id),
+                            }
+                        ),
+                    ];
+            },
+            cancellationToken
+        );
+
+    private async Task<Dictionary<Guid, int>> CountChosenAsync(
+        Guid householdId,
+        List<Guid> parentIds,
+        CancellationToken cancellationToken
+    ) =>
+        parentIds.Count == 0
+            ? []
+            : await db
+                .Imports.Where(i =>
+                    i.HouseholdId == householdId
+                    && i.ParentId != null
+                    && parentIds.Contains(i.ParentId.Value)
+                    && i.PartIndex >= 0
+                    && i.Status != ImportStatus.Discarded
+                    && i.Status != ImportStatus.RecipeDeleted
                 )
-            ).Select(row => row.ToDomain()),
-        ];
+                .GroupBy(i => i.ParentId!.Value)
+                .Select(children => new { children.Key, Count = children.Count() })
+                .ToDictionaryAsync(c => c.Key, c => c.Count, cancellationToken);
 
     public async Task<bool> MarkDiscardedAsync(
         Guid householdId,

@@ -17,18 +17,6 @@ export interface QueueEntry {
 
 export const isBeingRead = (item: ImportListItem) => item.state === 'Queued' || item.state === 'Fetched'
 
-/** What each state is called to a member. */
-export const getStateLabel = (state: ImportListItem['state']) =>
-  state === 'Queued' || state === 'Fetched'
-    ? 'Being read'
-    : state === 'NeedsChoice'
-      ? 'Waiting for you to choose recipes'
-      : state === 'Drafted'
-        ? 'Ready to review'
-        : state === 'Failed'
-          ? 'Did not work'
-          : state
-
 /** Chosen recipes sit under the import of their document, newest first; one whose document is not listed stands alone. */
 export function groupQueue(items: ImportListItem[]): QueueEntry[] {
   const ids = new Set(items.map((item) => item.id))
