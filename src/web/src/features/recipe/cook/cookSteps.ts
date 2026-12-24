@@ -1,5 +1,4 @@
-import type { Recipe, Step, StepPiece } from '@/features/recipe/recipeModel'
-import type { StepTime } from './stepTimes'
+import type { Recipe, Step } from '@/features/recipe/recipeModel'
 
 export interface CookStep {
   step: Step
@@ -11,10 +10,19 @@ export interface CookStep {
 export const buildCookSteps = (recipe: Pick<Recipe, 'stepGroups'>): CookStep[] =>
   recipe.stepGroups.flatMap((group) => group.steps.map((step) => ({ step, group: group.title })))
 
-/** What a step's timer is called: its number, with its group's name when it has one. */
-export const formatStepName = (steps: readonly CookStep[], step: number) => {
-  const group = steps[step - 1]?.group
-  return group ? `Step ${step} (${group})` : `Step ${step}`
+/**
+ * What a step's timer is called: the words linking its ingredient when it links exactly one, otherwise its number, with its group's
+ * name when it has one.
+ */
+export function nameStepTimer(steps: readonly CookStep[], isIngredient: (lineId: string) => boolean, step: number): string {
+  const entry = steps[step - 1]
+  const links = (entry?.step.links ?? []).filter((link) => isIngredient(link.lineId)).sort((a, b) => a.start - b.start)
+  const [first] = links
+  if (first && links.every((link) => link.lineId === first.lineId)) {
+    const words = entry!.step.text.slice(first.start, first.start + first.length)
+    return words.charAt(0).toUpperCase() + words.slice(1)
+  }
+  return entry?.group ? `Step ${step} (${entry.group})` : `Step ${step}`
 }
 
 /** The step a `?step=` value names, from 1; step 1 for anything that is not a step; null when there is no value. */
@@ -28,6 +36,7 @@ export function parseStepFromQuery(value: unknown, total: number): number | null
 const buildProgressKey = (recipeId: string) => `kf-cook:${recipeId}`
 
 export interface CookProgress {
+  /** 0 is Get ready. */
   step: number
   ticked: string[]
 }
@@ -44,7 +53,7 @@ export function readProgress(recipeId: string, version: number, total: number): 
       sessionStorage.removeItem(buildProgressKey(recipeId))
       return null
     }
-    const step = typeof saved.step === 'number' && saved.step >= 1 && saved.step <= total ? saved.step : 1
+    const step = typeof saved.step === 'number' && saved.step >= 0 && saved.step <= total ? saved.step : 1
     const ticked = Array.isArray(saved.ticked) ? saved.ticked.filter((id): id is string => typeof id === 'string') : []
     return { step, ticked }
   } catch {
@@ -75,48 +84,3 @@ export function getSwipeDirection(dx: number, dy: number): 1 | -1 | 0 {
   if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < 2 * Math.abs(dy)) return 0
   return dx < 0 ? 1 : -1
 }
-
-export interface StepSegment {
-  text: string
-  lineId?: string
-  time?: StepTime
-}
-
-/** The step cut into plain text, linked mentions and times; a time touching a linked mention is left out and returned as unplaced. */
-export function splitStepIntoSegments(
-  pieces: StepPiece[],
-  times: StepTime[],
-  isLinked: (lineId: string) => boolean,
-): { segments: StepSegment[]; unplaced: StepTime[] } {
-  const spans: { at: number; end: number }[] = []
-  let offset = 0
-  for (const piece of pieces) {
-    if (piece.lineId && isLinked(piece.lineId)) spans.push({ at: offset, end: offset + piece.text.length })
-    offset += piece.text.length
-  }
-  const touchesLink = (time: StepTime) => spans.some((span) => time.start < span.end && time.start + time.length > span.at)
-  const placed = times.filter((time) => !touchesLink(time))
-
-  const segments: StepSegment[] = []
-  offset = 0
-  for (const piece of pieces) {
-    const end = offset + piece.text.length
-    if (piece.lineId && isLinked(piece.lineId)) segments.push(piece)
-    else {
-      let at = offset
-      for (const time of placed.filter((t) => t.start >= offset && t.start + t.length <= end)) {
-        if (time.start > at) segments.push({ text: slicePieceText(piece, offset, at, time.start) })
-        segments.push({
-          text: slicePieceText(piece, offset, time.start, time.start + time.length),
-          time,
-        })
-        at = time.start + time.length
-      }
-      if (at < end) segments.push({ text: slicePieceText(piece, offset, at, end) })
-    }
-    offset = end
-  }
-  return { segments, unplaced: times.filter(touchesLink) }
-}
-
-const slicePieceText = (piece: StepPiece, offset: number, from: number, to: number) => piece.text.slice(from - offset, to - offset)

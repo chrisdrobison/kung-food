@@ -28,6 +28,13 @@ export function createStartedTimer(step: number, start: number, length: number, 
   }
 }
 
+/** A minute more on a timer; one that is done runs again for exactly a minute. */
+export function addMinuteTo(timer: CookTimer, now: number): CookTimer {
+  if (timer.state === 'running') return { ...timer, endsAt: timer.endsAt + 60_000 }
+  if (timer.state === 'paused') return { ...timer, leftMs: timer.leftMs + 60_000 }
+  return { ...timer, state: 'running', endsAt: now + 60_000 }
+}
+
 /** Marks every running timer whose end has passed as done, and says which ones just ended. */
 export function settle(timers: CookTimer[], now: number): { timers: CookTimer[]; ended: CookTimer[] } {
   const ended: CookTimer[] = []

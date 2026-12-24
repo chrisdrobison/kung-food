@@ -71,9 +71,9 @@ const throwOfflineError = () => {
 
 const mounted: { stop: () => void; root: HTMLElement }[] = []
 
-async function open(path = `/recipes/${soupId}`, table: Record<string, () => Response> = buildAnswerRoutes()) {
-  stubViewport(1360)
-  stubContainerWidth(1120)
+async function open(path = `/recipes/${soupId}`, table: Record<string, () => Response> = buildAnswerRoutes(), width = 1360) {
+  stubViewport(width)
+  stubContainerWidth(width - 240)
   const app = await mountRoutedApp(path, table, true)
   mounted.push(app)
   await vi.waitFor(() => expect(app.root.textContent).not.toContain('Loading recipe'))
@@ -259,12 +259,14 @@ describe('the weight view in ounces', () => {
 })
 
 describe('cook mode in the weight view', () => {
+  // A phone, where the step has its lines under it.
+  const openCooking = () => open(`/recipes/${soupId}/cook?step=1`, buildAnswerRoutes(), 390)
   const readStepRows = (app: Mounted) =>
     [...app.root.querySelectorAll('[data-step-ingredient]')].map((li) => [li.querySelector('[data-amount]')!.textContent!.trim(), li.querySelector('[data-name]')!.textContent!.trim()])
 
   it('shows the linked ingredients with the same weights and the same note', async () => {
     setView('weight')
-    const app = await open(`/recipes/${soupId}/cook`)
+    const app = await openCooking()
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 
     expect(readStepRows(app)).toEqual([
@@ -273,12 +275,11 @@ describe('cook mode in the weight view', () => {
     ])
     expect(app.root.querySelectorAll('[data-step-ingredient] [data-weight-estimate]')).toHaveLength(1)
     expect((await openNote(app, '[data-step-ingredients]', '#kf-night')).textContent).toBe('~ means about: the weight is estimated from averages for that food.')
-    expect([...app.root.querySelectorAll('[data-inline-amount]')].map((a) => a.textContent!.trim())).toEqual(['(200 g)', '(~250 g)'])
   })
 
   it('follows the scale too', async () => {
     setView('weight', '2')
-    const app = await open(`/recipes/${soupId}/cook`)
+    const app = await openCooking()
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 
     expect(readStepRows(app).map(([amount]) => amount)).toEqual(['400 g', '~500 g'])
@@ -286,7 +287,7 @@ describe('cook mode in the weight view', () => {
 
   it('follows grams or ounces, with the same marks and note', async () => {
     setView('weight', '1', 'oz')
-    const app = await open(`/recipes/${soupId}/cook`)
+    const app = await openCooking()
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 
     expect(readStepRows(app)).toEqual([
@@ -295,12 +296,11 @@ describe('cook mode in the weight view', () => {
     ])
     expect(app.root.querySelector('[data-step-ingredient] [data-weight-estimate]')!.getAttribute('aria-label')).toBe('about 9 ounces, estimated')
     expect(findInfoButton(app, '[data-step-ingredients]')).not.toBeNull()
-    expect([...app.root.querySelectorAll('[data-inline-amount]')].map((a) => a.textContent!.trim())).toEqual(['(7 oz)', '(~9 oz)'])
   })
 
   it('shows US amounts and no note when the recipe is in the US view', async () => {
     setView('us')
-    const app = await open(`/recipes/${soupId}/cook`)
+    const app = await openCooking()
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 
     expect(readStepRows(app).map(([amount]) => amount)).toEqual(['7 oz', '2 cups'])
@@ -309,9 +309,9 @@ describe('cook mode in the weight view', () => {
 
   it('gives the ingredient list the weights and the estimate in words', async () => {
     setView('weight')
-    const app = await open(`/recipes/${soupId}/cook`)
+    const app = await openCooking()
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
-    ;[...app.root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Ingredients')!.click()
+    app.root.querySelector<HTMLButtonElement>('[aria-label="All ingredients"]')!.click()
     await flushPromises()
 
     const sheet = [...document.querySelectorAll('[data-cook-ingredient]')]

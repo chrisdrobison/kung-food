@@ -9,6 +9,7 @@ import {
   formatShortDuration,
   createStartedTimer,
   buildTimerId,
+  addMinuteTo,
   writeTimers,
   type CookTimer,
   type TimerState,
@@ -26,6 +27,10 @@ export interface TimerRow {
   state: TimerState
   clock: string
   endedAgo: string | null
+  /** Where the timer's time starts in its step's text, what it was set for and what is left of it. */
+  start: number
+  seconds: number
+  leftMs: number
 }
 
 const readSoundOn = () => {
@@ -47,7 +52,10 @@ export function useCookTimers(recipeId: string, version: number, stepName: (step
 
   const getTimerName = (timer: CookTimer) => {
     const base = stepName(timer.step)
-    return timers.value.some((other) => buildTimerId(other) !== buildTimerId(timer) && other.step === timer.step) ? `${base}, ${formatShortDuration(timer.seconds)}` : base
+    const others = timers.value.filter((other) => buildTimerId(other) !== buildTimerId(timer))
+    const elsewhere = others.some((other) => other.step !== timer.step && stepName(other.step) === base)
+    const name = elsewhere ? `${base}, step ${timer.step}` : base
+    return others.some((other) => other.step === timer.step) ? `${name}, ${formatShortDuration(timer.seconds)}` : name
   }
 
   const rows = computed<TimerRow[]>(() =>
@@ -58,6 +66,9 @@ export function useCookTimers(recipeId: string, version: number, stepName: (step
       state: timer.state,
       clock: formatClock(getMillisecondsLeft(timer, now.value)),
       endedAgo: timer.state === 'done' ? formatTimeSinceEnd(now.value - timer.endsAt) : null,
+      start: timer.start,
+      seconds: timer.seconds,
+      leftMs: getMillisecondsLeft(timer, now.value),
     })),
   )
 
@@ -126,23 +137,21 @@ export function useCookTimers(recipeId: string, version: number, stepName: (step
     now.value = instant
   }
 
+  const stopRinging = () => {
+    stopAlarm?.()
+    stopAlarm = null
+  }
+
   const addMinute = (id: string) => {
     sound.unlock()
-    replace(id, (timer) =>
-      timer.state === 'running'
-        ? { ...timer, endsAt: timer.endsAt + 60_000 }
-        : timer.state === 'paused'
-          ? { ...timer, leftMs: timer.leftMs + 60_000 }
-          : timer,
-    )
-    now.value = Date.now()
+    if (find(id)?.state === 'done') stopRinging()
+    const instant = Date.now()
+    replace(id, (timer) => addMinuteTo(timer, instant))
+    now.value = instant
   }
 
   const remove = (id: string) => {
-    if (find(id)?.state === 'done') {
-      stopAlarm?.()
-      stopAlarm = null
-    }
+    if (find(id)?.state === 'done') stopRinging()
     timers.value = timers.value.filter((timer) => buildTimerId(timer) !== id)
   }
 
@@ -153,10 +162,7 @@ export function useCookTimers(recipeId: string, version: number, stepName: (step
     } catch {
       // The choice lasts until the page is closed.
     }
-    if (!soundOn.value) {
-      stopAlarm?.()
-      stopAlarm = null
-    }
+    if (!soundOn.value) stopRinging()
   }
 
   return {

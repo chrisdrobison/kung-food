@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
-import type { CookLogEntryDetail, PantryUseRowDetail } from '@/api'
+import type { CookLogEntryDetail } from '@/api'
 import { useOnline } from '@/features/export/useOnline'
-import PantryUseStep from '@/features/pantry/PantryUseStep.vue'
+import PantryUseButtons from '@/features/pantry/PantryUseButtons.vue'
+import PantryUseRows from '@/features/pantry/PantryUseRows.vue'
+import { usePantryUse } from '@/features/pantry/usePantryUse'
 import type { RecipeYield } from '@/features/recipe/recipeModel'
 import { useVerdictTones } from '@/features/recipe/useVerdictTones'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -30,7 +32,7 @@ const view = ref<'history' | 'form' | 'left'>('history')
 /** Whether the form was reached from the history, and so goes back to it. */
 const fromHistory = ref(true)
 const editing = ref<CookLogEntryDetail>()
-const useRows = ref<PantryUseRowDetail[]>([])
+const left = usePantryUse()
 const form = useCookLogForm(() => ({ recipeId: props.recipeId, scale: props.scale, entry: editing.value }))
 const formId = useId()
 const body = ref<HTMLElement | null>(null)
@@ -85,10 +87,10 @@ watch(blocked, (now) => {
 })
 
 async function save() {
-  const left = await form.save(() => void refreshAfterChange())
-  if (!left) return
-  if (left.length === 0) return void leaveForm()
-  useRows.value = left
+  const rows = await form.save(() => void refreshAfterChange())
+  if (!rows) return
+  if (rows.length === 0) return void leaveForm()
+  left.begin(rows)
   view.value = 'left'
 }
 
@@ -126,13 +128,13 @@ const title = computed(() => ({ history: 'How it went', form: 'How was it?', lef
 </script>
 
 <template>
-  <AppSidePanel v-model:open="open" :title="title" :description="view === 'form' ? recipeTitle : undefined">
+  <AppSidePanel v-model:open="open" :title="title" :description="{ history: undefined, form: recipeTitle, left: 'Changes your pantry.' }[view]">
     <template #actions>
       <AppButton v-if="view === 'history'" variant="secondary" label="I cooked this" icon="lucide:plus" :disabled="blocked" data-cook-log-add @click="startForm()" />
     </template>
     <div ref="body" data-cook-history :data-view="view">
       <CookLogFields v-if="view === 'form'" :model-value="form" :recipe-id="recipeId" :form-id="formId" @submit="save" />
-      <PantryUseStep v-else-if="view === 'left'" :rows="useRows" @close="leaveForm" />
+      <PantryUseRows v-else-if="view === 'left'" :form="left" />
       <template v-else>
         <p v-if="blocked" class="mb-2 text-sm text-ink-muted" data-cook-log-offline>The list of cooks needs a connection.</p>
         <div v-else-if="failure && !entries" class="space-y-3">
@@ -153,8 +155,9 @@ const title = computed(() => ({ history: 'How it went', form: 'How was it?', lef
         </template>
       </AppDialog>
     </div>
-    <template v-if="view === 'form'" #foot>
-      <CookLogFoot :form-id="formId" :working="form.working" :loading="form.loadingEaters" @cancel="leaveForm" />
+    <template v-if="view !== 'history'" #foot>
+      <PantryUseButtons v-if="view === 'left'" :form="left" @close="leaveForm" />
+      <CookLogFoot v-else :form-id="formId" :working="form.working" :loading="form.loadingEaters" @cancel="leaveForm" />
     </template>
   </AppSidePanel>
 </template>

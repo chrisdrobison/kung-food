@@ -74,9 +74,9 @@ const buildBaseRoutes = () => ({
 
 const mounted: { stop: () => void; root: HTMLElement }[] = []
 
-async function open(path = `/recipes/${soupId}`, weightView = true) {
-  stubViewport(1360)
-  stubContainerWidth(1120)
+async function open(path = `/recipes/${soupId}`, weightView = true, width = 1360) {
+  stubViewport(width)
+  stubContainerWidth(width - 240)
   if (weightView) localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale: '1', units: 'weight', weightUnit: 'g' }))
   const app = await mountRoutedApp(path, buildBaseRoutes(), true)
   mounted.push(app)
@@ -231,7 +231,8 @@ describe('correcting a weight on the recipe page', () => {
 
   it('shows a household weight in cook mode and offers no correction there', async () => {
     flour = openOwnRecipe(240, 'cup', 120)
-    const app = await open(`/recipes/${soupId}/cook`)
+    // A phone, where the step has its lines under it.
+    const app = await open(`/recipes/${soupId}/cook?step=1`, true, 390)
     await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode]')).not.toBeNull())
 
     const steps = [...app.root.querySelectorAll('[data-step-ingredient] [data-amount]')].map((a) => a.textContent!.trim())

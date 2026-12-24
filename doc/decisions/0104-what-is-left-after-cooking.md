@@ -34,3 +34,5 @@ Taking an amount from several stocks of one food, substitutes used, leftovers as
 1. **Changing the pantry when a cook is saved.** It would guess wrong silently and break "AI proposes, people approve" in spirit; the member confirms.
 2. **A model to read the lines.** The numbers are code's job ([hard rule 3](../../CLAUDE.md#hard-rules)), and the lines are already parsed.
 3. **Rounding every left amount to a thousandth.** A third of a cup would stop being a third.
+
+Added later: see [0179](0179-cook-mode-get-ready-one-step-and-how-it-went.md): "Done" replaces "Update pantry", Undo is on a toast, Have, Low and Out stand side by side, and cook mode asks on its own screen.

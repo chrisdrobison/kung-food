@@ -30,7 +30,7 @@ const words = computed(() => (!servings.value && choice.value === undefined ? fo
 </script>
 
 <template>
-  <div class="grid gap-3">
+  <div class="grid grid-cols-[minmax(0,1fr)] gap-3">
     <ServingsStepper v-if="recipeYield && servings" :recipe-yield="recipeYield" :servings="servings" @set="setServings" />
     <AppSegmentedControl v-model="choice" label="Scale" :options="scaleOptions" :large="large" />
     <p v-if="words" class="text-sm text-ink-muted" data-scale-words>Scaled by {{ words }}</p>

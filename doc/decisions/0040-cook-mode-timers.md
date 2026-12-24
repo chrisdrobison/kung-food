@@ -44,3 +44,5 @@ Issue 184, the second slice of the cook-mode epic (16), after [ADR 0039](0039-co
 - Checking the sound, the vibration and the locked-screen behaviour on a real iPhone and Android phone (roadmap, phase 0).
 
 Added later: see [0173](0173-the-recipe-page-and-how-it-went.md): the recipe page starts and shows the same timers.
+
+Added later: see [0179](0179-cook-mode-get-ready-one-step-and-how-it-went.md): timers are named by their ingredient, start from a button under the step, show large on their step and as rows elsewhere, and "+1 min" restarts a finished one.

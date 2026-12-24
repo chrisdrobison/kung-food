@@ -113,6 +113,9 @@ export function usePantry() {
   /** Sets a stock's state, amount and use-by date, answering with why when it could not. */
   const tryRestore = (values: PantryStockUpdate) => attempt(() => source.setStocks([values]))
 
+  /** Sets several stocks at once, answering with why when it could not. */
+  const trySetStocks = (entries: PantryStockUpdate[]) => attempt(() => source.setStocks(entries))
+
   /** Moves a stock, answering with why when it could not. */
   const tryMove = (stockId: string, locationId: string) => attempt(() => source.moveStock(stockId, locationId))
 
@@ -178,6 +181,7 @@ export function usePantry() {
     revert,
     trySetState,
     tryRestore,
+    trySetStocks,
     tryMove,
     addLocation: (name: string) => change(() => source.addLocation(name)),
     reorderLocations: (locationIds: string[]) => change(() => source.reorderLocations(locationIds)),

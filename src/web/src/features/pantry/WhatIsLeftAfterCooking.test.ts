@@ -8,8 +8,9 @@ import CookLogDialog from '@/features/cookLog/CookLogDialog.vue'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { mountApp } from '@/test/mountApp'
 import { household, householdId, makeFraction } from '@/test/recipeFakes'
-import { expectToast } from '@/test/toasts'
-import { findDialog } from '@/test/queries'
+import { expectToast, readToasts } from '@/test/toasts'
+import { pressUndo } from '@/test/planFakes'
+import { findDialog, readText } from '@/test/queries'
 
 const recipeId = '22222222-0000-4000-8000-000000000001'
 const base = `/api/households/${householdId}`
@@ -113,15 +114,18 @@ async function saveAndAsk() {
   await vi.waitFor(() => expect(findRowsShown().length).toBeGreaterThan(0))
 }
 
+const findChoice = (id: string, state: string) =>
+  [...rowOf(id).querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.closest('label')?.textContent?.trim() === state)!
+const readChosen = (id: string) => rowOf(id).querySelector('[role="radio"][aria-checked="true"]')!.closest('label')!.textContent!.trim()
+
 async function choose(id: string, state: string) {
-  const trigger = rowOf(id).querySelector<HTMLElement>('[data-pantry-use-state]')!
-  trigger.focus()
-  trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
-  await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).not.toBeNull())
-  const item = [...document.body.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].find((e) => e.textContent?.trim() === state)!
-  item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  findChoice(id, state).click()
   await flushPromises()
-  await new Promise((resolve) => setTimeout(resolve, 20))
+}
+
+async function pressDone() {
+  button('Done').click()
+  await flushPromises()
 }
 
 beforeEach(async () => {
@@ -156,8 +160,9 @@ describe('what is left after a new cook', () => {
     expect(rowOf('chicken').querySelector('[data-pantry-use-detail]')!.textContent).toBe('Freezer')
     expect(amountField('eggs')!.value).toBe('8')
     expect(amountField('chicken')).toBeNull()
-    expect(rowOf('chicken').querySelector('[data-pantry-use-state]')!.textContent!.trim()).toBe('Low')
-    expect(button('Update pantry')).toBeDefined()
+    expect(readChosen('chicken')).toBe('Low')
+    expect(readText(findDialog())).toContain('Changes your pantry.')
+    expect(button('Done')).toBeDefined()
     expect(document.body.textContent).not.toContain('Save changes')
   })
 
@@ -204,14 +209,13 @@ describe('what is left after a new cook', () => {
     expect(puts).toHaveLength(0)
   })
 
-  it('sends only the rows that differ from before, with the amount typed, then says so', async () => {
-    await mountDialog()
+  it('sends only the rows that differ from before, with the amount typed, closes and says so', async () => {
+    const { open } = await mountDialog()
     await saveAndAsk()
     type(amountField('eggs')!, '7.5')
     await flushPromises()
 
-    button('Update pantry').click()
-    await flushPromises()
+    await pressDone()
 
     expect(puts).toEqual([
       {
@@ -221,40 +225,40 @@ describe('what is left after a new cook', () => {
         ],
       },
     ])
-    expect(findDialog()!.querySelector('[role="status"]')!.textContent).toBe('Pantry updated.')
-    expect(button('Undo')).toBeDefined()
-    expect(button('Done')).toBeDefined()
-    expect(findRowsShown()).toHaveLength(0)
+    expect(open.value).toBe(false)
+    await expectToast('Pantry updated.')
   })
 
-  it('leaves Update off while no row differs from before', async () => {
+  it('sends nothing when no row differs from before, and closes', async () => {
     rows = [rice]
-    await mountDialog()
+    const { open } = await mountDialog()
     await saveAndAsk()
 
-    expect(button('Update pantry').disabled).toBe(true)
+    await pressDone()
+
+    expect(open.value).toBe(false)
+    expect(puts).toHaveLength(0)
+    expect(readToasts()).toEqual([])
   })
 
-  it('sends out with no amount, and Undo sends what the rows had, then shows the rows as they were left', async () => {
+  it('sends out with no amount, and the toast Undo sends what the rows had', async () => {
     await mountDialog()
     await saveAndAsk()
     await choose('eggs', 'Out')
     expect(amountField('eggs')).toBeNull()
 
-    button('Update pantry').click()
-    await flushPromises()
+    await pressDone()
     expect(puts[0]!.entries[0]).toEqual({ stockId: 'eggs', state: 'Out' })
 
-    button('Undo').click()
-    await flushPromises()
+    await pressUndo()
 
+    await vi.waitFor(() => expect(puts).toHaveLength(2))
     expect(puts[1]).toEqual({
       entries: [
         { stockId: 'eggs', state: 'Have', amount: { quantity: makeFraction(12) } },
         { stockId: 'chicken', state: 'Have', useBy: '2026-12-20' },
       ],
     })
-    expect(findRowsShown().map((row) => row.getAttribute('data-state'))).toEqual(['Out', 'Low', 'Have'])
   })
 
   it('brings the field back with the proposed amount when out is changed to have', async () => {
@@ -273,8 +277,7 @@ describe('what is left after a new cook', () => {
     type(amountField('eggs')!, 'lots')
     await flushPromises()
 
-    button('Update pantry').click()
-    await flushPromises()
+    await pressDone()
 
     expect(rowOf('eggs').querySelector('[data-pantry-use-problem]')!.textContent).toContain('Enter a number above 0')
     expect(puts).toHaveLength(0)
@@ -282,11 +285,11 @@ describe('what is left after a new cook', () => {
 
   it('keeps the step and says what went wrong when the pantry refuses', async () => {
     pantryFails = true
-    await mountDialog()
+    const { open } = await mountDialog()
     await saveAndAsk()
 
-    button('Update pantry').click()
-    await flushPromises()
+    await pressDone()
+    expect(open.value).toBe(true)
 
     await expectToast('That food is no longer there.')
     expect(findRowsShown()).toHaveLength(3)

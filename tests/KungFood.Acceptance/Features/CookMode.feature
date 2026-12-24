@@ -8,6 +8,7 @@ Feature: Cook mode
     And I open the recipe "Onion soup"
     And I scale the recipe to "2×"
     And I open cook mode
+    And I start cooking
     And I go to the next step 2 times
     Then I am at step 3 of 4
     And the step lists "olive oil" as "¼ cup"
@@ -18,6 +19,7 @@ Feature: Cook mode
     And "olive oil" is still ticked in the ingredient list
     When I go to the next step 1 times
     And I finish cooking
+    And I leave saying how it was for later
 
   Scenario: A member starts a timer from a step, keeps it counting on the next step, pauses it and cancels it
     Given "Casey Cook" has created an account and is signed in
@@ -25,11 +27,13 @@ Feature: Cook mode
     When I open my recipes
     And I open the recipe "Lentil soup"
     And I open cook mode
+    And I start cooking
     And I go to the next step 2 times
-    And I start the timer "Start a 30 minute timer"
+    And I start the timer "Start 30 min"
     And I go to the next step 1 times
     Then the timer "Step 3" shows about 30 minutes left
-    When I pause the timer "Step 3"
+    When I go to the step of the timer "Step 3"
+    And I pause the timer "Step 3"
     Then the timer "Step 3" is paused
     When I cancel the timer "Step 3"
 
@@ -39,6 +43,7 @@ Feature: Cook mode
     When I open my recipes
     And I open the recipe "Onion soup"
     And I open cook mode
+    And I start cooking
     And I go to the next step 2 times
     Then the step lists "olive oil" as "2 tbsp"
     When I change the scale in cook mode to "2×"
