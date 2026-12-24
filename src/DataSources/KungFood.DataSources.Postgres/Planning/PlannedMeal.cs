@@ -38,4 +38,9 @@ public sealed class PlannedMeal
 
     /// <summary>When the member said the recipe meal was not cooked.</summary>
     public DateTimeOffset? SkippedAt { get; set; }
+
+    /// <summary>The scale the meal was last put on the shopping list at; both parts null when it never was.</summary>
+    public BigInteger? ShoppedScaleNumerator { get; set; }
+
+    public BigInteger? ShoppedScaleDenominator { get; set; }
 }

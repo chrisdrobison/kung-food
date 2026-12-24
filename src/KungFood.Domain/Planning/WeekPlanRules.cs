@@ -105,11 +105,29 @@ public static class WeekPlanRules
         );
     }
 
-    /// <summary>The plan remembering that the week was put on the shopping list at <paramref name="at"/>.</summary>
-    public static WeekPlan MarkAddedToShopping(WeekPlan plan, DateTimeOffset at) =>
+    /// <summary>
+    /// The plan remembering that the week was put on the shopping list at <paramref name="at"/>, and the scale each meal of
+    /// <paramref name="shoppedScales"/> went on at.
+    /// </summary>
+    public static WeekPlan MarkAddedToShopping(
+        WeekPlan plan,
+        DateTimeOffset at,
+        IReadOnlyDictionary<Guid, Rational> shoppedScales
+    ) =>
         plan with
         {
             AddedToShoppingAt = at,
+            Meals =
+            [
+                .. plan.Meals.Select(m =>
+                    shoppedScales.TryGetValue(m.Id, out var scale)
+                        ? m with
+                        {
+                            ShoppedScale = scale,
+                        }
+                        : m
+                ),
+            ],
         };
 
     /// <summary>Takes the meal and any leftovers of it off the plan and closes the gaps; null when the plan has no such meal.</summary>

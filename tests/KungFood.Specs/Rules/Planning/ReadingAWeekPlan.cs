@@ -294,7 +294,8 @@ public class ReadingAWeekPlan
     {
         var plan = WeekPlanRules.MarkAddedToShopping(
             CreatePlan(CreateEatingOutMeal(GetDayOfWeek(1))),
-            Noon
+            Noon,
+            new Dictionary<Guid, KungFood.Kitchen.Rational>()
         );
 
         await Assert.That(Read(plan).AddedToShoppingAt).IsEqualTo(Noon);

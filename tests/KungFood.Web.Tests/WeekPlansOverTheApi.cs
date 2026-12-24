@@ -15,6 +15,7 @@ using KungFood.Domain.Images;
 using KungFood.Domain.Pantry;
 using KungFood.Domain.Planning;
 using KungFood.Domain.RecipePhotos;
+using KungFood.Domain.Shopping;
 using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
@@ -80,6 +81,12 @@ public class WeekPlansOverTheApi
             ),
             ShownMinutes: 40
         );
+
+    private static PlannedMealView CreateShoppedMealView()
+    {
+        var view = CreateRecipeMealView();
+        return view with { Meal = view.Meal with { ShoppedScale = view.Meal.Scale } };
+    }
 
     private static WeekPlanView CreateWeekView(params PlannedMealView[] meals) =>
         new(Monday, Eaters, meals, null);
@@ -394,8 +401,12 @@ public class WeekPlansOverTheApi
     {
         using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         var replaced = Guid.NewGuid();
+        var line = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<AddWeekToShoppingList>(c =>
-                c.Monday == Monday && c.MealIds.SequenceEqual(new[] { MealId }) && c.LeaveOutPantry
+                c.Monday == Monday
+                && c.MealIds.SequenceEqual(new[] { MealId })
+                && c.LeaveOutPantry
+                && c.LeftOut!.SequenceEqual(new[] { line })
             )
             .RespondWith(
                 Result.Ok(
@@ -403,7 +414,7 @@ public class WeekPlansOverTheApi
                         2,
                         [replaced],
                         7,
-                        CreateWeekView(CreateRecipeMealView()) with
+                        CreateWeekView(CreateShoppedMealView()) with
                         {
                             AddedToShoppingAt = new DateTimeOffset(
                                 2026,
@@ -423,7 +434,12 @@ public class WeekPlansOverTheApi
         var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 $"{Root}/shopping-list",
-                new { mealIds = new[] { MealId }, leaveOutPantry = true }
+                new
+                {
+                    mealIds = new[] { MealId },
+                    leaveOutPantry = true,
+                    leftOut = new[] { line },
+                }
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -435,12 +451,97 @@ public class WeekPlansOverTheApi
             .That(added.GetProperty("week").GetProperty("meals").GetArrayLength())
             .IsEqualTo(1);
         await Assert
+            .That(
+                added
+                    .GetProperty("week")
+                    .GetProperty("meals")[0]
+                    .GetProperty("shopped")
+                    .GetBoolean()
+            )
+            .IsTrue();
+        await Assert
             .That(added.GetProperty("week").GetProperty("addedToShoppingAt").ValueKind)
             .IsEqualTo(JsonValueKind.String);
         await Assert
             .That(added.GetProperty("leftOut")[0].GetProperty("name").GetString())
             .IsEqualTo("Rice");
         await Assert.That(added.GetProperty("leftOut")[0].GetProperty("low").GetBoolean()).IsTrue();
+    }
+
+    [Test]
+    public async Task Previewing_a_week_on_the_shopping_list_sends_the_meals_and_the_held_recipe_and_is_a_200_of_the_list_and_what_to_buy()
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var item = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var line = Guid.NewGuid();
+        var amount = new ShoppingAmount([Quantity.Exact(new Rational(3, 2), Unit.Cup)], false);
+        site.Bus.WhenInvokedMessageOf<PreviewWeekOnShoppingList>(q =>
+                q.Caller.HouseholdId == Household
+                && q.Monday == Monday
+                && q.MealIds.SequenceEqual(new[] { MealId })
+                && q.LeaveOutPantry
+                && q.RecipeId == RecipeId
+            )
+            .RespondWith(
+                Result.Ok(
+                    new WeekShoppingPreview(
+                        new ShoppingListView([], 7),
+                        [item],
+                        [other],
+                        [
+                            new ThingsToBuyAisle(
+                                FoodAisle.Produce,
+                                [new ThingToBuy("Leek", "leek", amount, [line])]
+                            ),
+                            new ThingsToBuyAisle(
+                                null,
+                                [new ThingToBuy("zorblax", null, amount, [])]
+                            ),
+                        ],
+                        true,
+                        [new LeftOutFood("Rice", true)]
+                    )
+                )
+            );
+
+        var response = await site.CreateClient(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/shopping-list/preview",
+                new
+                {
+                    mealIds = new[] { MealId },
+                    leaveOutPantry = true,
+                    recipeId = RecipeId,
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var preview = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(preview.GetProperty("list").GetProperty("version").GetInt64())
+            .IsEqualTo(7);
+        await Assert.That(preview.GetProperty("changed")[0].GetGuid()).IsEqualTo(item);
+        await Assert.That(preview.GetProperty("changedByRecipe")[0].GetGuid()).IsEqualTo(other);
+        await Assert.That(preview.GetProperty("stocked").GetBoolean()).IsTrue();
+        await Assert
+            .That(preview.GetProperty("leftOut")[0].GetProperty("name").GetString())
+            .IsEqualTo("Rice");
+        var things = preview.GetProperty("things");
+        await Assert.That(things[0].GetProperty("aisle").GetString()).IsEqualTo("Produce");
+        var leek = things[0].GetProperty("things")[0];
+        await Assert.That(leek.GetProperty("text").GetString()).IsEqualTo("Leek");
+        await Assert.That(leek.GetProperty("foodId").GetString()).IsEqualTo("leek");
+        await Assert.That(leek.GetProperty("lineIds")[0].GetGuid()).IsEqualTo(line);
+        await Assert
+            .That(
+                leek.GetProperty("amount").GetProperty("parts")[0].GetProperty("unit").GetString()
+            )
+            .IsEqualTo("cup");
+        await Assert.That(things[1].TryGetProperty("aisle", out _)).IsFalse();
+        await Assert
+            .That(things[1].GetProperty("things")[0].TryGetProperty("foodId", out _))
+            .IsFalse();
     }
 
     [Test]
@@ -1004,6 +1105,9 @@ public class WeekPlansOverTheApi
             ("Skip", "planned-meal-in-the-future", 409, null),
             ("Skip", "planned-meal-already-recorded", 409, null),
             ("Shop", "no-recipe-meals-to-shop", 400, null),
+            ("Preview", "week-invalid", 400, "not-monday"),
+            ("Preview", "no-such-planned-meal", 404, null),
+            ("Preview", "no-such-recipe", 404, null),
             ("Propose", "proposal-days-invalid", 400, null),
             ("Propose", "proposal-without-too-long", 400, null),
             ("Propose", "proposal-budget-invalid", 400, null),
@@ -1170,6 +1274,7 @@ public class WeekPlansOverTheApi
             "Remove",
             "Skip",
             "Shop",
+            "Preview",
             "Propose",
             "Wishes",
             "Accept",
@@ -1201,6 +1306,11 @@ public class WeekPlansOverTheApi
             "Shop" => (
                 HttpMethod.Post,
                 $"{Root}/shopping-list",
+                new { mealIds = new[] { MealId } }
+            ),
+            "Preview" => (
+                HttpMethod.Post,
+                $"{Root}/shopping-list/preview",
                 new { mealIds = new[] { MealId } }
             ),
             "Propose" => (
@@ -1271,6 +1381,10 @@ public class WeekPlansOverTheApi
             case "Shop":
                 site.Bus.WhenInvokedMessageOf<AddWeekToShoppingList>()
                     .RespondWith(Result.Fail<WeekAddedToShoppingList>(refusal));
+                break;
+            case "Preview":
+                site.Bus.WhenInvokedMessageOf<PreviewWeekOnShoppingList>()
+                    .RespondWith(Result.Fail<WeekShoppingPreview>(refusal));
                 break;
             case "Propose":
                 site.Bus.WhenInvokedMessageOf<ProposeWeek>()

@@ -54,7 +54,18 @@ public static class ShoppingEntries
         Rational scale,
         FoodCatalogue catalogue
     ) =>
-        CreateEntry(line.Text, line.Food, line.Quantity, recipe.Id, recipe.Title, scale, catalogue);
+        CreateEntry(
+            line.Text,
+            line.Food,
+            line.Quantity,
+            recipe.Id,
+            recipe.Title,
+            scale,
+            catalogue
+        ) with
+        {
+            LineId = line.Id,
+        };
 
     /// <summary>The entry for a line typed by hand, read by the ingredient line parser.</summary>
     public static ShoppingEntry FromText(string text, FoodCatalogue catalogue)

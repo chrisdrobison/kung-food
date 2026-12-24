@@ -244,11 +244,49 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                 HttpContext.GetCaller(),
                 monday,
                 request.MealIds,
-                request.LeaveOutPantry
+                request.LeaveOutPantry,
+                request.LeftOut
             ),
             cancellationToken
         );
         return added.IsSuccess ? Ok(added.Value.ToDetail()) : ToRefusal(added.Errors[0]);
+    }
+
+    /// <summary>Reads the shopping list as it would be with meals of a week on it.</summary>
+    /// <remarks>
+    /// The named meals go on by the same rules as adding them, then the held recipe at 1 times, which replaces an earlier share of that
+    /// recipe. It changes nothing: no version step, no notice and no mark on the week.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
+    /// <param name="request">The meals, whether to leave out what the pantry covers, and a held recipe.</param>
+    /// <response code="200">The list as it would be, what the meals and the recipe change, and what the meals need.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, the week has no meal with one of the ids (`no-such-planned-meal`), or the held recipe is not in the household (`no-such-recipe`).</response>
+    [HttpPost($"{Week}/shopping-list/preview", Name = "PreviewWeekOnShoppingList")]
+    [ProducesResponseType<WeekShoppingPreviewDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<WeekShoppingPreviewDetail>> PreviewShoppingList(
+        Guid householdId,
+        DateOnly monday,
+        WeekShoppingPreviewRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var preview = await bus.InvokeAsync<Result<WeekShoppingPreview>>(
+            new PreviewWeekOnShoppingList(
+                HttpContext.GetCaller(),
+                monday,
+                request.MealIds,
+                request.LeaveOutPantry,
+                request.RecipeId
+            ),
+            cancellationToken
+        );
+        return preview.IsSuccess ? Ok(preview.Value.ToDetail()) : ToRefusal(preview.Errors[0]);
     }
 
     /// <summary>Proposes recipes for days of a week.</summary>

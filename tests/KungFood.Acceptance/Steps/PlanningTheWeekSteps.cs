@@ -17,14 +17,24 @@ public sealed class PlanningTheWeekSteps(AppScreens screens)
         screens.Plan.GoToNextWeekAsync(expectEmpty: false);
 
     [When("I add the planned week to the shopping list")]
-    public Task WhenIAddTheWeek() => screens.Plan.AddTheWeekToTheShoppingListAsync();
+    public async Task WhenIAddTheWeek()
+    {
+        await screens.Plan.ChooseWhatToBuyAsync();
+        await screens.Plan.AddTheChosenThingsAsync();
+    }
 
-    [Then("the shopping dialog says {string}")]
-    public Task ThenTheShoppingDialogSays(string words) =>
-        screens.Plan.ShouldSayAfterAddingTheWeekAsync(words);
+    [When("I choose what to buy for the planned week")]
+    public Task WhenIChooseWhatToBuy() => screens.Plan.ChooseWhatToBuyAsync();
 
-    [When("I follow the link to the shopping list")]
-    public Task WhenIFollowTheLink() => screens.Plan.FollowTheShoppingListLinkAsync();
+    [Then("the shopping panel says {string}")]
+    public Task ThenTheShoppingPanelSays(string words) =>
+        screens.Plan.ShouldSayBeforeAddingAsync(words);
+
+    [When("I untick {string} among the things to buy")]
+    public Task WhenIUntickTheThing(string name) => screens.Plan.UntickTheThingAsync(name);
+
+    [When("I add the chosen things to the shopping list")]
+    public Task WhenIAddTheChosenThings() => screens.Plan.AddTheChosenThingsAsync();
 
     [When("I plan {string} on {string}")]
     public Task WhenIPlanOn(string title, string day) => screens.Plan.AddRecipeAsync(title, day);

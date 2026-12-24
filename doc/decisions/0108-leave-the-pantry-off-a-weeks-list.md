@@ -30,4 +30,6 @@ Comparing amounts, substitutes keeping a line off the week's list, a preview of 
 
 Added later: see [ADR 0166](0166-food-warnings-and-the-pantry-follow-a-linked-recipe.md) for the lines of a linked recipe.
 
+Added later: see [ADR 0176](0176-the-list-beside-the-week.md): the week's things are shown before adding and can be left out one by one.
+
 Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): a line an own item covers is left out and named too.

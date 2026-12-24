@@ -17,6 +17,7 @@ import AppToggleChip from '@/ui/AppToggleChip.vue'
 import { buildCookAddress } from './cookAddress'
 import MealPicture from './MealPicture.vue'
 import PlannedMealConflicts from './PlannedMealConflicts.vue'
+import PlanShoppingStrip from './PlanShoppingStrip.vue'
 import { getMealName, isAwaitingOutcome } from './plannedMeals'
 import ScaleStepper from './ScaleStepper.vue'
 import { stepScale } from './scaleSteps'
@@ -34,6 +35,8 @@ const props = defineProps<{
   /** The recipe as the list has it, for its latest verdicts. */
   listed: RecipeListItem | undefined
   chooseTone: (eaterId: string) => number
+  /** The shopping list in one line at the foot; null when there is no list to show. */
+  shopping: { line: string | null; count: number } | null
   focusAfterClose: () => HTMLElement | null | undefined
 }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -191,6 +194,9 @@ function toggleEater(id: string) {
       <AppButton v-if="hasRecipe" class="mr-auto" label="See the recipe" :to="`/recipes/${meal.recipeId}`" data-dinner-see />
       <AppButton v-if="!gone" variant="secondary" label="Move" :disabled="!online" data-dinner-move @click="emit('move')" />
       <AppButton variant="quiet" class="text-tone-bad-ink" label="Remove" :disabled="!online" data-dinner-remove @click="emit('remove')" />
+    </template>
+    <template v-if="shopping" #strip>
+      <PlanShoppingStrip :line="shopping.line" :count="shopping.count" />
     </template>
   </AppSidePanel>
 </template>

@@ -32,6 +32,7 @@ const makeMeal = (over: Partial<PlannedMealDetail> = {}): PlannedMealDetail => (
   position: 0,
   kind: 'Recipe',
   recipeGone: false,
+  shopped: false,
   scale: { numerator: 1, denominator: 1 },
   eaterIds: [sam.id, robin.id],
   everyone: true,

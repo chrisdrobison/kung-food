@@ -30,4 +30,8 @@ public sealed record PlannedMealView(
     CookLog.CookLogEntry? Entry = null,
     RecipePhoto? Photo = null,
     int? ShownMinutes = null
-);
+)
+{
+    /// <summary>Whether the meal is on the shopping list at the scale it has now.</summary>
+    public bool Shopped => Meal.Shopped;
+}

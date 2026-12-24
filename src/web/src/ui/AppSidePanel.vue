@@ -83,6 +83,9 @@ const ui = computed(() => ({
   body: 'p-0 px-5 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-0 sm:px-5 sm:pt-1 sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]',
   footer: 'flex-wrap justify-end gap-2 border-t border-line p-0 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-0 sm:px-5 sm:pt-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]',
 }))
+
+// With a strip the footer is a column with no padding of its own, so the strip spans the panel.
+const stripFooter = 'flex-col items-stretch gap-0 p-0 sm:p-0'
 </script>
 
 <template>
@@ -95,7 +98,7 @@ const ui = computed(() => ({
     :overlay="!standsBeside"
     :portal="portal ?? true"
     :content="content"
-    :ui="ui"
+    :ui="$slots.strip ? { ...ui, footer: stripFooter } : ui"
   >
     <template #actions>
       <span v-if="$slots.picture" class="absolute inset-x-0 top-0 block h-37.5 overflow-hidden max-lg:rounded-t-[1.125rem]" data-panel-picture>
@@ -106,8 +109,16 @@ const ui = computed(() => ({
     <template #body>
       <slot />
     </template>
-    <template v-if="$slots.foot" #footer>
-      <slot name="foot" />
+    <template v-if="$slots.foot || $slots.strip" #footer>
+      <template v-if="$slots.strip">
+        <div v-if="$slots.foot" class="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
+          <slot name="foot" />
+        </div>
+        <div class="border-t border-line bg-tint px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-panel-strip>
+          <slot name="strip" />
+        </div>
+      </template>
+      <slot v-else name="foot" />
     </template>
   </USlideover>
 </template>

@@ -42,7 +42,7 @@ internal static class ShoppingMapping
         );
 
     /// <summary>The amount, with no parts when a fraction exceeds 64 bits.</summary>
-    private static ShoppingAmountDetail ToDetail(ShoppingAmount amount)
+    internal static ShoppingAmountDetail ToDetail(ShoppingAmount amount)
     {
         var parts = amount.Parts.Select(ToAmountPart).ToList();
         return parts.Any(p => p is null)

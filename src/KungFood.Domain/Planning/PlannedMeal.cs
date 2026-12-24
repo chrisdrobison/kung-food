@@ -9,6 +9,7 @@ namespace KungFood.Domain.Planning;
 /// <param name="EaterIds">The eaters chosen when it was planned.</param>
 /// <param name="LeftoversOf">For leftovers, the recipe meal of the same week they are of.</param>
 /// <param name="SkippedAt">When the member said the recipe meal was not cooked.</param>
+/// <param name="ShoppedScale">The scale it was last put on the shopping list at; null when it never was.</param>
 public sealed record PlannedMeal(
     Guid Id,
     DateOnly Day,
@@ -20,5 +21,10 @@ public sealed record PlannedMeal(
     IReadOnlyList<Guid> EaterIds,
     string? Note,
     Guid? LeftoversOf = null,
-    DateTimeOffset? SkippedAt = null
-);
+    DateTimeOffset? SkippedAt = null,
+    Rational? ShoppedScale = null
+)
+{
+    /// <summary>Whether the meal is on the shopping list at the scale it has now.</summary>
+    public bool Shopped => ShoppedScale == Scale;
+}

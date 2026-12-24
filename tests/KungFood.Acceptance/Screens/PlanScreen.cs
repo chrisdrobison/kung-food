@@ -17,6 +17,9 @@ public sealed class PlanScreen(Device device)
     private ILocator SuggestPanel =>
         Dialog.Filter(new() { Has = device.Page.Locator("[data-suggest-panel]") });
 
+    private ILocator ShopPanel =>
+        Dialog.Filter(new() { Has = device.Page.Locator("[data-plan-shop-dialog]") });
+
     private ILocator MoveDialog =>
         Dialog.Filter(new() { Has = device.Page.Locator("[data-plan-move-form]") });
 
@@ -48,10 +51,30 @@ public sealed class PlanScreen(Device device)
             await Expect(Page.Locator("[data-planned-meal]")).ToHaveCountAsync(0);
     }
 
-    public async Task AddTheWeekToTheShoppingListAsync()
+    /// <summary>Opens Shop for this week and waits for what its ticked dinners need.</summary>
+    public async Task ChooseWhatToBuyAsync()
     {
         await Page.Locator("[data-plan-shop]").ClickAsync();
-        var confirm = Dialog.Locator("[data-plan-shop-confirm]");
+        await Expect(ShopPanel.Locator("[data-plan-shop-things]"))
+            .ToHaveAttributeAsync("aria-busy", "false");
+    }
+
+    public Task ShouldSayBeforeAddingAsync(string words) =>
+        Expect(ShopPanel.Locator("[data-plan-shop-left-out]")).ToHaveTextAsync(words);
+
+    public async Task UntickTheThingAsync(string name)
+    {
+        var box = ShopPanel
+            .Locator("[data-plan-shop-thing]")
+            .Filter(new() { HasText = name })
+            .GetByRole(AriaRole.Checkbox);
+        await box.ClickAsync();
+        await Expect(box).Not.ToBeCheckedAsync();
+    }
+
+    public async Task AddTheChosenThingsAsync()
+    {
+        var confirm = ShopPanel.Locator("[data-plan-shop-confirm]");
         await Expect(confirm).ToBeEnabledAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () => confirm.ClickAsync(),
@@ -59,18 +82,8 @@ public sealed class PlanScreen(Device device)
                 response.Url.EndsWith("/shopping-list", StringComparison.Ordinal)
                 && response.Request.Method == "POST"
         );
-        await Expect(Dialog.Locator("[data-plan-shop-done]")).ToBeVisibleAsync();
-    }
-
-    public Task ShouldSayAfterAddingTheWeekAsync(string words) =>
-        Expect(Dialog.Locator("[data-plan-shop-left-out]")).ToHaveTextAsync(words);
-
-    public async Task FollowTheShoppingListLinkAsync()
-    {
-        await Dialog.Locator("[data-plan-shop-link]").ClickAsync();
-        await Expect(device.Page).ToHaveURLAsync(new Regex("/shopping$"));
-        await Expect(device.Page.Locator("[data-shopping-page]")).ToBeVisibleAsync();
-        await Expect(Dialog).ToBeHiddenAsync();
+        await Toasts.ShouldSayAsync(device, "on the shopping list.");
+        await Expect(ShopPanel).ToBeHiddenAsync();
     }
 
     public Task AddRecipeAsync(string title, string day) => AddRecipeOnAsync(title, FindDay(day));

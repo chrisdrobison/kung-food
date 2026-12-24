@@ -54,9 +54,9 @@ describe('the plan page', () => {
     expect(readText(app.root.querySelector('[data-plan-week-title]'))).toBe('Plan, 4 to 10 Jan 2027')
   })
 
-  it('has one filled button, Suggest a dinner, with Add to shopping beside it and the rest in a menu', async () => {
+  it('has one filled button, Suggest a dinner, with Add to shopping beside it below 80rem and the rest in a menu', async () => {
     world.meals = [makeMeal('m1', tuesday)]
-    const app = await openPlan(world)
+    const app = await openPlan(world, {}, { width: 1100 })
 
     const actions = app.root.querySelector<HTMLElement>('[data-plan-actions]')!
     const filled = [...actions.querySelectorAll('button')].filter((b) => b.className.includes('bg-primary'))

@@ -1,343 +1,371 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PantryDetail, PlannedMealDetail, ShoppingListDetail, WeekAddedToShoppingListDetail, WeekPlanDetail } from '@/api'
+import type { PantryDetail, RecipePantryFitItem, WeekAddedToShoppingListDetail } from '@/api'
+import type { ShoppingPreview } from '@/features/planning/planningSource'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { cook, makeProblemResponse } from '@/test/authFakes'
-import { stubContainerWidth } from '@/test/containerWidth'
-import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { household, householdId, makeFraction, soupId } from '@/test/recipeFakes'
-import { readToasts } from '@/test/toasts'
-import { stubViewport } from '@/test/viewport'
-import { findDialog, readText } from '@/test/queries'
+import { makeProblemResponse } from '@/test/authFakes'
+import {
+  base,
+  breadId,
+  buildWeekPath,
+  friday,
+  makeList,
+  makeListItem,
+  makeMeal,
+  makePreview,
+  makeThing,
+  makeWeekPlan,
+  makeWorld,
+  monday,
+  openPlan,
+  readSentBodies,
+  riceId,
+  thursday,
+  tuesday,
+  wednesday,
+  type Answers,
+  type PlanApp,
+  type PlanWorld,
+} from '@/test/planFakes'
+import { findDialog, findRequests, readText } from '@/test/queries'
+import { makeFraction, soupId } from '@/test/recipeFakes'
+import { expectToast, readToasts } from '@/test/toasts'
 
-const base = `/api/households/${householdId}`
-const weekPath = `${base}/week-plans/2026-12-14`
-const sam = { id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'Sam' }
-const breadId = '55555555-0000-4000-8000-000000000001'
+const weekPath = buildWeekPath(monday)
+const previewPath = `${weekPath}/shopping-list/preview`
+const addPath = `${weekPath}/shopping-list`
+const bread = { recipeId: breadId, title: 'Soda bread' }
 
-const makeMeal = (id: string, day: string, position: number, over: Partial<PlannedMealDetail> = {}): PlannedMealDetail => ({
-  id,
-  day,
-  position,
-  kind: 'Recipe',
-  recipeGone: false,
-  scale: makeFraction(1),
-  eaterIds: [sam.id],
-  everyone: true,
-  foodConflicts: [],
-  outcome: { kind: 'None' },
-  recipeId: soupId,
-  title: 'Lentil soup',
-  ...over,
+let world: PlanWorld
+/** What the preview says for the meals it is asked for; the flour is what soup needs, the rice what bread needs. */
+const answerPreview = (mealIds: string[], over: Partial<ShoppingPreview> = {}) => {
+  const recipes = new Set(world.meals.filter((meal) => mealIds.includes(meal.id)).map((meal) => meal.recipeId))
+  const things = [
+    ...(recipes.has(soupId) ? [makeThing('Flour', ['l-flour', 'l-flour-linked'])] : []),
+    ...(recipes.has(breadId) ? [makeThing('Rice', ['l-rice'], riceId), makeThing('Salt', ['l-salt'])] : []),
+  ]
+  return makePreview({ things: things.length > 0 ? [{ aisle: 'Pantry', things }] : [], ...over })
+}
+const buildPreviewRoute = (over: Partial<ShoppingPreview> = {}): Answers => ({
+  [`POST ${previewPath}`]: async (request) => Response.json(answerPreview(((await request.json()) as { mealIds: string[] }).mealIds, over)),
 })
-const makeBread = (id: string, day: string, over: Partial<PlannedMealDetail> = {}) =>
-  makeMeal(id, day, 0, { recipeId: breadId, title: 'Soda bread', ...over })
-
-const tuesday = '2026-12-15'
-const thursday = '2026-12-17'
-const friday = '2026-12-18'
-const saturday = '2026-12-19'
-
-const makeWeekPlan = (meals: PlannedMealDetail[], addedToShoppingAt: string | null = null): WeekPlanDetail => ({
-  week: '2026-12-14',
-  eaters: [sam],
-  meals,
-  addedToShoppingAt,
+const added = (): WeekAddedToShoppingListDetail => ({
+  recipesAdded: 2,
+  replacedRecipeIds: [],
+  shoppingListVersion: 5,
+  week: makeWeekPlan(world.meals.map((meal) => ({ ...meal, shopped: true }))),
+  leftOut: [],
 })
-const makeListWith = (...recipeIds: string[]): ShoppingListDetail => ({
-  version: 4,
-  aisles: [
+const pantry: PantryDetail = { locations: [], version: 1 }
+
+// Left mounted, a plan would go on asking through the next test's answers.
+const mounted: PlanApp[] = []
+
+async function open(extra: Answers = {}, preview: Partial<ShoppingPreview> = {}, width = 1360) {
+  const app = await openPlan(
+    world,
     {
-      aisle: 'Pantry',
-      items: recipeIds.map((recipeId, at) => ({
-        id: `item-${at}`,
-        text: 'Flour',
-        checked: false,
-        amount: { parts: [], estimate: false },
-        contributions: [{ id: `c-${at}`, lineText: '1 cup flour', scale: makeFraction(1), recipeId, recipeTitle: 'x', quantity: makeFraction(1), unit: 'cup' }],
-      })),
-    },
-  ],
-})
-
-let current: WeekPlanDetail
-let onList: ShoppingListDetail
-
-const makeStock = (foodId: string, name: string, state: 'Have' | 'Low' | 'Out') => ({ id: `s-${foodId}`, foodId, name, state })
-const makePantryWith = (...stocks: ReturnType<typeof makeStock>[]): PantryDetail => ({ locations: [{ id: 'l1', name: 'Cupboard', stock: stocks }], version: 3 })
-
-type Answers = Record<string, (request: Request) => Response | Promise<Response>>
-async function open(extra: Answers = {}) {
-  stubViewport(1360)
-  stubContainerWidth(1120)
-  return mountRoutedApp(
-    '/plan',
-    {
-      'GET /api/auth/me': () => Response.json(cook),
-      'GET /api/households': () => Response.json([household]),
-      [`GET ${weekPath}`]: () => Response.json(current),
-      [`GET ${base}/shopping-list`]: () => Response.json(onList),
-      [`GET ${base}/pantry`]: () => Response.json(makePantryWith(makeStock('rice', 'Rice', 'Have'))),
+      [`GET ${base}/shopping-list`]: () => Response.json(makeList([])),
+      [`GET ${base}/pantry`]: () => Response.json(pantry),
+      ...buildPreviewRoute(preview),
+      [`POST ${addPath}`]: () => Response.json(added()),
       ...extra,
     },
-    true,
+    { width },
   )
+  mounted.push(app)
+  return app
 }
 
-const shopButton = (app: Awaited<ReturnType<typeof open>>) => app.root.querySelector<HTMLButtonElement>('[data-plan-shop]')!
-const mealBox = (id: string) => findDialog()!.querySelector<HTMLElement>(`[data-plan-shop-meal][data-meal-id="${id}"] [role="checkbox"]`)!
-const confirm = () => findDialog()!.querySelector<HTMLButtonElement>('[data-plan-shop-confirm]')!
-const leaveOutBox = () => findDialog()!.querySelector<HTMLElement>('[data-plan-shop-pantry] [role="checkbox"]')
-const ticks = () => [...findDialog()!.querySelectorAll('[data-plan-shop-meal]')].map((box) => box.querySelector('[role="checkbox"]')!.getAttribute('aria-checked') === 'true')
+const panel = () => findDialog()!
+const listOpeners = (app: PlanApp) => [...app.root.querySelectorAll<HTMLButtonElement>('button[data-plan-shop]')]
+const findMealRow = (id: string) => panel().querySelector<HTMLElement>(`[data-plan-shop-meal][data-meal-id="${id}"]`)!
+const findMealBox = (id: string) => findMealRow(id).querySelector<HTMLElement>('[role="checkbox"]')!
+const listThingRows = () => [...panel().querySelectorAll<HTMLElement>('[data-plan-shop-thing]')]
+const findThingBox = (name: string) => listThingRows().find((row) => row.textContent!.includes(name))!.querySelector<HTMLElement>('[role="checkbox"]')!
+const readThingNames = () => listThingRows().map((row) => readText(row)!.split(',')[0]!.trim())
+const isTicked = (box: Element) => box.getAttribute('aria-checked') === 'true'
+const confirm = () => panel().querySelector<HTMLButtonElement>('[data-plan-shop-confirm]')!
+const findLeaveOutBox = () => panel().querySelector<HTMLElement>('[data-plan-shop-pantry] [role="checkbox"]')
+const readPreviewBodies = (app: PlanApp) => readSentBodies(app, 'POST', previewPath)
 
-async function openDialog(app: Awaited<ReturnType<typeof open>>) {
-  await vi.waitFor(() => expect(shopButton(app).disabled).toBe(false))
-  shopButton(app).click()
-  await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-shop-dialog]')).not.toBeNull())
-  await vi.waitFor(() => expect(findDialog()!.textContent).not.toContain('Checking what is on the shopping list'))
-  await vi.waitFor(() => expect(findDialog()!.querySelector('[data-pantry-read="true"]')).not.toBeNull())
+async function openPanel(app: PlanApp) {
+  await vi.waitFor(() => expect(listOpeners(app)[0]!.disabled).toBe(false))
+  listOpeners(app)[0]!.focus()
+  listOpeners(app)[0]!.click()
+  await vi.waitFor(() => expect(findDialog()?.querySelector('[data-plan-shop-confirm]')).toBeTruthy())
+}
+
+/** Opens the panel and waits until what it reads for the ticked dinners is shown. */
+async function openReadPanel(app: PlanApp) {
+  await openPanel(app)
+  await vi.waitFor(() => expect(panel().querySelector('[data-plan-shop-things][aria-busy="false"]')).not.toBeNull())
 }
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
-  onList = { aisles: [], version: 0 }
+  world = makeWorld()
+  world.meals = [makeMeal('m1', wednesday), makeMeal('m2', friday, bread)]
   localStorage.clear()
   await clearOffline()
 })
 
 afterEach(() => {
+  mounted.splice(0).forEach((app) => app.unmount())
   vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
-describe('adding the week to the shopping list', () => {
+describe('what opens the shopping panel', () => {
   it('is off with the reason when the week has only eating out and a deleted recipe', async () => {
-    current = makeWeekPlan([makeMeal('m1', friday, 0, { kind: 'EatingOut', recipeId: null, title: null }), makeMeal('m2', friday, 1, { recipeGone: true })])
+    world.meals = [makeMeal('m1', friday, { kind: 'EatingOut', recipeId: null, title: null }), makeMeal('m2', friday, { position: 1, recipeGone: true })]
     const app = await open()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-plan-shop]')).not.toBeNull())
 
-    expect(shopButton(app).disabled).toBe(true)
-    expect(readText(app.root.querySelector('[data-plan-shop-reason]'))).toContain('no recipe to add')
-  })
-
-  it('is off with the reason when nothing is planned', async () => {
-    current = makeWeekPlan([])
-    const empty = await open()
-    await vi.waitFor(() => expect(empty.root.querySelector('[data-plan-day]')).not.toBeNull())
-    expect(shopButton(empty).disabled).toBe(true)
-    expect(readText(empty.root.querySelector('[data-plan-shop-reason]'))).toBe('This week has no recipe to add.')
+    await vi.waitFor(() => expect(listOpeners(app)).toHaveLength(1))
+    expect(listOpeners(app)[0]!.disabled).toBe(true)
+    expect(readText(app.root.querySelector('[data-plan-shop-reason]'))).toBe('This week has no recipe to add.')
+    expect(listOpeners(app)[0]!.getAttribute('aria-describedby')).toBe('plan-shop-note')
   })
 
   it('is off with the reason while offline', async () => {
-    current = makeWeekPlan([makeMeal('m1', friday, 0)])
     const app = await open()
-    await vi.waitFor(() => expect(shopButton(app).disabled).toBe(false))
+    await vi.waitFor(() => expect(listOpeners(app)[0]!.disabled).toBe(false))
 
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
     window.dispatchEvent(new Event('offline'))
 
-    await vi.waitFor(() => expect(shopButton(app).disabled).toBe(true))
+    await vi.waitFor(() => expect(listOpeners(app)[0]!.disabled).toBe(true))
     expect(app.root.querySelector('[data-plan-shop-reason]')).toBeNull()
-    expect(readText(app.root.querySelector('[data-plan-offline]'))).toBe('Offline: the plan as last read on this device.')
-    expect(shopButton(app).getAttribute('aria-describedby')).toBe('plan-offline-note')
+    expect(listOpeners(app)[0]!.getAttribute('aria-describedby')).toBe('plan-offline-note')
   })
 
-  it('lists the recipe meals by day, unticks the days before today and leaves out eating out and deleted recipes', async () => {
-    current = makeWeekPlan([
-      makeMeal('m1', tuesday, 0),
-      makeBread('m2', thursday),
-      makeMeal('m3', thursday, 1, { kind: 'EatingOut', recipeId: null, title: null }),
-      makeMeal('m4', friday, 0, { recipeGone: true }),
+  it('is in the header below 80rem and in the list beside the week from there', async () => {
+    const narrow = await open({}, {}, 1100)
+    await vi.waitFor(() => expect(narrow.root.querySelector('[data-plan-actions] [data-plan-shop]')).not.toBeNull())
+    expect(narrow.root.querySelector('[data-plan-actions] [data-plan-shop]')!.textContent!.trim()).toBe('Add to shopping')
+    mounted.splice(0).forEach((app) => app.unmount())
+
+    const wide = await open()
+    await vi.waitFor(() => expect(listOpeners(wide)).toHaveLength(1))
+    expect(wide.root.querySelector('[data-plan-actions] [data-plan-shop]')).toBeNull()
+    expect(listOpeners(wide)[0]!.textContent!.trim()).toBe('Choose what to buy')
+  })
+})
+
+describe('choosing what to buy', () => {
+  it('lists every dinner still to be cooked with its day and scale, ticking those to put on the list', async () => {
+    world.meals = [
+      makeMeal('m1', tuesday),
+      makeMeal('m2', wednesday, bread),
+      makeMeal('m3', thursday, { ...bread, scale: makeFraction(2) }),
+      makeMeal('m4', friday, { recipeId: 'other', title: 'Shakshuka', shopped: true }),
+      makeMeal('m5', friday, { position: 1, kind: 'EatingOut', recipeId: null, title: null }),
+      makeMeal('m6', friday, { position: 2, outcome: { kind: 'Skipped' } }),
+    ]
+    world.fits = [
+      { recipeId: soupId, missing: [], substituted: [], unrecognised: 0 } as unknown as RecipePantryFitItem,
+      { recipeId: breadId, missing: ['a', 'b'], substituted: [], unrecognised: 0 } as unknown as RecipePantryFitItem,
+    ]
+    const app = await open()
+    await openReadPanel(app)
+
+    const rows = [...panel().querySelectorAll('[data-plan-shop-meal]')]
+    expect(rows.map((row) => row.getAttribute('data-meal-id'))).toEqual(['m1', 'm2', 'm3', 'm4'])
+    expect(rows.map((row) => readText(row))).toEqual([
+      'Lentil soup, Tue 15Have it all',
+      'Soda bread, Tonight2 to buy',
+      'Soda bread, Thu 17 · 2×2 to buy',
+      'Shakshuka, Fri 18Added',
     ])
-    const app = await open()
-    await openDialog(app)
-
-    const days = [...findDialog()!.querySelectorAll('[data-plan-shop-day]')].map((day) => day.getAttribute('data-date'))
-    expect(days).toEqual([tuesday, thursday])
-    expect([...findDialog()!.querySelectorAll('[data-plan-shop-meal]')].map((box) => box.getAttribute('data-meal-id'))).toEqual(['m1', 'm2'])
-    expect(ticks()).toEqual([false, true])
+    expect(rows.map((row) => isTicked(row.querySelector('[role="checkbox"]')!))).toEqual([false, true, true, false])
   })
 
-  it('sends only the ticked meals and, when it is done, says how many recipes went on with a link to the list', async () => {
-    current = makeWeekPlan([makeMeal('m1', tuesday, 0), makeBread('m2', thursday), makeBread('m3', friday)])
+  it('shows what the ticked dinners need under its type, and asks again when a dinner is unticked', async () => {
+    const app = await open()
+    await openReadPanel(app)
+
+    expect((await readPreviewBodies(app)).at(-1)).toEqual({ mealIds: ['m1', 'm2'], leaveOutPantry: true })
+    expect(readText(panel().querySelector('h4'))).toBe('Pantry')
+    expect(readThingNames()).toEqual(['Flour', 'Rice', 'Salt'])
+    expect(readText(listThingRows()[0]!)).toBe('Flour, 1 cup')
+    expect(confirm().textContent!.trim()).toBe('Add 3 things')
+
+    findMealBox('m2').click()
+
+    await vi.waitFor(() => expect(readThingNames()).toEqual(['Flour']))
+    expect(confirm().textContent!.trim()).toBe('Add 1 thing')
+  })
+
+  it('keeps a thing unticked when the dinners change, and adds without its lines', async () => {
     let sent: unknown = null
-    const answer: WeekAddedToShoppingListDetail = {
-      recipesAdded: 1,
-      replacedRecipeIds: [],
-      shoppingListVersion: 5,
-      week: makeWeekPlan([makeMeal('m1', tuesday, 0), makeBread('m2', thursday), makeBread('m3', friday)], '2026-12-16T14:05:00Z'),
-      leftOut: [],
-    }
+    let listReads = 0
     const app = await open({
-      [`POST ${weekPath}/shopping-list`]: async (request) => {
+      [`GET ${base}/shopping-list`]: () => {
+        listReads += 1
+        return Response.json(makeList([]))
+      },
+      [`POST ${addPath}`]: async (request) => {
         sent = await request.json()
-        return Response.json(answer)
+        return Response.json(added())
       },
     })
-    await openDialog(app)
+    await openReadPanel(app)
 
-    mealBox('m3').click()
-    await vi.waitFor(() => expect(ticks()).toEqual([false, true, false]))
+    findThingBox('Flour').click()
+    await vi.waitFor(() => expect(confirm().textContent!.trim()).toBe('Add 2 things'))
+    findMealBox('m2').click()
+    await vi.waitFor(() => expect(readThingNames()).toEqual(['Flour']))
+    findMealBox('m2').click()
+    await vi.waitFor(() => expect(readThingNames()).toEqual(['Flour', 'Rice', 'Salt']))
+    expect(isTicked(findThingBox('Flour'))).toBe(false)
+    const readsBefore = listReads
     confirm().click()
 
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-shop-done]')).not.toBeNull())
-    expect(sent).toEqual({ mealIds: ['m2'], leaveOutPantry: true })
-    expect(readText(findDialog()!.querySelector('[data-plan-shop-done]'))).toContain('Added 1 recipe to the shopping list.')
-    expect(findDialog()!.querySelector<HTMLAnchorElement>('[data-plan-shop-link]')!.getAttribute('href')).toBe('/shopping')
+    await expectToast('2 things are on the shopping list.')
+    expect(sent).toEqual({ mealIds: ['m1', 'm2'], leaveOutPantry: false, leftOut: ['l-flour', 'l-flour-linked'] })
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await vi.waitFor(() => expect(listReads).toBeGreaterThan(readsBefore))
   })
 
-  it('says a recipe planned more than once goes on once at the exact sum of its scales', async () => {
-    current = makeWeekPlan([makeMeal('m1', friday, 0), makeMeal('m2', saturday, 0, { scale: makeFraction(2) }), makeBread('m3', saturday)])
-    const app = await open()
-    await openDialog(app)
+  it('leaves out what the pantry has, unless unticked, when the pantry holds something', async () => {
+    let sent: unknown = null
+    const app = await open(
+      {
+        [`POST ${addPath}`]: async (request) => {
+          sent = await request.json()
+          return Response.json(added())
+        },
+      },
+      { stocked: true },
+    )
+    await openReadPanel(app)
 
-    const totals = [...findDialog()!.querySelectorAll('[data-plan-shop-total]')]
-    expect(totals).toHaveLength(1)
-    expect(readText(totals[0])).toBe('Lentil soup is planned 2 times and goes on once, at 3×.')
+    expect(isTicked(findLeaveOutBox()!)).toBe(true)
+    expect(readText(panel().querySelector('[data-plan-shop-pantry]'))).toContain('Leave out what we have')
+    panel().querySelector<HTMLButtonElement>('[data-plan-shop-pantry] [data-info]')!.click()
+    await vi.waitFor(() =>
+      expect(readText(document.body.querySelector('[data-info-content]'))).toBe(
+        'So you do not buy what you already have. Foods in your pantry stay off the list. So do staples such as salt and oil, unless your pantry says they are out. It does not check that you have enough.',
+      ),
+    )
 
-    mealBox('m2').click()
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-shop-total]')).toBeNull())
-  })
-
-  it('names the recipes that are already on the list and will have their share replaced', async () => {
-    onList = makeListWith(breadId)
-    current = makeWeekPlan([makeMeal('m1', friday, 0), makeBread('m2', saturday)])
-    const app = await open()
-    await openDialog(app)
-
-    await vi.waitFor(() => expect(findDialog()!.querySelectorAll('[data-plan-shop-replaces]')).toHaveLength(1))
-    expect(readText(findDialog()!.querySelector('[data-plan-shop-replaces]'))).toContain('Soda bread is already on the list: its share is replaced')
-    expect(findDialog()!.querySelector('[data-plan-shop-replaces]')!.getAttribute('data-recipe-id')).toBe(breadId)
-  })
-
-  it('turns the confirm button off when nothing is ticked', async () => {
-    current = makeWeekPlan([makeMeal('m1', tuesday, 0)])
-    const app = await open()
-    await openDialog(app)
-
-    expect(ticks()).toEqual([false])
-    expect(confirm().disabled).toBe(true)
-    mealBox('m1').click()
+    findLeaveOutBox()!.click()
+    await vi.waitFor(async () => expect((await readPreviewBodies(app)).at(-1)).toMatchObject({ leaveOutPantry: false }))
     await vi.waitFor(() => expect(confirm().disabled).toBe(false))
+    confirm().click()
+
+    await vi.waitFor(() => expect(sent).toMatchObject({ leaveOutPantry: false }))
   })
 
-  it('shows the refusal in the dialog and keeps it open', async () => {
-    current = makeWeekPlan([makeMeal('m1', friday, 0)])
+  it('asks to leave the pantry out when it adds with the box ticked', async () => {
+    let sent: unknown = null
+    const app = await open(
+      {
+        [`POST ${addPath}`]: async (request) => {
+          sent = await request.json()
+          return Response.json(added())
+        },
+      },
+      { stocked: true },
+    )
+    await openReadPanel(app)
+    confirm().click()
+
+    await vi.waitFor(() => expect(sent).toEqual({ mealIds: ['m1', 'm2'], leaveOutPantry: true, leftOut: [] }))
+  })
+
+  it('has no box when the pantry holds nothing', async () => {
+    const app = await open()
+    await openReadPanel(app)
+
+    expect(panel().querySelector('[data-plan-shop-pantry]')).toBeNull()
+  })
+
+  it('names what the pantry leaves off, and the recipes whose share of the list is replaced', async () => {
+    const onList = makeList([makeListItem('i1', 'Flour', { contributions: [{ id: 'c1', lineText: '1 cup flour', scale: makeFraction(1), recipeId: breadId, recipeTitle: 'Soda bread' }] })])
+    const app = await open({ [`GET ${base}/shopping-list`]: () => Response.json(onList) }, { leftOut: [{ name: 'Rice', low: true }, { name: 'Eggs', low: false }] })
+    await openReadPanel(app)
+
+    expect(readText(panel().querySelector('[data-plan-shop-left-out]'))).toBe('Left out, in the pantry: rice (low), eggs.')
+    expect(readText(panel().querySelector('[data-plan-shop-replaces]'))).toBe('Already on the list and replaced: Soda bread.')
+  })
+
+  it('says to choose a dinner when none is ticked, and that you have everything when nothing is needed', async () => {
+    const app = await open({ [`POST ${previewPath}`]: () => Response.json(makePreview()) })
+    await openReadPanel(app)
+    expect(panel().textContent).toContain('You have everything.')
+    expect(confirm().disabled).toBe(true)
+
+    findMealBox('m1').click()
+    findMealBox('m2').click()
+
+    await vi.waitFor(() => expect(panel().textContent).toContain('Choose a dinner.'))
+    expect(panel().textContent).not.toContain('You have everything.')
+    expect(confirm().disabled).toBe(true)
+  })
+
+  it('says why it could not read what to buy, adds nothing, and reads again', async () => {
+    let failing = true
     const app = await open({
-      [`POST ${weekPath}/shopping-list`]: () => makeProblemResponse(404, 'no-such-planned-meal', 'There is no meal with that id planned in that week of this household.'),
+      [`POST ${previewPath}`]: () => (failing ? makeProblemResponse(404, 'no-such-planned-meal', 'There is no meal with that id.') : Response.json(answerPreview(['m1']))),
     })
-    await openDialog(app)
+    await openPanel(app)
+
+    await vi.waitFor(() => expect(readText(panel().querySelector('[role="alert"]'))).toContain('There is no meal with that id.'))
+    expect(confirm().disabled).toBe(true)
+    failing = false
+    panel().querySelector<HTMLButtonElement>('[data-plan-shop-retry]')!.click()
+
+    await vi.waitFor(() => expect(readThingNames()).toEqual(['Flour']))
+    expect(confirm().disabled).toBe(false)
+  })
+
+  it('tells why the add was refused and stays open', async () => {
+    const app = await open({ [`POST ${addPath}`]: () => makeProblemResponse(404, 'no-such-planned-meal', 'There is no meal with that id.') })
+    await openReadPanel(app)
 
     confirm().click()
 
-    await vi.waitFor(() => expect(readToasts()).toHaveLength(1))
-    expect(findDialog()!.querySelector('[data-plan-shop-done]')).toBeNull()
+    await vi.waitFor(() => expect(readToasts()).toEqual([expect.stringContaining('There is no meal with that id.')]))
+    expect(findDialog()!.querySelector('[data-plan-shop-confirm]')).not.toBeNull()
   })
 
-  describe('leaving out what the pantry has', () => {
-    const answerWith = (leftOut: { name: string; low: boolean }[]): WeekAddedToShoppingListDetail => ({
-      recipesAdded: 1,
-      replacedRecipeIds: [],
-      shoppingListVersion: 5,
-      week: makeWeekPlan([makeMeal('m1', friday, 0)], '2026-12-16T14:05:00Z'),
-      leftOut,
-    })
-    const makeFood = (name: string) => ({ name, low: false })
-    let sent: unknown
-    const buildShopAnswerRoutes = (answer: WeekAddedToShoppingListDetail): Answers => ({
-      [`POST ${weekPath}/shopping-list`]: async (request) => {
+  it('does not send a dinner that was removed elsewhere while it was open', async () => {
+    let sent: unknown = null
+    const app = await open({
+      [`POST ${addPath}`]: async (request) => {
         sent = await request.json()
-        return Response.json(answer)
+        return Response.json(added())
       },
     })
-    const sentence = () => readText(findDialog()!.querySelector('[data-plan-shop-left-out]'))
-    async function addWeek(app: Awaited<ReturnType<typeof open>>) {
-      await openDialog(app)
-      confirm().click()
-      await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-shop-done]')).not.toBeNull())
-    }
+    await openReadPanel(app)
+    const reads = findRequests(app, 'GET', weekPath).length
 
-    beforeEach(() => {
-      sent = null
-      current = makeWeekPlan([makeMeal('m1', friday, 0)])
-    })
+    world.meals = [world.meals[0]!]
+    // Coming back online reads the week again.
+    vi.stubGlobal('navigator', { ...navigator, onLine: false })
+    window.dispatchEvent(new Event('offline'))
+    await app.settle()
+    vi.stubGlobal('navigator', { ...navigator, onLine: true })
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(findRequests(app, 'GET', weekPath).length).toBeGreaterThan(reads))
+    await vi.waitFor(() => expect(readThingNames()).toEqual(['Flour']))
+    await vi.waitFor(() => expect(confirm().disabled).toBe(false))
+    confirm().click()
 
-    it('shows a ticked box with its explanation when the pantry holds a food that is not out, and asks to leave the pantry out', async () => {
-      const app = await open(buildShopAnswerRoutes(answerWith([])))
-      await openDialog(app)
+    await vi.waitFor(() => expect(sent).toMatchObject({ mealIds: ['m1'] }))
+  })
 
-      await vi.waitFor(() => expect(leaveOutBox()).not.toBeNull())
-      expect(readText(findDialog()!.querySelector('[data-plan-shop-pantry]'))).toContain('Leave out what the pantry has')
-      expect(leaveOutBox()!.getAttribute('aria-checked')).toBe('true')
-      findDialog()!.querySelector<HTMLButtonElement>('[data-plan-shop-pantry] [data-info]')!.click()
-      await vi.waitFor(() =>
-        expect(readText(document.body.querySelector('[data-info-content]'))).toBe('So you do not buy what you already have. Foods in your pantry stay off the list. So do staples such as salt and oil, unless your pantry says they are out. It does not check that you have enough.'),
-      )
+  it('gives focus back to what opened it, or to the heading when that is gone', async () => {
+    const app = await open({}, {}, 1100)
+    await openReadPanel(app)
+    const opener = listOpeners(app)[0]!
 
-      confirm().click()
-      await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-shop-done]')).not.toBeNull())
-      expect(sent).toEqual({ mealIds: ['m1'], leaveOutPantry: true })
-    })
+    ;[...panel().querySelectorAll('button')].find((button) => button.textContent!.trim() === 'Cancel')!.click()
 
-    it('asks to leave nothing out when the box is unticked', async () => {
-      const app = await open(buildShopAnswerRoutes(answerWith([])))
-      await openDialog(app)
-      await vi.waitFor(() => expect(leaveOutBox()).not.toBeNull())
-
-      leaveOutBox()!.click()
-      await vi.waitFor(() => expect(leaveOutBox()!.getAttribute('aria-checked')).toBe('false'))
-      confirm().click()
-
-      await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-shop-done]')).not.toBeNull())
-      expect(sent).toEqual({ mealIds: ['m1'], leaveOutPantry: false })
-    })
-
-    it('has no box, and asks to leave nothing out, when every food in the pantry is out', async () => {
-      const app = await open({ ...buildShopAnswerRoutes(answerWith([])), [`GET ${base}/pantry`]: () => Response.json(makePantryWith(makeStock('rice', 'Rice', 'Out'))) })
-      await addWeek(app)
-
-      expect(app.requests.some((r) => r.method === 'GET' && r.url.endsWith('/pantry'))).toBe(true)
-      expect(sent).toEqual({ mealIds: ['m1'], leaveOutPantry: false })
-    })
-
-    it('has no box, and asks to leave nothing out, when the pantry cannot be read', async () => {
-      const app = await open({ ...buildShopAnswerRoutes(answerWith([])), [`GET ${base}/pantry`]: () => makeProblemResponse(500, 'unexpected', 'Something went wrong.') })
-      await addWeek(app)
-
-      expect(findDialog()!.querySelector('[data-plan-shop-pantry]')).toBeNull()
-      expect(sent).toEqual({ mealIds: ['m1'], leaveOutPantry: false })
-    })
-
-    it('names what was left out, in the pantry, with low foods marked', async () => {
-      const app = await open(buildShopAnswerRoutes(answerWith([{ name: 'Rice', low: true }, makeFood('Eggs'), makeFood('Butter')])))
-      await addWeek(app)
-
-      expect(sentence()).toBe('Left out, in the pantry: rice (low), eggs, butter.')
-      expect(readText(findDialog()!.querySelector('[data-plan-shop-done]'))).toContain('Added 1 recipe to the shopping list.')
-    })
-
-    it('names at most eight foods, then how many more', async () => {
-      const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K']
-      const app = await open(buildShopAnswerRoutes(answerWith(names.map(makeFood))))
-      await addWeek(app)
-
-      expect(sentence()).toBe('Left out, in the pantry: a, b, c, d, e, f, g, h, and 3 more.')
-    })
-
-    it('names nine foods as eight and one more', async () => {
-      const app = await open(buildShopAnswerRoutes(answerWith(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].map(makeFood))))
-      await addWeek(app)
-
-      expect(sentence()).toBe('Left out, in the pantry: a, b, c, d, e, f, g, h, and 1 more.')
-    })
-
-    it('says nothing of the pantry when nothing was left out', async () => {
-      const app = await open(buildShopAnswerRoutes(answerWith([])))
-      await addWeek(app)
-
-      expect(findDialog()!.querySelector('[data-plan-shop-left-out]')).toBeNull()
-    })
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(opener))
   })
 })

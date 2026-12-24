@@ -976,6 +976,10 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                     "CK_PlannedMeals_Scale",
                     "\"ScaleNumerator\" > 0 AND \"ScaleDenominator\" > 0"
                 );
+                table.HasCheckConstraint(
+                    "CK_PlannedMeals_ShoppedScale",
+                    "(\"ShoppedScaleNumerator\" IS NULL AND \"ShoppedScaleDenominator\" IS NULL) OR (\"ShoppedScaleNumerator\" IS NOT NULL AND \"ShoppedScaleDenominator\" IS NOT NULL AND \"ShoppedScaleNumerator\" > 0 AND \"ShoppedScaleDenominator\" > 0)"
+                );
             });
             meal.HasKey(m => new { m.HouseholdId, m.Id });
             meal.Property(m => m.Kind).HasConversion<string>().HasMaxLength(20);
@@ -984,6 +988,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             meal.Property(m => m.Note).HasMaxLength(Domain.Planning.WeekPlanRules.NoteMaxLength);
             meal.Property(m => m.ScaleNumerator).HasColumnType("numeric");
             meal.Property(m => m.ScaleDenominator).HasColumnType("numeric");
+            meal.Property(m => m.ShoppedScaleNumerator).HasColumnType("numeric");
+            meal.Property(m => m.ShoppedScaleDenominator).HasColumnType("numeric");
             meal.HasIndex(m => new
             {
                 m.HouseholdId,

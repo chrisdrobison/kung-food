@@ -14,6 +14,7 @@ import AppTextarea from '@/ui/AppTextarea.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import MealPicture from './MealPicture.vue'
+import PlanShoppingStrip from './PlanShoppingStrip.vue'
 import { describeShelfFit } from './planShelf'
 import { formatConflict, buildPreferencesToSend, formatPreference } from './preferenceText'
 import { getFailureMessage } from './planningSource'
@@ -31,6 +32,8 @@ const props = defineProps<{
   add: (picks: ProposalPickRequest[], words: string) => Promise<boolean>
   focusAfterClose: () => HTMLElement | null | undefined
   chooseTone: (eaterId: string) => number
+  /** The shopping list in one line at the foot; null when there is no list to show. */
+  shopping: { line: string | null; count: number } | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -433,6 +436,9 @@ const wishBoxShown = computed(() => wishAdded.value || wishText.value !== '' || 
     <template #foot>
       <AppButton variant="secondary" label="Show others" :disabled="!online || looking || fullDays.length === 0" data-suggest-others @click="ask(true)" />
       <AppButton v-if="fullDays.length > 1" :label="`Add all ${fullDays.length}`" :disabled="!online || looking || adding" data-suggest-add-all @click="planAll" />
+    </template>
+    <template v-if="shopping" #strip>
+      <PlanShoppingStrip :line="shopping.line" :count="shopping.count" />
     </template>
   </AppSidePanel>
 </template>

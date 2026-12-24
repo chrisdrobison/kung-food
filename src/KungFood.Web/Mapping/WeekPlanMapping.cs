@@ -25,6 +25,28 @@ internal static class WeekPlanMapping
             [.. added.LeftOut.Select(f => new LeftOutFoodDetail(f.Name, f.Low))]
         );
 
+    public static WeekShoppingPreviewDetail ToDetail(this WeekShoppingPreview preview) =>
+        new(
+            preview.List.ToDetail(),
+            preview.Changed,
+            preview.ChangedByRecipe,
+            [
+                .. preview.Things.Select(a => new ThingsToBuyDetail(
+                    [
+                        .. a.Things.Select(t => new ThingToBuyDetail(
+                            t.Text,
+                            ShoppingMapping.ToDetail(t.Amount),
+                            t.LineIds,
+                            t.FoodId
+                        )),
+                    ],
+                    a.Aisle?.ToString()
+                )),
+            ],
+            preview.Stocked,
+            [.. preview.LeftOut.Select(f => new LeftOutFoodDetail(f.Name, f.Low))]
+        );
+
     public static WeekProposalDetail ToDetail(this WeekProposal proposal) =>
         new(
             [
@@ -222,6 +244,7 @@ internal static class WeekPlanMapping
                 PlannedOutcome.Skipped => new PlannedOutcomeDetail(PlannedOutcomeKind.Skipped),
                 _ => new PlannedOutcomeDetail(PlannedOutcomeKind.None),
             },
+            view.Shopped,
             view.RecipeId,
             view.Title,
             view.Meal.Note,

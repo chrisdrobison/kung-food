@@ -123,7 +123,10 @@ public abstract class WeekPlanRepositoryContract
             new Rational(3, 2),
             [sam, robin, ada],
             "for guests"
-        );
+        ) with
+        {
+            ShoppedScale = new Rational(3, 2),
+        };
         var leftovers = CreateMeal(
             tuesday,
             1,
@@ -150,6 +153,7 @@ public abstract class WeekPlanRepositoryContract
         ) with
         {
             SkippedAt = Moment,
+            ShoppedScale = new Rational(2, 3),
         };
         var huge = CreateMeal(
             ThisMonday.AddDays(6),
@@ -160,7 +164,10 @@ public abstract class WeekPlanRepositoryContract
             new Rational(BigInteger.Pow(10, 30) + 1, 7),
             [robin],
             null
-        );
+        ) with
+        {
+            ShoppedScale = new Rational(BigInteger.Pow(10, 30) + 3, 11),
+        };
         var plan = new WeekPlan(
             ThisMonday,
             [bread, leftovers, eatingOut, skipped, huge],
@@ -568,6 +575,7 @@ public abstract class WeekPlanRepositoryContract
             await Assert.That(got.Note).IsEqualTo(want.Note);
             await Assert.That(got.LeftoversOf).IsEqualTo(want.LeftoversOf);
             await Assert.That(got.SkippedAt).IsEqualTo(want.SkippedAt);
+            await Assert.That(got.ShoppedScale).IsEqualTo(want.ShoppedScale);
         }
     }
 }

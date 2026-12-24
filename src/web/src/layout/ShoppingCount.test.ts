@@ -141,7 +141,8 @@ describe('the count on Shopping in the side bar', () => {
 
   it('is neither shown nor read for on a phone', async () => {
     stubViewport(390)
-    const app = await open('/plan')
+    // The plan reads the list for itself, so this asks on a page that does not.
+    const app = await open('/menus')
     await new Promise((done) => setTimeout(done, 40))
 
     expect(findShopping(app).querySelector('[data-nav-count]')).toBeNull()

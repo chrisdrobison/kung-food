@@ -25,10 +25,11 @@ public class AddingAWeekToTheShoppingList
         Caller who,
         IEnumerable<Guid> mealIds,
         DateOnly? week = null,
-        bool leaveOutPantry = false
+        bool leaveOutPantry = false,
+        params Guid[] leftOut
     ) =>
         App.Send<Result<WeekAddedToShoppingList>>(
-            new AddWeekToShoppingList(who, week ?? Week, [.. mealIds], leaveOutPantry)
+            new AddWeekToShoppingList(who, week ?? Week, [.. mealIds], leaveOutPantry, leftOut)
         );
 
     private async Task<Guid[]> GetMealIdsAsync(Caller who) =>
@@ -399,5 +400,69 @@ public class AddingAWeekToTheShoppingList
             .That((await Shop.GetShoppingListAsync(App, sam)).GetFoodIds())
             .IsEquivalentTo(["milk"]);
         await Assert.That(added.Value.LeftOut).IsEquivalentTo([new LeftOutFood("Flour", false)]);
+    }
+
+    [Test]
+    public async Task A_line_left_out_by_id_stays_off_the_list_and_an_id_of_no_line_is_ignored()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var risotto = await App.MakeRecipeWith(
+            sam,
+            "Risotto",
+            Shop.CreateLine("1 cup rice", 1, "cup", "rice"),
+            Shop.CreateLine("2 leeks", 2, null, "leek")
+        );
+        await App.Plan(sam, risotto, GetDay(1));
+        var rice = risotto.IngredientGroups[0].Lines[0].Id;
+
+        var added = await AddWeek(sam, await GetMealIdsAsync(sam), leftOut: [rice, Guid.NewGuid()]);
+
+        await Assert.That(added.Value.LeftOut).IsEmpty();
+        await Assert
+            .That((await Shop.GetShoppingListAsync(App, sam)).GetFoodIds())
+            .IsEquivalentTo(["leek"]);
+    }
+
+    [Test]
+    public async Task A_linked_recipes_line_left_out_by_id_stays_off_the_list()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var dough = await Shop.MakeDough(App, sam);
+        var pizza = await Shop.MakePizzaOn(App, sam, dough);
+        await App.Plan(sam, pizza, GetDay(1));
+
+        await AddWeek(
+            sam,
+            await GetMealIdsAsync(sam),
+            leftOut: [dough.IngredientGroups[0].Lines[0].Id]
+        );
+
+        await Assert.That((await Shop.GetShoppingListAsync(App, sam)).GetItems()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Adding_marks_the_named_recipe_meals_shopped_and_no_other_meal()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var bread = await CreateFlourRecipeAsync(App, sam);
+        var soup = await App.MakeRecipeWith(
+            sam,
+            "Soup",
+            Shop.CreateLine("2 lemons", 2, null, "lemon")
+        );
+        await App.Plan(sam, bread, GetDay(1), 2, 1);
+        await App.Plan(sam, soup, GetDay(2));
+        await App.PlanEatingOut(sam, GetDay(3));
+        var named = await App.GetOnlyMealOnAsync(sam, GetDay(1));
+        var eatingOut = await App.GetOnlyMealOnAsync(sam, GetDay(3));
+
+        var added = await AddWeek(sam, [named, eatingOut]);
+
+        await Assert
+            .That(added.Value.Week.Meals.Where(m => m.Shopped).Select(m => m.Meal.Id))
+            .IsEquivalentTo([named]);
+        await Assert
+            .That((await App.Read(sam)).Meals.Where(m => m.Shopped).Select(m => m.Meal.Id))
+            .IsEquivalentTo([named]);
     }
 }
