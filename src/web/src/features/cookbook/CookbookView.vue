@@ -163,7 +163,13 @@ async function takeOutShown() {
   neighbourId = (recipes.value[at + 1] ?? recipes.value[at - 1])?.id ?? null
   if (!(await takeOut(id))) return
   await nextTick()
-  focusAfterRecipePanel()?.focus()
+  if (isFocusLost('[data-recipe-panel]')) focusAfterRecipePanel()?.focus()
+}
+
+/** True when focus has gone nowhere, or is still in the panel holding this element. Focus moved elsewhere is left there. */
+function isFocusLost(panelContent?: string) {
+  const active = document.activeElement
+  return !active || active === document.body || (!!panelContent && !!active.closest('[role="dialog"]')?.querySelector(panelContent))
 }
 
 const newSection = ref(false)
@@ -176,8 +182,8 @@ function keepSectionField(id: string, field: unknown) {
   else sectionFields.delete(id)
 }
 
-function openNewSection() {
-  if (newSection.value) void newField.value?.saveAndStartAnother()
+function openNewSection(event: MouseEvent) {
+  if (newSection.value) void newField.value?.saveAndStartAnother(event.currentTarget as Element)
   else newSection.value = true
 }
 
@@ -201,7 +207,7 @@ async function moveSection(id: string, delta: Delta) {
 async function dropSectionAndOfferUndo(id: string) {
   if (!(await removeSection(id))) return
   await nextTick()
-  findInPage('[data-cookbook-name]')?.focus()
+  if (isFocusLost()) findInPage('[data-cookbook-name]')?.focus()
 }
 
 const buildSectionMenu = (section: { id: string }, at: number): MenuItem[] => [

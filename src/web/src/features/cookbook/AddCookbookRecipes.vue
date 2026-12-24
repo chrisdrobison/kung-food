@@ -73,17 +73,20 @@ const status = ref('')
 const describeTime = (recipe: RecipeListItem) =>
   formatRecipeLine(recipe.totalMinutes == null ? undefined : Number(recipe.totalMinutes), undefined, today, false)
 
+let lastPressed: HTMLElement | null = null
+
 /** Focuses the pressed button again, which lost focus while it was switched off, unless the member has moved on. */
 async function keepFocusOn(button: HTMLElement) {
   await nextTick()
   const active = document.activeElement
-  if (!active || active.contains(button)) button.focus()
+  if (!active || active.contains(button)) button.focus({ preventScroll: true })
 }
 
 async function toggle(recipe: RecipeListItem, event: MouseEvent) {
   if (busy.value.has(recipe.id)) return
   const button = event.currentTarget as HTMLElement
   const focused = document.activeElement === button
+  lastPressed = button
   busy.value.add(recipe.id)
   failed.value = null
   status.value = ''
@@ -91,7 +94,7 @@ async function toggle(recipe: RecipeListItem, event: MouseEvent) {
   else if (await props.add(recipe)) status.value = `${recipe.title} added to ${props.cookbookName}.`
   else failed.value = `${recipe.title} could not be added.`
   busy.value.delete(recipe.id)
-  if (focused) await keepFocusOn(button)
+  if (focused && lastPressed === button) await keepFocusOn(button)
 }
 </script>
 

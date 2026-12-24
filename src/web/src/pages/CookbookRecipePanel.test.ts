@@ -373,18 +373,28 @@ describe('against a server that keeps what it is sent', () => {
   })
 
   it('keeps focus on Use as the cover once it is the cover', async () => {
+    let chosen = lentils
     const { app } = await openKept(loose(lentils, stew), () => ({
-      [`PUT ${bookPath}/cover`]: () => noContent(),
+      [`PUT ${bookPath}/cover`]: () => {
+        chosen = stew
+        return noContent()
+      },
       [`GET ${base}/cookbooks`]: () =>
-        Response.json([makeListedCookbook(bookId, 'Weeknights', { cover: { recipeId: stew.id, title: 'Bean stew', chosen: true } })]),
+        Response.json([makeListedCookbook(bookId, 'Weeknights', { cover: { recipeId: chosen.id, title: chosen.title, chosen: true } })]),
     }))
     await openPanel(app, 'Bean stew')
-    await vi.waitFor(() => expect(readText(find('cover-use'))).toBe('On the cover'))
+    await vi.waitFor(() => expect(readText(find('cover-use'))).toBe('Use as the cover'))
+    find('cover-use').focus()
 
+    find('cover-use').click()
+
+    await vi.waitFor(() => expect(readText(find('cover-use'))).toBe('On the cover'))
+    await app.settle()
+    expect(document.activeElement).toBe(find('cover-use'))
     expect(find('cover-use').disabled).toBe(false)
     expect(find('cover-use').getAttribute('aria-disabled')).toBe('true')
     find('cover-use').click()
     await app.settle()
-    expect(countRequests(app, 'PUT', `${bookPath}/cover`)).toBe(0)
+    expect(countRequests(app, 'PUT', `${bookPath}/cover`)).toBe(1)
   })
 })

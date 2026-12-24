@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, onBeforeUnmount, ref } from 'vue'
 import { toFailure } from '@/features/recipe/recipeSource'
 import AppField from '@/ui/AppField.vue'
+import { useAppToast } from '@/ui/useAppToast'
 import { getFailureMessage } from './cookbookSource'
 
 /** A section's name that turns into a field where it stands. With no name it is the open field of a new section. */
@@ -18,6 +19,10 @@ const draft = ref(props.name ?? '')
 const problem = ref<string | undefined>()
 const working = ref(false)
 
+const toast = useAppToast()
+let gone = false
+onBeforeUnmount(() => (gone = true))
+
 const findInput = () => root.value?.querySelector('input')
 
 async function focusField() {
@@ -27,6 +32,7 @@ async function focusField() {
 }
 
 function startEditing() {
+  if (editing.value) return void focusField()
   draft.value = props.name ?? ''
   problem.value = undefined
   editing.value = true
@@ -51,6 +57,10 @@ async function finish(saved: boolean, fromKeys: boolean) {
 }
 
 let startAnother = false
+/** The button last pressed for another section, which counts as still being here. */
+let pressed: Element | null = null
+
+const mayFocusField = () => holdsFocus() || (!!pressed && document.activeElement === pressed)
 
 async function commit(fromKeys: boolean) {
   if (!editing.value || working.value) return
@@ -62,11 +72,17 @@ async function commit(fromKeys: boolean) {
     await props.submit(typed)
     if (startAnother) {
       draft.value = ''
-      await focusField()
-    } else await finish(true, fromKeys)
+      if (mayFocusField()) await focusField()
+    } else {
+      // The member may have gone back into a field they left, which is about to close under them.
+      const cameBack = !fromKeys && document.activeElement === findInput()
+      await finish(true, fromKeys || cameBack)
+    }
   } catch (error) {
-    problem.value = getFailureMessage(toFailure(error))
-    if (startAnother || (fromKeys && holdsFocus())) void focusField()
+    const reason = getFailureMessage(toFailure(error))
+    problem.value = reason
+    if (gone) toast.fail(`“${typed}” was not saved. ${reason}`)
+    else if ((startAnother || fromKeys) && mayFocusField()) void focusField()
   } finally {
     startAnother = false
     working.value = false
@@ -74,7 +90,8 @@ async function commit(fromKeys: boolean) {
 }
 
 /** For the open field of a new section: saves what is typed, once, and leaves an empty field for the next one. */
-async function saveAndStartAnother() {
+async function saveAndStartAnother(button: Element) {
+  pressed = button
   if (!draft.value.trim()) return focusField()
   startAnother = true
   await commit(false)

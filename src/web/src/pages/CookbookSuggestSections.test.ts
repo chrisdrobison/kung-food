@@ -274,6 +274,18 @@ describe('using the suggested sections', () => {
     expect([...loose.querySelectorAll('[data-recipe-title]')].map((t) => readText(t))).toEqual(['Gnocchi', 'Apple tart'])
   })
 
+  it('reads the household\'s cookbooks again, for the cover', async () => {
+    const app = await open({
+      [`POST ${bookPath}/sections/accepted`]: () => Response.json([{ id: soupsId, name: 'Soups', recipeIds: [lentils.id, stew.id] }]),
+    })
+    await openSuggested(app)
+    const reads = findRequests(app, 'GET', `${base}/cookbooks`).length
+
+    button('Use these 2')!.click()
+
+    await vi.waitFor(() => expect(findRequests(app, 'GET', `${base}/cookbooks`).length).toBeGreaterThan(reads))
+  })
+
   it('focuses the new section when only new sections were chosen', async () => {
     const madeId = '66666666-0000-4000-8000-000000000009'
     const app = await open({

@@ -287,6 +287,16 @@ describe('removing a section', () => {
     await expectToast('“Soups” was removed.')
   })
 
+  it('reads the household\'s cookbooks again, for the cover', async () => {
+    const app = await open({ [`DELETE ${bookPath}/sections/${soupsId}`]: removed })
+    await app.settle()
+    const reads = countSent(app, 'GET', `${base}/cookbooks`)
+
+    await chooseFromMenu(findMenuButton(app.root, 'More for Soups')!, 'Remove section')
+
+    await vi.waitFor(() => expect(countSent(app, 'GET', `${base}/cookbooks`)).toBeGreaterThan(reads))
+  })
+
   it('brings back the section, its place and its recipes in order on Undo', async () => {
     const app = await open({ [`DELETE ${bookPath}/sections/${soupsId}`]: removed, [`POST ${bookPath}/sections`]: madeAgain })
     await chooseFromMenu(findMenuButton(app.root, 'More for Soups')!, 'Remove section')
