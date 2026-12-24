@@ -60,7 +60,7 @@ public sealed class CookbooksScreen(Device device)
         await Main.GetByRole(AriaRole.Button, new() { Name = "Add recipes" }).ClickAsync();
         await Dialog
             .GetByRole(AriaRole.Button, new() { Name = $"Add {title}", Exact = true })
-            .ClickAsync();
+            .First.ClickAsync();
         await Expect(Dialog.Locator("[data-add-status]")).ToContainTextAsync($"{title} added");
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
         await Expect(Dialog).ToHaveCountAsync(0);

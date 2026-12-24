@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { RecipeListItem } from '@/api'
 import { getTodayDate } from '@/features/planning/weekDates'
 import RecipeThumbnail from '@/features/recipe/photo/RecipeThumbnail.vue'
@@ -73,8 +73,17 @@ const status = ref('')
 const describeTime = (recipe: RecipeListItem) =>
   formatRecipeLine(recipe.totalMinutes == null ? undefined : Number(recipe.totalMinutes), undefined, today, false)
 
-async function toggle(recipe: RecipeListItem) {
+/** Focuses the pressed button again, which lost focus while it was switched off, unless the member has moved on. */
+async function keepFocusOn(button: HTMLElement) {
+  await nextTick()
+  const active = document.activeElement
+  if (!active || active.contains(button)) button.focus()
+}
+
+async function toggle(recipe: RecipeListItem, event: MouseEvent) {
   if (busy.value.has(recipe.id)) return
+  const button = event.currentTarget as HTMLElement
+  const focused = document.activeElement === button
   busy.value.add(recipe.id)
   failed.value = null
   status.value = ''
@@ -82,6 +91,7 @@ async function toggle(recipe: RecipeListItem) {
   else if (await props.add(recipe)) status.value = `${recipe.title} added to ${props.cookbookName}.`
   else failed.value = `${recipe.title} could not be added.`
   busy.value.delete(recipe.id)
+  if (focused) await keepFocusOn(button)
 }
 </script>
 
@@ -101,26 +111,14 @@ async function toggle(recipe: RecipeListItem) {
             <span v-if="describeTime(recipe)" class="block text-sm text-ink-muted">{{ describeTime(recipe) }}</span>
           </span>
           <AppIconButton
-            v-if="held.has(recipe.id)"
             full
-            variant="primary"
-            icon="lucide:check"
+            :variant="held.has(recipe.id) ? 'primary' : 'secondary'"
+            :icon="held.has(recipe.id) ? 'lucide:check' : 'lucide:plus'"
             class="shrink-0 rounded-full!"
-            :label="`Take out ${recipe.title}`"
+            :label="held.has(recipe.id) ? `Take out ${recipe.title}` : `Add ${recipe.title}`"
             :loading="busy.has(recipe.id)"
-            data-recipe-added
-            @click="toggle(recipe)"
-          />
-          <AppIconButton
-            v-else
-            full
-            variant="secondary"
-            icon="lucide:plus"
-            class="shrink-0 rounded-full!"
-            :label="`Add ${recipe.title}`"
-            :loading="busy.has(recipe.id)"
-            data-recipe-add
-            @click="toggle(recipe)"
+            v-bind="held.has(recipe.id) ? { 'data-recipe-added': '' } : { 'data-recipe-add': '' }"
+            @click="toggle(recipe, $event)"
           />
         </li>
       </ul>

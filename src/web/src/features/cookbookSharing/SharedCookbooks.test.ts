@@ -31,7 +31,7 @@ const photo: RecipePhotoDetail = {
 const lentils = makeItem(soupId, 'Lentil soup', { photo })
 const bread = makeItem('55555555-0000-4000-8000-000000000001', 'Soda bread')
 
-let shared: { id: string; name: string; recipeCount: number; householdName: string; colour: string }[]
+let shared: { id: string; name: string; recipeCount: number; householdName: string; colour: string; cover?: object }[]
 let apps: App[]
 let removed: number
 
@@ -96,6 +96,17 @@ describe('Shared with you', () => {
     expect(readText(tile.querySelector('[data-cookbook-row-who]'))).toBe('From The Nguyens')
     expect(tile.getAttribute('href')).toBe(`/cookbooks/shared/${bakeId}`)
     expect(app.root.querySelectorAll('[data-cookbook-row]')).toHaveLength(1)
+  })
+
+  it('reads the photo on a shared cookbook\'s cover through the shared address', async () => {
+    shared = [{ ...shared[0]!, cover: { recipeId: soupId, title: 'Lentil soup', chosen: false, photo } }]
+    const app = await open('/cookbooks')
+
+    await vi.waitFor(() =>
+      expect(app.root.querySelector('[data-shared-cookbook] img')?.getAttribute('src')).toMatch(
+        new RegExp(`^${base}/shared-cookbooks/${bakeId}/recipes/${soupId}/photo/`),
+      ),
+    )
   })
 
   it('is absent when nothing is shared', async () => {

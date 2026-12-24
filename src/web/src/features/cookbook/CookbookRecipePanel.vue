@@ -58,7 +58,14 @@ async function moveOnePlace(delta: Delta) {
           <AppButton variant="secondary" label="Later" icon="lucide:arrow-down" :disabled="last" data-recipe-later @click="moveOnePlace(1)" />
         </div>
       </div>
-      <AppButton variant="secondary" :label="isCover ? 'On the cover' : 'Use as the cover'" :disabled="isCover" data-recipe-cover-use @click="emit('cover')" />
+      <!-- Not `disabled`, which would drop focus from the button the moment it becomes the cover. -->
+      <AppButton
+        variant="secondary"
+        :label="isCover ? 'On the cover' : 'Use as the cover'"
+        :aria-disabled="isCover || undefined"
+        data-recipe-cover-use
+        @click="!isCover && emit('cover')"
+      />
       <div class="border-t border-line pt-2">
         <AppButton variant="quiet" icon="lucide:x" class="-ml-3 text-tone-bad-ink" data-recipe-remove @click="emit('remove')">
           <span class="text-left [overflow-wrap:anywhere]">Take it out of {{ cookbookName }}</span>

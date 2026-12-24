@@ -262,7 +262,10 @@ describe('the menu of a section', () => {
 describe('removing a section', () => {
   const mainsId = '66666666-0000-4000-8000-000000000004'
   const againId = '66666666-0000-4000-8000-000000000005'
-  const removed = () => new Response(null, { status: 204 })
+  const removed = () => {
+    cookbook = { ...cookbook, sections: cookbook.sections.filter((section) => section.id !== soupsId) }
+    return new Response(null, { status: 204 })
+  }
   const madeAgain = () => Response.json({ id: againId, name: 'Soups', recipeIds: [] }, { status: 201 })
 
   beforeEach(() => {
@@ -414,5 +417,131 @@ describe('changing the order with sections', () => {
     await expectToast('Someone else changed this cookbook')
     expect([...app.root.querySelectorAll('[data-order-section] [data-section-name]')].map((n) => readText(n))).toEqual(['Bakes', 'Soups'])
     expect(titles(app.root.querySelector('[data-order-list]'))).toEqual(['Soda bread', 'Bean stew', 'Lentil soup'])
+  })
+})
+
+describe('a section while something else is under way', () => {
+  const newField = (app: App) => app.root.querySelector<HTMLInputElement>('[data-section-new-field] input')
+  const newButton = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-section-new]')!
+
+  async function typeNewName(app: App, name: string) {
+    newButton(app).click()
+    await vi.waitFor(() => expect(document.activeElement).toBe(newField(app)))
+    app.type(newField(app)!, name)
+    return newField(app)!
+  }
+
+  /** A press as a browser gives it: the field is left unless the press prevents that. */
+  function pressNewSection(app: App) {
+    if (newButton(app).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))) (document.activeElement as HTMLElement).blur()
+    newButton(app).click()
+  }
+
+  function makeGate() {
+    let release: () => void = () => {}
+    const passed = new Promise<void>((resolve) => (release = resolve))
+    return { passed, release: () => release() }
+  }
+
+  it('saves the typed name once on New section pressed again, and opens a new empty field', async () => {
+    const gate = makeGate()
+    const app = await open({
+      [`POST ${bookPath}/sections`]: async () => {
+        await gate.passed
+        return madeSides()
+      },
+    })
+    await typeNewName(app, 'Sides')
+
+    pressNewSection(app)
+    pressNewSection(app)
+    gate.release()
+
+    await vi.waitFor(() => expect(headings(app)).toEqual(['Soups', 'Bakes', 'Sides']))
+    await vi.waitFor(() => expect(newField(app)?.value).toBe(''))
+    expect(document.activeElement).toBe(newField(app))
+    expect(countSent(app, 'POST', `${bookPath}/sections`)).toBe(1)
+  })
+
+  it('keeps the field with its text and the reason when the name is refused on New section pressed again', async () => {
+    const app = await open({ [`POST ${bookPath}/sections`]: refuseName })
+    await typeNewName(app, 'Soups')
+
+    pressNewSection(app)
+
+    await vi.waitFor(() => expect(app.root.querySelector('[data-section-new-field]')!.textContent).toContain('Another section of the cookbook has that name.'))
+    expect(newField(app)!.value).toBe('Soups')
+    expect(countSent(app, 'POST', `${bookPath}/sections`)).toBe(1)
+  })
+
+  it('only focuses an empty new field on New section pressed again', async () => {
+    const app = await open()
+    await typeNewName(app, '')
+
+    pressNewSection(app)
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(newField(app)))
+    expect(countSent(app, 'POST', `${bookPath}/sections`)).toBe(0)
+  })
+
+  it('closes the new section field on Change order, and still saves the name', async () => {
+    const gate = makeGate()
+    const app = await open({
+      [`POST ${bookPath}/sections`]: async () => {
+        await gate.passed
+        return madeSides()
+      },
+    })
+    const field = await typeNewName(app, 'Sides')
+    field.blur()
+
+    await startOrdering(app)
+    gate.release()
+    await app.settle()
+    app.root.querySelector<HTMLButtonElement>('[data-order-done]')!.click()
+    await vi.waitFor(() => expect(headings(app)).toEqual(['Soups', 'Bakes', 'Sides']))
+
+    expect(countSent(app, 'POST', `${bookPath}/sections`)).toBe(1)
+    expect(newField(app)).toBeNull()
+  })
+
+  it('leaves focus where it was moved while the name was being saved', async () => {
+    const gate = makeGate()
+    const app = await open({
+      [`PUT ${bookPath}/sections/${soupsId}`]: async () => {
+        await gate.passed
+        return renamedStews()
+      },
+    })
+    const field = await openNameField(app, 'Soups')
+    app.type(field, 'Stews')
+    pressKey(field, 'Enter')
+    const elsewhere = app.root.querySelector<HTMLButtonElement>('[data-add-recipes-open]')!
+    elsewhere.focus()
+
+    gate.release()
+
+    await vi.waitFor(() => expect(headings(app)).toEqual(['Stews', 'Bakes']))
+    await app.settle()
+    expect(document.activeElement).toBe(elsewhere)
+  })
+
+  it('removes a section once for two presses of Remove section', async () => {
+    const gate = makeGate()
+    const app = await open({
+      [`DELETE ${bookPath}/sections/${soupsId}`]: async () => {
+        await gate.passed
+        return new Response(null, { status: 204 })
+      },
+    })
+    const sectionMenu = () => findMenuButton(app.root, 'More for Soups')!
+
+    await chooseFromMenu(sectionMenu(), 'Remove section')
+    await chooseFromMenu(sectionMenu(), 'Remove section')
+    gate.release()
+
+    await vi.waitFor(() => expect(headings(app)).toEqual(['Bakes']))
+    await app.settle()
+    expect(countSent(app, 'DELETE', `${bookPath}/sections/${soupsId}`)).toBe(1)
   })
 })

@@ -10,7 +10,7 @@ const props = defineProps<{
   /** Saves the name; a refusal is thrown. */
   submit: (name: string) => Promise<unknown>
 }>()
-const emit = defineEmits<{ done: [saved: boolean, fromKeys: boolean] }>()
+const emit = defineEmits<{ done: [saved: boolean, takeFocus: boolean] }>()
 
 const root = ref<HTMLElement | null>(null)
 const editing = ref(!props.name)
@@ -33,15 +33,24 @@ function startEditing() {
   void focusField()
 }
 
-/** Closes the field, and after a key puts focus back on the name. */
+/** True while focus is still here, or has gone nowhere. */
+function holdsFocus() {
+  const active = document.activeElement
+  return !active || active === document.body || !!root.value?.contains(active)
+}
+
+/** Closes the field, and after a key puts focus back on the name unless it was moved elsewhere. */
 async function finish(saved: boolean, fromKeys: boolean) {
+  const takeFocus = fromKeys && holdsFocus()
   editing.value = false
   problem.value = undefined
-  emit('done', saved, fromKeys)
-  if (!fromKeys) return
+  emit('done', saved, takeFocus)
+  if (!takeFocus) return
   await nextTick()
   root.value?.querySelector('button')?.focus()
 }
+
+let startAnother = false
 
 async function commit(fromKeys: boolean) {
   if (!editing.value || working.value) return
@@ -51,13 +60,24 @@ async function commit(fromKeys: boolean) {
   problem.value = undefined
   try {
     await props.submit(typed)
-    await finish(true, fromKeys)
+    if (startAnother) {
+      draft.value = ''
+      await focusField()
+    } else await finish(true, fromKeys)
   } catch (error) {
     problem.value = getFailureMessage(toFailure(error))
-    if (fromKeys) void focusField()
+    if (startAnother || (fromKeys && holdsFocus())) void focusField()
   } finally {
+    startAnother = false
     working.value = false
   }
+}
+
+/** For the open field of a new section: saves what is typed, once, and leaves an empty field for the next one. */
+async function saveAndStartAnother() {
+  if (!draft.value.trim()) return focusField()
+  startAnother = true
+  await commit(false)
 }
 
 function handleEnter(event: KeyboardEvent) {
@@ -74,7 +94,7 @@ function handleEscape(event: KeyboardEvent) {
 
 if (!props.name) void focusField()
 
-defineExpose({ startEditing })
+defineExpose({ startEditing, saveAndStartAnother })
 </script>
 
 <template>

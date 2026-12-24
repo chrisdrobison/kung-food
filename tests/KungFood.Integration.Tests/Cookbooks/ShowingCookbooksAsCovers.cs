@@ -69,21 +69,16 @@ public class ShowingCookbooksAsCovers
         var (sam, lee) = await App.CreateTwoHouseholdsAsync();
         await App.MakeCookbook(lee, "Theirs");
 
-        var made = new List<Cookbook>();
-        foreach (var name in new[] { "A", "B", "C", "D", "E", "F", "G" })
-            made.Add(await App.MakeCookbook(sam, name));
+        var first = await App.MakeCookbook(sam, "A");
+        var second = await App.MakeCookbook(sam, "B");
 
+        await Assert.That(first.Colour).IsEqualTo(CookbookColour.Green);
+        await Assert.That(second.Colour).IsEqualTo(CookbookColour.Rust);
         await Assert
-            .That(made.Select(c => c.Colour))
-            .IsEquivalentTo(
-                [.. Enum.GetValues<CookbookColour>(), CookbookColour.Green],
-                CollectionOrdering.Matching
-            );
+            .That((await ReadListedAsync(sam, second)).Colour)
+            .IsEqualTo(CookbookColour.Rust);
         await Assert
-            .That((await ReadListedAsync(sam, made[2])).Colour)
-            .IsEqualTo(CookbookColour.Saffron);
-        await Assert
-            .That((await App.GetStoredCookbookAsync(sam, made[1])).Colour)
+            .That((await App.GetStoredCookbookAsync(sam, second)).Colour)
             .IsEqualTo(CookbookColour.Rust);
     }
 

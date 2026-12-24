@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { makeCookbookItem, makeListedCookbook } from '@/test/cookbookFakes'
+import { type FakeCookbook, makeCookbookItem, makeCookbookServer, makeListedCookbook } from '@/test/cookbookFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { findDialog, findRequests, readText } from '@/test/queries'
 import { household, householdId } from '@/test/recipeFakes'
@@ -26,6 +26,15 @@ let cover: { recipeId: string; title: string; chosen: boolean } | undefined
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 const noContent = () => new Response(null, { status: 204 })
 
+function dropRecipe(id: string) {
+  cookbook = {
+    ...cookbook,
+    recipes: cookbook.recipes.filter((recipe) => recipe.id !== id),
+    sections: cookbook.sections.map((section) => ({ ...section, recipeIds: section.recipeIds.filter((other) => other !== id) })),
+  }
+  return noContent()
+}
+
 async function open(extra: Answers = {}, width = 1360) {
   stubViewport(width)
   stubContainerWidth(width - 240)
@@ -38,7 +47,7 @@ async function open(extra: Answers = {}, width = 1360) {
       [`GET ${bookPath}`]: () => Response.json(cookbook),
       [`PUT ${bookPath}/order`]: noContent,
       [`PUT ${bookPath}/recipes/${stew.id}`]: noContent,
-      [`DELETE ${bookPath}/recipes/${stew.id}`]: noContent,
+      [`DELETE ${bookPath}/recipes/${stew.id}`]: () => dropRecipe(stew.id),
       [`PUT ${bookPath}/cover`]: async (request) => {
         const { recipeId } = (await request.json()) as { recipeId: string }
         cover = { recipeId, title: 'Bean stew', chosen: true }
@@ -145,7 +154,7 @@ describe('the panel of a recipe', () => {
     find('cover-use').click()
 
     await vi.waitFor(() => expect(readText(find('cover-use'))).toBe('On the cover'))
-    expect(find('cover-use').disabled).toBe(true)
+    expect(find('cover-use').getAttribute('aria-disabled')).toBe('true')
     expect(await findRequests(app, 'PUT', `${bookPath}/cover`)[0]!.json()).toEqual({ recipeId: stew.id })
   })
 
@@ -239,5 +248,143 @@ describe('the panel of a recipe', () => {
     await openPanel(app, 'Bean stew')
 
     expect(findCard(app, stew).hasAttribute('data-recipe-marked')).toBe(false)
+  })
+})
+
+describe('against a server that keeps what it is sent', () => {
+  const recipes = [lentils, stew, bread]
+
+  async function openKept(start: FakeCookbook, wrap: (answers: Answers) => Answers = () => ({})) {
+    const server = makeCookbookServer(base, bookId, recipes, start)
+    const app = await open({ ...server.answers, ...wrap(server.answers) })
+    return { app, held: server.held }
+  }
+  const loose = (...of: { id: string }[]): FakeCookbook => ({ loose: of.map((r) => r.id), sections: [] })
+  const countRequests = (app: App, method: string, path: string) => findRequests(app, method, path).length
+
+  it('sends one removal for a double press, and Undo puts the recipe back in its place', async () => {
+    let answer: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (answer = resolve))
+    const path = `DELETE ${bookPath}/recipes/${lentils.id}`
+    const { app, held } = await openKept({ loose: [bread.id], sections: [{ id: soupsId, name: 'Soups', recipeIds: [lentils.id, stew.id] }] }, (answers) => ({
+      [path]: async (request) => {
+        await gate
+        return answers[path]!(request)
+      },
+    }))
+    await openPanel(app, 'Lentil soup')
+
+    find('remove').click()
+    find('remove').click()
+    answer()
+
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await app.settle()
+    expect(countRequests(app, 'DELETE', `${bookPath}/recipes/${lentils.id}`)).toBe(1)
+    await pressUndo()
+    await vi.waitFor(() => expect(held.sections[0]!.recipeIds).toEqual([lentils.id, stew.id]))
+    expect(held.loose).toEqual([bread.id])
+  })
+
+  it('shows the new automatic cover after a change of order, without reading the cookbook again', async () => {
+    const { app } = await openKept(loose(lentils, stew))
+    await openPanel(app, 'Lentil soup')
+    await vi.waitFor(() => expect(readText(find('cover-use'))).toBe('On the cover'))
+
+    find('later').click()
+
+    await vi.waitFor(() => expect(readText(find('cover-use'))).toBe('Use as the cover'))
+    expect(countRequests(app, 'GET', bookPath)).toBe(1)
+  })
+
+  it('shows the recipe on the cover again once Undo has put the first one back', async () => {
+    const { app } = await openKept(loose(lentils, stew))
+    await openPanel(app, 'Lentil soup')
+    find('remove').click()
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+
+    await pressUndo()
+    await vi.waitFor(() => expect(countRequests(app, 'PUT', `${bookPath}/order`)).toBe(1))
+    await app.settle()
+    await openPanel(app, 'Lentil soup')
+
+    await vi.waitFor(() => expect(readText(find('cover-use'))).toBe('On the cover'))
+  })
+
+  it('keeps an order made since the recipe was taken out when Undo is pressed', async () => {
+    const { app, held } = await openKept(loose(lentils, stew, bread))
+    await openPanel(app, 'Lentil soup')
+    find('remove').click()
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await app.router.push('/cookbooks')
+    await app.settle()
+    await app.router.push(`/cookbooks/${bookId}`)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-recipe]')).not.toBeNull())
+    await openPanel(app, 'Soda bread')
+    find('earlier').click()
+    await vi.waitFor(() => expect(held.loose).toEqual([bread.id, stew.id]))
+
+    await pressUndo()
+
+    await vi.waitFor(() => expect(held.loose).toEqual([lentils.id, bread.id, stew.id]))
+  })
+
+  it('says the recipe could not be put back and sends nothing when the cookbook cannot be read', async () => {
+    let reads = 0
+    const { app } = await openKept(loose(lentils, stew), (answers) => ({
+      [`GET ${bookPath}`]: (request) => (++reads === 1 ? answers[`GET ${bookPath}`]!(request) : makeProblemResponse(500, 'server-error', 'Something went wrong.')),
+    }))
+    await openPanel(app, 'Lentil soup')
+    find('remove').click()
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+
+    await pressUndo()
+
+    await expectToast('Lentil soup could not be put back.')
+    expect(countRequests(app, 'PUT', `${bookPath}/recipes/${lentils.id}`)).toBe(0)
+  })
+
+  it('leaves a recipe that is already back where it is and sends nothing', async () => {
+    const { app, held } = await openKept(loose(lentils, stew))
+    await openPanel(app, 'Lentil soup')
+    find('remove').click()
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    held.loose = [stew.id, lentils.id]
+
+    await pressUndo()
+
+    await vi.waitFor(() => expect(countRequests(app, 'GET', bookPath)).toBe(2))
+    await app.settle()
+    expect(countRequests(app, 'PUT', `${bookPath}/recipes/${lentils.id}`)).toBe(0)
+    expect(countRequests(app, 'PUT', `${bookPath}/order`)).toBe(0)
+  })
+
+  it('puts the recipe last in no section when its section is gone by the time of Undo', async () => {
+    const { app, held } = await openKept({ loose: [bread.id], sections: [{ id: soupsId, name: 'Soups', recipeIds: [lentils.id, stew.id] }] })
+    await openPanel(app, 'Lentil soup')
+    find('remove').click()
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    held.loose = [bread.id, stew.id]
+    held.sections = []
+
+    await pressUndo()
+
+    await vi.waitFor(() => expect(held.loose).toEqual([bread.id, stew.id, lentils.id]))
+  })
+
+  it('keeps focus on Use as the cover once it is the cover', async () => {
+    const { app } = await openKept(loose(lentils, stew), () => ({
+      [`PUT ${bookPath}/cover`]: () => noContent(),
+      [`GET ${base}/cookbooks`]: () =>
+        Response.json([makeListedCookbook(bookId, 'Weeknights', { cover: { recipeId: stew.id, title: 'Bean stew', chosen: true } })]),
+    }))
+    await openPanel(app, 'Bean stew')
+    await vi.waitFor(() => expect(readText(find('cover-use'))).toBe('On the cover'))
+
+    expect(find('cover-use').disabled).toBe(false)
+    expect(find('cover-use').getAttribute('aria-disabled')).toBe('true')
+    find('cover-use').click()
+    await app.settle()
+    expect(countRequests(app, 'PUT', `${bookPath}/cover`)).toBe(0)
   })
 })

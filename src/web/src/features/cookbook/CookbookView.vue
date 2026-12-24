@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { RecipeListItem } from '@/api'
 import { getTodayDate } from '@/features/planning/weekDates'
@@ -76,7 +76,10 @@ const {
 useErrorToast(problem)
 
 /** What the household's list of cookbooks knows and the cookbook's own answer does not: its colour, cover and who has it. */
-const listed = computed(() => groups.cookbooks.find((cookbook) => cookbook.id === props.cookbook.id))
+// A list that could not be read again is empty, so the last answer for this cookbook stays.
+const found = computed(() => groups.cookbooks.find((cookbook) => cookbook.id === props.cookbook.id))
+const listed = shallowRef(found.value)
+watch(found, (now) => (listed.value = now ?? listed.value))
 const people = computed(() => listPeople(recipes.value))
 
 onMounted(() => {
@@ -174,7 +177,7 @@ function keepSectionField(id: string, field: unknown) {
 }
 
 function openNewSection() {
-  if (newSection.value) newField.value?.startEditing()
+  if (newSection.value) void newField.value?.saveAndStartAnother()
   else newSection.value = true
 }
 
@@ -182,9 +185,9 @@ async function makeSection(typed: string) {
   madeSection = await addSection(typed)
 }
 
-async function closeNewSection(saved: boolean, fromKeys: boolean) {
+async function closeNewSection(saved: boolean, takeFocus: boolean) {
   newSection.value = false
-  if (!fromKeys) return
+  if (!takeFocus) return
   await nextTick()
   ;(saved && madeSection ? findSectionName(madeSection) : findInPage('[data-section-new]'))?.focus()
 }
@@ -255,6 +258,7 @@ function applySavedDetails(saved: { name: string; description: string | null }) 
 
 async function startOrdering() {
   panel.value = null
+  newSection.value = false
   ordering.value = true
   await nextTick()
   findInPage('[data-cookbook-name]')?.focus()

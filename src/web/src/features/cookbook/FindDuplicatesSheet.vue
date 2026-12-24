@@ -92,18 +92,10 @@ const removeRecipeFromGroups = (id: string) =>
     .map((group) => ({ ...group, recipeIds: group.recipeIds.filter((other) => other !== id) }))
     .filter((group) => group.recipeIds.length > 1)
 
-/** Compares again after a removal, since recipes can be alike only through the removed one. */
-async function findDuplicatesAfterRemoving(id: string): Promise<DuplicatesFound> {
-  try {
-    return await props.find()
-  } catch {
-    return { groups: removeRecipeFromGroups(id), recipes: [...recipes.value.values()] }
-  }
-}
-
 /** The groups without these recipes' group, for when comparing again fails. */
 const dropGroup = (ids: string[]) => groups.value.filter((group) => !group.recipeIds.every((id) => ids.includes(id)))
 
+/** Compares again after a change, since recipes can be alike only through a removed one. */
 async function findAgain(fallback: DuplicateGroup[]): Promise<DuplicatesFound> {
   try {
     return await props.find()
@@ -170,7 +162,7 @@ async function removeDuplicate(id: string) {
     const removed = await props.remove(id)
     if (mine !== epoch) return
     if (!removed) return
-    const after = await findDuplicatesAfterRemoving(id)
+    const after = await findAgain(removeRecipeFromGroups(id))
     if (mine !== epoch) return
     removedAny.value = true
     removing.value = null

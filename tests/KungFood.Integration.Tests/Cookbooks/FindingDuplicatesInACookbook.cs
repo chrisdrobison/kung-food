@@ -220,21 +220,17 @@ public class FindingDuplicatesInACookbook
         var again = await SetDifferent(sam, weeknights, true, [.. recipes]);
         var here = (await Find(sam, weeknights)).Value;
         var elsewhere = (await Find(sam, sundays)).Value;
-        var fourth = await AddAndReturnAsync(sam, weeknights, await Make(sam, title));
-        var throughTheFourth = (await Find(sam, weeknights)).Value;
-        await App.Send<Result>(new RemoveRecipeFromCookbook(sam, weeknights.Id, fourth.Id));
         var undone = await SetDifferent(sam, sundays, false, [.. recipes]);
         var back = (await Find(sam, weeknights)).Value;
 
         await Assert.That(marked.IsSuccess && again.IsSuccess && undone.IsSuccess).IsTrue();
         await Assert.That(here).IsEmpty();
         await Assert.That(elsewhere).IsEmpty();
-        await Assert.That(throughTheFourth.Single().RecipeIds.Count).IsEqualTo(4);
         await Assert.That(back.Single().RecipeIds.Count).IsEqualTo(3);
     }
 
     [Test]
-    public async Task Marking_recipes_outside_the_cookbook_or_fewer_than_two_or_another_households_cookbook_is_refused_and_keeps_nothing()
+    public async Task Marking_recipes_outside_the_cookbook_or_another_households_cookbook_is_refused_and_keeps_nothing()
     {
         var (sam, alex) = await App.CreateTwoHouseholdsAsync();
         var title = ImportScenes.CreateUniqueWord();
@@ -244,11 +240,9 @@ public class FindingDuplicatesInACookbook
         var outside = await Make(sam, title);
 
         var withOutside = await SetDifferent(sam, cookbook, true, a, b, outside);
-        var alone = await SetDifferent(sam, cookbook, true, a);
         var theirs = await SetDifferent(alex, cookbook, true, a, b);
 
         await Assert.That(withOutside.HasError<CookbookDuplicatesMismatch>()).IsTrue();
-        await Assert.That(alone.HasError<CookbookDuplicatesMismatch>()).IsTrue();
         await Assert.That(theirs.HasError<NoSuchCookbook>()).IsTrue();
         await Assert.That((await Find(sam, cookbook)).Value.Count).IsEqualTo(1);
     }

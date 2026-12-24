@@ -140,6 +140,7 @@ export async function removeRecipeFrom(cookbookId: string, recipeId: string) {
 export async function saveOrder(cookbookId: string, order: { recipeIds: string[]; sections: { id: string; recipeIds: string[] }[] }) {
   const householdId = await useHouseholdStore().resolve()
   await setCookbookOrder({ path: { householdId, cookbookId }, body: order })
+  announceRecipesChanged()
 }
 
 export async function addSectionTo(cookbookId: string, name: string): Promise<SectionIds> {
@@ -157,6 +158,7 @@ export async function renameSectionOf(cookbookId: string, sectionId: string, nam
 export async function removeSectionFrom(cookbookId: string, sectionId: string) {
   const householdId = await useHouseholdStore().resolve()
   await removeCookbookSection({ path: { householdId, cookbookId, sectionId } })
+  announceRecipesChanged()
 }
 
 /** Recipes to put in one section: a section the cookbook has (`sectionId`) or a new one (null). */
@@ -176,6 +178,7 @@ export async function suggestSectionsFor(cookbookId: string): Promise<SuggestedS
 export async function addSuggestedSectionsTo(cookbookId: string, sections: SuggestedSection[]): Promise<SectionIds[]> {
   const householdId = await useHouseholdStore().resolve()
   const { data } = await addSuggestedCookbookSections({ path: { householdId, cookbookId }, body: { sections } })
+  announceRecipesChanged()
   return data.map((section) => ({ id: section.id, name: section.name, recipeIds: section.recipeIds }))
 }
 

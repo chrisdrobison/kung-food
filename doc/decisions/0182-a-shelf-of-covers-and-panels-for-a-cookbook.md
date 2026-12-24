@@ -32,7 +32,7 @@ Epic 543, issue 569, slice 13 of [the design upgrade](../plans/12-design-upgrade
 
 1. Two cookbooks made at once can get the same colour.
 2. A recipe put back by Undo counts as added now, by the person who pressed Undo.
-3. A section put back by Undo has a new id. If someone else changed the cookbook in between, it is loaded again and the Undo says so.
+3. A section put back by Undo has a new id. Undo reads the cookbook first and puts the recipe or section back in it as it is now, so a newer order is kept.
 4. Undo of "They are different" forgets every pair in the group, also one marked before.
 5. A pair stays marked when a recipe is edited to be like the other.
 6. The page reads the household's list of cookbooks for its own cover and for who has it.

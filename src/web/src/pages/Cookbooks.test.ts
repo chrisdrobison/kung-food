@@ -24,6 +24,11 @@ let listed: ReturnType<typeof makeListedCookbook>[]
 let holding: { id: string; name: string }[]
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
+function dropRecipe(id: string) {
+  cookbook = { ...cookbook, recipes: cookbook.recipes.filter((recipe) => recipe.id !== id) }
+  return new Response(null, { status: 204 })
+}
+
 const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   'GET /api/auth/me': () => Response.json(cook),
   'GET /api/households': () => Response.json([household]),
@@ -34,8 +39,8 @@ const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   [`GET ${base}/recipes/${soupId}/cookbooks`]: () => Response.json(holding),
   [`PUT ${bookPath}/order`]: () => new Response(null, { status: 204 }),
   [`PUT ${bookPath}/recipes/${stew.id}`]: () => new Response(null, { status: 204 }),
-  [`DELETE ${bookPath}/recipes/${bread.id}`]: () => new Response(null, { status: 204 }),
-  [`DELETE ${bookPath}/recipes/${soupId}`]: () => new Response(null, { status: 204 }),
+  [`DELETE ${bookPath}/recipes/${bread.id}`]: () => dropRecipe(bread.id),
+  [`DELETE ${bookPath}/recipes/${soupId}`]: () => dropRecipe(soupId),
   [`DELETE ${bookPath}`]: () => new Response(null, { status: 204 }),
   ...extra,
 })
@@ -385,6 +390,80 @@ describe('a cookbook page', () => {
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-shared]')?.textContent?.trim()).toBe('· Shared with Rivera'))
     expect(app.root.querySelector('[data-cookbook-cover]')!.getAttribute('data-colour')).toBe('Blue')
+  })
+
+  it('keeps the colour, cover and who has it when the list of cookbooks cannot be read again', async () => {
+    listed = [makeListedCookbook(bakeId, 'Weeknights', { colour: 'Blue', sharedWith: ['Rivera'] })]
+    let reads = 0
+    const app = await open(
+      `/cookbooks/${bakeId}`,
+      {
+        [`GET ${base}/cookbooks`]: () => (++reads === 1 ? Response.json(listed) : makeProblemResponse(500, 'server-error', 'Something went wrong.')),
+        [`GET ${base}/recipes/tags`]: () => Response.json([]),
+      },
+      'Lentil soup',
+    )
+    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-shared]')).not.toBeNull())
+
+    await takeOutFromPanel(app, 'Soda bread')
+    await vi.waitFor(() => expect(reads).toBeGreaterThan(1))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await app.settle()
+
+    expect(app.root.querySelector('[data-cookbook-cover]')!.getAttribute('data-colour')).toBe('Blue')
+    expect(app.root.querySelector('[data-cookbook-shared]')?.textContent?.trim()).toBe('· Shared with Rivera')
+  })
+
+  async function openAddPanelHolding(path: string) {
+    let answer: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (answer = resolve))
+    const app = await open(
+      `/cookbooks/${bakeId}`,
+      {
+        [path]: async () => {
+          await gate
+          return new Response(null, { status: 204 })
+        },
+      },
+      'Lentil soup',
+    )
+    app.button('Add recipes').click()
+    await vi.waitFor(() => expect(findDialog()!.querySelectorAll('[data-add-row]')).toHaveLength(3))
+    return { app, answer }
+  }
+  const findAddButton = (label: string) => findDialog()!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
+
+  it.each([
+    ['Add Bean stew', 'Take out Bean stew', `PUT ${bookPath}/recipes/${stew.id}`],
+    ['Take out Soda bread', 'Add Soda bread', `DELETE ${bookPath}/recipes/${bread.id}`],
+  ])('keeps focus on the button after %s from the keyboard', async (before, after, path) => {
+    const { app, answer } = await openAddPanelHolding(path)
+    const button = findAddButton(before)
+    button.focus()
+    button.click()
+    // A browser drops focus from a button that is switched off while its request runs.
+    button.blur()
+
+    answer()
+
+    await vi.waitFor(() => expect(findAddButton(after)).not.toBeNull())
+    await app.settle()
+    await vi.waitFor(() => expect(document.activeElement).toBe(findAddButton(after)))
+  })
+
+  it('does not take focus back to an add button the member has left', async () => {
+    const { app, answer } = await openAddPanelHolding(`PUT ${bookPath}/recipes/${stew.id}`)
+    const button = findAddButton('Add Bean stew')
+    button.focus()
+    button.click()
+    const elsewhere = findDialog()!.querySelector<HTMLInputElement>('[data-add-recipes] input')!
+    elsewhere.focus()
+
+    answer()
+
+    await vi.waitFor(() => expect(findAddButton('Take out Bean stew')).not.toBeNull())
+    await app.settle()
+    expect(document.activeElement).toBe(elsewhere)
   })
 
   it('says when each recipe was last cooked, or never, with the verdicts', async () => {

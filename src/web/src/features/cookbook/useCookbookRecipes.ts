@@ -320,11 +320,24 @@ export function useCookbookRecipes(
     })
   }
 
+  /** The recipes and sections whose removal is under way, so a second press sends nothing. */
+  const removing = new Set<string>()
+
+  async function removeOnce(id: string, send: () => Promise<boolean>) {
+    if (removing.has(id)) return false
+    removing.add(id)
+    try {
+      return await send()
+    } finally {
+      removing.delete(id)
+    }
+  }
+
   /** True once the server has taken the recipe out of the cookbook. */
   async function remove(id: string) {
     const recipe = recipes.value.find((r) => r.id === id)
     if (!recipe) return false
-    const removed = await sendRemoval(id, () => undefined)
+    const removed = await removeOnce(id, () => sendRemoval(id, () => undefined))
     if (removed) announce(`${capitaliseFirstLetter(recipe.title)} removed from ${name()}.`)
     return removed
   }
@@ -334,7 +347,7 @@ export function useCookbookRecipes(
     const recipe = recipes.value.find((r) => r.id === id)
     if (!recipe) return false
     let was = { sectionId: null as string | null, index: 0 }
-    const removed = await sendRemoval(id, (sectionId, index) => (was = { sectionId, index }))
+    const removed = await removeOnce(id, () => sendRemoval(id, (sectionId, index) => (was = { sectionId, index })))
     if (removed) toast.offerUndo(`${capitaliseFirstLetter(recipe.title)} is out of ${name()}.`, () => restoreRecipe(recipe, was))
     return removed
   }
@@ -356,18 +369,19 @@ export function useCookbookRecipes(
     return null
   }
 
+  /** Puts the recipe back into the cookbook as the server has it now. A recipe already back is left where it is. */
   const restoreRecipe = (recipe: RecipeListItem, was: { sectionId: string | null; index: number }) =>
     runInTurn(async () => {
       const title = capitaliseFirstLetter(recipe.title)
-      if (!ids.value.has(recipe.id)) {
-        try {
-          await operations.add(recipe.id)
-        } catch (error) {
-          return `${title} could not be put back. ${getFailureMessage(toFailure(error))}`
-        }
-        layout.value = { ...layout.value, loose: [...layout.value.loose, recipe] }
-        confirmed = { ...confirmed, loose: [...confirmed.loose, recipe] }
+      try {
+        await readAgain()
+        if (ids.value.has(recipe.id)) return null
+        await operations.add(recipe.id)
+      } catch (error) {
+        return `${title} could not be put back. ${getFailureMessage(toFailure(error))}`
       }
+      layout.value = { ...layout.value, loose: [...layout.value.loose, recipe] }
+      confirmed = { ...confirmed, loose: [...confirmed.loose, recipe] }
       const next = dropRecipe(cloneLayout(confirmed), recipe.id)
       const section = next.sections.find((s) => s.id === was.sectionId)
       const list = section?.recipes ?? next.loose
@@ -418,7 +432,7 @@ export function useCookbookRecipes(
   async function removeSection(sectionId: string) {
     let was = { name: '', at: 0, recipeIds: [] as string[] }
     problem.value = null
-    const removed = await enqueue(async () => {
+    const send = () => enqueue(async () => {
       await operations.removeSection!(sectionId)
       const at = layout.value.sections.findIndex((section) => section.id === sectionId)
       const gone = layout.value.sections[at]
@@ -430,6 +444,7 @@ export function useCookbookRecipes(
       layout.value = removeSectionFromLayout(layout.value)
       confirmed = removeSectionFromLayout(confirmed)
     })
+    const removed = await removeOnce(sectionId, send)
     if (removed) toast.offerUndo(`“${was.name}” was removed.`, () => restoreSection(was))
     return removed
   }
@@ -438,6 +453,7 @@ export function useCookbookRecipes(
     runInTurn(async () => {
       let made: SectionIds
       try {
+        await readAgain()
         made = await operations.addSection!(was.name)
       } catch (error) {
         return `“${was.name}” could not be put back. ${getFailureMessage(toFailure(error))}`
