@@ -28,7 +28,9 @@ export function readMakes(text: string): MakesReading {
   if (amount) {
     if (sign(amount.lo) <= 0) return refuse('Enter what it makes with an amount above 0, or leave it empty.')
     if (compare(amount.hi ?? amount.lo, YIELD_AMOUNT_MAX) > 0) return refuse('Enter an amount of 100000 or less.')
-    if (amount.hi && compare(amount.hi, amount.lo) <= 0) return refuse('Enter an amount above the first one, or leave it empty.')
+    // The parser reads no range that goes down, and leaves its second amount with the words.
+    const goesDown = !amount.hi && /^(?:to|-|–)\s*\d/i.test(unit)
+    if (goesDown || (amount.hi && compare(amount.hi, amount.lo) <= 0)) return refuse('Enter an amount above the first one, or leave it empty.')
   }
   if (unit.length > UNIT_MAX_LENGTH) return refuse(`Keep the unit to ${UNIT_MAX_LENGTH} characters or fewer.`)
   return {

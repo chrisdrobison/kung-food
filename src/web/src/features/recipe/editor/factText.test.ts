@@ -30,6 +30,7 @@ describe('reading what a recipe makes', () => {
     ['0 servings', 'above 0'],
     ['200000 cookies', '100000 or less'],
     ['6 to 6 servings', 'above the first one'],
+    ['8 to 6 servings', 'above the first one'],
     ['x'.repeat(61), '60 characters'],
   ])('refuses %s', (text, words) => {
     expect(sent(text)).toContain(words)

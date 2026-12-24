@@ -123,7 +123,7 @@ async function remove(label: string) {
         :variant="underline ? 'none' : 'outline'"
         size="md"
         :class="underline ? 'w-28' : 'min-w-40 flex-1'"
-        :ui="{ base: underline ? 'min-h-11 rounded-none border-b border-line-strong px-0 text-sm md:text-sm' : 'min-h-[max(var(--kf-control),var(--kf-hit))] px-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text)' }"
+        :ui="{ base: underline ? 'min-h-11 rounded-none border-b border-line-strong px-0 text-(length:--kf-field-text) md:text-(length:--kf-field-text)' : 'min-h-[max(var(--kf-control),var(--kf-hit))] px-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text)' }"
         role="combobox"
         aria-autocomplete="list"
         :aria-expanded="open"

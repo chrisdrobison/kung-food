@@ -454,9 +454,13 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
       : { ...createBlankStepGroup(), steps: items as StepDraft[] }
   }
 
+  /** The groups made here for a heading; one never named is not kept apart. */
+  const madeForHeading = new Set<string>()
+
   /** Puts a new group into the list; its name, typed next, is part of the same change. */
   function insertGroup(list: ListKind, at: number, group: { key: string; name: string }, before?: () => void) {
     const groups = listGroups(list)
+    madeForHeading.add(group.key)
     history.start(
       buildFieldKey(group, 'name'),
       () => {
@@ -468,10 +472,20 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
     return groups[at]!
   }
 
+  /** The list's last group, made when a stored recipe has none. */
+  function findLastGroup(list: ListKind) {
+    const groups = listGroups(list)
+    if (groups.length === 0) groups.push(createGroup(list))
+    return groups[groups.length - 1]!
+  }
+
+  const addToLastGroup = (list: ListKind) =>
+    list === 'ingredient' ? addLine(findLastGroup(list) as IngredientGroupDraft) : addStep(findLastGroup(list) as StepGroupDraft)
+
   /** The group whose heading is named next: the last one when it has no name and nothing in it, else a new one. */
   function addHeading(list: ListKind) {
     const groups = listGroups(list)
-    const last = groups[groups.length - 1]!
+    const last = findLastGroup(list)
     if (isBlank(last.name) && listItems(list, last).every((item) => isBlank(item.text))) return last
     return insertGroup(list, groups.length, createGroup(list))
   }
@@ -506,13 +520,27 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
       const groups = listGroups(list)
       const at = groups.findIndex((group) => group.key === key)
       const group = groups[at] as IngredientGroupDraft | StepGroupDraft | undefined
-      if (group && group.id === undefined && isBlank(group.name) && at > 0) {
-        const above = listItems(list, groups[at - 1]!) as LineDraft[]
-        above.push(...(listItems(list, group) as LineDraft[]))
-        groups.splice(at, 1)
-      }
+      if (group && group.id === undefined && isBlank(group.name) && at > 0) joinAbove(list, at)
     }
     history.settle()
+  }
+
+  function joinAbove(list: ListKind, at: number) {
+    const groups = listGroups(list)
+    const above = listItems(list, groups[at - 1]!) as LineDraft[]
+    above.push(...(listItems(list, groups[at]!) as LineDraft[]))
+    groups.splice(at, 1)
+  }
+
+  /** Puts the rows under a new heading that has no name back into the group above. */
+  function joinBlankHeadings(openKey?: string) {
+    for (const list of ['ingredient', 'step'] as const) {
+      const groups = listGroups(list)
+      for (let at = groups.length - 1; at > 0; at--) {
+        const { key, name } = groups[at]!
+        if (madeForHeading.has(key) && isBlank(name) && key !== openKey) joinAbove(list, at)
+      }
+    }
   }
 
   function paste(group: IngredientGroupDraft, line: LineDraft, text: string): PasteSummary | null {
@@ -558,15 +586,20 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
     pruneLinks()
   }
 
-  /** Takes the last change back, without the blank rows that were open when it was made. */
+  /** Takes the last change back, without the blank rows and headings that were open when it was made. */
   function undo(openKey?: string) {
     const undone = history.undo()
-    if (undone) pruneBlanks(openKey)
+    if (undone) {
+      joinBlankHeadings(openKey)
+      pruneBlanks(openKey)
+      history.settle()
+    }
     return undone
   }
 
   /** Drops what is blank, then names what stops a save. Nothing is sent while this returns a problem. */
   function check(openKey?: string): FieldProblem[] {
+    joinBlankHeadings()
     pruneBlanks(openKey)
     const problems: FieldProblem[] = []
     if (isBlank(draft.title)) problems.push({ field: 'title', message: 'Enter a title for the recipe.' })
@@ -713,6 +746,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
     setLineRecipe,
     markChecked,
     addLine,
+    addToLastGroup,
     addHeading,
     splitAt,
     discardIfBlank,

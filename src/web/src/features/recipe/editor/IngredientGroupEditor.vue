@@ -35,6 +35,7 @@ function enterLine(line: LineDraft, at: number) {
 }
 
 function enterHeading() {
+  if (props.group.name.trim() === '') return open.close()
   const first = props.group.lines[0]
   return first ? open.openItem('line', first.key) : addAfter()
 }

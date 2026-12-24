@@ -80,7 +80,7 @@ useErrorToast(
 )
 
 async function reload() {
-  open.current.value = null
+  open.dismiss()
   await loadLatest()
 }
 
@@ -89,14 +89,18 @@ const exists = (key: string) =>
     (group) => group.key === key || ('lines' in group ? group.lines : group.steps).some((item) => item.key === key),
   ) || editor.draft.notes.some((note) => note.key === key)
 
+/** What shows a change: a row by its key, else the field by its name. */
+const findChanged = (target: string) =>
+  root.value?.querySelector(`[data-item="${target}"]`) ?? root.value?.querySelector(`[name="${target === 'makes' ? 'yield' : target}"]`)
+
 async function undo() {
   const current = open.current.value
   const result = editor.undo(current?.key)
   if (!result) return
   if (current && !exists(current.key)) open.current.value = null
+  errors.value = {}
   await nextTick()
-  const item = result.target ? root.value?.querySelector(`[data-item="${result.target}"]`) : null
-  item?.scrollIntoView?.({ block: 'nearest' })
+  if (result.target) findChanged(result.target)?.scrollIntoView?.({ block: 'nearest' })
   const left = editor.changes.value
   if (left === 0) root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
   announce(`Undone. ${left === 0 ? 'No changes' : formatPlural(left, 'change')} left.`)
@@ -131,13 +135,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
 })
 
-function addItem(list: ListKind) {
-  const groups = list === 'ingredient' ? editor.draft.ingredientGroups : editor.draft.stepGroups
-  const at = groups.length - 1
-  return list === 'ingredient'
-    ? open.openNew('line', () => editor.addLine(editor.draft.ingredientGroups[at]!).key)
-    : open.openNew('step', () => editor.addStep(editor.draft.stepGroups[at]!).key)
-}
+const addItem = (list: ListKind) => open.openNew(list === 'ingredient' ? 'line' : 'step', () => editor.addToLastGroup(list).key)
 
 function addHeading(list: ListKind) {
   open.dismiss()

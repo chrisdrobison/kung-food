@@ -28,11 +28,12 @@ export function createEditHistory<S>({ capture, restore, isSame }: Recorded<S>) 
     return entries.value.length - (last?.field !== undefined && isSame(last.before) ? 1 : 0)
   })
 
-  /** Ends the typing that is going on; typing that left things as they were is no change. */
+  /** Ends the typing that is going on; a last change that left things as they were is no change. */
   function settle() {
     const last = findLast()
-    if (last?.field === undefined) return
+    if (!last) return
     if (isSame(last.before)) return void pop()
+    if (last.field === undefined) return
     last.field = undefined
     entries.value = [...entries.value]
   }

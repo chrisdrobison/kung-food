@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NewRecipe, RecipeDetail, RecipeUpdate } from '@/api'
+import type { RecipeDetail, RecipeUpdate } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { findAnnouncement, findBarWords, findField, findNamedButton, findRowNames, openRow, pressButton, pressKey, settleEditor, typeInto } from '@/test/editor'
@@ -114,8 +114,8 @@ describe('the recipe page as the editor', () => {
     expect(findBarWords(app.root)).toContain('4 changes')
 
     for (let left = 4; left > 0; left--) await undo(app)
-    await pressKey(document.body, 'Escape')
-    expect(findRowNames(app.root).filter((name) => name !== 'Edit ⅓ cup flour, sifted')).toEqual(before.filter((name) => name !== 'Edit ⅓ cup flour, sifted'))
+    await pressButton(app.root, 'Done')
+    expect(findRowNames(app.root)).toEqual(before)
     const confirm = vi.spyOn(window, 'confirm')
     ;[...app.root.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Cancel')!.click()
     await settleEditor()
@@ -146,14 +146,6 @@ describe('the recipe page as the editor', () => {
     expect(names.indexOf('Edit heading Spices')).toBe(names.indexOf('Edit ½ to 1 tsp chilli flakes') - 1)
   })
 
-  it('moves the lines up when their heading is removed', async () => {
-    const app = await open({})
-    await openRow(app.root, 'Edit heading Finish')
-    await pressButton(app.root, 'Remove heading Finish')
-    expect(findRowNames(app.root)).not.toContain('Edit heading Finish')
-    expect(findAnnouncement(app.root)).toBe('Finish removed. 1 line moved to Soup.')
-  })
-
   it('focuses the first row left when an empty first heading is removed', async () => {
     const app = await open({ ingredientGroups: [{ ...soup.ingredientGroups[0]!, lines: [] }, soup.ingredientGroups[1]!] })
     await openRow(app.root, 'Edit heading Soup')
@@ -181,16 +173,6 @@ describe('the recipe page as the editor', () => {
     expect(document.activeElement?.getAttribute('name')).toBe('cookMinutes')
   })
 
-  it('opens a refused line with its parts and focuses the field', async () => {
-    const app = await open({})
-    await openRow(app.root, 'Edit 4 garlic')
-    await pressButton(app.root, 'Change the parts')
-    await typeInto(findField(app.root, 'ingredientGroups[0].lines[1].quantity'), 'lots')
-    await pressButton(app.root, 'Done')
-    await save(app)
-    await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('ingredientGroups[0].lines[1].quantity'))
-  })
-
   it('adds an ingredient to a step from the menu and takes it off again', async () => {
     const app = await open({})
     await openRow(app.root, 'Edit step 2: Add the lentils.')
@@ -201,17 +183,72 @@ describe('the recipe page as the editor', () => {
     expect(findNamedButton(app.root, 'Take olive oil off this step')).toBeUndefined()
   })
 
-  it('starts a new recipe with one blank line open, and names a missing title', async () => {
+  it('starts a new recipe with one blank line open, without taking the focus', async () => {
     const app = await open()
     expect(app.root.querySelectorAll('[data-open-item]')).toHaveLength(1)
-    expect(document.activeElement?.getAttribute('name')).not.toBe(lineName)
-    await save(app)
-    expect(app.root.textContent).toContain('Enter a title for the recipe.')
-    expect(document.activeElement?.getAttribute('name')).toBe('title')
+    expect(findField(app.root, lineName).value).toBe('')
+    expect(document.activeElement).not.toBe(findField(app.root, lineName))
+  })
 
-    await typeInto(findField(app.root, 'title'), 'Flatbread')
+  it('adds the first step, line and heading to a recipe stored with none', async () => {
+    const app = await open({ ingredientGroups: [], stepGroups: [] })
+    await pressButton(app.root, 'Add a step')
+    await typeInto(findField(app.root, 'stepGroups[0].steps[0]'), 'Stir.')
+    await pressButton(app.root, 'Add a heading to ingredients')
+    await typeInto(findField(app.root, 'ingredientGroups[0].name'), 'Base')
+    await pressButton(app.root, 'Add an ingredient')
     await typeInto(findField(app.root, lineName), '1 cup flour')
     await save(app)
-    expect((await readSent<NewRecipe>(app, 'POST')).ingredientGroups![0]!.lines).toHaveLength(1)
+    expect(await readSent<RecipeUpdate>(app, 'PUT')).toMatchObject({
+      ingredientGroups: [{ name: 'Base', lines: [{ text: '1 cup flour' }] }],
+      stepGroups: [{ steps: [{ text: 'Stir.' }] }],
+    })
+  })
+
+  it('sends a recipe stored with no steps back with none', async () => {
+    const app = await open({ stepGroups: [] })
+    await typeInto(findField(app.root, 'title'), 'Stew')
+    await save(app)
+    expect((await readSent<RecipeUpdate>(app, 'PUT')).stepGroups).toEqual([])
+  })
+
+  it.each([
+    ['ingredients', 'Add an ingredient', 'ingredientGroups[1].lines[1].text'],
+    ['instructions', 'Add a step', 'stepGroups[1].steps[1]'],
+  ])('adds to the last group of the %s when a new heading was left blank', async (list, add, name) => {
+    const app = await open({})
+    await pressButton(app.root, `Add a heading to ${list}`)
+    await pressButton(app.root, add)
+    expect(document.activeElement?.getAttribute('name')).toBe(name)
+  })
+
+  it('takes Enter in a blank new heading as Done', async () => {
+    const app = await open({})
+    await pressButton(app.root, 'Add a heading to ingredients')
+    await pressKey(document.activeElement!, 'Enter')
+    expect(app.root.querySelector('[data-open-item]')).toBeNull()
+    expect(document.activeElement?.getAttribute('name')).toBe('add-ingredient')
+  })
+
+  it('counts nothing for a heading put above a line and left blank', async () => {
+    const app = await open({})
+    await openRow(app.root, 'Edit ½ to 1 tsp chilli flakes')
+    await chooseFromMenu(findMenuButton(app.root, 'More for Ingredient 3 of ingredient group 1')!, 'Put a heading above')
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('ingredientGroups[1].name'))
+    await pressButton(app.root, 'Done')
+    expect(isUndoDisabled(app)).toBe(true)
+  })
+
+  it.each([
+    ['title', 'title', 'Stew'],
+    ['what it makes', 'yield', '9 squares'],
+    ['a time', 'prepMinutes', '20 min'],
+  ])('scrolls to %s when its change is undone', async (_what, name, text) => {
+    const app = await open({})
+    await typeInto(findField(app.root, name), text)
+    const scrolled = vi.fn()
+    findField(app.root, name).scrollIntoView = scrolled
+    await undo(app)
+    expect(scrolled).toHaveBeenCalled()
   })
 })

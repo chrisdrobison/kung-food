@@ -129,6 +129,24 @@ describe('headings', () => {
     expect(groupAt(editor, 0).lines).toHaveLength(6)
   })
 
+  it('stores no unnamed group for a new heading that is blank when saving', () => {
+    const editor = createRecipeEditor(soup)
+    const group = editor.splitAt('ingredient', lineAt(editor, 0, 2).key)!
+    editor.check(group.key)
+    expect(names(editor)).toEqual(['Soup', 'Finish'])
+    expect(texts(editor)[0]).toHaveLength(5)
+  })
+
+  it('brings no blank heading back that was open when the change was made', () => {
+    const editor = createRecipeEditor(soup)
+    const group = editor.splitAt('ingredient', lineAt(editor, 0, 2).key)!
+    editor.addTag('Winter')
+    editor.discardIfBlank('ingredient-heading', group.key)
+    editor.undo()
+    expect(names(editor)).toEqual(['Soup', 'Finish'])
+    expect(editor.changes.value).toBe(0)
+  })
+
   it('joins the lines back when a new heading is closed without a name', () => {
     const editor = createRecipeEditor(soup)
     const group = editor.splitAt('ingredient', lineAt(editor, 0, 2).key)!

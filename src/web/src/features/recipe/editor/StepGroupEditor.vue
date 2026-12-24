@@ -28,6 +28,7 @@ const stepCount = computed(() => groups.value.reduce((count, group) => count + g
 const addAfter = (step?: StepDraft) => open.openNew('step', () => props.editor.addStep(props.group, step).key)
 
 function enterHeading() {
+  if (props.group.name.trim() === '') return open.close()
   const first = props.group.steps[0]
   return first ? open.openItem('step', first.key) : addAfter()
 }
