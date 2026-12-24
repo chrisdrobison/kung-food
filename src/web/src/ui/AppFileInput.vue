@@ -24,6 +24,8 @@ defineProps<{
   filled?: boolean
   /** With `compact`: as wide as its place. */
   stretch?: boolean
+  /** With `compact`, a dark label with white text that reads on any photo; the file's name is not drawn. */
+  onPicture?: boolean
 }>()
 
 const id = useId()
@@ -68,15 +70,17 @@ watch(model, (file) => {
       :for="id"
       :class="[
         'kf-hit inline-flex min-h-(--kf-control) cursor-pointer items-center justify-center gap-2 rounded-md px-(--kf-px) text-(length:--kf-control-text) font-medium whitespace-nowrap peer-disabled:cursor-not-allowed peer-disabled:opacity-75 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--kf-focus)',
-        filled
-          ? 'bg-primary text-(--kf-on-primary) hover:bg-primary/90'
-          : inRow
-            ? 'bg-default text-ink ring ring-inset ring-edge hover:bg-elevated peer-disabled:hover:bg-default'
-            : 'text-ink hover:bg-sunken peer-disabled:hover:bg-transparent',
+        onPicture
+          ? 'bg-(--kf-on-picture) text-(--kf-on-picture-ink)'
+          : filled
+            ? 'bg-primary text-(--kf-on-primary) hover:bg-primary/90'
+            : inRow
+              ? 'bg-default text-ink ring ring-inset ring-edge hover:bg-elevated peer-disabled:hover:bg-default'
+              : 'text-ink hover:bg-sunken peer-disabled:hover:bg-transparent',
       ]"
       ><AppIcon v-if="icon" :name="icon" class="size-(--kf-icon)" aria-hidden="true" />{{ label }}</label
     >
-    <p v-if="chosen && !inRow" class="break-all text-sm text-ink-muted" data-file-chosen>{{ chosen }}</p>
+    <p v-if="chosen && !inRow && !onPicture" class="break-all text-sm text-ink-muted" data-file-chosen>{{ chosen }}</p>
     <p v-if="error" class="text-error">{{ error }}</p>
   </div>
   <div v-else class="flex flex-col">

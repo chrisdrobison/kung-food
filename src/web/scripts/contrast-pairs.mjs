@@ -106,6 +106,8 @@ export const pairs = [
     { fg: '--kf-muted', bg, min: textMin, use: 'muted text' },
   ]),
   { fg: '--kf-on-primary', bg: '--ui-primary', min: textMin, use: 'primary button label' },
+  { fg: '--kf-on-picture-ink', bg: '--kf-on-picture', min: textMin, use: 'button label on a photo', themes: appThemes },
+  { fg: '--kf-ink', bg: '--kf-caution-bg', min: textMin, use: 'ingredient line to check' },
   { fg: '--kf-on-cook', bg: '--kf-cook', min: textMin, use: 'Start cooking label', themes: appThemes },
   ...['--kf-surface', '--kf-ground', '--kf-tint'].map((bg) => ({ fg: '--kf-cook-text', bg, min: textMin, use: 'step number and orange text', themes: appThemes })),
   ...['--kf-ink', '--kf-muted', '--kf-link'].map((fg) => ({ fg, bg: '--kf-tint', min: textMin, use: 'text on a page header', themes: appThemes })),

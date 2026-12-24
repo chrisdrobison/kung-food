@@ -33,6 +33,8 @@ const props = withDefaults(
     inputAttrs?: Record<string, string>
     /** A unit shown inside the input at its end, such as `g`. */
     suffix?: string
+    /** Only a line under the value, with a small label: for a field written on a page. */
+    underline?: boolean
   }>(),
   { type: 'text' },
 )
@@ -42,7 +44,7 @@ const inputType = computed(() => (props.type === 'password' && revealed.value ? 
 </script>
 
 <template>
-  <UFormField :label="label" :hint="hint" :error="error" :required="required" :ui="{ label: hideLabel ? 'sr-only' : 'block flex-1 pb-1', container: 'mt-0' }">
+  <UFormField :label="label" :hint="hint" :error="error" :required="required" :ui="{ label: hideLabel ? 'sr-only' : underline ? 'block flex-1 text-sm font-normal text-ink-muted' : 'block flex-1 pb-1', container: 'mt-0' }">
     <UInput
       v-model="model"
       :type="inputType"
@@ -59,9 +61,10 @@ const inputType = computed(() => (props.type === 'password' && revealed.value ? 
       :inputmode="inputmode"
       v-bind="inputAttrs"
       :icon="icon"
+      :variant="underline ? 'none' : 'outline'"
       size="md"
       class="w-full"
-      :ui="{ trailing: type === 'password' ? 'pe-1' : '', base: [type === 'password' ? 'pe-13' : '', hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'px-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text)', icon ? 'ps-11' : '', inputClass], leadingIcon: 'size-(--kf-icon)' }"
+      :ui="{ trailing: type === 'password' ? 'pe-1' : '', base: [type === 'password' ? 'pe-13' : '', hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', underline ? 'min-h-11 rounded-none border-b border-line-strong px-0 text-lg font-semibold md:text-lg' : 'px-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text)', icon ? 'ps-11' : '', inputClass], leadingIcon: 'size-(--kf-icon)' }"
     >
       <template v-if="type === 'password'" #trailing>
         <button

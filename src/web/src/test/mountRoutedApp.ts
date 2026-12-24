@@ -44,7 +44,7 @@ export async function mountRoutedApp(path: string, answers: Record<string, Answe
     unmount: () => wrapper.unmount(),
     settle: flushPromises,
     button: (label: string) =>
-      [...root.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement,
+      [...root.querySelectorAll('button')].find((b) => b.textContent?.includes(label) || b.getAttribute('aria-label') === label) as HTMLButtonElement,
     input: (label: string) => {
       const field = [...root.querySelectorAll('label')].find((l) => l.textContent?.includes(label))
       return root.querySelector<HTMLInputElement>(`#${field?.getAttribute('for')}`)!

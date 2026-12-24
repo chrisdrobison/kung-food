@@ -56,9 +56,9 @@ Terms are defined in the [glossary](../GLOSSARY.md).
 
 The editor edits this structure directly:
 
-1. Groups are draggable containers; lines drag within and between groups, by mouse, touch or Alt with the arrow keys, with each keyboard move announced ([ADR 0018](../decisions/0018-sortablejs-for-drag.md)). Removing a group moves its lines to the adjacent group; the only group cannot be removed.
+1. Groups are draggable containers; lines drag within and between groups, by mouse, touch or Alt with the arrow keys, with each keyboard move announced ([ADR 0018](../decisions/0018-sortablejs-for-drag.md)). Removing a heading moves its lines to the group above; the first group only loses its name.
 2. A line is typed as free text ("1 1/2 cups flour, sifted") and parsed as you type into quantity, unit, food and note chips, each correctable. You never fill four separate boxes unless you want to.
-3. Pasting a block of text into an ingredient line splits it into lines and detects group headings. A heading is a line with no leading quantity that ends with a colon, is written wholly in capitals or is a Markdown heading, and each one starts a new group after the one pasted into; lines are parsed as typed ones are, and Undo (a button, or Ctrl or Cmd with Z until the member types) removes exactly what the last paste created.
+3. Pasting a block of text into an ingredient line splits it into lines and detects group headings. A heading is a line with no leading quantity that ends with a colon, is written wholly in capitals or is a Markdown heading, and each one starts a new group after the one pasted into; lines are parsed as typed ones are, and Undo takes a paste back as one change, like any other ([ADR 0180](../decisions/0180-the-recipe-page-is-the-editor.md)).
 4. In a step, typing `@` links an ingredient; cook mode shows their scaled amounts beside the step. See [ADR 0019](../decisions/0019-step-ingredient-links.md) and [ADR 0179](../decisions/0179-cook-mode-get-ready-one-step-and-how-it-went.md).
 5. Every save is a version. History shows a readable diff, in recipe terms (a line added, an amount changed), never as raw text. Each save keeps a snapshot, `RecipeDiff` in the domain matches groups, lines and steps by id, and restoring an earlier version saves it as a new one.
 

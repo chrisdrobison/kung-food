@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { NewRecipe, RecipeDetail, RecipeUpdate } from '@/api'
 import { clearOffline, readOffline, writeOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
-import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { findNamedButton, openRow, pressButton, settleEditor } from '@/test/editor'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { pressAndWait } from '@/test/pressAndWait'
 import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
@@ -53,11 +53,14 @@ const typeLine = async (app: App, text: string) => {
   await app.settle()
 }
 
-const lineMenu = (app: App, line = 1, group = 1) => findMenuButton(app.root, `More for Ingredient ${line} of ingredient group ${group}`)!
+const showParts = async (app: App) => {
+  await pressButton(app.root, 'Change the parts')
+}
 
-const showParts = async (app: App, line = 1) => {
-  await chooseFromMenu(lineMenu(app, line), 'Show the parts')
-  await vi.waitFor(() => expect(app.input('Quantity')).not.toBeNull())
+const addStep = async (app: App, text: string) => {
+  await pressButton(app.root, 'Add a step')
+  app.type(app.input('Step 1'), text)
+  await app.settle()
 }
 
 const findAllFieldsOf = (app: App, label: string) =>
@@ -121,7 +124,7 @@ describe('saving a new recipe', () => {
     await writeOffline(`recipes:${householdId}`, [{ id: 'z', title: 'Zucchini', createdAt: created.createdAt }])
     app.type(app.input('Title'), 'Flatbread')
     app.type(app.input('Ingredient 1'), '1 1/2 cups flour, sifted')
-    app.type(app.input('Step 1'), 'Knead.')
+    await addStep(app, 'Knead.')
     await save(app)
 
     expect(await bodyOf<NewRecipe>(app, 'POST')).toEqual({
@@ -161,11 +164,10 @@ describe('saving a new recipe', () => {
     expect(app.where().fullPath).toBe('/recipes/new')
   })
 
-  it('keeps the blank rows after a failed save, so the line can be typed without adding one', async () => {
+  it('keeps the open blank line after a failed save, so it can be typed in without adding one', async () => {
     const app = await open('/recipes/new', { [`POST ${recipes}`]: () => Response.json(saveRecipeInEditor(), { status: 201 }) })
     await save(app)
     expect(findAllFieldsOf(app, 'Ingredient 1')).toHaveLength(1)
-    expect(findAllFieldsOf(app, 'Step 1')).toHaveLength(1)
     app.type(app.input('Title'), 'Flatbread')
     await typeLine(app, '2 cups flour')
     await save(app)
@@ -207,7 +209,7 @@ describe('saving a new recipe', () => {
   it('says the recipe was not saved when the server cannot be reached, and keeps the form', async () => {
     const app = await open('/recipes/new')
     app.type(app.input('Title'), 'Flatbread')
-    app.type(app.input('Step 1'), 'Knead.')
+    await addStep(app, 'Knead.')
     await save(app)
     await expectToast(/The recipe was not saved.*What you typed is still here/)
     expect(app.input('Title').value).toBe('Flatbread')
@@ -223,7 +225,9 @@ describe('editing a recipe', () => {
   it('fills the form from the saved recipe', async () => {
     const app = await openRecipeEditor()
     expect(app.input('Title').value).toBe('Lentil soup')
+    await openRow(app.root, 'Edit ⅓ cup flour, sifted')
     expect(app.input('Ingredient 1').value).toBe('1/3 cup flour')
+    await openRow(app.root, 'Edit step 2: Add the lentils.')
     expect(app.input('Step 2').value).toBe('Add the lentils.')
   })
 
@@ -260,6 +264,7 @@ describe('editing a recipe', () => {
     app.button('Load the latest version').click()
     await vi.waitFor(() => expect(app.input('Title').value).toBe('Their soup'))
     expect(app.root.textContent).not.toContain('Someone else saved this recipe first')
+    await vi.waitFor(() => expect(document.activeElement?.hasAttribute('data-page-heading')).toBe(true))
   })
 
   it('does not open for editing from the copy saved on the device', async () => {
@@ -317,21 +322,22 @@ describe('adding and removing', () => {
     const first = app.input('Ingredient 1')
     app.type(first, '1 cup rice')
     first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    await app.settle()
-    expect(findAllFieldsOf(app, 'Ingredient 2')).toHaveLength(1)
+    await settleEditor()
     expect(document.activeElement).toBe(app.input('Ingredient 2'))
 
-    await chooseFromMenu(lineMenu(app, 2), 'Remove')
-    await vi.waitFor(() => expect(findAllFieldsOf(app, 'Ingredient 2')).toHaveLength(0))
+    await pressButton(app.root, 'Remove this line')
+    expect(findAllFieldsOf(app, 'Ingredient 2')).toHaveLength(0)
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit 1 cup rice')
   })
 
-  it('adds an ingredient group and a step group', async () => {
+  it('adds an ingredient heading and a step heading, each open to be named', async () => {
     const app = await open('/recipes/new')
-    app.root.querySelector<HTMLButtonElement>('button[aria-label="Add a group to ingredients"]')!.click()
-    app.root.querySelector<HTMLButtonElement>('button[aria-label="Add a group to steps"]')!.click()
-    await app.settle()
-    expect(app.root.querySelector('[aria-label="ingredient group 2"]')).not.toBeNull()
-    expect(app.root.querySelector('[aria-label="step group 2"]')).not.toBeNull()
+    await typeLine(app, '1 cup rice')
+    await pressButton(app.root, 'Add a heading to ingredients')
+    expect(document.activeElement?.getAttribute('name')).toBe('ingredientGroups[1].name')
+    await pressButton(app.root, 'Add a heading to instructions')
+    expect(document.activeElement?.getAttribute('name')).toBe('stepGroups[0].name')
+    expect(app.root.querySelector('[name="ingredientGroups[1].name"]')).toBeNull()
   })
 })
 
@@ -362,6 +368,7 @@ describe('linking an ingredient in a step', () => {
     })
     app.type(app.input('Title'), 'Omelette')
     app.type(app.input('Ingredient 1'), '2 eggs')
+    await pressButton(app.root, 'Add a step')
     await typeAt(app, 'Step 1', 'Whisk @e')
     expect(findAllOptions(app).map((o) => o.textContent)).toEqual(['eggs2 eggs'])
 
@@ -380,10 +387,10 @@ describe('linking an ingredient in a step', () => {
   it('removes only the link when its chip is removed', async () => {
     const app = await open(`/recipes/${soupId}/edit`, { [`GET ${recipes}/${soupId}`]: () => Response.json(linkedSoup) })
     const list = () => app.root.querySelector('[aria-label="Ingredients linked in step 1"]')
-    expect(list()?.textContent).toContain('olive oil')
+    await openRow(app.root, 'Edit step 1: Warm the oil.')
+    expect(list()?.textContent).toContain('1 tbsp olive oil')
 
-    app.root.querySelector<HTMLButtonElement>('[aria-label="Remove the link to olive oil from step 1"]')!.click()
-    await app.settle()
+    await pressButton(app.root, 'Take olive oil off this step')
 
     expect(list()).toBeNull()
     expect(app.input('Step 1').value).toBe('Warm the oil.')
@@ -394,8 +401,10 @@ describe('linking an ingredient in a step', () => {
       [`GET ${recipes}/${soupId}`]: () => Response.json(linkedSoup),
       [`PUT ${recipes}/${soupId}`]: () => Response.json({ ...linkedSoup, version: 2 }),
     })
-    await chooseFromMenu(lineMenu(app, 1, 2), 'Remove')
-    await vi.waitFor(() => expect(app.root.querySelector('[aria-label="Ingredients linked in step 1"]')).toBeNull())
+    await openRow(app.root, 'Edit 1 tbsp olive oil')
+    await pressButton(app.root, 'Remove 1 tbsp olive oil')
+    await openRow(app.root, 'Edit step 1: Warm the oil.')
+    expect(app.root.querySelector('[aria-label="Ingredients linked in step 1"]')).toBeNull()
     expect(app.input('Step 1').value).toBe('Warm the oil.')
 
     await save(app)
@@ -409,6 +418,7 @@ describe('linking an ingredient in a step', () => {
     const cached = JSON.parse(JSON.stringify(soup)) as RecipeDetail
     for (const group of cached.stepGroups) for (const step of group.steps) delete (step as { links?: unknown }).links
     const app = await open(`/recipes/${soupId}/edit`, { [`GET ${recipes}/${soupId}`]: () => Response.json(cached) })
+    await openRow(app.root, 'Edit step 1: Warm the oil.')
     expect(app.input('Step 1').value).toBe('Warm the oil.')
     expect(app.root.querySelector('[aria-label^="Ingredients linked in step"]')).toBeNull()
   })
@@ -435,44 +445,34 @@ describe('yield, times and notes', () => {
 
     const bar = app.root.querySelector<HTMLElement>('[data-editor-bar]')!
     const heading = bar.querySelector('h1')!
+    expect(heading.textContent).toBe('New recipe')
     expect(heading.className).toContain('text-base')
-    expect(heading.className).toContain('sm:text-2xl')
     expect(heading.className).toContain('outline-none')
     const save = bar.querySelector<HTMLButtonElement>('button[type="submit"]')!
     expect(save.getAttribute('aria-label')).toBe('Save recipe')
-    expect(save.querySelector('.sm\\:hidden')!.textContent).toBe('Save')
-    expect(save.querySelector('.max-sm\\:hidden')!.textContent).toBe('Save recipe')
+    expect(save.textContent!.trim()).toBe('Save')
   })
 
-  it('puts the six fields across only when the row is wide enough for every label, else three by two', async () => {
+  it('offers the four facts and a Notes list, labelled, and the other ways to start', async () => {
     const app = await open('/recipes/new')
 
-    const row = app.root.querySelector<HTMLElement>('[data-yield-and-times]')!
-    expect(row.className).toContain('@container')
-    const grid = row.firstElementChild as HTMLElement
-    expect(grid.className).toContain('grid-cols-3')
-    expect(grid.className).toContain('@3xl:grid-cols-6')
-    expect(grid.className).not.toMatch(/(^|\s)lg:grid-cols-6/)
-  })
-
-  it('offers a Yield and times group and a Notes list, labelled', async () => {
-    const app = await open('/recipes/new')
-
-    expect(app.root.querySelector('[data-yield-and-times] h2')).toBeNull()
-    for (const label of ['Servings', 'Up to (optional)', 'Unit (optional)', 'Prep, minutes', 'Cook, minutes', 'Total, minutes'])
-      expect(app.input(label), label).toBeTruthy()
+    for (const label of ['Makes', 'Prep', 'Cook', 'Total']) expect(app.input(label), label).toBeTruthy()
     expect(app.root.querySelector('[data-notes-editor] h2')!.textContent).toBe('Notes')
     expect(app.button('Add a note')).toBeTruthy()
+    expect([...app.root.querySelectorAll('[data-bring-in] a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/recipes/import',
+      '/recipes/import?source=file',
+      '/recipes/import?source=text',
+    ])
   })
 
   it('sends the yield, times and notes it was given', async () => {
     const app = await open('/recipes/new', created())
     app.type(app.input('Title'), 'Flatbread')
     app.type(app.input('Ingredient 1'), '2 cups flour')
-    app.type(app.input('Servings'), '1 1/2')
-    app.type(app.input('Unit (optional)'), 'dozen')
-    app.type(app.input('Prep, minutes'), '15')
-    app.type(app.input('Cook, minutes'), '30')
+    app.type(app.input('Makes'), '1 1/2 dozen')
+    app.type(app.input('Prep'), '15')
+    app.type(app.input('Cook'), '30 min')
     app.button('Add a note').click()
     await app.settle()
     app.type(app.input('Note 1'), 'Keeps two days.')
@@ -502,14 +502,14 @@ describe('yield, times and notes', () => {
     const app = await open('/recipes/new', created())
     app.type(app.input('Title'), 'Flatbread')
     app.type(app.input('Ingredient 1'), '2 cups flour')
-    app.type(app.input('Servings'), 'lots')
-    app.type(app.input('Prep, minutes'), '0')
+    app.type(app.input('Makes'), '0 servings')
+    app.type(app.input('Prep'), '0')
     await save(app)
 
     expect(await bodyOf<NewRecipe>(app, 'POST')).toBeUndefined()
-    expect(app.root.textContent).toContain('Enter an amount such as 6 or 1 1/2, or leave it empty.')
-    expect(app.root.textContent).toContain('Enter the prep time as whole minutes from 1 to 10080, or leave it empty.')
-    expect(document.activeElement).toBe(app.input('Servings'))
+    expect(app.root.textContent).toContain('Enter what it makes with an amount above 0, or leave it empty.')
+    expect(app.root.textContent).toContain('Enter the prep time such as 45 min or 1 hr 15 min, or leave it empty.')
+    expect(document.activeElement).toBe(app.input('Makes'))
   })
 
   it('fills the form from the saved recipe, and clears what is emptied', async () => {
@@ -518,14 +518,12 @@ describe('yield, times and notes', () => {
       [`GET ${recipes}/${soupId}`]: () => Response.json(withFacts),
       [`PUT ${recipes}/${soupId}`]: () => Response.json(withFacts),
     })
-    expect(app.input('Servings').value).toBe('6')
-    expect(app.input('Unit (optional)').value).toBe('servings')
-    expect(app.input('Prep, minutes').value).toBe('10')
-    expect([app.input('Note 1').value, app.input('Note 2').value]).toEqual(['A', 'B'])
+    expect(app.input('Makes').value).toBe('6 servings')
+    expect(app.input('Prep').value).toBe('10 min')
+    expect([...app.root.querySelectorAll('[data-note] [data-row]')].map((row) => row.textContent)).toEqual(['A', 'B'])
 
-    app.type(app.input('Servings'), '')
-    app.type(app.input('Unit (optional)'), '')
-    app.type(app.input('Prep, minutes'), '')
+    app.type(app.input('Makes'), '')
+    app.type(app.input('Prep'), '')
     await app.settle()
     await save(app)
 
@@ -535,22 +533,20 @@ describe('yield, times and notes', () => {
     expect(body.notes).toEqual(['A', 'B'])
   })
 
-  it('moves a note up and down by buttons and removes it', async () => {
+  it('moves an open note up and down by buttons and removes it', async () => {
     const withNotes = { ...soup, notes: ['A', 'B', 'C'] }
     const app = await open(`/recipes/${soupId}/edit`, { [`GET ${recipes}/${soupId}`]: () => Response.json(withNotes) })
-    const notes = () => [...app.root.querySelectorAll<HTMLTextAreaElement>('[data-note] textarea')].map((t) => t.value)
+    const notes = () => [...app.root.querySelectorAll('[data-note]')].map((li) => li.querySelector('textarea')?.value ?? li.querySelector('[data-row]')!.textContent)
 
-    const noteMenu = (n: number) => findMenuButton(app.root, `More for note ${n}`)!
-    await chooseFromMenu(noteMenu(3), 'Move up')
-    await vi.waitFor(() => expect(notes()).toEqual(['A', 'C', 'B']))
-    await chooseFromMenu(noteMenu(1), 'Move down')
-    await vi.waitFor(() => expect(notes()).toEqual(['C', 'A', 'B']))
-    await openMenu(noteMenu(1))
-    expect(findEntryNamed('Move up')!.hasAttribute('data-disabled')).toBe(true)
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
-    await chooseFromMenu(noteMenu(2), 'Remove')
-    await vi.waitFor(() => expect(notes()).toEqual(['C', 'B']))
+    await openRow(app.root, 'Edit note 3: C')
+    await pressButton(app.root, 'Move up')
+    expect(notes()).toEqual(['A', 'C', 'B'])
+    await pressButton(app.root, 'Move up')
+    expect(notes()).toEqual(['C', 'A', 'B'])
+    expect(findNamedButton(app.root, 'Move up')!.disabled).toBe(true)
+    await pressButton(app.root, 'Remove note 1')
+    expect(notes()).toEqual(['A', 'B'])
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit note 1: A')
   })
 
   it('stops adding at 20 notes', async () => {

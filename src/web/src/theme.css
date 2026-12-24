@@ -139,6 +139,9 @@
 :root,
 .light {
   --kf-ground: #ffffff;
+  /* Buttons laid on a photo look the same in every theme. */
+  --kf-on-picture: #131a16;
+  --kf-on-picture-ink: #ffffff;
   --kf-surface: #ffffff;
   --kf-sunken: #f1f4f0;
   --kf-line: #dfe5df;

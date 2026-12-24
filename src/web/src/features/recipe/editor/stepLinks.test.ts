@@ -11,7 +11,7 @@ function createEditor() {
   const group = editor.draft.ingredientGroups[0]!
   editor.setLineText(group.lines[0]!, '2 eggs')
   editor.setLineText(editor.addLine(group), '1 cup flour')
-  const step = editor.draft.stepGroups[0]!.steps[0]!
+  const step = editor.addStep(editor.draft.stepGroups[0]!)
   editor.setStepText(step, 'Whisk @e')
   return { editor, group, step }
 }
@@ -35,7 +35,7 @@ describe('reading links from a recipe', () => {
   it('is not dirty until a link changes', () => {
     const editor = createRecipeEditor(linkedSoup)
     expect(editor.dirty.value).toBe(false)
-    editor.removeLink(editor.draft.stepGroups[0]!.steps[0]!, editor.draft.stepGroups[0]!.steps[0]!.links[0]!)
+    editor.unlinkIngredient(editor.draft.stepGroups[0]!.steps[0]!, findLineKey(editor, 'oil'))
     expect(editor.dirty.value).toBe(true)
   })
 })
@@ -92,7 +92,7 @@ describe('picking a line after an @', () => {
   it('removes only the link, never the text', () => {
     const editor = createRecipeEditor(linkedSoup)
     const step = editor.draft.stepGroups[0]!.steps[0]!
-    editor.removeLink(step, step.links[0]!)
+    editor.unlinkIngredient(step, step.links[0]!.lineKey)
     expect(step.links).toEqual([])
     expect(step.text).toBe('Warm the oil.')
   })

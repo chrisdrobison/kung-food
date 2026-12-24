@@ -143,7 +143,7 @@ describe('an import of a file', () => {
     expect(panel.querySelector('[data-source-method]')).toBeNull()
     expect(panel.querySelector('[data-pasted-text]')!.textContent).toContain('2 cups red lentils')
     expect([...app.root.querySelectorAll('[data-tag-chip] > span')].map((chip) => chip.textContent?.trim())).toEqual(['Soups', 'Weeknight'])
-    expect(app.root.querySelector('[data-ai-notice]')).toBeNull()
+    expect(app.root.querySelector('[data-import-source]')!.textContent).not.toContain('AI')
   })
 
   it('shows a draft read from a photo with the file name, no text pane, and the AI notice', async () => {
@@ -158,7 +158,7 @@ describe('an import of a file', () => {
     expect(panel.querySelector('[data-source-file]')!.textContent).toBe('card.jpg')
     expect(panel.querySelector('[data-source-method]')).toBeNull()
     expect(panel.querySelector('[data-pasted-text]')).toBeNull()
-    expect(app.root.querySelector('[data-ai-notice]')).not.toBeNull()
+    expect(app.root.querySelector('[data-import-source]')!.textContent).toContain('Read from your file by AI.')
     expect(app.root.querySelector('[data-ai-mark="steps"]')!.textContent).toContain('Read by AI')
     expect(app.root.querySelector('[role="status"]')!.textContent).toContain('Check it against your file')
   })
@@ -232,6 +232,13 @@ describe('an import in progress', () => {
   })
 })
 
+/** Opens the ingredient line or step at this place, counted from 1. */
+async function openItemAt(app: App, list: 'ingredient' | 'step', place = 1) {
+  const rows = app.root.querySelectorAll<HTMLButtonElement>(`[data-editor-list="${list}"] li [data-row]`)
+  rows[place - 1]!.click()
+  await app.settle()
+}
+
 describe('a draft', () => {
   const openDraft = () =>
     open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()) })
@@ -240,7 +247,9 @@ describe('a draft', () => {
     const app = await openDraft()
 
     expect(app.input('Title').value).toBe('Buttermilk Pancakes')
+    await openItemAt(app, 'ingredient')
     expect(app.input('Ingredient 1').value).toBe('1 1/2 cups flour, sifted')
+    await openItemAt(app, 'step')
     expect(app.input('Step 1').value).toBe('Whisk.')
     const link = app.root.querySelector<HTMLAnchorElement>('[data-source-link]')!
     expect(link.getAttribute('href')).toBe('https://www.recipes.example/pancakes-final')
@@ -276,13 +285,15 @@ describe('a draft', () => {
         return new Response(null, { status: 204 })
       },
     })
+    await openItemAt(app, 'ingredient')
     app.type(app.input('Ingredient 1'), 'something else')
 
     await confirmRetry(app)
 
-    await vi.waitFor(() => expect(app.input('Name of ingredient group 1').value).toBe('Batter'))
+    await vi.waitFor(() => expect(app.root.querySelector('[aria-label="Edit heading Batter"]')).not.toBeNull())
+    await openItemAt(app, 'ingredient')
     expect(app.input('Ingredient 1').value).toBe('1 1/2 cups flour, sifted')
-    expect(app.root.querySelector('[data-ai-notice]')).not.toBeNull()
+    expect(app.root.querySelector('[data-import-source]')!.textContent).toContain('AI filled in part of this recipe.')
   })
 
   it('says why AI could not read the page again and keeps what the member changed', async () => {
@@ -290,6 +301,7 @@ describe('a draft', () => {
       [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()),
       [`POST ${imports}/${importId}/ai-reading`]: () => makeRefusalResponse(503, 'model-unavailable', 'No model is available right now.'),
     })
+    await openItemAt(app, 'ingredient')
     app.type(app.input('Ingredient 1'), 'something else')
 
     await confirmRetry(app)
@@ -315,54 +327,54 @@ describe('a draft', () => {
 
   it('moves focus to the heading when the draft appears', async () => {
     const app = await openDraft()
-    await vi.waitFor(() => expect(app.root.querySelector('h1')!.textContent).toBe('Review the imported recipe'))
+    await vi.waitFor(() => expect(app.root.querySelector('h1')!.textContent).toBe('New recipe'))
     expect(app.root.querySelector('h1')!.getAttribute('tabindex')).toBe('-1')
   })
 
-  it('flags the line the parser was unsure of with words and an icon, shows its original text and lets the member fill in the parts', async () => {
+  it('says where the draft was read from and how many lines to check', async () => {
     const app = await openDraft()
 
-    const flagged = app.root.querySelector('[data-unsure]')!
-    expect(flagged.textContent).toContain('Not sure about this line')
-    expect(flagged.querySelector('svg, [class*="i-lucide"], span.iconify')).not.toBeNull()
-    const original = app.root.querySelector('[data-unsure] + [data-original]')!
-    expect(original.textContent).toContain('a squeeze of ??? to finish')
-    expect(app.root.querySelectorAll('[data-unsure]')).toHaveLength(1)
-
-    expect(app.root.querySelectorAll('[data-parts]')).toHaveLength(1)
-    const foods = [...app.root.querySelectorAll<HTMLInputElement>('input[name$=".food"]')]
-    app.type(foods[0]!, 'lemon juice')
-    await app.settle()
-    expect(app.root.querySelector('[data-unsure]')).toBeNull()
+    expect(app.root.querySelector('[data-import-source]')!.textContent).toContain('Read from recipes.example.')
+    expect(app.root.querySelector('[data-lines-to-check]')!.textContent!.trim()).toBe('1 line to check.')
+    app.root.querySelector<HTMLButtonElement>('[data-lines-to-check]')!.click()
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit a squeeze of ??? to finish')
   })
 
-  it('flags a doubtful line with words and an icon, shows its original text, and clears the flag when the quantity, unit or food is edited but not the note', async () => {
+  it('shows the line the parser was unsure of with its original text, and opens it with its parts to fill in', async () => {
+    const app = await openDraft()
+
+    const flagged = app.root.querySelector('[data-line-to-check="unsure"]')!
+    expect(flagged.querySelector('[data-original]')!.textContent).toContain('a squeeze of ??? to finish')
+    expect(app.root.querySelectorAll('[data-line-to-check]')).toHaveLength(1)
+
+    await openItemAt(app, 'ingredient', 2)
+    expect(app.root.querySelectorAll('[data-parts]')).toHaveLength(1)
+    app.type(app.input('Food'), 'lemon juice')
+    await app.settle()
+    expect(app.root.querySelector('[data-line-to-check]')).toBeNull()
+    expect(app.root.querySelector('[data-lines-to-check]')).toBeNull()
+  })
+
+  it('takes a doubtful line off the list when it looks right', async () => {
     const doubtful = makePageLine({ text: 'juice of ½ lemon', quantity: null, unit: null, food: 'juice of ½ lemon', note: null, doubtful: true })
     const app = await open(`/recipes/import/${importId}`, {
       [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ draft: makeDraft({ ingredientGroups: [{ name: null, lines: [makePageLine(), doubtful] }] }) })),
     })
 
-    const flagged = app.root.querySelector('[data-doubtful]')!
-    expect(flagged.textContent).toContain('Check this line: the app may have read it wrongly.')
-    expect(flagged.querySelector('svg, [class*="i-lucide"], span.iconify')).not.toBeNull()
-    expect(app.root.querySelector('[data-doubtful] + [data-original]')!.textContent).toContain('juice of ½ lemon')
-    expect(app.root.querySelector('[data-unsure]')).toBeNull()
-
-    app.type([...app.root.querySelectorAll<HTMLInputElement>('input[name$=".note"]')][0]!, 'fresh')
+    expect(app.root.querySelector('[data-line-to-check="doubtful"] [data-original]')!.textContent).toContain('juice of ½ lemon')
+    app.root.querySelector<HTMLButtonElement>('button[aria-label="Looks right: juice of ½ lemon"]')!.click()
     await app.settle()
-    expect(app.root.querySelector('[data-doubtful]')).not.toBeNull()
-
-    app.type([...app.root.querySelectorAll<HTMLInputElement>('input[name$=".food"]')][0]!, 'lemon')
-    await app.settle()
-    expect(app.root.querySelector('[data-doubtful]')).toBeNull()
+    expect(app.root.querySelector('[data-line-to-check]')).toBeNull()
   })
 
-  it('keeps the original text of a line the parser read, on demand', async () => {
+  it('keeps the original text of a line the parser read, shown when the line is open', async () => {
     const app = await openDraft()
+    expect(app.root.querySelector('[data-imported-line] [data-original]')!.textContent).not.toContain('flour')
 
-    const details = app.root.querySelector('[data-imported-line] details')!
-    expect(details.querySelector('summary')!.textContent).toContain('As written on the page')
-    expect(details.querySelector('[data-original]')!.textContent).toBe('1 1/2 cups flour, sifted')
+    await openItemAt(app, 'ingredient')
+
+    const source = app.root.querySelector('[data-open-item] [data-imported-line]')!
+    expect(source.textContent).toContain('Page: “1 1/2 cups flour, sifted”')
   })
 })
 
@@ -374,8 +386,8 @@ describe('saving a reviewed draft', () => {
       [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
       [`GET ${recipes}/new-recipe`]: () => Response.json(created),
     })
-    const foods = [...app.root.querySelectorAll<HTMLInputElement>('input[name$=".food"]')]
-    app.type(foods[0]!, 'lemon juice')
+    await openItemAt(app, 'ingredient', 2)
+    app.type(app.input('Food'), 'lemon juice')
     await app.settle()
 
     await pressAndWait(app.button('Save recipe'))
@@ -576,10 +588,10 @@ describe('a draft a model filled in', () => {
   const openAiDraft = (extra: Answers = {}) =>
     open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail({ draft: makeAiDraft() })), ...extra })
 
-  it('says in a notice at the top only that AI filled in part of the recipe', async () => {
+  it('says at the top that AI filled in part of the recipe', async () => {
     const app = await openAiDraft()
 
-    expect(app.root.querySelector('[data-ai-notice]')!.textContent!.trim()).toBe('AI filled in part of this recipe')
+    expect(app.root.querySelector('[data-import-source]')!.textContent).toContain('AI filled in part of this recipe.')
   })
 
   it('marks the title and the ingredients with words and an icon, and not the steps', async () => {
@@ -593,14 +605,12 @@ describe('a draft a model filled in', () => {
     expect(app.root.querySelector('[data-ai-mark="steps"]')).toBeNull()
   })
 
-  it('marks the line AI read with words and an icon and keeps the original text in view', async () => {
+  it('lists the line AI read as one to check, with its original text in view', async () => {
     const app = await openAiDraft()
 
-    const marked = app.root.querySelectorAll('[data-ai-line]')
+    const marked = app.root.querySelectorAll('[data-line-to-check="ai"]')
     expect(marked).toHaveLength(1)
-    expect(marked[0]!.textContent).toContain('Suggested by AI')
-    expect(marked[0]!.querySelector('svg, [class*="i-lucide"], span.iconify')).not.toBeNull()
-    expect(app.root.querySelector('[data-ai-line] + [data-original]')!.textContent).toContain('– 2 cups rice')
+    expect(marked[0]!.querySelector('[data-original]')!.textContent).toContain('– 2 cups rice')
   })
 
   it('saves on the first press', async () => {
@@ -609,6 +619,7 @@ describe('a draft a model filled in', () => {
       [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
       [`GET ${recipes}/new-recipe`]: () => Response.json(created),
     })
+    await openItemAt(app, 'ingredient', 2)
     app.type(app.input('Ingredient 2'), '– 3 cups rice')
     await app.settle()
     await pressAndWait(app.button('Save recipe'))
@@ -620,7 +631,8 @@ describe('a draft a model filled in', () => {
   it('shows no notice or marks for a draft the page gave on its own', async () => {
     const app = await open(`/recipes/import/${importId}`, { [`GET ${imports}/${importId}`]: () => Response.json(makeDetail()) })
 
-    expect(app.root.querySelector('[data-ai-notice], [data-ai-mark], [data-ai-line]')).toBeNull()
+    expect(app.root.querySelector('[data-ai-mark], [data-line-to-check="ai"]')).toBeNull()
+    expect(app.root.querySelector('[data-import-source]')!.textContent).not.toContain('AI')
   })
 })
 
@@ -702,7 +714,7 @@ describe('a draft of a recipe the household already has', () => {
       { draft: makeDraft({ method: 'PageText', aiFilled: { title: true, ingredients: false, steps: false }, needsAiReview: true }) },
     )
 
-    const order = notice(app)!.compareDocumentPosition(app.root.querySelector('[data-ai-notice]')!)
+    const order = notice(app)!.compareDocumentPosition(app.root.querySelector('[data-import-source]')!)
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
@@ -834,13 +846,11 @@ describe('the yield, times and notes of a draft', () => {
   it('prefills the review editor with the yield, times and notes', async () => {
     const app = await openImportWithFacts()
 
-    expect(app.input('Servings').value).toBe('4')
-    expect(app.input('Up to (optional)').value).toBe('6')
-    expect(app.input('Unit (optional)').value).toBe('servings')
-    expect(app.input('Prep, minutes').value).toBe('10')
-    expect(app.input('Cook, minutes').value).toBe('45')
-    expect(app.input('Total, minutes').value).toBe('')
-    expect(app.input('Note 1').value).toBe('Keeps two days.')
+    expect(app.input('Makes').value).toBe('4 to 6 servings')
+    expect(app.input('Prep').value).toBe('10 min')
+    expect(app.input('Cook').value).toBe('45 min')
+    expect(app.input('Total').value).toBe('')
+    expect(app.root.querySelector('[data-note] [data-row]')!.textContent).toBe('Keeps two days.')
   })
 
   it('no longer says they are not saved', async () => {

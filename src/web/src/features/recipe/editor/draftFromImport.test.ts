@@ -82,14 +82,14 @@ describe('the editor draft read from an import draft', () => {
     expect(line!.corrected).toBe(true)
   })
 
-  it('has a blank group to type into when the page gave no ingredients or steps', () => {
+  it('has one empty group for each list when the page gave no ingredients or steps', () => {
     const draft = draftFromImport(makeImported({ ingredientGroups: [], stepGroups: [], title: null }))
 
     expect(draft.title).toBe('')
     expect(draft.ingredientGroups).toHaveLength(1)
-    expect(draft.ingredientGroups[0]!.lines.map((l) => l.text)).toEqual([''])
+    expect(draft.ingredientGroups[0]!.lines).toEqual([])
     expect(draft.stepGroups).toHaveLength(1)
-    expect(draft.stepGroups[0]!.steps.map((s) => s.text)).toEqual([''])
+    expect(draft.stepGroups[0]!.steps).toEqual([])
   })
 
   it('gives every key once', () => {

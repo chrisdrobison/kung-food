@@ -1,29 +1,21 @@
 import type { ImportDraftDetail, NewRecipe, RecipeDetail, YieldDetail } from '@/api'
-import { compare, createRational, sign } from '@/kitchen'
-import { formatAmount, fromFraction, readAmountText, toFraction } from './quantityText'
+import { formatMinutes } from '../servings'
+import { formatMakes, readMakes, readTime } from './factText'
 import { TAGS_MAX, TAG_MAX_LENGTH, buildTagKey } from '../tags'
 
-/** The most a yield amount may be, as the API holds it. */
-const YIELD_AMOUNT_MAX = createRational(100000n)
-export const MINUTES_MAX = 10080
 export const NOTES_MAX = 20
 export const NOTE_MAX_LENGTH = 2000
-export const UNIT_MAX_LENGTH = 60
 
 export interface NoteDraft {
   key: string
   text: string
 }
 
-export interface YieldDraft {
-  amount: string
-  amountTo: string
-  unit: string
-}
-
 /** The yield, times, notes and tags of a recipe as the editor holds them: text a person typed. */
 export interface FactsDraft {
-  yield: YieldDraft
+  makes: string
+  /** The stored yield and the words it was shown as; sent back as it was while the words stay. */
+  storedMakes?: { text: string; value: YieldDetail }
   prepMinutes: string
   cookMinutes: string
   totalMinutes: string
@@ -40,7 +32,7 @@ let counter = 0
 export const createNoteKey = () => `n${++counter}`
 
 export const createBlankFacts = (): FactsDraft => ({
-  yield: { amount: '', amountTo: '', unit: '' },
+  makes: '',
   prepMinutes: '',
   cookMinutes: '',
   totalMinutes: '',
@@ -48,32 +40,23 @@ export const createBlankFacts = (): FactsDraft => ({
   tags: [],
 })
 
-const formatMinutesText = (value: number | string | null | undefined) => (value === null || value === undefined ? '' : String(value))
+const formatMinutesText = (value: number | string | null | undefined) => (value === null || value === undefined ? '' : formatMinutes(Number(value)))
 
 type StoredFacts = Pick<RecipeDetail, 'yield' | 'prepMinutes' | 'cookMinutes' | 'totalMinutes' | 'notes' | 'tags'>
 
-function toYieldDraft(stored: YieldDetail | null | undefined): YieldDraft {
-  if (!stored) return { amount: '', amountTo: '', unit: '' }
-  try {
-    return {
-      amount: stored.amount ? formatAmount({ lo: fromFraction(stored.amount) }) : '',
-      amountTo: stored.amountTo ? formatAmount({ lo: fromFraction(stored.amountTo) }) : '',
-      unit: stored.unit ?? '',
-    }
-  } catch {
-    return { amount: '', amountTo: '', unit: stored.unit ?? '' }
+/** The editor facts of a stored recipe; missing members read as empty. */
+export function toFactsFromRecipe(stored: Partial<StoredFacts>): FactsDraft {
+  const makes = formatMakes(stored.yield)
+  return {
+    makes,
+    ...(stored.yield ? { storedMakes: { text: makes, value: stored.yield } } : {}),
+    prepMinutes: formatMinutesText(stored.prepMinutes),
+    cookMinutes: formatMinutesText(stored.cookMinutes),
+    totalMinutes: formatMinutesText(stored.totalMinutes),
+    notes: (stored.notes ?? []).map((text) => ({ key: createNoteKey(), text })),
+    tags: [...(stored.tags ?? [])],
   }
 }
-
-/** The editor facts of a stored recipe; missing members read as empty. */
-export const toFactsFromRecipe = (stored: Partial<StoredFacts>): FactsDraft => ({
-  yield: toYieldDraft(stored.yield),
-  prepMinutes: formatMinutesText(stored.prepMinutes),
-  cookMinutes: formatMinutesText(stored.cookMinutes),
-  totalMinutes: formatMinutesText(stored.totalMinutes),
-  notes: (stored.notes ?? []).map((text) => ({ key: createNoteKey(), text })),
-  tags: [...(stored.tags ?? [])],
-})
 
 type ImportedFacts = Pick<ImportDraftDetail, 'parsedYield' | 'prepMinutes' | 'cookMinutes' | 'totalMinutes' | 'notes' | 'suggestedTags'>
 
@@ -92,46 +75,23 @@ const isBlank = (text: string) => text.trim() === ''
 
 export const listFilledNotes = (notes: NoteDraft[]) => notes.filter((note) => !isBlank(note.text))
 
-type Reading = { ok: true; value: ReturnType<typeof createRational> | null } | { ok: false; message: string }
-
-function readSingle(text: string, what: string): Reading {
-  const reading = readAmountText(text)
-  if (!reading.ok || reading.amount?.hi) return { ok: false, message: `Enter ${what} such as 6 or 1 1/2, or leave it empty.` }
-  if (!reading.amount) return { ok: true, value: null }
-  if (sign(reading.amount.lo) <= 0) return { ok: false, message: `Enter ${what} above 0, or leave it empty.` }
-  if (compare(reading.amount.lo, YIELD_AMOUNT_MAX) > 0) return { ok: false, message: `Enter ${what} of 100000 or less.` }
-  return { ok: true, value: reading.amount.lo }
-}
-
-function readMinutes(text: string): { ok: true; minutes: number | null } | { ok: false } {
-  const trimmed = text.trim()
-  if (trimmed === '') return { ok: true, minutes: null }
-  const minutes = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN
-  return minutes >= 1 && minutes <= MINUTES_MAX ? { ok: true, minutes } : { ok: false }
-}
-
 const timeFields = [
-  ['prepMinutes', 'prep time'],
-  ['cookMinutes', 'cook time'],
-  ['totalMinutes', 'total time'],
+  ['prepMinutes', 'prep'],
+  ['cookMinutes', 'cook'],
+  ['totalMinutes', 'total'],
 ] as const
+
+const isUntouched = (facts: FactsDraft) => facts.storedMakes !== undefined && facts.makes === facts.storedMakes.text
 
 /** What stops a save, one problem per field, in the order the form shows them. */
 export function checkFacts(facts: FactsDraft): FactsProblem[] {
   const problems: FactsProblem[] = []
-  const amount = readSingle(facts.yield.amount, 'an amount')
-  if (!amount.ok) problems.push({ field: 'yield.amount', message: amount.message })
-  const to = readSingle(facts.yield.amountTo, 'a higher amount')
-  if (!to.ok) problems.push({ field: 'yield.amountTo', message: to.message })
-  else if (to.value && amount.ok && !amount.value) problems.push({ field: 'yield.amountTo', message: 'Enter the first amount as well, or leave this empty.' })
-  else if (to.value && amount.ok && amount.value && compare(to.value, amount.value) <= 0)
-    problems.push({ field: 'yield.amountTo', message: 'Enter an amount above the first one, or leave it empty.' })
-  if (facts.yield.unit.trim().length > UNIT_MAX_LENGTH)
-    problems.push({ field: 'yield.unit', message: `Keep the unit to ${UNIT_MAX_LENGTH} characters or fewer.` })
+  const makes = readMakes(facts.makes)
+  if (!makes.ok && !isUntouched(facts)) problems.push({ field: 'yield', message: makes.message })
 
   for (const [field, label] of timeFields)
-    if (!readMinutes(facts[field]).ok)
-      problems.push({ field, message: `Enter the ${label} as whole minutes from 1 to ${MINUTES_MAX}, or leave it empty.` })
+    if (!readTime(facts[field]).ok)
+      problems.push({ field, message: `Enter the ${label} time such as 45 min or 1 hr 15 min, or leave it empty.` })
 
   const notes = listFilledNotes(facts.notes)
   if (notes.length > NOTES_MAX) problems.push({ field: 'notes', message: `Keep to ${NOTES_MAX} notes or fewer.` })
@@ -152,18 +112,13 @@ type FactsBody = Pick<NewRecipe, 'yield' | 'prepMinutes' | 'cookMinutes' | 'tota
 
 /** The members to send for checked facts; the ones that are empty are left out, which removes them. */
 export function buildFactsBody(facts: FactsDraft): FactsBody {
-  const amount = readSingle(facts.yield.amount, '')
-  const to = readSingle(facts.yield.amountTo, '')
-  const lo = amount.ok ? amount.value : null
-  const hi = to.ok && lo ? to.value : null
-  const unit = facts.yield.unit.trim()
   const body: FactsBody = {}
-  if (lo || unit) {
-    body.yield = { amount: lo ? toFraction(lo) : null, amountTo: hi ? toFraction(hi) : null, unit: unit || null }
-  }
+  const makes = readMakes(facts.makes)
+  const sent = isUntouched(facts) ? facts.storedMakes!.value : makes.ok ? makes.value : null
+  if (sent) body.yield = sent
   for (const [field] of timeFields) {
-    const minutes = readMinutes(facts[field])
-    if (minutes.ok && minutes.minutes !== null) body[field] = minutes.minutes
+    const time = readTime(facts[field])
+    if (time.ok && time.minutes !== null) body[field] = time.minutes
   }
   const notes = listFilledNotes(facts.notes).map((note) => note.text.trim())
   if (notes.length > 0) body.notes = notes

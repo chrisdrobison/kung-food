@@ -47,7 +47,9 @@ function remove(label: string) {
   <div data-tags-editor>
     <AppTagInput
       v-model:query="query"
-      label="Tags"
+      label="Add a tag"
+      placeholder="Add a tag"
+      underline
       name="tags"
       :tags="editor.draft.tags"
       :suggestions="suggestions"

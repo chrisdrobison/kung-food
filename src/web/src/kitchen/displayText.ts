@@ -2,7 +2,7 @@ import type { CountNames, DisplayAmount, DisplayTerm, DisplayedQuantity } from '
 import { ONE, compare, floor, createRational, ratioToString, sign, subtract } from './rational'
 import { Kilogram, Liter } from './units'
 
-const glyphs = new Map([
+export const fractionGlyphs: ReadonlyMap<string, string> = new Map([
   ['1/2', '½'],
   ['1/3', '⅓'],
   ['2/3', '⅔'],
@@ -20,7 +20,7 @@ function formatFraction(term: DisplayTerm): string {
   if (sign(remainder) === 0) {
     return `${whole}`
   }
-  const glyph = glyphs.get(ratioToString(remainder))
+  const glyph = fractionGlyphs.get(ratioToString(remainder))
   if (!glyph) {
     throw new Error(`No fraction glyph for ${ratioToString(remainder)}.`)
   }

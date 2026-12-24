@@ -36,7 +36,6 @@ export interface EditorMoves {
   announce: (text: string) => void
   /** Returns false when the text is left to the browser. */
   pasteIngredients: (group: IngredientGroupDraft, line: LineDraft, text: string) => boolean
-  undoPaste: () => void
 }
 
 const movesKey: InjectionKey<EditorMoves> = Symbol('editor moves')
@@ -50,7 +49,7 @@ export const getMoveDelta = (event: KeyboardEvent): Delta | null => {
   return event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : null
 }
 
-const formatPlural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+export const formatPlural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 export const describePaste = ({ lines, groups }: PasteSummary) =>
   `Added ${formatPlural(lines, 'line')}${groups > 0 ? ` in ${formatPlural(groups, 'group')}` : ''}`
@@ -75,20 +74,29 @@ export function provideEditorMoves(editor: RecipeEditor, root: () => HTMLElement
 
   function rememberFocus(id: string) {
     const active = document.activeElement
-    const onHandle = active instanceof HTMLElement && active.hasAttribute('data-sort-handle')
-    const name = active instanceof HTMLElement ? (active.getAttribute('name') ?? '') : ''
+    const element = active instanceof HTMLElement ? active : null
+    const move = element?.dataset.move
+    const name = element?.getAttribute('name') ?? ''
     const suffix = name.slice(name.lastIndexOf(']') + 1)
     return async () => {
       await nextTick()
       const row = root()?.querySelector(`[data-sort-id="${id}"]`)
-      const field = suffix ? `[name$="${suffix}"]` : '[name]'
-      row?.querySelector<HTMLElement>(onHandle ? '[data-sort-handle]' : field)?.focus()
+      const find = (selector: string) => row?.querySelector<HTMLButtonElement>(selector)
+      if (move) {
+        const same = find(`[data-move="${move}"]`)
+        const target = same && !same.disabled ? same : find(`[data-move="${move === 'up' ? 'down' : 'up'}"]`)
+        return target?.focus()
+      }
+      const selector = element?.hasAttribute('data-sort-handle') ? '[data-sort-handle]' : element?.hasAttribute('data-row') ? '[data-row]' : suffix ? `[name$="${suffix}"]` : '[name]'
+      find(selector)?.focus()
     }
   }
 
-  async function focusName(id: string) {
+  async function focusFirstRow(id: string) {
     await nextTick()
-    root()?.querySelector<HTMLElement>(`[data-sort-id="${id}"] [name$=".name"]`)?.focus()
+    const group = root()?.querySelector(`[data-sort-id="${id}"]`)
+    const row = group?.querySelector<HTMLElement>('[data-row]')
+    ;(row ?? group?.closest('[data-editor-list]')?.querySelector<HTMLElement>('[data-add]'))?.focus()
   }
 
   function createKindMoves<G extends Keyed, T extends Keyed>(spec: Spec<G, T>): KindMoves<G, T> {
@@ -142,9 +150,9 @@ export function provideEditorMoves(editor: RecipeEditor, root: () => HTMLElement
         const name = getGroupLabel(group)
         const removal = spec.removeGroup(group)
         if (!removal) return
-        const moved = removal.moved === 0 ? '' : ` ${removal.moved} ${spec.itemWord}${removal.moved === 1 ? '' : 's'} moved to ${getGroupLabel(removal.into)}.`
+        const moved = removal.moved === 0 ? '' : ` ${formatPlural(removal.moved, spec.itemWord)} moved to ${getGroupLabel(removal.into!)}.`
         void announce(`${capitaliseFirstLetter(name)} removed.${moved}`)
-        void focusName(removal.into.key)
+        void focusFirstRow((removal.into ?? spec.groups()[0]!).key)
       },
     }
   }
@@ -152,12 +160,9 @@ export function provideEditorMoves(editor: RecipeEditor, root: () => HTMLElement
   const moves: EditorMoves = {
     announce: (text) => void announce(text),
     pasteIngredients(group, line, text) {
-      return editor.paste(group, line, text) !== null
-    },
-    undoPaste() {
-      if (!editor.undoPaste()) return
-      void announce('Paste undone.')
-      void nextTick(() => root()?.querySelector<HTMLElement>('[name^="ingredientGroups"][name$=".text"]')?.focus())
+      const added = editor.paste(group, line, text)
+      if (added) void announce(describePaste(added))
+      return added !== null
     },
     ingredients: createKindMoves<IngredientGroupDraft, LineDraft>({
       groups: () => editor.draft.ingredientGroups,
@@ -187,5 +192,5 @@ export function provideEditorMoves(editor: RecipeEditor, root: () => HTMLElement
     }),
   }
   provide(movesKey, moves)
-  return { message, moves }
+  return { message, moves, announce: moves.announce }
 }
