@@ -1,4 +1,4 @@
-import { nextTick, ref } from 'vue'
+import { ref } from 'vue'
 import type { Router } from 'vue-router'
 import { ApiProblem } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
@@ -13,15 +13,14 @@ export interface SaveAlert {
 }
 
 const fieldPattern =
-  /^(title|(ingredientGroups|stepGroups)\[\d+\]\.name|ingredientGroups\[\d+\]\.lines\[\d+\]\.(text|quantity|unit|food|note|subRecipeId)|stepGroups\[\d+\]\.steps\[\d+\]|yield\.(amount|amountTo|unit)|(prep|cook|total)Minutes|notes(\[\d+\])?|tags(\[\d+\])?)$/
+  /^(title|(ingredientGroups|stepGroups)\[\d+\]\.name|ingredientGroups\[\d+\]\.lines\[\d+\]\.(text|quantity|unit|food|note|subRecipeId)|stepGroups\[\d+\]\.steps\[\d+\]|yield|(prep|cook|total)Minutes|notes(\[\d+\])?|tags(\[\d+\])?)$/
 
 /** Maps a refused field to the form's error key: `quantityTo` to the quantity, a link to its step. */
-export const toErrorKey = (field: string) => field.replace(/\.quantityTo$/, '.quantity').replace(/\.links\[\d+\]\.\w+$/, '')
-
-export async function focusField(root: HTMLElement | null | undefined, field: string) {
-  await nextTick()
-  root?.querySelector<HTMLElement>(`[name="${field}"]`)?.focus()
-}
+export const toErrorKey = (field: string) =>
+  field
+    .replace(/\.quantityTo$/, '.quantity')
+    .replace(/\.links\[\d+\]\.\w+$/, '')
+    .replace(/^yield\.\w+$/, 'yield')
 
 const createUnreachableAlert = (message: string): SaveAlert => ({
   title: 'The recipe was not saved',
@@ -35,6 +34,8 @@ export function useRecipeSave(
   root: () => HTMLElement | null,
   photo?: HeldPhoto,
   target: RecipeEditorTarget = ownRecipeTarget,
+  /** Opens what holds a refused field, so the field is there to focus, and says which row is open. */
+  opened: { reveal: (errorKeys: string[]) => void; key: () => string | undefined } = { reveal: () => undefined, key: () => undefined },
 ) {
   let savedId = recipeId
   const working = ref(false)
@@ -46,6 +47,7 @@ export function useRecipeSave(
     const placed = problems.filter((problem) => fieldPattern.test(toErrorKey(problem.field)))
     errors.value = Object.fromEntries(placed.map((problem) => [toErrorKey(problem.field), problem.message]))
     alert.value = { title: 'The recipe was not saved', message: problems[0]!.message }
+    opened.reveal(placed.map((problem) => toErrorKey(problem.field)))
     void focusFirstError(root())
   }
 
@@ -90,7 +92,7 @@ export function useRecipeSave(
     conflict.value = false
     const photoOnly = savedId !== undefined && photo?.pending.value === true && !editor.dirty.value
     if (!photoOnly) {
-      const problems = editor.check()
+      const problems = editor.check(opened.key())
       if (problems.length > 0) return show(problems)
     }
 

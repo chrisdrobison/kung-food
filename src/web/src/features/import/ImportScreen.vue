@@ -94,12 +94,19 @@ const announcement = computed(() => {
 
 const duplicates = computed(() => buildDuplicateNotice(detail.value?.duplicates))
 
+const sourceUrl = computed(() => detail.value?.snapshot?.finalUrl ?? detail.value?.url ?? '')
+const readFrom = computed(() => {
+  if (scan.value) return { text: 'Read from your file by AI.', icon: 'lucide:sparkles' } as const
+  if (file.value) return { text: 'Read from your file.', icon: 'lucide:file-up' } as const
+  if (pasted.value) return { text: 'Read from your text.', icon: 'lucide:clipboard-paste' } as const
+  return isLinkable(sourceUrl.value) ? ({ text: `Read from ${getHost(sourceUrl.value)}.`, icon: 'lucide:link' } as const) : undefined
+})
+
 const imported = computed(() =>
   detail.value?.draft
-    ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value, file.value), ai: getAiReview(detail.value.draft), keepPhoto: () => getKeepPhotoChoice(detail.value, keepPhoto.value) }
+    ? { importId: props.importId, draft: draftFromImport(detail.value.draft, pasted.value, file.value), ai: getAiReview(detail.value.draft), keepPhoto: () => getKeepPhotoChoice(detail.value, keepPhoto.value), from: readFrom.value }
     : null,
 )
-const sourceUrl = computed(() => detail.value?.snapshot?.finalUrl ?? detail.value?.url ?? '')
 
 watch(phase, async () => {
   await nextTick()
@@ -134,7 +141,7 @@ async function retryImport() {
   <div ref="root">
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
 
-    <RecipeEditor v-if="phase === 'drafted' && imported" :key="aiReadings" :imported="imported" heading="Review the imported recipe">
+    <RecipeEditor v-if="phase === 'drafted' && imported" :key="aiReadings" :imported="imported">
       <template v-if="duplicates || detail!.draft!.unsplit || parentLink || photo || textToRead" #notice>
         <div v-if="parentLink">
           <AppButton variant="quiet" :label="`Back to the other recipes in this ${file ? 'file' : 'text'}`" :to="parentLink" data-back-to-choice />

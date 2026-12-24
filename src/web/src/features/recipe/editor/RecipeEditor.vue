@@ -1,42 +1,117 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import type { RecipeDetail } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
-import AppField from '@/ui/AppField.vue'
-import AppInfo from '@/ui/AppInfo.vue'
+import AppIcon from '@/ui/AppIcon.vue'
 import AppSortable from '@/ui/AppSortable.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
+import LastCookNote from '../LastCookNote.vue'
 import RecipePhotoArea from '../photo/RecipePhotoArea.vue'
-import { useHeldPhoto } from '../photo/useHeldPhoto'
+import { useHeldPhoto, type HeldPhotoState } from '../photo/useHeldPhoto'
 import AiMark from './AiMark.vue'
 import { formatAiMark } from './aiReview'
+import EditorBar from './EditorBar.vue'
+import EditorHeader from './EditorHeader.vue'
 import IngredientGroupEditor from './IngredientGroupEditor.vue'
 import NotesEditor from './NotesEditor.vue'
 import StepGroupEditor from './StepGroupEditor.vue'
-import TagsEditor from './TagsEditor.vue'
-import YieldAndTimesEditor from './YieldAndTimesEditor.vue'
-import { createRecipeEditor, type ImportedDraft } from './recipeEditor'
-import { describePaste, provideEditorMoves } from './useEditorMoves'
+import { createRecipeEditor, needsCheck, type ImportedDraft, type ListKind, type OpenKind } from './recipeEditor'
 import { type RecipeEditorTarget, ownRecipeTarget } from './recipeEditorTarget'
-import { focusField, useRecipeSave } from './useRecipeSave'
+import { formatPlural, provideEditorMoves } from './useEditorMoves'
+import { provideOpenItem, type ItemRef } from './useOpenItem'
+import { useRecipeSave } from './useRecipeSave'
 
-const props = withDefaults(defineProps<{ recipe?: RecipeDetail; imported?: ImportedDraft; heading?: string; target?: RecipeEditorTarget }>(), {
+const props = withDefaults(defineProps<{ recipe?: RecipeDetail; imported?: ImportedDraft; target?: RecipeEditorTarget }>(), {
   target: () => ownRecipeTarget,
 })
 
 const router = useRouter()
+const root = ref<HTMLElement | null>(null)
 const form = ref<HTMLElement | null>(null)
-const editor = createRecipeEditor(props.recipe ?? props.imported)
-const heldPhoto = useHeldPhoto()
+
+const heldPhoto = useHeldPhoto((apply) => editor.change(apply, 'photo'))
+const editor = createRecipeEditor(props.recipe ?? props.imported, {
+  capture: () => heldPhoto.capture(),
+  restore: (kept) => heldPhoto.restore(kept as HeldPhotoState),
+  isSame: (kept) => heldPhoto.isSame(kept as HeldPhotoState),
+})
+
+const creating = !props.recipe && !props.imported
+const firstLine = creating ? editor.draft.ingredientGroups[0]?.lines[0] : undefined
+const open = provideOpenItem(editor, () => root.value, firstLine ? { kind: 'line', key: firstLine.key } : null)
+const { message: announcement, moves, announce } = provideEditorMoves(editor, () => root.value)
+
+/** What holds the field a refusal names, such as `ingredientGroups[0].lines[1].food`. */
+function findItemAt(errorKey: string): ItemRef | null {
+  const match = /^(ingredientGroups|stepGroups|notes)\[(\d+)\](?:\.(name)|\.(?:lines|steps)\[(\d+)\])?/.exec(errorKey)
+  if (!match) return null
+  const [, list, at, heading, item] = match
+  if (list === 'notes') {
+    const note = editor.draft.notes[Number(at)]
+    return note ? { kind: 'note', key: note.key } : null
+  }
+  const ingredient = list === 'ingredientGroups'
+  const group = ingredient ? editor.draft.ingredientGroups[Number(at)] : editor.draft.stepGroups[Number(at)]
+  if (!group) return null
+  if (heading) return { kind: ingredient ? 'ingredient-heading' : 'step-heading', key: group.key }
+  const rows: { key: string }[] = 'lines' in group ? group.lines : group.steps
+  const row = rows[Number(item)]
+  const kind: OpenKind = ingredient ? 'line' : 'step'
+  return row ? { kind, key: row.key } : null
+}
+
+function reveal(errorKeys: string[]) {
+  const found = errorKeys.map(findItemAt).find((item) => item !== null)
+  if (!found || open.isOpen(found.key)) return
+  open.dismiss()
+  open.current.value = found
+}
+
 const unsaved = computed(() => editor.dirty.value || heldPhoto.pending.value)
-const { working, errors, alert, conflict, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value, heldPhoto, props.target)
+const { working, errors, alert, conflict, save, loadLatest } = useRecipeSave(editor, props.recipe?.id, router, () => form.value, heldPhoto, props.target, {
+  reveal,
+  key: () => open.current.value?.key,
+})
 useErrorToast(
   () => alert.value?.message,
   () => alert.value?.title,
 )
-const { message: announcement, moves } = provideEditorMoves(editor, () => form.value)
+
+async function reload() {
+  open.current.value = null
+  await loadLatest()
+}
+
+const exists = (key: string) =>
+  [...editor.draft.ingredientGroups, ...editor.draft.stepGroups].some(
+    (group) => group.key === key || ('lines' in group ? group.lines : group.steps).some((item) => item.key === key),
+  ) || editor.draft.notes.some((note) => note.key === key)
+
+async function undo() {
+  const current = open.current.value
+  const result = editor.undo(current?.key)
+  if (!result) return
+  if (current && !exists(current.key)) open.current.value = null
+  await nextTick()
+  const item = result.target ? root.value?.querySelector(`[data-item="${result.target}"]`) : null
+  item?.scrollIntoView?.({ block: 'nearest' })
+  const left = editor.changes.value
+  if (left === 0) root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
+  announce(`Undone. ${left === 0 ? 'No changes' : formatPlural(left, 'change')} left.`)
+}
+
+/** Ctrl or Cmd with Z, unless the browser's own undo of the typing in a field comes first. */
+function onKeydown(event: KeyboardEvent) {
+  const asksUndo = event.key.toLowerCase() === 'z' && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey
+  const target = event.target as HTMLInputElement
+  if (!asksUndo || target.closest?.('[role="dialog"]')) return
+  const typing = target.matches?.('input, textarea') && (editor.isTyping() || (target.name === 'tags' && target.value !== ''))
+  if (typing) return
+  event.preventDefault()
+  void undo()
+}
 
 const leaveQuestion = 'Leave without saving? What you changed here will be lost.'
 
@@ -47,136 +122,142 @@ const warnBeforeUnload = (event: BeforeUnloadEvent) => {
   event.preventDefault()
   event.returnValue = ''
 }
-onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
-onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnload))
+onMounted(() => {
+  window.addEventListener('beforeunload', warnBeforeUnload)
+  window.addEventListener('keydown', onKeydown)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', warnBeforeUnload)
+  window.removeEventListener('keydown', onKeydown)
+})
 
-function onKeydown(event: KeyboardEvent) {
-  const undo = event.key.toLowerCase() === 'z' && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey
-  if (!undo || !editor.pastedIsFresh.value) return
-  event.preventDefault()
-  moves.undoPaste()
+function addItem(list: ListKind) {
+  const groups = list === 'ingredient' ? editor.draft.ingredientGroups : editor.draft.stepGroups
+  const at = groups.length - 1
+  return list === 'ingredient'
+    ? open.openNew('line', () => editor.addLine(editor.draft.ingredientGroups[at]!).key)
+    : open.openNew('step', () => editor.addStep(editor.draft.stepGroups[at]!).key)
 }
 
-function addIngredientGroup() {
-  const group = editor.addIngredientGroup()
-  const at = editor.draft.ingredientGroups.indexOf(group)
-  return focusField(form.value, `ingredientGroups[${at}].name`)
+function addHeading(list: ListKind) {
+  open.dismiss()
+  return open.openItem(list === 'ingredient' ? 'ingredient-heading' : 'step-heading', editor.addHeading(list).key)
 }
 
-function addStepGroup() {
-  const group = editor.addStepGroup()
-  const at = editor.draft.stepGroups.indexOf(group)
-  return focusField(form.value, `stepGroups[${at}].name`)
+const listToCheck = computed(() => editor.draft.ingredientGroups.flatMap((group) => group.lines).filter(needsCheck))
+
+function goToFirstToCheck() {
+  const row = root.value?.querySelector<HTMLElement>(`[data-item="${listToCheck.value[0]!.key}"] :is([data-row], input)`)
+  row?.scrollIntoView?.({ block: 'center' })
+  row?.focus()
 }
+
+const source = computed(() => {
+  if (!props.imported) return ''
+  const from = props.imported.from?.text ?? ''
+  const filled = editor.ai && !editor.ai.scan ? 'AI filled in part of this recipe.' : ''
+  return `${from} ${filled}`.trim()
+})
+
+const pictured = computed(() => !props.imported && props.target.own)
+const hint = computed(() => (props.recipe || props.imported ? 'Click anything to change it' : undefined))
 </script>
 
 <template>
-  <div class="p-4 md:p-6" data-recipe-editor>
-    <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
-    <div :class="$slots.aside ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-8' : ''">
-      <form ref="form" class="@container space-y-5" novalidate @submit.prevent="save" @keydown="onKeydown">
-        <div class="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 border-b border-line bg-ground px-4 py-2 md:-mx-6 md:px-6" data-editor-bar>
-          <h1 data-page-heading tabindex="-1" class="min-w-0 text-base font-semibold break-words outline-none sm:text-2xl">{{ heading ?? (recipe ? 'Edit recipe' : 'Add a recipe') }}</h1>
-          <div class="flex shrink-0 items-center gap-2">
-            <AppButton variant="quiet" label="Cancel" :to="recipe ? target.back(recipe.id) : '/recipes'" />
-            <AppButton type="submit" aria-label="Save recipe" :loading="working">
-              <span class="sm:hidden" aria-hidden="true">Save</span><span class="max-sm:hidden">Save recipe</span>
-            </AppButton>
-          </div>
-        </div>
+  <div ref="root" data-recipe-editor>
+    <div class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-editor-announcement>{{ announcement }}</div>
+    <form ref="form" class="@container" novalidate @submit.prevent="save">
+      <EditorBar
+        :title="recipe ? 'Edit recipe' : 'New recipe'"
+        :hint="hint"
+        :changes="editor.changes.value"
+        :back="recipe ? target.back(recipe.id) : '/recipes'"
+        :working="working"
+        @undo="undo"
+      />
 
-        <AppAlert v-if="conflict" title="Someone else saved this recipe first">
-          <p>Your changes are still here; loading the latest version replaces them.</p>
-          <AppButton class="mt-2" variant="secondary" label="Load the latest version" @click="loadLatest" />
-        </AppAlert>
-
-        <p v-if="target.notice" class="text-ink-muted" data-editor-notice>{{ target.notice }}</p>
-        <slot name="notice" />
-
-        <AppAlert v-if="editor.ai" tone="caution" title="AI filled in part of this recipe" data-ai-notice />
-
-        <div
-          class="grid items-start gap-x-3 gap-y-3 sm:gap-x-4"
-          :class="imported || !target.own ? 'grid-cols-1' : 'grid-cols-[5.5rem_minmax(0,1fr)] sm:grid-cols-[8.25rem_minmax(0,1fr)]'"
-        >
-          <RecipePhotoArea
-            v-if="!imported && target.own"
-            class="row-start-1 sm:row-span-3"
-            :recipe-id="recipe?.id"
-            :title="recipe?.title ?? editor.draft.title"
-            :photo="recipe?.photo"
-            :held="heldPhoto"
-          />
-          <div :class="imported || !target.own ? '' : 'min-w-0 max-sm:col-start-2 max-sm:row-start-1'">
-            <AppField
-              label="Title"
-              name="title"
-              autocomplete="off"
-              required
-              :model-value="editor.draft.title"
-              :error="errors.title"
-              @update:model-value="editor.set(editor.draft, 'title', $event)"
-            />
-            <AiMark v-if="editor.ai?.title" class="mt-1" part="title" :text="formatAiMark(editor.ai)" />
-          </div>
-          <div :class="imported || !target.own ? '' : 'col-span-2 sm:col-span-1 sm:col-start-2'">
-            <YieldAndTimesEditor :editor="editor" :errors="errors" />
-          </div>
-          <div v-if="target.own" :class="imported ? '' : 'col-span-2 sm:col-span-1 sm:col-start-2'">
-            <TagsEditor :editor="editor" :errors="errors" />
-          </div>
-        </div>
-
-        <div class="grid gap-6 @min-[860px]:grid-cols-2 @min-[860px]:items-start">
-          <section class="space-y-2" aria-labelledby="editor-ingredients">
-            <h2 id="editor-ingredients" class="text-lg font-semibold">Ingredients</h2>
-            <AiMark v-if="editor.ai?.ingredients" part="ingredients" :text="formatAiMark(editor.ai)" />
-            <AppAlert v-if="editor.pasted.value" tone="good">
-              <div class="flex flex-wrap items-center gap-2">
-                <span>{{ describePaste(editor.pasted.value) }}</span>
-                <AppButton variant="quiet" label="Undo" @click="moves.undoPaste" />
-              </div>
+      <div :class="$slots.aside ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start' : ''">
+        <div class="min-w-0">
+          <div class="space-y-3 px-4 pt-3 empty:hidden md:px-6 xl:px-10">
+            <AppAlert v-if="conflict" title="Someone else saved this recipe first">
+              <p>Your changes are still here; loading the latest version replaces them.</p>
+              <AppButton class="mt-2" variant="secondary" label="Load the latest version" @click="reload" />
             </AppAlert>
-            <AppSortable kind="ingredient-group" list-id="ingredient-groups" class="space-y-4" @move="moves.ingredients.dropGroup">
-              <IngredientGroupEditor
-                v-for="(group, index) in editor.draft.ingredientGroups"
-                :key="group.key"
-                :editor="editor"
-                :group="group"
-                :index="index"
-                :errors="errors"
-                :linking="target.own && !imported ? { recipeId: recipe?.id } : undefined"
-              />
-            </AppSortable>
-            <AppButton variant="secondary" label="Add a group" aria-label="Add a group to ingredients" @click="addIngredientGroup" />
-          </section>
+            <p v-if="target.notice" class="text-ink-muted" data-editor-notice>{{ target.notice }}</p>
+            <slot name="notice" />
+            <p v-if="source || listToCheck.length > 0" class="font-semibold text-(--kf-caution-ink)" data-import-source>
+              <AppIcon :name="editor.ai ? 'lucide:sparkles' : (imported?.from?.icon ?? 'lucide:link')" class="mr-1.5 inline size-4 align-[-0.125em]" aria-hidden="true" />
+              <span v-if="source">{{ source }}{{ ' ' }}</span>
+              <button v-if="listToCheck.length > 0" type="button" class="kf-focus-host -my-3 inline-block py-3 font-semibold underline" data-lines-to-check @click="goToFirstToCheck">
+                {{ formatPlural(listToCheck.length, 'line') }} to check.
+              </button>
+            </p>
+          </div>
 
-          <div class="space-y-6">
-            <section class="space-y-2" aria-labelledby="editor-steps">
-              <div class="flex items-center gap-1">
-                <h2 id="editor-steps" class="text-lg font-semibold">Steps</h2>
-                <AppInfo label="About linking ingredients"><p>Type @ in a step to link one of this recipe’s ingredients. Cook mode then shows that ingredient and its amount with the step, so you need not go back to the list.</p></AppInfo>
-              </div>
-              <AiMark v-if="editor.ai?.steps" part="steps" :text="formatAiMark(editor.ai)" />
-              <AppSortable kind="step-group" list-id="step-groups" class="space-y-4" @move="moves.steps.dropGroup">
-                <StepGroupEditor
-                  v-for="(group, index) in editor.draft.stepGroups"
+          <EditorHeader
+            :editor="editor"
+            :errors="errors"
+            :tagged="target.own"
+            :tinted="!imported"
+            :bringable="creating && target.own"
+          >
+            <template v-if="pictured" #picture>
+              <RecipePhotoArea class="flex-1" :recipe-id="recipe?.id" :title="recipe?.title ?? editor.draft.title" :photo="recipe?.photo" :held="heldPhoto" />
+            </template>
+          </EditorHeader>
+
+          <div
+            class="grid gap-x-13 gap-y-8 px-4 py-6 md:px-6 lg:px-4 xl:px-10 @min-[860px]:items-start"
+            :class="$slots.aside ? '' : '@min-[860px]:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]'"
+          >
+            <section aria-labelledby="editor-ingredients" data-editor-list="ingredient">
+              <h2 id="editor-ingredients" class="mb-3 text-[1.75rem] font-extrabold">Ingredients</h2>
+              <AiMark v-if="editor.ai?.ingredients" class="mb-2" part="ingredients" :text="formatAiMark(editor.ai)" />
+              <LastCookNote :cook-log="recipe?.cookLog" />
+              <AppSortable kind="ingredient-group" list-id="ingredient-groups" @move="moves.ingredients.dropGroup">
+                <IngredientGroupEditor
+                  v-for="(group, index) in editor.draft.ingredientGroups"
                   :key="group.key"
                   :editor="editor"
                   :group="group"
                   :index="index"
                   :errors="errors"
+                  :linking="target.own && !imported ? { recipeId: recipe?.id } : undefined"
                 />
               </AppSortable>
-              <AppButton variant="secondary" label="Add a group" aria-label="Add a group to steps" @click="addStepGroup" />
+              <div class="-ml-(--kf-px) flex flex-wrap gap-x-3">
+                <AppButton class="text-primary" variant="quiet" icon="lucide:plus" label="Add an ingredient" name="add-ingredient" data-add @click="addItem('ingredient')" />
+                <AppButton class="text-primary" variant="quiet" icon="lucide:heading" label="Add a heading" aria-label="Add a heading to ingredients" @click="addHeading('ingredient')" />
+              </div>
             </section>
 
-            <NotesEditor :editor="editor" :errors="errors" />
+            <div class="space-y-8">
+              <section aria-labelledby="editor-steps" data-editor-list="step">
+                <h2 id="editor-steps" class="mb-3 text-[1.75rem] font-extrabold">Instructions</h2>
+                <AiMark v-if="editor.ai?.steps" class="mb-2" part="steps" :text="formatAiMark(editor.ai)" />
+                <AppSortable kind="step-group" list-id="step-groups" @move="moves.steps.dropGroup">
+                  <StepGroupEditor
+                    v-for="(group, index) in editor.draft.stepGroups"
+                    :key="group.key"
+                    :editor="editor"
+                    :group="group"
+                    :index="index"
+                    :errors="errors"
+                  />
+                </AppSortable>
+                <div class="-ml-(--kf-px) flex flex-wrap gap-x-3">
+                  <AppButton class="text-primary" variant="quiet" icon="lucide:plus" label="Add a step" name="add-step" data-add @click="addItem('step')" />
+                  <AppButton class="text-primary" variant="quiet" icon="lucide:heading" label="Add a heading" aria-label="Add a heading to instructions" @click="addHeading('step')" />
+                </div>
+              </section>
+
+              <NotesEditor :editor="editor" :errors="errors" />
+            </div>
           </div>
         </div>
-      </form>
-      <aside v-if="$slots.aside" class="mt-8 lg:sticky lg:top-4 lg:mt-0"><slot name="aside" /></aside>
-    </div>
+        <aside v-if="$slots.aside" class="px-4 py-6 lg:self-stretch lg:border-l lg:border-line"><slot name="aside" /></aside>
+      </div>
+    </form>
   </div>
 </template>
 

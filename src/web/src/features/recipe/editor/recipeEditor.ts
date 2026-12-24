@@ -1,12 +1,15 @@
-import { computed, reactive, ref, shallowRef } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import type { IngredientLineDetail, NewIngredientLine, NewRecipe, RecipeDetail, StepLinkRequest, IngredientLineUpdate, RecipeUpdate } from '@/api'
 import { parseIngredientLine } from '@/kitchen'
 import { relink, replaceMention, type LinkSpan } from './linkSpans'
+import type { AppIconName } from '@/ui/icons'
 import { filterMentionOptions, type Mention, type MentionOption } from '@/ui/mention'
 import type { AiReview } from './aiReview'
-import { isTrailingBlank, moveGroup, moveItem, removeGroup, stepGroup, stepItem, type Delta } from './moves'
+import { createEditHistory } from './editHistory'
+import { joinGroupAbove, moveGroup, moveItem, stepGroup, stepItem, type Delta, type Removal } from './moves'
 import { readPastedBlock } from './pastedBlock'
 import { toAmount, formatAmount, fromFraction, readAmountText, toFraction } from './quantityText'
+import { placeNameInStep } from './stepWords'
 import { addNotice, addTags, buildTagKey } from '../tags'
 import { createBlankFacts, checkFacts, buildFactsBody, toFactsFromRecipe, listFilledNotes, createNoteKey, type FactsDraft, type NoteDraft } from './recipeFacts'
 
@@ -33,7 +36,22 @@ export interface LineDraft {
   /** The recipe of the household this line uses. */
   subRecipe?: SubRecipe
   /** Set on a line read from an imported page: the text as the page gave it, and whether the parser was unsure of it. */
-  imported?: { original: string; unsure: boolean; doubtful?: boolean; suggestedByAi?: boolean; pasted?: boolean; file?: boolean }
+  imported?: { original: string; unsure: boolean; doubtful?: boolean; suggestedByAi?: boolean; pasted?: boolean; file?: boolean; checked?: boolean }
+}
+
+/** True for an imported line that was doubted or suggested by AI and has not been looked at. */
+export const needsCheck = (line: LineDraft) =>
+  line.imported !== undefined && !line.imported.checked && Boolean(line.imported.suggestedByAi || line.imported.unsure || line.imported.doubtful)
+
+export type OpenKind = 'line' | 'ingredient-heading' | 'step' | 'step-heading' | 'note'
+
+export type ListKind = 'ingredient' | 'step'
+
+/** A photo change waiting to be saved, which is undone with the rest. */
+export interface PhotoChange {
+  capture: () => unknown
+  restore: (kept: unknown) => void
+  isSame: (kept: unknown) => boolean
 }
 
 export interface SubRecipe {
@@ -77,18 +95,13 @@ export interface ImportedDraft {
   ai?: AiReview
   /** What to send as `keepPhoto`: the member's choice for a copied photo they can see, undefined when the import has none. Read when saving. */
   keepPhoto?: () => boolean | undefined
+  /** Where the draft was read from, said above the title. */
+  from?: { text: string; icon: AppIconName }
 }
 
 export interface PasteSummary {
   lines: number
   groups: number
-}
-
-interface PasteRecord {
-  summary: PasteSummary
-  lineKeys: Set<string>
-  groupKeys: Set<string>
-  reused?: LineDraft
 }
 
 export interface FieldProblem {
@@ -132,9 +145,9 @@ function createBlankLine(): LineDraft {
   return { key: createKey(), text: '', readable: false, chips: createEmptyChips(), corrected: false, replaced: false }
 }
 
-export const createBlankIngredientGroup = (): IngredientGroupDraft => ({ key: createKey(), name: '', lines: [createBlankLine()] })
+export const createBlankIngredientGroup = (): IngredientGroupDraft => ({ key: createKey(), name: '', lines: [] })
 export const createBlankStep = (): StepDraft => ({ key: createKey(), text: '', links: [] })
-export const createBlankStepGroup = (): StepGroupDraft => ({ key: createKey(), name: '', steps: [createBlankStep()] })
+export const createBlankStepGroup = (): StepGroupDraft => ({ key: createKey(), name: '', steps: [] })
 
 type StepDetail = RecipeDetail['stepGroups'][number]['steps'][number]
 
@@ -189,27 +202,32 @@ function toDraft(detail: RecipeDetail): RecipeDraft {
 
 const createBlankDraft = (): RecipeDraft => ({
   title: '',
-  ingredientGroups: [createBlankIngredientGroup()],
+  ingredientGroups: [{ ...createBlankIngredientGroup(), lines: [createBlankLine()] }],
   stepGroups: [createBlankStepGroup()],
   ...createBlankFacts(),
 })
 
 const isBlank = (text: string) => text.trim() === ''
 
+/** A group added here that has no name and nothing in it, which is left out. */
+const isEmptyNewGroup = (group: { id?: string; name: string }, count: number) => group.id === undefined && group.name.trim() === '' && count === 0
+
+const copyDraft = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+
 const buildSnapshot = (draft: RecipeDraft) =>
   JSON.stringify(
     {
       ...draft,
-      ingredientGroups: draft.ingredientGroups.map((g) => ({ ...g, lines: g.lines.filter((l) => !isBlank(l.text)) })),
-      stepGroups: draft.stepGroups.map((g) => ({ ...g, steps: g.steps.filter((x) => !isBlank(x.text)) })),
+      ingredientGroups: draft.ingredientGroups.map((g) => ({ ...g, lines: g.lines.filter((l) => !isBlank(l.text)) })).filter((g) => !isEmptyNewGroup(g, g.lines.length)),
+      stepGroups: draft.stepGroups.map((g) => ({ ...g, steps: g.steps.filter((x) => !isBlank(x.text)) })).filter((g) => !isEmptyNewGroup(g, g.steps.length)),
       notes: listFilledNotes(draft.notes),
     },
-    (name, value: unknown) => (name === 'key' || name === 'replaced' ? undefined : value),
+    (name, value: unknown) => (name === 'key' || name === 'replaced' || name === 'corrected' ? undefined : value),
   )
 
 const toNullIfBlank = (text: string) => text.trim() || null
 
-function buildLineBody(line: LineDraft): NewIngredientLine {
+export function buildLineBody(line: LineDraft): NewIngredientLine {
   const none = { quantity: null, quantityTo: null, unit: null, food: null, note: null }
   const uses = line.subRecipe ? { subRecipeId: line.subRecipe.id } : {}
   if (!line.readable) return { text: line.text, ...none, ...uses }
@@ -237,7 +255,14 @@ const withRef = <T extends object>(body: T, ref: string | null) => (ref === null
 
 const withId = <T extends object>(id: string | undefined, body: T) => ({ id: id ?? null, ...body })
 
-export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
+const removeFrom = <T>(items: T[], item: T) => {
+  const at = items.indexOf(item)
+  if (at >= 0) items.splice(at, 1)
+}
+
+const buildFieldKey = (target: object, field: string) => `${(target as { key?: string }).key ?? ''}:${field}`
+
+export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?: PhotoChange) {
   const imported = source && 'draft' in source ? source : undefined
   const detail = source && !imported ? (source as RecipeDetail) : undefined
   const importId = imported?.importId
@@ -248,18 +273,40 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
 
   const dirty = computed(() => buildSnapshot(draft) !== baseline.value)
 
-  const pasteRecord = shallowRef<PasteRecord | null>(null)
-  const pasted = computed(() => pasteRecord.value?.summary ?? null)
-  const untouchedSincePaste = ref(false)
-  const pastedIsFresh = computed(() => pasteRecord.value !== null && untouchedSincePaste.value)
+  const history = createEditHistory({
+    capture: () => ({ draft: copyDraft(draft), image: buildSnapshot(draft), photo: photo?.capture() }),
+    restore: (kept) => {
+      Object.assign(draft, copyDraft(kept.draft))
+      photo?.restore(kept.photo)
+    },
+    isSame: (kept) => buildSnapshot(draft) === kept.image && (photo?.isSame(kept.photo) ?? true),
+  })
+  const { change } = history
 
-  function recordTypingSincePaste() {
-    untouchedSincePaste.value = false
+  const listLines = () => draft.ingredientGroups.flatMap((group) => group.lines)
+  const findLine = (key: string) => listLines().find((line) => line.key === key)
+
+  /** A line typed back to what it was before this change gets its parts back with it. */
+  function restoreIfTypedBack(line: LineDraft, field: string, before: RecipeDraft) {
+    const was = before.ingredientGroups.flatMap((group) => group.lines).find((candidate) => candidate.key === line.key)
+    if (!was || was.text !== line.text || (field !== 'text' && !areSameChips(was.chips, line.chips))) return
+    line.readable = was.readable
+    line.chips = { ...was.chips }
+    line.corrected = was.corrected
+    line.replaced = false
+    if (line.imported) line.imported.checked = was.imported?.checked
   }
 
-  function setLineText(line: LineDraft, text: string) {
-    recordTypingSincePaste()
-    readText(line, text)
+  function typeLine(line: LineDraft, field: string, apply: () => void) {
+    history.type(
+      buildFieldKey(line, field),
+      (before) => {
+        apply()
+        if (line.imported) line.imported.checked = true
+        restoreIfTypedBack(line, field, before.draft)
+      },
+      line.key,
+    )
   }
 
   function readText(line: LineDraft, text: string) {
@@ -278,19 +325,32 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     line.corrected = false
   }
 
+  const setLineText = (line: LineDraft, text: string) => typeLine(line, 'text', () => readText(line, text))
+
   function setChip(line: LineDraft, chip: ChipName, value: string) {
-    recordTypingSincePaste()
-    line.chips[chip] = value
-    if (line.imported && chip !== 'note') line.imported.doubtful = false
-    line.corrected = true
-    line.replaced = false
+    const apply = () => {
+      line.chips[chip] = value
+      line.corrected = true
+      line.replaced = false
+    }
+    // A unit is picked, not typed.
+    if (chip !== 'unit') return typeLine(line, chip, apply)
+    change(() => {
+      apply()
+      if (line.imported) line.imported.checked = true
+    }, line.key)
   }
 
-  function setLineRecipe(line: LineDraft, subRecipe: SubRecipe | null) {
-    recordTypingSincePaste()
-    if (subRecipe) line.subRecipe = { id: subRecipe.id, title: subRecipe.title }
-    else delete line.subRecipe
-  }
+  const markChecked = (line: LineDraft) =>
+    change(() => {
+      if (line.imported) line.imported.checked = true
+    }, line.key)
+
+  const setLineRecipe = (line: LineDraft, subRecipe: SubRecipe | null) =>
+    change(() => {
+      if (subRecipe) line.subRecipe = { id: subRecipe.id, title: subRecipe.title }
+      else delete line.subRecipe
+    }, line.key)
 
   /** Drops the links to lines the recipe no longer has, so a step keeps its text and loses the link. */
   function pruneLinks() {
@@ -302,15 +362,24 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
       }
   }
 
-  function removeLine(group: IngredientGroupDraft, line: LineDraft) {
-    removeFrom(group.lines, line)
-    pruneLinks()
-  }
+  const removeLine = (group: IngredientGroupDraft, line: LineDraft) =>
+    change(() => {
+      removeFrom(group.lines, line)
+      pruneLinks()
+    }, line.key)
 
-  function setStepText(step: StepDraft, text: string) {
-    step.links = relink(step.links, step.text, text)
-    step.text = text
-  }
+  const removeStep = (group: StepGroupDraft, step: StepDraft) => change(() => removeFrom(group.steps, step), step.key)
+
+  const setStepText = (step: StepDraft, text: string) =>
+    history.type(
+      buildFieldKey(step, 'text'),
+      (before) => {
+        const was = before.draft.stepGroups.flatMap((group) => group.steps).find((candidate) => candidate.key === step.key)
+        step.links = was?.text === text ? was.links.map((link) => ({ ...link })) : relink(step.links, step.text, text)
+        step.text = text
+      },
+      step.key,
+    )
 
   function listLinkableLines(): (MentionOption & { lineKey: string })[] {
     return draft.ingredientGroups
@@ -322,49 +391,128 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     return filterMentionOptions(listLinkableLines(), mention.query)
   }
 
+  const addLink = (step: StepDraft, link: LinkSpan) => (step.links = [...step.links, link].sort((a, b) => a.start - b.start))
+
   /** Replaces the `@query` with the line's name and links the inserted text; returns where the caret goes. */
   function linkLine(step: StepDraft, mention: Mention, lineKey: string) {
     const target = listLinkableLines().find((option) => option.lineKey === lineKey)
     if (!target) return null
-    const replaced = replaceMention(step.text, mention, target.label, step.links)
-    step.text = replaced.text
-    step.links = [...replaced.links, { lineKey, ...replaced.inserted }].sort((a, b) => a.start - b.start)
-    return replaced.caret
+    return change(() => {
+      const replaced = replaceMention(step.text, mention, target.label, step.links)
+      step.text = replaced.text
+      step.links = replaced.links
+      addLink(step, { lineKey, ...replaced.inserted })
+      return replaced.caret
+    }, step.key)
   }
 
-  function removeLink(step: StepDraft, link: LinkSpan) {
-    removeFrom(step.links, link)
+  function linkIngredient(step: StepDraft, lineKey: string) {
+    const target = listLinkableLines().find((option) => option.lineKey === lineKey)
+    if (!target) return
+    change(() => {
+      const placed = placeNameInStep(step.text, target.label, step.links)
+      step.text = placed.text
+      addLink(step, { lineKey, start: placed.start, length: placed.length })
+    }, step.key)
   }
 
-  function getLinkLabel(link: LinkSpan) {
-    const line = draft.ingredientGroups.flatMap((group) => group.lines).find((candidate) => candidate.key === link.lineKey)
+  const unlinkIngredient = (step: StepDraft, lineKey: string) =>
+    change(() => (step.links = step.links.filter((link) => link.lineKey !== lineKey)), step.key)
+
+  function getLinkLabel(link: Pick<LinkSpan, 'lineKey'>) {
+    const line = findLine(link.lineKey)
     return line ? getLineLabel(line) : ''
   }
 
-  function addLine(group: IngredientGroupDraft) {
+  const insertAfter = <T>(items: T[], after: T | undefined, item: T) => items.splice(after === undefined ? items.length : items.indexOf(after) + 1, 0, item)
+
+  function addLine(group: IngredientGroupDraft, after?: LineDraft) {
     const line = createBlankLine()
-    group.lines.push(line)
-    return group.lines[group.lines.length - 1]!
+    history.start(buildFieldKey(line, 'text'), () => insertAfter(group.lines, after, line), line.key)
+    return group.lines.find((candidate) => candidate.key === line.key)!
   }
 
-  const removeFrom = <T>(items: T[], item: T) => {
-    const at = items.indexOf(item)
-    if (at >= 0) items.splice(at, 1)
+  function addStep(group: StepGroupDraft, after?: StepDraft) {
+    const step = createBlankStep()
+    history.start(buildFieldKey(step, 'text'), () => insertAfter(group.steps, after, step), step.key)
+    return group.steps.find((candidate) => candidate.key === step.key)!
   }
 
-  function addIngredientGroup() {
-    draft.ingredientGroups.push(createBlankIngredientGroup())
-    return draft.ingredientGroups[draft.ingredientGroups.length - 1]!
+  function addNote() {
+    const note: NoteDraft = { key: createNoteKey(), text: '' }
+    history.start(buildFieldKey(note, 'text'), () => draft.notes.push(note), note.key)
+    return draft.notes[draft.notes.length - 1]!
   }
 
-  function addStep(group: StepGroupDraft) {
-    group.steps.push(createBlankStep())
-    return group.steps[group.steps.length - 1]!
+  const listGroups = (list: ListKind): { key: string; name: string }[] => (list === 'ingredient' ? draft.ingredientGroups : draft.stepGroups)
+  const listItems = (list: ListKind, group: { key: string }) =>
+    list === 'ingredient' ? (group as IngredientGroupDraft).lines : (group as StepGroupDraft).steps
+
+  function createGroup(list: ListKind, items: (LineDraft | StepDraft)[] = []) {
+    return list === 'ingredient'
+      ? { ...createBlankIngredientGroup(), lines: items as LineDraft[] }
+      : { ...createBlankStepGroup(), steps: items as StepDraft[] }
   }
 
-  function addStepGroup() {
-    draft.stepGroups.push(createBlankStepGroup())
-    return draft.stepGroups[draft.stepGroups.length - 1]!
+  /** Puts a new group into the list; its name, typed next, is part of the same change. */
+  function insertGroup(list: ListKind, at: number, group: { key: string; name: string }, before?: () => void) {
+    const groups = listGroups(list)
+    history.start(
+      buildFieldKey(group, 'name'),
+      () => {
+        before?.()
+        groups.splice(at, 0, group)
+      },
+      group.key,
+    )
+    return groups[at]!
+  }
+
+  /** The group whose heading is named next: the last one when it has no name and nothing in it, else a new one. */
+  function addHeading(list: ListKind) {
+    const groups = listGroups(list)
+    const last = groups[groups.length - 1]!
+    if (isBlank(last.name) && listItems(list, last).every((item) => isBlank(item.text))) return last
+    return insertGroup(list, groups.length, createGroup(list))
+  }
+
+  /** The group whose heading is named to put one above this line or step. */
+  function splitAt(list: ListKind, itemKey: string) {
+    const groups = listGroups(list)
+    const at = groups.findIndex((group) => listItems(list, group).some((item) => item.key === itemKey))
+    const group = groups[at]
+    if (!group) return null
+    const items = listItems(list, group)
+    const from = items.findIndex((item) => item.key === itemKey)
+    if (from === 0) return isBlank(group.name) ? group : null
+    const moved = items.slice(from)
+    return insertGroup(list, at + 1, createGroup(list, moved), () => items.splice(from))
+  }
+
+  /** Removes what was opened and left blank; it is not a change of its own. */
+  function discardIfBlank(kind: OpenKind, key: string) {
+    if (kind === 'note') {
+      draft.notes = draft.notes.filter((note) => note.key !== key || !isBlank(note.text))
+    } else if (kind === 'line' || kind === 'step') {
+      const groups: (IngredientGroupDraft | StepGroupDraft)[] = kind === 'line' ? draft.ingredientGroups : draft.stepGroups
+      for (const group of groups) {
+        const items: (LineDraft | StepDraft)[] = 'lines' in group ? group.lines : group.steps
+        const item = items.find((candidate) => candidate.key === key)
+        if (item && isBlank(item.text)) removeFrom(items, item)
+      }
+      pruneLinks()
+    } else {
+      const list = kind === 'ingredient-heading' ? 'ingredient' : 'step'
+      const groups = listGroups(list)
+      const at = groups.findIndex((group) => group.key === key)
+      const group = groups[at] as IngredientGroupDraft | StepGroupDraft | undefined
+      if (group && group.id === undefined && isBlank(group.name) && at > 0) {
+        const above = listItems(list, groups[at - 1]!) as LineDraft[]
+        above.push(...(listItems(list, group) as LineDraft[]))
+        groups.splice(at, 1)
+      }
+    }
+    history.settle()
   }
 
   function paste(group: IngredientGroupDraft, line: LineDraft, text: string): PasteSummary | null {
@@ -372,75 +520,54 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     const at = group.lines.indexOf(line)
     if (block.rows < 2 || at < 0) return null
 
-    const record: PasteRecord = { summary: { lines: 0, groups: 0 }, lineKeys: new Set(), groupKeys: new Set() }
     const buildPastedLine = (text: string) => {
       const created = createBlankLine()
       readText(created, text)
-      record.lineKeys.add(created.key)
       return created
     }
 
-    const [first, ...rest] = block.lines
-    if (first !== undefined) {
-      const reuse = isBlank(line.text) && !isTrailingBlank(lineKind, group, line)
-      if (reuse) {
-        readText(line, first)
-        record.reused = line
-        group.lines.splice(at + 1, 0, ...rest.map(buildPastedLine))
-      } else {
-        group.lines.splice(at, 0, ...block.lines.map(buildPastedLine))
+    return change(() => {
+      const [first, ...rest] = block.lines
+      if (first !== undefined) {
+        if (isBlank(line.text)) {
+          readText(line, first)
+          group.lines.splice(at + 1, 0, ...rest.map(buildPastedLine))
+        } else {
+          group.lines.splice(at, 0, ...block.lines.map(buildPastedLine))
+        }
       }
-    }
-
-    const created = block.groups.map(({ name, lines }) => {
-      const key = createKey()
-      record.groupKeys.add(key)
-      return { key, name, lines: [...lines.map(buildPastedLine), createBlankLine()] }
-    })
-    draft.ingredientGroups.splice(draft.ingredientGroups.indexOf(group) + 1, 0, ...created)
-
-    record.summary = { lines: block.rows - created.length, groups: created.length }
-    pasteRecord.value = record
-    untouchedSincePaste.value = true
-    return record.summary
+      const created = block.groups.map(({ name, lines }) => ({ key: createKey(), name, lines: lines.map(buildPastedLine) }))
+      draft.ingredientGroups.splice(draft.ingredientGroups.indexOf(group) + 1, 0, ...created)
+      return { lines: block.rows - created.length, groups: created.length }
+    }, line.key)
   }
 
-  function undoPaste(): PasteSummary | null {
-    const record = pasteRecord.value
-    if (!record) return null
-    pasteRecord.value = null
-    for (const group of draft.ingredientGroups) group.lines = group.lines.filter((line) => !record.lineKeys.has(line.key))
-    for (const group of draft.ingredientGroups.filter((g) => record.groupKeys.has(g.key)))
-      removeGroup(lineKind, draft.ingredientGroups, group)
-    const reused = record.reused
-    if (reused && draft.ingredientGroups.some((group) => group.lines.includes(reused))) {
-      Object.assign(reused, createBlankLine(), { key: reused.key, id: reused.id })
-    }
-    pruneLinks()
-    return record.summary
-  }
-
-  function pruneBlanks() {
-    for (const group of draft.ingredientGroups) group.lines = group.lines.filter((line) => !isBlank(line.text))
-    for (const group of draft.stepGroups) group.steps = group.steps.filter((step) => !isBlank(step.text))
-    draft.notes = listFilledNotes(draft.notes)
-    const isEmptyNew = <G extends { id?: string; name: string }>(group: G, count: number) =>
-      group.id === undefined && isBlank(group.name) && count === 0
+  /** Drops what is blank, keeping a last row that is open so no other row changes place. */
+  function pruneBlanks(openKey?: string) {
+    const keepRows = <T extends { key: string; text: string }>(rows: T[]) =>
+      rows.filter((row, at) => !isBlank(row.text) || (row.key === openKey && at === rows.length - 1))
+    for (const group of draft.ingredientGroups) group.lines = keepRows(group.lines)
+    for (const group of draft.stepGroups) group.steps = keepRows(group.steps)
+    draft.notes = keepRows(draft.notes)
     const keep = <G extends { id?: string; name: string }>(groups: G[], count: (group: G) => number) => {
-      const kept = groups.filter((group) => !isEmptyNew(group, count(group)))
+      const kept = groups.filter((group) => !isEmptyNewGroup(group, count(group)))
       return kept.length > 0 ? kept : groups.slice(0, 1)
     }
     draft.ingredientGroups = keep(draft.ingredientGroups, (group) => group.lines.length)
     draft.stepGroups = keep(draft.stepGroups, (group) => group.steps.length)
     pruneLinks()
-    for (const group of draft.ingredientGroups) group.lines.push(createBlankLine())
-    for (const group of draft.stepGroups) group.steps.push(createBlankStep())
+  }
+
+  /** Takes the last change back, without the blank rows that were open when it was made. */
+  function undo(openKey?: string) {
+    const undone = history.undo()
+    if (undone) pruneBlanks(openKey)
+    return undone
   }
 
   /** Drops what is blank, then names what stops a save. Nothing is sent while this returns a problem. */
-  function check(): FieldProblem[] {
-    pasteRecord.value = null
-    pruneBlanks()
+  function check(openKey?: string): FieldProblem[] {
+    pruneBlanks(openKey)
     const problems: FieldProblem[] = []
     if (isBlank(draft.title)) problems.push({ field: 'title', message: 'Enter a title for the recipe.' })
     draft.ingredientGroups.forEach((group, g) =>
@@ -513,14 +640,8 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     }
   }
 
-  function addNote() {
-    const note: NoteDraft = { key: createNoteKey(), text: '' }
-    draft.notes.push(note)
-    return draft.notes[draft.notes.length - 1]!
-  }
-
   function removeNote(note: NoteDraft) {
-    removeFrom(draft.notes, note)
+    change(() => removeFrom(draft.notes, note), note.key)
   }
 
   /** Moves a note one place; returns where it is now, or null when it cannot move that way. */
@@ -528,90 +649,99 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft) {
     const at = draft.notes.indexOf(note)
     const to = at + delta
     if (at < 0 || to < 0 || to >= draft.notes.length) return null
-    draft.notes.splice(at, 1)
-    draft.notes.splice(to, 0, note)
+    change(() => {
+      draft.notes.splice(at, 1)
+      draft.notes.splice(to, 0, note)
+    }, note.key)
     return to
   }
 
   /** Adds what was typed or pasted as tags; returns the quiet sentence for what happened. */
   function addTag(typed: string) {
     const result = addTags(draft.tags, typed)
-    if (result.added.length > 0) {
-      recordTypingSincePaste()
-      draft.tags = result.tags
-    }
+    if (result.added.length > 0) change(() => (draft.tags = result.tags), 'tags')
     return addNotice(result)
   }
 
   function removeTag(label: string) {
-    recordTypingSincePaste()
-    draft.tags = draft.tags.filter((tag) => buildTagKey(tag) !== buildTagKey(label))
+    change(() => (draft.tags = draft.tags.filter((tag) => buildTagKey(tag) !== buildTagKey(label))), 'tags')
     return `Removed tag ${label}.`
   }
 
-  const canRemoveIngredientGroup = computed(() => draft.ingredientGroups.length > 1)
-  const canRemoveStepGroup = computed(() => draft.stepGroups.length > 1)
+  /** The first group only loses its name, and goes when nothing is in it; another joins the group above. */
+  function removeHeading<G extends { id?: string; name: string; key: string }, T>(
+    kind: { items: (group: G) => T[]; isBlank: (item: T) => boolean },
+    groups: G[],
+    group: G,
+  ): Removal<G> | null {
+    return change(() => {
+      if (groups.indexOf(group) !== 0) return joinGroupAbove(kind, groups, group)
+      group.name = ''
+      if (groups.length > 1 && kind.items(group).every(kind.isBlank)) groups.shift()
+      return { into: null, moved: 0 }
+    }, group.key)
+  }
 
   const markSaved = () => {
-    pasteRecord.value = null
+    history.clear()
     baseline.value = buildSnapshot(draft)
   }
 
   function reset(latest: RecipeDetail) {
-    pasteRecord.value = null
     Object.assign(draft, toDraft(latest))
     version = latest.version
     markSaved()
   }
 
-  function set<T extends object, K extends keyof T>(target: T, key: K, value: T[K]) {
-    recordTypingSincePaste()
-    target[key] = value
+  /** Sets what a field holds; more typing in the same field is the same change. */
+  function set<T extends object, K extends keyof T & string>(target: T, key: K, value: T[K]) {
+    history.type(buildFieldKey(target, key), () => (target[key] = value), (target as { key?: string }).key ?? key)
   }
 
   return {
     draft,
     dirty,
     ai,
+    changes: history.changes,
+    change,
+    undo,
+    isTyping: history.isTyping,
+    leave: (target: object, field: string) => history.leave(buildFieldKey(target, field)),
     set,
     setLineText,
     setChip,
     setLineRecipe,
+    markChecked,
     addLine,
+    addHeading,
+    splitAt,
+    discardIfBlank,
     paste,
-    undoPaste,
-    pasted,
-    pastedIsFresh,
     removeLine,
-    addIngredientGroup,
     addStep,
+    removeStep,
     setStepText,
     getMentionOptions,
     listLinkableLines,
     linkLine,
-    removeLink,
+    linkIngredient,
+    unlinkIngredient,
     getLinkLabel,
-    removeStep: (group: StepGroupDraft, step: StepDraft) => removeFrom(group.steps, step),
-    addStepGroup,
-    moveLine: (line: LineDraft, to: IngredientGroupDraft, index: number) => moveItem(lineKind, draft.ingredientGroups, line, to, index),
-    stepLine: (line: LineDraft, delta: Delta) => stepItem(lineKind, draft.ingredientGroups, line, delta),
-    moveIngredientGroup: (group: IngredientGroupDraft, index: number) => moveGroup(draft.ingredientGroups, group, index),
-    stepIngredientGroup: (group: IngredientGroupDraft, delta: Delta) => stepGroup(draft.ingredientGroups, group, delta),
-    removeIngredientGroup: (group: IngredientGroupDraft) => removeGroup(lineKind, draft.ingredientGroups, group),
-    canRemoveIngredientGroup,
-    isPlaceholderLine: (group: IngredientGroupDraft, line: LineDraft) => isTrailingBlank(lineKind, group, line),
-    isPlaceholderStep: (group: StepGroupDraft, step: StepDraft) => isTrailingBlank(stepKind, group, step),
-    moveStep: (step: StepDraft, to: StepGroupDraft, index: number) => moveItem(stepKind, draft.stepGroups, step, to, index),
-    stepStep: (step: StepDraft, delta: Delta) => stepItem(stepKind, draft.stepGroups, step, delta),
-    moveStepGroup: (group: StepGroupDraft, index: number) => moveGroup(draft.stepGroups, group, index),
-    stepStepGroup: (group: StepGroupDraft, delta: Delta) => stepGroup(draft.stepGroups, group, delta),
+    moveLine: (line: LineDraft, to: IngredientGroupDraft, index: number) => change(() => moveItem(lineKind, draft.ingredientGroups, line, to, index), line.key),
+    stepLine: (line: LineDraft, delta: Delta) => change(() => stepItem(lineKind, draft.ingredientGroups, line, delta), line.key),
+    moveIngredientGroup: (group: IngredientGroupDraft, index: number) => change(() => moveGroup(draft.ingredientGroups, group, index), group.key),
+    stepIngredientGroup: (group: IngredientGroupDraft, delta: Delta) => change(() => stepGroup(draft.ingredientGroups, group, delta), group.key),
+    removeIngredientGroup: (group: IngredientGroupDraft) => removeHeading(lineKind, draft.ingredientGroups, group),
+    moveStep: (step: StepDraft, to: StepGroupDraft, index: number) => change(() => moveItem(stepKind, draft.stepGroups, step, to, index), step.key),
+    stepStep: (step: StepDraft, delta: Delta) => change(() => stepItem(stepKind, draft.stepGroups, step, delta), step.key),
+    moveStepGroup: (group: StepGroupDraft, index: number) => change(() => moveGroup(draft.stepGroups, group, index), group.key),
+    stepStepGroup: (group: StepGroupDraft, delta: Delta) => change(() => stepGroup(draft.stepGroups, group, delta), group.key),
+    removeStepGroup: (group: StepGroupDraft) => removeHeading(stepKind, draft.stepGroups, group),
     addNote,
     removeNote,
     stepNote,
     addTag,
     removeTag,
-    removeStepGroup: (group: StepGroupDraft) => removeGroup(stepKind, draft.stepGroups, group),
-    canRemoveStepGroup,
     check,
     toNewRecipe,
     toUpdatedRecipe,

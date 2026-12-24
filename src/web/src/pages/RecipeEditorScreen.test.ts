@@ -1,0 +1,217 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { NewRecipe, RecipeDetail, RecipeUpdate } from '@/api'
+import { clearOffline } from '@/features/offline/offlineStore'
+import { cook } from '@/test/authFakes'
+import { findAnnouncement, findBarWords, findField, findNamedButton, findRowNames, openRow, pressButton, pressKey, settleEditor, typeInto } from '@/test/editor'
+import { chooseFromMenu, findMenuButton } from '@/test/menus'
+import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { pressAndWait } from '@/test/pressAndWait'
+import { household, householdId, soup, soupId } from '@/test/recipeFakes'
+
+const recipes = `/api/households/${householdId}/recipes`
+type App = Awaited<ReturnType<typeof mountRoutedApp>>
+const mounted: App[] = []
+
+async function open(recipe?: Partial<RecipeDetail>) {
+  const stored = { ...soup, ...recipe }
+  const app = await mountRoutedApp(recipe ? `/recipes/${soupId}/edit` : '/recipes/new', {
+    'GET /api/auth/me': () => Response.json(cook),
+    'GET /api/households': () => Response.json([household]),
+    [`GET ${recipes}/${soupId}`]: () => Response.json(stored),
+    [`PUT ${recipes}/${soupId}`]: () => Response.json({ ...stored, version: 2 }),
+  })
+  mounted.push(app)
+  await vi.waitFor(() => expect(app.root.querySelector('[data-editor-bar]')).not.toBeNull())
+  await settleEditor()
+  return app
+}
+
+const undo = (app: App) => pressButton(app.root, 'Undo')
+const isUndoDisabled = (app: App) => findNamedButton(app.root, 'Undo')!.disabled
+const save = (app: App) => pressAndWait(findNamedButton(app.root, 'Save recipe')!)
+
+async function readSent<T>(app: App, method: string) {
+  const request = app.requests.find((r) => r.method === method && new URL(r.url).pathname.startsWith(recipes))
+  return (await request!.json()) as T
+}
+
+const countTextFields = (app: App) => app.root.querySelectorAll('textarea, input:not([type=file]):not([type=hidden])').length
+const lineName = 'ingredientGroups[0].lines[0].text'
+
+// Cancel opens this page; its first load can take longer than a wait allows.
+beforeAll(() => import('./RecipePage.vue'))
+
+beforeEach(async () => {
+  await clearOffline()
+})
+
+afterEach(() => {
+  mounted.splice(0).forEach((app) => app.unmount())
+  vi.restoreAllMocks()
+})
+
+describe('the recipe page as the editor', () => {
+  it('shows every line and step as text, with fields only for the title, the facts and a tag', async () => {
+    const app = await open({})
+    expect(countTextFields(app)).toBe(6)
+    expect(findRowNames(app.root)).toEqual(
+      expect.arrayContaining(['Edit heading Soup', 'Edit ⅓ cup flour, sifted', 'Edit a handful of parsley, torn', 'Edit step 1: Warm the oil.']),
+    )
+    expect(app.root.querySelector('[data-row]')!.closest('form')).not.toBeNull()
+  })
+
+  it('counts a change in the bar and takes it back', async () => {
+    const app = await open({})
+    expect(isUndoDisabled(app)).toBe(true)
+    await openRow(app.root, 'Edit 4 garlic')
+    await typeInto(findField(app.root, 'ingredientGroups[0].lines[1].text'), '5 garlic')
+    expect(findBarWords(app.root)).toContain('1 change')
+
+    await undo(app)
+    expect(findRowNames(app.root)).not.toContain('Edit 5 garlic')
+    expect(findField(app.root, 'ingredientGroups[0].lines[1].text').value).toBe('4 garlic')
+    expect(isUndoDisabled(app)).toBe(true)
+    expect(findAnnouncement(app.root)).toBe('Undone. No changes left.')
+  })
+
+  it('has one item open at a time, closed by Escape with the focus back on its row', async () => {
+    const app = await open({})
+    await openRow(app.root, 'Edit ⅓ cup flour, sifted')
+    await openRow(app.root, 'Edit 4 garlic')
+    expect(app.root.querySelectorAll('[data-open-item]')).toHaveLength(1)
+    await pressKey(document.activeElement!, 'Escape')
+    expect(app.root.querySelector('[data-open-item]')).toBeNull()
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit 4 garlic')
+  })
+
+  it('opens a new line on Enter after the last one, and drops it when left empty', async () => {
+    const app = await open({})
+    const before = findRowNames(app.root)
+    await openRow(app.root, 'Edit 1 tbsp olive oil')
+    await pressKey(document.activeElement!, 'Enter')
+    expect(document.activeElement?.getAttribute('name')).toBe('ingredientGroups[1].lines[1].text')
+    await pressButton(app.root, 'Done')
+    expect(findRowNames(app.root)).toEqual(before)
+    expect(isUndoDisabled(app)).toBe(true)
+  })
+
+  it('takes back four kinds of change one at a time, then asks nothing on leaving', async () => {
+    const app = await open({ tags: ['Winter'] })
+    const before = findRowNames(app.root)
+    await openRow(app.root, 'Edit 4 garlic')
+    await pressButton(app.root, 'Remove 4 garlic')
+    await openRow(app.root, 'Edit step 1: Warm the oil.')
+    await pressButton(app.root, 'Move down')
+    await typeInto(app.input('Add a tag') as HTMLInputElement, 'Quick')
+    await pressKey(app.input('Add a tag'), 'Enter')
+    await openRow(app.root, 'Edit ⅓ cup flour, sifted')
+    const paste = new Event('paste', { bubbles: true, cancelable: true })
+    Object.assign(paste, { clipboardData: { getData: () => '2 eggs\n1 cup cream' } })
+    findField(app.root, lineName).dispatchEvent(paste)
+    await settleEditor()
+    expect(findAnnouncement(app.root)).toBe('Added 2 lines')
+    expect(findBarWords(app.root)).toContain('4 changes')
+
+    for (let left = 4; left > 0; left--) await undo(app)
+    await pressKey(document.body, 'Escape')
+    expect(findRowNames(app.root).filter((name) => name !== 'Edit ⅓ cup flour, sifted')).toEqual(before.filter((name) => name !== 'Edit ⅓ cup flour, sifted'))
+    const confirm = vi.spyOn(window, 'confirm')
+    ;[...app.root.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Cancel')!.click()
+    await settleEditor()
+    await vi.waitFor(() => expect(app.where().path).toBe(`/recipes/${soupId}`))
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('undoes with Ctrl+Z, but leaves typing in a field to the browser', async () => {
+    const app = await open({})
+    await openRow(app.root, 'Edit 4 garlic')
+    const field = findField(app.root, 'ingredientGroups[0].lines[1].text')
+    await typeInto(field, '5 garlic')
+    await pressKey(field, 'z', { ctrlKey: true })
+    expect(field.value).toBe('5 garlic')
+    await pressButton(app.root, 'Done')
+    await pressKey(document.activeElement!, 'z', { metaKey: true })
+    expect(findRowNames(app.root)).toContain('Edit 4 garlic')
+  })
+
+  it('puts a heading above a line', async () => {
+    const app = await open({})
+    await openRow(app.root, 'Edit ½ to 1 tsp chilli flakes')
+    await chooseFromMenu(findMenuButton(app.root, 'More for Ingredient 3 of ingredient group 1')!, 'Put a heading above')
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('ingredientGroups[1].name'))
+    await typeInto(document.activeElement as HTMLInputElement, 'Spices')
+    await pressButton(app.root, 'Done')
+    const names = findRowNames(app.root)
+    expect(names.indexOf('Edit heading Spices')).toBe(names.indexOf('Edit ½ to 1 tsp chilli flakes') - 1)
+  })
+
+  it('moves the lines up when their heading is removed', async () => {
+    const app = await open({})
+    await openRow(app.root, 'Edit heading Finish')
+    await pressButton(app.root, 'Remove heading Finish')
+    expect(findRowNames(app.root)).not.toContain('Edit heading Finish')
+    expect(findAnnouncement(app.root)).toBe('Finish removed. 1 line moved to Soup.')
+  })
+
+  it('focuses the first row left when an empty first heading is removed', async () => {
+    const app = await open({ ingredientGroups: [{ ...soup.ingredientGroups[0]!, lines: [] }, soup.ingredientGroups[1]!] })
+    await openRow(app.root, 'Edit heading Soup')
+    await pressButton(app.root, 'Remove heading Soup')
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit heading Finish')
+  })
+
+  it('reads what it makes and the times as typed, and keeps an untouched yield', async () => {
+    const stored = { amount: { numerator: 6, denominator: 1 }, amountTo: { numerator: 8, denominator: 1 }, unit: 'servings' }
+    const app = await open({ yield: stored })
+    expect(findField(app.root, 'yield').value).toBe('6 to 8 servings')
+    await typeInto(findField(app.root, 'prepMinutes'), '75')
+    findField(app.root, 'prepMinutes').blur()
+    await settleEditor()
+    expect(findField(app.root, 'prepMinutes').value).toBe('1 hr 15 min')
+    await save(app)
+    expect(await readSent<RecipeUpdate>(app, 'PUT')).toMatchObject({ yield: stored, prepMinutes: 75 })
+  })
+
+  it('refuses a time it cannot read at the field', async () => {
+    const app = await open({})
+    await typeInto(findField(app.root, 'cookMinutes'), 'soon')
+    await save(app)
+    expect(app.root.textContent).toContain('Enter the cook time such as 45 min or 1 hr 15 min, or leave it empty.')
+    expect(document.activeElement?.getAttribute('name')).toBe('cookMinutes')
+  })
+
+  it('opens a refused line with its parts and focuses the field', async () => {
+    const app = await open({})
+    await openRow(app.root, 'Edit 4 garlic')
+    await pressButton(app.root, 'Change the parts')
+    await typeInto(findField(app.root, 'ingredientGroups[0].lines[1].quantity'), 'lots')
+    await pressButton(app.root, 'Done')
+    await save(app)
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('ingredientGroups[0].lines[1].quantity'))
+  })
+
+  it('adds an ingredient to a step from the menu and takes it off again', async () => {
+    const app = await open({})
+    await openRow(app.root, 'Edit step 2: Add the lentils.')
+    await chooseFromMenu(findNamedButton(app.root, 'Add an ingredient to step 2')!, 'olive oil')
+    await settleEditor()
+    expect(findField<HTMLTextAreaElement>(app.root, 'stepGroups[0].steps[1]').value).toBe('Add the lentils. (olive oil)')
+    await pressButton(app.root, 'Take olive oil off this step')
+    expect(findNamedButton(app.root, 'Take olive oil off this step')).toBeUndefined()
+  })
+
+  it('starts a new recipe with one blank line open, and names a missing title', async () => {
+    const app = await open()
+    expect(app.root.querySelectorAll('[data-open-item]')).toHaveLength(1)
+    expect(document.activeElement?.getAttribute('name')).not.toBe(lineName)
+    await save(app)
+    expect(app.root.textContent).toContain('Enter a title for the recipe.')
+    expect(document.activeElement?.getAttribute('name')).toBe('title')
+
+    await typeInto(findField(app.root, 'title'), 'Flatbread')
+    await typeInto(findField(app.root, lineName), '1 cup flour')
+    await save(app)
+    expect((await readSent<NewRecipe>(app, 'POST')).ingredientGroups![0]!.lines).toHaveLength(1)
+  })
+})

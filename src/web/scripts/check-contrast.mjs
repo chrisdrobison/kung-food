@@ -12,6 +12,7 @@ const scope = `--kf-ground: #ffffff; --kf-surface: #ffffff; --kf-sunken: #ffffff
     --kf-accent-soft-ink: #000000; --ui-error: #000000; --kf-line-strong: #000000; --kf-focus: #000000;
     --kf-good-ink: #000000; --kf-good-bg: #ffffff; --kf-caution-ink: #000000; --kf-caution-bg: #ffffff;
     --kf-bad-ink: #000000; --kf-bad-bg: #ffffff;
+    --kf-on-picture: #000000; --kf-on-picture-ink: #ffffff;
     --kf-tint: #ffffff; --kf-cook: #000000; --kf-on-cook: #ffffff; --kf-cook-text: #000000;
     ${[1, 2, 3, 4, 5, 6].map((n) => `--kf-person-${n}: #ffffff;`).join(' ')}
     ${['citrus', 'mushroom', 'fish', 'bowl', 'loaf', 'cake', 'poultry', 'meat', 'leaf', 'noodles', 'egg', 'root', 'cup'].map((name) => `--kf-cover-${name}: #ffffff; --kf-cover-${name}-ink: #000000;`).join(' ')}`

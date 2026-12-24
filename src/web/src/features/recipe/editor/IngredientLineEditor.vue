@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import AppAlert from '@/ui/AppAlert.vue'
-import AppDragHandle from '@/ui/AppDragHandle.vue'
+import AppButton from '@/ui/AppButton.vue'
 import AppField from '@/ui/AppField.vue'
-import AppIcon from '@/ui/AppIcon.vue'
-import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
+import type { MenuItem } from '@/ui/AppMenu.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import { buildSortAttributes } from '@/ui/sortable'
+import { describeLine, formatShownLine } from './describeLine'
+import GutterGrip from './GutterGrip.vue'
 import LinkRecipeDialog from './LinkRecipeDialog.vue'
-import type { IngredientGroupDraft, LineDraft, RecipeEditor } from './recipeEditor'
-import { getMoveDelta, useEditorMoves } from './useEditorMoves'
+import type { Delta } from './moves'
+import OpenItem from './OpenItem.vue'
+import { needsCheck, type IngredientGroupDraft, type LineDraft, type RecipeEditor } from './recipeEditor'
 import { unitOptions } from './unitOptions'
+import { getMoveDelta, useEditorMoves } from './useEditorMoves'
+import { useOpenItem } from './useOpenItem'
 
 const props = defineProps<{
   editor: RecipeEditor
@@ -19,37 +22,42 @@ const props = defineProps<{
   path: string
   label: string
   groupLabel: string
-  placeholder: boolean
+  canUp: boolean
+  canDown: boolean
+  /** Whether a heading can be put above this line. */
+  splittable: boolean
   errors: Record<string, string>
   /** Present when the line may be linked to a recipe; names the recipe being edited, which cannot be chosen. */
   linking?: { recipeId?: string }
 }>()
 
-const emit = defineEmits<{ enter: []; remove: [] }>()
+defineEmits<{ enter: [] }>()
 
 const moves = useEditorMoves()
 const { ingredients } = moves
+const open = useOpenItem()
 
-// The flag stays until the reviewer has named a food for the line.
-const originalLabel = computed(() =>
-  props.line.imported?.file ? 'From the file' : props.line.imported?.pasted ? 'As pasted' : 'As written on the page',
-)
-const doubtful = computed(() => props.line.imported?.doubtful === true)
-const stillUnsure = computed(() => props.line.imported?.unsure === true && props.line.chips.food.trim() === '')
+const isOpen = computed(() => open.isOpen(props.line.key))
+const shown = computed(() => describeLine(props.line))
+const words = computed(() => formatShownLine(props.line))
+const blank = computed(() => props.line.text.trim() === '')
+const checking = computed(() => needsCheck(props.line))
+const doubt = computed(() => (props.line.imported?.suggestedByAi ? 'ai' : props.line.imported?.unsure ? 'unsure' : 'doubtful'))
+const source = computed(() => (props.line.imported?.file ? 'File' : props.line.imported?.pasted ? 'Text' : 'Page'))
 
-// A line the reader doubted, or AI suggested, shows its parts from the start so they are checked.
-const parts = ref(props.line.imported?.suggestedByAi === true || stillUnsure.value || doubtful.value)
-const showing = computed(() => props.line.readable && parts.value)
-const partError = computed(() => ['quantity', 'unit', 'food', 'note'].some((part) => props.errors[`${props.path}.${part}`]))
+const partNames = ['quantity', 'unit', 'food', 'note'] as const
+const partError = computed(() => partNames.some((part) => props.errors[`${props.path}.${part}`]))
+const rowErrors = computed(() => Object.entries(props.errors).filter(([name]) => name.startsWith(`${props.path}.`) && !name.endsWith('.subRecipeId')))
+// An unsure line with no food starts with its parts, so they can be filled in.
+const parts = ref(props.line.imported?.unsure === true && props.line.chips.food.trim() === '')
 watch(partError, (failed) => failed && (parts.value = true), { immediate: true, flush: 'sync' })
+const showingParts = computed(() => props.line.readable && parts.value)
 
 const picking = ref(false)
+const grip = computed(() => ({ kind: 'ingredient', label: `Move ${props.label} of ${props.groupLabel}. Press Alt with the up or down arrow to move it.` }))
 
-const name = computed(() => `${props.label} of ${props.groupLabel}`)
-const items = computed<MenuItem[]>(() => [
-  ...(props.line.readable
-    ? [{ label: parts.value ? 'Hide the parts' : 'Show the parts', icon: parts.value ? 'lucide:chevron-up' : 'lucide:chevron-down', onSelect: () => (parts.value = !parts.value) } as MenuItem]
-    : []),
+const menu = computed<MenuItem[]>(() => [
+  ...(props.splittable && !blank.value ? [{ label: 'Put a heading above', icon: 'lucide:heading', onSelect: putHeadingAbove } as MenuItem] : []),
   ...(props.linking
     ? props.line.subRecipe
       ? [
@@ -58,14 +66,22 @@ const items = computed<MenuItem[]>(() => [
         ]
       : [{ label: 'Link a recipe', icon: 'lucide:link', onSelect: () => (picking.value = true) } as MenuItem]
     : []),
-  { label: 'Remove', icon: 'lucide:trash-2', danger: true, onSelect: () => emit('remove') },
 ])
+
+function putHeadingAbove() {
+  open.current.value = null
+  const group = props.editor.splitAt('ingredient', props.line.key)
+  if (group) return open.openItem('ingredient-heading', group.key)
+}
+
+const step = (delta: Delta) => ingredients.stepItem(props.line, delta)
+const remove = () => open.remove(props.line.key, () => props.editor.removeLine(props.group, props.line))
 
 function onKeydown(event: KeyboardEvent) {
   const delta = getMoveDelta(event)
-  if (delta === null || props.placeholder) return
+  if (delta === null) return
   event.preventDefault()
-  ingredients.stepItem(props.line, delta)
+  step(delta)
 }
 
 function paste(event: ClipboardEvent) {
@@ -77,102 +93,104 @@ function paste(event: ClipboardEvent) {
 </script>
 
 <template>
-  <li v-bind="buildSortAttributes('ingredient', line.key)" class="space-y-2" @keydown="onKeydown" @paste="paste">
-    <div class="flex items-center gap-1">
-      <AppDragHandle
-        v-if="!placeholder"
-        kind="ingredient"
-        :aria-label="`Move ${label} of ${groupLabel}. Press Alt with the up or down arrow to move it.`"
-      />
-      <span v-else class="min-w-(--kf-control-sm)" />
-      <AppField
-        class="min-w-0 flex-1"
-        :label="label"
-        hide-label
-        :model-value="line.text"
-        :name="`${path}.text`"
-        :error="errors[`${path}.text`]"
-        autocomplete="off"
-        @update:model-value="editor.setLineText(line, $event)"
-        @keydown.enter.prevent="$emit('enter')"
-      />
-      <AppMenu :label="`More for ${name}`" :items="items" />
-    </div>
-    <div v-if="showing" role="group" :aria-label="`Parts of ${label}`" class="ml-8 grid grid-cols-2 gap-2 rounded-lg bg-sunken p-2 sm:grid-cols-4" data-parts>
-      <div data-chip>
+  <li
+    v-bind="buildSortAttributes('ingredient', line.key)"
+    :data-item="line.key"
+    class="group/item relative border-t border-line"
+    @keydown="onKeydown"
+    @paste="paste"
+  >
+    <GutterGrip kind="ingredient" :label="grip.label" />
+
+    <OpenItem
+      v-if="isOpen"
+      class="my-1"
+      :grip="grip"
+      :remove-label="blank ? 'Remove this line' : `Remove ${words}`"
+      :can-up="canUp"
+      :can-down="canDown"
+      :menu="menu"
+      :menu-label="`More for ${label} of ${groupLabel}`"
+      @up="step(-1)"
+      @down="step(1)"
+      @remove="remove"
+      @done="open.close()"
+    >
+      <div @focusout="editor.leave(line, 'text')">
         <AppField
-          label="Quantity"
-          :model-value="line.chips.quantity"
-          :name="`${path}.quantity`"
-          :error="errors[`${path}.quantity`]"
+          :label="label"
+          hide-label
+          placeholder="2 tbsp olive oil"
+          :model-value="line.text"
+          :name="`${path}.text`"
+          :error="errors[`${path}.text`]"
           autocomplete="off"
-          @update:model-value="editor.setChip(line, 'quantity', $event)"
+          @update:model-value="editor.setLineText(line, $event)"
+          @keydown.enter.prevent="$emit('enter')"
         />
       </div>
-      <div data-chip>
-        <AppSelect
-          label="Unit"
-          :options="unitOptions"
-          :model-value="line.chips.unit"
-          :name="`${path}.unit`"
-          :error="errors[`${path}.unit`]"
-          @update:model-value="editor.setChip(line, 'unit', $event)"
+
+      <div v-if="showingParts" role="group" :aria-label="`Parts of ${label}`" class="mt-2 grid grid-cols-2 gap-2" data-parts>
+        <div data-chip @focusout="editor.leave(line, 'quantity')">
+          <AppField label="Quantity" :model-value="line.chips.quantity" :name="`${path}.quantity`" :error="errors[`${path}.quantity`]" autocomplete="off" @update:model-value="editor.setChip(line, 'quantity', $event)" />
+        </div>
+        <div data-chip>
+          <AppSelect label="Unit" :options="unitOptions" :model-value="line.chips.unit" :name="`${path}.unit`" :error="errors[`${path}.unit`]" @update:model-value="editor.setChip(line, 'unit', $event)" />
+        </div>
+        <div data-chip @focusout="editor.leave(line, 'food')">
+          <AppField label="Food" :model-value="line.chips.food" :name="`${path}.food`" :error="errors[`${path}.food`]" autocomplete="off" @update:model-value="editor.setChip(line, 'food', $event)" />
+        </div>
+        <div data-chip @focusout="editor.leave(line, 'note')">
+          <AppField label="Note" :model-value="line.chips.note" :name="`${path}.note`" :error="errors[`${path}.note`]" autocomplete="off" @update:model-value="editor.setChip(line, 'note', $event)" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-x-3 text-sm">
+        <p v-if="blank" class="py-2 text-ink-muted">Paste a whole list and it splits into lines.</p>
+        <p v-else-if="!line.readable" class="py-2 text-ink-muted" data-saved-as-typed>Saved as typed</p>
+        <p v-else-if="!showingParts" class="flex flex-wrap gap-x-3 py-2 text-ink-muted" data-read-back>
+          <span v-if="shown.amount">Amount <strong class="text-ink">{{ shown.amount }}</strong></span>
+          <span v-if="line.chips.food">Food <strong class="text-ink">{{ line.chips.food }}</strong></span>
+          <span v-if="line.chips.note">Note <strong class="text-ink">{{ line.chips.note }}</strong></span>
+        </p>
+        <AppButton
+          v-if="line.readable && !blank"
+          class="ml-auto"
+          variant="quiet"
+          small
+          :label="parts ? 'Hide the parts' : 'Change the parts'"
+          @click="parts = !parts"
         />
       </div>
-      <div data-chip>
-        <AppField
-          label="Food"
-          :model-value="line.chips.food"
-          :name="`${path}.food`"
-          :error="errors[`${path}.food`]"
-          autocomplete="off"
-          @update:model-value="editor.setChip(line, 'food', $event)"
-        />
+      <p v-if="line.replaced" class="text-sm text-ink-muted">The text changed, so its parts were read again.</p>
+      <p v-if="line.subRecipe" class="text-sm text-ink-muted" data-sub-recipe>Recipe: {{ line.subRecipe.title }}</p>
+      <p v-if="errors[`${path}.subRecipeId`]" class="text-sm text-error" role="alert" data-sub-recipe-error>{{ errors[`${path}.subRecipeId`] }}</p>
+      <div v-if="line.imported" class="flex flex-wrap items-center gap-2 py-1 text-sm" data-imported-line :data-line-to-check="checking ? doubt : undefined">
+        <p class="min-w-0 break-words text-ink-muted">{{ source }}: “<span data-original>{{ line.imported.original }}</span>”</p>
+        <AppButton v-if="checking" class="ml-auto" variant="caution" small label="Looks right" :aria-label="`Looks right: ${words}`" @click="editor.markChecked(line)" />
       </div>
-      <div data-chip>
-        <AppField
-          label="Note"
-          :model-value="line.chips.note"
-          :name="`${path}.note`"
-          :error="errors[`${path}.note`]"
-          autocomplete="off"
-          @update:model-value="editor.setChip(line, 'note', $event)"
-        />
+    </OpenItem>
+
+    <div v-else :class="checking ? '-mx-3 rounded-[10px] bg-tone-caution px-3' : ''">
+      <button
+        type="button"
+        data-row
+        class="kf-focus-host flex min-h-11 w-full flex-wrap content-center items-center gap-x-3.5 py-2 text-left"
+        :aria-label="`Edit ${words}`"
+        @click="open.openItem('line', line.key)"
+      >
+        <span class="w-19.5 shrink-0 font-bold tabular-nums">{{ shown.amount }}</span>
+        <span class="min-w-0 flex-1 break-words">{{ shown.name }}</span>
+        <span v-if="line.subRecipe" class="basis-full text-sm text-ink-muted" data-sub-recipe>Recipe: {{ line.subRecipe.title }}</span>
+      </button>
+      <p v-for="[name, message] in rowErrors" :key="name" class="pb-2 text-sm text-error" data-row-error>{{ message }}</p>
+      <p v-if="errors[`${path}.subRecipeId`]" class="pb-2 text-sm text-error" role="alert" data-sub-recipe-error>{{ errors[`${path}.subRecipeId`] }}</p>
+      <div v-if="checking" class="flex flex-wrap items-center gap-2 pb-2 text-[0.9375rem] text-(--kf-caution-ink) sm:pl-23" data-imported-line :data-line-to-check="doubt">
+        <p class="min-w-0 flex-1 break-words">{{ source }}: “<span data-original>{{ line.imported!.original }}</span>”</p>
+        <AppButton variant="caution" small label="Looks right" :aria-label="`Looks right: ${words}`" @click="editor.markChecked(line)" />
       </div>
     </div>
-    <p v-else-if="!line.readable && line.text.trim()" class="ml-8 text-sm text-ink-muted" data-saved-as-typed>Saved as typed</p>
-    <p v-if="line.subRecipe" class="ml-8 text-sm text-ink-muted" data-sub-recipe>Uses the recipe {{ line.subRecipe.title }}</p>
-    <p v-if="errors[`${path}.subRecipeId`]" class="ml-8 text-sm text-error" role="alert" data-sub-recipe-error>{{ errors[`${path}.subRecipeId`] }}</p>
-    <div v-if="line.imported" class="ml-8 space-y-1 text-sm" data-imported-line>
-      <template v-if="line.imported.suggestedByAi">
-        <p data-ai-line class="flex items-start gap-2 font-medium text-ink">
-          <AppIcon name="lucide:sparkles" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>Suggested by AI: check it against the original.</span>
-        </p>
-        <p data-original class="text-ink-muted">{{ originalLabel }}: {{ line.imported.original }}</p>
-      </template>
-      <template v-else-if="stillUnsure">
-        <p data-unsure class="flex items-start gap-2 font-medium text-ink">
-          <AppIcon name="lucide:triangle-alert" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>Not sure about this line: check it against the original.</span>
-        </p>
-        <p data-original class="text-ink-muted">{{ originalLabel }}: {{ line.imported.original }}</p>
-      </template>
-      <template v-else-if="doubtful">
-        <p data-doubtful class="flex items-start gap-2 font-medium text-ink">
-          <AppIcon name="lucide:triangle-alert" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>Check this line: the app may have read it wrongly.</span>
-        </p>
-        <p data-original class="text-ink-muted">{{ originalLabel }}: {{ line.imported.original }}</p>
-      </template>
-      <details v-else>
-        <summary class="min-h-(--kf-target) cursor-pointer py-2 text-ink-muted">{{ originalLabel }}</summary>
-        <p data-original class="pb-2 text-ink-muted">{{ line.imported.original }}</p>
-      </details>
-    </div>
-    <AppAlert v-if="line.replaced" tone="caution" class="ml-8">
-      The text changed, so its parts were read again.
-    </AppAlert>
+
     <LinkRecipeDialog v-if="linking" v-model:open="picking" :exclude-id="linking.recipeId" @choose="editor.setLineRecipe(line, $event)" />
   </li>
 </template>

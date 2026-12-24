@@ -90,6 +90,7 @@ function onKeydown(event: KeyboardEvent) {
       v-model="model"
       :name="name"
       :rows="rows"
+      autoresize
       :disabled="disabled"
       size="md"
       class="w-full"

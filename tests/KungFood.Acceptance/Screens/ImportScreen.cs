@@ -17,7 +17,8 @@ public sealed class ImportScreen(Device device)
     private ILocator SourcePanel => Main.GetByRole(AriaRole.Region, new() { Name = "The page" });
 
     private ILocator UnsureLine =>
-        Main.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Not sure about this line" });
+        Main.Locator("li[data-item]")
+            .Filter(new() { Has = device.Page.Locator("[data-line-to-check='unsure']") });
 
     public async Task StartImportAsync()
     {
@@ -169,22 +170,13 @@ public sealed class ImportScreen(Device device)
 
     public async Task ShouldShowDraftAsync(string title, int ingredients, int steps)
     {
-        await Expect(
-                Main.GetByRole(AriaRole.Heading, new() { Name = "Review the imported recipe" })
-            )
+        await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = "New recipe", Exact = true }))
             .ToBeVisibleAsync();
         await Expect(Main.GetByRole(AriaRole.Textbox, new() { Name = "Title" }))
             .ToHaveValueAsync(title);
-        await Expect(
-                Main.GetByRole(
-                    AriaRole.Textbox,
-                    new() { NameRegex = new Regex(@"^Ingredient \d+$") }
-                )
-            )
+        await Expect(Main.Locator("[data-editor-list='ingredient'] li[data-item]"))
             .ToHaveCountAsync(ingredients);
-        await Expect(
-                Main.GetByRole(AriaRole.Combobox, new() { NameRegex = new Regex(@"^Step \d+$") })
-            )
+        await Expect(Main.Locator("[data-editor-list='step'] li[data-item]"))
             .ToHaveCountAsync(steps);
         _importPage = device.Page.Url;
     }
@@ -215,18 +207,18 @@ public sealed class ImportScreen(Device device)
     public async Task ShouldFlagTheLineAsync(string originalText)
     {
         await Expect(UnsureLine).ToHaveCountAsync(1);
-        await Expect(UnsureLine).ToContainTextAsync($"As written on the page: {originalText}");
+        await Expect(UnsureLine).ToContainTextAsync($"Page: “{originalText}”");
     }
 
     public async Task ShouldNotFlagAnyLineAsync() => await Expect(UnsureLine).ToHaveCountAsync(0);
 
     public async Task FillTheFlaggedLineAsync(string quantity, string food)
     {
-        await UnsureLine
-            .GetByRole(AriaRole.Textbox, new() { Name = "Quantity", Exact = true })
+        await UnsureLine.Locator("[data-row]").ClickAsync();
+        var open = Main.Locator("[data-open-item]");
+        await open.GetByRole(AriaRole.Textbox, new() { Name = "Quantity", Exact = true })
             .FillAsync(quantity);
-        await UnsureLine
-            .GetByRole(AriaRole.Textbox, new() { Name = "Food", Exact = true })
+        await open.GetByRole(AriaRole.Textbox, new() { Name = "Food", Exact = true })
             .FillAsync(food);
     }
 
@@ -247,11 +239,16 @@ public sealed class ImportScreen(Device device)
         int total
     )
     {
-        await Expect(Main.GetByLabel("Servings", new() { Exact = true })).ToHaveValueAsync(amount);
-        await Expect(Main.GetByLabel("Unit (optional)")).ToHaveValueAsync(unit);
-        await Expect(Main.GetByLabel("Prep, minutes")).ToHaveValueAsync($"{prep}");
-        await Expect(Main.GetByLabel("Cook, minutes")).ToHaveValueAsync($"{cook}");
-        await Expect(Main.GetByLabel("Total, minutes")).ToHaveValueAsync($"{total}");
+        foreach (
+            var (label, text) in new[]
+            {
+                ("Makes", $"{amount} {unit}"),
+                ("Prep", $"{prep} min"),
+                ("Cook", $"{cook} min"),
+                ("Total", $"{total} min"),
+            }
+        )
+            await Expect(Main.GetByLabel(label, new() { Exact = true })).ToHaveValueAsync(text);
     }
 
     public Task ShouldShowTheFactAsync(string fact, string text) =>

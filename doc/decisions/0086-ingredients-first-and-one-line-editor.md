@@ -39,3 +39,5 @@ Epic 340, issue 343. After [0085](0085-side-bar-leads-to-cookbooks-and-tags.md) 
 3. **Showing Change order as a button on the cookbook page.** It is a rare act and would be a second button beside the filled one.
 
 Added later: see [0173](0173-the-recipe-page-and-how-it-went.md): the header, the buttons and the "Cooked" section of points 1, 2 and 9 are replaced, and "History" is called "Versions".
+
+Added later: see [0180](0180-the-recipe-page-is-the-editor.md): point 7, the editor, is replaced.

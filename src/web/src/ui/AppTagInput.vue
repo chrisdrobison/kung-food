@@ -19,6 +19,9 @@ const props = defineProps<{
   name?: string
   maxlength?: number
   disabled?: boolean
+  placeholder?: string
+  /** A short field with only a line under it, named but with no label drawn. */
+  underline?: boolean
 }>()
 
 const emit = defineEmits<{ submit: [text: string]; pick: [label: string]; remove: [label: string]; announce: [message: string] }>()
@@ -86,14 +89,15 @@ async function remove(label: string) {
 </script>
 
 <template>
-  <UFormField :label="label" :hint="hint" :error="error" :ui="{ label: 'block flex-1 pb-1', container: 'mt-0' }">
+  <UFormField :label="label" :hint="hint" :error="error" :ui="{ label: underline ? 'sr-only' : 'block flex-1 pb-1', container: 'mt-0' }">
     <div class="flex flex-wrap items-center gap-2 pointer-coarse:gap-3">
       <ul v-if="tags.length > 0" class="contents" data-tag-chips>
         <li
           v-for="tag in tags"
           :key="tag"
           data-tag-chip
-          class="flex min-h-(--kf-chip) items-center gap-1 rounded-full bg-sunken pr-0.5 pl-3 text-ink ring-1 ring-line"
+          class="flex min-h-(--kf-chip) items-center gap-1 rounded-full pr-0.5 pl-3 text-ink ring-1"
+          :class="underline ? 'text-sm font-semibold ring-line-strong' : 'bg-sunken ring-line'"
         >
           <span class="break-all">{{ tag }}</span>
           <button
@@ -115,9 +119,11 @@ async function remove(label: string) {
         :disabled="disabled"
         autocomplete="off"
         enterkeyhint="done"
+        :placeholder="placeholder"
+        :variant="underline ? 'none' : 'outline'"
         size="md"
-        class="min-w-40 flex-1"
-        :ui="{ base: 'min-h-[max(var(--kf-control),var(--kf-hit))] px-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text)' }"
+        :class="underline ? 'w-28' : 'min-w-40 flex-1'"
+        :ui="{ base: underline ? 'min-h-11 rounded-none border-b border-line-strong px-0 text-sm md:text-sm' : 'min-h-[max(var(--kf-control),var(--kf-hit))] px-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text)' }"
         role="combobox"
         aria-autocomplete="list"
         :aria-expanded="open"
