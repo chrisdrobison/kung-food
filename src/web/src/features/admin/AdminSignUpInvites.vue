@@ -1,37 +1,41 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { toFailure } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppField from '@/ui/AppField.vue'
 import AppInfo from '@/ui/AppInfo.vue'
+import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { loadSignUpInvites, makeInvite, revokeInvite, buildSignUpInviteLink, type SignUpInvites } from './adminSignUpInvitesSource'
 import {
+  cancelLabel,
   copyLabel,
+  doneLabel,
   emailLabel,
+  emailPlaceholder,
   emptyText,
+  formatCancelAriaLabel,
   formatInvitee,
+  formatInviteTerms,
+  formatLinkLabel,
+  formatSentNotice,
   heading,
   infoLabel,
   infoText,
-  linkLabel,
   loadFailedText,
   makeLabel,
   notSentText,
   onceText,
-  formatRevokeAriaLabel,
-  revokeLabel,
+  panelSentence,
   sendEmailLabel,
-  formatSentNotice,
-  formatInviteExpiry,
   submitLabel,
 } from './adminSignUpInvitesText'
 
 const toast = useAppToast()
-const root = ref<HTMLElement | null>(null)
+const body = useTemplateRef<HTMLElement>('body')
 const loaded = ref<SignUpInvites | null>(null)
 const loadFailed = ref(false)
 const failure = ref<string | null>(null)
@@ -42,6 +46,10 @@ const email = ref('')
 const sendEmail = ref(false)
 const link = ref<string | null>(null)
 const notSent = ref(false)
+/** Who the shown link is for; empty for anyone. */
+const linkFor = ref('')
+/** Goes up each time the panel closes, so an answer can tell it is for an earlier one. */
+let closings = 0
 
 const typed = computed(() => email.value.trim() !== '')
 const mayEmail = computed(() => loaded.value?.canEmail === true && typed.value)
@@ -56,31 +64,34 @@ async function load() {
   }
 }
 
-function open() {
-  making.value = true
+watch(making, (open) => {
+  if (open) return
+  closings++
   link.value = null
   notSent.value = false
-}
+  email.value = ''
+  sendEmail.value = false
+  failure.value = null
+})
 
 async function make() {
   if (working.value) return
   working.value = true
   failure.value = null
-  link.value = null
-  notSent.value = false
   const asked = sendEmail.value && mayEmail.value
   const to = email.value.trim()
+  const askedIn = closings
   try {
     const made = await makeInvite(to, asked)
-    link.value = buildSignUpInviteLink(made.token, window.location.origin)
     if (made.emailed) toast.say(formatSentNotice(to))
-    else notSent.value = asked
-    email.value = ''
-    sendEmail.value = false
-    making.value = false
+    if (askedIn === closings) {
+      linkFor.value = to
+      link.value = buildSignUpInviteLink(made.token, window.location.origin)
+      notSent.value = asked && !made.emailed
+    }
     await load()
     await nextTick()
-    root.value?.querySelector<HTMLElement>('[data-sign-up-invite-link]')?.focus()
+    if (askedIn === closings) body.value?.querySelector<HTMLElement>('[data-sign-up-invite-link]')?.focus()
   } catch (error) {
     failure.value = toFailure(error).message
   } finally {
@@ -89,7 +100,7 @@ async function make() {
 }
 
 async function copy() {
-  const field = root.value?.querySelector<HTMLInputElement>('[data-sign-up-invite-link]') ?? null
+  const field = body.value?.querySelector<HTMLInputElement>('[data-sign-up-invite-link]') ?? null
   try {
     await navigator.clipboard.writeText(link.value ?? '')
   } catch {
@@ -97,7 +108,7 @@ async function copy() {
   }
 }
 
-async function revoke(id: string) {
+async function cancel(id: string) {
   if (working.value) return
   working.value = true
   failure.value = null
@@ -113,39 +124,46 @@ async function revoke(id: string) {
 </script>
 
 <template>
-  <section ref="root" class="mt-8 max-w-md space-y-3" data-sign-up-invites>
-    <div class="flex items-center gap-1">
-      <h2 class="font-semibold">{{ heading }}</h2>
-      <AppInfo :label="infoLabel">{{ infoText }}</AppInfo>
-    </div>
-    <AppAlert v-if="loadFailed" tone="caution">{{ loadFailedText }}</AppAlert>
-    <template v-else-if="loaded">
-
-      <AppButton v-if="!making" variant="secondary" :label="makeLabel" data-sign-up-invite-open @click="open" />
-      <form v-else class="space-y-3" novalidate @submit.prevent="make">
-        <AppField v-model="email" :label="emailLabel" type="email" name="email" autocomplete="off" />
-        <AppCheckbox v-if="mayEmail" v-model="sendEmail" :label="sendEmailLabel" />
-        <AppButton type="submit" :label="submitLabel" :loading="working" />
-      </form>
-
-      <div v-if="link" class="space-y-3" data-sign-up-invite-made>
-        <AppAlert v-if="notSent" tone="caution">{{ notSentText }}</AppAlert>
-        <AppField :label="linkLabel" :model-value="link" readonly autocomplete="off" :input-attrs="{ 'data-sign-up-invite-link': '' }" />
-        <AppButton variant="secondary" :label="copyLabel" @click="copy" />
-        <p class="text-ink-muted">{{ onceText }}</p>
+  <section class="mt-6" data-sign-up-invites>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1">
+        <h2 class="text-2xl">{{ heading }}</h2>
+        <AppInfo :label="infoLabel">{{ infoText }}</AppInfo>
       </div>
-
-      <ul v-if="loaded.invites.length" class="divide-y divide-line">
-        <li v-for="invite in loaded.invites" :key="invite.id" class="flex items-center justify-between gap-3 py-2" data-sign-up-invite>
-          <dl class="min-w-0 space-y-0.5 break-words text-sm">
-            <div class="flex gap-2"><dt class="text-ink-muted">For</dt><dd>{{ formatInvitee(invite.email) }}</dd></div>
-            <div class="flex gap-2"><dt class="text-ink-muted">Made by</dt><dd>{{ invite.madeBy }}</dd></div>
-            <div class="flex gap-2"><dt class="text-ink-muted">Stops working</dt><dd>{{ formatInviteExpiry(invite.expiresAt) }}</dd></div>
-          </dl>
-          <AppButton variant="quiet" class="shrink-0" :label="revokeLabel" :aria-label="formatRevokeAriaLabel(invite.email)" :disabled="working" @click="revoke(invite.id)" />
+      <AppButton v-if="loaded" :variant="making ? 'secondary' : 'primary'" icon="lucide:plus" :label="makeLabel" data-sign-up-invite-open @click="making = true" />
+    </div>
+    <AppAlert v-if="loadFailed" class="mt-2" tone="caution">{{ loadFailedText }}</AppAlert>
+    <template v-else-if="loaded">
+      <ul v-if="loaded.invites.length" class="mt-2 border-t border-line">
+        <li v-for="invite in loaded.invites" :key="invite.id" class="flex items-center justify-between gap-3 border-b border-line py-2.5" data-sign-up-invite>
+          <div class="min-w-0 [overflow-wrap:anywhere]">
+            <p class="font-semibold">{{ formatInvitee(invite.email) }}</p>
+            <p class="text-sm text-ink-muted">{{ formatInviteTerms(invite) }}</p>
+          </div>
+          <AppButton variant="secondary" class="shrink-0" :label="cancelLabel" :aria-label="formatCancelAriaLabel(invite.email)" :disabled="working" @click="cancel(invite.id)" />
         </li>
       </ul>
-      <p v-else class="text-ink-muted">{{ emptyText }}</p>
+      <p v-else class="mt-2 border-t border-line pt-3 text-ink-muted">{{ emptyText }}</p>
     </template>
+
+    <AppSidePanel v-model:open="making" :title="makeLabel" beside>
+      <div ref="body" data-sign-up-invite-panel>
+        <form v-if="!link" id="sign-up-invite-form" class="space-y-3" novalidate @submit.prevent="make">
+          <AppField v-model="email" :label="emailLabel" :placeholder="emailPlaceholder" type="email" name="email" autocomplete="off" />
+          <AppCheckbox v-if="mayEmail" v-model="sendEmail" :label="sendEmailLabel" />
+          <p class="text-ink-muted">{{ panelSentence }}</p>
+        </form>
+        <div v-else class="space-y-3" data-sign-up-invite-made>
+          <AppAlert v-if="notSent" tone="caution">{{ notSentText }}</AppAlert>
+          <AppField :label="formatLinkLabel(linkFor)" :model-value="link" readonly autocomplete="off" :input-attrs="{ 'data-sign-up-invite-link': '' }" />
+          <AppButton variant="secondary" :label="copyLabel" icon="lucide:copy" @click="copy" />
+          <p class="text-ink-muted">{{ onceText }}</p>
+        </div>
+      </div>
+      <template #foot>
+        <AppButton v-if="!link" class="flex-1" :label="submitLabel" :loading="working" @click="make" />
+        <AppButton v-else class="flex-1" :label="doneLabel" @click="making = false" />
+      </template>
+    </AppSidePanel>
   </section>
 </template>

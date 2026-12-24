@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminAccount, AdminAccountList } from '@/api'
-import { describeAction } from '@/features/admin/adminActivityText'
 import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
-import { chooseFromMenu, findMenuButton, readMenuEntries } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, readDialogText } from '@/test/queries'
+import { readText } from '@/test/queries'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 const apps: { unmount(): void }[] = []
@@ -26,6 +24,9 @@ const makeAccount = (id: string, email: string, isInstanceAdmin = false): AdminA
 const anaAccount = makeAccount(ana.id, ana.email, true)
 const ben = makeAccount('11111111-0000-4000-8000-000000000002', 'ben@example.test')
 
+/** Finds the dialog on top: an admin's stands over the account's panel. */
+const findDialog = () => [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1) ?? null
+const readDialogText = () => readText(findDialog())
 const press = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!
 const field = () => findDialog()!.querySelector<HTMLInputElement>('input[name="confirm-email"]')!
 const typeInto = async (value: string) => {
@@ -200,17 +201,22 @@ describe('deleting your own account', () => {
 })
 
 describe('deleting an account as an admin', () => {
-  it('adds Delete account last to every row’s menu, one’s own included', async () => {
-    const app = await openAdminPage()
+  const findRow = (app: { root: HTMLElement }, email: string) => [...app.root.querySelectorAll<HTMLElement>('[data-account]')].find((row) => row.textContent?.includes(email))
 
-    expect((await readMenuEntries(findMenuButton(app.root, `Actions for ${ben.email}`)!)).map((e) => e.textContent?.trim())).toEqual(['Make admin', 'Disable account', 'Delete account'])
-    expect((await readMenuEntries(findMenuButton(app.root, `Actions for ${ana.email}`)!)).map((e) => e.textContent?.trim())).toEqual(['Remove admin', 'Delete account'])
-  })
+  /** Opens the account's panel and its Delete dialog, and waits for what would be deleted with it. */
+  async function openDeletion(app: Awaited<ReturnType<typeof openAdminPage>>, account: AdminAccount) {
+    findRow(app, account.email)!.click()
+    const findDelete = () => [...document.querySelectorAll<HTMLElement>('[data-account-panel] button')].find((b) => readText(b) === 'Delete')
+    await vi.waitFor(() => expect(findDelete()).toBeTruthy())
+    findDelete()!.click()
+    await vi.waitFor(() => expect(readDialogText()).toContain(`Delete ${account.email}?`))
+    await vi.waitFor(() => expect(app.requests.some((r) => r.url.endsWith(`/api/admin/accounts/${account.id}/deletion`))).toBe(true))
+  }
 
   it('names the account, says what goes and lists the households deleted with it', async () => {
     const app = await openAdminPage({}, ['The Smiths'])
 
-    await chooseFromMenu(findMenuButton(app.root, `Actions for ${ben.email}`)!, 'Delete account')
+    await openDeletion(app, ben)
     await vi.waitFor(() => expect(readDialogText()).toContain('Also deleted'))
 
     expect(readDialogText()).toContain('Delete ben@example.test?')
@@ -227,9 +233,7 @@ describe('deleting an account as an admin', () => {
       'GET /api/admin/accounts': () => Response.json({ accounts: gone ? [anaAccount] : [anaAccount, ben], total: gone ? 1 : 2, page: 1, pageSize: 50 }),
     })
 
-    await chooseFromMenu(findMenuButton(app.root, `Actions for ${ben.email}`)!, 'Delete account')
-    await vi.waitFor(() => expect(press('Cancel')).toBeTruthy())
-    await vi.waitFor(() => expect(app.requests.some((r) => r.url.endsWith(`/api/admin/accounts/${ben.id}/deletion`))).toBe(true))
+    await openDeletion(app, ben)
     expect(press('Delete account').disabled).toBe(true)
     await typeInto('Ben@Example.test')
     await vi.waitFor(() => expect(press('Delete account').disabled).toBe(false))
@@ -237,27 +241,22 @@ describe('deleting an account as an admin', () => {
 
     await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(await posts(app, `/api/admin/accounts/${ben.id}/deletion`)[0]!.json()).toEqual({ email: 'Ben@Example.test' })
-    await vi.waitFor(() => expect(findMenuButton(app.root, `Actions for ${ben.email}`)).toBeFalsy())
+    await vi.waitFor(() => expect(findRow(app, ben.email)).toBeUndefined())
     expect(app.where().path).toBe('/admin/accounts')
     expect(JSON.parse(localStorage.getItem('kf-last-sign-in')!).accountId).toBe(ana.id)
   })
 
-  it('signs an admin out after deleting their own account from the row', async () => {
+  it('signs an admin out after deleting their own account', async () => {
     const app = await openAdminPage({
       [`POST /api/admin/accounts/${ana.id}/deletion`]: () => new Response(null, { status: 204 }),
       'POST /api/auth/sign-out': () => makeProblemResponse(401, 'unauthorised', 'Sign in.'),
     })
 
-    await chooseFromMenu(findMenuButton(app.root, `Actions for ${ana.email}`)!, 'Delete account')
-    await vi.waitFor(() => expect(app.requests.some((r) => r.url.endsWith(`/api/admin/accounts/${ana.id}/deletion`))).toBe(true))
+    await openDeletion(app, anaAccount)
     await typeInto(ana.email)
     await vi.waitFor(() => expect(press('Delete account').disabled).toBe(false))
     press('Delete account').click()
 
     await vi.waitFor(() => expect(app.where().name).toBe('sign-in'))
-  })
-
-  it('words the Activity entry', () => {
-    expect(describeAction('account-deleted')).toBe('Deleted account')
   })
 })

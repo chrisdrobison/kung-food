@@ -26,7 +26,10 @@ internal static class AdminMapping
                     check.MissingCount,
                     check.MissingBytes
                 )
-                : null
+                : null,
+            summary.ModelCeilingUse.ToContract(),
+            [.. summary.HouseholdsToCheck.Households.Select(ToContract)],
+            summary.HouseholdsToCheck.Total
         );
 
     public static AdminAccountList ToAccountList(this Domain.Admin.AdminAccountPage page) =>
@@ -36,31 +39,53 @@ internal static class AdminMapping
         new(settings.ModelBudgetUsd, settings.StorageQuotaMb, settings.ModelCeilingUsd);
 
     public static AdminHouseholdList ToHouseholdList(this Domain.Admin.AdminHouseholdPage page) =>
+        new([.. page.Households.Select(ToDetail)], page.Total, page.Page, page.PageSize);
+
+    public static AdminHousehold ToDetail(this Domain.Admin.AdminHousehold h) =>
         new(
-            [
-                .. page.Households.Select(h => new AdminHousehold(
-                    h.Id,
-                    h.Name,
-                    h.OwnerEmails,
-                    h.MemberCount,
-                    h.EaterCount,
-                    h.RecipeCount,
-                    h.RecipePhotoCount,
-                    h.SpentUsd,
-                    h.BudgetUsd,
-                    h.HasOwnBudget,
-                    h.CreatedAt,
-                    h.Suspended,
-                    h.Deleting,
-                    h.StorageUsedBytes,
-                    h.StorageQuotaBytes,
-                    h.HasOwnStorageQuota
-                )),
-            ],
-            page.Total,
-            page.Page,
-            page.PageSize
+            h.Id,
+            h.Name,
+            h.OwnerEmails,
+            h.MemberCount,
+            h.EaterCount,
+            h.RecipeCount,
+            h.RecipePhotoCount,
+            h.SpentUsd,
+            h.BudgetUsd,
+            h.HasOwnBudget,
+            h.CreatedAt,
+            h.Suspended,
+            h.Deleting,
+            h.StorageUsedBytes,
+            h.StorageQuotaBytes,
+            h.HasOwnStorageQuota,
+            h.BudgetUse.ToContract(),
+            h.StorageUse.ToContract(),
+            h.DefaultBudgetUsd,
+            h.DefaultStorageQuotaBytes
         );
+
+    private static AdminHouseholdToCheck ToContract(this Domain.Admin.HouseholdUse household) =>
+        new(
+            household.Id,
+            household.Name,
+            household.Suspended,
+            household.SpentUsd,
+            household.BudgetUsd,
+            household.BudgetUse.ToContract(),
+            household.StorageUsedBytes,
+            household.StorageQuotaBytes,
+            household.StorageUse.ToContract()
+        );
+
+    private static LimitUse ToContract(this Domain.Admin.LimitUse use) =>
+        use switch
+        {
+            Domain.Admin.LimitUse.Fine => LimitUse.Fine,
+            Domain.Admin.LimitUse.Close => LimitUse.Close,
+            Domain.Admin.LimitUse.Reached => LimitUse.Reached,
+            _ => throw new ArgumentOutOfRangeException(nameof(use)),
+        };
 
     public static AdminActionList ToActionList(this Domain.Admin.AdminActionPage page) =>
         new([.. page.Entries.Select(ToContract)], page.Total, page.Page, page.PageSize);
@@ -108,6 +133,7 @@ internal static class AdminMapping
             entry.Id,
             entry.AdminAccountId,
             entry.AdminEmail,
+            entry.AdminName,
             entry.Action switch
             {
                 Domain.Admin.AdminActionKind.AdminGranted => AdminActionKind.AdminGranted,

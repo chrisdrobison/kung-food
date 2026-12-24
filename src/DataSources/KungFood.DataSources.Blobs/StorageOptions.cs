@@ -8,7 +8,7 @@ public sealed class StorageOptions
 {
     public const string Section = "Storage";
 
-    /// <summary>What one household may store, in whole megabytes (1 MB is 1,048,576 bytes), from 1 to 1048576; 0 is no limit. The starting value: a default saved on the admin Settings page wins, and a household's own quota wins over both.</summary>
+    /// <summary>What one household may store, in whole megabytes (1 MB is 1,048,576 bytes), from 1 to 1048576; 0 is no limit. The starting value: a default saved on the admin Limits page wins, and a household's own quota wins over both.</summary>
     public int HouseholdQuotaMb { get; init; } = 1024;
 
     public static StorageOptions From(IConfiguration configuration) =>

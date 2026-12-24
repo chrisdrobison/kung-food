@@ -370,6 +370,49 @@
         }
       }
     },
+    "/api/admin/households/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Reads one household as the list shows it, also when it is suspended or being deleted. Never shows its content.",
+        "operationId": "GetAdminHousehold",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The household.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminHousehold"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/households/{id}/suspended": {
       "put": {
         "tags": [
@@ -16382,6 +16425,7 @@
           "id",
           "adminAccountId",
           "adminEmail",
+          "adminName",
           "action",
           "targetKind",
           "targetId",
@@ -16404,6 +16448,13 @@
           "adminEmail": {
             "type": "string",
             "description": "The admin\u0027s email as it was then."
+          },
+          "adminName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The admin\u0027s display name now; null when that account no longer exists."
           },
           "action": {
             "description": "What was done.",
@@ -16526,7 +16577,11 @@
           "deleting",
           "storageUsedBytes",
           "storageQuotaBytes",
-          "hasOwnStorageQuota"
+          "hasOwnStorageQuota",
+          "budgetUse",
+          "storageUse",
+          "defaultBudgetUsd",
+          "defaultStorageQuotaBytes"
         ],
         "type": "object",
         "properties": {
@@ -16642,6 +16697,33 @@
           "hasOwnStorageQuota": {
             "type": "boolean",
             "description": "Whether \u0060storageQuotaBytes\u0060 is its own."
+          },
+          "budgetUse": {
+            "description": "How full the budget is with this month\u0027s spend.",
+            "$ref": "#/components/schemas/LimitUse"
+          },
+          "storageUse": {
+            "description": "How full the storage quota is.",
+            "$ref": "#/components/schemas/LimitUse"
+          },
+          "defaultBudgetUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The server\u0027s default monthly model budget.",
+            "format": "double"
+          },
+          "defaultStorageQuotaBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The server\u0027s default storage quota; null is no limit.",
+            "format": "int64"
           }
         },
         "description": "A household in the admin Households list: its size and what it spent, never what is in it."
@@ -16742,6 +16824,81 @@
         },
         "description": "A household\u0027s own storage quota."
       },
+      "AdminHouseholdToCheck": {
+        "required": [
+          "id",
+          "name",
+          "suspended",
+          "spentUsd",
+          "budgetUsd",
+          "budgetUse",
+          "storageUsedBytes",
+          "storageQuotaBytes",
+          "storageUse"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The household\u0027s id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The household\u0027s name."
+          },
+          "suspended": {
+            "type": "boolean",
+            "description": "Whether an instance admin has suspended it."
+          },
+          "spentUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What its model calls came to this calendar month (UTC), in US dollars.",
+            "format": "double"
+          },
+          "budgetUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The monthly model budget it has: its own, else the server\u0027s default.",
+            "format": "double"
+          },
+          "budgetUse": {
+            "description": "How full that budget is.",
+            "$ref": "#/components/schemas/LimitUse"
+          },
+          "storageUsedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "What its photos, files and archives take, exactly, in bytes.",
+            "format": "int64"
+          },
+          "storageQuotaBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The storage quota it has: its own, else the server\u0027s default; null is no limit.",
+            "format": "int64"
+          },
+          "storageUse": {
+            "description": "How full that quota is.",
+            "$ref": "#/components/schemas/LimitUse"
+          }
+        },
+        "description": "A household the admin Overview says to look at: it is at or near a limit, or suspended."
+      },
       "AdminOverview": {
         "required": [
           "accounts",
@@ -16755,7 +16912,10 @@
           "spendUsd",
           "spendMonthStart",
           "modelCeilingUsd",
-          "storageCheck"
+          "storageCheck",
+          "modelCeilingUse",
+          "householdsToCheck",
+          "householdsToCheckTotal"
         ],
         "type": "object",
         "properties": {
@@ -16860,6 +17020,26 @@
                 "$ref": "#/components/schemas/AdminOverviewStorageCheck"
               }
             ]
+          },
+          "modelCeilingUse": {
+            "description": "How full the ceiling is with this month\u0027s spend.",
+            "$ref": "#/components/schemas/LimitUse"
+          },
+          "householdsToCheck": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminHouseholdToCheck"
+            },
+            "description": "At most ten households not being deleted: those that reached a limit, then those close to one, then the suspended ones, each group by name. A suspended one is listed once, with the suspended."
+          },
+          "householdsToCheckTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many households there are to check, listed or not.",
+            "format": "int32"
           }
         },
         "description": "What the admin Overview page counts."
@@ -20153,6 +20333,15 @@
           }
         },
         "description": "A food on hand that was kept off the shopping list."
+      },
+      "LimitUse": {
+        "enum": [
+          "fine",
+          "close",
+          "reached"
+        ],
+        "type": "string",
+        "description": "How full a limit is. No limit, or a limit of 0, is always fine."
       },
       "LineFit": {
         "enum": [

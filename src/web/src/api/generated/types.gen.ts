@@ -248,6 +248,10 @@ export type AdminActionEntry = {
      */
     adminEmail: string;
     /**
+     * The admin's display name now; null when that account no longer exists.
+     */
+    adminName: null | string;
+    /**
      * What was done.
      */
     action: AdminActionKind;
@@ -368,6 +372,22 @@ export type AdminHousehold = {
      * Whether `storageQuotaBytes` is its own.
      */
     hasOwnStorageQuota: boolean;
+    /**
+     * How full the budget is with this month's spend.
+     */
+    budgetUse: LimitUse;
+    /**
+     * How full the storage quota is.
+     */
+    storageUse: LimitUse;
+    /**
+     * The server's default monthly model budget.
+     */
+    defaultBudgetUsd: number | string;
+    /**
+     * The server's default storage quota; null is no limit.
+     */
+    defaultStorageQuotaBytes: null | number | string;
 };
 
 /**
@@ -423,6 +443,48 @@ export type AdminHouseholdStorageQuota = {
 };
 
 /**
+ * A household the admin Overview says to look at: it is at or near a limit, or suspended.
+ */
+export type AdminHouseholdToCheck = {
+    /**
+     * The household's id.
+     */
+    id: string;
+    /**
+     * The household's name.
+     */
+    name: string;
+    /**
+     * Whether an instance admin has suspended it.
+     */
+    suspended: boolean;
+    /**
+     * What its model calls came to this calendar month (UTC), in US dollars.
+     */
+    spentUsd: number | string;
+    /**
+     * The monthly model budget it has: its own, else the server's default.
+     */
+    budgetUsd: number | string;
+    /**
+     * How full that budget is.
+     */
+    budgetUse: LimitUse;
+    /**
+     * What its photos, files and archives take, exactly, in bytes.
+     */
+    storageUsedBytes: number | string;
+    /**
+     * The storage quota it has: its own, else the server's default; null is no limit.
+     */
+    storageQuotaBytes: null | number | string;
+    /**
+     * How full that quota is.
+     */
+    storageUse: LimitUse;
+};
+
+/**
  * What the admin Overview page counts.
  */
 export type AdminOverview = {
@@ -471,6 +533,18 @@ export type AdminOverview = {
      */
     modelCeilingUsd: null | number | string;
     storageCheck: null | AdminOverviewStorageCheck;
+    /**
+     * How full the ceiling is with this month's spend.
+     */
+    modelCeilingUse: LimitUse;
+    /**
+     * At most ten households not being deleted: those that reached a limit, then those close to one, then the suspended ones, each group by name. A suspended one is listed once, with the suspended.
+     */
+    householdsToCheck: Array<AdminHouseholdToCheck>;
+    /**
+     * How many households there are to check, listed or not.
+     */
+    householdsToCheckTotal: number | string;
 };
 
 /**
@@ -2310,6 +2384,11 @@ export type LeftOutFoodDetail = {
      */
     low: boolean;
 };
+
+/**
+ * How full a limit is. No limit, or a limit of 0, is always fine.
+ */
+export type LimitUse = 'fine' | 'close' | 'reached';
 
 /**
  * What the pantry says of one ingredient line of a recipe.
@@ -5503,6 +5582,36 @@ export type ListAdminHouseholdsResponses = {
 };
 
 export type ListAdminHouseholdsResponse = ListAdminHouseholdsResponses[keyof ListAdminHouseholdsResponses];
+
+export type GetAdminHouseholdData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/admin/households/{id}';
+};
+
+export type GetAdminHouseholdErrors = {
+    /**
+     * The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.
+     */
+    404: ProblemDetails;
+};
+
+export type GetAdminHouseholdError = GetAdminHouseholdErrors[keyof GetAdminHouseholdErrors];
+
+export type GetAdminHouseholdResponses = {
+    /**
+     * The household.
+     */
+    200: AdminHousehold;
+};
+
+export type GetAdminHouseholdResponse = GetAdminHouseholdResponses[keyof GetAdminHouseholdResponses];
 
 export type ResumeHouseholdData = {
     body?: never;

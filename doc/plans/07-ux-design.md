@@ -58,6 +58,7 @@ Saffron means caution, the avatar and the "new in cookbooks" mark, and cook mode
 - The current destination has `aria-current="page"` and semibold text on a pale ground, so it never relies on colour alone. A recipe page keeps Recipes current.
 - Recipe panels follow their container, not the window: from 900 px of content width two columns that share the width 2 to 3, the ingredients (at least 20 rem, kept in view while the page scrolls) and the instructions with the notes under them; tabs (Ingredients, Instructions and, when there are notes, Notes) below. At 1360 px the sidebar leaves about 1120 px, so two columns; at 390 px, tabs with the bottom bar showing. See [ADR 0086](../decisions/0086-ingredients-first-and-one-line-editor.md).
 - A "Skip to content" link is the first focus stop and moves focus to `main`.
+- The admin pages have bars of their own in blue: a side bar, or on a phone a top bar and a tab bar ([ADR 0186](../decisions/0186-admin-in-blue-with-what-needs-a-look-first.md)).
 
 ### Light theme
 

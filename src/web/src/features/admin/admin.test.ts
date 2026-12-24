@@ -25,7 +25,11 @@ const buildSignedInRoutes = (account: object) => ({
     spendMonthStart: '2026-12-01T00:00:00Z',
     modelCeilingUsd: null,
     storageCheck: null,
+    modelCeilingUse: 'fine',
+    householdsToCheck: [],
+    householdsToCheckTotal: 0,
   }),
+  'GET /api/admin/activity': () => Response.json({ entries: [], total: 0, page: 1, pageSize: 50 }),
 })
 
 const findAllAdminLinks = (root: HTMLElement) =>
@@ -99,13 +103,59 @@ describe('the admin route', () => {
     const app = await open('/admin', buildSignedInRoutes(ana), true)
 
     expect(app.where().path).toBe('/admin')
-    expect(app.root.querySelector('header')?.textContent).toContain('Kung Food admin')
     expect(app.root.querySelector('h1')?.textContent).toBe('Overview')
-    expect(app.root.textContent).toContain('1 admin')
-    const back = [...app.root.querySelectorAll('a')].find((a) => a.textContent?.includes('Back to Kung Food'))
-    expect(back?.getAttribute('href')).toBe('/recipes')
-    expect([...app.root.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).toEqual(['Overview', 'Accounts', 'Households', 'Sign-ups', 'Settings', 'Activity'])
+    const navigation = app.root.querySelector('nav[aria-label="Admin"]')!
+    expect([...navigation.querySelectorAll('a')].map((a) => a.textContent?.trim())).toEqual(['Overview', 'Households', 'Accounts', 'Sign-ups', 'Limits', 'Activity', 'Back to Kung Food'])
+    expect(navigation.textContent).toContain(window.location.host)
+    expect(navigation.querySelector('a[aria-current="page"]')?.textContent?.trim()).toBe('Overview')
     expect(app.root.textContent).not.toContain('Cookbooks')
+  })
+
+  it('has a top bar and five tabs on a phone, with Overview current on the Activity page too', async () => {
+    stubViewport(390)
+    const app = await open('/admin/activity', buildSignedInRoutes(ana), true)
+
+    expect(app.root.querySelector('header')?.textContent).toContain('Admin')
+    expect(app.root.querySelector('header a')?.textContent).toBe('Back to Kung Food')
+    const tabs = [...app.root.querySelectorAll('nav[aria-label="Admin"] a')]
+    expect(tabs.map((a) => a.textContent?.trim())).toEqual(['Overview', 'Households', 'Accounts', 'Sign-ups', 'Limits'])
+    expect(tabs.map((a) => a.getAttribute('aria-current'))).toEqual(['page', null, null, null, null])
+  })
+
+  it('is blue while an admin page is open, and green again after leaving', async () => {
+    stubViewport(1280)
+    const app = await open('/admin', buildSignedInRoutes(ana), true)
+    expect(document.documentElement.classList.contains('kf-admin')).toBe(true)
+
+    await app.router.push('/account')
+    await app.settle()
+
+    expect(document.documentElement.classList.contains('kf-admin')).toBe(false)
+  })
+
+  it('colours the browser’s bar as the admin bar, and puts it back on leaving', async () => {
+    stubViewport(390)
+    document.head.innerHTML = '<meta name="theme-color" content="#173f30"><style>.kf-admin { --kf-bar: #17344e; }</style>'
+    const meta = document.head.querySelector('meta')!
+    const app = await open('/admin', buildSignedInRoutes(ana), true)
+    expect(meta.content).toBe('#17344e')
+
+    await app.router.push('/account')
+    await app.settle()
+
+    expect(meta.content).toBe('#173f30')
+    document.head.innerHTML = ''
+  })
+
+  it('skips to the content past the admin navigation', async () => {
+    stubViewport(1280)
+    const app = await open('/admin', buildSignedInRoutes(ana), true)
+
+    ;[...app.root.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Skip to content')!.click()
+
+    const focused = document.activeElement!
+    expect(focused.querySelector('h1')?.textContent).toBe('Overview')
+    expect(focused.querySelector('nav')).toBeNull()
   })
 
   it('shows the not-found page at the same address for someone who is not an instance admin', async () => {
@@ -114,7 +164,7 @@ describe('the admin route', () => {
 
     expect(app.where().fullPath).toBe('/admin')
     expect(app.root.textContent).toContain('Page not found.')
-    expect(app.root.textContent).not.toContain('Kung Food admin')
+    expect(app.root.textContent).not.toContain('Back to Kung Food')
     const home = [...app.root.querySelectorAll('a')].find((a) => a.textContent?.includes('Back to recipes'))
     expect(home?.getAttribute('href')).toBe('/recipes')
     expect(app.requests.some((r) => new URL(r.url).pathname === '/api/admin/overview')).toBe(false)

@@ -89,7 +89,7 @@ public static class HouseholdScopeAllowList
             [typeof(IsInstanceAdmin)] =
                 "Asks whether an account has authority over the whole server, which is above every household.",
             [typeof(GetAdminOverview)] =
-                "Counts what the whole server holds for an instance admin, who works above every household and reads no household's content.",
+                "Counts what the whole server holds for an instance admin, who works above every household; it reads households' names, spend and stored bytes and no household's content.",
             [typeof(ListAdminAccounts)] =
                 "Lists the accounts of the whole server for an instance admin, who works above every household; it reads each account's household names and roles and nothing inside a household.",
             [typeof(ListAdminActions)] =
@@ -114,6 +114,8 @@ public static class HouseholdScopeAllowList
                 "Withdraws a sign-up invite, which belongs to no household; the admin who does it is the account that signed in, not a member of a household.",
             [typeof(CheckSignUpInvite)] =
                 "Asked by a visitor who has no account or household yet, whether the invite's token still works.",
+            [typeof(GetAdminHousehold)] =
+                "Reads one household of the whole server for an instance admin, who works above every household; it reads what the list of households reads and nothing else inside it.",
             [typeof(ListAdminHouseholds)] =
                 "Lists the households of the whole server for an instance admin, who works above every household; it reads names, owners' emails, counts and spend, never a title or anything else inside a household.",
             [typeof(GetServerSettings)] =
@@ -184,7 +186,7 @@ public static class HouseholdScopeAllowList
         new(
             typeof(IAdminOverviewRepository),
             null,
-            "Counts and sums the accounts, households, stored bytes and model spend of the whole server, for an instance admin, who is above every household; it reads no name or content."
+            "Counts and sums the accounts, households, stored bytes and model spend of the whole server, for an instance admin, who is above every household; it reads households' names and no content."
         ),
         new(
             typeof(IModelBudgetRepository),

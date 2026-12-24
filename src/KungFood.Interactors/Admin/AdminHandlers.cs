@@ -55,6 +55,8 @@ public static class AdminHandlers
         IModelCeilingRepository ceilings,
         ISignUpInviteRepository invites,
         IStorageCheckRepository checks,
+        ModelBudgets budgets,
+        StorageQuotas quotas,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -62,6 +64,13 @@ public static class AdminHandlers
         var now = clock.GetUtcNow();
         var month = new UsageMonth(now);
         var counts = await overview.GetCountsAsync(month, cancellationToken);
+        var defaultBudgetUsd = (
+            await budgets.GetDefaultBudgetAsync(cancellationToken)
+        ).MonthlyCapUsd;
+        var defaultQuota = await quotas.GetDefaultQuotaAsync(cancellationToken);
+        var households = (await overview.ListHouseholdUseAsync(month, cancellationToken)).Select(
+            h => h.ApplyDefaults(defaultBudgetUsd, defaultQuota)
+        );
         return Result.Ok(
             new AdminOverviewSummary(
                 counts.Accounts,
@@ -75,7 +84,8 @@ public static class AdminHandlers
                 counts.SpendUsd,
                 month.Start,
                 await ceilings.FindSavedCeilingAsync(cancellationToken),
-                await checks.FindLatestAsync(StorageCheckKind.Reconcile, cancellationToken)
+                await checks.FindLatestAsync(StorageCheckKind.Reconcile, cancellationToken),
+                HouseholdCheckRules.ChooseHouseholds(households)
             )
         );
     }
@@ -114,6 +124,25 @@ public static class AdminHandlers
                 cancellationToken
             )
         );
+
+    public static async Task<Result<AdminHousehold>> Handle(
+        GetAdminHousehold query,
+        IAdminHouseholdRepository households,
+        ModelBudgets budgets,
+        StorageQuotas quotas,
+        TimeProvider time,
+        CancellationToken cancellationToken
+    ) =>
+        await households.FindAsync(
+            query.Id,
+            new UsageMonth(time.GetUtcNow()),
+            (await budgets.GetDefaultBudgetAsync(cancellationToken)).MonthlyCapUsd,
+            await quotas.GetDefaultQuotaAsync(cancellationToken),
+            cancellationToken
+        )
+            is { } household
+            ? Result.Ok(household)
+            : Result.Fail<AdminHousehold>(new NoSuchHousehold());
 
     public static async Task<Result<ServerSettingsSummary>> Handle(
         GetServerSettings query,

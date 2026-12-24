@@ -38,7 +38,7 @@ public class AdminOverTheApi
                         3_000,
                         3.5m,
                         new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
-                        20m,
+                        3.5m,
                         new StorageCheck(
                             StorageCheckKind.Reconcile,
                             new DateTimeOffset(2026, 12, 20, 14, 5, 0, TimeSpan.Zero),
@@ -48,6 +48,10 @@ public class AdminOverTheApi
                             12_000,
                             1,
                             2_000
+                        ),
+                        new HouseholdsToCheck(
+                            [new HouseholdUse(Ben, "Hill house", true, 4.5m, 5m, 100, null)],
+                            11
                         )
                     )
                 )
@@ -72,7 +76,28 @@ public class AdminOverTheApi
                 "spendMonthStart",
                 "modelCeilingUsd",
                 "storageCheck",
+                "modelCeilingUse",
+                "householdsToCheck",
+                "householdsToCheckTotal",
             ]);
+        await Assert.That(body.GetProperty("modelCeilingUse").GetString()).IsEqualTo("reached");
+        await Assert.That(body.GetProperty("householdsToCheckTotal").GetInt32()).IsEqualTo(11);
+        var household = body.GetProperty("householdsToCheck").EnumerateArray().Single();
+        await Assert
+            .That(household.EnumerateObject().Select(p => p.Name))
+            .IsEquivalentTo([
+                "id",
+                "name",
+                "suspended",
+                "spentUsd",
+                "budgetUsd",
+                "budgetUse",
+                "storageUsedBytes",
+                "storageQuotaBytes",
+                "storageUse",
+            ]);
+        await Assert.That(household.GetProperty("budgetUse").GetString()).IsEqualTo("close");
+        await Assert.That(household.GetProperty("storageUse").GetString()).IsEqualTo("fine");
         await Assert.That(body.GetProperty("accounts").GetInt32()).IsEqualTo(12);
         await Assert.That(body.GetProperty("disabledAccounts").GetInt32()).IsEqualTo(1);
         await Assert.That(body.GetProperty("instanceAdmins").GetInt32()).IsEqualTo(3);
@@ -85,7 +110,7 @@ public class AdminOverTheApi
         await Assert
             .That(body.GetProperty("spendMonthStart").GetDateTimeOffset())
             .IsEqualTo(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
-        await Assert.That(body.GetProperty("modelCeilingUsd").GetDecimal()).IsEqualTo(20m);
+        await Assert.That(body.GetProperty("modelCeilingUsd").GetDecimal()).IsEqualTo(3.5m);
         var check = body.GetProperty("storageCheck");
         await Assert.That(check.GetProperty("unrecordedCount").GetInt32()).IsEqualTo(4);
         await Assert.That(check.GetProperty("unrecordedBytes").GetInt64()).IsEqualTo(12_000);

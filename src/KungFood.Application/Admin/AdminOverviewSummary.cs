@@ -16,6 +16,7 @@ namespace KungFood.Application.Admin;
 /// <param name="SpendMonthStart">The first instant of that month, in UTC.</param>
 /// <param name="ModelCeilingUsd">The server's monthly model ceiling for every household together; null when none is saved.</param>
 /// <param name="LatestStorageCheck">The latest reconcile of the bucket with the ledger, or null when none has run.</param>
+/// <param name="HouseholdsToCheck">The households at or near a limit, or suspended.</param>
 public sealed record AdminOverviewSummary(
     int Accounts,
     int DisabledAccounts,
@@ -28,5 +29,10 @@ public sealed record AdminOverviewSummary(
     decimal SpendUsd,
     DateTimeOffset SpendMonthStart,
     decimal? ModelCeilingUsd,
-    StorageCheck? LatestStorageCheck
-);
+    StorageCheck? LatestStorageCheck,
+    HouseholdsToCheck HouseholdsToCheck
+)
+{
+    /// <summary>Judges the month's spend against the server's ceiling.</summary>
+    public LimitUse ModelCeilingUse => LimitUseRules.JudgeUse(SpendUsd, ModelCeilingUsd);
+}

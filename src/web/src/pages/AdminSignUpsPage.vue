@@ -41,16 +41,18 @@ async function choose(next: string | undefined) {
 </script>
 
 <template>
-  <div>
+  <div class="max-w-160">
     <h1 class="text-title font-semibold">Sign-ups</h1>
     <AppAlert v-if="loadFailed" class="mt-3" tone="caution">{{ loadFailedText }}</AppAlert>
-    <section v-else-if="mode" class="mt-3 max-w-md space-y-3">
-      <div class="flex items-center gap-1">
-        <h2 class="font-semibold">{{ groupLabel }}</h2>
-        <AppInfo :label="infoLabel">{{ infoText }}</AppInfo>
-      </div>
-      <AppRadioGroup :label="groupLabel" :options="options" :model-value="mode" @update:model-value="choose" />
-    </section>
-    <AdminSignUpInvites v-if="!loadFailed" />
+    <template v-else>
+      <section v-if="mode" class="mt-4 space-y-2">
+        <div class="flex items-center gap-1">
+          <h2 class="text-2xl">{{ groupLabel }}</h2>
+          <AppInfo :label="infoLabel">{{ infoText }}</AppInfo>
+        </div>
+        <AppRadioGroup :label="groupLabel" :options="options" :model-value="mode" side-by-side @update:model-value="choose" />
+      </section>
+      <AdminSignUpInvites />
+    </template>
   </div>
 </template>

@@ -34,6 +34,8 @@ const groups = useCookbooksAndTagsStore()
 const activity = useCookbookActivity()
 const shopping = useShoppingCount()
 const { takeUndo } = useAppToast()
+/** Skips to the page: past a navigation the page's own layout draws, when it marks where its content begins. */
+const focusContent = () => (main.value?.querySelector<HTMLElement>('[data-skip-target]') ?? main.value)?.focus()
 // An Undo belongs to the household and the account it was offered in.
 const stopTakingUndo = [onHouseholdChanged(takeUndo), onOfflineCleared(takeUndo)]
 const signedIn = computed(() => session.status === 'signedIn' || session.mayWorkOffline)
@@ -78,7 +80,7 @@ const tabItems = computed(() =>
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-3"
-      @click.prevent="main?.focus()"
+      @click.prevent="focusContent"
     >
       Skip to content
     </a>

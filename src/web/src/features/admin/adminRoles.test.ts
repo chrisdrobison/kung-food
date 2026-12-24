@@ -2,11 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminAccount, AdminAccountList } from '@/api'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
-import { chooseFromMenu, findMenuButton } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, readDialogText } from '@/test/queries'
+import { readText } from '@/test/queries'
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
 const apps: { unmount(): void }[] = []
@@ -48,8 +47,19 @@ const open = async (extra: Extra = {}, me: () => object = () => ana) => {
   return app
 }
 
-const press = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label))!.click()
-const menuFor = (app: Awaited<ReturnType<typeof open>>, email: string) => findMenuButton(app.root, `Actions for ${email}`)!
+// The panel is a dialog too, so the one asked in front of it is the last.
+const findAsked = () => [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')].filter((d) => !d.querySelector('[data-account-panel]')).at(-1) ?? null
+const readAskedText = () => readText(findAsked())
+const press = (label: string) => [...findAsked()!.querySelectorAll('button')].find((b) => b.textContent?.includes(label))!.click()
+
+/** Opens an account's panel and presses one of its actions. */
+async function chooseFromPanel(app: Awaited<ReturnType<typeof open>>, email: string, label: string) {
+  ;[...app.root.querySelectorAll<HTMLElement>('[data-account]')].find((row) => row.textContent?.includes(email))!.click()
+  const find = () => [...document.body.querySelectorAll<HTMLButtonElement>('[data-account-panel] button')].find((b) => readText(b) === label)
+  await vi.waitFor(() => expect(find()).toBeDefined())
+  find()!.click()
+  await vi.waitFor(() => expect(findAsked()).not.toBeNull())
+}
 const requestsTo = (app: Awaited<ReturnType<typeof open>>, method: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname.endsWith('/admin') )
 
 beforeEach(() => {
@@ -67,24 +77,24 @@ describe('making and removing an admin', () => {
   it('asks "Make ben@example.test an admin?" with what it means, and makes them one on Make admin', async () => {
     const app = await open({ [`POST /api/admin/accounts/${ben.id}/admin`]: () => new Response(null, { status: 204 }) })
 
-    await chooseFromMenu(menuFor(app, ben.email), 'Make admin')
+    await chooseFromPanel(app, ben.email, 'Make admin')
 
-    expect(readDialogText()).toContain('Make ben@example.test an admin?')
-    expect(readDialogText()).toContain('They can manage every account and household on this server.')
+    expect(readAskedText()).toContain('Make ben@example.test an admin?')
+    expect(readAskedText()).toContain('They can manage every account and household on this server.')
     press('Make admin')
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await vi.waitFor(() => expect(findAsked()).toBeNull())
     expect(requestsTo(app, 'POST')).toHaveLength(1)
   })
 
   it('offers Remove admin for an admin and, for one’s own account, warns about losing the admin pages', async () => {
     const app = await open()
 
-    await chooseFromMenu(menuFor(app, ana.email), 'Remove admin')
+    await chooseFromPanel(app, ana.email, 'Remove admin')
 
-    expect(readDialogText()).toContain('Remove admin from ana@example.test?')
-    expect(readDialogText()).toContain('You will lose access to the admin pages.')
+    expect(readAskedText()).toContain('Remove admin from ana@example.test?')
+    expect(readAskedText()).toContain('You will lose access to the admin pages.')
     press('Cancel')
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await vi.waitFor(() => expect(findAsked()).toBeNull())
     expect(requestsTo(app, 'DELETE')).toHaveLength(0)
   })
 
@@ -95,7 +105,7 @@ describe('making and removing an admin', () => {
       () => ({ ...ana, isInstanceAdmin: admin }),
     )
 
-    await chooseFromMenu(menuFor(app, ana.email), 'Remove admin')
+    await chooseFromPanel(app, ana.email, 'Remove admin')
     press('Remove admin')
 
     await vi.waitFor(() => expect(app.where().path).toBe('/'))
@@ -104,7 +114,7 @@ describe('making and removing an admin', () => {
   it('shows the server’s refusal for the last admin in the dialog', async () => {
     const app = await open({ [`DELETE /api/admin/accounts/${ana.id}/admin`]: () => makeProblemResponse(409, 'last-admin', 'The server needs at least one admin.') })
 
-    await chooseFromMenu(menuFor(app, ana.email), 'Remove admin')
+    await chooseFromPanel(app, ana.email, 'Remove admin')
     press('Remove admin')
 
     await expectToast('The server needs at least one admin.')
@@ -119,20 +129,20 @@ describe('making and removing an admin', () => {
       'POST /api/auth/sign-in/finish': () => Response.json(ana),
     })
 
-    await chooseFromMenu(menuFor(app, ben.email), 'Make admin')
+    await chooseFromPanel(app, ben.email, 'Make admin')
     press('Make admin')
-    await vi.waitFor(() => expect(readDialogText()).toContain('Sign in again'))
+    await vi.waitFor(() => expect(readAskedText()).toContain('Sign in again'))
 
-    expect(readDialogText()).toContain('For your safety, sign in again to continue.')
-    const email = findDialog()!.querySelector<HTMLInputElement>('input[type="email"]')!
+    expect(readAskedText()).toContain('For your safety, sign in again to continue.')
+    const email = findAsked()!.querySelector<HTMLInputElement>('input[type="email"]')!
     expect(email.value).toBe('ana@example.test')
     expect(email.readOnly).toBe(true)
-    expect(readDialogText()).toContain('Use a passkey')
-    expect(readDialogText()).toContain('Use your password')
-    expect(readDialogText()).toContain('Continue with Google')
+    expect(readAskedText()).toContain('Use a passkey')
+    expect(readAskedText()).toContain('Use your password')
+    expect(readAskedText()).toContain('Continue with Google')
 
     press('Use a passkey')
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await vi.waitFor(() => expect(findAsked()).toBeNull())
     expect(calls).toBe(2)
   })
 
@@ -143,9 +153,9 @@ describe('making and removing an admin', () => {
       'POST /api/auth/sign-in/finish': () => Response.json({ ...cook, id: ben.id, email: ben.email }),
     })
 
-    await chooseFromMenu(menuFor(app, ben.email), 'Make admin')
+    await chooseFromPanel(app, ben.email, 'Make admin')
     press('Make admin')
-    await vi.waitFor(() => expect(readDialogText()).toContain('Sign in again'))
+    await vi.waitFor(() => expect(readAskedText()).toContain('Sign in again'))
     press('Use a passkey')
 
     await vi.waitFor(() => expect(app.where().path).toBe('/'))
@@ -161,9 +171,9 @@ describe('making and removing an admin', () => {
       'POST /api/auth/sign-in/password': () =>
         ++tries === 1 ? makeProblemResponse(401, 'sign-in-failed', 'That email and password did not sign you in.') : Response.json(ana),
     })
-    await chooseFromMenu(menuFor(app, ben.email), 'Make admin')
+    await chooseFromPanel(app, ben.email, 'Make admin')
     press('Make admin')
-    await vi.waitFor(() => expect(readDialogText()).toContain('Sign in again'))
+    await vi.waitFor(() => expect(readAskedText()).toContain('Sign in again'))
 
     press('Use your password')
     await expectToast(/email and password/)
@@ -172,7 +182,7 @@ describe('making and removing an admin', () => {
     expect(calls).toBe(1)
 
     press('Use your password')
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await vi.waitFor(() => expect(findAsked()).toBeNull())
     expect(calls).toBe(2)
     expect(app.where().path).toBe('/admin/accounts')
   })
@@ -182,13 +192,13 @@ describe('making and removing an admin', () => {
       [`POST /api/admin/accounts/${ben.id}/admin`]: () => makeProblemResponse(403, 'sign-in-again', 'Sign in again to continue.'),
       'POST /api/auth/sign-in/finish': () => makeProblemResponse(401, 'sign-in-failed', 'That passkey did not sign you in.'),
     })
-    await chooseFromMenu(menuFor(app, ben.email), 'Make admin')
+    await chooseFromPanel(app, ben.email, 'Make admin')
     press('Make admin')
-    await vi.waitFor(() => expect(readDialogText()).toContain('Sign in again'))
+    await vi.waitFor(() => expect(readAskedText()).toContain('Sign in again'))
 
     press('Use a passkey')
     await expectToast('That passkey did not sign you in.')
     expect(useSessionStore().status).toBe('signedIn')
-    expect(readDialogText()).toContain('Sign in again')
+    expect(readAskedText()).toContain('Sign in again')
   })
 })

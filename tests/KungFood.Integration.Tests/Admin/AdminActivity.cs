@@ -2,6 +2,7 @@ using FluentResults;
 using KungFood.Application.Admin;
 using KungFood.Domain.Admin;
 using KungFood.Integration.Tests.Accounts;
+using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.UseCases;
 using TUnit.Assertions.Enums;
 
@@ -82,6 +83,25 @@ public class AdminActivity
             .IsEquivalentTo(first.Entries.Select(e => e.Id), CollectionOrdering.Matching);
         await Assert.That(past.Entries).IsEmpty();
         await Assert.That(past.Total).IsEqualTo(51);
+    }
+
+    [Test]
+    public async Task An_entry_names_the_admin_as_they_are_now_and_has_no_name_once_their_account_is_gone()
+    {
+        var email = AccountScenes.CreateEmail("ana");
+        var ana = await App.RegisterAccountAsync(email, "Ana");
+        var ben = await RegisteredAccount.RegisterAsync(App, "Ben");
+        var household = ben.Caller.HouseholdId;
+        App.Clock.Set(Noon);
+        await App.Send<Result>(new SuspendHousehold(ana, household));
+
+        var before = (await ListAsync(target: household)).Entries.Single();
+        await App.Send<Result>(new DeleteAccount(ana, ana, email, Noon.AddMinutes(-1)));
+        var after = (await ListAsync(target: household)).Entries.Single();
+
+        await Assert.That(before.AdminName).IsEqualTo("Ana");
+        await Assert.That(after.AdminName).IsNull();
+        await Assert.That(after.AdminEmail).IsEqualTo(before.AdminEmail);
     }
 
     private async Task<AdminActionPage> ListAsync(

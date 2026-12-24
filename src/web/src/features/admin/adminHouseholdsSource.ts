@@ -1,9 +1,25 @@
-import { clearHouseholdBudget, deleteHousehold, clearHouseholdStorageQuota, listAdminHouseholds, setHouseholdStorageQuota, resumeHousehold, setHouseholdBudget, suspendHousehold, type AdminHouseholdList } from '@/api'
+import {
+  clearHouseholdBudget,
+  clearHouseholdStorageQuota,
+  deleteHousehold,
+  getAdminHousehold,
+  listAdminHouseholds,
+  resumeHousehold,
+  setHouseholdBudget,
+  setHouseholdStorageQuota,
+  suspendHousehold,
+  type AdminHousehold,
+  type AdminHouseholdList,
+} from '@/api'
 
 export type HouseholdSort = 'newest' | 'spend' | 'storage'
 
 export async function loadAdminHouseholds(search: string, sort: HouseholdSort, page: number): Promise<AdminHouseholdList> {
   return (await listAdminHouseholds({ query: { search: search || undefined, sort: sort === 'newest' ? undefined : sort, page } })).data
+}
+
+export async function loadAdminHousehold(householdId: string): Promise<AdminHousehold> {
+  return (await getAdminHousehold({ path: { id: householdId } })).data
 }
 
 export async function saveHouseholdBudget(householdId: string, usd: number): Promise<void> {

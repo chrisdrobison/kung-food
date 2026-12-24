@@ -10,7 +10,7 @@ description: Open and invite-only sign-up modes, household invitations, and admi
 - **Anyone** (default): anyone who can reach the server.
 - **Invite only**: only people with an invitation.
 
-![The admin Sign-ups page](@site/screenshots/455-sign-up-mode/sign-ups-desktop.webp)
+![The admin Sign-ups page](@site/screenshots/579-admin/sign-ups-desktop.webp)
 
 Changes save immediately and are recorded in [Activity](index.md#activity).
 
@@ -32,24 +32,22 @@ Expired, used or withdrawn invitations show **This invitation can't be used.** E
 
 ## Sign-up invites
 
-A **sign-up invite** lets one person create an account with their own household while sign-ups are invite only. Admins create them under **Sign-up invites** on the same page. Each is single-use and expires after 14 days.
+A **sign-up invite** lets one person create an account with their own household while sign-ups are invite only. Admins make them under **Open invites** on the same page. Each is single-use and expires after 14 days.
 
-![The Sign-up invites section with two open invites](@site/screenshots/456-sign-up-invites/sign-up-invites-desktop.webp)
-
-**Make a sign-up invite** opens a form:
+**Make an invite** opens a panel:
 
 - **Email (optional)** restricts the invite to one address. Without it, anyone with the link can use it.
-- **Email the link** sends the invite, if [SMTP is configured](../../configuration/index.md#example-email-for-password-reset) and an address is entered. If sending fails, the invite is still created and the link can be copied.
+- **Email the link** sends the invite, if [SMTP is configured](../../configuration/index.md#example-email-for-password-reset) and an address is entered. If sending fails, the invite is still made and the link can be copied.
 
-The link, `https://your-server/register#<token>`, is shown once. Only a hash of the token is stored, so it can't be shown or re-sent later; create a new invite instead.
+**Make the link** shows `https://your-server/register#<token>` once, with **Copy**, until the panel is closed. Only a hash of the token is stored, so it can't be shown or sent again; make a new invite instead.
 
-![The link just made](@site/screenshots/456-sign-up-invites/sign-up-invites-made-desktop.webp)
+![The link just made](@site/screenshots/579-admin/invite-made-desktop.webp)
 
-The list shows open invites, oldest first, with recipient, creator and expiry. **Revoke** withdraws one immediately. Creating and revoking are recorded in [Activity](index.md#activity); redeeming one isn't.
+The list shows open invites, oldest first, with who each is for, who made it and until when it works. **Cancel** withdraws one at once. Making and cancelling are recorded in [Activity](index.md#activity); redeeming one isn't.
 
 ### Redeeming an invite
 
-The link opens the **Create your account** form. The person signs up by any method and owns a new household. A used, revoked or expired link shows **This invitation can't be used.**
+The link opens the **Create your account** form. The person signs up by any method and owns a new household. A used, cancelled or expired link shows **This invitation can't be used.**
 
 ![The register page opened from an invite that no longer works](@site/screenshots/568-sign-in/dead-invite-desktop.webp)
 
