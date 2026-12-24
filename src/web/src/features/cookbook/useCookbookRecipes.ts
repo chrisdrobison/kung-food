@@ -1,4 +1,4 @@
-import { computed, nextTick, ref } from 'vue'
+import { computed, getCurrentScope, nextTick, onScopeDispose, ref } from 'vue'
 import { ApiProblem, type RecipeListItem } from '@/api'
 import { type Delta, moveGroup, moveItem, stepGroup, stepItem } from '@/features/recipe/editor/moves'
 import { toFailure } from '@/features/recipe/recipeSource'
@@ -32,6 +32,8 @@ import {
   removeSectionFrom,
   renameSectionOf,
   saveOrder,
+  setCoverOf,
+  setDifferentIn,
   suggestSectionsFor,
   suggestTagsFor,
 } from './cookbookSource'
@@ -58,6 +60,8 @@ export interface CookbookRecipeOperations {
   addSuggestedSections?: (sections: SuggestedSection[]) => Promise<SectionIds[]>
   suggestTags?: () => Promise<SuggestedTag[]>
   addSuggestedTags?: (tags: AcceptedTag[]) => Promise<void>
+  setCover?: (recipeId: string) => Promise<void>
+  setDifferent?: (recipeIds: string[], different: boolean) => Promise<void>
 }
 
 /** What came of accepting suggested sections: saved, with the first section touched, or the cookbook was loaded again. */
@@ -96,6 +100,8 @@ export const createOwnCookbookOperations = (cookbookId: string): CookbookRecipeO
   addSuggestedSections: (sections) => addSuggestedSectionsTo(cookbookId, sections),
   suggestTags: () => suggestTagsFor(cookbookId),
   addSuggestedTags: (tags) => addSuggestedTagsTo(cookbookId, tags),
+  setCover: (recipeId) => setCoverOf(cookbookId, recipeId),
+  setDifferent: (recipeIds, different) => setDifferentIn(cookbookId, recipeIds, different),
 })
 
 interface Place {
@@ -105,6 +111,9 @@ interface Place {
 }
 
 const kind = { items: (place: Place) => place.items, isBlank: () => false }
+
+/** For each cookbook on screen, how to read it again: an Undo can be pressed after the page it came from was left. */
+const onScreen = new Map<string, () => Promise<void>>()
 
 /**
  * The recipes of one cookbook in its order, in the sections it has. A change shows at once and is sent in turn; a refused one
@@ -176,6 +185,18 @@ export function useCookbookRecipes(
     layout.value = cloneLayout(confirmed)
   }
 
+  onScreen.set(cookbookId, readAgain)
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      if (onScreen.get(cookbookId) === readAgain) onScreen.delete(cookbookId)
+    })
+
+  /** Has the page that shows the cookbook now read it again, when that is not this one. */
+  async function refreshNewerPage() {
+    const read = onScreen.get(cookbookId)
+    if (read && read !== readAgain) await read().catch(() => undefined)
+  }
+
   /** Shows the text as a new toast, even when the same words were just said. */
   function tell(text: string) {
     problem.value = null
@@ -191,7 +212,7 @@ export function useCookbookRecipes(
   const isRefusedAs = (error: unknown, slug: string) => error instanceof ApiProblem && error.type?.endsWith(slug)
 
   async function putBack(error: unknown) {
-    if (isRefusedAs(error, 'cookbook-order-mismatch')) {
+    if (isRefusedAs(error, 'cookbook-order-mismatch') || isRefusedAs(error, 'no-such-recipe')) {
       try {
         await reloadWithNotice()
         return
@@ -280,23 +301,80 @@ export function useCookbookRecipes(
     reorder(next, target ? `${capitaliseFirstLetter(recipe.title)} moved to ${target.name}.` : `${capitaliseFirstLetter(recipe.title)} moved out of its section.`)
   }
 
-  /** True once the server has taken the recipe out of the cookbook. */
-  function remove(id: string) {
-    const recipe = recipes.value.find((r) => r.id === id)
-    if (!recipe) return Promise.resolve(false)
+  const removeById = (list: RecipeListItem[], id: string) => list.filter((r) => r.id !== id)
+  const dropRecipe = (of: CookbookLayout, id: string): CookbookLayout => ({
+    loose: removeById(of.loose, id),
+    sections: of.sections.map((section) => ({ ...section, recipes: removeById(section.recipes, id) })),
+  })
+
+  /** Takes the recipe out in its turn, and tells `left` where it was. */
+  function sendRemoval(id: string, left: (sectionId: string | null, index: number) => void) {
     problem.value = null
-    const removeById = (list: RecipeListItem[]) => list.filter((r) => r.id !== id)
-    const dropFrom = (of: CookbookLayout): CookbookLayout => ({
-      loose: removeById(of.loose),
-      sections: of.sections.map((section) => ({ ...section, recipes: removeById(section.recipes) })),
-    })
     return enqueue(async () => {
       await operations.remove(id)
-      layout.value = dropFrom(layout.value)
-      confirmed = dropFrom(confirmed)
-      announce(`${capitaliseFirstLetter(recipe.title)} removed from ${name()}.`)
+      const sectionId = findSectionId(layout.value, id)?.id ?? null
+      const list = sectionId === null ? layout.value.loose : findSectionId(layout.value, id)!.recipes
+      left(sectionId, list.findIndex((r) => r.id === id))
+      layout.value = dropRecipe(layout.value, id)
+      confirmed = dropRecipe(confirmed, id)
     })
   }
+
+  /** True once the server has taken the recipe out of the cookbook. */
+  async function remove(id: string) {
+    const recipe = recipes.value.find((r) => r.id === id)
+    if (!recipe) return false
+    const removed = await sendRemoval(id, () => undefined)
+    if (removed) announce(`${capitaliseFirstLetter(recipe.title)} removed from ${name()}.`)
+    return removed
+  }
+
+  /** Takes the recipe out and offers Undo, which puts it back in its section and place. True once it is out. */
+  async function takeOut(id: string) {
+    const recipe = recipes.value.find((r) => r.id === id)
+    if (!recipe) return false
+    let was = { sectionId: null as string | null, index: 0 }
+    const removed = await sendRemoval(id, (sectionId, index) => (was = { sectionId, index }))
+    if (removed) toast.offerUndo(`${capitaliseFirstLetter(recipe.title)} is out of ${name()}.`, () => restoreRecipe(recipe, was))
+    return removed
+  }
+
+  /** Saves the order that puts something back, or reads the cookbook again and answers with what to say. */
+  async function saveRestored(next: CookbookLayout, halfway: string): Promise<string | null> {
+    try {
+      await operations.saveOrder(buildOrderRequest(next))
+    } catch (error) {
+      await readAgain().catch(() => undefined)
+      await refreshNewerPage()
+      return isRefusedAs(error, 'cookbook-order-mismatch')
+        ? `The cookbook changed, so it was loaded again. ${halfway}`
+        : `${halfway} ${getFailureMessage(toFailure(error))}`
+    }
+    layout.value = next
+    confirmed = cloneLayout(next)
+    await refreshNewerPage()
+    return null
+  }
+
+  const restoreRecipe = (recipe: RecipeListItem, was: { sectionId: string | null; index: number }) =>
+    runInTurn(async () => {
+      const title = capitaliseFirstLetter(recipe.title)
+      if (!ids.value.has(recipe.id)) {
+        try {
+          await operations.add(recipe.id)
+        } catch (error) {
+          return `${title} could not be put back. ${getFailureMessage(toFailure(error))}`
+        }
+        layout.value = { ...layout.value, loose: [...layout.value.loose, recipe] }
+        confirmed = { ...confirmed, loose: [...confirmed.loose, recipe] }
+      }
+      const next = dropRecipe(cloneLayout(confirmed), recipe.id)
+      const section = next.sections.find((s) => s.id === was.sectionId)
+      const list = section?.recipes ?? next.loose
+      const sectionGone = was.sectionId !== null && !section
+      list.splice(sectionGone ? list.length : was.index, 0, recipe)
+      return saveRestored(next, `${title} is back, but not in its place.`)
+    })
 
   /** True once the server has put the recipe at the end of those in no section. A recipe already there is left alone. */
   function add(recipe: RecipeListItem) {
@@ -336,21 +414,57 @@ export function useCookbookRecipes(
     })
   }
 
-  function removeSection(sectionId: string) {
-    return runInTurn(async () => {
+  /** Removes the section, keeping its recipes, and offers Undo, which brings back the section, its place and its recipes. */
+  async function removeSection(sectionId: string) {
+    let was = { name: '', at: 0, recipeIds: [] as string[] }
+    problem.value = null
+    const removed = await enqueue(async () => {
       await operations.removeSection!(sectionId)
-      const removeSectionFromLayout = (of: CookbookLayout): CookbookLayout => {
-        const gone = of.sections.find((section) => section.id === sectionId)
-        return {
-          loose: [...of.loose, ...(gone?.recipes ?? [])],
-          sections: of.sections.filter((section) => section.id !== sectionId),
-        }
-      }
+      const at = layout.value.sections.findIndex((section) => section.id === sectionId)
+      const gone = layout.value.sections[at]
+      if (gone) was = { name: gone.name, at, recipeIds: gone.recipes.map((recipe) => recipe.id) }
+      const removeSectionFromLayout = (of: CookbookLayout): CookbookLayout => ({
+        loose: [...of.loose, ...(of.sections.find((section) => section.id === sectionId)?.recipes ?? [])],
+        sections: of.sections.filter((section) => section.id !== sectionId),
+      })
       layout.value = removeSectionFromLayout(layout.value)
       confirmed = removeSectionFromLayout(confirmed)
-      problem.value = null
+    })
+    if (removed) toast.offerUndo(`“${was.name}” was removed.`, () => restoreSection(was))
+    return removed
+  }
+
+  const restoreSection = (was: { name: string; at: number; recipeIds: string[] }) =>
+    runInTurn(async () => {
+      let made: SectionIds
+      try {
+        made = await operations.addSection!(was.name)
+      } catch (error) {
+        return `“${was.name}” could not be put back. ${getFailureMessage(toFailure(error))}`
+      }
+      const empty = { id: made.id, name: made.name, recipes: [] as RecipeListItem[] }
+      layout.value = { ...layout.value, sections: [...layout.value.sections, empty] }
+      confirmed = { ...confirmed, sections: [...confirmed.sections, { ...empty, recipes: [] }] }
+      const next = cloneLayout(confirmed)
+      const back = was.recipeIds.flatMap((id) => next.loose.find((recipe) => recipe.id === id) ?? [])
+      next.loose = next.loose.filter((recipe) => !back.includes(recipe))
+      next.sections = next.sections.filter((section) => section.id !== made.id)
+      next.sections.splice(was.at, 0, { ...empty, recipes: back })
+      return saveRestored(next, `“${was.name}” is back, but not in its place.`)
+    })
+
+  /** Puts the recipe's picture on the cookbook's cover. */
+  function setCover(id: string) {
+    const recipe = recipes.value.find((r) => r.id === id)
+    problem.value = null
+    return enqueue(async () => {
+      await operations.setCover!(id)
+      if (recipe) announce(`${capitaliseFirstLetter(recipe.title)} is on the cover.`)
     })
   }
+
+  /** Remembers, or forgets, that these recipes are not the same dish. A refusal is thrown. */
+  const setDifferent = (recipeIds: string[], different: boolean) => runInTurn(() => operations.setDifferent!(recipeIds, different))
 
   /** What the model suggests for the recipes in no section, once the changes already made are saved. Nothing is saved. */
   function suggestSections(): Promise<SectionSuggestion> {
@@ -448,6 +562,10 @@ export function useCookbookRecipes(
     addSection,
     renameSection,
     removeSection,
+    takeOut,
+    setCover,
+    setDifferent,
+    readAgain,
     suggestSections,
     findDuplicates,
     acceptSections,

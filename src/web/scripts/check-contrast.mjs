@@ -14,6 +14,7 @@ const scope = `--kf-ground: #ffffff; --kf-surface: #ffffff; --kf-sunken: #ffffff
     --kf-bad-ink: #000000; --kf-bad-bg: #ffffff;
     --kf-tint: #ffffff; --kf-cook: #000000; --kf-on-cook: #ffffff; --kf-cook-text: #000000;
     ${[1, 2, 3, 4, 5, 6].map((n) => `--kf-person-${n}: #ffffff;`).join(' ')}
+    ${['green', 'rust', 'saffron', 'blue', 'cream', 'plum'].map((name) => `--kf-book-${name}: #ffffff; --kf-book-${name}-ink: #000000;`).join(' ')}
     ${['citrus', 'mushroom', 'fish', 'bowl', 'loaf', 'cake', 'poultry', 'meat', 'leaf', 'noodles', 'egg', 'root', 'cup'].map((name) => `--kf-cover-${name}: #ffffff; --kf-cover-${name}-ink: #000000;`).join(' ')}`
 const known = `:root { ${scope} } .kf-night { ${scope} }`
 const worse = known.replaceAll('--kf-muted: #000000', '--kf-muted: #8a988f')

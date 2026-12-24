@@ -29,7 +29,7 @@ public sealed class CookbooksScreen(Device device)
     {
         await Main.GetByRole(AriaRole.Button, new() { Name = "New cookbook" }).ClickAsync();
         await Dialog.GetByRole(AriaRole.Textbox, new() { Name = "Name" }).FillAsync(name);
-        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Create cookbook" }).ClickAsync();
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
         await Expect(Main.Locator("[data-cookbook-name]")).ToContainTextAsync(name);
     }
 
@@ -58,11 +58,9 @@ public sealed class CookbooksScreen(Device device)
     public async Task AddRecipeAsync(string title)
     {
         await Main.GetByRole(AriaRole.Button, new() { Name = "Add recipes" }).ClickAsync();
-        var add = Dialog.GetByRole(
-            AriaRole.Button,
-            new() { NameRegex = new Regex($"^Add {Regex.Escape(title)} to ") }
-        );
-        await add.First.ClickAsync();
+        await Dialog
+            .GetByRole(AriaRole.Button, new() { Name = $"Add {title}", Exact = true })
+            .ClickAsync();
         await Expect(Dialog.Locator("[data-add-status]")).ToContainTextAsync($"{title} added");
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Done" }).ClickAsync();
         await Expect(Dialog).ToHaveCountAsync(0);
@@ -83,7 +81,10 @@ public sealed class CookbooksScreen(Device device)
 
     public async Task RemoveAsync(string title)
     {
-        await MoreMenu.ChooseAsync(device, Main, $"More for {title}", "Remove from cookbook");
+        await OpenTheRecipePanelAsync(title);
+        await Dialog
+            .GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Take it out of ") })
+            .ClickAsync();
         await Expect(Rows.Filter(new() { HasText = title })).ToHaveCountAsync(0);
     }
 
@@ -120,19 +121,20 @@ public sealed class CookbooksScreen(Device device)
 
     public async Task MakeSectionAsync(string name)
     {
-        await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "New section");
-        await Dialog.GetByRole(AriaRole.Textbox, new() { Name = "Name" }).FillAsync(name);
-        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Add section" }).ClickAsync();
-        await Expect(Dialog).ToHaveCountAsync(0);
+        await Main.GetByRole(AriaRole.Button, new() { Name = "New section" }).ClickAsync();
+        var field = Main.GetByRole(AriaRole.Textbox, new() { Name = "Section name" });
+        await field.FillAsync(name);
+        await field.PressAsync("Enter");
+        await Expect(field).ToHaveCountAsync(0);
         await Expect(Main.GetByRole(AriaRole.Heading, new() { Name = name, Level = 2 }))
             .ToBeVisibleAsync();
     }
 
     public async Task MoveToSectionAsync(string title, string section)
     {
-        await MoreMenu.ChooseAsync(device, Main, $"More for {title}", "Move to section");
+        await OpenTheRecipePanelAsync(title);
         await Dialog.GetByRole(AriaRole.Radio, new() { Name = section, Exact = true }).ClickAsync();
-        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Move", Exact = true }).ClickAsync();
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Done", Exact = true }).ClickAsync();
         await Expect(Dialog).ToHaveCountAsync(0);
         await Expect(FindSection(section).Locator("[data-cookbook-recipe]"))
             .ToContainTextAsync(title);
@@ -145,6 +147,13 @@ public sealed class CookbooksScreen(Device device)
         await Expect(FindSection(section).Locator("[data-cookbook-recipe]"))
             .ToContainTextAsync(title);
     }
+
+    private async Task OpenTheRecipePanelAsync(string title) =>
+        await Main.GetByRole(
+                AriaRole.Button,
+                new() { Name = $"Move or remove {title}", Exact = true }
+            )
+            .ClickAsync();
 
     private ILocator FindSection(string name) =>
         Main.Locator("[data-cookbook-section]")

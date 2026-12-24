@@ -126,7 +126,7 @@ async function confirm() {
 </script>
 
 <template>
-  <AppSidePanel v-model:open="open" title="Suggested tags">
+  <AppSidePanel v-model:open="open" beside title="Suggested tags">
     <p v-if="stage === 'asking'" class="text-ink-muted" role="status" data-suggest-asking>Finding tags…</p>
 
     <div v-else-if="stage === 'failed'" class="space-y-3" data-suggest-failed>

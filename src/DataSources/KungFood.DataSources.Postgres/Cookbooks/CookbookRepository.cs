@@ -588,7 +588,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                 .ThenBy(c => c.Id),
         ];
 
-    /// <summary>Reads the household's cookbooks, or only the one with <paramref name="cookbookId"/>, in as many queries.</summary>
+    /// <summary>Reads the household's cookbooks, or only the one with <paramref name="cookbookId"/>, in three queries either way.</summary>
     private Task<List<Domain.Cookbooks.Cookbook>> ReadCookbooksAsync(
         Guid householdId,
         Guid? cookbookId,

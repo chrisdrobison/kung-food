@@ -1,13 +1,14 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { cook } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, findEntryNamed, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { findDialog, readText } from '@/test/queries'
+import { makeListedCookbook } from '@/test/cookbookFakes'
 
 const bakeId = '44444444-0000-4000-8000-000000000001'
 const base = `/api/households/${householdId}`
@@ -80,17 +81,25 @@ async function open(extra: Record<string, (request: Request) => Response | Promi
   return app
 }
 
+const openPanel = async (app: { root: HTMLElement }) => {
+  app.root.querySelector<HTMLButtonElement>('[data-cookbook-share-open]')!.click()
+  await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+}
+const findPublicBox = () => findDialog()?.querySelector<HTMLButtonElement>('[data-public-page-on] [role="checkbox"]') ?? null
+
 async function openDialog(extra: Parameters<typeof open>[0] = {}) {
   const app = await open(extra)
-  await chooseFromMenu(findMenuButton(app.root, 'More for this cookbook')!, 'Share')
-  await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-  await vi.waitFor(() =>
-    expect(findDialog()!.querySelector('[data-public-page-on], [data-public-page-made], [data-public-page-problem]')).not.toBeNull(),
-  )
+  await openPanel(app)
+  await vi.waitFor(() => expect(findPublicBox()!.disabled && !findDialog()!.querySelector('[data-public-page-problem]')).toBe(false))
   return app
 }
 
 const hook = (name: string) => findDialog()?.querySelector<HTMLElement>(`[data-cookbook-share-${name}]`) ?? null
+const findCan = () => findDialog()!.querySelector<HTMLSelectElement>('select')!
+const chooseCan = (value: string) => {
+  findCan().value = value
+  findCan().dispatchEvent(new Event('change', { bubbles: true }))
+}
 const findAllRows = () => [...findDialog()!.querySelectorAll('[data-cookbook-share-row]')]
 
 beforeEach(async () => {
@@ -114,14 +123,15 @@ describe('sharing a cookbook', () => {
   it('opens with the choice Read, Comment or Edit, Read first and chosen, and lists who has it', async () => {
     await openDialog()
 
-    expect(readText(findDialog()!.querySelector('[role="heading"], h2'))).toBe('Share this cookbook')
+    expect(readText(findDialog()!.querySelector('[role="heading"], h2'))).toBe('Share Weeknights')
     expect([...findDialog()!.querySelectorAll('[role="radio"]')].map((r) => readText(r.closest('label')))).toEqual(['Read', 'Comment', 'Edit'])
     expect(readText(findDialog()!.querySelector('[role="radio"][aria-checked="true"]')!.closest('label'))).toBe('Read')
     expect(readText(hook('read-line'))).toBe('They can read it, and not change it.')
     expect(hook('make')!.textContent).toContain('Make a link')
     await vi.waitFor(() => expect(findAllRows()).toHaveLength(1))
     expect(readText(findAllRows()[0])).toContain('The Nguyens')
-    expect(readText(findAllRows()[0])).toContain('Can read · added 16 December')
+    expect(readText(findAllRows()[0])).toContain('Added 16 December')
+    expect(findCan().selectedOptions[0]!.textContent).toBe('Can read')
   })
 
   it('says what Edit allows, with an info popover, and makes a link to edit', async () => {
@@ -156,28 +166,32 @@ describe('sharing a cookbook', () => {
     expect(readText(findAllRows()[1])).toContain('Link to comment, works until 23 December')
   })
 
-  it('offers the two roles a household does not have and Stop sharing in the row menu, and announces each role change', async () => {
+  it('saves what a household may do at once, and announces each change', async () => {
     await openDialog()
     await vi.waitFor(() => expect(findAllRows()).toHaveLength(1))
-    const trigger = findMenuButton(findDialog()!, 'More for The Nguyens')!
+    expect(readText(findDialog()!.querySelector(`label[for="${findCan().id}"]`))).toBe('What The Nguyens can do')
+    expect([...findCan().options].map((o) => o.textContent)).toEqual(['Can read', 'Can comment', 'Can edit'])
 
-    await openMenu(trigger)
-    expect(findMenuEntries().map((e) => readText(e))).toEqual(['Let them comment', 'Let them edit', 'Stop sharing'])
-    findEntryNamed('Let them comment')!.click()
+    chooseCan('Commenter')
 
-    await vi.waitFor(() => expect(sent).toEqual(['PUT share-a Commenter']))
-    await vi.waitFor(() => expect(readText(findAllRows()[0])).toContain('Can comment · added 16 December'))
-    expect(readText(hook('announcement'))).toBe('The Nguyens can comment now.')
-    await openMenu(findMenuButton(findDialog()!, 'More for The Nguyens')!)
-    expect(findMenuEntries().map((e) => readText(e))).toEqual(['Only let them read', 'Let them edit', 'Stop sharing'])
-    findEntryNamed('Let them edit')!.click()
+    await vi.waitFor(() => expect(readText(hook('announcement'))).toBe('The Nguyens can comment now.'))
+    await vi.waitFor(() => expect(findCan().disabled).toBe(false))
+    chooseCan('Editor')
     await vi.waitFor(() => expect(readText(hook('announcement'))).toBe('The Nguyens can edit now.'))
-    expect(readText(findAllRows()[0])).toContain('Can edit · added 16 December')
-    await chooseFromMenu(findMenuButton(findDialog()!, 'More for The Nguyens')!, 'Let them comment')
-    await vi.waitFor(() => expect(readText(findAllRows()[0])).toContain('Can comment · added 16 December'))
-    await chooseFromMenu(findMenuButton(findDialog()!, 'More for The Nguyens')!, 'Only let them read')
+    await vi.waitFor(() => expect(findCan().disabled).toBe(false))
+    chooseCan('Viewer')
     await vi.waitFor(() => expect(readText(hook('announcement'))).toBe('The Nguyens can only read now.'))
-    expect(sent).toEqual(['PUT share-a Commenter', 'PUT share-a Editor', 'PUT share-a Commenter', 'PUT share-a Viewer'])
+    expect(sent).toEqual(['PUT share-a Commenter', 'PUT share-a Editor', 'PUT share-a Viewer'])
+  })
+
+  it('shows what the server still has when a change of what they may do is refused', async () => {
+    await openDialog({ [`PUT ${sharesPath}/share-a`]: () => makeProblemResponse(500, 'server-error', 'Something went wrong.') })
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(1))
+
+    chooseCan('Editor')
+
+    await expectToast('Something went wrong.')
+    await vi.waitFor(() => expect(findCan().value).toBe('Viewer'))
   })
 
   it('makes a link with the token after the hash, shown once, and lists the open link', async () => {
@@ -213,22 +227,52 @@ describe('sharing a cookbook', () => {
     ;(hook('close') as HTMLElement).click()
     await vi.waitFor(() => expect(findDialog()).toBeNull())
 
-    await chooseFromMenu(findMenuButton(app.root, 'More for this cookbook')!, 'Share')
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    await openPanel(app)
 
     expect(hook('link')).toBeNull()
   })
 
-  it('stops sharing with a household and takes its row away', async () => {
-    shares = [reader, waiting]
-    await openDialog()
-    await vi.waitFor(() => expect(findAllRows()).toHaveLength(2))
+  const findQuestion = () => [...document.body.querySelectorAll('[role="dialog"]')].find((d) => readText(d)?.includes('Stop sharing with The Nguyens?'))
+  const askToStop = async () => {
+    findDialog()!.querySelector<HTMLButtonElement>('button[aria-label="Stop sharing with The Nguyens"]')!.click()
+    await vi.waitFor(() => expect(findQuestion()).toBeDefined())
+  }
 
-    await chooseFromMenu(findMenuButton(findDialog()!, 'More for The Nguyens')!, 'Stop sharing')
+  it('asks before stopping, and Cancel keeps the household', async () => {
+    await openDialog()
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(1))
+
+    await askToStop()
+
+    expect(readText(findQuestion())).toContain('They will need a new link to see it again.')
+    ;[...findQuestion()!.querySelectorAll('button')].find((b) => readText(b) === 'Cancel')!.click()
+    await vi.waitFor(() => expect(findQuestion()).toBeUndefined())
+    expect(sent).toEqual([])
+  })
+
+  it('stops sharing after the question, takes the row away and the name off the page', async () => {
+    shares = [reader, waiting]
+    let names = ['The Nguyens']
+    const app = await open({
+      [`GET ${base}/cookbooks`]: () => Response.json([makeListedCookbook(bakeId, 'Weeknights', { sharedWith: names })]),
+      [`DELETE ${sharesPath}/share-a`]: () => {
+        names = []
+        sent.push('DELETE share-a')
+        shares = shares.filter((s) => s.id !== 'share-a')
+        return new Response(null, { status: 204 })
+      },
+    })
+    await vi.waitFor(() => expect(readText(app.root.querySelector('[data-cookbook-shared]'))).toBe('· Shared with The Nguyens'))
+    await openPanel(app)
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(2))
+    await askToStop()
+
+    ;[...findQuestion()!.querySelectorAll('button')].find((b) => readText(b) === 'Stop sharing')!.click()
 
     await vi.waitFor(() => expect(findAllRows()).toHaveLength(1))
     expect(sent).toEqual(['DELETE share-a'])
     expect(readText(findAllRows()[0])).toContain('Link to read')
+    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-shared]')).toBeNull())
   })
 
   it('withdraws an open link', async () => {
@@ -246,8 +290,7 @@ describe('sharing a cookbook', () => {
     const app = await open()
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
     window.dispatchEvent(new Event('offline'))
-    await chooseFromMenu(findMenuButton(app.root, 'More for this cookbook')!, 'Share')
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    await openPanel(app)
 
     expect(readText(hook('offline'))).toBe('Cookbooks need a connection. Check your connection and try again.')
     expect((hook('make') as HTMLButtonElement).disabled).toBe(true)
@@ -261,10 +304,11 @@ describe('the public page of a cookbook', () => {
   const part = (name: string) => section().querySelector<HTMLElement>(`[data-public-page-${name}]`)
   const link = () => part('link') as HTMLInputElement | null
 
-  it('is the second section, after Another household, and says who can read it', async () => {
+  it('comes after Another household and says who can read it', async () => {
     await openDialog()
 
-    expect([...findDialog()!.querySelectorAll('h3')].map((h) => readText(h))).toEqual(['Another household', 'Public page'])
+    expect([...findDialog()!.querySelectorAll('h3')].map((h) => readText(h))).toEqual(['Another household', 'Has it now'])
+    expect(readText(section().querySelector('label'))).toBe('Public page')
     expect(readText(section())).toContain('Anyone with the link can read it, without an account.')
     findDialog()!.querySelector<HTMLElement>('[data-public-page] [data-info]')!.click()
     await vi.waitFor(() =>
@@ -274,26 +318,33 @@ describe('the public page of a cookbook', () => {
     )
   })
 
-  it('offers Turn on while it is off, and shows the link read-only with Copy link, Open page and Turn off once it is on', async () => {
+  it('is a box that is off while the page is off, and on shows the link with Copy link and Open page', async () => {
     await openDialog()
-    await vi.waitFor(() => expect(part('on')).not.toBeNull())
+    expect(findPublicBox()!.getAttribute('aria-checked')).toBe('false')
     expect(link()).toBeNull()
 
-    part('on')!.click()
+    findPublicBox()!.click()
 
     await vi.waitFor(() => expect(link()).not.toBeNull())
+    expect(findPublicBox()!.getAttribute('aria-checked')).toBe('true')
     expect(link()!.value).toBe(`${window.location.origin}/c/${publicToken}`)
     expect(link()!.readOnly).toBe(true)
     expect(readText(part('copy'))).toBe('Copy link')
-    expect(readText(part('off'))).toBe('Turn off')
     const open = part('open') as HTMLAnchorElement
     expect(readText(open)).toBe('Open page')
     expect(open.getAttribute('href')).toBe(`${window.location.origin}/c/${publicToken}`)
     expect(open.getAttribute('target')).toBe('_blank')
-    expect(part('on')).toBeNull()
-    await vi.waitFor(() => expect(part('off')!.hasAttribute('disabled')).toBe(false))
     expect(readText(part('announcement'))).toBe('Public page on.')
     expect(document.activeElement).toBe(link())
+  })
+
+  it('stays unticked until the server has turned the page on', async () => {
+    await openDialog({ [`PUT ${publicPath}`]: () => new Promise<Response>(() => {}) })
+
+    findPublicBox()!.click()
+
+    await vi.waitFor(() => expect(findPublicBox()!.disabled).toBe(true))
+    expect(findPublicBox()!.getAttribute('aria-checked')).toBe('false')
   })
 
   it('shows the same link when the dialog is opened again', async () => {
@@ -303,7 +354,7 @@ describe('the public page of a cookbook', () => {
     ;(hook('close') as HTMLElement).click()
     await vi.waitFor(() => expect(findDialog()).toBeNull())
 
-    await chooseFromMenu(findMenuButton(app.root, 'More for this cookbook')!, 'Share')
+    await openPanel(app)
 
     await vi.waitFor(() => expect(link()?.value).toBe(`${window.location.origin}/c/${publicToken}`))
     expect(sent).toEqual([])
@@ -312,9 +363,9 @@ describe('the public page of a cookbook', () => {
   it('asks before turning it off, and Cancel leaves it on', async () => {
     publicLink = `/c/${publicToken}`
     await openDialog()
-    await vi.waitFor(() => expect(part('off')).not.toBeNull())
+    await vi.waitFor(() => expect(findPublicBox()!.getAttribute('aria-checked')).toBe('true'))
 
-    part('off')!.click()
+    findPublicBox()!.click()
 
     await vi.waitFor(() => expect(readText(document.body.querySelector('[data-public-page-warning]'))).toBe('The link stops working. Turning it on again makes a new one.'))
     const question = [...document.body.querySelectorAll('[role="dialog"]')].find((d) => readText(d)?.includes('Turn off the public page?'))
@@ -322,20 +373,21 @@ describe('the public page of a cookbook', () => {
     ;[...question!.querySelectorAll('button')].find((b) => readText(b) === 'Cancel')!.click()
     await vi.waitFor(() => expect(document.body.querySelector('[data-public-page-warning]')).toBeNull())
     expect(link()).not.toBeNull()
+    expect(findPublicBox()!.getAttribute('aria-checked')).toBe('true')
     expect(sent).toEqual([])
   })
 
-  it('turns it off after the question, says so, and Turn on is back', async () => {
+  it('turns it off after the question, says so, and the box is unticked', async () => {
     publicLink = `/c/${publicToken}`
     await openDialog()
-    await vi.waitFor(() => expect(part('off')).not.toBeNull())
-    part('off')!.click()
+    await vi.waitFor(() => expect(findPublicBox()!.getAttribute('aria-checked')).toBe('true'))
+    findPublicBox()!.click()
     await vi.waitFor(() => expect(document.body.querySelector('[data-public-page-off-confirm]')).not.toBeNull())
 
     document.body.querySelector<HTMLElement>('[data-public-page-off-confirm]')!.click()
 
     await vi.waitFor(() => expect(document.body.querySelector('[data-public-page-off-confirm]')).toBeNull())
-    expect(part('on')).not.toBeNull()
+    expect(findPublicBox()!.getAttribute('aria-checked')).toBe('false')
     expect(sent).toEqual(['DELETE public'])
     expect(link()).toBeNull()
     expect(readText(part('announcement'))).toBe('Public page off.')
@@ -358,18 +410,17 @@ describe('the public page of a cookbook', () => {
     await openDialog({ [`GET ${publicPath}`]: () => Response.json({ type: 'urn:kungfood:problem:no-such-cookbook', title: 'No such cookbook', status: 404, detail: 'There is no cookbook with that id in this household.' }, { status: 404, headers: { 'Content-Type': 'application/problem+json' } }) })
 
     await vi.waitFor(() => expect(readText(part('problem'))).toContain('There is no cookbook with that id in this household.'))
-    expect(part('on')).toBeNull()
+    expect(findPublicBox()!.disabled).toBe(true)
   })
 
-  it('is online only: Turn on is disabled while offline, with no request made', async () => {
+  it('is online only: the box is disabled while offline, with no request made', async () => {
     const app = await open()
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
     window.dispatchEvent(new Event('offline'))
-    await chooseFromMenu(findMenuButton(app.root, 'More for this cookbook')!, 'Share')
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    await openPanel(app)
 
-    expect((part('on') as HTMLButtonElement).disabled).toBe(true)
-    expect(part('on')!.getAttribute('aria-describedby')).toBe('cookbook-share-offline')
+    expect(findPublicBox()!.disabled).toBe(true)
+    expect(findPublicBox()!.getAttribute('aria-describedby')).toBe('cookbook-share-offline')
     expect(app.requests.some((r) => new URL(r.url).pathname === publicPath)).toBe(false)
   })
 })

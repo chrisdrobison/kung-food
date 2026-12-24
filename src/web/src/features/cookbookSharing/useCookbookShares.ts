@@ -12,6 +12,8 @@ export function useCookbookShares(cookbookId: string) {
   const loadFailure = ref<string | null>(null)
   const problem = ref<string | null>(null)
   const announcement = ref('')
+  /** Goes up when a change is refused, so a control that already shows the refused choice is drawn again. */
+  const refusals = ref(0)
 
   async function announce(text: string) {
     announcement.value = ''
@@ -36,6 +38,8 @@ export function useCookbookShares(cookbookId: string) {
       await action()
     } catch (error) {
       problem.value = getFailureMessage(toFailure(error))
+      await load()
+      refusals.value += 1
     } finally {
       working.value = false
     }
@@ -82,5 +86,5 @@ export function useCookbookShares(cookbookId: string) {
     shares.value = null
   }
 
-  return { shares, link, working, loadFailure, problem, announcement, load, make, end, changeRole, copy, reset }
+  return { shares, link, working, loadFailure, problem, announcement, refusals, load, make, end, changeRole, copy, reset }
 }

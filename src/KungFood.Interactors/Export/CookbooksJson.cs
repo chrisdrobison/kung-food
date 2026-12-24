@@ -3,7 +3,7 @@ using KungFood.Domain.Cookbooks;
 namespace KungFood.Interactors.Export;
 
 /// <summary>
-/// Each cookbook's name, colour, description, section names and recipes in the cookbook's order, with where each recipe's file is in the archive
+/// Each cookbook's name, colour, description, section names and recipes in the cookbook's order, with where each recipe's file is in the archive,
 /// the name of the section it is in, and whether a member chose it for the cover.
 /// </summary>
 internal static class CookbooksJson

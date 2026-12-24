@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
+import { toFailure } from '@/features/recipe/recipeSource'
+import AppField from '@/ui/AppField.vue'
+import { getFailureMessage } from './cookbookSource'
+
+/** A section's name that turns into a field where it stands. With no name it is the open field of a new section. */
+const props = defineProps<{
+  name?: string
+  /** Saves the name; a refusal is thrown. */
+  submit: (name: string) => Promise<unknown>
+}>()
+const emit = defineEmits<{ done: [saved: boolean, fromKeys: boolean] }>()
+
+const root = ref<HTMLElement | null>(null)
+const editing = ref(!props.name)
+const draft = ref(props.name ?? '')
+const problem = ref<string | undefined>()
+const working = ref(false)
+
+const findInput = () => root.value?.querySelector('input')
+
+async function focusField() {
+  await nextTick()
+  findInput()?.focus()
+  findInput()?.select()
+}
+
+function startEditing() {
+  draft.value = props.name ?? ''
+  problem.value = undefined
+  editing.value = true
+  void focusField()
+}
+
+/** Closes the field, and after a key puts focus back on the name. */
+async function finish(saved: boolean, fromKeys: boolean) {
+  editing.value = false
+  problem.value = undefined
+  emit('done', saved, fromKeys)
+  if (!fromKeys) return
+  await nextTick()
+  root.value?.querySelector('button')?.focus()
+}
+
+async function commit(fromKeys: boolean) {
+  if (!editing.value || working.value) return
+  const typed = draft.value.trim()
+  if (!typed || typed === props.name) return finish(false, fromKeys)
+  working.value = true
+  problem.value = undefined
+  try {
+    await props.submit(typed)
+    await finish(true, fromKeys)
+  } catch (error) {
+    problem.value = getFailureMessage(toFailure(error))
+    if (fromKeys) void focusField()
+  } finally {
+    working.value = false
+  }
+}
+
+function handleEnter(event: KeyboardEvent) {
+  if (event.isComposing) return
+  event.preventDefault()
+  void commit(true)
+}
+
+function handleEscape(event: KeyboardEvent) {
+  event.preventDefault()
+  event.stopPropagation()
+  if (!working.value) void finish(false, true)
+}
+
+if (!props.name) void focusField()
+
+defineExpose({ startEditing })
+</script>
+
+<template>
+  <span ref="root" class="block min-w-0 flex-1" data-section-name-field>
+    <AppField
+      v-if="editing"
+      v-model="draft"
+      label="Section name"
+      hide-label
+      autocomplete="off"
+      class="max-w-md"
+      input-class="font-heading text-[1.375rem]! font-bold sm:text-[1.625rem]!"
+      :error="problem"
+      :readonly="working"
+      @keydown.enter="handleEnter"
+      @keydown.esc="handleEscape"
+      @focusout="commit(false)"
+    />
+    <button v-else type="button" class="kf-hit max-w-full rounded-lg text-left [overflow-wrap:anywhere] hover:bg-tint" data-section-name-button @click="startEditing">
+      {{ name }}
+    </button>
+  </span>
+</template>

@@ -80,6 +80,15 @@ const coverPairs = ['citrus', 'mushroom', 'fish', 'bowl', 'loaf', 'cake', 'poult
   themes: appThemes,
 }))
 
+// The name of a cookbook on its band, and the mark on its chosen swatch.
+const bookPairs = ['green', 'rust', 'saffron', 'blue', 'cream', 'plum'].map((name) => ({
+  fg: `--kf-book-${name}-ink`,
+  bg: `--kf-book-${name}`,
+  min: textMin,
+  use: `name on a ${name} cookbook`,
+  themes: appThemes,
+}))
+
 // Cook mode's saffron: the OK button of a finished timer, and the progress and timer bars.
 const cookPairs = [
   { fg: '--ui-primary', bg: '--kf-on-primary', min: textMin, use: 'label of OK on a finished timer' },
@@ -90,6 +99,7 @@ export const pairs = [
   ...cookPairs,
   ...barPairs,
   ...coverPairs,
+  ...bookPairs,
   ...personPairs,
   ...['--kf-ground', '--kf-surface', '--kf-sunken', '--kf-line'].flatMap((bg) => [
     { fg: '--kf-ink', bg, min: textMin, use: 'body text' },

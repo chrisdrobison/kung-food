@@ -35,7 +35,13 @@ const canWords: Record<ShareRole, string> = { Viewer: 'Can read', Commenter: 'Ca
 
 const linkWords: Record<ShareRole, string> = { Viewer: 'read', Commenter: 'comment', Editor: 'edit' }
 
-export const formatHouseholdLine = (role: ShareRole, acceptedAt: string) => `${canWords[role]} · added ${formatDay(acceptedAt)}`
+export const canOptions = (['Viewer', 'Commenter', 'Editor'] as const).map((value) => ({ value, label: canWords[value] }))
+
+export const formatAddedLine = (acceptedAt: string) => `Added ${formatDay(acceptedAt)}`
+
+export const formatStopQuestion = (household: string) => `Stop sharing with ${household}?`
+
+export const stopWarning = 'They will need a new link to see it again.'
 
 export const formatLinkLine = (role: ShareRole, expiresAt: string) => `Link to ${linkWords[role]}, works until ${formatDay(expiresAt)}`
 

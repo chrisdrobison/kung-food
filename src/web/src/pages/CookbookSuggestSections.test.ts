@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
@@ -52,18 +51,21 @@ async function open(extra: Answers = {}) {
 }
 
 type App = Awaited<ReturnType<typeof open>>
-const bookMenu = (app: App) => findMenuButton(app.root, 'More for this cookbook')!
 const summary = () => readText(findDialog()!.querySelector('[data-suggest-summary]'))
 const row = (name: string) => findDialog()!.querySelector<HTMLElement>(`[data-suggest-section][data-section-name="${name}"]`)!
-const sectionTick = (name: string) => row(name).querySelector<HTMLElement>('[role="checkbox"]')!
 const findAllRecipeTicks = (name: string) => [...row(name).querySelectorAll<HTMLElement>('ul[aria-label] [role="checkbox"]')]
 const checked = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true'
 const headings = (app: App) => [...app.root.querySelectorAll('[data-section-heading]')].map((h) => readText(h))
 const announced = (app: App) => app.root.querySelector('[data-cookbook-announcement]')!.textContent
 const button = (label: string) => [...findDialog()!.querySelectorAll('button')].find((b) => readText(b) === label) as HTMLButtonElement | undefined
 
+const findSuggestButton = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-sections-suggest]')
+const findNameInput = (name: string) => row(name).querySelector<HTMLInputElement>('input[type="text"]')!
+const tickAll = (name: string) => findAllRecipeTicks(name).forEach((tick) => tick.click())
+
 async function openSheet(app: App) {
-  await chooseFromMenu(bookMenu(app), 'Suggest sections')
+  await vi.waitFor(() => expect(findSuggestButton(app)).not.toBeNull())
+  findSuggestButton(app)!.click()
   await vi.waitFor(() => expect(findDialog()).not.toBeNull())
 }
 
@@ -94,14 +96,11 @@ afterEach(() => {
 })
 
 describe('Suggest sections in the cookbook menu', () => {
-  it('is offered right after New section when a model is set up and two or more recipes are in no section', async () => {
+  it('stands beside New section when a model is set up and two or more recipes are in no section', async () => {
     const app = await open()
-    await vi.waitFor(async () => {
-      await openMenu(bookMenu(app))
-      expect(findEntryNamed('Suggest sections')).toBeDefined()
-    })
-    const names = [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => readText(e))
-    expect(names.indexOf('Suggest sections')).toBe(names.indexOf('New section') + 1)
+
+    await vi.waitFor(() => expect(findSuggestButton(app)).not.toBeNull())
+    expect(findSuggestButton(app)!.previousElementSibling).toBe(app.root.querySelector('[data-section-new]'))
   })
 
   it.each([
@@ -113,10 +112,8 @@ describe('Suggest sections in the cookbook menu', () => {
     await vi.waitFor(() => expect(findRequests(app, 'GET', `${base}/model-usage`).length).toBeGreaterThan(0))
     await app.settle()
 
-    await openMenu(bookMenu(app))
-
-    expect(findEntryNamed('New section')).toBeDefined()
-    expect(findEntryNamed('Suggest sections')).toBeUndefined()
+    expect(app.root.querySelector('[data-section-new]')).not.toBeNull()
+    expect(findSuggestButton(app)).toBeNull()
   })
 
   it('is not offered with fewer than two recipes in no section', async () => {
@@ -125,9 +122,7 @@ describe('Suggest sections in the cookbook menu', () => {
     await vi.waitFor(() => expect(findRequests(app, 'GET', `${base}/model-usage`).length).toBeGreaterThan(0))
     await app.settle()
 
-    await openMenu(bookMenu(app))
-
-    expect(findEntryNamed('Suggest sections')).toBeUndefined()
+    expect(findSuggestButton(app)).toBeNull()
   })
 })
 
@@ -138,21 +133,19 @@ describe('the suggest sections sheet', () => {
 
     await openSheet(app)
 
-    expect(readText(findDialog()!.querySelector('h2'))).toBe('Suggest sections')
+    expect(readText(findDialog()!.querySelector('h2'))).toBe('Suggested sections')
     expect(findDialog()!.querySelector('[role="status"]')!.textContent).toBe('Sorting the recipes…')
     answer(Response.json({ sections: suggestion }))
     await vi.waitFor(() => expect(findDialog()!.querySelector('[data-suggest-sections]')).not.toBeNull())
     expect(findRequests(app, 'POST', `${bookPath}/section-suggestions`)).toHaveLength(1)
     expect(summary()).toBe('3 of 4 recipes move into 2 sections.')
-    expect(readText(row('Soups'))).toContain('1 recipe')
-    expect(readText(row('Pasta'))).toContain('2 recipes')
-    expect(readText(row('Pasta'))).toContain('New')
-    expect(readText(row('Soups'))).not.toContain('New')
+    expect(findNameInput('Pasta').value).toBe('Pasta')
+    expect(readText(row('Soups').querySelector('h3'))).toBe('Soups')
+    expect(row('Soups').querySelector('input[type="text"]')).toBeNull()
     expect(readText(findDialog()!.querySelector('[data-suggest-left-out] h3'))).toBe('Stay in no section')
     expect([...findDialog()!.querySelectorAll('[data-suggest-left-out] li')].map((li) => readText(li))).toEqual(['Apple tart'])
-    expect(sectionTick('Pasta').getAttribute('aria-checked')).toBe('true')
     expect(findAllRecipeTicks('Pasta').every(checked)).toBe(true)
-    expect(button('Use these sections')!.disabled).toBe(false)
+    expect(button('Use these 2')!.disabled).toBe(false)
   })
 
   it('leaves out the Stay in no section heading when the model left nothing out', async () => {
@@ -166,62 +159,30 @@ describe('the suggest sections sheet', () => {
     expect(summary()).toBe('2 of 2 recipes move into 1 section.')
   })
 
-  it('keeps the section and its recipes ticked together and counts what moves, with the right singulars', async () => {
+  it('counts the sections with a ticked recipe on the button and is off at none, with the right singulars', async () => {
     const app = await open()
     await openSuggested(app)
 
     findAllRecipeTicks('Pasta')[0]!.click()
     await vi.waitFor(() => expect(summary()).toBe('2 of 4 recipes move into 2 sections.'))
-    expect(checked(sectionTick('Pasta'))).toBe(true)
-
     findAllRecipeTicks('Pasta')[1]!.click()
     await vi.waitFor(() => expect(summary()).toBe('1 of 4 recipes moves into 1 section.'))
-    expect(checked(sectionTick('Pasta'))).toBe(false)
-
-    findAllRecipeTicks('Pasta')[1]!.click()
-    await vi.waitFor(() => expect(checked(sectionTick('Pasta'))).toBe(true))
-    expect(findAllRecipeTicks('Pasta').map(checked)).toEqual([false, true])
-
-    sectionTick('Soups').click()
-    await vi.waitFor(() => expect(summary()).toBe('1 of 4 recipes moves into 1 section.'))
-    expect(findAllRecipeTicks('Soups').map(checked)).toEqual([false])
-    sectionTick('Pasta').click()
+    expect(button('Use this one')!.disabled).toBe(false)
+    findAllRecipeTicks('Soups')[0]!.click()
     await vi.waitFor(() => expect(summary()).toBe('Nothing moves.'))
     expect(button('Use these sections')!.disabled).toBe(true)
-    sectionTick('Pasta').click()
-    await vi.waitFor(() => expect(summary()).toBe('2 of 4 recipes move into 1 section.'))
   })
 
-  it('names the rename button and the name field for the section they belong to, and only a new section can be renamed', async () => {
+  it('names the name field for the section it was suggested as, and only a new section has one', async () => {
     const app = await open()
     await openSuggested(app)
 
-    expect(findDialog()!.querySelector('[aria-label="Rename Soups"]')).toBeNull()
-    findDialog()!.querySelector<HTMLButtonElement>('[aria-label="Rename Pasta"]')!.click()
-    await vi.waitFor(() => expect(findDialog()!.querySelector('input[type="text"]')).not.toBeNull())
-    const field = findDialog()!.querySelector<HTMLInputElement>('input[type="text"]')!
-    expect(readText([...findDialog()!.querySelectorAll('label')].find((l) => l.getAttribute('for') === field.id))).toBe('Name of Pasta')
-    expect(field.value).toBe('Pasta')
+    const field = findNameInput('Pasta')
+
+    expect(readText(findDialog()!.querySelector(`label[for="${field.id}"]`))).toBe('Name of Pasta')
+    expect(findDialog()!.querySelectorAll('input[type="text"]')).toHaveLength(1)
     app.type(field, 'Pasta and gnocchi')
-    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
-
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[aria-label="Rename Pasta and gnocchi"]')).not.toBeNull())
-    expect(readText(row('Pasta and gnocchi'))).toContain('Pasta and gnocchi')
-    expect(findDialog()!.querySelector('[aria-label="Recipes for Pasta and gnocchi"]')).not.toBeNull()
-  })
-
-  it('keeps a name typed before moving on to another control, and leaves focus there', async () => {
-    const app = await open()
-    await openSuggested(app)
-    findDialog()!.querySelector<HTMLButtonElement>('[aria-label="Rename Pasta"]')!.click()
-    await vi.waitFor(() => expect(document.activeElement).toBe(findDialog()!.querySelector('input[type="text"]')))
-    app.type(document.activeElement as HTMLInputElement, 'Noodles')
-
-    button('Cancel')!.focus()
-
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[aria-label="Rename Noodles"]')).not.toBeNull())
-    await app.settle()
-    expect(document.activeElement).toBe(button('Cancel'))
+    await vi.waitFor(() => expect(row('Pasta and gnocchi')).not.toBeNull())
   })
 
   it('reads the cookbook again when the suggestion names a recipe the page does not have yet', async () => {
@@ -294,16 +255,12 @@ describe('using the suggested sections', () => {
     await openSuggested(app)
     findAllRecipeTicks('Pasta')[1]!.click()
     await vi.waitFor(() => expect(summary()).toBe('2 of 4 recipes move into 2 sections.'))
-    findDialog()!.querySelector<HTMLButtonElement>('[aria-label="Rename Pasta"]')!.click()
-    await vi.waitFor(() => expect(findDialog()!.querySelector('input[type="text"]')).not.toBeNull())
-    const field = findDialog()!.querySelector<HTMLInputElement>('input[type="text"]')!
-    app.type(field, 'Noodles')
-    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    app.type(findNameInput('Pasta'), 'Noodles')
     await vi.waitFor(() => expect(row('Noodles')).not.toBeNull())
 
-    button('Use these sections')!.click()
+    button('Use these 2')!.click()
 
-    await vi.waitFor(() => expect(headings(app)).toEqual(['Soups 2', 'Noodles 1']))
+    await vi.waitFor(() => expect(headings(app)).toEqual(['Soups', 'Noodles']))
     expect(await findRequests(app, 'POST', `${bookPath}/sections/accepted`)[0]!.json()).toEqual({
       sections: [
         { sectionId: soupsId, name: 'Soups', recipeIds: [stew.id] },
@@ -312,7 +269,7 @@ describe('using the suggested sections', () => {
     })
     await vi.waitFor(() => expect(announced(app)).toBe('2 recipes moved into 2 sections.'))
     await vi.waitFor(() => expect(findDialog()).toBeNull())
-    await vi.waitFor(() => expect(readText(document.activeElement)).toBe('Soups 2'))
+    await vi.waitFor(() => expect(readText(document.activeElement)).toBe('Soups'))
     const loose = [...app.root.querySelectorAll('[data-recipe-list]')][0]!
     expect([...loose.querySelectorAll('[data-recipe-title]')].map((t) => readText(t))).toEqual(['Gnocchi', 'Apple tart'])
   })
@@ -327,13 +284,13 @@ describe('using the suggested sections', () => {
         ]),
     })
     await openSuggested(app)
-    sectionTick('Soups').click()
+    tickAll('Soups')
     await vi.waitFor(() => expect(summary()).toBe('2 of 4 recipes move into 1 section.'))
 
-    button('Use these sections')!.click()
+    button('Use this one')!.click()
 
     await vi.waitFor(() => expect(announced(app)).toBe('2 recipes moved into 1 section.'))
-    await vi.waitFor(() => expect(readText(document.activeElement)).toBe('Pasta 2'))
+    await vi.waitFor(() => expect(readText(document.activeElement)).toBe('Pasta'))
   })
 
   it('loads the cookbook again, closes the sheet and says so when someone else changed it', async () => {
@@ -347,11 +304,11 @@ describe('using the suggested sections', () => {
     })
     await openSuggested(app)
 
-    button('Use these sections')!.click()
+    button('Use these 2')!.click()
 
     await vi.waitFor(() => expect(findDialog()).toBeNull())
     await expectToast('Someone else changed this cookbook, so it was loaded again. Your change was not saved.')
-    expect(headings(app)).toEqual(['Soups 2'])
+    expect(headings(app)).toEqual(['Soups'])
   })
 
   it('keeps the sheet open with its ticks and names when the server refuses a name', async () => {
@@ -360,11 +317,11 @@ describe('using the suggested sections', () => {
     findAllRecipeTicks('Pasta')[0]!.click()
     await vi.waitFor(() => expect(summary()).toBe('2 of 4 recipes move into 2 sections.'))
 
-    button('Use these sections')!.click()
+    button('Use these 2')!.click()
 
     await expectToast('Another section of the cookbook has that name.')
     expect(summary()).toBe('2 of 4 recipes move into 2 sections.')
     expect(findAllRecipeTicks('Pasta').map(checked)).toEqual([false, true])
-    expect(headings(app)).toEqual(['Soups 1'])
+    expect(headings(app)).toEqual(['Soups'])
   })
 })

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import type { RecipeListItem } from '@/api'
+import { ApiProblem, type RecipeListItem } from '@/api'
 import { formatDateInWords } from '@/features/cookLog/cookLog'
 import { getTodayDate } from '@/features/planning/weekDates'
 import { toFailure } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppSidePanel from '@/ui/AppSidePanel.vue'
+import { useAppToast } from '@/ui/useAppToast'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { type DuplicateGroup, duplicateReasonWords, getFailureMessage } from './cookbookSource'
 import type { DuplicatesFound } from './useCookbookRecipes'
 
@@ -15,6 +17,8 @@ const props = defineProps<{
   find: () => Promise<DuplicatesFound>
   /** True once the recipe is out of the cookbook; the page says why it was not. */
   remove: (recipeId: string) => Promise<boolean>
+  /** Remembers, or forgets, that the recipes are not the same dish. A refusal is thrown. */
+  setDifferent: (recipeIds: string[], different: boolean) => Promise<void>
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -26,6 +30,11 @@ const removing = ref<string | null>(null)
 const removedAny = ref(false)
 const message = ref<HTMLElement | null>(null)
 const root = ref<HTMLElement | null>(null)
+const marking = ref<string | null>(null)
+const refusal = ref<string | null>(null)
+useErrorToast(refusal)
+const toast = useAppToast()
+const largestMarkable = 50
 let epoch = 0
 
 function show(found: DuplicatesFound) {
@@ -38,6 +47,7 @@ async function ask() {
   stage.value = 'asking'
   failure.value = null
   removedAny.value = false
+  refusal.value = null
   try {
     const answer = await props.find()
     if (mine !== epoch) return
@@ -55,7 +65,7 @@ watch(
   (now) => {
     epoch += 1
     groups.value = []
-    removing.value = null
+    removing.value = marking.value = null
     if (now) void ask()
   },
   { immediate: true },
@@ -91,6 +101,65 @@ async function findDuplicatesAfterRemoving(id: string): Promise<DuplicatesFound>
   }
 }
 
+/** The groups without these recipes' group, for when comparing again fails. */
+const dropGroup = (ids: string[]) => groups.value.filter((group) => !group.recipeIds.every((id) => ids.includes(id)))
+
+async function findAgain(fallback: DuplicateGroup[]): Promise<DuplicatesFound> {
+  try {
+    return await props.find()
+  } catch {
+    return { groups: fallback, recipes: [...recipes.value.values()] }
+  }
+}
+
+/** Forgets that the recipes are different, then compares again while the sheet is open. Answers with what to say when it fails. */
+async function forgetDifferent(ids: string[]) {
+  try {
+    await props.setDifferent(ids, false)
+  } catch (error) {
+    return `That could not be undone. ${getFailureMessage(toFailure(error))}`
+  }
+  const mine = epoch
+  if (!open.value) return null
+  const answer = await findAgain(groups.value)
+  if (mine === epoch) show(answer)
+  return null
+}
+
+async function markDifferent(group: DuplicateGroup) {
+  if (marking.value !== null || removing.value !== null) return
+  const mine = epoch
+  const at = groups.value.indexOf(group)
+  const ids = [...group.recipeIds]
+  marking.value = ids[0]!
+  refusal.value = null
+  try {
+    let left = dropGroup(ids)
+    try {
+      await props.setDifferent(ids, true)
+      toast.offerUndo('Remembered as different.', () => forgetDifferent(ids))
+      removedAny.value = true
+    } catch (error) {
+      if (!(error instanceof ApiProblem && error.type?.endsWith('cookbook-duplicates-mismatch'))) {
+        if (mine === epoch) refusal.value = getFailureMessage(toFailure(error))
+        return
+      }
+      if (mine === epoch) refusal.value = 'The cookbook changed, so the recipes were compared again.'
+      left = groups.value
+    }
+    const answer = await findAgain(left)
+    if (mine !== epoch) return
+    marking.value = null
+    show(answer)
+    await nextTick()
+    const next = groups.value[Math.min(at, groups.value.length - 1)]
+    const target = next ? root.value?.querySelector<HTMLElement>(`[data-duplicate-group="${next.recipeIds[0]}"] a`) : message.value
+    target?.focus()
+  } finally {
+    if (mine === epoch) marking.value = null
+  }
+}
+
 async function removeDuplicate(id: string) {
   if (removing.value !== null) return
   const mine = epoch
@@ -118,7 +187,7 @@ async function removeDuplicate(id: string) {
 </script>
 
 <template>
-  <AppSidePanel v-model:open="open" title="Find duplicates">
+  <AppSidePanel v-model:open="open" beside title="Find duplicates">
     <div ref="root">
       <p v-if="stage === 'asking'" class="text-ink-muted" role="status" data-duplicates-asking>Comparing the recipes…</p>
 
@@ -138,7 +207,7 @@ async function removeDuplicate(id: string) {
           <p ref="message" tabindex="-1" role="status" class="outline-none" data-duplicates-summary>{{ summary }}</p>
           <p class="text-ink-muted">A recipe you remove here stays in your recipes.</p>
           <ul class="space-y-6">
-            <li v-for="group in groups" :key="group.recipeIds[0]" data-duplicate-group>
+            <li v-for="group in groups" :key="group.recipeIds[0]" :data-duplicate-group="group.recipeIds[0]">
               <p class="text-sm text-ink-muted" data-duplicate-reasons>{{ group.reasons.map((reason) => duplicateReasonWords[reason]).join(' · ') }}</p>
               <ul class="mt-1 space-y-3">
                 <li v-for="id in group.recipeIds" :key="id" class="flex items-center justify-between gap-3" data-duplicate-recipe>
@@ -153,19 +222,30 @@ async function removeDuplicate(id: string) {
                     :aria-label="`Remove ${getTitle(id)} from cookbook`"
                     :aria-describedby="`duplicate-dates-${id}`"
                     :loading="removing === id"
-                    :disabled="removing !== null"
+                    :disabled="removing !== null || marking !== null"
                     :data-duplicate-remove="id"
                     @click="removeDuplicate(id)"
                   />
                 </li>
               </ul>
+              <AppButton
+                v-if="group.recipeIds.length <= largestMarkable"
+                variant="secondary"
+                class="mt-2"
+                label="They are different"
+                :aria-label="`They are different: ${group.recipeIds.map(getTitle).join(', ')}`"
+                :loading="marking === group.recipeIds[0]"
+                :disabled="removing !== null || marking !== null"
+                data-duplicate-different
+                @click="markDifferent(group)"
+              />
             </li>
           </ul>
         </template>
-        <div class="flex justify-end">
-          <AppButton label="Done" data-duplicates-done @click="open = false" />
-        </div>
       </div>
     </div>
+    <template #foot>
+      <AppButton class="flex-1" label="Done" data-duplicates-done @click="open = false" />
+    </template>
   </AppSidePanel>
 </template>

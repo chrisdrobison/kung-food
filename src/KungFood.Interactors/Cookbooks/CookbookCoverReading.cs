@@ -8,7 +8,7 @@ namespace KungFood.Interactors.Cookbooks;
 internal static class CookbookCoverReading
 {
     /// <summary>
-    /// Each cookbook's cover by cookbook id, in as many queries however many cookbooks there are; an empty cookbook has none.
+    /// Each cookbook's cover by cookbook id, in the same two queries however many cookbooks there are; an empty cookbook has none.
     /// </summary>
     public static async Task<IReadOnlyDictionary<Guid, CookbookCover>> ReadCoversAsync(
         Guid householdId,

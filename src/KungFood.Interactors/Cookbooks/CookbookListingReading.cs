@@ -7,8 +7,8 @@ namespace KungFood.Interactors.Cookbooks;
 internal static class CookbookListingReading
 {
     /// <summary>
-    /// The listing of each cookbook, in the order given, with its cover and the households that have accepted it, in as many queries
-    /// however many cookbooks there are.
+    /// The listing of each cookbook, in the order given, with its cover and the households that have accepted it, in the same number of
+    /// queries however many cookbooks there are.
     /// </summary>
     public static async Task<IReadOnlyList<CookbookListing>> ReadListingsAsync(
         Guid householdId,

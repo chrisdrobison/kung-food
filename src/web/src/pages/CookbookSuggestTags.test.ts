@@ -99,14 +99,14 @@ afterEach(() => {
 })
 
 describe('Suggest tags in the cookbook menu', () => {
-  it('is offered right after Suggest sections when a model is set up and the cookbook has a recipe', async () => {
+  it('is offered right after Edit cookbook when a model is set up and the cookbook has a recipe', async () => {
     const app = await open()
     await vi.waitFor(async () => {
       await openMenu(bookMenu(app))
       expect(findEntryNamed('Suggest tags')).toBeDefined()
     })
     const names = [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => readText(e))
-    expect(names.indexOf('Suggest tags')).toBe(names.indexOf('Suggest sections') + 1)
+    expect(names.indexOf('Suggest tags')).toBe(names.indexOf('Edit cookbook') + 1)
   })
 
   it.each([
@@ -119,7 +119,7 @@ describe('Suggest tags in the cookbook menu', () => {
 
     await openMenu(bookMenu(app))
 
-    expect(findEntryNamed('New section')).toBeDefined()
+    expect(findEntryNamed('Edit cookbook')).toBeDefined()
     expect(findEntryNamed('Suggest tags')).toBeUndefined()
   })
 

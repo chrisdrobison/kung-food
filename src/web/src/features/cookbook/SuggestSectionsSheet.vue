@@ -1,26 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { RecipeListItem } from '@/api'
 import { toFailure } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
-import AppChip from '@/ui/AppChip.vue'
 import AppField from '@/ui/AppField.vue'
-import AppIconButton from '@/ui/AppIconButton.vue'
 import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { type SuggestedSection, getFailureMessage, formatRecipeCount } from './cookbookSource'
+import { type SuggestedSection, getFailureMessage } from './cookbookSource'
 import type { AcceptedSections, SectionSuggestion } from './useCookbookRecipes'
 
 interface Row {
   key: string
   sectionId: string | null
-  /** The name as suggested; it names the controls of the row however the name is edited. */
+  /** The name as suggested; it names the field however the name is edited. */
   original: string
   name: string
-  draft: string
-  editing: boolean
   recipeIds: string[]
   ticks: Record<string, boolean>
 }
@@ -63,8 +59,6 @@ async function ask() {
       sectionId: section.sectionId,
       original: section.name,
       name: section.name,
-      draft: section.name,
-      editing: false,
       recipeIds: section.recipeIds,
       ticks: Object.fromEntries(section.recipeIds.map((id) => [id, true])),
     }))
@@ -90,38 +84,22 @@ watch(
 const getTickedRecipeIds = (row: Row) => row.recipeIds.filter((id) => row.ticks[id])
 const hasTickedRecipes = (row: Row) => getTickedRecipeIds(row).length > 0
 
-function tickSection(row: Row, on: boolean) {
-  for (const id of row.recipeIds) row.ticks[id] = on
-}
-
 const chosen = computed<SuggestedSection[]>(() =>
-  rows.value.filter(hasTickedRecipes).map((row) => ({ sectionId: row.sectionId, name: row.name, recipeIds: getTickedRecipeIds(row) })),
+  rows.value
+    .filter(hasTickedRecipes)
+    .map((row) => ({ sectionId: row.sectionId, name: row.name.trim() || row.original, recipeIds: getTickedRecipeIds(row) })),
 )
+const confirmLabel = computed(() => {
+  const count = chosen.value.length
+  if (count === 0) return 'Use these sections'
+  return count === 1 ? 'Use this one' : `Use these ${count}`
+})
 const moved = computed(() => chosen.value.reduce((sum, section) => sum + section.recipeIds.length, 0))
 const summary = computed(() =>
   moved.value === 0
     ? 'Nothing moves.'
     : `${moved.value} of ${total.value} recipes ${moved.value === 1 ? 'moves' : 'move'} into ${chosen.value.length} ${chosen.value.length === 1 ? 'section' : 'sections'}.`,
 )
-
-async function startRename(row: Row) {
-  row.draft = row.name
-  row.editing = true
-  await nextTick()
-  document.querySelector<HTMLInputElement>(`[data-suggest-rename="${row.key}"] input`)?.focus()
-}
-
-function finishRename(row: Row) {
-  if (!row.editing) return
-  row.name = row.draft.trim() === '' ? row.name : row.draft
-  row.editing = false
-}
-
-async function finishRenameByEnter(row: Row) {
-  finishRename(row)
-  await nextTick()
-  document.querySelector<HTMLElement>(`[data-suggest-rename-open="${row.key}"]`)?.focus()
-}
 
 async function confirm() {
   if (working.value || chosen.value.length === 0) return
@@ -144,51 +122,30 @@ const focusAfterClose = () => (focusTarget.value ? props.focusAfter?.(focusTarge
 </script>
 
 <template>
-  <AppSidePanel v-model:open="open" title="Suggest sections" :focus-after-close="focusAfterClose">
+  <AppSidePanel v-model:open="open" beside title="Suggested sections" :focus-after-close="focusAfterClose">
     <p v-if="stage === 'asking'" class="text-ink-muted" role="status" data-suggest-asking>Sorting the recipes…</p>
 
-    <div v-else-if="stage === 'failed'" class="space-y-3" data-suggest-failed>
+    <div v-else-if="stage === 'failed'" data-suggest-failed>
       <AppAlert>{{ failure }}</AppAlert>
-      <div class="flex justify-end gap-2">
-        <AppButton variant="secondary" label="Cancel" @click="open = false" />
-        <AppButton label="Try again" data-suggest-retry @click="ask" />
-      </div>
     </div>
 
     <p v-else-if="stage === 'none'" class="text-ink-muted" data-suggest-none>No sections to suggest.</p>
 
-    <form v-else class="space-y-4" novalidate data-suggest-sections @submit.prevent="confirm">
+    <form v-else class="space-y-5" novalidate data-suggest-sections @submit.prevent="confirm">
       <p class="text-ink-muted" role="status" data-suggest-summary>{{ summary }}</p>
-      <ul class="space-y-3">
-        <li v-for="row in rows" :key="row.key" data-suggest-section :data-section-name="row.name">
-          <div class="flex items-center gap-2">
-            <AppField
-              v-if="row.editing"
-              v-model="row.draft"
-              :label="`Name of ${row.original}`"
-              hide-label
-              autocomplete="off"
-              class="min-w-0 flex-1"
-              :data-suggest-rename="row.key"
-              @keydown.enter.prevent="finishRenameByEnter(row)"
-              @focusout="finishRename(row)"
-            />
-            <AppCheckbox v-else class="min-w-0 flex-1" :model-value="hasTickedRecipes(row)" :label="row.name" @update:model-value="tickSection(row, $event)">
-              <template #label>
-                <span class="font-semibold break-words">{{ row.name }}</span>
-                <span class="ml-2 text-ink-muted">{{ formatRecipeCount(row.recipeIds.length) }}</span>
-              </template>
-            </AppCheckbox>
-            <AppChip v-if="row.sectionId === null" label="New" />
-            <AppIconButton
-              v-if="row.sectionId === null && !row.editing"
-              icon="lucide:pencil"
-              :label="`Rename ${row.name}`"
-              :data-suggest-rename-open="row.key"
-              @click="startRename(row)"
-            />
-          </div>
-          <ul class="ml-8 mt-1" :aria-label="`Recipes for ${row.name}`">
+      <ul class="space-y-5">
+        <li v-for="row in rows" :key="row.key" class="space-y-1" data-suggest-section :data-section-name="row.name">
+          <AppField
+            v-if="row.sectionId === null"
+            v-model="row.name"
+            :label="`Name of ${row.original}`"
+            hide-label
+            autocomplete="off"
+            input-class="font-heading text-lg! font-bold"
+            :data-suggest-rename="row.key"
+          />
+          <h3 v-else class="text-lg font-bold [overflow-wrap:anywhere]">{{ row.name }}</h3>
+          <ul :aria-label="`Recipes for ${row.original}`">
             <li v-for="id in row.recipeIds" :key="id">
               <AppCheckbox v-model="row.ticks[id]" :label="titles.get(id) ?? ''" />
             </li>
@@ -196,15 +153,17 @@ const focusAfterClose = () => (focusTarget.value ? props.focusAfter?.(focusTarge
         </li>
       </ul>
       <div v-if="leftOut.length > 0" data-suggest-left-out>
-        <h3 class="font-semibold">Stay in no section</h3>
-        <ul class="ml-8 list-disc text-ink-muted">
+        <h3 class="font-sans text-sm font-semibold">Stay in no section</h3>
+        <ul class="ml-6 list-disc text-ink-muted">
           <li v-for="(title, at) in leftOut" :key="at" class="break-words">{{ title }}</li>
         </ul>
       </div>
-      <div class="flex justify-end gap-2">
-        <AppButton variant="secondary" label="Cancel" @click="open = false" />
-        <AppButton type="submit" label="Use these sections" :loading="working" :disabled="chosen.length === 0" data-suggest-confirm />
-      </div>
     </form>
+
+    <template v-if="stage === 'failed' || stage === 'suggested'" #foot>
+      <AppButton v-if="stage === 'failed'" class="flex-1" label="Try again" data-suggest-retry @click="ask" />
+      <AppButton v-else class="flex-1" :label="confirmLabel" :loading="working" :disabled="chosen.length === 0" data-suggest-confirm @click="confirm" />
+      <AppButton variant="secondary" label="Cancel" @click="open = false" />
+    </template>
   </AppSidePanel>
 </template>

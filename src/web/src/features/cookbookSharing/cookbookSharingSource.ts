@@ -15,6 +15,8 @@ import {
   turnOffPublicCookbookLink,
   turnOnPublicCookbookLink,
   updateSharedRecipe,
+  type CookbookColour,
+  type CookbookCoverDetail,
   type CookbookShareRole,
   type RecipeDetail,
   type RecipeListItem,
@@ -25,6 +27,7 @@ import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { getOfflineEpoch } from '@/features/offline/offlineStore'
 import { recipeFromApi } from '@/features/recipe/recipeFromApi'
 import { keepMadeRecipe } from '@/features/recipe/recipeSource'
+import { announceRecipesChanged } from '@/features/recipe/recipesChange'
 import type { Recipe } from '@/features/recipe/recipeModel'
 
 export type ShareRole = CookbookShareRole
@@ -49,6 +52,8 @@ export interface SharedCookbookSummary {
   name: string
   recipeCount: number
   householdName: string
+  colour: CookbookColour
+  cover: CookbookCoverDetail | null
 }
 
 export interface SharedCookbookContents {
@@ -107,6 +112,7 @@ export async function changeShareRole(cookbookId: string, shareId: string, role:
 export async function endShare(cookbookId: string, shareId: string) {
   const householdId = await useHouseholdStore().resolve()
   await endCookbookShare({ path: { householdId, cookbookId, shareId } })
+  announceRecipesChanged()
 }
 
 export async function acceptLink(token: string): Promise<{ id: string }> {
@@ -123,6 +129,8 @@ export async function loadSharedCookbooks(): Promise<SharedCookbookSummary[]> {
     name: item.name,
     recipeCount: Number(item.recipeCount),
     householdName: item.householdName,
+    colour: item.colour,
+    cover: item.cover ?? null,
   }))
 }
 

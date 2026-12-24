@@ -24,4 +24,10 @@ Named, ordered collections of a household's recipes. Decisions: [ADR 0041](../..
 
 ## Where things are
 
-`CookbooksController`. Web app: `features/cookbook/` (data layer and components), `pages/CookbooksPage.vue` and `pages/CookbookPage.vue` (`/cookbooks`, `/cookbooks/:cookbookId`), and `RecipeCookbooks.vue` on the recipe page.
+`CookbooksController`. Web app: `features/cookbook/` (data layer and components), `pages/CookbooksPage.vue` and `pages/CookbookPage.vue` (`/cookbooks`, `/cookbooks/:cookbookId`), and `RecipeCookbooks.vue` on the recipe page. `CookbookView.vue` is the page of a household's own cookbook; `useCookbookRecipes` holds its changes and their Undo, and `CookbookCover.vue` draws the book everywhere. A shared cookbook keeps its own page (`features/cookbookSharing/SharedCookbookView.vue`).
+
+In the web app:
+
+- `GetCookbook` answers no cover, colour or sharing: the page reads them from `useCookbooksAndTagsStore`, so every change that can move them calls `announceRecipesChanged`. The automatic cover is never worked out in TypeScript.
+- One panel is open at a time beside the page.
+- Undo of a removal adds the recipe or section back, then saves an order that puts it where it was.

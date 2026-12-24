@@ -31,7 +31,7 @@ const photo: RecipePhotoDetail = {
 const lentils = makeItem(soupId, 'Lentil soup', { photo })
 const bread = makeItem('55555555-0000-4000-8000-000000000001', 'Soda bread')
 
-let shared: { id: string; name: string; recipeCount: number; householdName: string }[]
+let shared: { id: string; name: string; recipeCount: number; householdName: string; colour: string }[]
 let apps: App[]
 let removed: number
 
@@ -67,7 +67,7 @@ async function open(path: string, extra: Answers = {}) {
 }
 
 beforeEach(async () => {
-  shared = [{ id: bakeId, name: 'Sunday lunches', recipeCount: 2, householdName: 'The Nguyens' }]
+  shared = [{ id: bakeId, name: 'Sunday lunches', recipeCount: 2, householdName: 'The Nguyens', colour: 'Cream' }]
   apps = []
   removed = 0
   localStorage.clear()
@@ -84,15 +84,16 @@ afterEach(() => {
 })
 
 describe('Shared with you', () => {
-  it('shows a tile for each cookbook shared, with the count and who it is from, under the household\'s own', async () => {
+  it('shows a book for each cookbook shared, with the count and who it is from, under the household\'s own', async () => {
     const app = await open('/cookbooks')
     await vi.waitFor(() => expect(app.root.querySelector('[data-shared-cookbook]')).not.toBeNull())
 
     expect(readText(app.root.querySelector('#shared-with-you'))).toBe('Shared with you')
     const tile = app.root.querySelector('[data-shared-cookbook]')!
-    expect(readText(tile.querySelector('span:nth-child(1)'))).toBe('Sunday lunches')
+    expect(readText(tile.querySelector('[data-cookbook-row-name]'))).toBe('Sunday lunches')
+    expect(tile.querySelector('[data-cookbook-cover]')!.getAttribute('data-colour')).toBe('Cream')
     expect(readText(tile.querySelector('[data-cookbook-row-count]'))).toBe('2 recipes')
-    expect(readText(tile.querySelector('[data-cookbook-row-from]'))).toBe('From The Nguyens')
+    expect(readText(tile.querySelector('[data-cookbook-row-who]'))).toBe('From The Nguyens')
     expect(tile.getAttribute('href')).toBe(`/cookbooks/shared/${bakeId}`)
     expect(app.root.querySelectorAll('[data-cookbook-row]')).toHaveLength(1)
   })
@@ -162,7 +163,7 @@ describe('a shared cookbook', () => {
 
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/cookbooks'))
     expect(removed).toBe(1)
-    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbooks-count]')).not.toBeNull())
+    await vi.waitFor(() => expect(app.root.querySelector('[data-cookbook-row]')).not.toBeNull())
   })
 
   it('does not close or remove when asked to cancel', async () => {

@@ -6,6 +6,7 @@ import AppChoiceButtons from '@/ui/AppChoiceButtons.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppCombobox from '@/ui/AppCombobox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import AppSwatchGroup from '@/ui/AppSwatchGroup.vue'
 import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
@@ -81,6 +82,13 @@ const chips = ref(['Dinner'])
 const chipLabels = ['Dinner', 'Quick', 'Vegetarian', 'Soup']
 const toggleChip = (label: string) => (chips.value = chips.value.includes(label) ? chips.value.filter((c) => c !== label) : [...chips.value, label])
 
+const swatch = ref('Rust')
+const swatches = ['Green', 'Rust', 'Saffron', 'Blue', 'Cream', 'Plum'].map((name) => ({
+  value: name,
+  label: name,
+  fill: `var(--kf-book-${name.toLowerCase()})`,
+  ink: `var(--kf-book-${name.toLowerCase()}-ink)`,
+}))
 const choice = ref('Have')
 const choices = [
   { value: 'Have', label: 'Have' },
@@ -221,6 +229,8 @@ const choices = [
     <section class="space-y-3" aria-labelledby="g-choices">
       <h2 id="g-choices" class="text-lg font-semibold">Choice buttons</h2>
       <AppChoiceButtons v-model="choice" label="How much is left" :options="choices" />
+      <AppChoiceButtons v-model="choice" rows label="How much is left, as rows" :options="choices" />
+      <AppSwatchGroup v-model="swatch" label="Colour" :options="swatches" />
     </section>
 
     <section class="space-y-3" aria-labelledby="g-chip">

@@ -15,8 +15,13 @@ import {
   setCookbookOrder,
   suggestCookbookSections,
   suggestCookbookTags,
+  setCookbookCover,
+  setRecipesDifferent,
   updateCookbook,
+  type CookbookColour,
+  type CookbookCoverDetail,
   type CookbookDuplicateReason,
+  type CookbookListItem,
   type RecipeListItem,
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
@@ -32,6 +37,11 @@ export interface CookbookSummary {
   name: string
   description: string | null
   recipeCount: number
+  colour: CookbookColour
+  /** The households that have accepted it, by name. */
+  sharedWith: string[]
+  /** The recipe its picture comes from; null when it is empty. */
+  cover: CookbookCoverDetail | null
 }
 
 export interface CookbookContents {
@@ -52,15 +62,20 @@ export const needsConnection = 'Cookbooks need a connection. Check your connecti
 
 export const getFailureMessage = (failure: Failure) => (failure.kind === 'unreachable' ? needsConnection : failure.message)
 
+const readSummary = (item: CookbookListItem): CookbookSummary => ({
+  id: item.id,
+  name: item.name,
+  description: item.description ?? null,
+  recipeCount: Number(item.recipeCount),
+  colour: item.colour,
+  sharedWith: item.sharedWith ?? [],
+  cover: item.cover ?? null,
+})
+
 export async function loadCookbooks(): Promise<CookbookSummary[]> {
   const householdId = await useHouseholdStore().resolve()
   const { data } = await listCookbooks({ path: { householdId } })
-  return data.map((item) => ({
-    id: item.id,
-    name: item.name,
-    description: item.description ?? null,
-    recipeCount: Number(item.recipeCount),
-  }))
+  return data.map(readSummary)
 }
 
 export async function loadCookbook(cookbookId: string): Promise<CookbookContents> {
@@ -73,14 +88,35 @@ export async function createNamedCookbook(name: string, description: string): Pr
   const householdId = await useHouseholdStore().resolve()
   const { data } = await createCookbook({ path: { householdId }, body: { name, description: description || null } })
   announceRecipesChanged()
-  return { id: data.id, name: data.name, description: data.description ?? null, recipeCount: Number(data.recipeCount) }
+  return readSummary(data)
 }
 
-export async function updateCookbookOf(cookbookId: string, name: string, description: string): Promise<CookbookSummary> {
+/** Saves the name, the description and, when given, the colour; without one the colour stays. */
+export async function updateCookbookOf(cookbookId: string, name: string, description: string, colour?: CookbookColour): Promise<CookbookSummary> {
   const householdId = await useHouseholdStore().resolve()
-  const { data } = await updateCookbook({ path: { householdId, cookbookId }, body: { name, description: description || null } })
+  const { data } = await updateCookbook({ path: { householdId, cookbookId }, body: { name, description: description || null, colour } })
   announceRecipesChanged()
-  return { id: data.id, name: data.name, description: data.description ?? null, recipeCount: Number(data.recipeCount) }
+  return readSummary(data)
+}
+
+/** Chooses the recipe whose picture the cookbook shows; null goes back to the first with a photo. */
+export async function setCoverOf(cookbookId: string, recipeId: string | null) {
+  const householdId = await useHouseholdStore().resolve()
+  await setCookbookCover({ path: { householdId, cookbookId }, body: { recipeId } })
+  announceRecipesChanged()
+}
+
+/** Remembers, or forgets, that these recipes are not the same dish. */
+export async function setDifferentIn(cookbookId: string, recipeIds: string[], different: boolean) {
+  const householdId = await useHouseholdStore().resolve()
+  await setRecipesDifferent({ path: { householdId, cookbookId }, body: { recipeIds, different } })
+}
+
+export const formatSharedWith = (names: readonly string[]): string | null => {
+  const [first, second, ...rest] = names
+  if (first === undefined) return null
+  if (second === undefined) return `Shared with ${first}`
+  return rest.length === 0 ? `Shared with ${first} and ${second}` : `Shared with ${first} and ${rest.length + 1} others`
 }
 
 export async function deleteCookbookOf(cookbookId: string) {
