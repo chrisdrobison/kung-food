@@ -25,7 +25,7 @@ Done when every scenario is checkable, an implementer would have no design quest
 
 Cut the branch `<issue>-<slug>` from the current `origin/main`, in a worktree. Always branch from `main`, never from another open PR.
 
-Give the code and tests to a Sonnet sub-agent working in that worktree; keep design, review and edits of a few lines yourself. The brief is all it knows, so it holds:
+Give the code and tests to a Sonnet sub-agent working in that worktree; keep design, the judging of the review and edits of a few lines yourself. The brief is all it knows, so it holds:
 
 - the issue number, the files and ADRs to read, and the design with its numbers and exact words
 - one test tier for each behaviour, the failing test seen red first, and an honest report of which were not
@@ -36,11 +36,28 @@ Give the code and tests to a Sonnet sub-agent working in that worktree; keep des
 
 Screenshots go in `doc/screenshots/<issue>-<slug>/` at desktop and phone width, from Vite with `/api` stubbed by Playwright. The script stays in the scratch folder.
 
-## 4. Review
+## 4. Adversarial review
 
-Read the whole diff and look at every screenshot. The sub-agent's report is a claim: check it against the code. Send back or fix walls of UI text, a rule tested in two tiers, a comment that restates code, and a doc that says more than was built.
+The review tries to break the slice: it assumes the change is wrong and looks for the proof. The builder's report is a claim, and so is your own sense that the design was right.
 
-Done when you would defend every line, and `git status` shows no backup file, temporary page or generated `*.feature.cs`.
+**Attack.** Give the diff to a fresh sub-agent on the main model, one that neither built nor designed it. Run `git add -N .` first so new files show in `git diff $(git merge-base origin/main HEAD)`. The brief holds:
+
+- the issue number, that diff command, `CLAUDE.md`, and the slice README and ADRs that apply; leave out the builder's report and your own opinion of the change
+- the job: refute that each scenario in the issue is met, then attack the rest:
+  - another household's data reached, or an access policy missing
+  - empty, repeated, concurrent and out-of-order input; a failure halfway through a write; data saved before this change
+  - quantities rounded or changed in storage; AI output saved without a member accepting it
+  - tests that would still pass with the behaviour broken, and a rule tested in two tiers
+  - hard rules broken, and docs or screen text that say more than was built
+- the proof each finding needs: `file:line`, the input or state, the wrong result, and how bad it is. Suspicions without proof are listed apart
+- the limits: read only, no edits, no model calls, no `aws` or `claude` CLI
+- the report back: the findings, and for each scenario and attack above what was tried and why it held
+
+**Judge.** Read the whole diff and every screenshot yourself, looking for what the reviewer missed as well as walls of UI text and comments that restate code. Check each finding and suspicion against the code: it is confirmed, or refuted by a line you can point to.
+
+**Fix.** A confirmed behaviour bug gets a failing test first, then the fix. A confirmed finding you leave goes in the PR under Worth a look, with the reason. When a fix changes behaviour, send the new diff to another fresh reviewer. After three rounds, take what is still open to the user.
+
+Done when every scenario has survived an attack, the last round confirmed nothing that needs a behaviour change, every finding is fixed, refuted or noted for the PR, and `git status` shows no backup file, temporary page or generated `*.feature.cs`.
 
 ## 5. Check
 
