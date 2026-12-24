@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
+import AppChoiceButtons from '@/ui/AppChoiceButtons.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppCombobox from '@/ui/AppCombobox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -79,6 +80,14 @@ const servings = ref(8)
 const chips = ref(['Dinner'])
 const chipLabels = ['Dinner', 'Quick', 'Vegetarian', 'Soup']
 const toggleChip = (label: string) => (chips.value = chips.value.includes(label) ? chips.value.filter((c) => c !== label) : [...chips.value, label])
+
+const choice = ref('Have')
+const choices = [
+  { value: 'Have', label: 'Have' },
+  { value: 'Low', label: 'Low' },
+  { value: 'Out', label: 'Out' },
+  { value: 'Cellar', label: 'The shelf by the cellar door', disabled: true },
+]
 </script>
 
 <template>
@@ -207,6 +216,11 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
       <AppSegmentedControl v-model="scale" label="Scale" :options="scaleOptions" />
       <AppSegmentedControl v-model="scale" label="Large scale" :options="scaleOptions" large />
       <p class="text-ink-muted">Selected: {{ scale }}</p>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-choices">
+      <h2 id="g-choices" class="text-lg font-semibold">Choice buttons</h2>
+      <AppChoiceButtons v-model="choice" label="How much is left" :options="choices" />
     </section>
 
     <section class="space-y-3" aria-labelledby="g-chip">

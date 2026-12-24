@@ -8,6 +8,7 @@ using KungFood.Application.Models;
 using KungFood.Application.Pantry;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Pantry;
+using KungFood.Domain.Recipes;
 using KungFood.Kitchen;
 
 namespace KungFood.Web.Tests;
@@ -214,6 +215,48 @@ public class PantryOverTheApi
         await Assert
             .That(problem.GetProperty("type").GetString())
             .IsEqualTo("urn:kungfood:problem:no-such-recipe");
+    }
+
+    [Test]
+    public async Task The_recipes_using_a_stock_are_a_200_and_an_unknown_stock_is_a_404()
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var unknown = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<ListRecipesUsingPantryStock>(q =>
+                q.Caller.HouseholdId == Household && q.StockId == StockId
+            )
+            .RespondWith(
+                Result.Ok<IReadOnlyList<PantryStockRecipe>>([
+                    new PantryStockRecipe(
+                        new RecipeListing(
+                            RecipeId,
+                            "Leek soup",
+                            DateTimeOffset.UnixEpoch,
+                            PrepMinutes: 10,
+                            CookMinutes: 35
+                        ),
+                        new RecipeShortfall(RecipeId, ["Carrot"], ["Milk"], 1, [])
+                    ),
+                ])
+            );
+        site.Bus.WhenInvokedMessageOf<ListRecipesUsingPantryStock>(q => q.StockId == unknown)
+            .RespondWith(Result.Fail<IReadOnlyList<PantryStockRecipe>>(new NoSuchPantryStock()));
+        var client = site.CreateClient(Sam);
+
+        var found = await client.GetAsync($"{Root}/stock/{StockId}/recipes");
+        var missing = await client.GetAsync($"{Root}/stock/{unknown}/recipes");
+
+        await Assert.That(found.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await found.Content.ReadAsStringAsync())
+            .IsEqualTo(
+                $$"""{"recipes":[{"id":"{{RecipeId}}","title":"Leek soup","photo":null,"totalMinutes":45,"missing":["Carrot"],"substituted":["Milk"],"unrecognised":1}]}"""
+            );
+        await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        var problem = await missing.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert
+            .That(problem.GetProperty("type").GetString())
+            .IsEqualTo("urn:kungfood:problem:no-such-pantry-stock");
     }
 
     [Test]

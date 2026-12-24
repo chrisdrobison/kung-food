@@ -13,10 +13,10 @@ describe('formatUseByWords', () => {
     ['2026-12-15', 'Use-by date was 15 Dec', 'bad'],
     ['2026-11-02', 'Use-by date was 2 Nov', 'bad'],
     ['2025-12-31', 'Use-by date was 31 Dec 2025', 'bad'],
-    ['2026-12-16', 'Use by today', 'caution'],
+    ['2026-12-16', 'Use today', 'bad'],
     ['2026-12-17', 'Use by tomorrow', 'caution'],
-    ['2026-12-18', 'Use by Friday', 'muted'],
-    ['2026-12-22', 'Use by Tuesday', 'muted'],
+    ['2026-12-18', 'Use by Friday', 'caution'],
+    ['2026-12-22', 'Use by Tuesday', 'caution'],
     ['2026-12-23', 'Use by 23 Dec', 'muted'],
     ['2027-01-18', 'Use by 18 Jan 2027', 'muted'],
   ])('puts %s as "%s" in the %s tone', (date, text, tone) => {
@@ -25,7 +25,7 @@ describe('formatUseByWords', () => {
 
   it('counts calendar days across a month and a year', () => {
     expect(formatUseByWords('2027-01-01', '2026-12-31')).toEqual({ text: 'Use by tomorrow', tone: 'caution' })
-    expect(formatUseByWords('2027-01-02', '2026-12-31')).toEqual({ text: 'Use by Saturday', tone: 'muted' })
+    expect(formatUseByWords('2027-01-02', '2026-12-31')).toEqual({ text: 'Use by Saturday', tone: 'caution' })
     expect(formatUseByWords('2026-12-31', '2027-01-01')).toEqual({ text: 'Use-by date was 31 Dec 2026', tone: 'bad' })
   })
 

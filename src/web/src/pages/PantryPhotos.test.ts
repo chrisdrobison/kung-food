@@ -10,6 +10,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
+import { chooseFromMenu, findMenuButton, readMenuEntries } from '@/test/menus'
 import { findDialog, readText } from '@/test/queries'
 import { makeUsage } from '@/test/modelUsageFakes'
 
@@ -80,7 +81,11 @@ async function open(model: () => Response = () => Response.json(makeUsage()), ex
 
 type App = Awaited<ReturnType<typeof open>>
 const offered = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-pantry-photo]')
-const receiptOffered = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-pantry-receipt]')
+const menuButton = (app: App) => findMenuButton(app.root, 'More for the pantry')!
+async function readMenu(app: App) {
+  const entries = await readMenuEntries(menuButton(app))
+  return entries.map((entry) => entry.textContent?.trim())
+}
 const rowOf = (foodId: string) => findDialog()!.querySelector<HTMLElement>(`[data-pantry-put][data-food-id="${foodId}"]`)!
 const selectOf = (foodId: string) => rowOf(foodId).querySelector<HTMLSelectElement>('select')!
 const ownRows = () => [...findDialog()!.querySelectorAll<HTMLElement>('[data-pantry-put][data-own-item]')]
@@ -136,7 +141,7 @@ describe('Pantry: add from a photo', () => {
 
     await vi.waitFor(() => expect(offered(mounted as App)).not.toBeNull())
     expect(readText(offered(mounted as App))).toBe('From a photo')
-    expect(readText(receiptOffered(mounted as App))).toBe('From a receipt')
+    expect(await readMenu(mounted as App)).toContain('From a receipt')
   })
 
   it.each([
@@ -146,9 +151,9 @@ describe('Pantry: add from a photo', () => {
   ])('is not offered when %s', async (_why, model) => {
     const app = await open(model)
 
-    await vi.waitFor(() => expect(app.requests.some((request) => request.url.endsWith('/model-usage'))).toBe(true))
+    await vi.waitFor(() => expect(app.root.querySelector('[data-pantry-scan-open]')).not.toBeNull())
     expect(offered(app)).toBeNull()
-    expect(receiptOffered(app)).toBeNull()
+    expect(await readMenu(app)).not.toContain('From a receipt')
     mounted = app
   })
 
@@ -158,7 +163,7 @@ describe('Pantry: add from a photo', () => {
 
     await vi.waitFor(() => expect(app.requests.some((request) => request.url.endsWith('/model-usage'))).toBe(true))
     expect(offered(app)).toBeNull()
-    expect(receiptOffered(app)).toBeNull()
+    expect(app.root.querySelector('button[aria-label="More for the pantry"]')).toBeNull()
     mounted = app
   })
 
@@ -353,8 +358,8 @@ describe('Pantry: add from a receipt', () => {
     receiptAnswer = new Promise((resolve) => (release = resolve))
     const app = await open()
     mounted = app
-    await vi.waitFor(() => expect(receiptOffered(app)).not.toBeNull())
-    receiptOffered(app)!.click()
+    await vi.waitFor(() => expect(offered(app)).not.toBeNull())
+    await chooseFromMenu(menuButton(app), 'From a receipt')
     await vi.waitFor(() => expect(findDialog()).not.toBeNull())
     expect(readText(findDialog()!.querySelector('h2, [data-sheet-title], [role="heading"]'))).toBe('From a receipt')
     expect(readText(findDialog())).toContain('A long receipt can go in up to three photos.')

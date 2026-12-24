@@ -2,6 +2,7 @@ import {
   ApiProblem,
   addPantryLocation,
   getPantry,
+  getPantryStockRecipes,
   getRecipePantryFit,
   getRecipePantryFits,
   getRecipePantryUse,
@@ -30,6 +31,7 @@ import {
   type PantryPhotoProposalDetail,
   type PantryPlacement,
   type PantryStockUpdate,
+  type PantryStockRecipesDetail,
   type RecipePantryFitDetail,
   type RecipePantryFitsDetail,
   type RecipePantryUseDetail,
@@ -198,4 +200,10 @@ export async function loadRecipeUse(recipeId: string, scale: Fraction): Promise<
 export async function loadSubstituteSuggestions(recipeId: string): Promise<SubstituteSuggestionsDetail> {
   const householdId = await resolveHouseholdId()
   return (await suggestRecipeSubstitutes({ path: { householdId, recipeId } })).data
+}
+
+/** The recipes that use one item of the pantry. */
+export async function loadStockRecipes(stockId: string): Promise<PantryStockRecipesDetail> {
+  const householdId = await resolveHouseholdId()
+  return (await getPantryStockRecipes({ path: { householdId, stockId } })).data
 }

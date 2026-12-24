@@ -97,6 +97,32 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
         return result.IsSuccess ? Ok(result.Value.ToDetail()) : ToRefusal(result.Errors[0]);
     }
 
+    /// <summary>Reads the recipes that use one item of the pantry.</summary>
+    /// <remarks>
+    /// A recipe uses a food when the food catalogue reads one of its ingredient lines as that food, and an own item when a line the catalogue does not know has the item's words. The item may be have, low or out. Fewest to buy first (missing and unrecognised lines), then fewest substitutes, then by title; what a recipe needs is judged as `GET .../pantry/recipes` judges it. Linked recipes are not looked into. Nothing is made or changed.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="stockId">The id of the item in the pantry.</param>
+    /// <response code="200">At most 20 recipes, each with its photo, time and what it needs.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such item in its pantry (`no-such-pantry-stock`).</response>
+    [HttpGet("stock/{stockId:guid}/recipes", Name = "GetPantryStockRecipes")]
+    [ProducesResponseType<PantryStockRecipesDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<PantryStockRecipesDetail>> GetStockRecipes(
+        Guid householdId,
+        Guid stockId,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result<IReadOnlyList<PantryStockRecipe>>>(
+            new ListRecipesUsingPantryStock(HttpContext.GetCaller(), stockId),
+            cancellationToken
+        );
+        return result.IsSuccess ? Ok(result.Value.ToDetail()) : ToRefusal(result.Errors[0]);
+    }
+
     /// <summary>Asks a model what on hand could stand in for the foods a recipe has to buy.</summary>
     /// <remarks>
     /// It costs money and changes nothing but the household's recorded model usage, and keeps nothing. The model is asked once, only for the lines whose fit is to buy (not a line with a substitute, a staple, on hand or unrecognised), and is given only foods that are have or low and that every eater eats; it names no id and no amount. Each food it names is matched to one catalogue food by code and must be one of those given, 1 to 3 of them. A suggestion that fails is left out whole; a sentence that is empty, over 90 characters, holds a digit or does not end in a full stop is left out and the foods are kept. When no line is to buy or no food is left to suggest, the model is not asked and the answer is empty. The recipe's fit does not change.

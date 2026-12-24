@@ -41,3 +41,5 @@ Issue 530. "Add a food" sat in the pantry header. Its results pushed the pantry 
 Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): point 4 also lists own items and ends with the typed words; point 5 starts from the typed words when nothing is exact.
 
 Added later: see [0171](0171-side-panel-undo-on-a-toast-and-drawn-covers.md): point 6's Undo is the app's one Undo, which a removal from the pantry takes over too.
+
+Added later: see [ADR 0178](0178-the-pantry-with-use-first-and-a-panel.md): the add box is in the header, "Add to" shows at the top of what floats under it, and a phone opens it with a + button.

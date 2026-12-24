@@ -12,7 +12,7 @@ export interface FitFacts {
 
 const toLowerCaseName = (name: string) => name.toLowerCase()
 
-export function formatFitWords({ missing, substituted, unrecognised: unknown }: FitFacts): string {
+export function formatFitWords({ missing, substituted, unrecognised: unknown }: Pick<FitFacts, 'missing' | 'substituted' | 'unrecognised'>): string {
   const unrecognised = Number(unknown)
   const buy =
     missing.length > 0

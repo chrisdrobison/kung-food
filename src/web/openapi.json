@@ -9230,6 +9230,70 @@
         }
       }
     },
+    "/api/households/{householdId}/pantry/stock/{stockId}/recipes": {
+      "get": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Reads the recipes that use one item of the pantry.",
+        "description": "A recipe uses a food when the food catalogue reads one of its ingredient lines as that food, and an own item when a line the catalogue does not know has the item\u0027s words. The item may be have, low or out. Fewest to buy first (missing and unrecognised lines), then fewest substitutes, then by title; what a recipe needs is judged as \u0060GET .../pantry/recipes\u0060 judges it. Linked recipes are not looked into. Nothing is made or changed.",
+        "operationId": "GetPantryStockRecipes",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "stockId",
+            "in": "path",
+            "description": "The id of the item in the pantry.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most 20 recipes, each with its photo, time and what it needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PantryStockRecipesDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such item in its pantry (\u0060no-such-pantry-stock\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/pantry/recipes/{recipeId}/suggestions": {
       "post": {
         "tags": [
@@ -21388,6 +21452,90 @@
           }
         },
         "description": "The location to move a stock to."
+      },
+      "PantryStockRecipeItem": {
+        "required": [
+          "id",
+          "title",
+          "photo",
+          "totalMinutes",
+          "missing",
+          "substituted",
+          "unrecognised"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recipe\u0027s id.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "The recipe\u0027s title."
+          },
+          "photo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The recipe\u0027s photo, or null when it has none.",
+                "$ref": "#/components/schemas/RecipePhotoDetail"
+              }
+            ]
+          },
+          "totalMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The total time, or when there is none but both parts are given, their sum.",
+            "format": "int32"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the foods to buy, each once, in recipe order."
+          },
+          "substituted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the foods to buy that something on hand can stand in for, each once, in recipe order."
+          },
+          "unrecognised": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many lines the food catalogue does not know; each is one more thing to buy.",
+            "format": "int32"
+          }
+        },
+        "description": "A recipe that uses a pantry item, and what it needs from the store."
+      },
+      "PantryStockRecipesDetail": {
+        "required": [
+          "recipes"
+        ],
+        "type": "object",
+        "properties": {
+          "recipes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PantryStockRecipeItem"
+            },
+            "description": "The recipes, at most 20."
+          }
+        },
+        "description": "The recipes that use one pantry item, fewest to buy first."
       },
       "PantryStockStateChange": {
         "required": [

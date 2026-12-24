@@ -10,11 +10,12 @@ const props = defineProps<{
   title: string
   /** A line under the title. */
   description?: string
+  descriptionTone?: 'bad' | 'caution' | 'muted'
   /** From 80rem the panel stands beside the page, which makes room for it and stays in use. */
   beside?: boolean
   portal?: string
   /** Where focus goes when the panel closes, instead of back to what opened it; return nothing to use the default. */
-  focusAfterClose?: () => HTMLElement | null | undefined
+  focusAfterClose?: () => Pick<HTMLElement, 'focus'> | null | undefined
 }>()
 
 const desktop = useMediaQuery('(min-width: 64rem)')
@@ -48,6 +49,8 @@ function returnFocus(event: Event) {
   target.focus()
 }
 
+const descriptionTones = { bad: 'font-semibold text-tone-bad-ink', caution: 'font-semibold text-tone-caution-ink', muted: 'text-ink-muted' }
+
 const slots = useSlots()
 
 const content = computed(() => ({
@@ -76,7 +79,7 @@ const ui = computed(() => ({
   ].join(' '),
   wrapper: 'mr-auto min-w-0',
   title: 'font-heading text-[1.625rem] leading-[1.12] font-bold break-words',
-  description: 'mt-0.5 text-[0.9375rem] text-ink-muted',
+  description: ['mt-0.5 text-[0.9375rem]', descriptionTones[props.descriptionTone ?? 'muted']].join(' '),
   close: slots.picture
     ? 'absolute! top-3! end-3! z-10 size-11 justify-center rounded-full bg-surface text-ink shadow-md hover:bg-tint'
     : 'kf-hit relative! top-auto! end-auto! min-h-(--kf-control-sm) min-w-(--kf-control-sm) shrink-0 justify-center',

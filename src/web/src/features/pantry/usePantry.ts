@@ -107,6 +107,15 @@ export function usePantry() {
   const revert = (stockId: string, before: StockState | undefined) =>
     attempt(() => (before ? source.setState(stockId, before) : source.removeStock(stockId)))
 
+  /** Sets a state, answering with why when it could not. */
+  const trySetState = (stockId: string, state: StockState) => attempt(() => source.setState(stockId, state))
+
+  /** Sets a stock's state, amount and use-by date, answering with why when it could not. */
+  const tryRestore = (values: PantryStockUpdate) => attempt(() => source.setStocks([values]))
+
+  /** Moves a stock, answering with why when it could not. */
+  const tryMove = (stockId: string, locationId: string) => attempt(() => source.moveStock(stockId, locationId))
+
   /** Reads the pantry again, once, and again if a newer notice arrived meanwhile. Failing quietly leaves what is held. */
   async function refresh() {
     if (reading) {
@@ -167,6 +176,9 @@ export function usePantry() {
     refresh,
     putBack,
     revert,
+    trySetState,
+    tryRestore,
+    tryMove,
     addLocation: (name: string) => change(() => source.addLocation(name)),
     reorderLocations: (locationIds: string[]) => change(() => source.reorderLocations(locationIds)),
     renameLocation: (locationId: string, name: string) => change(() => source.renameLocation(locationId, name)),
@@ -177,7 +189,6 @@ export function usePantry() {
     setAmount: (stockId: string, amount: PantryAmount | null) => change(() => source.setAmount(stockId, amount)),
     setUseBy: (stockId: string, useBy: string | null) => change(() => source.setUseBy(stockId, useBy)),
     setStocks: (entries: PantryStockUpdate[]) => change(() => source.setStocks(entries)),
-    moveStock: (stockId: string, locationId: string) => change(() => source.moveStock(stockId, locationId)),
     linkStock: (stockId: string, foodId: string) => change(() => source.linkStock(stockId, foodId)),
     removeStock: (stockId: string) => change(() => source.removeStock(stockId)),
   }

@@ -3123,6 +3123,47 @@ export type PantryStockMove = {
 };
 
 /**
+ * A recipe that uses a pantry item, and what it needs from the store.
+ */
+export type PantryStockRecipeItem = {
+    /**
+     * The recipe's id.
+     */
+    id: string;
+    /**
+     * The recipe's title.
+     */
+    title: string;
+    photo: null | RecipePhotoDetail;
+    /**
+     * The total time, or when there is none but both parts are given, their sum.
+     */
+    totalMinutes: null | number | string;
+    /**
+     * The names of the foods to buy, each once, in recipe order.
+     */
+    missing: Array<string>;
+    /**
+     * The names of the foods to buy that something on hand can stand in for, each once, in recipe order.
+     */
+    substituted: Array<string>;
+    /**
+     * How many lines the food catalogue does not know; each is one more thing to buy.
+     */
+    unrecognised: number | string;
+};
+
+/**
+ * The recipes that use one pantry item, fewest to buy first.
+ */
+export type PantryStockRecipesDetail = {
+    /**
+     * The recipes, at most 20.
+     */
+    recipes: Array<PantryStockRecipeItem>;
+};
+
+/**
  * The state to set on a stock.
  */
 export type PantryStockStateChange = {
@@ -10448,6 +10489,44 @@ export type GetRecipePantryFitResponses = {
 };
 
 export type GetRecipePantryFitResponse = GetRecipePantryFitResponses[keyof GetRecipePantryFitResponses];
+
+export type GetPantryStockRecipesData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The id of the item in the pantry.
+         */
+        stockId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/pantry/stock/{stockId}/recipes';
+};
+
+export type GetPantryStockRecipesErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such item in its pantry (`no-such-pantry-stock`).
+     */
+    404: ProblemDetails;
+};
+
+export type GetPantryStockRecipesError = GetPantryStockRecipesErrors[keyof GetPantryStockRecipesErrors];
+
+export type GetPantryStockRecipesResponses = {
+    /**
+     * At most 20 recipes, each with its photo, time and what it needs.
+     */
+    200: PantryStockRecipesDetail;
+};
+
+export type GetPantryStockRecipesResponse = GetPantryStockRecipesResponses[keyof GetPantryStockRecipesResponses];
 
 export type SuggestRecipeSubstitutesData = {
     body?: never;

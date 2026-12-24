@@ -1,37 +1,34 @@
 <script setup lang="ts">
-import type { PantryAmount, PantryLocationDetail, StockState } from '@/api'
-import { isSameStock } from './pantryFoods'
+import type { PantryLocationDetail, PantryStockDetail, StockState } from '@/api'
 import PantryStockRow from './PantryStockRow.vue'
 
-defineProps<{ location: PantryLocationDetail; others: PantryLocationDetail[]; locked: boolean; offline: boolean }>()
-const emit = defineEmits<{
-  state: [stockId: string, state: StockState]
-  amount: [stockId: string, amount: PantryAmount | null]
-  useBy: [stockId: string, useBy: string | null]
-  move: [stockId: string, locationId: string]
-  link: [stockId: string, foodId: string, settled: (linked: boolean) => void]
-  remove: [stockId: string]
+defineProps<{
+  location: PantryLocationDetail
+  readState: (stock: PantryStockDetail) => StockState
+  findNextState: (state: StockState) => StockState
+  selectedId: string | null
+  offline: boolean
 }>()
+const emit = defineEmits<{ open: [stockId: string]; step: [stockId: string] }>()
 </script>
 
 <template>
   <section class="min-w-0" data-pantry-location :data-location-id="location.id">
-    <h2 class="text-lg font-semibold">{{ location.name }}</h2>
-    <ul class="divide-y divide-line">
+    <div class="mb-2 flex items-baseline justify-between gap-2 md:block">
+      <h2 class="min-w-0 text-[1.3125rem] break-words md:text-2xl">{{ location.name }}</h2>
+      <p class="shrink-0 text-sm text-ink-muted" data-pantry-location-count>{{ location.stock.length }} {{ location.stock.length === 1 ? 'item' : 'items' }}</p>
+    </div>
+    <ul>
       <PantryStockRow
         v-for="stock in location.stock"
         :key="stock.id"
         :stock="stock"
-        :location-name="location.name"
-        :move-targets="others.filter((other) => !other.stock.some((held) => isSameStock(held, stock)))"
-        :locked="locked"
+        :state="readState(stock)"
+        :next="findNextState(readState(stock))"
+        :selected="selectedId === stock.id"
         :offline="offline"
-        @state="(state) => emit('state', stock.id, state)"
-        @amount="(amount) => emit('amount', stock.id, amount)"
-        @use-by="(useBy) => emit('useBy', stock.id, useBy)"
-        @move="(locationId) => emit('move', stock.id, locationId)"
-        @link="(foodId, settled) => emit('link', stock.id, foodId, settled)"
-        @remove="emit('remove', stock.id)"
+        @open="emit('open', stock.id)"
+        @step="emit('step', stock.id)"
       />
     </ul>
   </section>
