@@ -9,9 +9,9 @@ The server keeps a ledger of every photo, imported file and uploaded archive, wi
 
 ## Member view
 
-**Your account** → **Storage** shows the household total and its [quota](#quotas) under **Photos and files**, such as `212 MB of 1 GB`, in binary units (1 KB = 1024 bytes). With no limit it shows `212 MB`; at the quota, `1 GB of 1 GB, full`.
+**Account** → **Photos and files** shows the household total and its [quota](#quotas), such as `212 MB of 1 GB`, in binary units (1 KB = 1024 bytes). With no limit it shows `212 MB`; at the quota, `1 GB of 1 GB, full`.
 
-![The Storage section of Your account](@site/screenshots/460-storage-quotas/storage-desktop.webp)
+![The account page, with Photos and files among its rows](@site/screenshots/577-account/account-desktop.webp)
 
 ## Quotas
 

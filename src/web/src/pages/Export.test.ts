@@ -1,9 +1,11 @@
 import 'fake-indexeddb/auto'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { closePanel, findPanel, openPanel } from '@/test/accountPage'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -31,6 +33,7 @@ async function openRecipe(answers: Record<string, () => Response> = online) {
 const setOnLine = (value: boolean) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value)
 
 let browser: ReturnType<typeof stubPasskeyBrowser>
+let mounted: { unmount: () => void; stop: () => void } | null = null
 
 beforeEach(async () => {
   localStorage.clear()
@@ -39,6 +42,9 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  mounted?.stop()
+  mounted?.unmount()
+  mounted = null
   browser.restore()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -100,43 +106,40 @@ describe('downloading everything', () => {
   async function openAccount(answers: Record<string, () => Response> = account) {
     stubViewport(390)
     const app = await mountRoutedApp('/account', answers, true)
-    await vi.waitFor(() => expect(app.root.querySelector('[data-your-data] [data-download-everything]')).not.toBeNull())
+    mounted = app
+    await openPanel(app, 'data')
     return app
   }
 
-  it('is a section called Your data after Storage, with a Download link in the Download everything row', async () => {
-    const app = await openAccount()
-    await vi.waitFor(() => expect(app.root.querySelector('a[data-download-everything]')).not.toBeNull())
-    const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
-    const link = section.querySelector<HTMLAnchorElement>('a[data-download-everything]')!
-    const headings = [...app.root.querySelectorAll('main h2')].map((h) => h.textContent)
+  const findData = () => findPanel()!.querySelector<HTMLElement>('[data-your-data]')!
+
+  it('is in the Your data panel, a Download link in the Download everything row', async () => {
+    await openAccount()
+    await vi.waitFor(() => expect(findData().querySelector('a[data-download-everything]')).not.toBeNull())
+    const link = findData().querySelector<HTMLAnchorElement>('a[data-download-everything]')!
 
     expect(link.textContent).toContain('Download')
     expect(link.getAttribute('aria-label')).toBe('Download everything')
-    expect(section.querySelector('li')!.textContent).toContain('Download everything')
+    expect(findData().querySelector('li')!.textContent).toContain('Download everything')
     expect(link.getAttribute('href')).toBe(`/api/households/${householdId}/export`)
     expect(link.hasAttribute('download')).toBe(true)
-    expect(headings.indexOf('Your data')).toBe(headings.indexOf('Storage') + 1)
-    app.stop()
   })
 
   it('is disabled with its reason when the browser reports no connection', async () => {
     setOnLine(false)
-    const app = await openAccount()
-    const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
+    await openAccount()
+    const section = findData()
 
     expect(section.querySelector('a')).toBeNull()
     expect(section.querySelector('[data-download-everything]')!.hasAttribute('disabled')).toBe(true)
     expect(section.textContent).toContain('Downloading and bringing in an archive need a connection.')
-    app.stop()
   })
 
   it('is disabled with its reason when the account page cannot reach the server', async () => {
-    const app = await openAccount({ ...account, 'GET /api/auth/sign-in-methods': throwFetchFailure })
-    await vi.waitFor(() => expect(app.root.querySelector('[data-your-data]')!.textContent).toContain('Downloading and bringing in an archive need a connection.'))
+    await openAccount({ ...account, 'GET /api/auth/sign-in-methods': throwFetchFailure })
+    await vi.waitFor(() => expect(findData().textContent).toContain('Downloading and bringing in an archive need a connection.'))
 
-    expect(app.root.querySelector('[data-your-data] a')).toBeNull()
-    app.stop()
+    expect(findData().querySelector('a')).toBeNull()
   })
 })
 
@@ -169,13 +172,16 @@ describe('bringing an archive in', () => {
   async function openAccount(answers: Record<string, () => Response> = account) {
     stubViewport(390)
     const app = await mountRoutedApp('/account', answers, true)
-    await vi.waitFor(() => expect(app.root.querySelector('[data-your-data] [data-bring-in-archive]')).not.toBeNull())
+    mounted = app
+    await openPanel(app, 'data')
     return app
   }
 
+  const findData = () => findPanel()!.querySelector<HTMLElement>('[data-your-data]')!
+
   it('sits in Your data with Choose a zip, and shows the file’s name and Bring in only once a zip is chosen', async () => {
-    const app = await openAccount()
-    const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
+    await openAccount()
+    const section = findData()
     const input = section.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!
 
     expect(section.textContent).toContain('Bring in an archive')
@@ -184,22 +190,20 @@ describe('bringing an archive in', () => {
     expect(section.querySelector('[data-bring-in-archive-start]')).toBeNull()
     Object.defineProperty(input, 'files', { value: [new File([new Uint8Array(20)], 'kung-food.zip')], configurable: true })
     input.dispatchEvent(new Event('change', { bubbles: true }))
-    await app.settle()
+    await flushPromises()
     expect(section.querySelector('[data-archive-chosen]')!.textContent).toBe('kung-food.zip')
     expect(section.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.disabled).toBe(false)
     expect(section.querySelector('[data-archive-progress]')).toBeNull()
     expect(section.querySelector('[data-archive-summary]')).toBeNull()
-    app.stop()
   })
 
   it('is disabled with its reason when the browser reports no connection', async () => {
     setOnLine(false)
-    const app = await openAccount()
-    const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
+    await openAccount()
+    const section = findData()
 
     expect(section.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!.disabled).toBe(true)
     expect(section.textContent).toContain('Downloading and bringing in an archive need a connection.')
-    app.stop()
   })
 
   it('uploads the chosen zip and shows the summary of what was added, was already here and could not be read', async () => {
@@ -212,7 +216,7 @@ describe('bringing an archive in', () => {
       },
       [`GET ${restoresPath}/restore-1`]: () => Response.json(done),
     })
-    const section = app.root.querySelector<HTMLElement>('[data-your-data]')!
+    const section = findData()
     const input = section.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!
     Object.defineProperty(input, 'files', { value: [new File([new Uint8Array(20)], 'kung-food.zip')], configurable: true })
     input.dispatchEvent(new Event('change', { bubbles: true }))
@@ -227,24 +231,37 @@ describe('bringing an archive in', () => {
     expect(summary.textContent).toContain('1 already here')
     expect(summary.textContent).toContain('Cookbooks made: Weeknights')
     expect(summary.textContent).toContain('recipes/broken-0001.jsonld')
-    app.stop()
+  })
+
+  it('finds a running restore again when the panel is closed and opened', async () => {
+    const running = { ...done, state: 'Running', summary: null, recipesDone: 1 }
+    const app = await openAccount({
+      ...account,
+      [`GET ${restoresPath}`]: () => Response.json([running]),
+      [`GET ${restoresPath}/restore-1`]: () => Response.json(running),
+    })
+    await vi.waitFor(() => expect(findPanel()!.querySelector('[data-archive-progress]')).not.toBeNull())
+
+    await closePanel()
+    await openPanel(app, 'data')
+
+    await vi.waitFor(() => expect(findPanel()!.querySelector('[data-archive-progress]')).not.toBeNull())
   })
 
   it('shows the progress of a restore still running when the member comes back', async () => {
-    const app = await openAccount({
+    await openAccount({
       ...account,
       [`GET ${restoresPath}`]: () => Response.json([{ ...done, state: 'Running', summary: null, recipesDone: 1 }]),
       [`GET ${restoresPath}/restore-1`]: () => Response.json({ ...done, state: 'Running', summary: null, recipesDone: 1 }),
     })
-    await vi.waitFor(() => expect(app.root.querySelector('[data-archive-progress]')).not.toBeNull())
+    await vi.waitFor(() => expect(findPanel()!.querySelector('[data-archive-progress]')).not.toBeNull())
 
-    expect(app.root.querySelector('[data-archive-progress]')!.textContent).toContain('1 of 3 recipes looked at')
-    expect(app.root.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!.disabled).toBe(true)
-    app.stop()
+    expect(findPanel()!.querySelector('[data-archive-progress]')!.textContent).toContain('1 of 3 recipes looked at')
+    expect(findPanel()!.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!.disabled).toBe(true)
   })
 
   it('says nothing was brought in when the archive was refused while it ran', async () => {
-    const app = await openAccount({
+    await openAccount({
       ...account,
       [`GET ${restoresPath}`]: () =>
         Response.json([
@@ -256,10 +273,9 @@ describe('bringing an archive in', () => {
           },
         ]),
     })
-    await vi.waitFor(() => expect(app.root.querySelector('[data-archive-summary]')).not.toBeNull())
+    await vi.waitFor(() => expect(findPanel()!.querySelector('[data-archive-summary]')).not.toBeNull())
 
-    expect(app.root.querySelector('[data-archive-summary]')!.textContent).toContain('Nothing was brought in')
-    expect(app.root.querySelector('[data-archive-summary]')!.textContent).toContain('not a Kung Food archive')
-    app.stop()
+    expect(findPanel()!.querySelector('[data-archive-summary]')!.textContent).toContain('Nothing was brought in')
+    expect(findPanel()!.querySelector('[data-archive-summary]')!.textContent).toContain('not a Kung Food archive')
   })
 })

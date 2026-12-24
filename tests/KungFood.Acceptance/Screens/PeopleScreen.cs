@@ -10,33 +10,29 @@ public sealed class PeopleScreen(Device device)
 
     public async Task AddAsync(string name)
     {
-        await Section.Locator("[data-eater-add-open]").ClickAsync();
-        await Section.Locator("[data-eater-add-name]").FillAsync(name);
+        await AccountPanels.OpenAsync(device, "add");
+        await device.Page.Locator("[data-eater-add-name]").FillAsync(name);
         await device.Page.RunAndWaitForResponseAsync(
-            () => Section.Locator("[data-eater-add]").ClickAsync(),
+            () => device.Page.Locator("[data-eater-add]").ClickAsync(),
             response =>
                 response.Url.EndsWith("/eaters", StringComparison.Ordinal)
                 && response.Request.Method == "POST"
         );
         await Expect(FindRow(name)).ToBeVisibleAsync();
+        await AccountPanels.CloseAsync(device);
     }
 
     public async Task ShouldOfferFoodsAsync(string name)
     {
-        await MoreMenu.OpenAsync(device, FindRow(name), $"More for {name}");
-        await Expect(
-                device.Page.GetByRole(
-                    AriaRole.Menuitem,
-                    new() { Name = $"Foods {name} does not eat", Exact = true }
-                )
-            )
-            .ToBeVisibleAsync();
-        await device.Page.Keyboard.PressAsync("Escape");
+        var panel = await AccountPanels.OpenPersonAsync(device, name);
+        await Expect(panel.GetByLabel("Add a food")).ToBeVisibleAsync();
+        await AccountPanels.CloseAsync(device);
     }
 
     public async Task RemoveAsync(string name)
     {
-        await MoreMenu.ChooseAsync(device, FindRow(name), $"More for {name}", "Remove");
+        await AccountPanels.OpenPersonAsync(device, name);
+        await device.Page.Locator("[data-eater-remove]").ClickAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () => device.Page.Locator("[data-eater-remove-yes]").ClickAsync(),
             response =>

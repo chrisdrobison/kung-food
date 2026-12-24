@@ -24,7 +24,7 @@ The MCP server is tested against a test client, not yet against Claude, Claude C
 
 Both expose the same tools and permissions.
 
-The MCP endpoint is your site's origin plus `/mcp`, such as `https://recipes.example.com/mcp`. It is also shown on **Account** under **Connections**.
+The MCP endpoint is your site's origin plus `/mcp`, such as `https://recipes.example.com/mcp`. It is also shown on **Account** under **Connected apps**.
 
 ## Connect Claude
 
@@ -53,7 +53,7 @@ For OpenAI's steps, see [Connecting custom MCP servers in ChatGPT](https://help.
 
 ## Connect Claude Code with a token
 
-1. On **Account**, under **Connect Claude**, choose **Make a token**.
+1. On **Account**, open **Connected apps**, choose **Use a token instead**, then **Make a token**.
 2. Name it, select permissions, and set an expiry (default 90 days).
 3. Copy the token; it is shown only once.
 4. Run the command shown beside it:
@@ -89,8 +89,8 @@ The server instructs assistants to confirm before changing anything, but a conne
 
 ## Revoking access
 
-- **Connection:** **Account** → **Connections** → menu → **End connection**.
-- **Token:** **Account** → **Connect Claude** → menu → **Revoke**.
+- **Connection:** **Account** → **Connected apps** → **End**.
+- **Token:** **Account** → **Connected apps** → **Revoke**.
 
 Both take effect immediately.
 

@@ -1,141 +1,250 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { EaterDetail } from '@/api'
+import { closePanel, findOpener, findPanel, findPanelFrame, openPanel } from '@/test/accountPage'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { household, householdId } from '@/test/recipeFakes'
+import { clickElement, readText } from '@/test/queries'
 import { expectToast, readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 
-let browser: ReturnType<typeof stubPasskeyBrowser>
+const base = `/api/households/${householdId}`
+const sam = '7d6b0b1e-0000-4000-8000-000000000001'
+const casey = '7d6b0b1e-0000-4000-8000-000000000002'
+const robin = '7d6b0b1e-0000-4000-8000-000000000003'
 
-const buildSignedInRoutes = (methods: object, google = true) => ({
+type Answer = (request: Request) => Response | Promise<Response>
+
+const makeEater = (id: string, name: string, foods: EaterDetail['foods'] = []): EaterDetail => ({ id, name, hasLogin: id === sam, dietaryFlags: [], foods })
+const sesame = { food: 'sesame', name: 'Sesame', kind: 'Allergy' as const }
+const cilantro = { food: 'cilantro', name: 'Cilantro', kind: 'Avoids' as const }
+
+let browser: ReturnType<typeof stubPasskeyBrowser>
+const mounted: { unmount: () => void; stop: () => void }[] = []
+
+const buildRoutes = (extra: Record<string, Answer> = {}): Record<string, Answer> => ({
   'GET /api/auth/me': () => Response.json(cook),
-  'GET /api/auth/providers': () => Response.json({ google }),
-  'GET /api/auth/sign-in-methods': () => Response.json(methods),
+  'GET /api/auth/providers': () => Response.json({ google: true }),
+  'GET /api/auth/sign-in-methods': () => Response.json({ passkeys: 1, externalLogins: [] }),
+  'GET /api/households': () => Response.json([{ ...household, name: 'Maple Street', role: 'Owner' }]),
+  [`GET ${base}/eaters`]: () => Response.json([makeEater(sam, 'Sam'), makeEater(casey, 'Casey', [sesame]), makeEater(robin, 'Robin', [cilantro, sesame])]),
+  [`GET ${base}/storage`]: () => Response.json({ bytes: 222_298_112, quotaBytes: 1_073_741_824 }),
+  [`GET ${base}/model-usage`]: () => Response.json({ modelConfigured: true, budgetSpent: false, serverPaused: false, spentUsd: 0.7, capUsd: 5, calls: 3, resetsAt: '2027-01-01T00:00:00Z' }),
+  [`GET ${base}/access-tokens`]: () => Response.json([]),
+  'GET /api/oauth/connections': () => Response.json([]),
+  [`GET ${base}/invitations`]: () => Response.json([]),
+  [`GET ${base}/archive-restores`]: () => Response.json([]),
+  ...extra,
 })
 
-const passkeyOnly = { passkeys: 1, externalLogins: [] }
-const withGoogle = { passkeys: 1, externalLogins: [{ provider: 'google', subject: 'sub-1', linkedAt: '2026-12-07T10:00:00Z' }] }
+async function open(path = '/account', extra: Record<string, Answer> = {}) {
+  const app = await mountRoutedApp(path, buildRoutes(extra), true)
+  mounted.push(app)
+  return app
+}
 
-const findLink = (root: HTMLElement, text: string) =>
-  [...root.querySelectorAll('a')].find((a) => a.textContent?.includes(text))
+type Mounted = Awaited<ReturnType<typeof open>>
+
+const findPerson = (app: Mounted, id: string) => findOpener(app, `person:${id}`)!
+const readValue = (app: Mounted, row: string) => readText(app.root.querySelector(`[data-account-row="${row}"] [data-row-value]`))
+const setOffline = () => vi.stubGlobal('navigator', { ...navigator, onLine: false })
+
+async function openLoaded(path = '/account', extra: Record<string, Answer> = {}) {
+  const app = await open(path, extra)
+  await vi.waitFor(() => expect(app.root.querySelector('[data-eater]')).not.toBeNull())
+  return app
+}
 
 beforeEach(() => {
   localStorage.clear()
   stubViewport(1280)
   browser = stubPasskeyBrowser()
 })
-afterEach(() => browser.restore())
+afterEach(() => {
+  mounted.splice(0).forEach((app) => (app.stop(), app.unmount()))
+  vi.unstubAllGlobals()
+  browser.restore()
+})
 
 describe('account page', () => {
-  it('lists the passkeys and offers to link Google, which goes to the server and comes back here', async () => {
-    const app = await mountRoutedApp('/account', buildSignedInRoutes(passkeyOnly), true)
-    const methods = app.root.querySelector('[aria-labelledby="sign-in-methods"]')!
+  it('has the header, the people, the two groups of rows and the delete buttons in that order, with no filled button', async () => {
+    const app = await openLoaded()
+    const header = app.root.querySelector('main header')!
 
-    expect(app.root.querySelector('h1')?.textContent).toBe('Your account')
-    expect(methods.textContent).toContain('1 passkey')
-    expect(findLink(methods as HTMLElement, 'Link Google')?.getAttribute('href')).toBe(
-      '/api/auth/google/link?returnUrl=%2Faccount%3Flinked%3Dgoogle',
-    )
-    app.stop()
+    expect(header.querySelector('h1')?.textContent).toBe('Account')
+    expect(header.textContent).toContain('Cook, cook@example.com')
+    expect(header.textContent).toContain('Sign out')
+    expect([...app.root.querySelectorAll('main h2')].map((h) => h.textContent)).toEqual(['Who you cook for', 'Your home', 'You'])
+    await vi.waitFor(() => expect(app.root.querySelector('[data-delete-household]')).not.toBeNull())
+    const foot = [...app.root.querySelectorAll('[data-delete-household] button, [data-delete-account] button')].map((b) => b.textContent?.trim())
+    expect(foot).toEqual(['Delete household', 'Delete account'])
+    expect(app.root.textContent).not.toContain('What you made stays with your households.')
+    expect(app.root.querySelectorAll('main button[class~="bg-primary"], main a[class~="bg-primary"]')).toHaveLength(0)
   })
 
-  it('shows Google as linked, with nothing left to link', async () => {
-    const app = await mountRoutedApp('/account', buildSignedInRoutes(withGoogle), true)
-    const methods = app.root.querySelector('[aria-labelledby="sign-in-methods"]')!
+  it('says of each person what they do not eat, and names them and it on their button', async () => {
+    const app = await openLoaded()
 
-    expect(methods.textContent).toContain('Linked')
-    expect(findLink(methods as HTMLElement, 'Link Google')).toBeUndefined()
-    app.stop()
+    const read = (id: string) => [...findPerson(app, id).querySelectorAll('[data-eater-foods-summary] > span')].map(readText)
+    expect(read(sam)).toEqual(['Eats everything'])
+    expect(read(casey)).toEqual(['Allergic to sesame'])
+    expect(read(robin)).toEqual(['Allergic to sesame', 'Does not eat cilantro'])
+    expect(findPerson(app, robin).getAttribute('aria-label')).toBe('Robin, allergic to sesame, does not eat cilantro')
+  })
+
+  it('shows each row with its value', async () => {
+    const app = await openLoaded()
+
+    await vi.waitFor(() => expect(readValue(app, 'storage')).toBe('212 MB of 1 GB'))
+    await vi.waitFor(() => expect(readValue(app, 'usage')).toBe('$0.70 of $5.00'))
+    await vi.waitFor(() => expect(readValue(app, 'apps')).toBe('None'))
+    expect(readValue(app, 'household')).toBe('Maple Street')
+    expect(readValue(app, 'data')).toBe('Download or bring in')
+    expect(readValue(app, 'sign-in')).toBe('Passkey')
+    expect([...app.root.querySelectorAll('[data-account-row="theme"] label')].map(readText)).toEqual(['System', 'Light', 'Dark'])
+    expect(app.root.querySelectorAll('[data-account-row="storage"] [data-account-opens], [data-account-row="usage"] [data-account-opens]')).toHaveLength(0)
+  })
+
+  it('opens a panel for a person, marks them, and puts focus back on them when it closes', async () => {
+    const app = await openLoaded()
+
+    const panel = await openPanel(app, `person:${casey}`)
+
+    expect(findPanelFrame()!.querySelector('h2')?.textContent).toBe('Casey')
+    expect(panel.querySelector<HTMLInputElement>('input[data-eater-name-input]')!.value).toBe('Casey')
+    expect(panel.querySelector('[data-eater-food]')?.textContent).toContain('Sesame')
+    expect(findPerson(app, casey).getAttribute('aria-expanded')).toBe('true')
+    expect(findPerson(app, casey).className).toContain('bg-accent-soft')
+    expect(findPerson(app, robin).getAttribute('aria-expanded')).toBe('false')
+
+    await closePanel()
+    await vi.waitFor(() => expect(document.activeElement).toBe(findPerson(app, casey)))
+    expect(findPerson(app, casey).getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('shows the other person in the one panel when they are pressed beside the page, with nothing of the first', async () => {
+    const app = await openLoaded()
+    await openPanel(app, `person:${casey}`)
+
+    findPerson(app, robin).focus()
+    clickElement(findPerson(app, robin))
+    await vi.waitFor(() => expect(findPanel()?.getAttribute('data-panel')).toBe(`person:${robin}`))
+
+    expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+    expect(findPanelFrame()!.querySelector('h2')?.textContent).toBe('Robin')
+    expect(findPanelFrame()!.textContent).not.toContain('Casey')
+    expect(findPanel()!.querySelector<HTMLInputElement>('input[data-eater-name-input]')!.value).toBe('Robin')
+    expect(document.activeElement).toBe(findPerson(app, robin))
+    await closePanel()
+    await vi.waitFor(() => expect(document.activeElement).toBe(findPerson(app, robin)))
+  })
+
+  it('moves from a person to a row in the same panel', async () => {
+    const app = await openLoaded()
+    await openPanel(app, `person:${casey}`)
+
+    await openPanel(app, 'data')
+
+    expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+    expect(findPanelFrame()!.querySelector('h2')?.textContent).toBe('Your data')
+    expect(findPerson(app, casey).getAttribute('aria-expanded')).toBe('false')
+    await closePanel()
+    await vi.waitFor(() => expect(document.activeElement).toBe(findOpener(app, 'data')))
+  })
+
+  it('opens every panel with no connection, with its changes off and the reason', async () => {
+    const app = await openLoaded()
+    setOffline()
+    window.dispatchEvent(new Event('offline'))
+
+    const reasons: Record<string, string> = {
+      [`person:${casey}`]: 'Changing who eats here needs a connection.',
+      add: 'Changing who eats here needs a connection.',
+      household: 'Changing the household needs a connection.',
+      data: 'Downloading and bringing in an archive need a connection.',
+      'sign-in': 'Changing needs a connection.',
+      apps: 'need a connection.',
+    }
+    for (const [key, reason] of Object.entries(reasons)) {
+      const panel = await openPanel(app, key)
+      await vi.waitFor(() => expect(readText(panel)).toContain(reason))
+      const on = [...panel.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input:not([readonly]), button')].filter(
+        (control) => !control.disabled && !control.matches('[data-info], [data-connections-copy], [data-mcp-token-open]'),
+      )
+      expect(on.map((control) => `${key}: ${control.getAttribute('aria-label') ?? control.textContent}`)).toEqual([])
+    }
+  })
+
+  it('says a list could not be read in its row and its panel, and the rest of the page works', async () => {
+    const app = await openLoaded('/account', {
+      [`GET ${base}/access-tokens`]: () => Response.error(),
+      [`GET ${base}/storage`]: () => Response.error(),
+    })
+
+    await vi.waitFor(() => expect(readValue(app, 'apps')).toBe('Could not load'))
+    expect(readValue(app, 'storage')).toBe('Could not load')
+    expect(readValue(app, 'household')).toBe('Maple Street')
+    const panel = await openPanel(app, 'apps')
+    expect(panel.querySelector('[data-mcp-load-failed]')).not.toBeNull()
+    expect(panel.querySelector('[data-mcp-retry]')).not.toBeNull()
+  })
+
+  it('says a value is loading while the server has not answered, and that it needs a connection when offline', async () => {
+    const never = () => new Promise<Response>(() => undefined)
+    const app = await openLoaded('/account', { [`GET ${base}/storage`]: never, [`GET ${base}/model-usage`]: never })
+
+    expect(readValue(app, 'storage')).toBe('Loading…')
+    setOffline()
+    window.dispatchEvent(new Event('offline'))
+    await vi.waitFor(() => expect(readValue(app, 'storage')).toBe('Needs a connection'))
+    expect(readValue(app, 'usage')).toBe('Needs a connection')
+  })
+
+  it('offers no way back for a suspended household, and one on a phone otherwise', async () => {
+    stubViewport(390)
+    const app = await openLoaded()
+    expect(app.root.querySelector('main header a[aria-label="Tonight"]')?.getAttribute('href')).toBe('/')
+    expect(app.root.querySelector('main header')!.textContent).not.toContain('Cook, cook@example.com')
+    expect(app.root.querySelector('main header')!.textContent).toContain('cook@example.com')
+
+    const suspended = await open('/account', { 'GET /api/households': () => Response.json([{ ...household, suspended: true }]) })
+    await vi.waitFor(() => expect(suspended.root.querySelector('[data-account-row="household"]')).not.toBeNull())
+    await vi.waitFor(() => expect(suspended.root.querySelector('main header a[aria-label="Tonight"]')).toBeNull())
   })
 
   it('says Google is linked after coming back from linking, and not again on a reload', async () => {
-    const app = await mountRoutedApp('/account?linked=google', buildSignedInRoutes(withGoogle), true)
+    const app = await open('/account?linked=google', {
+      'GET /api/auth/sign-in-methods': () => Response.json({ passkeys: 1, externalLogins: [{ provider: 'google', subject: 'sub-1', linkedAt: '2026-12-07T10:00:00Z' }] }),
+    })
 
     await vi.waitFor(() => expect(readToasts()).toEqual(['Google is linked.']))
     await vi.waitFor(() => expect(app.where().fullPath).toBe('/account'))
-    app.stop()
   })
 
   it('does not claim a link that did not happen', async () => {
-    const app = await mountRoutedApp('/account?linked=google', buildSignedInRoutes(passkeyOnly), true)
+    await open('/account?linked=google')
     expect(readToasts()).toEqual([])
-    app.stop()
   })
 
   it('says why linking was refused', async () => {
-    const app = await mountRoutedApp('/account?problem=external-login-taken', buildSignedInRoutes(passkeyOnly), true)
+    await open('/account?problem=external-login-taken')
 
     await expectToast('already linked to another Kung Food account')
-    app.stop()
   })
 
   it('ignores a problem it does not know', async () => {
-    const app = await mountRoutedApp('/account?problem=whatever', buildSignedInRoutes(passkeyOnly), true)
+    await open('/account?problem=whatever')
     expect(readToasts()).toEqual([])
-    app.stop()
-  })
-
-  it('offers no link when the server has no Google', async () => {
-    const app = await mountRoutedApp('/account', buildSignedInRoutes(passkeyOnly, false), true)
-    expect(findLink(app.root, 'Link Google')).toBeUndefined()
-    expect(app.root.textContent).toContain('Not set up on this server')
-    app.stop()
-  })
-
-  it('says so, and offers no stale list, when the methods cannot be loaded', async () => {
-    const app = await mountRoutedApp(
-      '/account',
-      {
-        ...buildSignedInRoutes(passkeyOnly),
-        'GET /api/auth/sign-in-methods': () => {
-          throw new TypeError('Failed to fetch')
-        },
-      },
-      true,
-    )
-    const said = [...app.root.querySelectorAll('[role="status"]')].some((s) => s.textContent?.includes('Could not load your sign-in methods'))
-    expect(said).toBe(true)
-    expect(app.root.querySelector('[aria-labelledby="sign-in-methods"] ul')).toBeNull()
-    app.stop()
   })
 
   it('is reachable from the account row in the sidebar', async () => {
-    const app = await mountRoutedApp('/recipes', buildSignedInRoutes(passkeyOnly), true)
+    const app = await open('/recipes')
     expect(app.root.querySelector('nav a[href="/account"]')?.textContent).toContain('Cook')
-    app.stop()
-  })
-
-  it('has the sections in order under the page heading, each with its heading', async () => {
-    const app = await mountRoutedApp('/account', buildSignedInRoutes(passkeyOnly), true)
-    const headings = [...app.root.querySelectorAll('main h1, main h2')].map((h) => `${h.tagName} ${h.textContent}`)
-    expect(headings).toEqual(['H1 Your account', 'H2 Household', 'H2 People who eat here', 'H2 Ways to sign in', 'H2 Connections', 'H2 Connect Claude', 'H2 Appearance', 'H2 Model usage', 'H2 Storage', 'H2 Your data', 'H2 Delete your account'])
-    app.stop()
-  })
-
-  it('puts the name, the email and Sign out in the header, with no filled button on the page', async () => {
-    const app = await mountRoutedApp('/account', buildSignedInRoutes(passkeyOnly), true)
-    const header = app.root.querySelector('main header')!
-
-    expect(header.querySelector('h1')?.textContent).toBe('Your account')
-    expect(header.textContent).toContain('Cook, cook@example.com')
-    expect(header.querySelector('button')?.textContent).toContain('Sign out')
-    expect(app.root.querySelectorAll('main button[class~="bg-primary"], main a[class~="bg-primary"]')).toHaveLength(0)
-    app.stop()
-  })
-
-  it('names the passkeys, password and Google in rows, with the Google menu holding Remove', async () => {
-    const app = await mountRoutedApp('/account', buildSignedInRoutes(withGoogle), true)
-    const rows = [...app.root.querySelectorAll('[aria-labelledby="sign-in-methods"] li')].map((li) =>
-      [...li.children].map((cell) => cell.textContent?.trim()).filter(Boolean).join(' '),
-    )
-
-    expect(rows).toEqual(['Passkeys 1 passkey', 'Password Not set Set a password', 'Google Linked'])
-    expect(app.root.querySelector('[aria-label="More for Google"]')).not.toBeNull()
-    app.stop()
   })
 
   it('needs a signed-in session', async () => {
     const app = await mountRoutedApp('/account?problem=external-login-taken')
+    mounted.push(app)
     expect(app.where().name).toBe('sign-in')
-    app.stop()
   })
 })

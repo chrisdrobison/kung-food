@@ -10,19 +10,23 @@ export function useAccountHousehold() {
   const households = ref<HouseholdDetail[]>([])
   const failure = ref<string | null>(null)
 
+  let turn = 0
+
   async function load() {
+    const mine = ++turn
     try {
       const loaded = await loadHouseholds()
+      if (mine !== turn) return
       household.value = loaded.current
       households.value = loaded.households
       failure.value = null
     } catch (error) {
-      failure.value = toFailure(error).message
+      if (mine === turn) failure.value = toFailure(error).message
     }
   }
 
   const put = (saved: HouseholdDetail) => {
-    household.value = saved
+    if (household.value?.id === saved.id) household.value = saved
     households.value = households.value.map((h) => (h.id === saved.id ? saved : h))
   }
 

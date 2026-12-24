@@ -42,7 +42,7 @@ A household's quota is its own, else the default from [Settings](index.md#settin
 
 ## What $0 means
 
-A **$0** budget disables AI for the household: model calls are refused before anything is sent, and **Your account** shows **AI is not included for this household.** Import and other features that don't need a model keep working.
+A **$0** budget disables AI for the household: model calls are refused before anything is sent, and **Account** shows **AI is not included for this household.** Import and other features that don't need a model keep working.
 
 ![The usage row of a household with a $0 budget](@site/screenshots/457-admin-households/usage-not-included-desktop.webp)
 
@@ -74,7 +74,7 @@ Both are recorded in [Activity](index.md#activity).
 
 ### What members see
 
-Members can still sign in and use their other households. The suspended household is greyed out in the household switcher on **Your account** and can't be opened. If it's their only household, or it's suspended while open, the app is replaced by a suspension notice.
+Members can still sign in and use their other households. The suspended household is greyed out under **Household** on the **Account** page and can't be opened. If it's their only household, or it's suspended while open, the app is replaced by a suspension notice.
 
 ![A member's chooser with a suspended household](@site/screenshots/458-suspend-households/chooser-desktop.webp)
 
@@ -95,7 +95,7 @@ Non-members requesting the household by id get **No such household**, as before.
 
 ## Deleting a household
 
-Only a [suspended](#suspending-a-household) household can be deleted, so suspend it first; that also gives its members time to export from **Your account**. **Delete** appears in a suspended household's menu.
+Only a [suspended](#suspending-a-household) household can be deleted, so suspend it first; that also gives its members time to export from **Account**. **Delete** appears in a suspended household's menu.
 
 The dialog states what goes: the household's recipes, photos and the space its files take. Type the household's name exactly, then choose **Delete household**. Like [granting admin](accounts.md#re-authentication), it needs a sign-in within the last 5 minutes, and prompts you to **Sign in again** otherwise. There is no undo.
 
@@ -111,9 +111,7 @@ A failed job is retried, first within minutes and then over hours. If it gives u
 
 ### Deleted by its owner
 
-An owner can delete the household in use without an admin. **Your account** shows an owner **Delete this household**; members who are not owners do not see it. The dialog states what goes, offers **Download everything** first, and asks for the household's name and a sign-in within the last 5 minutes. The household doesn't need to be suspended first.
-
-![An owner's Delete this household section](@site/screenshots/465-owner-deletes-household/account-section-desktop.webp)
+An owner can delete the household in use without an admin. **Account** shows an owner **Delete household** at the foot; members who are not owners do not see it. The dialog states what goes, offers **Download everything** first, and asks for the household's name and a sign-in within the last 5 minutes. The household doesn't need to be suspended first.
 
 ![The dialog before the owner types the name](@site/screenshots/465-owner-deletes-household/delete-dialog-desktop.webp)
 

@@ -6,28 +6,34 @@ namespace KungFood.Acceptance.Screens;
 
 public sealed class HouseholdScreen(Device device)
 {
-    private ILocator Section => device.Page.Locator("[data-household]");
+    private ILocator RowValue =>
+        device.Page.Locator("[data-account-row='household'] [data-row-value]");
 
     public async Task RenameAsync(string name)
     {
-        await Section.Locator("[data-household-rename]").ClickAsync();
-        await Section.Locator("[data-household-name-input]").FillAsync(name);
+        var panel = await AccountPanels.OpenAsync(device, "household");
+        var field = panel.Locator("[data-household-name-input]");
+        await field.FillAsync(name);
         await device.Page.RunAndWaitForResponseAsync(
-            () => Section.Locator("[data-household-save]").ClickAsync(),
+            () => field.PressAsync("Enter"),
             response =>
                 response.Request.Method == "PUT"
                 && response.Url.Contains("/api/households/", StringComparison.Ordinal)
         );
+        await AccountPanels.CloseAsync(device);
     }
 
     public async Task ShouldShowHouseholdNameAsync(string name) =>
-        await Expect(Section.Locator("[data-household-name]")).ToHaveTextAsync(name);
+        await Expect(RowValue).ToHaveTextAsync(name);
 
-    public async Task ChooseHouseholdAsync(string name) =>
-        await Section
-            .Locator("[data-household-choose] select")
-            .SelectOptionAsync(new SelectOptionValue { Label = name });
-
-    public async Task ShouldOfferNoChoiceAsync() =>
-        await Expect(Section.Locator("[data-household-choose]")).ToHaveCountAsync(0);
+    public async Task ChooseHouseholdAsync(string name)
+    {
+        var panel = await AccountPanels.OpenAsync(device, "household");
+        await panel
+            .Locator("[data-household-choose]")
+            .GetByRole(AriaRole.Radio, new() { Name = name, Exact = true })
+            .ClickAsync();
+        await Expect(RowValue).ToHaveTextAsync(name);
+        await AccountPanels.CloseAsync(device);
+    }
 }

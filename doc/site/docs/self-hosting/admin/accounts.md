@@ -53,9 +53,7 @@ An already-open page keeps receiving SignalR updates until it reconnects.
 
 ## Deleting an account
 
-An account is deleted from its row's menu (**Delete account**) by an admin, or by the person on their own **Your account** page, under **Delete your account**. Both type the account's email, ignoring capitals, then sign in again if their sign-in is more than 5 minutes old, as for [granting admin](#re-authentication). The dialog lists the households that go with the account, because it is their only member. It happens at once and there is no undo.
-
-![The Delete your account section on the account page](@site/screenshots/464-delete-an-account/account-section-desktop.webp)
+An account is deleted from its row's menu (**Delete account**) by an admin, or by the person on their own **Account** page, with **Delete account** at the foot. Both type the account's email, ignoring capitals, then sign in again if their sign-in is more than 5 minutes old, as for [granting admin](#re-authentication). The dialog lists the households that go with the account, because it is their only member. It happens at once and there is no undo.
 
 ![A person deleting their own account](@site/screenshots/464-delete-an-account/delete-own-dialog-desktop.webp)
 

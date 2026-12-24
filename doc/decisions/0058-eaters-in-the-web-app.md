@@ -34,3 +34,5 @@ Issue 221. The API could already list, add, rename and remove eaters, but the we
 ## Not built
 
 Diet labels (flags) on screen, an age or portion size for an eater, turning an eater into a member (inviting the child later), live updates between members, undoing a removal.
+
+Added later: see [0185](0185-account-people-first-and-rows-that-open-panels.md): the account page shows people first, and the rest in rows that open one side panel.

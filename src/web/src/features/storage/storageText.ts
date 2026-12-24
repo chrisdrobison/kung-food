@@ -1,6 +1,3 @@
-export const needsConnection = 'Storage needs a connection.'
-export const loadFailed = 'Could not load storage.'
-
 const KB = 1024
 const MB = KB * 1024
 const GB = MB * 1024

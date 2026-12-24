@@ -10,8 +10,7 @@ export async function loadHouseholds(): Promise<{ households: HouseholdDetail[];
   return { households, current }
 }
 
-export async function renameCurrentHousehold(name: string): Promise<HouseholdDetail> {
-  const householdId = await useHouseholdStore().resolve()
+export async function renameHouseholdById(householdId: string, name: string): Promise<HouseholdDetail> {
   return (await renameHousehold({ path: { householdId }, body: { name } })).data
 }
 

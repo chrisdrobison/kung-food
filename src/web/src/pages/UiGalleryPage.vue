@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppChoiceButtons from '@/ui/AppChoiceButtons.vue'
+import AppAvatar from '@/ui/AppAvatar.vue'
 import AppChip from '@/ui/AppChip.vue'
 import AppCombobox from '@/ui/AppCombobox.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -253,6 +254,13 @@ const choices = [
         <AppChip label="Substitute" tone="caution" icon="lucide:triangle-alert" />
         <AppChip label="Buy" tone="bad" icon="lucide:shopping-cart" />
         <AppChip label="Unknown" />
+        <AppChip label="Sesame" tone="bad" remove-label="Remove Sesame" />
+        <AppChip label="Cilantro" tone="caution" remove-label="Remove Cilantro" />
+      </div>
+      <div class="flex items-center gap-2">
+        <AppAvatar name="Sam Rivera" small :tone="0" />
+        <AppAvatar name="Sam Rivera" :tone="1" />
+        <AppAvatar name="Sam Rivera" large :tone="2" />
       </div>
     </section>
 

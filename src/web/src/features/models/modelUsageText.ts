@@ -1,7 +1,5 @@
 import type { ModelUsageDetail } from '@/api'
 
-export const needsConnection = 'Model usage needs a connection.'
-export const loadFailed = 'Could not load model usage.'
 export const notConfigured = 'No model is set up on this server.'
 export const notIncluded = 'AI is not included for this household.'
 
@@ -20,5 +18,5 @@ export const formatUsageSentence = (usage: ModelUsageDetail) => {
   if (Number(usage.capUsd) === 0) return notIncluded
   if (usage.serverPaused) return `AI is paused on this server until ${formatResetDay(usage.resetsAt)} (UTC).`
   if (usage.budgetSpent) return `The budget is spent. It starts again on ${formatResetDay(usage.resetsAt)} (UTC).`
-  return `Used ${formatMoney(usage.spentUsd)} of ${formatMoney(usage.capUsd)}`
+  return `${formatMoney(usage.spentUsd)} of ${formatMoney(usage.capUsd)}`
 }

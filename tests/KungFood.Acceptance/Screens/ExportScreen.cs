@@ -24,10 +24,13 @@ public sealed class ExportScreen(Device device)
         );
     }
 
-    public Task DownloadEverythingAsync() =>
-        TakeAsync(
-            Main.GetByRole(AriaRole.Link, new() { Name = "Download everything", Exact = true })
+    public async Task DownloadEverythingAsync()
+    {
+        var panel = await AccountPanels.OpenAsync(device, "data");
+        await TakeAsync(
+            panel.GetByRole(AriaRole.Link, new() { Name = "Download everything", Exact = true })
         );
+    }
 
     public async Task ShouldBeNamedAsync(string name) =>
         await Assert.That(_fileName).IsEqualTo(name);
@@ -66,6 +69,7 @@ public sealed class ExportScreen(Device device)
     public async Task BringInTheDownloadAsync(string? renamedTo)
     {
         var archive = renamedTo is null ? _bytes : RenameRecipeInArchive(_bytes, renamedTo);
+        await AccountPanels.OpenAsync(device, "data");
         await device
             .Page.Locator("[data-bring-in-archive] input[type=file]")
             .SetInputFilesAsync(

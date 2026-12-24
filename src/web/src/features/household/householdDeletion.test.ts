@@ -39,7 +39,7 @@ const open = async (role: Role = 'Owner', extra: Record<string, Answer> = {}, pr
     true,
   )
   apps.push(app)
-  await vi.waitFor(() => expect(app.root.querySelector('[data-household-name]')).not.toBeNull())
+  await vi.waitFor(() => expect(app.root.querySelector('[data-account-row="household"] [data-row-value]')?.textContent?.trim()).toBe('Rivera Kitchen'))
   return app
 }
 
@@ -71,20 +71,18 @@ afterEach(() => {
 })
 
 describe('deleting the household from the account page', () => {
-  it('is a section for an owner, between Your data and Delete your account, with a sentence and the button', async () => {
+  it('is a button for an owner at the foot of the page, before Delete account', async () => {
     const app = await open()
 
-    const titles = [...app.root.querySelectorAll('main h2')].map((h) => h.textContent)
-    expect(titles.slice(-3)).toEqual(['Your data', 'Delete this household', 'Delete your account'])
-    expect(section(app)!.textContent).toContain('It goes for every member.')
-    expect(section(app)!.querySelector('button')!.textContent).toContain('Delete household')
+    const foot = [...app.root.querySelectorAll('[data-delete-household] button, [data-delete-account] button')].map((b) => b.textContent?.trim())
+    expect(foot).toEqual(['Delete household', 'Delete account'])
   })
 
   it('is not shown to a member who is not an owner', async () => {
     const app = await open('Member')
 
     expect(section(app)).toBeNull()
-    expect(app.root.textContent).not.toContain('Delete this household')
+    expect(app.root.textContent).not.toContain('Delete household')
   })
 
   it('names the household, counts what goes, offers the export first and asks for the name', async () => {
@@ -127,7 +125,7 @@ describe('deleting the household from the account page', () => {
     await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(await calls(app, 'POST', `${base}/deletion`)[0]!.json()).toEqual({ name: 'Rivera Kitchen' })
     await vi.waitFor(() => expect(calls(app, 'GET', '/api/households').length).toBeGreaterThan(reads))
-    await vi.waitFor(() => expect(app.root.querySelector('[data-household-name]')?.textContent).toBe('Other'))
+    await vi.waitFor(() => expect(app.root.querySelector('[data-account-row="household"] [data-row-value]')?.textContent?.trim()).toBe('Other'))
   })
 
   it('shows what the server refuses with and stays', async () => {

@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EaterFoodDetail, EaterDetail, KnownFoodDetail } from '@/api'
+import { closePanel, findOpener, findPanel, openPanel } from '@/test/accountPage'
 import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
-import { chooseFromMenu, findMenuButton } from '@/test/menus'
-import { expectToast } from '@/test/toasts'
+import { expectToast, pressUndo, readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, readText } from '@/test/queries'
+import { clickElement, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const sam = '7d6b0b1e-0000-4000-8000-000000000001'
@@ -16,267 +16,272 @@ const makeFood = (id: string, name: string): KnownFoodDetail => ({ id, name, cat
 const makeKept = (id: string, name: string, kind: 'Allergy' | 'Avoids'): EaterFoodDetail => ({ food: id, name, kind })
 const makeEater = (id: string, name: string, foods: EaterFoodDetail[] = []): EaterDetail => ({ id, name, hasLogin: id === sam, dietaryFlags: [], foods })
 
-let eaters: EaterDetail[]
-let sent: { eaterId: string; body: { foods: { food: string; kind: string }[] } }[]
-let browser: ReturnType<typeof stubPasskeyBrowser>
+const catalogue: Record<string, KnownFoodDetail[]> = {
+  scallion: [makeFood('green-onion', 'Green onion')],
+  pea: [makeFood('pea', 'Pea'), makeFood('peanut', 'Peanut')],
+  sesame: [makeFood('sesame', 'Sesame')],
+  cashew: [makeFood('cashew', 'Cashew')],
+}
+const foodNames: Record<string, string> = { peanut: 'Peanut', 'green-onion': 'Green onion', pea: 'Pea', sesame: 'Sesame', cashew: 'Cashew' }
 
-async function open(extra: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
-  const answers = {
+type Answer = (request: Request) => Response | Promise<Response>
+type Sent = { eaterId: string; path: 'foods' | 'name'; body: { foods?: { food: string; kind: string }[]; name?: string } }
+
+let eaters: EaterDetail[]
+let sent: Sent[]
+let browser: ReturnType<typeof stubPasskeyBrowser>
+let mounted: { unmount: () => void; stop: () => void } | null = null
+
+async function saveFoods(id: string, request: Request) {
+  const body = await request.json()
+  sent.push({ eaterId: id, path: 'foods', body })
+  const next = { ...eaters.find((e) => e.id === id)!, foods: (body.foods as { food: string; kind: 'Allergy' | 'Avoids' }[]).map((f) => makeKept(f.food, foodNames[f.food]!, f.kind)) }
+  eaters = eaters.map((other) => (other.id === id ? next : other))
+  return Response.json(next)
+}
+
+async function saveName(id: string, request: Request) {
+  const body = await request.json()
+  sent.push({ eaterId: id, path: 'name', body })
+  const next = { ...eaters.find((e) => e.id === id)!, name: String(body.name) }
+  eaters = eaters.map((other) => (other.id === id ? next : other))
+  return Response.json(next)
+}
+
+async function open(extra: Record<string, Answer> = {}) {
+  const answers: Record<string, Answer> = {
     'GET /api/auth/me': () => Response.json(cook),
     'GET /api/auth/providers': () => Response.json({ google: false }),
     'GET /api/auth/sign-in-methods': () => Response.json({ passkeys: 1, externalLogins: [] }),
     'GET /api/households': () => Response.json([household]),
     [`GET ${base}/eaters`]: () => Response.json(eaters),
-    [`GET ${base}/foods`]: (request: Request) => {
-      const q = new URL(request.url).searchParams.get('q')
-      return Response.json(
-        q === 'scallion' ? [makeFood('green-onion', 'Green onion')] : q === 'pea' ? [makeFood('pea', 'Pea'), makeFood('peanut', 'Peanut')] : [],
-      )
-    },
+    [`GET ${base}/foods`]: (request) => Response.json(catalogue[new URL(request.url).searchParams.get('q')!] ?? []),
     ...Object.fromEntries(
-      eaters.map((entry) => [
-        `PUT ${base}/eaters/${entry.id}/foods`,
-        async (request: Request) => {
-          const body = await request.json()
-          sent.push({ eaterId: entry.id, body })
-          const next = {
-            ...entry,
-            foods: (body.foods as { food: string; kind: 'Allergy' | 'Avoids' }[]).map((f) => makeKept(f.food, f.food === 'peanut' ? 'Peanut' : f.food === 'green-onion' ? 'Green onion' : 'Pea', f.kind)),
-          }
-          eaters = eaters.map((other) => (other.id === entry.id ? next : other))
-          return Response.json(next)
-        },
+      [sam, robin].flatMap((id) => [
+        [`PUT ${base}/eaters/${id}/foods`, (request: Request) => saveFoods(id, request)],
+        [`PUT ${base}/eaters/${id}`, (request: Request) => saveName(id, request)],
       ]),
     ),
     ...extra,
   }
   const app = await mountRoutedApp('/account', answers, true)
+  mounted = app
   await vi.waitFor(() => expect(app.root.querySelector('[data-eater]')).not.toBeNull())
   return app
 }
 
 type Mounted = Awaited<ReturnType<typeof open>>
 
-const menuOf = (app: Mounted, name: string) => findMenuButton(app.root, `More for ${name}`)!
-const editor = () => findDialog()!.querySelector<HTMLElement>('[data-eater-foods-editor]')!
-const readRows = () => [...editor().querySelectorAll<HTMLElement>('[data-eater-food]')].map((row) => [row.getAttribute('data-food'), row.getAttribute('data-kind')])
-const summary = (app: Mounted, id: string) => readText(app.root.querySelector(`[data-eater][data-eater-id="${id}"] [data-eater-foods-summary]`))
+const readChips = () => [...findPanel()!.querySelectorAll<HTMLElement>('[data-eater-food]')].map((chip) => [chip.getAttribute('data-food'), chip.getAttribute('data-kind')])
+const summary = (app: Mounted, id: string) => [...findOpener(app, `person:${id}`)!.querySelectorAll('[data-eater-foods-summary] > span')].map(readText)
+const findSearch = () => findPanel()!.querySelector<HTMLInputElement>('input[type="search"]')
+const findRemove = (food: string) => findPanel()!.querySelector<HTMLButtonElement>(`[data-eater-food][data-food="${food}"] [data-eater-food-remove]`)!
 
-async function openFoods(app: Mounted, name: string) {
-  await chooseFromMenu(menuOf(app, name), `Foods ${name} does not eat`)
-  await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+async function search(app: Mounted, value: string) {
+  app.type(findSearch()!, value)
+  await vi.waitFor(() => expect(findPanel()!.querySelector('[data-eater-food-result], [data-eater-food-nothing]')).not.toBeNull())
 }
 
-async function search(value: string) {
-  const input = editor().querySelector<HTMLInputElement>('input[type="search"]')!
-  input.value = value
-  input.dispatchEvent(new Event('input', { bubbles: true }))
-  await vi.waitFor(() => expect(editor().querySelector('[data-eater-food-result], [data-eater-food-nothing]')).not.toBeNull())
-}
+const findResult = (food: string, kind: 'allergy' | 'avoids') =>
+  findPanel()!.querySelector<HTMLButtonElement>(`[data-eater-food-result][data-food="${food}"] [data-eater-food-add-${kind}]`)!
 
 beforeEach(() => {
   localStorage.clear()
   stubViewport(1280)
   browser = stubPasskeyBrowser()
   sent = []
-  eaters = [makeEater(sam, 'Cook'), makeEater(robin, 'Robin', [makeKept('peanut', 'Peanut', 'Allergy')])]
+  eaters = [makeEater(sam, 'Cook'), makeEater(robin, 'Robin', [makeKept('sesame', 'Sesame', 'Allergy')])]
 })
 afterEach(() => {
+  mounted?.stop()
+  mounted?.unmount()
+  mounted = null
   vi.unstubAllGlobals()
   browser.restore()
 })
 
-describe('the foods someone does not eat, on the account page', () => {
-  it('shows each person’s foods in their row as one line, and nothing for someone with none', async () => {
-    eaters = [makeEater(sam, 'Cook'), makeEater(robin, 'Robin', [makeKept('peanut', 'Peanut', 'Allergy'), makeKept('cashew', 'Cashew', 'Allergy'), makeKept('mushroom', 'Mushroom', 'Avoids')])]
+describe('the foods someone does not eat, in their panel', () => {
+  it('shows each list, “None” when empty, and the sentence about warnings', async () => {
     const app = await open()
 
-    expect(summary(app, robin)).toBe('Allergy: peanut, cashew · Does not eat: mushroom')
-    expect(summary(app, sam)).toBe('')
-    app.stop()
+    await openPanel(app, `person:${robin}`)
+
+    expect(readChips()).toEqual([['sesame', 'Allergy']])
+    expect(findRemove('sesame').getAttribute('aria-label')).toBe('Remove Sesame for Robin')
+    expect(readText(findPanel()!.querySelector('[data-eater-allergies]'))).toContain('Allergies')
+    expect([...findPanel()!.querySelector('[data-eater-avoids]')!.children].map(readText)).toEqual(['Does not eat', 'None'])
+    expect(findSearch()!.getAttribute('placeholder')).toBe('Try walnuts')
+    expect(readText(findPanel())).toContain('Recipes with these foods show a warning.')
   })
 
-  it('opens a dialog titled for the person, with each food, the kind of each and a button that removes it', async () => {
+  it('searches the catalogue by any name and adds the food, then empties the field and keeps the focus there', async () => {
     const app = await open()
+    await openPanel(app, `person:${sam}`)
 
-    await openFoods(app, 'Robin')
+    await search(app, 'scallion')
+    expect(readText(findPanel()!.querySelector('[data-eater-food-result]'))).toContain('Green onion')
+    expect(findResult('green-onion', 'allergy').getAttribute('aria-label')).toBe('Add Green onion for Cook as an allergy')
+    findResult('green-onion', 'avoids').click()
+    await vi.waitFor(() => expect(readChips()).toEqual([['green-onion', 'Avoids']]))
 
-    expect(findDialog()!.querySelector('h2, [role="heading"]')?.textContent).toBe('Foods Robin does not eat')
-    expect(readRows()).toEqual([['peanut', 'Allergy']])
-    expect(editor().querySelector('select')!.value).toBe('Allergy')
-    expect(editor().querySelector('[data-eater-food-remove]')!.getAttribute('aria-label')).toBe('Remove Peanut for Robin')
-    app.unmount()
-    app.stop()
+    expect(sent).toEqual([{ eaterId: sam, path: 'foods', body: { foods: [{ food: 'green-onion', kind: 'Avoids' }] } }])
+    await vi.waitFor(() => expect(findSearch()!.value).toBe(''))
+    expect(document.activeElement).toBe(findSearch())
+    expect(summary(app, sam)).toEqual(['Does not eat green onion'])
   })
 
-  it('says why to list the people who eat here behind the info button', async () => {
+  it('finds a food already kept, with the button for its list off, and moves it with the other', async () => {
     const app = await open()
+    await openPanel(app, `person:${robin}`)
 
-    const about = app.root.querySelector<HTMLElement>('[data-eaters-about]')!
-    expect(about.getAttribute('aria-label')).toBe('About people who eat here')
-    about.click()
-    await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
-    const more = readText(document.body.querySelector('[data-info-content]'))
-    expect(more).toContain('Tell Kung Food who you cook for, so it can warn you about their allergies and suggest meals they like.')
-    app.unmount()
-    app.stop()
-  })
+    await search(app, 'sesame')
+    expect(findResult('sesame', 'allergy').disabled).toBe(true)
+    expect(findResult('sesame', 'avoids').disabled).toBe(false)
+    findResult('sesame', 'avoids').click()
 
-  it('searches the catalogue by any name and adds the food with the kind chosen, and the row’s line follows at once', async () => {
-    const app = await open()
-
-    await openFoods(app, 'Cook')
-    await search('scallion')
-    expect(readText(editor().querySelector('[data-eater-food-result]'))).toContain('Green onion')
-    editor().querySelector<HTMLButtonElement>('[data-eater-food-add-avoids]')!.click()
-    await vi.waitFor(() => expect(readRows()).toEqual([['green-onion', 'Avoids']]))
-
-    expect(sent).toEqual([{ eaterId: sam, body: { foods: [{ food: 'green-onion', kind: 'Avoids' }] } }])
-    expect(editor().querySelector('[data-eater-food-result]')).toBeNull()
-    expect(summary(app, sam)).toBe('Does not eat: green onion')
-    app.unmount()
-    app.stop()
-  })
-
-  it('keeps the foods already there when it adds one and leaves a food already kept out of the results', async () => {
-    const app = await open()
-
-    await openFoods(app, 'Robin')
-    await search('pea')
-    expect([...editor().querySelectorAll('[data-eater-food-result]')].map((row) => row.getAttribute('data-food'))).toEqual(['pea'])
-    editor().querySelector<HTMLButtonElement>('[data-eater-food-add-allergy]')!.click()
-    await vi.waitFor(() => expect(readRows().length).toBe(2))
-
-    expect(sent[0]!.body.foods).toEqual([
-      { food: 'peanut', kind: 'Allergy' },
-      { food: 'pea', kind: 'Allergy' },
-    ])
-    app.unmount()
-    app.stop()
+    await vi.waitFor(() => expect(readChips()).toEqual([['sesame', 'Avoids']]))
+    expect(sent.map((s) => s.body)).toEqual([{ foods: [{ food: 'sesame', kind: 'Avoids' }] }])
+    expect(summary(app, robin)).toEqual(['Does not eat sesame'])
   })
 
   it('says when the catalogue has no food by that name', async () => {
     const app = await open()
+    await openPanel(app, `person:${sam}`)
 
-    await openFoods(app, 'Cook')
-    await search('zzz')
+    await search(app, 'zzz')
 
-    expect(readText(editor().querySelector('[data-eater-food-nothing]'))).toBe('The catalogue has no food by that name.')
-    app.unmount()
-    app.stop()
+    expect(readText(findPanel()!.querySelector('[data-eater-food-nothing]'))).toBe('The catalogue has no food by that name.')
   })
 
-  it('changes the kind of a food, sends the whole list and shows the change in the row', async () => {
+  it('takes a food off at once, and Undo brings it back as it was, keeping what was added since', async () => {
     const app = await open()
+    await openPanel(app, `person:${robin}`)
 
-    await openFoods(app, 'Robin')
-    const select = editor().querySelector<HTMLSelectElement>('select')!
-    select.value = 'Avoids'
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-    await vi.waitFor(() => expect(readRows()).toEqual([['peanut', 'Avoids']]))
+    findRemove('sesame').click()
+    await vi.waitFor(() => expect(readChips()).toEqual([]))
+    expect(summary(app, robin)).toEqual(['Eats everything'])
+    await search(app, 'cashew')
+    findResult('cashew', 'avoids').click()
+    await vi.waitFor(() => expect(readChips()).toEqual([['cashew', 'Avoids']]))
+    await pressUndo()
 
-    expect(sent).toEqual([{ eaterId: robin, body: { foods: [{ food: 'peanut', kind: 'Avoids' }] } }])
-    expect(summary(app, robin)).toBe('Does not eat: peanut')
-    app.unmount()
-    app.stop()
+    await vi.waitFor(() => expect(sent.at(-1)!.body.foods).toEqual([{ food: 'cashew', kind: 'Avoids' }, { food: 'sesame', kind: 'Allergy' }]))
+    await vi.waitFor(() => expect(readChips()).toEqual([['sesame', 'Allergy'], ['cashew', 'Avoids']]))
   })
 
-  it('removes a food and says nothing for an empty list', async () => {
-    const app = await open()
+  it('says why when an Undo does not work', async () => {
+    let calls = 0
+    const app = await open({
+      [`PUT ${base}/eaters/${robin}/foods`]: (request) =>
+        ++calls === 1 ? saveFoods(robin, request) : makeProblemResponse(400, 'eater-foods-invalid', 'The catalogue has no food with that id.'),
+    })
+    await openPanel(app, `person:${robin}`)
 
-    await openFoods(app, 'Robin')
-    editor().querySelector<HTMLButtonElement>('[data-eater-food-remove]')!.click()
-    await vi.waitFor(() => expect(editor().querySelector('[data-eater-food]')).toBeNull())
+    findRemove('sesame').click()
+    await vi.waitFor(() => expect(readChips()).toEqual([]))
+    await pressUndo()
 
-    expect(sent).toEqual([{ eaterId: robin, body: { foods: [] } }])
-    expect(editor().textContent).not.toContain('No foods are kept')
-    expect(summary(app, robin)).toBe('')
-    app.unmount()
-    app.stop()
+    await vi.waitFor(() => expect(readToasts().join(' ')).toContain('The catalogue has no food with that id.'))
+    expect(readChips()).toEqual([])
   })
 
-  it('names the eater and the food on every control', async () => {
-    const app = await open()
+  it('sends a changed name and then the food taken off, one after the other, and keeps both', async () => {
+    let answer = () => {}
+    const app = await open({
+      [`PUT ${base}/eaters/${robin}`]: (request) => new Promise<Response>((resolve) => (answer = () => void saveName(robin, request).then(resolve))),
+    })
+    await openPanel(app, `person:${robin}`)
+    const name = findPanel()!.querySelector<HTMLInputElement>('input[data-eater-name-input]')!
 
-    await openFoods(app, 'Robin')
-    await search('pea')
-    expect(editor().querySelector('[data-eater-food-add-allergy]')!.getAttribute('aria-label')).toBe('Add Pea for Robin as an allergy')
-    app.unmount()
-    app.stop()
+    name.focus()
+    app.type(name, 'Rowan')
+    name.blur()
+    findRemove('sesame').click()
+    await app.settle()
+    expect(sent).toEqual([])
+    answer()
+
+    await vi.waitFor(() => expect(sent.map((s) => s.path)).toEqual(['name', 'foods']))
+    expect(sent[1]!.body).toEqual({ foods: [] })
+    await vi.waitFor(() => expect(readChips()).toEqual([]))
+    expect(name.value).toBe('Rowan')
+  })
+
+  it('computes each change from the newest answer, so a second food pressed before the first is answered is not lost', async () => {
+    eaters = [makeEater(sam, 'Cook'), makeEater(robin, 'Robin', [makeKept('sesame', 'Sesame', 'Allergy'), makeKept('pea', 'Pea', 'Avoids')])]
+    const app = await open()
+    await openPanel(app, `person:${robin}`)
+
+    findRemove('sesame').click()
+    findRemove('pea').click()
+
+    await vi.waitFor(() => expect(sent.map((s) => s.body.foods)).toEqual([[{ food: 'pea', kind: 'Avoids' }], []]))
+    await vi.waitFor(() => expect(readChips()).toEqual([]))
   })
 
   it('stops offering the search at fifty foods and says why', async () => {
-    eaters = [
-      makeEater(sam, 'Cook', Array.from({ length: 50 }, (_, at) => makeKept(`food-${at}`, `Food ${at}`, 'Avoids'))),
-      makeEater(robin, 'Robin'),
-    ]
+    eaters = [makeEater(sam, 'Cook', Array.from({ length: 50 }, (_, at) => makeKept(`food-${at}`, `Food ${at}`, 'Avoids'))), makeEater(robin, 'Robin')]
     const app = await open()
 
-    await openFoods(app, 'Cook')
+    await openPanel(app, `person:${sam}`)
 
-    expect(readText(editor().querySelector('[data-eater-foods-full]'))).toBe('Cook has 50 foods, the most allowed. Remove one to add another.')
-    expect(editor().querySelector('input[type="search"]')).toBeNull()
-    app.unmount()
-    app.stop()
+    expect(readText(findPanel()!.querySelector('[data-eater-foods-full]'))).toBe('Cook has 50 foods, the most allowed. Remove one to add another.')
+    expect(findSearch()).toBeNull()
   })
 
-  it('shows what the server refused and keeps the list as it was', async () => {
+  it('shows the page and the panel as the server has them and says why when a change is refused', async () => {
     const app = await open({
       [`PUT ${base}/eaters/${robin}/foods`]: () => makeProblemResponse(400, 'eater-foods-invalid', 'The catalogue has no food with that id.'),
     })
+    await openPanel(app, `person:${robin}`)
 
-    await openFoods(app, 'Robin')
-    editor().querySelector<HTMLButtonElement>('[data-eater-food-remove]')!.click()
-    await expectToast('The catalogue has no food with that id.')
+    findRemove('sesame').click()
 
-    expect(readRows()).toEqual([['peanut', 'Allergy']])
-    app.unmount()
-    app.stop()
+    await expectToast('Could not change the foods Robin does not eat')
+    expect(readToasts()[0]).toContain('The catalogue has no food with that id.')
+    expect(readChips()).toEqual([['sesame', 'Allergy']])
+    expect(summary(app, robin)).toEqual(['Allergic to sesame'])
   })
 
-  it('says on the page what the server refused when the dialog was closed before the answer', async () => {
+  it('says on the page what the server refused when the panel was closed before the answer', async () => {
     let refuse = () => {}
     const app = await open({
       [`PUT ${base}/eaters/${robin}/foods`]: () =>
         new Promise<Response>((answer) => (refuse = () => answer(makeProblemResponse(400, 'eater-foods-invalid', 'The catalogue has no food with that id.')))),
     })
+    await openPanel(app, `person:${robin}`)
 
-    await openFoods(app, 'Robin')
-    editor().querySelector<HTMLButtonElement>('[data-eater-food-remove]')!.click()
-    findDialog()!.querySelector<HTMLButtonElement>('[data-eater-foods-close]')!.click()
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    findRemove('sesame').click()
+    await app.settle()
+    await closePanel()
     refuse()
 
     await expectToast('Could not change the foods Robin does not eat')
-    await expectToast('The catalogue has no food with that id.')
-    app.unmount()
-    app.stop()
   })
 
-  it('can be opened and read offline, and says why it cannot be changed', async () => {
+  it('can be read offline, and says why it cannot be changed', async () => {
     const app = await open()
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
     window.dispatchEvent(new Event('offline'))
 
-    await openFoods(app, 'Robin')
+    await openPanel(app, `person:${sam}`)
 
-    expect(readRows()).toEqual([['peanut', 'Allergy']])
-    expect(readText(editor().querySelector('[data-eater-foods-offline]'))).toBe('Changing the foods someone does not eat needs a connection.')
-    expect(editor().querySelector<HTMLButtonElement>('[data-eater-food-remove]')!.disabled).toBe(true)
-    expect(editor().querySelector<HTMLSelectElement>('select')!.disabled).toBe(true)
-    expect(editor().querySelector('input[type="search"]')).toBeNull()
-    app.unmount()
-    app.stop()
+    expect(readText(findPanel()!.querySelector('[data-eaters-offline]'))).toBe('Changing the foods someone does not eat needs a connection.')
+    expect(findSearch()).toBeNull()
+    await openPanel(app, `person:${robin}`)
+    expect(findRemove('sesame').disabled).toBe(true)
   })
 
-  it('closes with Close and puts focus back on the row’s menu button', async () => {
+  it('says why to list the people you cook for behind the info button', async () => {
     const app = await open()
 
-    await openFoods(app, 'Robin')
-    findDialog()!.querySelector<HTMLButtonElement>('[data-eater-foods-close]')!.click()
+    const about = app.root.querySelector<HTMLElement>('[data-eaters-about]')!
+    expect(about.getAttribute('aria-label')).toBe('About who you cook for')
+    clickElement(about)
 
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
-    await vi.waitFor(() => expect(document.activeElement).toBe(menuOf(app, 'Robin')))
-    app.stop()
+    await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
+    const words = readText(document.body.querySelector('[data-info-content]'))
+    expect(words).toContain('Tell Kung Food who you cook for, so it can warn you about their allergies and suggest meals they like.')
+    expect(words).not.toContain('menu')
   })
 })

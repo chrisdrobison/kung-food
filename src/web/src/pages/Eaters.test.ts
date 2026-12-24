@@ -1,16 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EaterDetail } from '@/api'
+import { closePanel, findAsk, findOpener, findPanel, findPanelFrame, openPanel } from '@/test/accountPage'
 import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
-import { chooseFromMenu, findMenuButton, readMenuEntries } from '@/test/menus'
-import { expectToast, readToasts } from '@/test/toasts'
+import { clickElement, findRequests, readText } from '@/test/queries'
+import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { clickElement, findDialog, readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 const sam = '7d6b0b1e-0000-4000-8000-000000000001'
 const robin = '7d6b0b1e-0000-4000-8000-000000000002'
+const juno = '7d6b0b1e-0000-4000-8000-000000000003'
 const newId = '7d6b0b1e-0000-4000-8000-000000000009'
 
 const makeEater = (id: string, name: string, hasLogin = false): EaterDetail => ({ id, name, hasLogin, dietaryFlags: [], foods: [] })
@@ -20,6 +21,7 @@ type Answer = (request: Request) => Response | Promise<Response>
 let eaters: EaterDetail[]
 let sent: { method: string; path: string; body?: unknown }[]
 let browser: ReturnType<typeof stubPasskeyBrowser>
+let mounted: { unmount: () => void; stop: () => void } | null = null
 
 const sorted = (list: EaterDetail[]) => [...list.filter((e) => e.hasLogin), ...list.filter((e) => !e.hasLogin).sort((a, b) => a.name.localeCompare(b.name))]
 
@@ -38,7 +40,7 @@ async function open(extra: Record<string, Answer> = {}) {
       return Response.json(added, { status: 201 })
     },
     ...Object.fromEntries(
-      [sam, robin, newId].flatMap((id) => [
+      [sam, robin, juno, newId].flatMap((id) => [
         [
           `PUT ${base}/eaters/${id}`,
           async (request: Request) => {
@@ -62,6 +64,7 @@ async function open(extra: Record<string, Answer> = {}) {
     ...extra,
   }
   const app = await mountRoutedApp('/account', answers, true)
+  mounted = app
   await vi.waitFor(() => expect(app.root.querySelector('[data-eaters] [data-eater]')).not.toBeNull())
   return app
 }
@@ -69,26 +72,20 @@ async function open(extra: Record<string, Answer> = {}) {
 type Mounted = Awaited<ReturnType<typeof open>>
 
 const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-eaters]')!
-const row = (app: Mounted, id: string) => section(app).querySelector<HTMLElement>(`[data-eater][data-eater-id="${id}"]`)!
-const names = (app: Mounted) => [...section(app).querySelectorAll('[data-eater-name]')].map((n) => n.textContent)
-const input = (app: Mounted, hook: string) => app.root.querySelector<HTMLInputElement>(`input[${hook}]`)!
-const menuOf = (app: Mounted, name: string) => findMenuButton(section(app), `More for ${name}`)!
-const addOpen = (app: Mounted) => section(app).querySelector<HTMLButtonElement>('[data-eater-add-open]')!
+const names = (app: Mounted) => [...section(app).querySelectorAll('[data-eater-name]')].map(readText)
+const findNameField = () => findPanel()!.querySelector<HTMLInputElement>('input[data-eater-name-input]')!
+const readTitle = () => findPanelFrame()!.querySelector('h2')?.textContent
+const pressKey = (target: Element, key: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
 
-async function startAdd(app: Mounted) {
-  clickElement(addOpen(app))
-  await vi.waitFor(() => expect(section(app).querySelector('[data-eater-add-name]')).not.toBeNull())
+function typeName(app: Mounted, name: string) {
+  findNameField().focus()
+  app.type(findNameField(), name)
 }
 
 async function addNamed(app: Mounted, name: string) {
-  if (!section(app).querySelector('[data-eater-add-name]')) await startAdd(app)
-  app.type(input(app, 'data-eater-add-name'), name)
-  clickElement(section(app).querySelector('[data-eater-add]'))
-}
-
-async function startRename(app: Mounted, id: string, name: string) {
-  await chooseFromMenu(menuOf(app, name), 'Rename')
-  await vi.waitFor(() => expect(row(app, id).querySelector('[data-eater-rename-name]')).not.toBeNull())
+  if (findPanel()?.getAttribute('data-panel') !== 'add') await openPanel(app, 'add')
+  app.type(findPanel()!.querySelector<HTMLInputElement>('input[data-eater-add-name]')!, name)
+  clickElement(findPanelFrame()!.querySelector('[data-eater-add]'))
 }
 
 beforeEach(() => {
@@ -99,259 +96,270 @@ beforeEach(() => {
   eaters = [makeEater(sam, 'Cook', true), makeEater(robin, 'Robin')]
 })
 afterEach(() => {
+  mounted?.stop()
+  mounted?.unmount()
+  mounted = null
   vi.unstubAllGlobals()
   browser.restore()
 })
 
-describe('people who eat here, on the account page', () => {
-  it('lists everyone in one roster, marking only those who sign in, with no section of its own for foods', async () => {
+describe('the people you cook for, on the account page', () => {
+  it('lists everyone, and gives someone who signs in no name field and no Remove, with “Signs in” under their name', async () => {
     const app = await open()
-
     expect(names(app)).toEqual(['Cook', 'Robin'])
-    expect(row(app, sam).getAttribute('data-has-login')).toBe('true')
-    expect(row(app, robin).getAttribute('data-has-login')).toBe('false')
-    expect(readText(row(app, sam))).toContain('Signs in')
-    expect(readText(row(app, robin))).not.toContain('Signs in')
-    expect([...app.root.querySelectorAll('main h2')].map((h) => h.textContent)).not.toContain('Foods someone does not eat')
-    app.stop()
+
+    await openPanel(app, `person:${sam}`)
+    expect(findPanel()!.querySelector('input[data-eater-name-input]')).toBeNull()
+    expect(findPanelFrame()!.querySelector('[data-eater-remove]')).toBeNull()
+    expect(readText(findPanelFrame())).toContain('Signs in')
+
+    await openPanel(app, `person:${robin}`)
+    expect(findNameField().value).toBe('Robin')
+    expect(findPanelFrame()!.querySelector('[data-eater-remove]')).not.toBeNull()
+    expect(readText(findPanelFrame())).not.toContain('Signs in')
   })
 
-  it('has one menu for each person that names them: the foods for someone who signs in, and Rename and Remove (last) for the rest', async () => {
+  it('adds someone, then shows their panel with the focus on Add a food, and lists them in order', async () => {
     const app = await open()
 
-    expect((await readMenuEntries(menuOf(app, 'Cook'))).map((e) => e.textContent?.trim())).toEqual(['Foods Cook does not eat'])
-    expect((await readMenuEntries(menuOf(app, 'Robin'))).map((e) => e.textContent?.trim())).toEqual(['Foods Robin does not eat', 'Rename', 'Remove'])
-    expect(row(app, robin).querySelector('[data-eater-rename], [data-eater-remove]')).toBeNull()
-    app.stop()
-  })
-
-  it('adds someone from a field that opens under the list, clears it, focuses it, announces them and keeps the list in order', async () => {
-    const app = await open()
-
-    expect(section(app).querySelector('[data-eater-add-name]')).toBeNull()
     await addNamed(app, '  Juno  ')
     await vi.waitFor(() => expect(names(app)).toEqual(['Cook', 'Juno', 'Robin']))
 
     expect(sent).toEqual([{ method: 'POST', path: '/eaters', body: { name: 'Juno', dietaryFlags: [] } }])
-    expect(input(app, 'data-eater-add-name').value).toBe('')
-    await vi.waitFor(() => expect(document.activeElement).toBe(input(app, 'data-eater-add-name')))
-    expect(readText(section(app).querySelector('[data-eaters-announcement]'))).toBe('Juno was added.')
-    app.stop()
+    await vi.waitFor(() => expect(findPanel()?.getAttribute('data-panel')).toBe(`person:${newId}`))
+    expect(readTitle()).toBe('Juno')
+    await vi.waitFor(() => expect(document.activeElement).toBe(findPanel()!.querySelector('input[type="search"]')))
   })
 
-  it('closes the field with Cancel and puts focus back on Add someone, sending nothing', async () => {
+  it('closes Add someone with Cancel and puts focus back on its button, sending nothing', async () => {
     const app = await open()
+    await openPanel(app, 'add')
+    expect(readText(findPanel())).toContain('For someone who does not sign in, such as a child.')
 
-    await startAdd(app)
-    clickElement(section(app).querySelector('[data-eater-add-cancel]'))
-    await vi.waitFor(() => expect(section(app).querySelector('[data-eater-add-name]')).toBeNull())
+    clickElement(findPanelFrame()!.querySelector('[data-eater-add-cancel]'))
 
-    await vi.waitFor(() => expect(document.activeElement).toBe(addOpen(app)))
+    await vi.waitFor(() => expect(findPanel()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(findOpener(app, 'add')))
     expect(sent).toEqual([])
-    app.stop()
   })
 
-  it('does not send an empty name and says why next to the field', async () => {
+  it.each([
+    ['   ', 'An eater needs a name.'],
+    ['x'.repeat(101), "An eater's name is at most 100 characters."],
+  ])('does not add %j and says why next to the field', async (name, words) => {
     const app = await open()
 
-    await addNamed(app, '   ')
-    await vi.waitFor(() => expect(readText(section(app))).toContain('An eater needs a name.'))
+    await addNamed(app, name)
 
+    await vi.waitFor(() => expect(readText(findPanel())).toContain(words))
+    expect(findPanel()!.querySelector('input[data-eater-add-name]')!.getAttribute('aria-invalid')).toBe('true')
     expect(sent).toEqual([])
-    expect(input(app, 'data-eater-add-name').getAttribute('aria-invalid')).toBe('true')
-    app.stop()
-  })
-
-  it('does not send a name over 100 characters and says why', async () => {
-    const app = await open()
-
-    await addNamed(app, 'x'.repeat(101))
-    await vi.waitFor(() => expect(readText(section(app))).toContain("An eater's name is at most 100 characters."))
-
-    expect(sent).toEqual([])
-    app.stop()
   })
 
   it('sends a name of exactly 100 characters', async () => {
     const app = await open()
 
     await addNamed(app, 'x'.repeat(100))
-    await vi.waitFor(() => expect(sent.length).toBe(1))
-    app.stop()
+
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
   })
 
-  it('shows what the server refused, in the section, and keeps what was typed', async () => {
+  it('says at the field what the server refused of an added name, and keeps what was typed', async () => {
     const app = await open({ [`POST ${base}/eaters`]: () => makeProblemResponse(400, 'eater-name-too-long', "An eater's name is at most 100 characters.") })
 
     await addNamed(app, 'Juno')
-    await expectToast("An eater's name is at most 100 characters.")
 
-    expect(input(app, 'data-eater-add-name').value).toBe('Juno')
+    await vi.waitFor(() => expect(readText(findPanel())).toContain("An eater's name is at most 100 characters."))
+    expect(findPanel()!.querySelector<HTMLInputElement>('input[data-eater-add-name]')!.value).toBe('Juno')
     expect(names(app)).toEqual(['Cook', 'Robin'])
-    app.stop()
   })
 
-  it('renames in the row from the menu, sending the new name, and puts focus back on the row’s menu button', async () => {
+  it('saves a changed name on Enter, once even when the field is then left, and the page and the title follow', async () => {
     const app = await open()
+    await openPanel(app, `person:${robin}`)
 
-    await startRename(app, robin, 'Robin')
-    expect(document.activeElement).toBe(input(app, 'data-eater-rename-name'))
-    app.type(input(app, 'data-eater-rename-name'), 'Rowan')
-    clickElement(row(app, robin).querySelector('[data-eater-rename-save]'))
+    typeName(app, ' Rowan ')
+    pressKey(findNameField(), 'Enter')
+    findNameField().blur()
+
     await vi.waitFor(() => expect(names(app)).toEqual(['Cook', 'Rowan']))
-
+    await app.settle()
     expect(sent).toEqual([{ method: 'PUT', path: `/eaters/${robin}`, body: { name: 'Rowan', dietaryFlags: [] } }])
-    expect(row(app, robin).querySelector('[data-eater-rename-name]')).toBeNull()
-    await vi.waitFor(() => expect(document.activeElement).toBe(menuOf(app, 'Rowan')))
-    expect(readText(section(app).querySelector('[data-eaters-announcement]'))).toBe('Robin is now Rowan.')
-    app.stop()
+    expect(readTitle()).toBe('Rowan')
   })
 
-  it('sends the dietary flags back unchanged when it renames', async () => {
+  it('saves a changed name when the field is left, sending the dietary flags back unchanged', async () => {
     eaters = [makeEater(sam, 'Cook', true), { ...makeEater(robin, 'Robin'), dietaryFlags: ['Vegetarian'] }]
     const app = await open()
+    await openPanel(app, `person:${robin}`)
 
-    await startRename(app, robin, 'Robin')
-    app.type(input(app, 'data-eater-rename-name'), 'Rowan')
-    clickElement(row(app, robin).querySelector('[data-eater-rename-save]'))
-    await vi.waitFor(() => expect(sent.length).toBe(1))
+    typeName(app, 'Rowan')
+    findNameField().blur()
 
-    expect(sent[0]!.body).toEqual({ name: 'Rowan', dietaryFlags: ['Vegetarian'] })
-    app.stop()
+    await vi.waitFor(() => expect(sent.map((s) => s.body)).toEqual([{ name: 'Rowan', dietaryFlags: ['Vegetarian'] }]))
   })
 
-  it('cancels a rename with the Cancel button or Escape, sending nothing', async () => {
+  it('saves a changed name when the panel is closed', async () => {
     const app = await open()
+    await openPanel(app, `person:${robin}`)
 
-    await startRename(app, robin, 'Robin')
-    app.type(input(app, 'data-eater-rename-name'), 'Rowan')
-    clickElement(row(app, robin).querySelector('[data-eater-rename-cancel]'))
-    await vi.waitFor(() => expect(row(app, robin).querySelector('[data-eater-rename-name]')).toBeNull())
+    typeName(app, 'Rowan')
+    await closePanel()
+
+    await vi.waitFor(() => expect(names(app)).toEqual(['Cook', 'Rowan']))
+    expect(sent).toHaveLength(1)
+  })
+
+  it('saves a changed name to the person it was typed for when another person is pressed', async () => {
+    eaters = [...eaters, makeEater(juno, 'Juno')]
+    const app = await open()
+    await openPanel(app, `person:${robin}`)
+
+    typeName(app, 'Rowan')
+    clickElement(findOpener(app, `person:${juno}`))
+
+    await vi.waitFor(() => expect(sent).toEqual([{ method: 'PUT', path: `/eaters/${robin}`, body: { name: 'Rowan', dietaryFlags: [] } }]))
+    await vi.waitFor(() => expect(names(app)).toEqual(['Cook', 'Juno', 'Rowan']))
+    expect(findNameField().value).toBe('Juno')
+  })
+
+  it('does not send an empty name, says why at the field, and keeps the old name when the panel closes', async () => {
+    const app = await open()
+    await openPanel(app, `person:${robin}`)
+
+    typeName(app, '  ')
+    pressKey(findNameField(), 'Enter')
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('An eater needs a name.'))
+    await closePanel()
+
+    expect(sent).toEqual([])
     expect(names(app)).toEqual(['Cook', 'Robin'])
-
-    await startRename(app, robin, 'Robin')
-    input(app, 'data-eater-rename-name').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    await vi.waitFor(() => expect(row(app, robin).querySelector('[data-eater-rename-name]')).toBeNull())
-
-    expect(sent).toEqual([])
-    app.stop()
   })
 
-  it('does not send an unchanged or empty name', async () => {
+  it('does not send an unchanged name', async () => {
     const app = await open()
+    await openPanel(app, `person:${robin}`)
 
-    await startRename(app, robin, 'Robin')
-    app.type(input(app, 'data-eater-rename-name'), ' Robin ')
-    clickElement(row(app, robin).querySelector('[data-eater-rename-save]'))
-    await vi.waitFor(() => expect(row(app, robin).querySelector('[data-eater-rename-name]')).toBeNull())
-
-    await startRename(app, robin, 'Robin')
-    app.type(input(app, 'data-eater-rename-name'), '')
-    clickElement(row(app, robin).querySelector('[data-eater-rename-save]'))
-    await vi.waitFor(() => expect(readText(row(app, robin))).toContain('An eater needs a name.'))
+    typeName(app, ' Robin ')
+    pressKey(findNameField(), 'Enter')
+    findNameField().blur()
+    await app.settle()
 
     expect(sent).toEqual([])
-    app.stop()
   })
 
-  it('keeps the rename open and says what the server refused', async () => {
+  it('puts the old name back on Escape and keeps the panel open', async () => {
+    const app = await open()
+    await openPanel(app, `person:${robin}`)
+
+    typeName(app, 'Rowan')
+    await app.settle()
+    pressKey(findNameField(), 'Escape')
+
+    await vi.waitFor(() => expect(findNameField().value).toBe('Robin'))
+    expect(findPanel()).not.toBeNull()
+    findNameField().blur()
+    await app.settle()
+    expect(sent).toEqual([])
+  })
+
+  it('says at the field why the server refused a name, keeps what was typed, and does not send it again', async () => {
     const app = await open({ [`PUT ${base}/eaters/${robin}`]: () => makeProblemResponse(400, 'eater-name-missing', 'An eater needs a name.') })
+    await openPanel(app, `person:${robin}`)
 
-    await startRename(app, robin, 'Robin')
-    app.type(input(app, 'data-eater-rename-name'), 'Rowan')
-    clickElement(row(app, robin).querySelector('[data-eater-rename-save]'))
-    await vi.waitFor(() => expect(readToasts()).toHaveLength(1))
+    typeName(app, 'Rowan')
+    pressKey(findNameField(), 'Enter')
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('An eater needs a name.'))
+    findNameField().blur()
+    await app.settle()
 
-    expect(input(app, 'data-eater-rename-name').value).toBe('Rowan')
-    app.stop()
+    expect(findNameField().value).toBe('Rowan')
+    expect(names(app)).toEqual(['Cook', 'Robin'])
+    expect(findRequests(app, 'PUT', `${base}/eaters/${robin}`)).toHaveLength(1)
   })
 
-  it('opening one inline form closes the other', async () => {
-    const app = await open()
+  it('shows the name as the server has it and says why when the change is refused otherwise', async () => {
+    const app = await open({ [`PUT ${base}/eaters/${robin}`]: () => makeProblemResponse(409, 'eater-is-a-member', 'The eater is a member of the household.') })
+    await openPanel(app, `person:${robin}`)
 
-    await startAdd(app)
-    await startRename(app, robin, 'Robin')
-    expect(section(app).querySelector('[data-eater-add-name]')).toBeNull()
+    typeName(app, 'Rowan')
+    pressKey(findNameField(), 'Enter')
 
-    await startAdd(app)
-    expect(row(app, robin).querySelector('[data-eater-rename-name]')).toBeNull()
-    app.stop()
+    await expectToast('The eater is a member of the household.')
+    await vi.waitFor(() => expect(findNameField().value).toBe('Robin'))
+    expect(names(app)).toEqual(['Cook', 'Robin'])
   })
 
   it('asks before removing and says what goes with the person', async () => {
     const app = await open()
+    await openPanel(app, `person:${robin}`)
 
-    await chooseFromMenu(menuOf(app, 'Robin'), 'Remove')
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    clickElement(findPanelFrame()!.querySelector('[data-eater-remove]'))
+    await vi.waitFor(() => expect(findAsk()).not.toBeNull())
 
-    expect(findDialog()!.querySelector('h2, [role="heading"]')?.textContent).toContain('Remove Robin?')
-    expect(readText(findDialog()!.querySelector('[data-eater-remove-confirm]'))).toBe(
+    expect(findAsk()!.querySelector('h2')?.textContent).toContain('Remove Robin?')
+    expect(readText(findAsk()!.querySelector('[data-eater-remove-confirm]'))).toBe(
       'The foods Robin does not eat are deleted and past verdicts stop counting. This cannot be undone.',
     )
     expect(sent).toEqual([])
-    app.stop()
   })
 
-  it('removes after the confirmation and puts focus on Add someone', async () => {
+  it('removes after the confirmation, closes the panel and puts focus on Add someone', async () => {
     const app = await open()
+    await openPanel(app, `person:${robin}`)
 
-    await chooseFromMenu(menuOf(app, 'Robin'), 'Remove')
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    clickElement(findDialog()!.querySelector('[data-eater-remove-yes]'))
+    clickElement(findPanelFrame()!.querySelector('[data-eater-remove]'))
+    await vi.waitFor(() => expect(findAsk()).not.toBeNull())
+    clickElement(findAsk()!.querySelector('[data-eater-remove-yes]'))
     await vi.waitFor(() => expect(names(app)).toEqual(['Cook']))
 
     expect(sent).toEqual([{ method: 'DELETE', path: `/eaters/${robin}` }])
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
-    await vi.waitFor(() => expect(document.activeElement).toBe(addOpen(app)))
+    await vi.waitFor(() => expect(findPanel()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(findOpener(app, 'add')))
     expect(readText(section(app).querySelector('[data-eaters-announcement]'))).toBe('Robin was removed.')
-    app.stop()
   })
 
-  it('keeps the person when the removal is cancelled, and focus returns to the menu button', async () => {
+  it('keeps the person when the removal is cancelled, with the panel still open', async () => {
     const app = await open()
+    await openPanel(app, `person:${robin}`)
 
-    await chooseFromMenu(menuOf(app, 'Robin'), 'Remove')
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    clickElement(findDialog()!.querySelector('[data-eater-remove-cancel]'))
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    clickElement(findPanelFrame()!.querySelector('[data-eater-remove]'))
+    await vi.waitFor(() => expect(findAsk()).not.toBeNull())
+    clickElement(findAsk()!.querySelector('[data-eater-remove-cancel]'))
+    await vi.waitFor(() => expect(findAsk()).toBeNull())
 
     expect(sent).toEqual([])
+    expect(findPanel()).not.toBeNull()
     expect(names(app)).toEqual(['Cook', 'Robin'])
-    await vi.waitFor(() => expect(document.activeElement).toBe(menuOf(app, 'Robin')))
-    app.stop()
   })
 
   it('says what the server refused when a removal fails, and keeps the person', async () => {
     const app = await open({ [`DELETE ${base}/eaters/${robin}`]: () => makeProblemResponse(409, 'eater-is-a-member', 'The eater is a member of the household.') })
+    await openPanel(app, `person:${robin}`)
 
-    await chooseFromMenu(menuOf(app, 'Robin'), 'Remove')
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    clickElement(findDialog()!.querySelector('[data-eater-remove-yes]'))
+    clickElement(findPanelFrame()!.querySelector('[data-eater-remove]'))
+    await vi.waitFor(() => expect(findAsk()).not.toBeNull())
+    clickElement(findAsk()!.querySelector('[data-eater-remove-yes]'))
+
     await expectToast('The eater is a member of the household.')
-
     expect(names(app)).toEqual(['Cook', 'Robin'])
-    app.stop()
   })
 
-  it('needs a connection to add, rename or remove, says why once, and still lists everyone and opens the foods', async () => {
+  it('needs a connection to add, rename or remove, says why, and still lists everyone', async () => {
     const app = await open()
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
     window.dispatchEvent(new Event('offline'))
 
-    await vi.waitFor(() => expect(section(app).querySelector('[data-eaters-offline]')).not.toBeNull())
-    expect(readText(section(app).querySelector('[data-eaters-offline]'))).toBe('Changing who eats here needs a connection.')
+    await openPanel(app, `person:${robin}`)
+    await vi.waitFor(() => expect(findPanel()!.querySelector('[data-eaters-offline]')).not.toBeNull())
+    expect(readText(findPanel()!.querySelector('[data-eaters-offline]'))).toBe('Changing who eats here needs a connection.')
+    expect(findNameField().disabled).toBe(true)
+    expect(findPanelFrame()!.querySelector<HTMLButtonElement>('[data-eater-remove]')!.disabled).toBe(true)
     expect(names(app)).toEqual(['Cook', 'Robin'])
-    expect(addOpen(app).disabled).toBe(true)
-    const entries = await readMenuEntries(menuOf(app, 'Robin'))
-    expect(entries.map((e) => [e.textContent?.trim(), e.getAttribute('aria-disabled') === 'true' || e.hasAttribute('data-disabled')])).toEqual([
-      ['Foods Robin does not eat', false],
-      ['Rename', true],
-      ['Remove', true],
-    ])
-    app.stop()
   })
 
-  it('says it could not load when the eaters cannot be read', async () => {
+  it('says the people could not be read, and tries again', async () => {
+    let fail = true
     const app = await mountRoutedApp(
       '/account',
       {
@@ -359,20 +367,16 @@ describe('people who eat here, on the account page', () => {
         'GET /api/auth/providers': () => Response.json({ google: false }),
         'GET /api/auth/sign-in-methods': () => Response.json({ passkeys: 1, externalLogins: [] }),
         'GET /api/households': () => Response.json([household]),
+        [`GET ${base}/eaters`]: () => (fail ? Response.error() : Response.json(eaters)),
       },
       true,
     )
-
+    mounted = app
     await vi.waitFor(() => expect(app.root.querySelector('[data-eaters-load-failed]')).not.toBeNull())
-    app.stop()
-  })
 
-  it('shows a name of forty characters without a second region that tests would find by role', async () => {
-    eaters = [makeEater(sam, 'Cook', true), makeEater(robin, 'R'.repeat(40))]
-    const app = await open()
+    fail = false
+    clickElement(app.root.querySelector('[data-eaters-retry]'))
 
-    expect(names(app)).toEqual(['Cook', 'R'.repeat(40)])
-    expect(section(app).querySelectorAll('[role="status"]').length).toBe(1)
-    app.stop()
+    await vi.waitFor(() => expect(names(app)).toEqual(['Cook', 'Robin']))
   })
 })

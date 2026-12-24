@@ -31,7 +31,7 @@ It reports whether the account was promoted, was already an admin, or doesn't ex
 
 ## Admin pages
 
-Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Your account** on all screen sizes. Both open `/admin`.
+Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Account** on all screen sizes. Both open `/admin`.
 
 ![The admin Overview page](@site/screenshots/462-admin-overview/overview-desktop.webp)
 

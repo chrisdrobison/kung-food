@@ -1,124 +1,67 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ApiProblem } from '@/api'
-import AccountRow from '@/features/account/AccountRow.vue'
-import { useOnline } from '@/features/export/useOnline'
 import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
-import AppField from '@/ui/AppField.vue'
-import AppIconButton from '@/ui/AppIconButton.vue'
-import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { focusFirstError } from './focusFirstError'
 import { useSignInMethodsStore } from './useSignInMethodsStore'
 
-type Mode = 'set' | 'change' | 'remove'
+const props = defineProps<{ blocked: boolean }>()
+
+const emit = defineEmits<{ edit: [mode: 'set' | 'change'] }>()
 
 const methods = useSignInMethodsStore()
-const online = useOnline()
-const mode = ref<Mode | null>(null)
-const form = ref<HTMLElement | null>(null)
-const current = ref('')
-const next = ref('')
-const currentError = ref<string>()
-const nextError = ref<string>()
+const asking = ref(false)
+const working = ref(false)
 const failure = ref<string | null>(null)
 useErrorToast(failure)
-const working = ref(false)
 
 const hasPassword = computed(() => methods.hasPassword)
 const onlyWayIn = computed(
   () => hasPassword.value && Number(methods.methods?.passkeys ?? 0) === 0 && (methods.methods?.externalLogins.length ?? 0) === 0,
 )
-const open = computed({
-  get: () => mode.value !== null,
-  set: (value: boolean) => {
-    if (!value) mode.value = null
-  },
-})
-const title = computed(() => ({ set: 'Set a password', change: 'Change password', remove: 'Remove password?' })[mode.value ?? 'set'])
-const items = computed(() => {
-  const change: MenuItem = { label: 'Change', data: { 'data-password-change': '' }, onSelect: () => show('change') }
-  const remove: MenuItem = { label: 'Remove', danger: true, data: { 'data-password-remove': '' }, onSelect: () => show('remove') }
-  return onlyWayIn.value ? [change] : [change, remove]
-})
 
-function show(next_: Mode) {
-  current.value = ''
-  next.value = ''
-  currentError.value = undefined
-  nextError.value = undefined
+function askToRemove() {
   failure.value = null
-  mode.value = next_
+  asking.value = true
 }
 
-async function save() {
-  if (working.value || !online.value || !mode.value) return
+async function remove() {
+  if (working.value || props.blocked) return
   working.value = true
-  currentError.value = nextError.value = undefined
   failure.value = null
   try {
-    if (mode.value === 'remove') await methods.removePassword()
-    else await methods.setPassword(mode.value === 'change' ? current.value : null, next.value)
-    mode.value = null
+    await methods.removePassword()
   } catch (error) {
-    const type = error instanceof ApiProblem ? error.type : undefined
-    if (type === 'urn:kungfood:problem:current-password-wrong') currentError.value = 'That is not your current password.'
-    else if (type === 'urn:kungfood:problem:password-invalid') nextError.value = toFailure(error).message
-    else failure.value = toFailure(error).message
-    await focusFirstError(form.value)
+    failure.value = toFailure(error).message
   } finally {
     working.value = false
+    asking.value = false
   }
 }
 </script>
 
 <template>
-  <AccountRow name="Password" data-password>
-    {{ hasPassword ? 'Set' : 'Not set' }}
-    <span v-if="onlyWayIn" class="block text-sm" data-password-only>It is your only way to sign in.</span>
-    <span v-if="!online" class="block text-sm" data-password-offline>Changing needs a connection.</span>
-    <template v-if="online" #action>
-      <AppMenu v-if="hasPassword" label="More for Password" :items="items">
-        <template #trigger><AppIconButton icon="lucide:ellipsis" label="More for Password" /></template>
-      </AppMenu>
-      <AppButton v-else variant="secondary" label="Set a password" data-password-set @click="show('set')" />
-    </template>
-  </AccountRow>
-  <AppDialog v-model:open="open" :title="title">
-    <p v-if="mode === 'remove'">You will no longer be able to sign in with a password.</p>
-    <form v-else id="password-form" ref="form" class="space-y-4" novalidate @submit.prevent="save">
-      <AppField
-        v-if="mode === 'change'"
-        v-model="current"
-        label="Current password"
-        type="password"
-        name="current-password"
-        autocomplete="current-password"
-        :error="currentError"
-      />
-      <AppField
-        v-model="next"
-        label="New password"
-        type="password"
-        name="new-password"
-        autocomplete="new-password"
-        :hint="mode === 'set' ? 'At least 12 characters.' : undefined"
-        :error="nextError"
-      />
-    </form>
-    <template #actions>
-      <AppButton variant="secondary" label="Cancel" :disabled="working" data-password-cancel @click="mode = null" />
-      <AppButton
-        v-if="mode === 'remove'"
-        variant="danger"
-        label="Remove"
-        :loading="working"
-        data-password-confirm
-        @click="save"
-      />
-      <AppButton v-else type="submit" form="password-form" label="Save" :loading="working" data-password-confirm />
-    </template>
-  </AppDialog>
+  <li class="flex min-h-[3.375rem] flex-wrap items-center justify-between gap-2 py-2" data-password>
+    <span class="min-w-0">
+      <span class="block font-semibold">Password</span>
+      <span class="block text-ink-muted">{{ hasPassword ? 'Set' : 'Not set' }}</span>
+      <span v-if="onlyWayIn" class="block text-sm text-ink-muted" data-password-only>It is your only way to sign in.</span>
+      <span v-if="blocked" class="block text-sm text-ink-muted" data-password-offline>Changing needs a connection.</span>
+    </span>
+    <span v-if="!blocked" class="ml-auto flex gap-2">
+      <template v-if="hasPassword">
+        <AppButton variant="secondary" small label="Change" aria-label="Change password" data-password-change @click="emit('edit', 'change')" />
+        <AppButton v-if="!onlyWayIn" variant="quiet" small class="text-tone-bad-ink" label="Remove" aria-label="Remove password" data-password-remove @click="askToRemove" />
+      </template>
+      <AppButton v-else variant="secondary" small label="Set a password" data-password-set @click="emit('edit', 'set')" />
+    </span>
+    <AppDialog v-model:open="asking" title="Remove password?">
+      <p>You will no longer be able to sign in with a password.</p>
+      <template #actions>
+        <AppButton variant="secondary" label="Cancel" :disabled="working" data-password-cancel @click="asking = false" />
+        <AppButton variant="danger" label="Remove" :loading="working" data-password-confirm @click="remove" />
+      </template>
+    </AppDialog>
+  </li>
 </template>
