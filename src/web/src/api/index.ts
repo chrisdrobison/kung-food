@@ -32,6 +32,7 @@ api.setConfig({ headers: { 'X-KF-Request': '1' } })
 
 const unauthorizedListeners = new Set<() => void>()
 
+/** Calls `listener` when the API answers that nobody is signed in; a refused password or passkey is not that. Returns how to stop. */
 export function onUnauthorized(listener: () => void) {
   unauthorizedListeners.add(listener)
   return () => unauthorizedListeners.delete(listener)
@@ -45,12 +46,13 @@ export function onHouseholdSuspended(listener: () => void) {
   return () => suspendedListeners.delete(listener)
 }
 
+const signInFailedType = 'urn:kungfood:problem:sign-in-failed'
 const householdSuspendedType = 'urn:kungfood:problem:household-suspended'
 
 api.interceptors.error.use((error, response) => {
   if (!response) return error
-  if (response.status === 401) unauthorizedListeners.forEach((listener) => listener())
   const problem = new ApiProblem(response.status, typeof error === 'object' ? (error as ProblemDetails) : undefined)
+  if (response.status === 401 && problem.type !== signInFailedType) unauthorizedListeners.forEach((listener) => listener())
   if (response.status === 403 && problem.type === householdSuspendedType) suspendedListeners.forEach((listener) => listener())
   return problem
 })
