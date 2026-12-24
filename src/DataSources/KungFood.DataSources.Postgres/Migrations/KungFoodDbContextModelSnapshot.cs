@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222224953_PantryOwnItems";
+    public override string LastMigrationId => "20261223234520_PlannedMealShoppedScale";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1701,6 +1701,12 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<BigInteger>("ScaleNumerator")
                     .HasColumnType("numeric");
 
+                b.Property<BigInteger?>("ShoppedScaleDenominator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger?>("ShoppedScaleNumerator")
+                    .HasColumnType("numeric");
+
                 b.Property<DateTimeOffset?>("SkippedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -1719,6 +1725,8 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_PlannedMeals_Position", "\"Position\" >= 0");
 
                         t.HasCheckConstraint("CK_PlannedMeals_Scale", "\"ScaleNumerator\" > 0 AND \"ScaleDenominator\" > 0");
+
+                        t.HasCheckConstraint("CK_PlannedMeals_ShoppedScale", "(\"ShoppedScaleNumerator\" IS NULL AND \"ShoppedScaleDenominator\" IS NULL) OR (\"ShoppedScaleNumerator\" IS NOT NULL AND \"ShoppedScaleDenominator\" IS NOT NULL AND \"ShoppedScaleNumerator\" > 0 AND \"ShoppedScaleDenominator\" > 0)");
                     });
             });
 
@@ -1979,7 +1987,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
-                b.Property<List<string>>("Notes")
+                b.PrimitiveCollection<List<string>>("Notes")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("text[]")
@@ -2024,13 +2032,13 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(2048)
                     .HasColumnType("character varying(2048)");
 
-                b.Property<List<string>>("TagKeys")
+                b.PrimitiveCollection<List<string>>("TagKeys")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("text[]")
                     .HasDefaultValueSql("'{}'::text[]");
 
-                b.Property<List<string>>("Tags")
+                b.PrimitiveCollection<List<string>>("Tags")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("text[]")
@@ -2088,13 +2096,13 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("RecipeId")
                     .HasColumnType("uuid");
 
-                b.Property<Guid[]>("FoodLineIds")
+                b.PrimitiveCollection<Guid[]>("FoodLineIds")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid[]")
                     .HasDefaultValueSql("'{}'::uuid[]");
 
-                b.Property<string[]>("FoodNames")
+                b.PrimitiveCollection<string[]>("FoodNames")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasColumnType("text[]")

@@ -143,6 +143,10 @@ export type AddWeekToShoppingListRequest = {
      * True to keep off the list the lines the pantry covers: a food that is have or low in some location, and a spice, oil or fat or baking staple it does not list as out. Amounts are not compared. Absent means false.
      */
     leaveOutPantry?: boolean;
+    /**
+     * Ids of ingredient lines not to add, a linked recipe's lines too. An id that is no line of the recipes added is ignored. Absent means none.
+     */
+    leftOut?: null | Array<string>;
 };
 
 /**
@@ -3396,6 +3400,10 @@ export type PlannedMealDetail = {
      */
     outcome: PlannedOutcomeDetail;
     /**
+     * True for a recipe meal that was last put on the shopping list at the scale it has now. False for eating out and leftovers.
+     */
+    shopped: boolean;
+    /**
      * The recipe's id; for leftovers, the recipe of the meal they are of. Absent for eating out.
      */
     recipeId?: null | string;
@@ -4862,6 +4870,42 @@ export type TagRename = {
 };
 
 /**
+ * The things to buy of one aisle.
+ */
+export type ThingsToBuyDetail = {
+    /**
+     * By name.
+     */
+    things: Array<ThingToBuyDetail>;
+    /**
+     * The catalogue's aisle, such as `Produce`. Absent for the things the catalogue does not know.
+     */
+    aisle?: null | string;
+};
+
+/**
+ * One thing the meals need.
+ */
+export type ThingToBuyDetail = {
+    /**
+     * Its name.
+     */
+    text: string;
+    /**
+     * What the meals' lines for it come to, exact.
+     */
+    amount: ShoppingAmountDetail;
+    /**
+     * The ids of the ingredient lines it comes from; send them as `leftOut` when adding the week to leave it off.
+     */
+    lineIds: Array<string>;
+    /**
+     * The catalogue food. Absent when the catalogue does not know it.
+     */
+    foodId?: null | string;
+};
+
+/**
  * What adding a week to the shopping list did.
  */
 export type WeekAddedToShoppingListDetail = {
@@ -4960,6 +5004,54 @@ export type WeekProposalRequest = {
      */
     preferences?: null | Array<ProposalPreferenceRequest>;
     pantryFirst?: null | ProposalPantryFirst;
+};
+
+/**
+ * The shopping list as it would be, which changes nothing.
+ */
+export type WeekShoppingPreviewDetail = {
+    /**
+     * The household's list with the meals and then the held recipe on it. Its `version` is that of the list as it is.
+     */
+    list: ShoppingListDetail;
+    /**
+     * Ids of the items of `list` that the meals would put on or whose amount they would change: the list has no unticked item of that food (for an unknown food: that text) with the same amount.
+     */
+    changed: Array<string>;
+    /**
+     * The same for the held recipe, against the list with the meals on it. Empty without one.
+     */
+    changedByRecipe: Array<string>;
+    /**
+     * What the meals need on their own, grouped as the list is.
+     */
+    things: Array<ThingsToBuyDetail>;
+    /**
+     * True when the pantry holds a food or an own item that is not out.
+     */
+    stocked: boolean;
+    /**
+     * The foods on hand left out of what the meals need. Empty when `leaveOutPantry` is false.
+     */
+    leftOut: Array<LeftOutFoodDetail>;
+};
+
+/**
+ * What to preview on the shopping list.
+ */
+export type WeekShoppingPreviewRequest = {
+    /**
+     * The ids of the planned meals to put on, which may be none. Meals with no recipe, or a deleted one, are skipped.
+     */
+    mealIds: Array<string>;
+    /**
+     * True to keep off the list the lines the pantry covers, as when adding the week. Absent means false.
+     */
+    leaveOutPantry?: boolean;
+    /**
+     * A recipe held over the week, put on after the meals at 1 times. Absent for none.
+     */
+    recipeId?: null | string;
 };
 
 /**
@@ -13425,6 +13517,51 @@ export type AddWeekToShoppingListResponses = {
 };
 
 export type AddWeekToShoppingListResponse = AddWeekToShoppingListResponses[keyof AddWeekToShoppingListResponses];
+
+export type PreviewWeekOnShoppingListData = {
+    /**
+     * The meals, whether to leave out what the pantry covers, and a held recipe.
+     */
+    body: WeekShoppingPreviewRequest;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The week's Monday, `yyyy-MM-dd`.
+         */
+        monday: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/week-plans/{monday}/shopping-list/preview';
+};
+
+export type PreviewWeekOnShoppingListErrors = {
+    /**
+     * The week is not a Monday (`week-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, the week has no meal with one of the ids (`no-such-planned-meal`), or the held recipe is not in the household (`no-such-recipe`).
+     */
+    404: ProblemDetails;
+};
+
+export type PreviewWeekOnShoppingListError = PreviewWeekOnShoppingListErrors[keyof PreviewWeekOnShoppingListErrors];
+
+export type PreviewWeekOnShoppingListResponses = {
+    /**
+     * The list as it would be, what the meals and the recipe change, and what the meals need.
+     */
+    200: WeekShoppingPreviewDetail;
+};
+
+export type PreviewWeekOnShoppingListResponse = PreviewWeekOnShoppingListResponses[keyof PreviewWeekOnShoppingListResponses];
 
 export type ProposeWeekData = {
     /**

@@ -2,10 +2,10 @@
 import { computed } from 'vue'
 import type { ShoppingItemDetail } from '@/api'
 import type { UnitSystem } from '@/kitchen'
-import { formatSpokenEstimate } from '@/features/recipe/recipeModel'
 import AppCheckbox from '@/ui/AppCheckbox.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
+import ShoppingAmount from './ShoppingAmount.vue'
 import { formatShownAmount, listRecipes } from './shoppingAmount'
 
 const props = defineProps<{ item: ShoppingItemDetail; system: UnitSystem; busy?: boolean; offline?: boolean }>()
@@ -41,16 +41,7 @@ const menu = computed<MenuItem[]>(() => [
           </template>
           <template v-if="amount.text">
             <span class="sr-only">, </span>
-            <span
-              v-if="amount.estimate"
-              role="img"
-              :aria-label="formatSpokenEstimate(amount.text)"
-              class="ml-auto shrink-0 font-medium tabular-nums"
-              data-shopping-amount
-              data-weight-estimate
-              >{{ amount.text }}</span
-            >
-            <span v-else class="ml-auto shrink-0 font-medium tabular-nums" data-shopping-amount>{{ amount.text }}</span>
+            <ShoppingAmount :amount="amount" class="ml-auto shrink-0 font-medium tabular-nums" data-shopping-amount />
           </template>
         </span>
       </template>

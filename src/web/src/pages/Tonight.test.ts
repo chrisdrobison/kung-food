@@ -33,6 +33,7 @@ const makeMeal = (id: string, day: string, over: Partial<PlannedMealDetail> = {}
   position: 0,
   kind: 'Recipe',
   recipeGone: false,
+  shopped: false,
   scale: makeFraction(1),
   eaterIds: [sam.id, robin.id],
   everyone: true,

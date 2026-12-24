@@ -260,6 +260,9 @@ const toggleChip = (label: string) => (chips.value = chips.value.includes(label)
         <template #foot>
           <AppButton label="Done" @click="panelBeside = false" />
         </template>
+        <template #strip>
+          <p>A strip under the foot.</p>
+        </template>
       </AppSidePanel>
     </section>
 

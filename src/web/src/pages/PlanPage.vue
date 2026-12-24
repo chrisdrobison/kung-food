@@ -16,7 +16,8 @@ import PlanHeld from '@/features/planning/PlanHeld.vue'
 import PlanLeftoversDialog from '@/features/planning/PlanLeftoversDialog.vue'
 import PlanMoveDialog from '@/features/planning/PlanMoveDialog.vue'
 import PlanShelf from '@/features/planning/PlanShelf.vue'
-import PlanShoppingButton from '@/features/planning/PlanShoppingButton.vue'
+import PlanShoppingColumn from '@/features/planning/PlanShoppingColumn.vue'
+import PlanShoppingPanel from '@/features/planning/PlanShoppingPanel.vue'
 import PlanSuggestPanel from '@/features/planning/PlanSuggestPanel.vue'
 import { findAllowedPlaces, getMealName, offlineNoteId, shopNoteId, getShopDisabledReason, suggestNoteId, getSuggestDisabledReason, countAwaitingMeals, formatWaitingWords, compareByPlace } from '@/features/planning/plannedMeals'
 import * as planning from '@/features/planning/planningSource'
@@ -25,11 +26,14 @@ import { listShortWarnings } from '@/features/planning/shortWarnings'
 import { useMealDraft, type MealChanges } from '@/features/planning/useMealDraft'
 import { usePlacing } from '@/features/planning/usePlacing'
 import { usePlanWeek } from '@/features/planning/usePlanWeek'
+import { useWeekShopping } from '@/features/planning/useWeekShopping'
+import { formatAddsWords, formatPutOnWords } from '@/features/planning/weekShopping'
 import { addDays, formatDayInWords, formatWeekdayNumber, isDate, isMonday, getTodayDate, getMonday, listWeekDays, formatWeekInWords } from '@/features/planning/weekDates'
 import { loadRecipe } from '@/features/recipe/recipeSource'
 import { useRecipeList } from '@/features/recipe/useRecipes'
 import { chooseToneAfter, listPeople } from '@/features/recipe/verdicts'
 import { useShoppingList } from '@/features/shopping/useShoppingList'
+import AppIcon from '@/ui/AppIcon.vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
@@ -62,8 +66,11 @@ const offline = computed(() => !online.value || fromCache.value)
 const roomy = useMediaQuery('(min-width: 40rem)')
 const coarse = useMediaQuery('(pointer: coarse)')
 const mouse = useMediaQuery('(hover: hover) and (pointer: fine)')
+const wide = useMediaQuery('(min-width: 80rem)')
 const shopping = useShoppingList()
 const shopOpen = ref(false)
+/** How many times the shopping panel was opened for the week shown. It stays mounted when closed, so focus returns once the page is drawn. */
+const shopOpenings = ref(0)
 const feedOpen = ref(false)
 const heading = ref<HTMLElement | null>(null)
 const root = ref<HTMLElement | null>(null)
@@ -228,11 +235,13 @@ function openDinner(meal: PlannedMealDetail) {
   suggestOpen.value = false
   shownId.value = meal.id
   shownDay.value = meal.day
+  shopOpen.value = false
   dinnerOpen.value = true
 }
 
 function openSuggest() {
   dinnerOpen.value = false
+  shopOpen.value = false
   problem.value = null
   suggestShown.value = true
   suggestOpen.value = true
@@ -319,10 +328,41 @@ async function addPicks(picks: ProposalPickRequest[], words: string) {
 }
 
 /** Adds meals to shopping and reloads the held shopping list. */
-async function shopWeek(mealIds: string[], leaveOutPantry: boolean) {
-  const answer = await plan.addWeekToShopping(mealIds, leaveOutPantry)
+async function shopWeek(mealIds: string[], leaveOutPantry: boolean, leftOut: string[]) {
+  const answer = await plan.addWeekToShopping(mealIds, leaveOutPantry, leftOut)
   if (answer && shopping.list.value) void shopping.refresh()
   return answer
+}
+
+const weekShopping = useWeekShopping({
+  week: () => (status.value === 'ready' ? week.value : null),
+  today: () => today.value,
+  offline: () => offline.value,
+  changing: () => plan.working.value,
+  heldId: () => placing.held?.id ?? null,
+})
+const { list: shownList, count: toBuyCount, marked } = weekShopping
+const addsWords = computed(() => (weekShopping.adds.value === null ? null : formatAddsWords(weekShopping.adds.value)))
+const putOnWords = computed(() => (weekShopping.toPutOn.value > 0 ? formatPutOnWords(weekShopping.toPutOn.value) : null))
+const strip = computed(() => (shownList.value ? { line: addsWords.value ?? putOnWords.value, count: toBuyCount.value } : null))
+const columnShown = computed(() => wide.value && status.value === 'ready' && !dinnerOpen.value && !suggestOpen.value && !shopOpen.value)
+
+/** What opened the shopping panel, for focus to go back to. */
+let shopFrom: 'header' | 'column' | 'row' | 'menu' = 'header'
+
+function openShop(from: typeof shopFrom) {
+  shopFrom = from
+  dinnerOpen.value = false
+  suggestOpen.value = false
+  problem.value = null
+  shopOpenings.value += 1
+  shopOpen.value = true
+}
+
+// The menu's button is what had focus, which the panel goes back to by itself.
+function focusAfterShop() {
+  if (shopFrom === 'menu') return null
+  return root.value?.querySelector<HTMLElement>(`[data-plan-shop-from="${shopFrom}"]`) ?? heading.value
 }
 
 // A week that is not a Monday, or not a date, is the week of that date, or the current one.
@@ -352,11 +392,12 @@ async function loadPrevious() {
   }
 }
 
-watch(shopOpen, (now) => now && (problem.value = null))
 watch(monday, () => {
   dinnerOpen.value = false
   suggestOpen.value = false
   suggestShown.value = false
+  shopOpen.value = false
+  shopOpenings.value = 0
   void load()
   void loadPrevious()
 })
@@ -385,13 +426,14 @@ async function goToThisWeek() {
 const suggestWhy = computed(() => (week.value && !offline.value ? getSuggestDisabledReason(week.value, today.value) : null))
 const shopWhy = computed(() => (week.value && !offline.value ? getShopDisabledReason(week.value) : null))
 const suggestOff = computed(() => offline.value || suggestWhy.value !== null)
+const shopDescribedBy = computed(() => (offline.value ? offlineNoteId : shopWhy.value ? shopNoteId : undefined))
 const suggestDescribedBy = computed(() => (offline.value ? offlineNoteId : suggestWhy.value ? suggestNoteId : undefined))
 
 const menuItems = computed<MenuItem[]>(() => {
   const items: MenuItem[] = []
   if (!roomy.value) {
     if (week.value)
-      items.push({ label: 'Add to shopping', icon: 'lucide:shopping-cart', disabled: offline.value || shopWhy.value !== null, data: { 'data-plan-shop': '' }, onSelect: () => (shopOpen.value = true) })
+      items.push({ label: 'Add to shopping', icon: 'lucide:shopping-cart', disabled: offline.value || shopWhy.value !== null, data: { 'data-plan-shop': '' }, onSelect: () => openShop('menu') })
     if (monday.value !== thisWeek.value) items.push({ label: 'This week', icon: 'lucide:calendar-days', data: { 'data-plan-this-week': '' }, onSelect: () => void goToThisWeek() })
   }
   items.push({ label: 'Menus', icon: 'lucide:utensils-crossed', to: '/menus', data: { 'data-plan-menus': '' } })
@@ -403,222 +445,273 @@ const menuItems = computed<MenuItem[]>(() => {
 <template>
   <div
     ref="root"
-    class="flex min-h-[calc(100dvh-var(--kf-tabs-height,calc(5rem+env(safe-area-inset-bottom))))] flex-col max-lg:mb-[calc(var(--kf-tabs-height,calc(5rem+env(safe-area-inset-bottom)))-5rem-env(safe-area-inset-bottom))] lg:min-h-dvh"
+    class="flex min-h-[calc(100dvh-var(--kf-tabs-height,calc(5rem+env(safe-area-inset-bottom))))] max-lg:mb-[calc(var(--kf-tabs-height,calc(5rem+env(safe-area-inset-bottom)))-5rem-env(safe-area-inset-bottom))] lg:min-h-dvh"
     data-plan-page
   >
-    <div class="space-y-3 p-4 md:p-6">
-      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div class="flex min-w-0 flex-wrap items-center gap-x-1" data-plan-week :data-week="monday">
-          <h1
-            ref="heading"
-            tabindex="-1"
-            class="mr-1 font-heading text-[1.75rem] leading-tight font-extrabold tracking-[-0.025em] outline-none lg:text-[2.625rem]"
-            data-plan-week-title
+    <div class="flex min-w-0 flex-1 flex-col">
+      <div class="space-y-3 p-4 md:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-1" data-plan-week :data-week="monday">
+            <h1
+              ref="heading"
+              tabindex="-1"
+              class="mr-1 font-heading text-[1.75rem] leading-tight font-extrabold tracking-[-0.025em] outline-none lg:text-[2rem] xl:text-[2.625rem]"
+              data-plan-week-title
+            >
+              <span class="sr-only">Plan, </span>{{ formatWeekInWords(monday, today, !roomy) }}
+            </h1>
+            <span class="flex items-center">
+              <AppIconButton icon="lucide:chevron-left" label="Previous week" data-plan-prev @click="go(addDays(monday, -7))" />
+              <AppIconButton icon="lucide:chevron-right" label="Next week" data-plan-next @click="go(addDays(monday, 7))" />
+            </span>
+            <AppButton v-if="roomy && monday !== thisWeek" variant="quiet" label="This week" data-plan-this-week @click="goToThisWeek" />
+          </div>
+          <div class="flex shrink-0 items-center gap-2" data-plan-actions>
+            <template v-if="week && status === 'ready'">
+              <AppButton
+                v-if="roomy"
+                icon="lucide:sparkles"
+                label="Suggest a dinner"
+                :disabled="suggestOff"
+                :aria-describedby="suggestDescribedBy"
+                data-plan-suggest
+                @click="openSuggest"
+              />
+              <AppIconButton
+                v-else
+                full
+                variant="primary"
+                icon="lucide:sparkles"
+                label="Suggest a dinner"
+                :disabled="suggestOff"
+                :aria-describedby="suggestDescribedBy"
+                data-plan-suggest
+                @click="openSuggest"
+              />
+              <AppButton
+                v-if="roomy && !wide"
+                variant="secondary"
+                label="Add to shopping"
+                :disabled="offline || shopWhy !== null"
+                :aria-describedby="shopDescribedBy"
+                data-plan-shop
+                data-plan-shop-from="header"
+                @click="openShop('header')"
+              />
+            </template>
+            <AppMenu label="More for the plan" :items="menuItems" />
+          </div>
+        </div>
+
+        <p v-if="status === 'loading'" class="text-ink-muted">Loading the plan…</p>
+        <template v-else-if="status === 'failed'">
+          <p v-if="problem === planning.needsConnection" :id="offlineNoteId" class="text-ink-muted" data-plan-offline>{{ problem }}</p>
+          <div v-else class="max-w-xl space-y-3">
+            <AppAlert title="Could not load the plan" data-plan-problem>{{ problem }}</AppAlert>
+            <AppButton variant="secondary" label="Try again" @click="load" />
+          </div>
+        </template>
+
+        <template v-else-if="week">
+          <button
+            v-if="!wide && putOnWords && !offline"
+            type="button"
+            class="flex min-h-(--kf-control) w-full items-center gap-3 rounded-lg bg-tint px-3 py-2 text-left font-semibold dark:border dark:border-line"
+            data-plan-shop
+            data-plan-shop-from="row"
+            data-plan-put-on
+            @click="openShop('row')"
           >
-            <span class="sr-only">Plan, </span>{{ formatWeekInWords(monday, today, !roomy) }}
-          </h1>
-          <span class="flex items-center">
-            <AppIconButton icon="lucide:chevron-left" label="Previous week" data-plan-prev @click="go(addDays(monday, -7))" />
-            <AppIconButton icon="lucide:chevron-right" label="Next week" data-plan-next @click="go(addDays(monday, 7))" />
-          </span>
-          <AppButton v-if="roomy && monday !== thisWeek" variant="quiet" label="This week" data-plan-this-week @click="goToThisWeek" />
-        </div>
-        <div class="flex shrink-0 items-center gap-2" data-plan-actions>
-          <template v-if="week && status === 'ready'">
-            <AppButton
-              v-if="roomy"
-              icon="lucide:sparkles"
-              label="Suggest a dinner"
-              :disabled="suggestOff"
-              :aria-describedby="suggestDescribedBy"
-              data-plan-suggest
-              @click="openSuggest"
-            />
-            <AppIconButton
-              v-else
-              full
-              variant="primary"
-              icon="lucide:sparkles"
-              label="Suggest a dinner"
-              :disabled="suggestOff"
-              :aria-describedby="suggestDescribedBy"
-              data-plan-suggest
-              @click="openSuggest"
-            />
-            <PlanShoppingButton v-model:open="shopOpen" :week="week" :today="today" :online="!offline" :dialog-only="!roomy" :add="shopWeek" />
-          </template>
-          <AppMenu label="More for the plan" :items="menuItems" />
-        </div>
+            <AppIcon name="lucide:shopping-cart" class="size-5 shrink-0" aria-hidden="true" />
+            <span class="min-w-0 flex-1">{{ putOnWords }}</span>
+            <AppIcon name="lucide:chevron-right" class="size-5 shrink-0" aria-hidden="true" />
+          </button>
+          <p v-if="offline" :id="offlineNoteId" class="text-sm text-ink-muted" data-plan-offline>Offline: the plan as last read on this device.</p>
+          <PlanHeld v-if="placing.held && roomy" :recipe="placing.held" :conflicts="heldConflicts" :choose-tone="chooseTone" :adds="columnShown ? null : addsWords" @put-back="placing.letGo()" />
+          <p v-else-if="shelfShown && recipes.length > 0" class="text-ink-muted" data-plan-hint>
+            {{ coarse ? 'Tap a recipe below, then tap its day.' : 'Drag a recipe onto a day, or click it and then click a day.' }}
+          </p>
+          <div v-if="suggestWhy || shopWhy" class="space-y-0.5 text-sm text-ink-muted">
+            <p v-if="suggestWhy" :id="suggestNoteId" data-plan-suggest-reason>{{ suggestWhy }}</p>
+            <p v-if="shopWhy" :id="shopNoteId" data-plan-shop-reason>{{ shopWhy }}</p>
+          </div>
+          <p v-if="waiting > 0" class="rounded-md bg-sunken px-3 py-2 text-sm" data-plan-waiting :data-count="waiting">
+            {{ formatWaitingWords(waiting) }}
+            <RouterLink :to="{ name: 'plan', params: { week: previousMonday } }" class="inline-flex min-h-(--kf-target) items-center underline" data-plan-waiting-last-week
+              >Go to last week</RouterLink
+            >
+          </p>
+
+          <div class="@container">
+            <ol class="max-lg:divide-y max-lg:divide-line lg:grid lg:grid-cols-7 lg:items-stretch lg:gap-2.5 lg:@min-[52rem]:gap-3.5" data-plan-days>
+              <PlanDay
+                v-for="day in days"
+                :key="day"
+                :day="day"
+                :meals="listMealsOn(day)"
+                :eaters="week.eaters"
+                :today="today"
+                :online="!offline"
+                :open-meal-id="openMeal?.id ?? null"
+                :draggable="mouse && !offline"
+                :placing="placing"
+                :choose-tone="chooseTone"
+                @add="((problem = null), (adding = day))"
+                @open="openDinner"
+                @record="recordMeal"
+              />
+            </ol>
+          </div>
+        </template>
       </div>
 
-      <p v-if="status === 'loading'" class="text-ink-muted">Loading the plan…</p>
-      <template v-else-if="status === 'failed'">
-        <p v-if="problem === planning.needsConnection" :id="offlineNoteId" class="text-ink-muted" data-plan-offline>{{ problem }}</p>
-        <div v-else class="max-w-xl space-y-3">
-          <AppAlert title="Could not load the plan" data-plan-problem>{{ problem }}</AppAlert>
-          <AppButton variant="secondary" label="Try again" @click="load" />
-        </div>
-      </template>
+      <p class="sr-only" role="status" aria-live="polite" data-plan-announcement>{{ announcement }}</p>
 
-      <template v-else-if="week">
-        <p v-if="offline" :id="offlineNoteId" class="text-sm text-ink-muted" data-plan-offline>Offline: the plan as last read on this device.</p>
-        <PlanHeld v-if="placing.held && roomy" :recipe="placing.held" :conflicts="heldConflicts" :choose-tone="chooseTone" @put-back="placing.letGo()" />
-        <p v-else-if="shelfShown && recipes.length > 0" class="text-ink-muted" data-plan-hint>
-          {{ coarse ? 'Tap a recipe below, then tap its day.' : 'Drag a recipe onto a day, or click it and then click a day.' }}
-        </p>
-        <div v-if="suggestWhy || shopWhy" class="space-y-0.5 text-sm text-ink-muted">
-          <p v-if="suggestWhy" :id="suggestNoteId" data-plan-suggest-reason>{{ suggestWhy }}</p>
-          <p v-if="shopWhy" :id="shopNoteId" data-plan-shop-reason>{{ shopWhy }}</p>
-        </div>
-        <p v-if="waiting > 0" class="rounded-md bg-sunken px-3 py-2 text-sm" data-plan-waiting :data-count="waiting">
-          {{ formatWaitingWords(waiting) }}
-          <RouterLink :to="{ name: 'plan', params: { week: previousMonday } }" class="inline-flex min-h-(--kf-target) items-center underline" data-plan-waiting-last-week
-            >Go to last week</RouterLink
-          >
-        </p>
+      <div
+        v-if="week && status === 'ready' && (shelfShown || (placing.held && !roomy))"
+        class="z-10 mt-auto bg-tint max-lg:[@media(min-height:37.5rem)]:sticky max-lg:bottom-(--kf-tabs-height,calc(5rem+env(safe-area-inset-bottom))) lg:bottom-0 lg:[@media(min-height:50rem)]:sticky"
+      >
+        <PlanHeld v-if="placing.held && !roomy" bar :recipe="placing.held" :conflicts="heldConflicts" :choose-tone="chooseTone" :adds="addsWords" @put-back="placing.letGo()" />
+        <PlanShelf
+          v-if="shelfShown"
+          v-model:chip="chip"
+          :recipes="shelf"
+          :none="recipes.length === 0"
+          :fits="fits"
+          :held-id="placing.held?.id ?? null"
+          :draggable="mouse"
+          :chips-replaced="!!placing.held && !roomy"
+          data-plan-shelf
+          @press="pressCard"
+          @drag-start="placing.startCardDrag"
+          @drag-end="placing.endDrag()"
+        />
+      </div>
 
-        <div class="@container">
-          <ol class="max-lg:divide-y max-lg:divide-line lg:grid lg:grid-cols-7 lg:items-stretch lg:gap-2.5 lg:@min-[52rem]:gap-3.5" data-plan-days>
-            <PlanDay
-              v-for="day in days"
-              :key="day"
-              :day="day"
-              :meals="listMealsOn(day)"
-              :eaters="week.eaters"
-              :today="today"
-              :online="!offline"
-              :open-meal-id="openMeal?.id ?? null"
-              :draggable="mouse && !offline"
-              :placing="placing"
-              :choose-tone="chooseTone"
-              @add="((problem = null), (adding = day))"
-              @open="openDinner"
-              @record="recordMeal"
-            />
-          </ol>
-        </div>
-      </template>
-    </div>
-
-    <p class="sr-only" role="status" aria-live="polite" data-plan-announcement>{{ announcement }}</p>
-
-    <div
-      v-if="week && status === 'ready' && (shelfShown || (placing.held && !roomy))"
-      class="z-10 mt-auto bg-tint max-lg:[@media(min-height:37.5rem)]:sticky max-lg:bottom-(--kf-tabs-height,calc(5rem+env(safe-area-inset-bottom))) lg:bottom-0 lg:[@media(min-height:50rem)]:sticky"
-    >
-      <PlanHeld v-if="placing.held && !roomy" bar :recipe="placing.held" :conflicts="heldConflicts" :choose-tone="chooseTone" @put-back="placing.letGo()" />
-      <PlanShelf
-        v-if="shelfShown"
-        v-model:chip="chip"
-        :recipes="shelf"
-        :none="recipes.length === 0"
+      <PlanDinnerPanel
+        v-if="week && shownMeal && draft.values.value"
+        v-model:open="dinnerOpen"
+        :meal="shownMeal"
+        :week="week"
+        :today="today"
+        :online="!offline"
+        :values="draft.values.value"
+        :listed="recipes.find((recipe) => recipe.id === shownMeal?.recipeId)"
+        :choose-tone="chooseTone"
+        :focus-after-close="focusAfterDinner"
+        :shopping="strip"
+        @change="draft.change"
+        @record="recordMeal(shownMeal!)"
+        @unskip="plan.skip(shownMeal!.id, false, today)"
+        @cook="draft.flush()"
+        @leftovers="startLeftovers(shownMeal!)"
+        @move="startMove(shownMeal!)"
+        @remove="askToRemove(shownMeal!)"
+      />
+      <PlanSuggestPanel
+        v-if="week && suggestShown"
+        :key="monday"
+        v-model:open="suggestOpen"
+        :week="week"
+        :today="today"
+        :online="!offline"
+        :recipes="recipes"
         :fits="fits"
-        :held-id="placing.held?.id ?? null"
-        :draggable="mouse"
-        :chips-replaced="!!placing.held && !roomy"
-        data-plan-shelf
-        @press="pressCard"
-        @drag-start="placing.startCardDrag"
-        @drag-end="placing.endDrag()"
+        :propose="(forDays, without, nights, leftoversNights, preferences, pantryFirst) => plan.propose(forDays, today, without, nights, [], leftoversNights, preferences, pantryFirst)"
+        :read-wishes="plan.readWishes"
+        :add="addPicks"
+        :focus-after-close="focusAfterSuggest"
+        :choose-tone="chooseTone"
+        :shopping="strip"
+        @update:open="(now) => !now && (suggestShown = false)"
+      />
+
+      <PlanShoppingPanel
+        v-if="week && shopOpenings > 0"
+        :key="shopOpenings"
+        v-model:open="shopOpen"
+        :week="week"
+        :today="today"
+        :online="!offline"
+        :fits="fits"
+        :list="shopping.list.value"
+        :add="shopWeek"
+        :focus-after-close="focusAfterShop"
+      />
+
+      <CookLogDialog
+        v-if="recording?.recipeId && week"
+        :open="true"
+        :recipe-id="recording.recipeId"
+        :recipe-title="getMealName(recording)"
+        :scale="formatScaleText(recording.scale)"
+        :cooked-on="recording.day"
+        :eater-ids="recording.eaterIds"
+        :planned-meal="{ week: week.week, mealId: recording.id }"
+        :skip="skipRecorded"
+        :focus-after-close="focusAfterDinner"
+        @update:open="(now: boolean) => !now && (recording = null)"
+        @saved="refresh"
+      />
+      <PlanMoveDialog
+        v-if="moving && week"
+        :open="true"
+        :meal="moving"
+        :monday="week.week"
+        :meals="week.meals"
+        :place="async (day, position) => !!(await plan.place(moving!.id, day, position))"
+        @update:open="(now) => !now && (moving = null)"
+      />
+      <LeftoversGoDialog
+        v-if="removing"
+        :title="`Remove ${getMealName(removing)}?`"
+        :days="listLeftoverDays(removing)"
+        :confirm-label="removing.leftoverIds!.length === 1 ? 'Remove both' : `Remove all ${removing.leftoverIds!.length + 1}`"
+        confirm-hook="data-plan-remove-confirm-yes"
+        @keep="removing = null"
+        @confirm="removeMeal(removing!)"
+      />
+      <LeftoversGoDialog
+        v-if="swapAsked"
+        :title="`Swap ${getMealName(swapAsked.old)}?`"
+        :days="listLeftoverDays(swapAsked.old)"
+        confirm-label="Swap"
+        confirm-hook="data-swap-confirm-yes"
+        @keep="swapAsked = null"
+        @confirm="swapMeal(swapAsked!.recipe, swapAsked!.old)"
+      />
+
+      <CalendarFeedDialog v-if="feedOpen" v-model:open="feedOpen" />
+      <PlanAddDialog
+        v-if="adding"
+        :open="true"
+        :day="adding"
+        :meals="week?.meals ?? []"
+        :add="addMeal"
+        @leftovers="((problem = null), (leftovers = { day: adding! }), (adding = null))"
+        @update:open="(now) => !now && (adding = null)"
+      />
+      <PlanLeftoversDialog
+        v-if="leftovers && week"
+        :open="true"
+        :week="week"
+        :source="leftovers.source"
+        :day="leftovers.day"
+        :add="addMeal"
+        @update:open="(now) => !now && (leftovers = null)"
       />
     </div>
 
-    <PlanDinnerPanel
-      v-if="week && shownMeal && draft.values.value"
-      v-model:open="dinnerOpen"
-      :meal="shownMeal"
-      :week="week"
-      :today="today"
-      :online="!offline"
-      :values="draft.values.value"
-      :listed="recipes.find((recipe) => recipe.id === shownMeal?.recipeId)"
-      :choose-tone="chooseTone"
-      :focus-after-close="focusAfterDinner"
-      @change="draft.change"
-      @record="recordMeal(shownMeal!)"
-      @unskip="plan.skip(shownMeal!.id, false, today)"
-      @cook="draft.flush()"
-      @leftovers="startLeftovers(shownMeal!)"
-      @move="startMove(shownMeal!)"
-      @remove="askToRemove(shownMeal!)"
-    />
-    <PlanSuggestPanel
-      v-if="week && suggestShown"
-      :key="monday"
-      v-model:open="suggestOpen"
-      :week="week"
-      :today="today"
-      :online="!offline"
-      :recipes="recipes"
-      :fits="fits"
-      :propose="(forDays, without, nights, leftoversNights, preferences, pantryFirst) => plan.propose(forDays, today, without, nights, [], leftoversNights, preferences, pantryFirst)"
-      :read-wishes="plan.readWishes"
-      :add="addPicks"
-      :focus-after-close="focusAfterSuggest"
-      :choose-tone="chooseTone"
-      @update:open="(now) => !now && (suggestShown = false)"
-    />
-
-    <CookLogDialog
-      v-if="recording?.recipeId && week"
-      :open="true"
-      :recipe-id="recording.recipeId"
-      :recipe-title="getMealName(recording)"
-      :scale="formatScaleText(recording.scale)"
-      :cooked-on="recording.day"
-      :eater-ids="recording.eaterIds"
-      :planned-meal="{ week: week.week, mealId: recording.id }"
-      :skip="skipRecorded"
-      :focus-after-close="focusAfterDinner"
-      @update:open="(now: boolean) => !now && (recording = null)"
-      @saved="refresh"
-    />
-    <PlanMoveDialog
-      v-if="moving && week"
-      :open="true"
-      :meal="moving"
-      :monday="week.week"
-      :meals="week.meals"
-      :place="async (day, position) => !!(await plan.place(moving!.id, day, position))"
-      @update:open="(now) => !now && (moving = null)"
-    />
-    <LeftoversGoDialog
-      v-if="removing"
-      :title="`Remove ${getMealName(removing)}?`"
-      :days="listLeftoverDays(removing)"
-      :confirm-label="removing.leftoverIds!.length === 1 ? 'Remove both' : `Remove all ${removing.leftoverIds!.length + 1}`"
-      confirm-hook="data-plan-remove-confirm-yes"
-      @keep="removing = null"
-      @confirm="removeMeal(removing!)"
-    />
-    <LeftoversGoDialog
-      v-if="swapAsked"
-      :title="`Swap ${getMealName(swapAsked.old)}?`"
-      :days="listLeftoverDays(swapAsked.old)"
-      confirm-label="Swap"
-      confirm-hook="data-swap-confirm-yes"
-      @keep="swapAsked = null"
-      @confirm="swapMeal(swapAsked!.recipe, swapAsked!.old)"
-    />
-
-    <CalendarFeedDialog v-if="feedOpen" v-model:open="feedOpen" />
-    <PlanAddDialog
-      v-if="adding"
-      :open="true"
-      :day="adding"
-      :meals="week?.meals ?? []"
-      :add="addMeal"
-      @leftovers="((problem = null), (leftovers = { day: adding! }), (adding = null))"
-      @update:open="(now) => !now && (adding = null)"
-    />
-    <PlanLeftoversDialog
-      v-if="leftovers && week"
-      :open="true"
-      :week="week"
-      :source="leftovers.source"
-      :day="leftovers.day"
-      :add="addMeal"
-      @update:open="(now) => !now && (leftovers = null)"
+    <PlanShoppingColumn
+      v-if="columnShown && week"
+      :list="shownList"
+      :count="toBuyCount"
+      :adds="addsWords"
+      :put-on="putOnWords"
+      :marked="marked"
+      :choose-off="offline || shopWhy !== null"
+      :choose-described-by="shopDescribedBy"
+      @choose="openShop('column')"
     />
   </div>
 </template>

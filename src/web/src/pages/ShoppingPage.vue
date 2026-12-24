@@ -6,6 +6,7 @@ import { useLiveStore } from '@/features/live/useLiveStore'
 import { weightNote } from '@/features/recipe/recipeModel'
 import { formatAisleTitle } from '@/features/shopping/shoppingAmount'
 import { needsConnection } from '@/features/shopping/shoppingSource'
+import { keepShoppingUnits, readShoppingUnits } from '@/features/shopping/shoppingUnits'
 import ShoppingItemRow from '@/features/shopping/ShoppingItemRow.vue'
 import PutInPantrySheet from '@/features/shopping/PutInPantrySheet.vue'
 import { listCheckedForPantry } from '@/features/shopping/checkedForPantry'
@@ -18,7 +19,6 @@ import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 
-const KEY = 'kf-shopping-units'
 const online = useOnline()
 const {
   list,
@@ -42,21 +42,8 @@ useErrorToast(() => (status.value === 'ready' ? problem.value : null))
 const live = useLiveStore()
 let unfollow: (() => void) | null = null
 
-const readRestoredUnitSystem = (): UnitSystem => {
-  try {
-    return localStorage.getItem(KEY) === 'metric' ? 'metric' : 'us'
-  } catch {
-    return 'us'
-  }
-}
-const system = ref<UnitSystem>(readRestoredUnitSystem())
-watch(system, (value) => {
-  try {
-    localStorage.setItem(KEY, value)
-  } catch {
-    // The choice then lasts only until the page closes.
-  }
-})
+const system = ref<UnitSystem>(readShoppingUnits())
+watch(system, keepShoppingUnits)
 
 const text = ref('')
 const working = ref(false)

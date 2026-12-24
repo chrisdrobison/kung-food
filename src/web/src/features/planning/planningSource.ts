@@ -7,6 +7,7 @@ import {
   getRecipePlanned,
   getWeekPlan,
   placePlannedMeal,
+  previewWeekOnShoppingList,
   proposeWeek,
   readWeekWishes,
   removePlannedMeal,
@@ -68,12 +69,20 @@ export const removeMeal = (monday: string, mealId: string): Promise<WeekPlanDeta
 export const skipMeal = (monday: string, mealId: string, skipped: boolean, today: string): Promise<WeekPlanDetail> =>
   askForPlan(monday, (householdId) => skipPlannedMeal({ path: { householdId, monday, mealId }, body: { skipped, today } }))
 
-export const addWeekToShopping = (monday: string, mealIds: string[], leaveOutPantry: boolean): Promise<WeekAddedToShoppingListDetail> =>
+export const addWeekToShopping = (monday: string, mealIds: string[], leaveOutPantry: boolean, leftOut: string[]): Promise<WeekAddedToShoppingListDetail> =>
   askForWeek(
     monday,
-    async (householdId) => (await addWeekToShoppingList({ path: { householdId, monday }, body: { mealIds, leaveOutPantry } })).data,
+    async (householdId) => (await addWeekToShoppingList({ path: { householdId, monday }, body: { mealIds, leaveOutPantry, leftOut } })).data,
     (added) => added.week,
   )
+
+/** The list as it would be with these meals, and then the held recipe, on it. Changes nothing. */
+export async function previewShopping(monday: string, mealIds: string[], leaveOutPantry: boolean, recipeId: string | null = null) {
+  const householdId = await useHouseholdStore().resolve()
+  return (await previewWeekOnShoppingList({ path: { householdId, monday }, body: { mealIds, leaveOutPantry, ...(recipeId ? { recipeId } : {}) } })).data
+}
+
+export type ShoppingPreview = Awaited<ReturnType<typeof previewShopping>>
 
 export async function proposeMeals(
   monday: string,

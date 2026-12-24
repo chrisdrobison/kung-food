@@ -34,6 +34,8 @@ Epic 543, issue 555, the sixth slice of [the design upgrade](../plans/12-design-
 
 The live shopping list beside the week, "Adds 1 thing", choosing what to buy, swapping two days in one drag, dragging with a finger, and live updates of the plan.
 
+Added later: see [0176](0176-the-list-beside-the-week.md) for the list beside the week, what a held recipe adds and choosing what to buy.
+
 ## Not chosen
 
 1. **A drag library.** The browser's own drag does what a mouse needs, and touch uses press then press.

@@ -415,44 +415,30 @@ public static class PlanningHandlers
             return Result.Fail<WeekAddedToShoppingList>(new NoSuchPlannedMeal());
 
         var catalogue = await foods.GetAsync(cancellationToken);
-        var found = new List<(Recipe Recipe, Rational Scale)>();
-        foreach (var share in WeekShopping.SumRecipeScales(plan, command.MealIds))
-            if (
-                await recipes.FindAsync(householdId, share.RecipeId, cancellationToken) is
-                { } recipe
-            )
-                found.Add((recipe, share.Scale));
+        var found = await FindMealRecipesAsync(
+            plan,
+            command.MealIds,
+            householdId,
+            recipes,
+            cancellationToken
+        );
         if (found.Count == 0)
             return Result.Fail<WeekAddedToShoppingList>(new NoRecipeMealsToShop());
 
-        var linked = await LinkedRecipesToShop.ReadAsync(
-            recipes,
+        var (shares, leftOut) = await BuildRecipeSharesAsync(
+            found,
+            command.LeaveOutPantry ? await pantry.GetAsync(householdId, cancellationToken) : null,
+            command.LeftOut ?? [],
             householdId,
-            found.Select(f => f.Recipe),
+            recipes,
+            catalogue,
             cancellationToken
         );
-        var leftOut = command.LeaveOutPantry
-            ? WeekPantry.FindLeftOutLines(
-                found.Select(f => f.Recipe),
-                linked,
-                catalogue,
-                await pantry.GetAsync(householdId, cancellationToken)
-            )
-            : WeekLeftOut.Nothing;
-        var shares = found
-            .Select(f =>
-                (
-                    RecipeId: f.Recipe.Id,
-                    Entries: ShoppingEntries.FromRecipe(
-                        f.Recipe,
-                        f.Scale,
-                        leftOut.LineIds.GetValueOrDefault(f.Recipe.Id) ?? new HashSet<Guid>(),
-                        linked,
-                        catalogue
-                    )
-                )
-            )
-            .ToList();
+        var shopped = WeekShopping.FindMealScales(
+            plan,
+            command.MealIds,
+            [.. found.Select(f => f.Recipe.Id)]
+        );
 
         var now = clock.GetUtcNow();
         IReadOnlyList<Guid> replaced = [];
@@ -480,7 +466,7 @@ public static class PlanningHandlers
         var marked = await plans.UpdateAsync(
             householdId,
             command.Monday,
-            week => WeekPlanRules.MarkAddedToShopping(week, now),
+            week => WeekPlanRules.MarkAddedToShopping(week, now, shopped),
             cancellationToken
         );
         return Result.Ok(
@@ -499,7 +485,90 @@ public static class PlanningHandlers
                     foods,
                     cancellationToken
                 ),
-                leftOut.Foods
+                leftOut
+            )
+        );
+    }
+
+    public static async Task<Result<WeekShoppingPreview>> Handle(
+        PreviewWeekOnShoppingList query,
+        IWeekPlanRepository plans,
+        IShoppingListRepository lists,
+        IPantryRepository pantry,
+        IRecipeRepository recipes,
+        IFoodCatalogue foods,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        if (WeekPlanRules.FindWeekProblem(query.Monday) is { } problem)
+            return Result.Fail<WeekShoppingPreview>(new WeekInvalid(problem));
+
+        var plan = await plans.GetAsync(householdId, query.Monday, cancellationToken);
+        if (query.MealIds.Any(id => WeekPlanRules.Find(plan, id) is null))
+            return Result.Fail<WeekShoppingPreview>(new NoSuchPlannedMeal());
+        Recipe? held = null;
+        if (query.RecipeId is { } heldId)
+        {
+            held = await recipes.FindAsync(householdId, heldId, cancellationToken);
+            if (held is null)
+                return Result.Fail<WeekShoppingPreview>(new NoSuchRecipe());
+        }
+
+        var catalogue = await foods.GetAsync(cancellationToken);
+        var kept = await pantry.GetAsync(householdId, cancellationToken);
+        var leaveOutFrom = query.LeaveOutPantry ? kept : null;
+        var (shares, leftOut) = await BuildRecipeSharesAsync(
+            await FindMealRecipesAsync(
+                plan,
+                query.MealIds,
+                householdId,
+                recipes,
+                cancellationToken
+            ),
+            leaveOutFrom,
+            [],
+            householdId,
+            recipes,
+            catalogue,
+            cancellationToken
+        );
+
+        var now = clock.GetUtcNow();
+        var before = await lists.GetAsync(householdId, cancellationToken);
+        var withWeek = ShoppingListRules.ReplaceRecipes(before, shares, now);
+        var withRecipe = withWeek;
+        if (held is not null)
+        {
+            var (heldShares, _) = await BuildRecipeSharesAsync(
+                [(held, Rational.One)],
+                leaveOutFrom,
+                [],
+                householdId,
+                recipes,
+                catalogue,
+                cancellationToken
+            );
+            withRecipe = ShoppingListRules.ReplaceRecipes(withWeek, heldShares, now);
+        }
+
+        return Result.Ok(
+            new WeekShoppingPreview(
+                ShoppingListRules.BuildView(withRecipe, catalogue),
+                ShoppingListRules.FindSameItems(
+                    withWeek,
+                    ShoppingListRules.FindChangedItems(before, withWeek, catalogue),
+                    withRecipe
+                ),
+                ShoppingListRules.FindChangedItems(withWeek, withRecipe, catalogue),
+                ShoppingListRules.GroupThingsToBuy(
+                    [.. shares.SelectMany(s => s.Entries)],
+                    catalogue
+                ),
+                PantryRules.FindOnHandFoods(kept).Count > 0
+                    || PantryRules.FindOnHandOwnKeys(kept).Count > 0,
+                leftOut
             )
         );
     }
@@ -966,6 +1035,77 @@ public static class PlanningHandlers
                 query.From,
                 cancellationToken
             )
+        );
+    }
+
+    /// <summary>The recipes of the named meals that the household still has, each at the sum of its meals' scales.</summary>
+    private static async Task<IReadOnlyList<(Recipe Recipe, Rational Scale)>> FindMealRecipesAsync(
+        WeekPlan plan,
+        IReadOnlyList<Guid> mealIds,
+        Guid householdId,
+        IRecipeRepository recipes,
+        CancellationToken cancellationToken
+    )
+    {
+        var found = new List<(Recipe Recipe, Rational Scale)>();
+        foreach (var share in WeekShopping.SumRecipeScales(plan, mealIds))
+            if (
+                await recipes.FindAsync(householdId, share.RecipeId, cancellationToken) is
+                { } recipe
+            )
+                found.Add((recipe, share.Scale));
+        return found;
+    }
+
+    /// <summary>
+    /// Each recipe's entries for the list, less the lines named and those <paramref name="leaveOutFrom"/> covers, with the foods on hand
+    /// that were left out. A null pantry covers nothing.
+    /// </summary>
+    private static async Task<(
+        IReadOnlyList<(Guid RecipeId, IReadOnlyList<ShoppingEntry> Entries)> Shares,
+        IReadOnlyList<LeftOutFood> LeftOut
+    )> BuildRecipeSharesAsync(
+        IReadOnlyList<(Recipe Recipe, Rational Scale)> found,
+        HouseholdPantry? leaveOutFrom,
+        IReadOnlyList<Guid> leftOutLineIds,
+        Guid householdId,
+        IRecipeRepository recipes,
+        FoodCatalogue catalogue,
+        CancellationToken cancellationToken
+    )
+    {
+        var linked = await LinkedRecipesToShop.ReadAsync(
+            recipes,
+            householdId,
+            found.Select(f => f.Recipe),
+            cancellationToken
+        );
+        var covered = leaveOutFrom is null
+            ? WeekLeftOut.Nothing
+            : WeekPantry.FindLeftOutLines(
+                found.Select(f => f.Recipe),
+                linked,
+                catalogue,
+                leaveOutFrom
+            );
+        return (
+            [
+                .. found.Select(f =>
+                    (
+                        f.Recipe.Id,
+                        ShoppingEntries.FromRecipe(
+                            f.Recipe,
+                            f.Scale,
+                            (covered.LineIds.GetValueOrDefault(f.Recipe.Id) ?? new HashSet<Guid>())
+                                .Union(leftOutLineIds)
+                                .ToHashSet(),
+                            linked,
+                            catalogue
+                        )
+                    )
+                ),
+            ],
+            covered.Foods
         );
     }
 

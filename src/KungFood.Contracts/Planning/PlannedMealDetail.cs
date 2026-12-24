@@ -13,6 +13,7 @@ namespace KungFood.Contracts;
 /// <param name="Everyone">True when <paramref name="EaterIds"/> is all the household's eaters.</param>
 /// <param name="FoodConflicts">Foods of the meal's recipe, or for leftovers of the recipe of the meal they are of, that the meal's own eaters do not eat: allergies first, then foods avoided, by food then eater name. Empty for eating out and when the recipe is gone.</param>
 /// <param name="Outcome">How the meal went. None for eating out and leftovers, and for a recipe meal nobody answered.</param>
+/// <param name="Shopped">True for a recipe meal that was last put on the shopping list at the scale it has now. False for eating out and leftovers.</param>
 /// <param name="RecipeId">The recipe's id; for leftovers, the recipe of the meal they are of. Absent for eating out.</param>
 /// <param name="Title">The recipe's title: its current one, or the one kept when the meal was planned once <paramref name="RecipeGone"/>; for leftovers, that of the meal they are of. Absent for eating out.</param>
 /// <param name="Note">The meal's note. Absent when none.</param>
@@ -32,6 +33,7 @@ public sealed record PlannedMealDetail(
     bool Everyone,
     IReadOnlyList<RecipeFoodConflictDetail> FoodConflicts,
     PlannedOutcomeDetail Outcome,
+    bool Shopped,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RecipeId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null,

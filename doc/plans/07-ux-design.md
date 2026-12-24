@@ -152,7 +152,7 @@ The pantry header is the title with the number of foods, one field "Add a food" 
 
 ## The week plan
 
-The heading is the week ("21 to 27 December"; the year only when the week is not wholly in this year) with arrows for the week before and after, and "This week" when another week is open. Suggest a dinner is the one filled button, then Add to shopping and "More for the plan" (Menus, Calendar feed). On a phone Suggest is an icon, and Add to shopping and This week are in the menu. From 1024 px the days are seven equal columns; narrower, a row per day.
+The heading is the week ("21 to 27 December"; the year only when the week is not wholly in this year) with arrows for the week before and after, and "This week" when another week is open. Suggest a dinner is the one filled button, then "More for the plan" (Menus, Calendar feed), with Add to shopping between them below 1280 px. On a phone Suggest is an icon, and Add to shopping and This week are in the menu. From 1024 px the days are seven equal columns; narrower, a row per day.
 
 A meal is one button (picture, name, time and scale) that opens its panel. Under it only what there is to say: who eats, a note, a box per person with foods they do not eat, and "How was it?" after its day. An empty day is a dashed "Add a dinner".
 
@@ -160,7 +160,9 @@ A meal is one button (picture, name, time and scale) that opens its panel. Under
 
 The meal's panel holds who is eating, the food warnings in full, how much to cook, what to buy and the note, saved as they change, then Start cooking, Plan leftovers, See the recipe, Move and Remove. Suggest a dinner is the same panel: days, eaters, time and pantry, and up to three dishes a day to add. Offline the plan reads the kept week and changes are off.
 
-See [ADR 0175](../decisions/0175-the-week-plan-has-a-shelf-and-a-panel.md); screenshots in `doc/screenshots/555-week-plan/`.
+From 1280 px the shopping list stands beside the week with the week's things on it, a plus on each that is not on the list yet, "9 things to put on the list", what a held recipe adds ("Adds 1 thing") and Choose what to buy. An open panel takes its place and has one line of it at the foot. Narrower, a row under the heading says how many things are to put on the list. "Shop for this week" is a panel with the dinners and the things they need, each with a tick.
+
+See [ADR 0175](../decisions/0175-the-week-plan-has-a-shelf-and-a-panel.md) and [ADR 0176](../decisions/0176-the-list-beside-the-week.md); screenshots in `doc/screenshots/555-week-plan/` and `doc/screenshots/557-week-adds-to-list/`.
 
 ## The account page and import
 

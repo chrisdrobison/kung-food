@@ -15125,6 +15125,101 @@
         }
       }
     },
+    "/api/households/{householdId}/week-plans/{monday}/shopping-list/preview": {
+      "post": {
+        "tags": [
+          "WeekPlans"
+        ],
+        "summary": "Reads the shopping list as it would be with meals of a week on it.",
+        "description": "The named meals go on by the same rules as adding them, then the held recipe at 1 times, which replaces an earlier share of that\nrecipe. It changes nothing: no version step, no notice and no mark on the week.",
+        "operationId": "PreviewWeekOnShoppingList",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "monday",
+            "in": "path",
+            "description": "The week\u0027s Monday, \u0060yyyy-MM-dd\u0060.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The meals, whether to leave out what the pantry covers, and a held recipe.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekShoppingPreviewRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekShoppingPreviewRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekShoppingPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The list as it would be, what the meals and the recipe change, and what the meals need.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekShoppingPreviewDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The week is not a Monday (\u0060week-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, the week has no meal with one of the ids (\u0060no-such-planned-meal\u0060), or the held recipe is not in the household (\u0060no-such-recipe\u0060).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/week-plans/{monday}/proposal": {
       "post": {
         "tags": [
@@ -15785,6 +15880,17 @@
             "type": "boolean",
             "description": "True to keep off the list the lines the pantry covers: a food that is have or low in some location, and a spice, oil or fat or baking staple it does not list as out. Amounts are not compared. Absent means false.",
             "default": false
+          },
+          "leftOut": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Ids of ingredient lines not to add, a linked recipe\u0027s lines too. An id that is no line of the recipes added is ignored. Absent means none."
           }
         },
         "description": "The meals of a week to put on the shopping list."
@@ -21625,7 +21731,8 @@
           "eaterIds",
           "everyone",
           "foodConflicts",
-          "outcome"
+          "outcome",
+          "shopped"
         ],
         "type": "object",
         "properties": {
@@ -21682,6 +21789,10 @@
           "outcome": {
             "description": "How the meal went. None for eating out and leftovers, and for a recipe meal nobody answered.",
             "$ref": "#/components/schemas/PlannedOutcomeDetail"
+          },
+          "shopped": {
+            "type": "boolean",
+            "description": "True for a recipe meal that was last put on the shopping list at the scale it has now. False for eating out and leftovers."
           },
           "recipeId": {
             "type": [
@@ -24530,6 +24641,63 @@
         },
         "description": "Which tag to rename and what it becomes."
       },
+      "ThingsToBuyDetail": {
+        "required": [
+          "things"
+        ],
+        "type": "object",
+        "properties": {
+          "things": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThingToBuyDetail"
+            },
+            "description": "By name."
+          },
+          "aisle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The catalogue\u0027s aisle, such as \u0060Produce\u0060. Absent for the things the catalogue does not know."
+          }
+        },
+        "description": "The things to buy of one aisle."
+      },
+      "ThingToBuyDetail": {
+        "required": [
+          "text",
+          "amount",
+          "lineIds"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "amount": {
+            "description": "What the meals\u0027 lines for it come to, exact.",
+            "$ref": "#/components/schemas/ShoppingAmountDetail"
+          },
+          "lineIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of the ingredient lines it comes from; send them as \u0060leftOut\u0060 when adding the week to leave it off."
+          },
+          "foodId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The catalogue food. Absent when the catalogue does not know it."
+          }
+        },
+        "description": "One thing the meals need."
+      },
       "WeekAddedToShoppingListDetail": {
         "required": [
           "recipesAdded",
@@ -24737,6 +24905,88 @@
           }
         },
         "description": "What to propose meals for."
+      },
+      "WeekShoppingPreviewDetail": {
+        "required": [
+          "list",
+          "changed",
+          "changedByRecipe",
+          "things",
+          "stocked",
+          "leftOut"
+        ],
+        "type": "object",
+        "properties": {
+          "list": {
+            "description": "The household\u0027s list with the meals and then the held recipe on it. Its \u0060version\u0060 is that of the list as it is.",
+            "$ref": "#/components/schemas/ShoppingListDetail"
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Ids of the items of \u0060list\u0060 that the meals would put on or whose amount they would change: the list has no unticked item of that food (for an unknown food: that text) with the same amount."
+          },
+          "changedByRecipe": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The same for the held recipe, against the list with the meals on it. Empty without one."
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThingsToBuyDetail"
+            },
+            "description": "What the meals need on their own, grouped as the list is."
+          },
+          "stocked": {
+            "type": "boolean",
+            "description": "True when the pantry holds a food or an own item that is not out."
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeftOutFoodDetail"
+            },
+            "description": "The foods on hand left out of what the meals need. Empty when \u0060leaveOutPantry\u0060 is false."
+          }
+        },
+        "description": "The shopping list as it would be, which changes nothing."
+      },
+      "WeekShoppingPreviewRequest": {
+        "required": [
+          "mealIds"
+        ],
+        "type": "object",
+        "properties": {
+          "mealIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of the planned meals to put on, which may be none. Meals with no recipe, or a deleted one, are skipped."
+          },
+          "leaveOutPantry": {
+            "type": "boolean",
+            "description": "True to keep off the list the lines the pantry covers, as when adding the week. Absent means false.",
+            "default": false
+          },
+          "recipeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A recipe held over the week, put on after the meals at 1 times. Absent for none.",
+            "format": "uuid"
+          }
+        },
+        "description": "What to preview on the shopping list."
       },
       "WeekWishesDetail": {
         "required": [

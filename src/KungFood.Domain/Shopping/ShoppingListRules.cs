@@ -79,6 +79,97 @@ public static class ShoppingListRules
                 id
             );
 
+    /// <summary>
+    /// The ids of the unchecked items of <paramref name="after"/> for which <paramref name="before"/> has no unchecked item of the same
+    /// food (for an unknown food, the same text) with the same amount.
+    /// </summary>
+    public static IReadOnlyList<Guid> FindChangedItems(
+        ShoppingList before,
+        ShoppingList after,
+        FoodCatalogue catalogue
+    )
+    {
+        var had = before
+            .Items.Where(i => !i.Checked)
+            .ToLookup(BuildItemKey, i => SumAmount(i, FindFood(i, catalogue)));
+        return
+        [
+            .. after
+                .Items.Where(item =>
+                {
+                    if (item.Checked)
+                        return false;
+                    var amount = SumAmount(item, FindFood(item, catalogue));
+                    return !had[BuildItemKey(item)].Any(a => IsSameAmount(a, amount));
+                })
+                .Select(i => i.Id),
+        ];
+    }
+
+    /// <summary>
+    /// The ids in <paramref name="to"/> of the items of <paramref name="from"/> named by <paramref name="ids"/>: the same id, or else the
+    /// unchecked item of the same food or text that was made anew. An item with neither is dropped.
+    /// </summary>
+    public static IReadOnlyList<Guid> FindSameItems(
+        ShoppingList from,
+        IReadOnlyList<Guid> ids,
+        ShoppingList to
+    )
+    {
+        var kept = to.Items.Select(i => i.Id).ToHashSet();
+        var earlier = from.Items.ToDictionary(i => i.Id);
+        var made = to.Items.Where(i => !i.Checked && !earlier.ContainsKey(i.Id)).ToList();
+        var found = new List<Guid>();
+        foreach (var id in ids)
+            if (kept.Contains(id))
+                found.Add(id);
+            else if (made.Find(i => BuildItemKey(i) == BuildItemKey(earlier[id])) is { } remade)
+            {
+                made.Remove(remade);
+                found.Add(remade.Id);
+            }
+        return found;
+    }
+
+    /// <summary>
+    /// What the entries need on their own, merged and grouped as a list of only them is read, each with the ids of its ingredient lines.
+    /// </summary>
+    public static IReadOnlyList<ThingsToBuyAisle> GroupThingsToBuy(
+        IReadOnlyList<ShoppingEntry> entries,
+        FoodCatalogue catalogue
+    )
+    {
+        var lineIds = entries
+            .Where(e => e.LineId is not null)
+            .ToDictionary(e => e.Contribution.Id, e => e.LineId!.Value);
+        return
+        [
+            .. BuildView(Add(ShoppingList.Empty, entries, default), catalogue)
+                .Aisles.Select(a => new ThingsToBuyAisle(
+                    a.Aisle,
+                    [
+                        .. a.Items.Select(i => new ThingToBuy(
+                            i.Item.Text,
+                            i.Item.FoodId,
+                            i.Amount,
+                            [
+                                .. i
+                                    .Item.Contributions.Where(c => lineIds.ContainsKey(c.Id))
+                                    .Select(c => lineIds[c.Id])
+                                    .Distinct(),
+                            ]
+                        )),
+                    ]
+                )),
+        ];
+    }
+
+    private static (string? FoodId, string? Text) BuildItemKey(ShoppingItem item) =>
+        item.FoodId is null ? (null, item.Text) : (item.FoodId, null);
+
+    private static bool IsSameAmount(ShoppingAmount one, ShoppingAmount other) =>
+        one.Estimate == other.Estimate && one.Parts.SequenceEqual(other.Parts);
+
     public static bool HasRecipe(ShoppingList list, Guid recipeId) =>
         list.Items.Any(i => i.Contributions.Any(c => c.RecipeId == recipeId));
 
@@ -154,7 +245,7 @@ public static class ShoppingListRules
                 .. list
                     .Items.Select(item =>
                     {
-                        var food = item.FoodId is null ? null : catalogue.Find(item.FoodId);
+                        var food = FindFood(item, catalogue);
                         return (Item: item, Food: food, Amount: SumAmount(item, food));
                     })
                     .GroupBy(i => i.Food?.Aisle)
@@ -172,6 +263,9 @@ public static class ShoppingListRules
             ],
             list.Version
         );
+
+    private static Food? FindFood(ShoppingItem item, FoodCatalogue catalogue) =>
+        item.FoodId is null ? null : catalogue.Find(item.FoodId);
 
     private static ShoppingAmount SumAmount(ShoppingItem item, Food? food) =>
         ShoppingSum.Sum(

@@ -88,11 +88,11 @@ export function usePlanWeek(monday: Ref<string>) {
   }
 
   /** Adds meals to the shopping list; returns what it did, or null with the reason in `problem`. */
-  async function addWeekToShopping(mealIds: string[], leaveOutPantry: boolean) {
+  async function addWeekToShopping(mealIds: string[], leaveOutPantry: boolean, leftOut: string[]) {
     const done: { answer: WeekAddedToShoppingListDetail | null } = { answer: null }
     const asked = monday.value
     const kept = await change(async () => {
-      done.answer = await source.addWeekToShopping(asked, mealIds, leaveOutPantry)
+      done.answer = await source.addWeekToShopping(asked, mealIds, leaveOutPantry, leftOut)
       return done.answer.week
     })
     return kept ? done.answer : null

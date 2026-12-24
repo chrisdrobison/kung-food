@@ -89,7 +89,8 @@ public class SkippingPlannedMeals
     {
         var plan = WeekPlanRules.MarkAddedToShopping(
             CreatePlan(CreateEatingOutMeal(GetDayOfWeek(1))),
-            Noon
+            Noon,
+            new Dictionary<Guid, KungFood.Kitchen.Rational>()
         );
 
         await Assert.That(plan.AddedToShoppingAt).IsEqualTo(Noon);

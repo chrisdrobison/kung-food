@@ -1,5 +1,6 @@
 import { expect, vi } from 'vitest'
-import type { PlannedMealDetail, RecipeListItem, RecipePantryFitItem, WeekPlanDetail } from '@/api'
+import type { PlannedMealDetail, RecipeListItem, RecipePantryFitItem, ShoppingItemDetail, ShoppingListDetail, WeekPlanDetail } from '@/api'
+import type { ShoppingPreview } from '@/features/planning/planningSource'
 import { cook } from './authFakes'
 import { mountRoutedApp } from './mountRoutedApp'
 import { findRequests } from './queries'
@@ -34,6 +35,7 @@ export const makeMeal = (id: string, day: string, over: Partial<PlannedMealDetai
   position: 0,
   kind: 'Recipe',
   recipeGone: false,
+  shopped: false,
   scale: makeFraction(1),
   eaterIds: [sam.id, robin.id],
   everyone: true,
@@ -131,3 +133,38 @@ export async function chooseInMealPanel(row: Element, selector: string) {
   await openMealPanel(row)
   document.body.querySelector<HTMLButtonElement>(`[role="dialog"] ${selector}`)!.click()
 }
+
+export const riceId = 'f0000000-0000-4000-8000-000000000001'
+
+/** An unticked item of the shopping list that reads "n cup(s)". */
+export const makeListItem = (id: string, text: string, over: Partial<ShoppingItemDetail> = {}): ShoppingItemDetail => ({
+  id,
+  text,
+  checked: false,
+  amount: { parts: [{ quantity: makeFraction(1), unit: 'cup' }], estimate: false },
+  contributions: [],
+  ...over,
+})
+
+export const makeList = (items: ShoppingItemDetail[], version: ShoppingListDetail['version'] = 1, aisle = 'Pantry'): ShoppingListDetail => ({
+  version,
+  aisles: items.length > 0 ? [{ aisle, items }] : [],
+})
+
+/** A thing the dinners need, which comes from one ingredient line. */
+export const makeThing = (text: string, lineIds: string[] = [`line-${text}`], foodId?: string) => ({
+  text,
+  lineIds,
+  foodId,
+  amount: makeListItem('any', text).amount,
+})
+
+export const makePreview = (over: Partial<ShoppingPreview> = {}): ShoppingPreview => ({
+  list: makeList([]),
+  changed: [],
+  changedByRecipe: [],
+  things: [],
+  stocked: false,
+  leftOut: [],
+  ...over,
+})
