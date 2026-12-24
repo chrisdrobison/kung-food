@@ -246,12 +246,16 @@ public abstract class ShoppingListRepositoryContract
             {
                 Checked = true,
                 AddedAt = Added.AddSeconds(30),
+                ChangedAmount = Quantity.Range(new Rational(1, 3), huge, Unit.Cup),
             },
             CreateShoppingItem(
                 null,
                 "  spaced out ",
                 CreateContribution(null, "Crème fraîche, \"quoted\", 'single', 100% of _ and \\")
-            ),
+            ) with
+            {
+                ChangedAmount = Quantity.Exact(huge),
+            },
             CreateShoppingItem(
                 null,
                 new string('é', ShoppingListRules.TextMaxLength),
@@ -344,6 +348,7 @@ public abstract class ShoppingListRepositoryContract
             await Assert.That(got.Text).IsEqualTo(want.Text);
             await Assert.That(got.Checked).IsEqualTo(want.Checked);
             await Assert.That(got.AddedAt).IsEqualTo(want.AddedAt);
+            await Assert.That(got.ChangedAmount).IsEqualTo(want.ChangedAmount);
             await Assert.That(got.Contributions.Count).IsEqualTo(want.Contributions.Count);
             foreach (var (wantLine, gotLine) in want.Contributions.Zip(got.Contributions))
             {

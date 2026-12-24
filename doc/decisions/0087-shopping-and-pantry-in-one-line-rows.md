@@ -40,3 +40,5 @@ Epic 340, issue 344. After [0086](0086-ingredients-first-and-one-line-editor.md)
 Added later: see [0165](0165-pantry-add-box.md): the add field has its own line under the header, and location chips replace "Put in".
 
 Added later: see [ADR 0167](0167-own-items-in-the-pantry.md): Put checked in pantry is offered whenever something is checked.
+
+Added later: see [ADR 0177](0177-the-shopping-list-by-type-or-by-dinner.md): a shopping row has two lines and opens a panel, and ticked things are in a cart.

@@ -66,6 +66,51 @@ describe('the queue of changes waiting to be sent', () => {
   })
 })
 
+describe('a changed amount waiting to be sent', () => {
+  const pound = { quantity: { numerator: 1, denominator: 1 }, unit: 'lb' }
+  const half = { parts: [{ quantity: { numerator: 1, denominator: 2 }, unit: 'lb' }], estimate: true }
+  const base = makeList({ items: [{ ...makeItem('cream', 'Sour cream'), amount: half }] })
+  const readItem = (shown: ShoppingListDetail) => shown.aisles[0]!.items[0]!
+
+  it('keeps only the last amount of an item, beside its tick', () => {
+    let queue: QueuedShoppingChange[] = []
+    queue = queued(queue, { kind: 'amount', itemId: 'a', amount: pound })
+    queue = queued(queue, { kind: 'check', itemId: 'a', checked: true })
+    queue = queued(queue, { kind: 'amount', itemId: 'a', amount: null })
+
+    expect(queue.map((entry) => (entry.kind === 'amount' ? entry.amount : entry.kind))).toEqual(['check', null])
+  })
+
+  it('drops the amount of an item that is deleted', () => {
+    let queue: QueuedShoppingChange[] = []
+    queue = queued(queue, { kind: 'amount', itemId: 'a', amount: pound })
+    queue = queued(queue, { kind: 'delete', itemId: 'a' })
+
+    expect(kinds(queue)).toEqual(['delete:a'])
+  })
+
+  it('shows the amount given, keeping what was needed however often it is made', () => {
+    const change: ShoppingChange = { kind: 'amount', itemId: 'cream', amount: pound }
+    const item = readItem(applyChange(applyChange(base, change), change))
+
+    expect(item.amount).toEqual({ parts: [pound], estimate: false })
+    expect(item.needed).toEqual(half)
+  })
+
+  it('goes back to what was needed when the amount is cleared', () => {
+    const changed = applyChange(base, { kind: 'amount', itemId: 'cream', amount: pound })
+    expect(readItem(changed).amount.parts).toEqual([pound])
+    const item = readItem(applyChange(changed, { kind: 'amount', itemId: 'cream', amount: null }))
+
+    expect(item.amount).toEqual(half)
+    expect(item).not.toHaveProperty('needed')
+  })
+
+  it('names the change', () => {
+    expect(describeChangeLabel({ kind: 'amount', itemId: 'cream', amount: pound }, base)).toBe('Changing the amount of "Sour cream"')
+  })
+})
+
 describe('showing a change before the server knows', () => {
   const base = makeList({ aisle: 'Produce', items: [makeItem('lemon', 'Lemon'), makeItem('lime', 'Lime', true)] })
 

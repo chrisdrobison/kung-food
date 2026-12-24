@@ -778,11 +778,21 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
         modelBuilder.Entity<ShoppingItem>(item =>
         {
-            item.ToTable("ShoppingItems");
+            item.ToTable("ShoppingItems", table =>
+                table.HasCheckConstraint(
+                    "CK_ShoppingItems_Amount",
+                    "(\"AmountNumerator\" IS NULL AND \"AmountDenominator\" IS NULL AND \"AmountToNumerator\" IS NULL AND \"AmountToDenominator\" IS NULL AND \"AmountUnit\" IS NULL) OR (\"AmountNumerator\" IS NOT NULL AND \"AmountDenominator\" IS NOT NULL AND \"AmountNumerator\" > 0 AND \"AmountDenominator\" > 0 AND ((\"AmountToNumerator\" IS NULL AND \"AmountToDenominator\" IS NULL) OR (\"AmountToNumerator\" IS NOT NULL AND \"AmountToDenominator\" IS NOT NULL AND \"AmountToDenominator\" > 0 AND \"AmountToNumerator\" * \"AmountDenominator\" >= \"AmountNumerator\" * \"AmountToDenominator\")))"
+                )
+            );
             item.HasKey(i => new { i.HouseholdId, i.Id });
             item.Property(i => i.FoodId).HasMaxLength(100);
             item.Property(i => i.Text)
                 .HasMaxLength(Domain.Shopping.ShoppingListRules.TextMaxLength);
+            item.Property(i => i.AmountNumerator).HasColumnType("numeric");
+            item.Property(i => i.AmountDenominator).HasColumnType("numeric");
+            item.Property(i => i.AmountToNumerator).HasColumnType("numeric");
+            item.Property(i => i.AmountToDenominator).HasColumnType("numeric");
+            item.Property(i => i.AmountUnit).HasMaxLength(20);
             item.HasIndex(i => new { i.HouseholdId, i.Position });
             item.HasOne<ShoppingList>()
                 .WithMany()

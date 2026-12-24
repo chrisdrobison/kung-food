@@ -2,6 +2,7 @@ import {
   ApiProblem,
   addRecipeToShoppingList,
   addShoppingItem,
+  changeShoppingItemAmount,
   clearCheckedShoppingItems,
   deleteShoppingItem,
   getShoppingList,
@@ -12,6 +13,7 @@ import {
 } from '@/api'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { toFailure } from '@/features/recipe/recipeSource'
+import type { TypedAmount } from './shoppingAmountText'
 
 export const needsConnection = 'The shopping list needs a connection.'
 
@@ -38,6 +40,11 @@ export async function addByHand(text: string, id?: string): Promise<ShoppingList
 export async function setChecked(itemId: string, checked: boolean): Promise<ShoppingListDetail> {
   const householdId = await useHouseholdStore().resolve()
   return (await setShoppingItemChecked({ path: { householdId, itemId }, body: { checked } })).data
+}
+
+export async function changeAmount(itemId: string, amount: TypedAmount | null): Promise<ShoppingListDetail> {
+  const householdId = await useHouseholdStore().resolve()
+  return (await changeShoppingItemAmount({ path: { householdId, itemId }, body: amount ?? {} })).data
 }
 
 export async function removeItem(itemId: string): Promise<ShoppingListDetail> {

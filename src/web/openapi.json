@@ -14244,6 +14244,101 @@
         }
       }
     },
+    "/api/households/{householdId}/shopping-list/items/{itemId}/amount": {
+      "put": {
+        "tags": [
+          "ShoppingList"
+        ],
+        "summary": "Changes the amount of an item.",
+        "description": "The amount stands while the lines of the item that have an amount stay the same; when one is added or taken away, the item has\ntheir sum again. Leaving everything out puts the sum back.",
+        "operationId": "ChangeShoppingItemAmount",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "description": "The item\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The amount, or nothing for the sum.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingItemAmount"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingItemAmount"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingItemAmount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The list as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingListDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The amount is not valid (\u0060shopping-amount-invalid\u0060). Or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or no such item on its list.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/shopping-list/items/{itemId}": {
       "delete": {
         "tags": [
@@ -23992,6 +24087,41 @@
         },
         "description": "What one ingredient line added to an item."
       },
+      "ShoppingItemAmount": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The amount, exact and above 0, with a numerator and a denominator of at most 1,000,000,000.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "quantityTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The top of a range, not below \u0060quantity\u0060, with the same limits.",
+                "$ref": "#/components/schemas/Fraction"
+              }
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A unit code such as \u0060g\u0060 or \u0060cup\u0060. Left out for a count. Only with \u0060quantity\u0060."
+          }
+        },
+        "description": "The amount to buy, set by the household. All left out puts the sum of the contributions back."
+      },
       "ShoppingItemChecked": {
         "required": [
           "checked"
@@ -24029,7 +24159,7 @@
             "description": "Whether it is checked off."
           },
           "amount": {
-            "description": "What the contributions come to, worked out when the list is read.",
+            "description": "What to buy: what the contributions come to, worked out when the list is read, or the amount the household set.",
             "$ref": "#/components/schemas/ShoppingAmountDetail"
           },
           "contributions": {
@@ -24045,6 +24175,17 @@
               "string"
             ],
             "description": "The catalogue food the item was matched to when it was added. Absent when the catalogue did not know it."
+          },
+          "needed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the contributions come to. Present only when the household changed the amount.",
+                "$ref": "#/components/schemas/ShoppingAmountDetail"
+              }
+            ]
           }
         },
         "description": "One thing to buy."

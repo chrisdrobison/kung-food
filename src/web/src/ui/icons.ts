@@ -63,6 +63,7 @@ export const appIcons = [
   'lucide:utensils-crossed',
   'lucide:volume-2',
   'lucide:volume-x',
+  'lucide:wifi-off',
   'lucide:x',
 ] as const
 

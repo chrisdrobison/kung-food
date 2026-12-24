@@ -146,7 +146,7 @@ export const makeListItem = (id: string, text: string, over: Partial<ShoppingIte
   ...over,
 })
 
-export const makeList = (items: ShoppingItemDetail[], version: ShoppingListDetail['version'] = 1, aisle = 'Pantry'): ShoppingListDetail => ({
+export const makeList = (items: ShoppingItemDetail[], version: ShoppingListDetail['version'] = 1, aisle = 'Produce'): ShoppingListDetail => ({
   version,
   aisles: items.length > 0 ? [{ aisle, items }] : [],
 })

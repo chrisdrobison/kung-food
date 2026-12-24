@@ -19,7 +19,7 @@ Feature: Stocking the pantry by hand
     And I open my shopping list
     And I add "rice" to the shopping list
     And I tick off "rice" on the shopping list
-    And I put the checked items of the shopping list in the pantry
+    And I put the things in the cart away
     And I open my pantry
     Then the pantry shows "rice" under "Cupboard" as "Have"
 

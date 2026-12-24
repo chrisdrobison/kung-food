@@ -15,13 +15,20 @@ export interface AmountShown {
   estimate: boolean
 }
 
-/** What an item's amount says: its parts in the member's unit system joined with " + ", or "~" and grams for an estimate. */
-export function formatShownAmount(amount: ShoppingAmountDetail, system: UnitSystem): AmountShown {
+/**
+ * What an amount says: its parts in the member's unit system joined with " + ", or "~" and grams for an estimate. With `asTyped` each
+ * part stays in its own unit's system.
+ */
+export function formatShownAmount(amount: ShoppingAmountDetail, system: UnitSystem, asTyped = false): AmountShown {
   const parts = amount.parts.map(toQuantity)
   if (parts.some((part) => part === null)) return { text: '', estimate: false }
-  const shown = parts.map((part) => renderDisplayed(displayQuantity(part!, amount.estimate ? 'metric' : system, DEFAULT_TOLERANCE)))
+  const chooseSystem = (part: Quantity) => (amount.estimate ? 'metric' : asTyped ? (part.unit?.system ?? 'us') : system)
+  const shown = parts.map((part) => renderDisplayed(displayQuantity(part!, chooseSystem(part!), DEFAULT_TOLERANCE)))
   return amount.estimate ? { text: `~${shown.join(' + ')}`, estimate: true } : { text: shown.join(' + '), estimate: false }
 }
+
+/** An item's amount; one a member changed is shown in the unit it was typed in. */
+export const formatItemAmount = (item: ShoppingItemDetail, system: UnitSystem) => formatShownAmount(item.amount, system, !!item.needed)
 
 /** The recipes an item is for, each once, in the order they were added. */
 export function listRecipes(item: ShoppingItemDetail): { id: string; title: string }[] {
@@ -31,6 +38,3 @@ export function listRecipes(item: ShoppingItemDetail): { id: string; title: stri
   }
   return [...seen].map(([id, title]) => ({ id, title }))
 }
-
-export const formatAisleTitle = (aisle: string | null | undefined) =>
-  aisle ? aisle.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ And /, ' and ') : 'Other'

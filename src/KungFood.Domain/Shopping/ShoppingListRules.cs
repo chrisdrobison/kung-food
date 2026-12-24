@@ -1,4 +1,5 @@
 using KungFood.Domain.Foods;
+using KungFood.Domain.Pantry;
 using KungFood.Kitchen;
 
 namespace KungFood.Domain.Shopping;
@@ -28,6 +29,13 @@ public static class ShoppingListRules
     /// other entry, and a known food whose items are all checked, makes an item of its own.
     /// </summary>
     public static ShoppingList Add(
+        ShoppingList list,
+        IEnumerable<ShoppingEntry> entries,
+        DateTimeOffset now,
+        Guid? newItemId = null
+    ) => KeepChangedAmounts(list, PlaceEntries(list, entries, now, newItemId));
+
+    private static ShoppingList PlaceEntries(
         ShoppingList list,
         IEnumerable<ShoppingEntry> entries,
         DateTimeOffset now,
@@ -91,7 +99,7 @@ public static class ShoppingListRules
     {
         var had = before
             .Items.Where(i => !i.Checked)
-            .ToLookup(BuildItemKey, i => SumAmount(i, FindFood(i, catalogue)));
+            .ToLookup(BuildItemKey, i => ReadAmount(i, FindFood(i, catalogue)));
         return
         [
             .. after
@@ -99,7 +107,7 @@ public static class ShoppingListRules
                 {
                     if (item.Checked)
                         return false;
-                    var amount = SumAmount(item, FindFood(item, catalogue));
+                    var amount = ReadAmount(item, FindFood(item, catalogue));
                     return !had[BuildItemKey(item)].Any(a => IsSameAmount(a, amount));
                 })
                 .Select(i => i.Id),
@@ -175,6 +183,37 @@ public static class ShoppingListRules
 
     /// <summary>The list without the recipe's contributions; an item left with none goes.</summary>
     public static ShoppingList WithoutRecipe(ShoppingList list, Guid recipeId) =>
+        KeepChangedAmounts(list, TakeOffRecipe(list, recipeId));
+
+    /// <summary>The recipe's earlier contributions replaced by the entries, so adding a recipe again never counts it twice.</summary>
+    public static ShoppingList ReplaceRecipe(
+        ShoppingList list,
+        Guid recipeId,
+        IEnumerable<ShoppingEntry> entries,
+        DateTimeOffset now
+    ) => KeepChangedAmounts(list, PlaceRecipe(list, recipeId, entries, now));
+
+    /// <summary>Each recipe's earlier contributions replaced by its entries, one recipe after another, as one new list.</summary>
+    public static ShoppingList ReplaceRecipes(
+        ShoppingList list,
+        IEnumerable<(Guid RecipeId, IReadOnlyList<ShoppingEntry> Entries)> recipes,
+        DateTimeOffset now
+    ) =>
+        KeepChangedAmounts(
+            list,
+            recipes.Aggregate(list, (current, recipe) =>
+                PlaceRecipe(current, recipe.RecipeId, recipe.Entries, now)
+            )
+        );
+
+    private static ShoppingList PlaceRecipe(
+        ShoppingList list,
+        Guid recipeId,
+        IEnumerable<ShoppingEntry> entries,
+        DateTimeOffset now
+    ) => PlaceEntries(TakeOffRecipe(list, recipeId), entries, now);
+
+    private static ShoppingList TakeOffRecipe(ShoppingList list, Guid recipeId) =>
         list with
         {
             Items =
@@ -190,23 +229,93 @@ public static class ShoppingListRules
             ],
         };
 
-    /// <summary>The recipe's earlier contributions replaced by the entries, so adding a recipe again never counts it twice.</summary>
-    public static ShoppingList ReplaceRecipe(
-        ShoppingList list,
-        Guid recipeId,
-        IEnumerable<ShoppingEntry> entries,
-        DateTimeOffset now
-    ) => Add(WithoutRecipe(list, recipeId), entries, now);
+    /// <summary>
+    /// The later list with each changed amount kept only where the item's lines that have an amount are those it had before. An item made
+    /// anew takes the changed amount of the unchecked item of the same food or text that it replaces.
+    /// </summary>
+    private static ShoppingList KeepChangedAmounts(ShoppingList before, ShoppingList after)
+    {
+        var earlier = before.Items.ToDictionary(i => i.Id);
+        var later = after.Items.Select(i => i.Id).ToHashSet();
+        var replaced = before
+            .Items.Where(i => !i.Checked && i.ChangedAmount is not null && !later.Contains(i.Id))
+            .ToList();
+        List<ShoppingItem> items = [];
+        foreach (var item in after.Items)
+        {
+            if (!earlier.TryGetValue(item.Id, out var was))
+            {
+                was = replaced.Find(r =>
+                    BuildItemKey(r) == BuildItemKey(item) && HasSameAmountLines(r, item)
+                );
+                if (was is not null)
+                    replaced.Remove(was);
+            }
+            var stands = was is not null && HasSameAmountLines(was, item);
+            items.Add(item with { ChangedAmount = stands ? was!.ChangedAmount : null });
+        }
+        return after with { Items = items };
+    }
 
-    /// <summary>Each recipe's earlier contributions replaced by its entries, one recipe after another, as one new list.</summary>
-    public static ShoppingList ReplaceRecipes(
-        ShoppingList list,
-        IEnumerable<(Guid RecipeId, IReadOnlyList<ShoppingEntry> Entries)> recipes,
-        DateTimeOffset now
-    ) =>
-        recipes.Aggregate(list, (current, recipe) =>
-            ReplaceRecipe(current, recipe.RecipeId, recipe.Entries, now)
-        );
+    /// <summary>True when the lines with an amount of the two items are the same, whatever their order.</summary>
+    private static bool HasSameAmountLines(ShoppingItem one, ShoppingItem other)
+    {
+        var unmatched = ListAmountLines(other).ToList();
+        return ListAmountLines(one).All(unmatched.Remove) && unmatched.Count == 0;
+    }
+
+    private static IEnumerable<(Guid?, string, Quantity)> ListAmountLines(ShoppingItem item) =>
+        item
+            .Contributions.Where(c => c.Quantity is not null)
+            .Select(c => (c.RecipeId, c.LineText, c.Quantity!));
+
+    /// <summary>
+    /// The list with the item's amount set, or with its sum put back when <paramref name="amount"/> is null; null when it has no such
+    /// item.
+    /// </summary>
+    public static ShoppingList? ChangeAmount(ShoppingList list, Guid itemId, Quantity? amount) =>
+        list.Items.Any(i => i.Id == itemId)
+            ? list with
+            {
+                Items =
+                [
+                    .. list.Items.Select(i =>
+                        i.Id == itemId ? i with { ChangedAmount = amount } : i
+                    ),
+                ],
+            }
+            : null;
+
+    /// <summary>
+    /// The amount a request states: one exact amount, or a range when a top is given, with the limits of a pantry amount. False when it
+    /// is not valid. No part and no unit at all is no amount, which is valid.
+    /// </summary>
+    public static bool TryParseAmount(
+        long? numerator,
+        long? denominator,
+        long? toNumerator,
+        long? toDenominator,
+        string? unit,
+        out Quantity? amount
+    )
+    {
+        if (!PantryRules.TryParseAmount(numerator, denominator, unit, out amount))
+            return false;
+        if (toNumerator is null && toDenominator is null)
+            return true;
+        if (
+            amount is null
+            || !PantryRules.TryParseAmount(toNumerator, toDenominator, unit, out var top)
+            || top is null
+            || top.Lo < amount.Lo
+        )
+        {
+            amount = null;
+            return false;
+        }
+        amount = Quantity.Range(amount.Lo, top.Lo, amount.Unit);
+        return true;
+    }
 
     /// <summary>The list with the item checked or unchecked; null when it has no such item.</summary>
     public static ShoppingList? SetChecked(ShoppingList list, Guid itemId, bool isChecked) =>
@@ -246,7 +355,7 @@ public static class ShoppingListRules
                     .Items.Select(item =>
                     {
                         var food = FindFood(item, catalogue);
-                        return (Item: item, Food: food, Amount: SumAmount(item, food));
+                        return (Item: item, Food: food);
                     })
                     .GroupBy(i => i.Food?.Aisle)
                     .OrderBy(g => g.Key is null ? int.MaxValue : (int)g.Key.Value)
@@ -257,7 +366,7 @@ public static class ShoppingListRules
                                 .ThenBy(i => i.Item.Text, StringComparer.InvariantCultureIgnoreCase)
                                 .ThenBy(i => i.Item.AddedAt)
                                 .ThenBy(i => i.Item.Id)
-                                .Select(i => new ShoppingItemView(i.Item, i.Amount)),
+                                .Select(i => BuildItemView(i.Item, i.Food)),
                         ]
                     )),
             ],
@@ -266,6 +375,19 @@ public static class ShoppingListRules
 
     private static Food? FindFood(ShoppingItem item, FoodCatalogue catalogue) =>
         item.FoodId is null ? null : catalogue.Find(item.FoodId);
+
+    private static ShoppingItemView BuildItemView(ShoppingItem item, Food? food) =>
+        new(
+            item,
+            ReadAmount(item, food),
+            item.ChangedAmount is null ? null : SumAmount(item, food)
+        );
+
+    /// <summary>What to buy of the item: the amount the household set, else the sum of its lines.</summary>
+    private static ShoppingAmount ReadAmount(ShoppingItem item, Food? food) =>
+        item.ChangedAmount is { } changed
+            ? new ShoppingAmount([changed], false)
+            : SumAmount(item, food);
 
     private static ShoppingAmount SumAmount(ShoppingItem item, Food? food) =>
         ShoppingSum.Sum(

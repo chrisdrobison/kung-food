@@ -4,7 +4,8 @@ import type { PlannedMealDetail, ShoppingListDetail, WeekAddedToShoppingListDeta
 import type { FitFacts } from '@/features/pantry/pantryFit'
 import { formatFactor } from '@/features/recipe/servings'
 import ShoppingAmount from '@/features/shopping/ShoppingAmount.vue'
-import { formatAisleTitle, formatShownAmount, listRecipes } from '@/features/shopping/shoppingAmount'
+import { formatShownAmount, listRecipes } from '@/features/shopping/shoppingAmount'
+import { groupByType } from '@/features/shopping/shoppingTypes'
 import { readShoppingUnits } from '@/features/shopping/shoppingUnits'
 import { createRational, ONE } from '@/kitchen/rational'
 import AppAlert from '@/ui/AppAlert.vue'
@@ -91,15 +92,14 @@ onBeforeUnmount(() => {
 
 const unticked = ref<Record<string, boolean>>({})
 const groups = computed(() =>
-  (answer.value?.things ?? []).map((group) => ({
-    title: formatAisleTitle(group.aisle),
-    things: group.things.map((thing) => ({
+  groupByType(answer.value?.things ?? [], (group) =>
+    group.things.map((thing) => ({
       key: thing.foodId ?? thing.lineIds[0]!,
       text: thing.text,
       lineIds: thing.lineIds,
       amount: formatShownAmount(thing.amount, system),
     })),
-  })),
+  ),
 )
 const things = computed(() => groups.value.flatMap((group) => group.things))
 const count = computed(() => (tickedMeals.value.length === 0 ? 0 : things.value.filter((thing) => !unticked.value[thing.key]).length))

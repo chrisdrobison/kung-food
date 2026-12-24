@@ -3,7 +3,7 @@ import { toDayNumber } from '@/features/cookLog/cookLog'
 import { getWeekday } from '@/features/pantry/pantryUseBy'
 import { compareByPlace, isAwaitingOutcome } from '@/features/planning/plannedMeals'
 import { addDays, getMonday } from '@/features/planning/weekDates'
-import { formatAisleTitle } from '@/features/shopping/shoppingAmount'
+import { groupByType } from '@/features/shopping/shoppingTypes'
 
 const daysAsked = 7
 const dueSoonDays = 7
@@ -135,9 +135,10 @@ export interface TypeToBuy {
 
 /** How many items are not ticked, by type; past three types, the first two and "Everything else". */
 export function countToBuy(list: ShoppingListDetail): { total: number; types: TypeToBuy[] } {
-  const types = list.aisles
-    .map((aisle) => ({ name: formatAisleTitle(aisle.aisle), count: aisle.items.filter((item) => !item.checked).length }))
-    .filter((type) => type.count > 0)
+  const types = groupByType(list.aisles, (group) => group.items.filter((item) => !item.checked)).map(({ title, things }) => ({
+    name: title,
+    count: things.length,
+  }))
   const total = types.reduce((sum, type) => sum + type.count, 0)
   if (types.length <= namesShown) return { total, types }
   const [first, second] = types

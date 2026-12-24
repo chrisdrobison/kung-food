@@ -30,8 +30,8 @@ public sealed class StockingThePantryByHandSteps(AppScreens screens)
     [Then("the foods found have moved nothing under the add box")]
     public Task ThenNothingHasMoved() => screens.Pantry.FirstLocationShouldNotHaveMovedAsync();
 
-    [When("I put the checked items of the shopping list in the pantry")]
-    public Task WhenIPutTheCheckedItemsInThePantry() => screens.Shopping.PutCheckedInPantryAsync();
+    [When("I put the things in the cart away")]
+    public Task WhenIPutTheCartAway() => screens.Shopping.PutTheCartAwayAsync();
 
     [When("I set {string} to {string} in the pantry")]
     public Task WhenISetTheState(string foodId, string state) =>

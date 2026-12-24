@@ -31,6 +31,21 @@ internal static class ShoppingMapping
             [.. request.LeftOut ?? []]
         );
 
+    public static ChangeShoppingItemAmount ToCommand(
+        this ShoppingItemAmount request,
+        Domain.Households.Caller caller,
+        Guid itemId
+    ) =>
+        new(
+            caller,
+            itemId,
+            request.Quantity?.Numerator,
+            request.Quantity?.Denominator,
+            request.QuantityTo?.Numerator,
+            request.QuantityTo?.Denominator,
+            request.Unit
+        );
+
     private static ShoppingItemDetail ToDetail(ShoppingItemView view) =>
         new(
             view.Item.Id,
@@ -38,7 +53,8 @@ internal static class ShoppingMapping
             view.Item.Checked,
             ToDetail(view.Amount),
             [.. view.Item.Contributions.Select(ToDetail)],
-            view.Item.FoodId
+            view.Item.FoodId,
+            view.Needed is { } needed ? ToDetail(needed) : null
         );
 
     /// <summary>The amount, with no parts when a fraction exceeds 64 bits.</summary>

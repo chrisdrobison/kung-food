@@ -4,7 +4,6 @@ import type { PantryDetail, ShoppingItemDetail, ShoppingListDetail } from '@/api
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, makeFraction } from '@/test/recipeFakes'
 import { expectToast, readToasts } from '@/test/toasts'
@@ -53,6 +52,7 @@ async function open(extra: Record<string, (request: Request) => Response | Promi
       },
       [`DELETE ${listPath}/checked`]: () => {
         cleared = true
+        list = { aisles: [{ items: list.aisles[0]!.items.filter((item) => !item.checked) }], version: Number(list.version) + 1 }
         return Response.json(list)
       },
       ...extra,
@@ -60,7 +60,7 @@ async function open(extra: Record<string, (request: Request) => Response | Promi
     true,
   )
   apps.push(app)
-  await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item]').length).toBeGreaterThan(0))
+  await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-put-away]')).not.toBeNull())
   return app
 }
 
@@ -70,10 +70,11 @@ const rowOf = (foodId: string) => findDialog()!.querySelector<HTMLElement>(`[dat
 const selectOf = (foodId: string) => rowOf(foodId).querySelector<HTMLSelectElement>('select')!
 const ticked = (foodId: string) => rowOf(foodId).querySelector('[role="checkbox"]')!.getAttribute('aria-checked') === 'true'
 
-const listMenu = (app: Awaited<ReturnType<typeof open>>) => findMenuButton(app.root, 'More for the shopping list')!
+const putAwayButton = (app: Awaited<ReturnType<typeof open>>) => app.root.querySelector<HTMLButtonElement>('[data-shopping-put-away]')!
+const confirmButton = () => findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-put-confirm]')!
 
 async function openSheet(app: Awaited<ReturnType<typeof open>>) {
-  await chooseFromMenu(listMenu(app), 'Put checked in pantry')
+  putAwayButton(app).click()
   await vi.waitFor(() => expect(findDialog()).not.toBeNull())
 }
 
@@ -106,7 +107,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('putting checked items in the pantry', () => {
+describe('putting the cart away', () => {
   it('lists each checked food once, ticked, in the location it is stocked in else the first, then each other checked text once as an own item', async () => {
     seedListItems(makeItem(3, 'Dog  food', null), makeItem(1, 'Green pea', 'green-pea'), makeItem(5, 'Green pea', 'green-pea'), makeItem(2, 'Rice', 'rice'), makeItem(6, 'dog food', null), makeItem(7, '!!!', null), makeItem(8, 'Foil', null, false))
     const app = await open()
@@ -159,24 +160,24 @@ describe('putting checked items in the pantry', () => {
     await vi.waitFor(() => expect(sent).toEqual({ entries: [{ name: 'Dog food', locationId: cupboardId }] }))
   })
 
-  it('sends the ticked foods with their locations, closes with a notice and leaves the list as it is', async () => {
+  it('puts the ticked things in the pantry, empties the whole cart and says so', async () => {
     const app = await open()
     await openSheet(app)
     await vi.waitFor(() => expect(findRows()).toHaveLength(3))
     await choose('rice', freezerId)
     ownRows()[0]!.querySelector<HTMLElement>('[role="checkbox"]')!.click()
     rowOf('rice').querySelector<HTMLElement>('[role="checkbox"]')!.click()
-    await vi.waitFor(() => expect(ticked('rice')).toBe(false))
-    findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-put-confirm]')!.click()
+    await vi.waitFor(() => expect(readText(confirmButton())).toBe('Put 1 thing away'))
+    confirmButton().click()
 
     await vi.waitFor(() => expect(findDialog()).toBeNull())
     expect(sent).toEqual({ entries: [{ foodId: 'green-pea', locationId: freezerId }] })
-    await vi.waitFor(() => expect(readToasts()).toEqual(['Put 1 item in the pantry.']))
-    expect(cleared).toBe(false)
-    expect(app.root.querySelectorAll('[data-shopping-item]')).toHaveLength(4)
+    await vi.waitFor(() => expect(readToasts()).toEqual(['1 thing is in the pantry.']))
+    expect(cleared).toBe(true)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-shopping-cart]')).toBeNull())
   })
 
-  it('sends nothing until confirmed and has nothing to confirm when all are unticked', async () => {
+  it('only empties the cart when every thing is unticked', async () => {
     const app = await open()
     await openSheet(app)
     await vi.waitFor(() => expect(findRows()).toHaveLength(3))
@@ -184,8 +185,12 @@ describe('putting checked items in the pantry', () => {
     ownRows()[0]!.querySelector<HTMLElement>('[role="checkbox"]')!.click()
     rowOf('green-pea').querySelector<HTMLElement>('[role="checkbox"]')!.click()
     rowOf('rice').querySelector<HTMLElement>('[role="checkbox"]')!.click()
+    await vi.waitFor(() => expect(readText(confirmButton())).toBe('Empty the cart'))
+    expect(sent).toBeNull()
+    expect(cleared).toBe(false)
+    confirmButton().click()
 
-    await vi.waitFor(() => expect(findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-put-confirm]')!.disabled).toBe(true))
+    await vi.waitFor(() => expect(cleared).toBe(true))
     expect(sent).toBeNull()
   })
 
@@ -216,26 +221,17 @@ describe('putting checked items in the pantry', () => {
     expect(findDialog()!.querySelector('[data-pantry-put-confirm]')).toBeNull()
   })
 
-  it('shows the refusal in the sheet and keeps it open', async () => {
+  it('keeps the cart when the pantry refuses', async () => {
     const app = await open({
       [`POST ${pantryPath}/stock`]: () => makeProblemResponse(404, 'no-such-pantry-location', 'There is no such location.'),
     })
     await openSheet(app)
     await vi.waitFor(() => expect(findRows()).toHaveLength(3))
 
-    findDialog()!.querySelector<HTMLButtonElement>('[data-pantry-put-confirm]')!.click()
+    confirmButton().click()
 
     await expectToast('no longer there')
+    expect(cleared).toBe(false)
     expect(findDialog()).not.toBeNull()
-  })
-
-  it('is not offered while the list is offline', async () => {
-    const app = await open()
-
-    vi.stubGlobal('navigator', { ...navigator, onLine: false })
-    window.dispatchEvent(new Event('offline'))
-
-    await openMenu(listMenu(app))
-    await vi.waitFor(() => expect(findMenuEntries().find((entry) => entry.textContent?.trim() === 'Put checked in pantry')!.hasAttribute('data-disabled')).toBe(true))
   })
 })

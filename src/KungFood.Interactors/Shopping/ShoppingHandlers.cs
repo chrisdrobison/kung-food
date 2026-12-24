@@ -139,6 +139,32 @@ public static class ShoppingHandlers
         );
 
     public static Task<Result<ShoppingListView>> Handle(
+        ChangeShoppingItemAmount command,
+        IShoppingListRepository lists,
+        ILiveNotices notices,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    ) =>
+        ShoppingListRules.TryParseAmount(
+            command.Numerator,
+            command.Denominator,
+            command.ToNumerator,
+            command.ToDenominator,
+            command.Unit,
+            out var amount
+        )
+            ? ChangeAsync(
+                command.Caller,
+                list => ShoppingListRules.ChangeAmount(list, command.ItemId, amount),
+                new NoSuchShoppingItem(),
+                lists,
+                notices,
+                foods,
+                cancellationToken
+            )
+            : Task.FromResult(Result.Fail<ShoppingListView>(new ShoppingAmountInvalid()));
+
+    public static Task<Result<ShoppingListView>> Handle(
         DeleteShoppingItem command,
         IShoppingListRepository lists,
         ILiveNotices notices,

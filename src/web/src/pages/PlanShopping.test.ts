@@ -44,7 +44,7 @@ const answerPreview = (mealIds: string[], over: Partial<ShoppingPreview> = {}) =
     ...(recipes.has(soupId) ? [makeThing('Flour', ['l-flour', 'l-flour-linked'])] : []),
     ...(recipes.has(breadId) ? [makeThing('Rice', ['l-rice'], riceId), makeThing('Salt', ['l-salt'])] : []),
   ]
-  return makePreview({ things: things.length > 0 ? [{ aisle: 'Pantry', things }] : [], ...over })
+  return makePreview({ things: things.length > 0 ? [{ aisle: 'Produce', things }] : [], ...over })
 }
 const buildPreviewRoute = (over: Partial<ShoppingPreview> = {}): Answers => ({
   [`POST ${previewPath}`]: async (request) => Response.json(answerPreview(((await request.json()) as { mealIds: string[] }).mealIds, over)),
@@ -187,7 +187,7 @@ describe('choosing what to buy', () => {
     await openReadPanel(app)
 
     expect((await readPreviewBodies(app)).at(-1)).toEqual({ mealIds: ['m1', 'm2'], leaveOutPantry: true })
-    expect(readText(panel().querySelector('h4'))).toBe('Pantry')
+    expect(readText(panel().querySelector('h4'))).toBe('Produce')
     expect(readThingNames()).toEqual(['Flour', 'Rice', 'Salt'])
     expect(readText(listThingRows()[0]!)).toBe('Flour, 1 cup')
     expect(confirm().textContent!.trim()).toBe('Add 3 things')

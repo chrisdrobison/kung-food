@@ -4496,6 +4496,18 @@ export type ShoppingContributionDetail = {
 };
 
 /**
+ * The amount to buy, set by the household. All left out puts the sum of the contributions back.
+ */
+export type ShoppingItemAmount = {
+    quantity?: null | Fraction;
+    quantityTo?: null | Fraction;
+    /**
+     * A unit code such as `g` or `cup`. Left out for a count. Only with `quantity`.
+     */
+    unit?: null | string;
+};
+
+/**
  * Whether an item is checked off.
  */
 export type ShoppingItemChecked = {
@@ -4522,7 +4534,7 @@ export type ShoppingItemDetail = {
      */
     checked: boolean;
     /**
-     * What the contributions come to, worked out when the list is read.
+     * What to buy: what the contributions come to, worked out when the list is read, or the amount the household set.
      */
     amount: ShoppingAmountDetail;
     /**
@@ -4533,6 +4545,7 @@ export type ShoppingItemDetail = {
      * The catalogue food the item was matched to when it was added. Absent when the catalogue did not know it.
      */
     foodId?: null | string;
+    needed?: null | ShoppingAmountDetail;
 };
 
 /**
@@ -13066,6 +13079,51 @@ export type SetShoppingItemCheckedResponses = {
 };
 
 export type SetShoppingItemCheckedResponse = SetShoppingItemCheckedResponses[keyof SetShoppingItemCheckedResponses];
+
+export type ChangeShoppingItemAmountData = {
+    /**
+     * The amount, or nothing for the sum.
+     */
+    body: ShoppingItemAmount;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The item's id.
+         */
+        itemId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/shopping-list/items/{itemId}/amount';
+};
+
+export type ChangeShoppingItemAmountErrors = {
+    /**
+     * The amount is not valid (`shopping-amount-invalid`). Or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such item on its list.
+     */
+    404: ProblemDetails;
+};
+
+export type ChangeShoppingItemAmountError = ChangeShoppingItemAmountErrors[keyof ChangeShoppingItemAmountErrors];
+
+export type ChangeShoppingItemAmountResponses = {
+    /**
+     * The list as it is now.
+     */
+    200: ShoppingListDetail;
+};
+
+export type ChangeShoppingItemAmountResponse = ChangeShoppingItemAmountResponses[keyof ChangeShoppingItemAmountResponses];
 
 export type DeleteShoppingItemData = {
     body?: never;

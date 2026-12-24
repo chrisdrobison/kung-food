@@ -44,3 +44,5 @@ Stores, aisle order per store, real-time sync and the offline queue, pantry subt
 3. **A foreign key from a contribution to its recipe.** Deleting a recipe would silently change what a member is about to buy.
 
 Added later: see [ADR 0123](0123-a-linked-recipes-ingredients-go-on-the-shopping-list.md).
+
+Added later: see [ADR 0177](0177-the-shopping-list-by-type-or-by-dinner.md): the app shows seven types or the dinners, ticked things are in a cart, and an amount can be changed.
