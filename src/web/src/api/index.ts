@@ -49,10 +49,11 @@ export function onHouseholdSuspended(listener: () => void) {
 const signInFailedType = 'urn:kungfood:problem:sign-in-failed'
 const householdSuspendedType = 'urn:kungfood:problem:household-suspended'
 
-api.interceptors.error.use((error, response) => {
+api.interceptors.error.use((error, response, request) => {
   if (!response) return error
   const problem = new ApiProblem(response.status, typeof error === 'object' ? (error as ProblemDetails) : undefined)
-  if (response.status === 401 && problem.type !== signInFailedType) unauthorizedListeners.forEach((listener) => listener())
+  const sessionEnded = response.status === 401 && problem.type !== signInFailedType
+  if (sessionEnded && !request?.signal.aborted) unauthorizedListeners.forEach((listener) => listener())
   if (response.status === 403 && problem.type === householdSuspendedType) suspendedListeners.forEach((listener) => listener())
   return problem
 })

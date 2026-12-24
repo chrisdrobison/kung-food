@@ -1,29 +1,31 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { getPendingAccountToken } from '@/features/invitations/pendingInvitation'
 import AppButton from '@/ui/AppButton.vue'
+import GoogleMark from './GoogleMark.vue'
 import { buildContinueWithGoogleUrl } from './googleSignIn'
+import { noteGooglePressed } from './lastSignIn'
 import { getReturnTarget } from './sessionGuard'
-import { useProvidersStore } from './useProvidersStore'
 
-const providers = useProvidersStore()
+const props = defineProps<{ filled?: boolean; off?: boolean }>()
 const route = useRoute()
-onMounted(() => providers.load())
+const variant = computed(() => (props.filled ? 'primary' : 'secondary'))
+const label = 'Continue with Google'
 </script>
 
 <template>
-  <div v-if="providers.google" class="space-y-4">
-    <div class="flex items-center gap-3 text-ink-muted" aria-hidden="true">
-      <span class="h-px flex-1 bg-line" />
-      <span>or</span>
-      <span class="h-px flex-1 bg-line" />
-    </div>
-    <form v-if="getPendingAccountToken()" method="post" action="/api/auth/google/sign-in">
-      <input type="hidden" name="returnUrl" :value="getReturnTarget(route)" />
-      <input type="hidden" name="invitation" :value="getPendingAccountToken()" />
-      <AppButton class="w-full" variant="secondary" label="Continue with Google" type="submit" />
-    </form>
-    <AppButton v-else class="w-full" variant="secondary" label="Continue with Google" external :to="buildContinueWithGoogleUrl(route)" />
-  </div>
+  <AppButton v-if="off" class="w-full" :variant="variant" disabled>
+    <span class="flex items-center gap-2.5"><GoogleMark :disc="filled" />{{ label }}</span>
+  </AppButton>
+  <form v-else-if="getPendingAccountToken()" method="post" action="/api/auth/google/sign-in" @submit="noteGooglePressed">
+    <input type="hidden" name="returnUrl" :value="getReturnTarget(route)" />
+    <input type="hidden" name="invitation" :value="getPendingAccountToken()" />
+    <AppButton class="w-full" :variant="variant" type="submit">
+      <span class="flex items-center gap-2.5"><GoogleMark :disc="filled" />{{ label }}</span>
+    </AppButton>
+  </form>
+  <AppButton v-else class="w-full" :variant="variant" external :to="buildContinueWithGoogleUrl(route)" @click="noteGooglePressed">
+    <span class="flex items-center gap-2.5"><GoogleMark :disc="filled" />{{ label }}</span>
+  </AppButton>
 </template>
