@@ -30,7 +30,7 @@ type App = Awaited<ReturnType<typeof mountRoutedApp>>
 async function fillIn(app: App) {
   app.type(app.input('Email'), 'cook@example.com')
   app.type(app.input('Your name'), 'Cook')
-  app.button('Create account with a passkey').click()
+  app.button('Create it with a passkey').click()
   await app.settle()
 }
 
@@ -71,6 +71,8 @@ describe('register page opened from a sign-up invite link', () => {
 
     expect(app.root.querySelector('h1')?.textContent).toBe("This invitation can't be used.")
     expect(text(app.root)).toContain('Ask the person who invited you for a new one.')
+    expect(text(app.root)).toContain('Have an account?')
+    expect([...app.root.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Sign in')?.getAttribute('href')).toBe('/sign-in')
     expect(app.root.querySelector('form')).toBeNull()
     expect(pendingSignUpInvite.read()).toBeNull()
     app.stop()
@@ -92,22 +94,24 @@ describe('register page opened from a sign-up invite link', () => {
     const finish = app.requests.find((r) => r.url.endsWith('/register/finish'))!
     expect(await begin.json()).toEqual({ email: 'cook@example.com', displayName: 'Cook', invitation: token })
     expect(finish.headers.get('X-KF-Invitation')).toBe(token)
-    await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
+    await vi.waitFor(() => expect(app.where().name).toBe('welcome'))
     expect(pendingSignUpInvite.read()).toBeNull()
     app.stop()
   })
 
   it('sends the token with a password', async () => {
     const app = await mountRoutedApp(`/register#${token}`, { ...ceremony, ...live })
+    app.button('Use a password instead').click()
+    await app.settle()
     app.type(app.input('Email'), 'cook@example.com')
     app.type(app.input('Your name'), 'Cook')
     app.type(app.input('Password'), 'correct horse battery')
-    app.button('Create account with a password').click()
+    app.button('Create account').click()
     await app.settle()
 
     const request = app.requests.find((r) => r.url.endsWith('/register/password'))!
     expect((await request.json()).invitation).toBe(token)
-    await vi.waitFor(() => expect(app.where().fullPath).toBe('/'))
+    await vi.waitFor(() => expect(app.where().name).toBe('welcome'))
     expect(pendingSignUpInvite.read()).toBeNull()
     app.stop()
   })

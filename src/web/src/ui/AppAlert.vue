@@ -3,10 +3,10 @@ import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
 import type { AppIconName } from './icons'
 
-const props = withDefaults(defineProps<{ tone?: 'bad' | 'caution' | 'good'; title?: string }>(), { tone: 'bad' })
+const props = withDefaults(defineProps<{ tone?: 'bad' | 'caution' | 'good'; title?: string; icon?: AppIconName }>(), { tone: 'bad' })
 
-const icon = computed<AppIconName>(() =>
-  props.tone === 'bad' ? 'lucide:triangle-alert' : props.tone === 'good' ? 'lucide:check' : 'lucide:info',
+const shownIcon = computed<AppIconName>(
+  () => props.icon ?? (props.tone === 'bad' ? 'lucide:triangle-alert' : props.tone === 'good' ? 'lucide:check' : 'lucide:info'),
 )
 const toneClass = computed(
   () =>
@@ -20,7 +20,7 @@ const toneClass = computed(
 
 <template>
   <div :role="tone === 'bad' ? 'alert' : 'status'" class="flex gap-3 rounded-lg border p-3" :class="toneClass">
-    <AppIcon :name="icon" class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+    <AppIcon :name="shownIcon" class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
     <div class="min-w-0">
       <p v-if="title" class="font-semibold">{{ title }}</p>
       <div><slot /></div>

@@ -137,6 +137,29 @@ describe('deleting your own account', () => {
     expect(findDialog()).toBeNull()
   })
 
+  it.each([
+    ['the sign-out answers', () => makeProblemResponse(401, 'unauthorised', 'Sign in.')],
+    [
+      'the sign-out fails',
+      () => {
+        throw new TypeError('Failed to fetch')
+      },
+    ],
+  ])('keeps nothing about the account on this device, also when %s', async (_name, signOut) => {
+    localStorage.setItem('kf-last-sign-in', JSON.stringify({ accountId: cook.id, name: 'Cook', way: 'passkey' }))
+    const app = await openOwnAccountPage([], { 'POST /api/auth/account/deletion': () => new Response(null, { status: 204 }), 'POST /api/auth/sign-out': signOut })
+
+    section(app).querySelector<HTMLButtonElement>('[data-delete-account-open]')!.click()
+    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    await vi.waitFor(() => expect(posts(app, '/api/auth/account/deletion')).toHaveLength(0))
+    await typeInto(cook.email)
+    await vi.waitFor(() => expect(press('Delete account').disabled).toBe(false))
+    press('Delete account').click()
+
+    await vi.waitFor(() => expect(localStorage.getItem('kf-last-sign-in')).toBeNull())
+    await vi.waitFor(() => expect(posts(app, '/api/auth/sign-out')).toHaveLength(1))
+  })
+
   it('shows what the server refuses with and stays', async () => {
     const app = await openOwnAccountPage([], {
       'POST /api/auth/account/deletion': () => makeProblemResponse(409, 'last-admin', 'The server needs at least one admin.'),
@@ -197,6 +220,7 @@ describe('deleting an account as an admin', () => {
   })
 
   it('deletes the account once its email is typed and reloads the list', async () => {
+    localStorage.setItem('kf-last-sign-in', JSON.stringify({ accountId: ana.id, name: 'Ana', way: 'passkey' }))
     let gone = false
     const app = await openAdminPage({
       [`POST /api/admin/accounts/${ben.id}/deletion`]: () => ((gone = true), new Response(null, { status: 204 })),
@@ -215,6 +239,7 @@ describe('deleting an account as an admin', () => {
     expect(await posts(app, `/api/admin/accounts/${ben.id}/deletion`)[0]!.json()).toEqual({ email: 'Ben@Example.test' })
     await vi.waitFor(() => expect(findMenuButton(app.root, `Actions for ${ben.email}`)).toBeFalsy())
     expect(app.where().path).toBe('/admin/accounts')
+    expect(JSON.parse(localStorage.getItem('kf-last-sign-in')!).accountId).toBe(ana.id)
   })
 
   it('signs an admin out after deleting their own account from the row', async () => {

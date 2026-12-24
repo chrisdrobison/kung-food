@@ -27,8 +27,8 @@ export const googleProblems = {
     message: "Ask the server's admin to enable it.",
   },
   'sign-ups-closed': {
-    title: 'This server is invite only.',
-    message: 'Ask someone on this server for an invitation.',
+    title: 'This server is invite only',
+    message: 'Ask someone who uses it for an invitation.',
   },
   'invitation-not-usable': {
     title: "This invitation can't be used.",

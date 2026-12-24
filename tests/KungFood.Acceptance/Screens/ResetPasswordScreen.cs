@@ -12,7 +12,7 @@ public sealed class ResetPasswordScreen(Device device)
     {
         await Expect(device.Page.GetByRole(AriaRole.Heading, new() { Name = "Set a new password" }))
             .ToBeVisibleAsync();
-        await device.Page.GetByLabel("New password").FillAsync(password);
+        await device.Page.GetByLabel("New password", new() { Exact = true }).FillAsync(password);
         await device.Page.GetByRole(AriaRole.Button, new() { Name = "Save password" }).ClickAsync();
     }
 }

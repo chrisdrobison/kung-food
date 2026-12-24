@@ -1,4 +1,4 @@
-import { h } from 'vue'
+import { h, nextTick } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { mountApp } from '@/test/mountApp'
 import AppField from './AppField.vue'
@@ -98,5 +98,33 @@ describe('AppField read-only', () => {
 
   it('shows no suffix by default', () => {
     expect(field({}).root.querySelector('[data-field-suffix]')).toBeNull()
+  })
+})
+
+describe('AppField for a password', () => {
+  const button = (wrapper: ReturnType<typeof field>) => wrapper.root.querySelector<HTMLButtonElement>('button')!
+
+  it('shows and hides what was typed with a button that never submits', async () => {
+    const wrapper = field({ label: 'Password', type: 'password', modelValue: 'correct horse' })
+    const input = wrapper.root.querySelector('input')!
+    expect(button(wrapper).getAttribute('aria-label')).toBe('Show password')
+    expect(button(wrapper).type).toBe('button')
+    expect(input.type).toBe('password')
+
+    button(wrapper).focus()
+    button(wrapper).click()
+    await nextTick()
+    expect(input.type).toBe('text')
+    expect(input.value).toBe('correct horse')
+    expect(button(wrapper).getAttribute('aria-label')).toBe('Hide password')
+    expect(document.activeElement).toBe(button(wrapper))
+
+    button(wrapper).click()
+    await nextTick()
+    expect(input.type).toBe('password')
+  })
+
+  it('has no such button on any other field', () => {
+    expect(field({ type: 'email' }).root.querySelector('button')).toBeNull()
   })
 })

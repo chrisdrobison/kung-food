@@ -136,6 +136,7 @@ const choices = [
       <AppField v-model="name" label="Name" hint="Optional" data-testid="gallery-name" />
       <AppField v-model="email" label="Email" type="email" required hint="We never share it" />
       <AppField model-value="" label="Password" type="password" error="Use at least 12 characters" />
+      <AppField model-value="correct horse" label="New password" type="password" />
       <AppField model-value="Locked" label="Disabled" disabled />
       <AppStepper class="max-w-64" name="gallery-servings" label="Servings" unit="servings" :value="`${servings}`" :fewer-disabled="servings <= 1" @fewer="servings--" @more="servings++" @commit="(text) => Number(text) >= 1 && (servings = Number(text))" />
       <AppSelect v-model="unit" label="Unit" :options="unitOptions" />
