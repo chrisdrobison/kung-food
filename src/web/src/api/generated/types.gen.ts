@@ -1724,6 +1724,10 @@ export type ImportDetail = {
      * The Google Drive file the import was read from. Absent unless the import came from Drive.
      */
     driveFileId?: null | string;
+    /**
+     * How many pictures the draft was read from can be shown, each at its source picture address: 1 for a photo, more for a Word file of pictures, 0 for everything else.
+     */
+    sourcePictures?: number | string;
 };
 
 /**
@@ -9851,6 +9855,48 @@ export type GetImportImageResponses = {
 };
 
 export type GetImportImageResponse = GetImportImageResponses[keyof GetImportImageResponses];
+
+export type GetImportSourcePictureData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The import's id.
+         */
+        importId: string;
+        /**
+         * The picture's place, from 0.
+         */
+        index: number;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/imports/{importId}/source-pictures/{index}';
+};
+
+export type GetImportSourcePictureErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such import in it, or the import has no such picture to show.
+     */
+    404: ProblemDetails;
+};
+
+export type GetImportSourcePictureError = GetImportSourcePictureErrors[keyof GetImportSourcePictureErrors];
+
+export type GetImportSourcePictureResponses = {
+    /**
+     * The picture.
+     */
+    200: string;
+};
+
+export type GetImportSourcePictureResponse = GetImportSourcePictureResponses[keyof GetImportSourcePictureResponses];
 
 export type ChooseImportRecipesData = {
     /**

@@ -11,6 +11,10 @@ export interface ImportPhotoFacts {
 const buildPreviewAddress = (householdId: string, importId: string, version: string) =>
   `/api/households/${householdId}/imports/${importId}/image?v=${encodeURIComponent(version)}`
 
+/** One of the pictures a draft was read from, by its place from 0. */
+export const buildSourcePictureAddress = (householdId: string, importId: string, index: number) =>
+  `/api/households/${householdId}/imports/${importId}/source-pictures/${index}`
+
 /**
  * What the review shows of the page's photo: nothing for an import with no photo, a quiet wait while it is copied, the preview
  * once it is kept and a quiet line when it could not be, which includes a wait that was given up (`searching` false).

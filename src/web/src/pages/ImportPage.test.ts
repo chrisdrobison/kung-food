@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImportDetail, ImportDraftDetail, ImportFailureCode, ImportDraftLineDetail, NewRecipe } from '@/api'
+import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
@@ -156,16 +157,18 @@ describe('an import of a file', () => {
     expect(app.root.querySelector('[data-import-source]')!.textContent).not.toContain('AI')
   })
 
-  it('shows a draft read from a photo with the file name, no text pane, and the AI notice', async () => {
+  it('shows a draft read from a scanned PDF with the file name, no text pane, no picture and the AI notice', async () => {
     const app = await openImportView({
-      fileName: 'card.jpg',
+      fileName: 'card.pdf',
+      sourcePictures: 0,
       text: null,
       draft: makeUnstructuredDraft({ method: 'ImageRead', sourceUrl: null, aiFilled: { title: true, ingredients: true, steps: true }, needsAiReview: true }),
     })
 
     const panel = app.root.querySelector('[data-source-panel]')!
     expect(panel.querySelector('h2')!.textContent).toBe('The file')
-    expect(panel.querySelector('[data-source-file]')!.textContent).toBe('card.jpg')
+    expect(panel.querySelector('[data-source-file]')!.textContent).toBe('card.pdf')
+    expect(panel.querySelector('img')).toBeNull()
     expect(panel.querySelector('[data-source-method]')).toBeNull()
     expect(panel.querySelector('[data-pasted-text]')).toBeNull()
     expect(panel.querySelector('[data-source-facts]')).toBeNull()
@@ -1097,6 +1100,8 @@ describe('the source of a draft', () => {
     ['The pasted text', 'Show the text', { kind: 'Text', url: null, snapshot: null, text: 'Stew' }, 'PastedText'],
     ["The file's text", 'Show the text', { kind: 'File', url: null, snapshot: null, text: 'Stew', fileName: 'stew.pdf' }, 'DocumentText'],
     ['The file', 'Show the file', { kind: 'File', url: null, snapshot: null, text: null, fileName: 'card.jpg' }, 'ImageRead'],
+    ['Your photo', 'Show the photo', { kind: 'File', url: null, snapshot: null, text: null, fileName: 'card.jpg', sourcePictures: 1 }, 'ImageRead'],
+    ['Your photos', 'Show the photos', { kind: 'File', url: null, snapshot: null, text: null, fileName: 'card.docx', sourcePictures: 2 }, 'ImageRead'],
   ] as const)('calls the source "%s" behind "%s"', async (name, label, over, method) => {
     const app = await openDetail({ ...over, draft: makeUnstructuredDraft({ method }) }, 390)
 
@@ -1150,5 +1155,227 @@ describe('the yield, times and notes of a draft', () => {
 
     const body = (await posted(app, recipes)[0]!.json()) as NewRecipe
     expect(body).toMatchObject({ yield: { amount: { numerator: 4, denominator: 1 }, unit: 'servings' }, prepMinutes: 10, notes: ['Keeps two days.'] })
+  })
+})
+
+describe('the photo a draft was read from', () => {
+  const pictureAddress = (index: number) => `/api/households/${householdId}/imports/${importId}/source-pictures/${index}`
+  const openPhoto = (sourcePictures: number, width = 1280, extra: Answers = {}) =>
+    open(
+      `/recipes/import/${importId}`,
+      {
+        [`GET ${imports}/${importId}`]: () =>
+          Response.json(
+            makeDetail({
+              kind: 'File',
+              url: null,
+              snapshot: null,
+              text: null,
+              fileName: 'card.jpg',
+              sourcePictures,
+              draft: makeUnstructuredDraft({ method: 'ImageRead', needsAiReview: true, aiFilled: { title: true, ingredients: true, steps: true } }),
+            }),
+          ),
+        ...extra,
+      },
+      width,
+    )
+  const findSheet = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+  const findPanel = (app: App) => app.root.querySelector<HTMLElement>('[data-source-panel]')!
+  const listImages = (within: ParentNode) => [...within.querySelectorAll<HTMLImageElement>('img')]
+  const findZoom = (within: ParentNode, name: 'Zoom in' | 'Zoom out') => within.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
+  const readZoom = (image: HTMLImageElement) => image.style.getPropertyValue('--kf-zoom')
+  const finish = async (app: App, image: HTMLImageElement, event: 'load' | 'error' = 'load') => {
+    image.dispatchEvent(new Event(event))
+    await app.settle()
+  }
+
+  it('stands beside the recipe from our own API, and the page says it was read from the photo', async () => {
+    const app = await openPhoto(1)
+    const panel = findPanel(app)
+
+    expect(panel.querySelector('h2')!.textContent).toBe('Your photo')
+    await vi.waitFor(() => expect(listImages(panel).map((image) => image.getAttribute('src'))).toEqual([pictureAddress(0)]))
+    expect(panel.textContent).toContain('Opening the photo…')
+    await finish(app, listImages(panel)[0]!)
+    expect(panel.textContent).not.toContain('Opening the photo…')
+    expect(panel.querySelector('[role="region"]')!.getAttribute('aria-label')).toBe('Your photo')
+    expect(panel.querySelector('[role="region"]')!.getAttribute('tabindex')).toBe('0')
+    expect(panel.querySelector('[data-source-file]')!.textContent).toBe('card.jpg')
+    expect(app.root.querySelector('[data-import-source]')!.textContent).toContain('Read from your photo by AI.')
+    expect(app.root.querySelector('[role="status"]')!.textContent).toContain('Check it against your photo, then save it.')
+  })
+
+  it('says what was not found in the photo', async () => {
+    const app = await openPhoto(1, 1280, {
+      [`GET ${imports}/${importId}`]: () =>
+        Response.json(makeDetail({ kind: 'File', url: null, fileName: 'card.jpg', sourcePictures: 1, draft: makeUnstructuredDraft({ method: 'ImageRead' }) })),
+    })
+
+    expect(findPanel(app).querySelector('[data-source-gaps] h3')!.textContent).toBe('Not found in the photo')
+  })
+
+  it.each([1024, 390])('opens in a panel at %i px, and closing it returns focus to the button', async (width) => {
+    const app = await openPhoto(1, width)
+    expect(listImages(document.body)).toEqual([])
+
+    app.button('Show the photo').focus()
+    app.button('Show the photo').click()
+
+    await vi.waitFor(() => expect(findSheet()?.querySelector('img')?.getAttribute('src')).toBe(pictureAddress(0)))
+    findSheet()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
+    await vi.waitFor(() => expect(findSheet()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(app.button('Show the photo')))
+  })
+
+  it.each(['load', 'error'] as const)('asks for the second picture only once the first has ended with %s', async (event) => {
+    const app = await openPhoto(2)
+    const panel = findPanel(app)
+
+    expect(panel.querySelector('h2')!.textContent).toBe('Your photos')
+    expect(app.root.querySelector('[data-import-source]')!.textContent).toContain('Read from your photos by AI.')
+    await vi.waitFor(() => expect(listImages(panel).map((image) => image.getAttribute('src'))).toEqual([pictureAddress(0)]))
+    await finish(app, listImages(panel)[0]!, event)
+
+    expect(listImages(panel).at(-1)!.getAttribute('src')).toBe(pictureAddress(1))
+    await finish(app, listImages(panel).at(-1)!)
+    expect([...panel.querySelectorAll('[role="region"]')].at(-1)!.getAttribute('aria-label')).toBe('Photo 2 of 2')
+  })
+
+  it('zooms to four times as wide and back, each button off at its end', async () => {
+    const app = await openPhoto(1)
+    const panel = findPanel(app)
+    await vi.waitFor(() => expect(listImages(panel)).toHaveLength(1))
+    const image = listImages(panel)[0]!
+    await finish(app, image)
+    const press = async (name: 'Zoom in' | 'Zoom out') => {
+      findZoom(panel, name).focus()
+      findZoom(panel, name).click()
+      await app.settle()
+    }
+
+    expect(findZoom(panel, 'Zoom out').disabled).toBe(true)
+    await press('Zoom in')
+    await press('Zoom in')
+    expect(readZoom(image)).toBe('4')
+    expect(findZoom(panel, 'Zoom in').disabled).toBe(true)
+    expect(document.activeElement).toBe(findZoom(panel, 'Zoom out'))
+
+    await press('Zoom out')
+    await press('Zoom out')
+    expect(readZoom(image)).toBe('1')
+    expect(findZoom(panel, 'Zoom out').disabled).toBe(true)
+    expect(document.activeElement).toBe(findZoom(panel, 'Zoom in'))
+  })
+
+  it('zooms in on a press of the picture, and at the largest goes back to the whole of it', async () => {
+    const app = await openPhoto(1)
+    const panel = findPanel(app)
+    await vi.waitFor(() => expect(listImages(panel)).toHaveLength(1))
+    const image = listImages(panel)[0]!
+    await finish(app, image)
+
+    const zooms: string[] = []
+    for (let times = 0; times < 3; times++) {
+      image.click()
+      await app.settle()
+      zooms.push(readZoom(image))
+    }
+
+    expect(zooms).toEqual(['2', '4', '1'])
+  })
+
+  it('scrolls the frame so that the middle stays in the middle for a button, and the pressed spot under the pointer', async () => {
+    const app = await openPhoto(1)
+    const panel = findPanel(app)
+    await vi.waitFor(() => expect(listImages(panel)).toHaveLength(1))
+    const image = listImages(panel)[0]!
+    await finish(app, image)
+    const frame = panel.querySelector<HTMLElement>('[role="region"]')!
+    Object.defineProperties(frame, { clientWidth: { value: 300 }, clientHeight: { value: 400 } })
+    // At 1 a scrollbar takes 60 px, so the first step makes the picture 2.5 times as wide.
+    const measure = () => ({ 1: 240, 2: 600, 4: 1200 })[readZoom(image)]
+    Object.defineProperties(image, { offsetWidth: { get: measure }, offsetHeight: { get: measure } })
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 200, 300, 400))
+
+    findZoom(panel, 'Zoom in').click()
+    await app.settle()
+    expect([frame.scrollLeft, frame.scrollTop]).toEqual([225, 100])
+
+    image.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 1000, clientY: 250 }))
+    await app.settle()
+    expect([frame.scrollLeft, frame.scrollTop]).toEqual([550, 250])
+  })
+
+  it('does nothing when a picture arrives after its panel was closed', async () => {
+    const app = await openPhoto(1, 390)
+    app.button('Show the photo').click()
+    await vi.waitFor(() => expect(findSheet()?.querySelector('img')).toBeTruthy())
+    const image = findSheet()!.querySelector('img')!
+    findSheet()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
+    await vi.waitFor(() => expect(findSheet()).toBeNull())
+    const problems: unknown[] = []
+    const note = (event: ErrorEvent) => {
+      event.preventDefault()
+      problems.push(event.error)
+    }
+    window.addEventListener('error', note)
+
+    image.dispatchEvent(new Event('load'))
+
+    window.removeEventListener('error', note)
+    expect(problems).toEqual([])
+  })
+
+  it('says a photo could not be shown when the household cannot be found, and looks again on request', async () => {
+    const app = await openPhoto(1, 390)
+    vi.spyOn(useHouseholdStore(), 'resolve').mockRejectedValueOnce(new Error('offline'))
+    app.button('Show the photo').click()
+
+    await vi.waitFor(() => expect(findSheet()?.textContent).toContain('The photo could not be shown.'))
+    expect(findSheet()!.querySelector('img')).toBeNull()
+    ;[...findSheet()!.querySelectorAll('button')].find((button) => button.textContent!.trim() === 'Try again')!.click()
+
+    await vi.waitFor(() => expect(findSheet()!.querySelector('img')?.getAttribute('src')).toBe(pictureAddress(0)))
+  })
+
+  it('names the group of each of several pictures, so their buttons can be told apart', async () => {
+    const app = await openPhoto(2)
+
+    expect([...findPanel(app).querySelectorAll('[role="group"]')].map((group) => group.getAttribute('aria-label'))).toEqual(['Photo 1 of 2', 'Photo 2 of 2'])
+  })
+
+  it('says a picture could not be shown, asks for it again on request, and leaves the recipe to be saved', async () => {
+    const created = { ...soup, id: 'new-recipe', title: 'Buttermilk Pancakes' }
+    const app = await openPhoto(1, 1280, {
+      [`POST ${recipes}`]: () => Response.json(created, { status: 201 }),
+      [`GET ${recipes}/new-recipe`]: () => Response.json(created),
+    })
+    const panel = findPanel(app)
+    await vi.waitFor(() => expect(listImages(panel)).toHaveLength(1))
+    const first = listImages(panel)[0]!
+    await finish(app, first, 'error')
+
+    expect(panel.textContent).toContain('The photo could not be shown.')
+    expect(listImages(panel)).toEqual([])
+    app.button('Try again').focus()
+    app.button('Try again').click()
+    await app.settle()
+
+    expect(document.activeElement).toBe(panel.querySelector('[role="group"]'))
+    expect(listImages(panel)).toHaveLength(1)
+    expect(listImages(panel)[0]).not.toBe(first)
+    expect(listImages(panel)[0]!.getAttribute('src')).toBe(pictureAddress(0))
+    expect(panel.textContent).toContain('Opening the photo…')
+    app.type(app.input('Title'), 'Pancakes, my way')
+    await pressAndWait(app.button('Save recipe'))
+    expect(((await posted(app, recipes)[0]!.json()) as NewRecipe).title).toBe('Pancakes, my way')
+  })
+
+  it('asks for no picture of a scanned PDF', async () => {
+    const app = await openPhoto(0)
+
+    expect(findPanel(app).querySelector('h2')!.textContent).toBe('The file')
+    expect(listImages(app.root)).toEqual([])
   })
 })

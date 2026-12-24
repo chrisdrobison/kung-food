@@ -63,7 +63,7 @@ public class ImportFilesOverTheApi
         await Assert
             .That(detail.GetRawText())
             .IsEqualTo(
-                $$"""{"id":"{{ImportId}}","url":null,"state":"Queued","startedBy":"{{Sam}}","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"snapshot":{"finalUrl":null,"fetchedAt":"2026-12-09T12:00:00+00:00","sha256":"ab","contentType":"application/pdf","sizeBytes":3},"draft":null,"duplicates":[],"recipeId":null,"recipeDeletedAt":null,"kind":"File","text":null,"fileName":"stew.pdf"}"""
+                $$"""{"id":"{{ImportId}}","url":null,"state":"Queued","startedBy":"{{Sam}}","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"snapshot":{"finalUrl":null,"fetchedAt":"2026-12-09T12:00:00+00:00","sha256":"ab","contentType":"application/pdf","sizeBytes":3},"draft":null,"duplicates":[],"recipeId":null,"recipeDeletedAt":null,"kind":"File","text":null,"fileName":"stew.pdf","sourcePictures":0}"""
             );
     }
 
