@@ -207,6 +207,58 @@ describe('headings', () => {
     expect(names(editor)).toEqual(['Soup', ''])
   })
 
+  it('keeps an import’s emptied unnamed group through Undo while a new heading is open', () => {
+    const { draft } = createRecipeEditor(soup)
+    for (const group of draft.ingredientGroups) delete group.id
+    draft.ingredientGroups[1]!.name = ''
+    const editor = createRecipeEditor({ importId: 'i', draft })
+    const heading = editor.addHeading('ingredient')
+    editor.stepLine(lineAt(editor, 1, 0), 1)
+    editor.addTag('Winter')
+    editor.undo(heading.key)
+    editor.discardIfBlank('ingredient-heading', heading.key)
+    expect(texts(editor)[1]).toEqual(['1 tbsp oil'])
+    expect(editor.dirty.value).toBe(false)
+  })
+
+  it('keeps a blank heading that is open through Undo', () => {
+    const editor = createRecipeEditor(soup)
+    const heading = editor.addHeading('ingredient')
+    editor.addTag('Winter')
+    editor.undo(heading.key)
+    expect(names(editor)).toEqual(['Soup', 'Finish', ''])
+  })
+
+  it('joins the lines of a pasted heading whose name is cleared', () => {
+    const editor = createRecipeEditor(soup)
+    editor.paste(groupAt(editor, 1), lineAt(editor, 1, 0), '2 eggs\nSauce:\n1 cup cream')
+    const sauce = groupAt(editor, 2)
+    editor.set(sauce, 'name', '')
+    editor.discardIfBlank('ingredient-heading', sauce.key)
+    expect(names(editor)).toEqual(['Soup', 'Finish'])
+    expect(texts(editor)[1]).toContain('1 cup cream')
+  })
+
+  it('keeps the first lines of a recipe stored with none apart from a heading moved above them', () => {
+    const editor = createRecipeEditor({ ...soup, ingredientGroups: [] })
+    editor.setLineText(editor.addToLastGroup('ingredient') as Parameters<typeof editor.setLineText>[0], '1 cup flour')
+    const sauce = editor.addHeading('ingredient')
+    editor.set(sauce, 'name', 'Sauce')
+    editor.setLineText(editor.addLine(groupAt(editor, 1)), '1 cup cream')
+    editor.stepIngredientGroup(groupAt(editor, 1), -1)
+    editor.check()
+    expect(texts(editor)).toEqual([['1 cup cream'], ['1 cup flour']])
+  })
+
+  it('keeps a blank heading at the top out of a named one after it', () => {
+    const editor = createRecipeEditor(soup)
+    const heading = editor.splitAt('ingredient', lineAt(editor, 0, 2).key)!
+    editor.stepIngredientGroup(groupAt(editor, 1), -1)
+    editor.discardIfBlank('ingredient-heading', heading.key)
+    expect(names(editor)).toEqual(['', 'Soup', 'Finish'])
+    expect(editor.changes.value).toBe(1)
+  })
+
   it('sends no group for a recipe stored with none when an added one is left empty', () => {
     const editor = createRecipeEditor({ ...soup, stepGroups: [] })
     const step = editor.addToLastGroup('step')

@@ -62,6 +62,7 @@ describe('reading a time', () => {
     ['1 hour, 15 minutes', 75],
     ['1 hr 15', 75],
     ['1h15', 75],
+    ['1:30', 90],
     ['1 hour and 5 minutes', 65],
     ['10080', 10080],
     ['', null],
@@ -69,7 +70,7 @@ describe('reading a time', () => {
     expect(readTime(text)).toEqual({ ok: true, minutes })
   })
 
-  it.each(['soon', '0', '1.5', '10081', '-3', '1 hr soon'])('refuses %s', (text) => {
+  it.each(['soon', '0', '1.5', '10081', '-3', '1 hr soon', '1 to 2 hours', '1:75'])('refuses %s', (text) => {
     expect(readTime(text)).toEqual({ ok: false })
   })
 })

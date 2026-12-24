@@ -9,6 +9,9 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { pressAndWait } from '@/test/pressAndWait'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 
+const drag = vi.hoisted(() => ({ active: false }))
+vi.mock('@/ui/sortable', async (load) => ({ ...(await load<typeof import('@/ui/sortable')>()), isDragging: () => drag.active }))
+
 const recipes = `/api/households/${householdId}/recipes`
 type App = Awaited<ReturnType<typeof mountRoutedApp>>
 const mounted: App[] = []
@@ -181,6 +184,7 @@ describe('the recipe page as the editor', () => {
     expect(findField<HTMLTextAreaElement>(app.root, 'stepGroups[0].steps[1]').value).toBe('Add the lentils. (olive oil)')
     await pressButton(app.root, 'Take olive oil off this step')
     expect(findNamedButton(app.root, 'Take olive oil off this step')).toBeUndefined()
+    expect(document.activeElement).toBe(findField(app.root, 'stepGroups[0].steps[1]'))
   })
 
   it('starts a new recipe with one blank line open, without taking the focus', async () => {
@@ -254,6 +258,25 @@ describe('the recipe page as the editor', () => {
     await pressKey(document.activeElement!, 'z', { ctrlKey: true })
     expect(findBarWords(app.root)).toContain('1 change')
     expect(document.activeElement?.hasAttribute('data-page-heading')).toBe(true)
+  })
+
+  it('leaves the focus in an open field when Ctrl+Z takes the last change back', async () => {
+    const app = await open({})
+    await typeInto(findField(app.root, 'title'), 'Stew')
+    await openRow(app.root, 'Edit 4 garlic')
+    await pressKey(document.activeElement!, 'z', { ctrlKey: true })
+    expect(findField(app.root, 'title').value).toBe(soup.title)
+    expect(document.activeElement?.getAttribute('name')).toBe('ingredientGroups[0].lines[1].text')
+  })
+
+  it('does not undo while a row is being dragged', async () => {
+    const app = await open({})
+    await typeInto(findField(app.root, 'title'), 'Stew')
+    findField(app.root, 'title').blur()
+    drag.active = true
+    await pressKey(document.body, 'z', { ctrlKey: true })
+    drag.active = false
+    expect(findField(app.root, 'title').value).toBe('Stew')
   })
 
   it('takes the messages of a refused save away with Undo', async () => {

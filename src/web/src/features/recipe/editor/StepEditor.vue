@@ -65,6 +65,11 @@ function putHeadingAbove() {
 }
 
 const pick = (option: MentionOption, mention: Mention) => props.editor.linkLine(props.step, mention, option.id)
+function unlink(lineKey: string) {
+  props.editor.unlinkIngredient(props.step, lineKey)
+  return open.openItem('step', props.step.key)
+}
+
 const move = (delta: Delta) => steps.stepItem(props.step, delta)
 const remove = () => open.remove(props.step.key, () => props.editor.removeStep(props.group, props.step))
 
@@ -119,7 +124,7 @@ function onKeydown(event: KeyboardEvent) {
         <ul v-if="chips.length > 0" :aria-label="`Ingredients linked in step ${number}`" class="contents">
           <li v-for="chip in chips" :key="chip.key" class="inline-flex min-h-9 items-center rounded-full bg-surface pl-3 ring-1 ring-line-strong">
             <span class="break-words">{{ chip.words }}</span>
-            <AppIconButton icon="lucide:x" :label="`Take ${chip.name} off this step`" @click="editor.unlinkIngredient(step, chip.key)" />
+            <AppIconButton icon="lucide:x" :label="`Take ${chip.name} off this step`" @click="unlink(chip.key)" />
           </li>
         </ul>
         <span v-for="(timer, at) in timers" :key="at" class="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface px-3 ring-1 ring-line-strong" data-step-timer>

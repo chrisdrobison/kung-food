@@ -6,6 +6,7 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppSortable from '@/ui/AppSortable.vue'
+import { isDragging } from '@/ui/sortable'
 import { useErrorToast } from '@/ui/useErrorToast'
 import LastCookNote from '../LastCookNote.vue'
 import RecipePhotoArea from '../photo/RecipePhotoArea.vue'
@@ -79,9 +80,10 @@ useErrorToast(
   () => alert.value?.title,
 )
 
-/** Focuses the page's heading when what had the focus is gone. */
-function keepFocus(gone = !root.value?.contains(document.activeElement)) {
-  if (gone) root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
+/** Focuses the page's heading when what had the focus is gone or switched off. */
+function keepFocus() {
+  const focused = document.activeElement
+  if (!root.value?.contains(focused) || focused?.matches(':disabled')) root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
 }
 
 async function reload() {
@@ -109,7 +111,7 @@ async function undo() {
   await nextTick()
   if (result.target) findChanged(result.target)?.scrollIntoView?.({ block: 'nearest' })
   const left = editor.changes.value
-  keepFocus(left === 0 || undefined)
+  keepFocus()
   announce(`Undone. ${left === 0 ? 'No changes' : formatPlural(left, 'change')} left.`)
 }
 
@@ -121,7 +123,7 @@ function onKeydown(event: KeyboardEvent) {
   const typing = target.matches?.('input, textarea') && (editor.isTyping() || (target.name === 'tags' && target.value !== ''))
   if (typing) return
   event.preventDefault()
-  void undo()
+  if (!isDragging()) void undo()
 }
 
 const leaveQuestion = 'Leave without saving? What you changed here will be lost.'

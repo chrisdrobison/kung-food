@@ -264,6 +264,7 @@ describe('editing a recipe', () => {
     app.button('Load the latest version').click()
     await vi.waitFor(() => expect(app.input('Title').value).toBe('Their soup'))
     expect(app.root.textContent).not.toContain('Someone else saved this recipe first')
+    await vi.waitFor(() => expect(document.activeElement?.hasAttribute('data-page-heading')).toBe(true))
   })
 
   it('does not open for editing from the copy saved on the device', async () => {

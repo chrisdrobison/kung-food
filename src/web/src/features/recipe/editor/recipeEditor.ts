@@ -291,7 +291,9 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
   const importId = imported?.importId
   const ai = imported?.ai
   const draft = reactive<RecipeDraft>(imported ? imported.draft : detail ? toDraft(detail) : createBlankDraft())
+  /** The groups made here by a heading, and those that hold the first rows of a recipe stored with none. */
   const madeGroups = new Set<string>()
+  const firstGroups = new Set<string>()
   const takeSnapshot = () => buildSnapshot(draft, madeGroups)
   const baseline = ref(takeSnapshot())
   let version: RecipeDetail['version'] | null = detail?.version ?? null
@@ -499,7 +501,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
     const groups = listGroups(list)
     if (groups.length === 0) {
       const group = createGroup(list)
-      madeGroups.add(group.key)
+      firstGroups.add(group.key)
       groups.push(group)
     }
     return groups[groups.length - 1]!
@@ -567,25 +569,29 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
         }
       }
       const created = block.groups.map(({ name, lines }) => ({ key: createKey(), name, lines: lines.map(buildPastedLine) }))
+      for (const { key } of created) madeGroups.add(key)
       draft.ingredientGroups.splice(draft.ingredientGroups.indexOf(group) + 1, 0, ...created)
       return { lines: block.rows - created.length, groups: created.length }
     }, line.key)
   }
 
-  /** Drops what is blank, keeping a last row that is open so no other row changes place. */
-  function pruneBlanks(openKey?: string) {
+  /** Drops the blank rows, keeping a last one that is open so no other row changes place. */
+  function pruneBlankRows(openKey?: string) {
     const keepRows = <T extends { key: string; text: string }>(rows: T[]) =>
       rows.filter((row, at) => !isBlank(row.text) || (row.key === openKey && at === rows.length - 1))
     for (const group of draft.ingredientGroups) group.lines = keepRows(group.lines)
     for (const group of draft.stepGroups) group.steps = keepRows(group.steps)
     draft.notes = keepRows(draft.notes)
+    pruneLinks()
+  }
+
+  function pruneEmptyGroups() {
     const keep = <G extends { key: string; id?: string; name: string }>(groups: G[], count: (group: G) => number) => {
       const kept = groups.filter((group) => !isEmptyNewGroup(group, count(group)))
-      return kept.length > 0 ? kept : groups.slice(0, 1).filter((group) => !madeGroups.has(group.key))
+      return kept.length > 0 ? kept : groups.slice(0, 1).filter((group) => !madeGroups.has(group.key) && !firstGroups.has(group.key))
     }
     draft.ingredientGroups = keep(draft.ingredientGroups, (group) => group.lines.length)
     draft.stepGroups = keep(draft.stepGroups, (group) => group.steps.length)
-    pruneLinks()
   }
 
   function joinHeadings(openKey?: string) {
@@ -598,7 +604,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
     const undone = history.undo()
     if (undone) {
       joinHeadings(openKey)
-      pruneBlanks(openKey)
+      pruneBlankRows(openKey)
       history.settle()
     }
     return undone
@@ -607,7 +613,8 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
   /** Drops what is blank, then names what stops a save. Nothing is sent while this returns a problem. */
   function check(openKey?: string): FieldProblem[] {
     joinHeadings()
-    pruneBlanks(openKey)
+    pruneBlankRows(openKey)
+    pruneEmptyGroups()
     const problems: FieldProblem[] = []
     if (isBlank(draft.title)) problems.push({ field: 'title', message: 'Enter a title for the recipe.' })
     draft.ingredientGroups.forEach((group, g) =>

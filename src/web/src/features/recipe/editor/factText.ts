@@ -64,11 +64,12 @@ function readHours(text: string | undefined) {
   return reading.ok && reading.amount && !reading.amount.hi ? Number(reading.amount.lo.n * 60n) / Number(reading.amount.lo.d) : NaN
 }
 
-/** Reads "45", "45 min", "1 hr 15 min" or "1 1/2 hours" as whole minutes. */
+/** Reads "45", "45 min", "1 hr 15 min", "1:15" or "1 1/2 hours" as whole minutes. */
 export function readTime(text: string): TimeReading {
   const trimmed = text.trim()
   if (trimmed === '') return { ok: true, minutes: null }
+  const clock = /^(\d+):([0-5]\d)$/.exec(trimmed)
   const match = timePattern.exec(trimmed)
-  const minutes = match ? readHours(match[1]) + Number(match[2] ?? 0) : NaN
+  const minutes = clock ? Number(clock[1]) * 60 + Number(clock[2]) : match ? readHours(match[1]) + Number(match[2] ?? 0) : NaN
   return Number.isInteger(minutes) && minutes >= 1 && minutes <= MINUTES_MAX ? { ok: true, minutes } : { ok: false }
 }
