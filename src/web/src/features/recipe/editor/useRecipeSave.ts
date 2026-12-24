@@ -4,7 +4,7 @@ import { ApiProblem } from '@/api'
 import { focusFirstError } from '@/features/session/focusFirstError'
 import type { HeldPhoto } from '../photo/useHeldPhoto'
 import { toFailure, saveNewRecipe, sendRecipePhotoChange } from '../recipeSource'
-import type { FieldProblem, RecipeEditor } from './recipeEditor'
+import type { FieldProblem, RecipeCreation, RecipeEditor } from './recipeEditor'
 import { type RecipeEditorTarget, ownRecipeTarget } from './recipeEditorTarget'
 
 export interface SaveAlert {
@@ -36,6 +36,7 @@ export function useRecipeSave(
   target: RecipeEditorTarget = ownRecipeTarget,
   /** Opens what holds a refused field, so the field is there to focus, and says which row is open. */
   opened: { reveal: (errorKeys: string[]) => void; key: () => string | undefined } = { reveal: () => undefined, key: () => undefined },
+  creation?: RecipeCreation,
 ) {
   let savedId = recipeId
   const working = ref(false)
@@ -99,13 +100,21 @@ export function useRecipeSave(
     working.value = true
     try {
       if (!photoOnly) {
+        const made = savedId ? undefined : editor.toNewRecipe()
+        if (made) creation?.stopReading()
         let saved
         try {
-          saved = savedId ? await target.save(savedId, editor.toUpdatedRecipe()) : await saveNewRecipe(editor.toNewRecipe())
+          saved = made ? await saveNewRecipe(made) : await target.save(savedId!, editor.toUpdatedRecipe())
         } catch (error) {
+          if (made) creation?.resumeReading()
           return handleRefusal(error)
         }
         savedId = saved.id
+        if (made) {
+          creation?.notePhotoOutcome(made.keepPhoto === true)
+          // The recipe was made without the photo, so there is none to delete.
+          if (made.keepPhoto === false && photo?.removal.value) photo.clear()
+        }
         if (photo?.pending.value) editor.reset(saved)
         else editor.markSaved()
       }
