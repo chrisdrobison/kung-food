@@ -58,12 +58,25 @@ public sealed class PantryScreen(Device device)
         await SaveFromAddBoxAsync(location, () => AddField.PressAsync("Enter"));
     }
 
+    /// <summary>Puts the field to add in use, which shows where to add to, and chooses the location there.</summary>
     private async Task ChooseAddPlaceAsync(string location)
     {
-        var place = Page.GetByRole(AriaRole.Group, new() { Name = "Add to" })
-            .GetByRole(AriaRole.Button, new() { Name = location, Exact = true });
-        if (await place.CountAsync() > 0)
-            await place.ClickAsync();
+        await UseAddFieldAsync();
+        if (await Page.Locator("[data-pantry-location]").CountAsync() > 1)
+            await Page.GetByRole(AriaRole.Group, new() { Name = "Add to" })
+                .GetByRole(AriaRole.Button, new() { Name = location, Exact = true })
+                .ClickAsync();
+    }
+
+    /// <summary>Clicks into the field, which on a phone is behind the + button.</summary>
+    private async Task UseAddFieldAsync()
+    {
+        var plus = Page.Locator("[data-pantry-add-open]");
+        await Expect(plus.Or(AddField).First).ToBeVisibleAsync();
+        if (await plus.CountAsync() > 0)
+            await plus.ClickAsync();
+        else
+            await AddField.ClickAsync();
     }
 
     private async Task SaveFromAddBoxAsync(string location, Func<Task> save)
@@ -76,6 +89,8 @@ public sealed class PantryScreen(Device device)
         if (await done.CountAsync() == 0)
         {
             await Toasts.ShouldSayAsync(device, $"to {location}.");
+            // Leaving the field closes what floats over the rows.
+            await AddField.BlurAsync();
             return;
         }
         await Expect(Page.Locator("[data-pantry-add-said]")).ToContainTextAsync($"to {location}.");
@@ -86,6 +101,7 @@ public sealed class PantryScreen(Device device)
     public async Task SearchInAddBoxAsync(string search)
     {
         _firstLocationTop = await MeasureFirstLocationTopAsync();
+        await UseAddFieldAsync();
         await AddField.FillAsync(search);
         await Expect(FirstResult).ToBeVisibleAsync();
     }
@@ -107,31 +123,37 @@ public sealed class PantryScreen(Device device)
 
     private ILocator FirstResult => Page.Locator("[data-pantry-food-result]").First;
 
+    /// <summary>Presses the row's state until it is the one wanted, and waits for that to be sent.</summary>
     public async Task SetStateAsync(string foodId, string state)
     {
-        await FindRow(foodId).Locator("[data-pantry-state]").ClickAsync();
+        var row = FindRow(foodId);
         await device.Page.RunAndWaitForResponseAsync(
-            () =>
-                device
-                    .Page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = state, Exact = true })
-                    .ClickAsync(),
-            response => response.Url.EndsWith("/state", StringComparison.Ordinal)
+            async () =>
+            {
+                for (var i = 0; i < 2 && await row.GetAttributeAsync("data-state") != state; i++)
+                    await row.Locator("[data-pantry-state]").ClickAsync();
+            },
+            response =>
+                response.Url.EndsWith("/state", StringComparison.Ordinal)
+                && (response.Request.PostData?.Contains($"\"{state}\"") ?? false)
         );
     }
 
+    /// <summary>Moves the item from its panel, and closes the panel.</summary>
     public async Task MoveAsync(string foodId, string location)
     {
-        await FindRow(foodId).Locator("[data-pantry-menu]").ClickAsync();
+        await FindRow(foodId).Locator("[data-pantry-open]").ClickAsync();
+        var panel = device.Page.GetByRole(AriaRole.Dialog);
         await device.Page.RunAndWaitForResponseAsync(
             () =>
-                device
-                    .Page.GetByRole(
-                        AriaRole.Menuitem,
-                        new() { Name = $"Move to {location}", Exact = true }
-                    )
+                panel
+                    .Locator("[data-pantry-panel-places]")
+                    .GetByRole(AriaRole.Radio, new() { Name = location, Exact = true })
                     .ClickAsync(),
             response => response.Url.EndsWith("/location", StringComparison.Ordinal)
         );
+        await device.Page.Keyboard.PressAsync("Escape");
+        await Expect(panel).ToHaveCountAsync(0);
     }
 
     public async Task LocationsShouldSitSideBySideAsync()

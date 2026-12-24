@@ -14,13 +14,13 @@ function formatShortDate(date: string, today: string) {
   return `${day} ${months[month! - 1]}${sameYear ? '' : ` ${year}`}`
 }
 
-/** What a stock's use-by date says on the row, by calendar days on this device: both dates are `yyyy-MM-dd`. Null when there is no date. */
+/** What a stock's use-by date says, by calendar days on this device: both dates are `yyyy-MM-dd`. Null when there is no date. */
 export function formatUseByWords(useBy: string | null | undefined, today: string): { text: string; tone: UseByTone } | null {
   if (!useBy) return null
   const days = toDayNumber(useBy) - toDayNumber(today)
   if (days < 0) return { text: `Use-by date was ${formatShortDate(useBy, today)}`, tone: 'bad' }
-  if (days === 0) return { text: 'Use by today', tone: 'caution' }
+  if (days === 0) return { text: 'Use today', tone: 'bad' }
   if (days === 1) return { text: 'Use by tomorrow', tone: 'caution' }
-  if (days <= 6) return { text: `Use by ${getWeekday(useBy)}`, tone: 'muted' }
+  if (days <= 6) return { text: `Use by ${getWeekday(useBy)}`, tone: 'caution' }
   return { text: `Use by ${formatShortDate(useBy, today)}`, tone: 'muted' }
 }

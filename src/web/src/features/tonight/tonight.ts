@@ -1,12 +1,12 @@
 import type { PantryDetail, PlannedEaterDetail, PlannedMealDetail, RecipePantryFitDetail, ShoppingListDetail } from '@/api'
 import { toDayNumber } from '@/features/cookLog/cookLog'
+import { listDueSoonStocks } from '@/features/pantry/pantryTiles'
 import { getWeekday } from '@/features/pantry/pantryUseBy'
 import { compareByPlace, isAwaitingOutcome } from '@/features/planning/plannedMeals'
 import { addDays, getMonday } from '@/features/planning/weekDates'
 import { groupByType } from '@/features/shopping/shoppingTypes'
 
 const daysAsked = 7
-const dueSoonDays = 7
 const daysAhead = 5
 const namesShown = 3
 
@@ -115,15 +115,13 @@ function describeUseBy(useBy: string, today: string): Pick<FoodToUse, 'words' | 
   return { words: getWeekday(useBy), rowWords: `Use ${getWeekday(useBy)}`, tone: 'muted' }
 }
 
-/** The three foods to use soonest among those due in the next 7 days, today counted, or past, and not out, and how many more there are. */
+/** The three foods to use soonest among those due, and how many more there are. */
 export function listUseSoon(pantry: PantryDetail, today: string): { foods: FoodToUse[]; more: number } {
-  const last = addDays(today, dueSoonDays - 1)
-  const due = pantry.locations
-    .flatMap((location) => location.stock.map((stock) => ({ stock, location: location.name.toLowerCase() })))
-    .filter(({ stock }) => stock.state !== 'Out' && !!stock.useBy && stock.useBy <= last)
-    .sort((a, b) => a.stock.useBy!.localeCompare(b.stock.useBy!) || a.stock.name.localeCompare(b.stock.name))
+  const due = listDueSoonStocks(pantry, today)
   return {
-    foods: due.slice(0, namesShown).map(({ stock, location }) => ({ id: stock.id, name: stock.name, location, ...describeUseBy(stock.useBy!, today) })),
+    foods: due
+      .slice(0, namesShown)
+      .map(({ stock, location }) => ({ id: stock.id, name: stock.name, location: location.name.toLowerCase(), ...describeUseBy(stock.useBy!, today) })),
     more: Math.max(0, due.length - namesShown),
   }
 }

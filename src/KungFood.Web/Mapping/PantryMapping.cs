@@ -33,6 +33,21 @@ internal static class PantryMapping
             ]
         );
 
+    public static PantryStockRecipesDetail ToDetail(
+        this IReadOnlyList<PantryStockRecipe> recipes
+    ) =>
+        new([
+            .. recipes.Select(r => new PantryStockRecipeItem(
+                r.Listing.Id,
+                r.Listing.Title,
+                r.Listing.Photo?.ToDetail(),
+                r.Listing.ShownMinutes,
+                r.Shortfall.Missing,
+                r.Shortfall.Substituted,
+                r.Shortfall.Unrecognised
+            )),
+        ]);
+
     public static RecipePantryFitDetail ToDetail(this RecipePantryFit fit) =>
         new(
             fit.Stocked,

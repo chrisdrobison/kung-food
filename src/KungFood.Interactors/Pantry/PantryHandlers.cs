@@ -107,6 +107,33 @@ public static class PantryHandlers
         );
     }
 
+    public static async Task<Result<IReadOnlyList<PantryStockRecipe>>> Handle(
+        ListRecipesUsingPantryStock query,
+        IPantryRepository pantry,
+        IRecipeRepository recipes,
+        IEaterRepository eaters,
+        IFoodCatalogue foods,
+        CancellationToken cancellationToken
+    )
+    {
+        var household = query.Caller.HouseholdId;
+        var stocked = await pantry.GetAsync(household, cancellationToken);
+        if (PantryRules.FindStock(stocked, query.StockId) is not { } stock)
+            return Result.Fail<IReadOnlyList<PantryStockRecipe>>(new NoSuchPantryStock());
+        return Result.Ok(
+            PantryStockRecipes.ChooseRecipes(
+                stock,
+                stocked,
+                await recipes.ListIngredientLinesAsync(household, cancellationToken),
+                await recipes.ListAsync(household, cancellationToken: cancellationToken),
+                await foods.GetAsync(cancellationToken),
+                Substitutes.Curated.Without(
+                    await ListExcludedFoodsAsync(household, eaters, cancellationToken)
+                )
+            )
+        );
+    }
+
     public static async Task<Result<PantryUseProposal>> Handle(
         GetRecipePantryUse query,
         IPantryRepository pantry,

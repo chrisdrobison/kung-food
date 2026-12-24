@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import type { PantryLocationDetail, PantryStockDetail } from '@/api'
 import { useMediaQuery } from '@/ui/useMediaQuery'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppCombobox from '@/ui/AppCombobox.vue'
-import AppToggleChip from '@/ui/AppToggleChip.vue'
 import { useAppToast } from '@/ui/useAppToast'
+import PantryAddPlaces from './PantryAddPlaces.vue'
 import { buildAddOptions, findStartOption, type AddOption } from './pantryAdd'
 import { isSameStock } from './pantryFoods'
 import { useFoodSearch } from './useFoodSearch'
@@ -20,12 +20,13 @@ const props = defineProps<{
   /** Runs a change of the pantry, holding the page's controls while it is on its way. */
   run: (action: () => Promise<boolean>) => Promise<boolean>
 }>()
+/** Done or Escape put away the box that filled a phone's screen. */
+const emit = defineEmits<{ closed: [] }>()
 
 const { problem, stockFood, setState, revert } = usePantry()
 const toast = useAppToast()
-const combobox = useTemplateRef<{ focus: () => void; blur: () => void }>('combobox')
+const combobox = useTemplateRef<{ focus: (quietly?: boolean) => void; blur: () => void }>('combobox')
 const holder = useTemplateRef<HTMLElement>('holder')
-const addToId = useId()
 
 const readRememberedPlace = () => {
   try {
@@ -58,31 +59,36 @@ const status = computed(() => {
   return `${count} to pick. Use the up and down arrows and Enter.`
 })
 
-// Under 768 px the box fills the screen while its field is in use.
+// Under 768 px the box has no place in the page, and fills the screen while its field is in use.
 const wide = useMediaQuery('(min-width: 48rem)')
 const engaged = ref(false)
 const full = computed(() => engaged.value && !wide.value)
-const heldHeight = ref<string>()
 const frame = ref<{ top?: string; height?: string }>({})
 let focusingQuietly = false
 
 function engage() {
-  if (focusingQuietly || engaged.value) return
-  heldHeight.value = holder.value ? `${holder.value.offsetHeight}px` : undefined
-  engaged.value = true
+  if (!focusingQuietly) engaged.value = true
 }
 
-/** Puts focus in the field without filling a phone's screen; a tap or typing does that. */
+/** Puts focus in the field without opening the list or filling a phone's screen. */
 function focus() {
   focusingQuietly = true
-  combobox.value?.focus()
+  combobox.value?.focus(true)
   focusingQuietly = false
+}
+
+/** Opens a phone's full screen with focus in its field. iOS shows the keyboard only when this all happens inside the tap. */
+function openFull() {
+  holder.value?.removeAttribute('inert')
+  engaged.value = true
+  combobox.value?.focus()
 }
 
 function close() {
   engaged.value = false
   open.value = false
   combobox.value?.blur()
+  emit('closed')
 }
 
 /** Sizes the full screen to what the keyboard leaves in view. */
@@ -199,11 +205,11 @@ watch(text, (value) => {
   if (value) engage()
 })
 
-defineExpose({ focus })
+defineExpose({ focus, openFull })
 </script>
 
 <template>
-  <div ref="holder" :style="full ? { minHeight: heldHeight } : undefined">
+  <div ref="holder" :class="wide ? 'min-w-0' : full ? 'contents' : 'sr-only'" :inert="!wide && !full ? true : undefined" data-pantry-add>
     <div
       :class="full ? 'fixed inset-0 z-30 flex flex-col bg-ground px-[max(1rem,env(safe-area-inset-left))] pt-[max(0.75rem,env(safe-area-inset-top))] pb-[env(safe-area-inset-bottom)]' : ''"
       :style="full ? frame : undefined"
@@ -216,6 +222,7 @@ defineExpose({ focus })
         v-model:open="open"
         label="Add an item"
         placeholder="Add an item"
+        :icon="full ? 'lucide:search' : 'lucide:plus'"
         hide-label
         clear-label="Clear the food search"
         :maxlength="100"
@@ -231,19 +238,11 @@ defineExpose({ focus })
         @leave="engaged = false"
         @escape="full && close()"
       >
-        <template #before>
-          <div v-if="locations.length > 1" role="group" :aria-labelledby="addToId" class="flex flex-wrap items-center gap-2 pointer-coarse:gap-3">
-            <span :id="addToId" class="text-sm text-ink-muted">Add to</span>
-            <AppToggleChip
-              v-for="location in locations"
-              :key="location.id"
-              :label="location.name"
-              :pressed="location.id === chosen?.id"
-              :data-pantry-add-place="location.id"
-              @mousedown.prevent
-              @toggle="place = location.id"
-            />
-          </div>
+        <template v-if="full && locations.length > 1" #before>
+          <PantryAddPlaces :model-value="chosen?.id" :locations="locations" @update:model-value="place = $event!" />
+        </template>
+        <template v-if="!full && locations.length > 1" #top>
+          <PantryAddPlaces :model-value="chosen?.id" :locations="locations" @update:model-value="place = $event!" />
         </template>
         <template v-if="full" #trailing>
           <AppButton variant="quiet" label="Done" data-pantry-add-done @click="close" />

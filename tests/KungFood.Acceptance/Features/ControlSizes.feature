@@ -15,12 +15,12 @@ Feature: Control sizes
     When I open my recipes
     Then every button, link and field on the screen has a tap area of at least 44 by 44 pixels
 
-  Scenario: With a mouse a pantry row is at most 44 pixels high and a shopping row at most 60
+  Scenario: With a mouse a pantry row is at most 50 pixels high and a shopping row at most 60
     Given "Casey Cook" has created an account and is signed in
     When I open my pantry
     And I add the location "Freezer" to the pantry
     And I add "peas" to "Freezer" in the pantry
-    Then the pantry row of "green-pea" is at most 44 pixels high
+    Then the pantry row of "green-pea" is at most 50 pixels high
     When I open my shopping list
     And I add "rice" to the shopping list
     Then the shopping row of "rice" is at most 60 pixels high

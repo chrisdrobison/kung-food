@@ -17,6 +17,10 @@ public static class PantryRules
     /// <summary>The most an amount's numerator or denominator may be.</summary>
     public const long AmountPartMax = 1_000_000_000;
 
+    /// <summary>The stock with that id, in whichever location; null when the pantry has none.</summary>
+    public static PantryStock? FindStock(HouseholdPantry pantry, Guid stockId) =>
+        pantry.Locations.SelectMany(l => l.Stock).FirstOrDefault(s => s.Id == stockId);
+
     /// <summary>The catalogue foods the household has: those at have or low in at least one location.</summary>
     public static IReadOnlySet<string> FindOnHandFoods(HouseholdPantry pantry) =>
         pantry

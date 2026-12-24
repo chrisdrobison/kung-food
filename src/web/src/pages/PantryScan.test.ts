@@ -130,12 +130,12 @@ describe('Pantry: scan a barcode', () => {
     return app
   }
 
-  it('is offered beside the photo button when the household has a location', async () => {
+  it('is the button when there is no model and the household has a location', async () => {
     const app = await openWith({})
     mounted = app
 
     await vi.waitFor(() => expect(scanButton(app)).not.toBeNull())
-    expect(readText(scanButton(app))).toContain('Scan')
+    expect(readText(scanButton(app))).toBe('Scan a barcode')
   })
 
   it('is not offered when the household has no location', async () => {

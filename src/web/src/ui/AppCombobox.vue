@@ -1,8 +1,9 @@
 <script setup lang="ts" generic="T">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots, useTemplateRef, watch } from 'vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UFormField from '@nuxt/ui/components/FormField.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
+import type { AppIconName } from './icons'
 
 const text = defineModel<string>({ default: '' })
 /** Whether the list may show; Escape, focus leaving and a press outside set it false, typing and focus true. */
@@ -22,12 +23,15 @@ const props = withDefaults(
     placeholder?: string
     hideLabel?: boolean
     maxlength?: number
+    icon?: AppIconName
     clearLabel?: string
     /** The list takes the room left under the field instead of floating over the page. */
     inline?: boolean
   }>(),
-  { start: -1, clearLabel: 'Clear the field' },
+  { start: -1, clearLabel: 'Clear the field', icon: 'lucide:search' },
 )
+
+const slots = useSlots()
 
 const emit = defineEmits<{ pick: [option: T]; submit: []; focus: []; leave: []; escape: [] }>()
 
@@ -72,7 +76,7 @@ function onKeydown(event: KeyboardEvent) {
     event.preventDefault()
     // With no options to put away, one press is enough to leave.
     const hadOptions = listed.value
-    if (shown.value) {
+    if (shown.value || (open.value && slots.top)) {
       event.stopPropagation()
       open.value = false
     }
@@ -84,8 +88,10 @@ function onInput() {
   open.value = true
 }
 
+let focusingQuietly = false
+
 function onFocus() {
-  open.value = true
+  if (!focusingQuietly) open.value = true
   emit('focus')
 }
 
@@ -105,7 +111,12 @@ function onPressAnywhere(event: Event) {
 onMounted(() => document.addEventListener('pointerdown', onPressAnywhere, true))
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onPressAnywhere, true))
 
-const focus = () => field.value?.inputRef?.focus()
+/** Puts focus in the field. Quietly, it does not open the list. */
+function focus(quietly = false) {
+  focusingQuietly = quietly
+  field.value?.inputRef?.focus()
+  focusingQuietly = false
+}
 
 function clear() {
   text.value = ''
@@ -126,7 +137,7 @@ defineExpose({ focus, blur: () => field.value?.inputRef?.blur() })
             v-model="text"
             type="text"
             inputmode="search"
-            icon="lucide:search"
+            :icon="icon"
             autocomplete="off"
             enterkeyhint="done"
             size="md"
@@ -162,11 +173,14 @@ defineExpose({ focus, blur: () => field.value?.inputRef?.blur() })
       </div>
       <slot name="between" />
       <div
-        v-if="shown"
+        v-if="shown || (open && $slots.top)"
         class="overflow-auto overscroll-contain"
         :class="inline ? 'min-h-0 flex-1' : 'absolute inset-x-0 top-full z-20 mt-1 max-h-96 rounded-md border border-line bg-surface shadow-lg'"
         data-combobox-panel
       >
+        <div v-if="$slots.top" class="px-3 py-2">
+          <slot name="top" />
+        </div>
         <ul v-if="options.length > 0" :id="listId" role="listbox" :aria-label="label" class="divide-y divide-line">
           <li
             v-for="(option, at) in options"
