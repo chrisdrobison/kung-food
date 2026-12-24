@@ -206,15 +206,11 @@ export async function suggestTagsFor(cookbookId: string): Promise<SuggestedTag[]
   return data.tags.map((tag) => ({ label: tag.label, isNew: tag.isNew, recipes: tag.recipes.map((recipe) => ({ id: recipe.id, title: recipe.title })) }))
 }
 
-/** Puts the tags on the recipes, then reads them again for the copies kept for offline use and for what counts tags. */
+/** Puts the tags on the recipes. The copies kept for offline use and what counts tags are read again without waiting for them. */
 export async function addSuggestedTagsTo(cookbookId: string, tags: AcceptedTag[]): Promise<void> {
   const householdId = await useHouseholdStore().resolve()
   await addSuggestedCookbookTags({ ...limitRequestTime(), path: { householdId, cookbookId }, body: { tags } })
-  try {
-    await refreshKeptRecipes(tags.flatMap((tag) => tag.recipeIds))
-  } catch {
-    // The tags are saved; the copies are read again the next time they are loaded.
-  }
+  void refreshKeptRecipes(tags.flatMap((tag) => tag.recipeIds)).catch(() => undefined)
 }
 
 /** Recipes of the cookbook that look like the same dish, in the cookbook's order, with why. */

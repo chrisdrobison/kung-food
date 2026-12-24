@@ -299,7 +299,7 @@ export function useCookbookRecipes(
     const recipe = flatten(next).find((r) => r.id === id)
     const placed = recipe ? move(listPlaces(next), recipe) : null
     if (!recipe || !placed) return false
-    const spot = findRecipeSpot(next, id)!
+    const spot = findRecipeSpot(layout.value, next, id)
     reorder((of) => placeRecipeAt(of, id, spot), describeRecipePlace(recipe, placed.index, placed.count, placed.group, next.sections.length > 0))
     return true
   }

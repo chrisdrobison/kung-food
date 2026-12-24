@@ -275,6 +275,23 @@ describe('adding the suggested tags', () => {
     await vi.waitFor(() => expect(readToasts()).toEqual(['Tags added.']))
   })
 
+  it('closes and says so while the recipe list has not been read again', async () => {
+    let accepted = false
+    const app = await open({
+      [`POST ${bookPath}/tags/accepted`]: () => {
+        accepted = true
+        return new Response(null, { status: 204 })
+      },
+      [`GET ${base}/recipes`]: () => (accepted ? new Promise<Response>(() => {}) : Response.json(cookbook.recipes)),
+    })
+    await openSuggested(app)
+
+    button('Add tags')!.click()
+
+    await expectToast('Tags added.')
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+  })
+
   it('loads the cookbook again, closes the sheet and says so when someone else changed it', async () => {
     let reads = 0
     const app = await open({

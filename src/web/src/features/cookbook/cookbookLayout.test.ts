@@ -63,8 +63,8 @@ describe('a move made again after the cookbook changed', () => {
       [{ id: 's1', name: 'Soups', recipeIds: [...soups] }],
     )
   const read = (layout: CookbookLayout | null) => layout && [layout.loose, layout.sections[0]!.recipes].map((list) => list.map((r) => r.id).join(''))
-  /** Where `d` was put: in no section, between `b` and `c`. */
-  const spot = findRecipeSpot(build('abdc'), 'd')!
+  /** Where `d` was put, out of Soups: in no section, between `b` and `c`. */
+  const spot = findRecipeSpot(build('abc', 'd'), build('abdc'), 'd')
 
   it.each([
     ['after the nearest earlier neighbour still there', build('bcd'), ['bdc', '']],
@@ -73,6 +73,12 @@ describe('a move made again after the cookbook changed', () => {
     ['in the list it was put in, wherever it is now', build('abc', 'd'), ['abdc', '']],
   ])('puts a recipe %s', (_, now, lists) => {
     expect(read(placeRecipeAt(now, 'd', spot))).toEqual(lists)
+  })
+
+  it('keeps a recipe moved within its list in whatever list holds it now', () => {
+    const within = findRecipeSpot(build('abcd'), build('abdc'), 'd')
+
+    expect(read(placeRecipeAt(build('a', 'cd'), 'd', within))).toEqual(['a', 'dc'])
   })
 
   it('no longer applies when the recipe or the list it was put in is gone', () => {

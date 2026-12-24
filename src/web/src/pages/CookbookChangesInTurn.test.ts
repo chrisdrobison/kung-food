@@ -221,6 +221,56 @@ describe('changes to a cookbook made one after another', () => {
     expect(held.sections.map((s) => s.recipeIds)).toEqual([[moved.id], [bread.id]])
   })
 
+  it('keeps a recipe moved earlier in the section an Undo brings back meanwhile', async () => {
+    const { app, held } = await openKept({ loose: [bread.id], sections: [{ id: soupsId, name: 'Soups', recipeIds: [lentils.id, stew.id] }] })
+    await chooseFromMenu(findMenuButton(app.root, 'More for Soups')!, 'Remove section')
+    await vi.waitFor(() => expect(held.sections).toHaveLength(0))
+    await letAnswersArrive(app)
+    await openPanel(app, 'Bean stew')
+    const release = holdRoute(`POST ${bookPath}/sections`)
+    await pressUndo()
+    await vi.waitFor(() => expect(countSent(app, 'POST', `${bookPath}/sections`)).toBe(1))
+
+    find('earlier').click()
+    release()
+
+    await vi.waitFor(() => expect(held.sections[0]?.recipeIds).toEqual([stew.id, lentils.id]))
+    await letAnswersArrive(app)
+    expect(held.loose).toEqual([bread.id])
+  })
+
+  it('keeps the order of a recipe moved while its section is being removed', async () => {
+    const { app, held } = await openKept(twoSections)
+    const release = holdRoute(`DELETE ${bookPath}/sections/${soupsId}`)
+    await chooseFromMenu(findMenuButton(app.root, 'More for Soups')!, 'Remove section')
+    await openPanel(app, 'Lentil soup')
+
+    find('later').click()
+    release()
+
+    await vi.waitFor(() => expect(held.loose).toEqual([stew.id, lentils.id]))
+    await letAnswersArrive(app)
+    expect(showsTitles(app)).toEqual(['Bean stew', 'Lentil soup', 'Soda bread'])
+  })
+
+  it('scrolls to the card when its recipe or its section moves', async () => {
+    const { app } = await openKept(twoSections)
+    await openPanel(app, 'Lentil soup')
+    await letAnswersArrive(app)
+    const scrolled: (string | undefined)[] = []
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolled.push((this as HTMLElement).dataset.recipeId)
+    })
+
+    find('later').click()
+    await letAnswersArrive(app)
+    expect(scrolled).toEqual([lentils.id])
+
+    await chooseFromMenu(findMenuButton(app.root, 'More for Soups')!, 'Move down')
+    await letAnswersArrive(app)
+    expect(scrolled).toEqual([lentils.id, lentils.id])
+  })
+
   it('does not scroll the page to the card again when an answer arrives', async () => {
     const { app } = await openKept(loose(lentils, stew))
     await openPanel(app, 'Lentil soup')

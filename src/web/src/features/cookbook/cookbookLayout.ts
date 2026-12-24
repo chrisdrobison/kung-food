@@ -68,9 +68,9 @@ export interface Neighbours {
   after: string[]
 }
 
-/** Where a move left a recipe: its list (`LOOSE` or a section's id) and its neighbours there. */
+/** Where a move left a recipe: the list it was moved to (`LOOSE` or a section's id), null when it stayed in its own, and its neighbours there. */
 export interface RecipeSpot extends Neighbours {
-  list: string
+  list: string | null
 }
 
 export function findNeighbours(list: { id: string }[], id: string): Neighbours {
@@ -87,17 +87,21 @@ function insertAmongNeighbours<T extends { id: string }>(list: T[], item: T, { b
   list.splice(earlier === undefined ? (later ?? list.length) : earlier + 1, 0, item)
 }
 
-export function findRecipeSpot(layout: CookbookLayout, recipeId: string): RecipeSpot | null {
-  if (!flatten(layout).some((recipe) => recipe.id === recipeId)) return null
-  const section = findSectionId(layout, recipeId)
-  return { list: section?.id ?? LOOSE, ...findNeighbours(section?.recipes ?? layout.loose, recipeId) }
+const findListId = (layout: CookbookLayout, recipeId: string) => findSectionId(layout, recipeId)?.id ?? LOOSE
+
+/** Where a move that turned one layout into the other left the recipe. */
+export function findRecipeSpot(from: CookbookLayout, to: CookbookLayout, recipeId: string): RecipeSpot {
+  const list = findListId(to, recipeId)
+  const neighbours = findNeighbours(findSectionId(to, recipeId)?.recipes ?? to.loose, recipeId)
+  return { list: list === findListId(from, recipeId) ? null : list, ...neighbours }
 }
 
-/** The recipe moved to the spot. Null when the recipe or the spot's list is gone. */
+/** The recipe moved to the spot. Null when the recipe or the list it was moved to is gone. */
 export function placeRecipeAt(layout: CookbookLayout, recipeId: string, spot: RecipeSpot): CookbookLayout | null {
-  const next = moveToSection(layout, recipeId, spot.list === LOOSE ? null : spot.list)
+  const listId = spot.list ?? findListId(layout, recipeId)
+  const next = moveToSection(layout, recipeId, listId === LOOSE ? null : listId)
   if (!next) return null
-  const list = spot.list === LOOSE ? next.loose : next.sections.find((section) => section.id === spot.list)!.recipes
+  const list = listId === LOOSE ? next.loose : next.sections.find((section) => section.id === listId)!.recipes
   insertAmongNeighbours(list, list.pop()!, spot)
   return next
 }
