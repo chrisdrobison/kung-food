@@ -86,6 +86,17 @@ function keepFocus() {
   if (!root.value?.contains(focused) || focused?.matches(':disabled')) root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
 }
 
+/** Saves, then puts the focus back where it was when the locked page took it and the editor stays open. */
+async function saveAndKeepFocus() {
+  const focused = document.activeElement as HTMLElement
+  const inEditor = root.value?.contains(focused)
+  await save()
+  await nextTick()
+  if (!inEditor || !document.activeElement?.contains(root.value)) return
+  focused.focus()
+  keepFocus()
+}
+
 async function reload() {
   open.dismiss()
   await loadLatest()
@@ -123,7 +134,7 @@ function onKeydown(event: KeyboardEvent) {
   const typing = target.matches?.('input, textarea') && (editor.isTyping() || (target.name === 'tags' && target.value !== ''))
   if (typing) return
   event.preventDefault()
-  if (!isDragging()) void undo()
+  if (!isDragging() && !working.value) void undo()
 }
 
 const leaveQuestion = 'Leave without saving? What you changed here will be lost.'
@@ -173,7 +184,7 @@ const hint = computed(() => (props.recipe || props.imported ? 'Click anything to
 <template>
   <div ref="root" data-recipe-editor>
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-editor-announcement>{{ announcement }}</div>
-    <form ref="form" class="@container" novalidate @submit.prevent="save">
+    <form ref="form" class="@container" novalidate @submit.prevent="saveAndKeepFocus">
       <EditorBar
         :title="recipe ? 'Edit recipe' : 'New recipe'"
         :hint="hint"
@@ -183,7 +194,7 @@ const hint = computed(() => (props.recipe || props.imported ? 'Click anything to
         @undo="undo"
       />
 
-      <div :class="$slots.aside ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start' : ''">
+      <div :inert="working || undefined" :class="$slots.aside ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start' : ''">
         <div class="min-w-0">
           <div class="space-y-3 px-4 pt-3 empty:hidden md:px-6 xl:px-10">
             <AppAlert v-if="conflict" title="Someone else saved this recipe first">

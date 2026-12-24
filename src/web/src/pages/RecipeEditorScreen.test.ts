@@ -16,13 +16,14 @@ const recipes = `/api/households/${householdId}/recipes`
 type App = Awaited<ReturnType<typeof mountRoutedApp>>
 const mounted: App[] = []
 
-async function open(recipe?: Partial<RecipeDetail>) {
+async function open(recipe?: Partial<RecipeDetail>, answers: Parameters<typeof mountRoutedApp>[1] = {}) {
   const stored = { ...soup, ...recipe }
   const app = await mountRoutedApp(recipe ? `/recipes/${soupId}/edit` : '/recipes/new', {
     'GET /api/auth/me': () => Response.json(cook),
     'GET /api/households': () => Response.json([household]),
     [`GET ${recipes}/${soupId}`]: () => Response.json(stored),
     [`PUT ${recipes}/${soupId}`]: () => Response.json({ ...stored, version: 2 }),
+    ...answers,
   })
   mounted.push(app)
   await vi.waitFor(() => expect(app.root.querySelector('[data-editor-bar]')).not.toBeNull())
@@ -286,6 +287,31 @@ describe('the recipe page as the editor', () => {
     expect(findField(app.root, 'cookMinutes').getAttribute('aria-invalid')).toBe('true')
     await undo(app)
     expect(findField(app.root, 'cookMinutes').getAttribute('aria-invalid')).not.toBe('true')
+  })
+
+  it('takes no changes while a save runs, and takes them again when the save fails', async () => {
+    let refuse!: () => void
+    const app = await open({}, {
+      [`PUT ${recipes}/${soupId}`]: () => new Promise((_answer, fail) => (refuse = () => fail(new TypeError('Failed to fetch')))),
+    })
+    const title = findField(app.root, 'title')
+    await typeInto(title, 'Stew')
+    findNamedButton(app.root, 'Save recipe')!.click()
+    await vi.waitFor(() => expect(refuse).toBeDefined())
+    const lists = [...app.root.querySelectorAll('[data-editor-list]')]
+    expect([title, ...lists].every((part) => part.closest('[inert]'))).toBe(true)
+    expect(isUndoDisabled(app)).toBe(true)
+    // A browser takes the focus from a field that goes inert; jsdom does not.
+    title.blur()
+    await pressKey(document.body, 'z', { ctrlKey: true })
+    expect(title.value).toBe('Stew')
+
+    refuse()
+    await vi.waitFor(() => expect(app.root.querySelector('[inert]')).toBeNull())
+    await settleEditor()
+    expect(document.activeElement).toBe(title)
+    await undo(app)
+    expect(title.value).toBe(soup.title)
   })
 
   it.each([

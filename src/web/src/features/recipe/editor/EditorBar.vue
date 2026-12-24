@@ -21,8 +21,8 @@ const counted = computed(() => (props.changes > 0 ? formatPlural(props.changes, 
       <span v-if="counted" data-editor-changes>{{ counted }}</span>
       <span v-else-if="wide && hint">{{ hint }}</span>
     </p>
-    <AppButton v-if="wide" variant="quiet" icon="lucide:undo-2" label="Undo" :disabled="changes === 0" data-undo @click="$emit('undo')" />
-    <AppIconButton v-else full icon="lucide:undo-2" label="Undo" :disabled="changes === 0" data-undo @click="$emit('undo')" />
+    <AppButton v-if="wide" variant="quiet" icon="lucide:undo-2" label="Undo" :disabled="changes === 0 || working" data-undo @click="$emit('undo')" />
+    <AppIconButton v-else full icon="lucide:undo-2" label="Undo" :disabled="changes === 0 || working" data-undo @click="$emit('undo')" />
     <AppButton v-if="wide" variant="quiet" label="Cancel" :to="back" />
     <AppButton type="submit" label="Save" aria-label="Save recipe" :loading="working" />
   </div>

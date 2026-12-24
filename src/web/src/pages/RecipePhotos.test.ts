@@ -450,14 +450,16 @@ describe('a photo change in the editor', () => {
     expect(findSentRequests(app)).toEqual([`PUT ${recipePath}`, `PUT ${photoPath}`, `PUT ${photoPath}`])
   })
 
-  it('lets a new recipe be given a photo, sent to the new recipe after it is created', async () => {
+  it('lets a new recipe be given a photo, sent to the new recipe after it is created, and changes neither while they are sent', async () => {
     const created = { ...soup, id: 'new-recipe', title: 'Flatbread', version: 1 }
+    const locked: boolean[] = []
+    const noteLock = () => locked.push(area(app).closest('[inert]') !== null)
     const app = await mountRoutedApp(
       '/recipes/new',
       {
         ...answers(),
-        [`POST ${listPath}`]: () => Response.json(created, { status: 201 }),
-        [`PUT ${listPath}/new-recipe/photo`]: () => Response.json(processing, { status: 202 }),
+        [`POST ${listPath}`]: () => (noteLock(), Response.json(created, { status: 201 })),
+        [`PUT ${listPath}/new-recipe/photo`]: () => (noteLock(), Response.json(processing, { status: 202 })),
         [`GET ${listPath}/new-recipe`]: () => Response.json(created),
       },
       true,
@@ -474,6 +476,7 @@ describe('a photo change in the editor', () => {
 
     await vi.waitFor(() => expect(app.where().path).toBe('/recipes/new-recipe'))
     expect(findSentRequests(app)).toEqual([`POST ${listPath}`, `PUT ${listPath}/new-recipe/photo`])
+    expect(locked).toEqual([true, true])
   })
 })
 
