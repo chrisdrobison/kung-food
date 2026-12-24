@@ -149,7 +149,7 @@ The ingredients stay in view beside the instructions; the pantry's words and the
 
 A cookbook page has Add recipes as its one filled button and a menu for editing, changing the order and deleting; each recipe card has a menu to remove it from the cookbook. Versions is a ruled list with Restore this version in a menu on each row.
 
-The editor has a bar at the top with the title, Cancel and Save recipe (the one filled button; "Save" on a phone). An ingredient, a group, a step and a note are each one line with a handle and a menu; the parts of an ingredient open when they have an error or the reader or AI was unsure of the line. See [ADR 0086](../decisions/0086-ingredients-first-and-one-line-editor.md); screenshots in `doc/screenshots/343-recipe-page-cookbooks-editor/`.
+The editor looks like the recipe page. A bar at the top has "Edit recipe" or "New recipe", the count of changes, Undo, Cancel and Save. The title, Makes, Prep, Cook, Total and the tags are fields in place; ingredients, steps and notes are rows that open one at a time, and Escape or Done closes the open one. Undo (also Ctrl or Cmd with Z) takes back one change at a time, the photo too. An imported line to check is marked with what the source said and "Looks right". A new recipe starts with one blank line open and offers Link, Photo and Paste. Ingredients are beside instructions from 860 px of form width, else one column. See [ADR 0180](../decisions/0180-the-recipe-page-is-the-editor.md); screenshots in `doc/screenshots/565-recipe-editor/`.
 
 ## The shopping list and the pantry
 

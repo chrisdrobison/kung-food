@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import AppButton from '@/ui/AppButton.vue'
-import AppDragHandle from '@/ui/AppDragHandle.vue'
-import AppField from '@/ui/AppField.vue'
-import AppMenu from '@/ui/AppMenu.vue'
+import { computed } from 'vue'
 import AppSortable from '@/ui/AppSortable.vue'
 import { buildSortAttributes } from '@/ui/sortable'
+import HeadingEditor from './HeadingEditor.vue'
 import IngredientLineEditor from './IngredientLineEditor.vue'
 import type { IngredientGroupDraft, LineDraft, RecipeEditor } from './recipeEditor'
-import { getMoveDelta, useEditorMoves } from './useEditorMoves'
-import { focusField } from './useRecipeSave'
+import { useEditorMoves } from './useEditorMoves'
+import { useOpenItem } from './useOpenItem'
 
 const props = defineProps<{
   editor: RecipeEditor
@@ -20,62 +17,52 @@ const props = defineProps<{
 }>()
 
 const { ingredients } = useEditorMoves()
-const root = ref<HTMLElement | null>(null)
+const open = useOpenItem()
 const path = computed(() => `ingredientGroups[${props.index}]`)
 const label = computed(() => `ingredient group ${props.index + 1}`)
-const buildLineTextPath = (at: number) => `${path.value}.lines[${at}].text`
+const groups = computed(() => props.editor.draft.ingredientGroups)
+const error = computed(() => props.errors[`${path.value}.name`])
+const headed = computed(() => props.group.name.trim() !== '' || open.isOpen(props.group.key) || error.value !== undefined)
+const linesBefore = computed(() => groups.value.slice(0, props.index).reduce((count, group) => count + group.lines.length, 0))
+const lineCount = computed(() => groups.value.reduce((count, group) => count + group.lines.length, 0))
 
-function addLine() {
-  props.editor.addLine(props.group)
-  return focusField(root.value, buildLineTextPath(props.group.lines.length - 1))
+const addAfter = (line?: LineDraft) => open.openNew('line', () => props.editor.addLine(props.group, line).key)
+
+function enterLine(line: LineDraft, at: number) {
+  const next = props.group.lines[at + 1]
+  if (next) return open.openItem('line', next.key)
+  if (line.text.trim()) return addAfter(line)
 }
 
-function enter(at: number) {
-  if (at < props.group.lines.length - 1) return focusField(root.value, buildLineTextPath(at + 1))
-  if (props.group.lines[at]!.text.trim()) return addLine()
+function enterHeading() {
+  if (props.group.name.trim() === '') return open.close()
+  const first = props.group.lines[0]
+  return first ? open.openItem('line', first.key) : addAfter()
 }
 
-function onKeydown(event: KeyboardEvent) {
-  const delta = getMoveDelta(event)
-  if (delta === null) return
-  event.preventDefault()
-  ingredients.stepGroup(props.group, delta)
-}
-
-function remove(line: LineDraft, at: number) {
-  props.editor.removeLine(props.group, line)
-  const next = props.group.lines.length === 0 ? `${path.value}.add-line` : buildLineTextPath(Math.min(at, props.group.lines.length - 1))
-  return focusField(root.value, next)
+function removeHeading() {
+  open.current.value = null
+  ingredients.removeGroup(props.group)
 }
 </script>
 
 <template>
-  <section ref="root" v-bind="buildSortAttributes('ingredient-group', group.key)" role="group" :aria-label="label" class="space-y-2">
-    <div class="flex items-center gap-1" @keydown="onKeydown">
-      <AppDragHandle
-        kind="ingredient-group"
-        :aria-label="`Move ${label}. Press Alt with the up or down arrow to move it.`"
-      />
-      <AppField
-        class="min-w-0 flex-1"
-        :label="`Name of ${label}`"
-        hide-label
-        placeholder="Group name"
-        input-class="font-semibold"
-        :model-value="group.name"
-        :name="`${path}.name`"
-        :error="errors[`${path}.name`]"
-        autocomplete="off"
-        @update:model-value="editor.set(group, 'name', $event)"
-      />
-      <AppMenu
-        v-if="editor.canRemoveIngredientGroup.value"
-        :label="`More for ${label}`"
-        :items="[{ label: 'Remove group, keep its lines', icon: 'lucide:trash-2', danger: true, onSelect: () => ingredients.removeGroup(group) }]"
-      />
-      <span v-else class="min-w-(--kf-control-sm)" />
-    </div>
-    <AppSortable tag="ul" kind="ingredient" :list-id="group.key" class="min-h-2 space-y-2 pl-6" @move="ingredients.dropItem">
+  <section v-bind="buildSortAttributes('ingredient-group', group.key)" role="group" :aria-label="label">
+    <HeadingEditor
+      v-if="headed"
+      :editor="editor"
+      :group="group"
+      kind="ingredient-heading"
+      :label="label"
+      :path="path"
+      :error="error"
+      :index="index"
+      :count="groups.length"
+      @step="ingredients.stepGroup(group, $event)"
+      @remove="removeHeading"
+      @enter="enterHeading"
+    />
+    <AppSortable tag="ul" kind="ingredient" :list-id="group.key" class="mb-5.5 min-h-2" @move="ingredients.dropItem">
       <IngredientLineEditor
         v-for="(line, at) in group.lines"
         :key="line.key"
@@ -85,15 +72,13 @@ function remove(line: LineDraft, at: number) {
         :path="`${path}.lines[${at}]`"
         :label="`Ingredient ${at + 1}`"
         :group-label="label"
-        :placeholder="editor.isPlaceholderLine(group, line)"
+        :can-up="linesBefore + at > 0"
+        :can-down="linesBefore + at < lineCount - 1"
+        :splittable="at > 0 || group.name.trim() === ''"
         :errors="errors"
         :linking="linking"
-        @enter="enter(at)"
-        @remove="remove(line, at)"
+        @enter="enterLine(line, at)"
       />
     </AppSortable>
-    <div class="ml-14">
-      <AppButton variant="quiet" icon="lucide:plus" label="Add a line" :name="`${path}.add-line`" @click="addLine" />
-    </div>
   </section>
 </template>

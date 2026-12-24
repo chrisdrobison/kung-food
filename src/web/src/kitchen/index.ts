@@ -13,7 +13,7 @@ export {
 } from './quantity'
 export type { CountNames, DisplayAmount, DisplayForm, DisplayTerm, DisplayedQuantity } from './displayTypes'
 export { DEFAULT_TOLERANCE, STRICT_TOLERANCE, displayQuantity } from './quantityDisplay'
-export { renderDisplayed } from './displayText'
+export { fractionGlyphs, renderDisplayed } from './displayText'
 export type { ScaleMode } from './scaleMode'
 export { resolveScaleMode } from './lineScaleMode'
 export { displayByScaleMode, isNotScaled, shouldTasteAndAdjust } from './scaleModeDisplay'

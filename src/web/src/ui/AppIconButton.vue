@@ -8,7 +8,7 @@ const props = withDefaults(
   defineProps<{
     icon: AppIconName
     label: string
-    variant?: 'quiet' | 'secondary' | 'danger' | 'primary'
+    variant?: 'quiet' | 'secondary' | 'danger' | 'primary' | 'picture'
     /** As tall as a full-size button, for an icon that stands in for one. */
     full?: boolean
     /** A small number on the corner, for how many things the button has switched on. */
@@ -29,6 +29,8 @@ const style = computed(() => {
       return { color: 'neutral', variant: 'outline', extra: 'ring-edge' } as const
     case 'primary':
       return { color: 'primary', variant: 'solid', extra: '' } as const
+    case 'picture':
+      return { color: 'neutral', variant: 'ghost', extra: 'bg-(--kf-on-picture) text-(--kf-on-picture-ink) hover:bg-(--kf-on-picture)/85 active:bg-(--kf-on-picture)/85' } as const
     case 'danger':
       return { color: 'error', variant: 'ghost', extra: '' } as const
     default:

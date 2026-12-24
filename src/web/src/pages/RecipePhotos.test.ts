@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecipeDetail, RecipePhotoDetail } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
+import { findNamedButton, pressButton } from '@/test/editor'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
@@ -169,31 +170,15 @@ describe('the photo on a recipe', () => {
     expect(app.button('Remove photo')).toBeUndefined()
   })
 
-  it('shows the photo in the editor at a modest size with its own shape', async () => {
+  it('shows the photo at the top of the editor, filling its half, with the buttons on it', async () => {
     detail = makeWithPhoto(ready)
 
     const app = await openEditor()
 
-    expect(area(app).querySelector('[data-photo-box]')!.getAttribute('style')).toContain('aspect-ratio: 1536 / 2040')
-    expect(area(app).querySelector('label')!.textContent).toContain('Change photo')
-    expect(app.button('Remove photo')).toBeDefined()
-  })
-
-  it('keeps Change photo and Remove photo on one line each, and beside the photo under the title on a phone', async () => {
-    detail = makeWithPhoto(ready)
-
-    const app = await openEditor()
-
-    const label = area(app).querySelector('label')!
-    expect(label.className).toContain('whitespace-nowrap')
-    expect(app.button('Remove photo').className).toContain('whitespace-nowrap')
-    expect(area(app).className).toContain('max-sm:contents')
+    expect(area(app).querySelector('[data-photo-picture] [data-photo-box]')!.className).toContain('size-full')
     const actions = area(app).querySelector<HTMLElement>('[data-photo-actions]')!
-    expect(actions.contains(label)).toBe(true)
-    expect(actions.contains(app.button('Remove photo'))).toBe(true)
-    expect(actions.className).toContain('max-sm:col-start-2')
-    expect(actions.className).toContain('max-sm:row-start-2')
-    expect(area(app).querySelector('[data-photo-box]')!.closest('[data-photo-picture]')!.className).toContain('max-sm:row-start-1')
+    expect(actions.querySelector('label')!.textContent).toContain('Change photo')
+    expect(actions.contains(findNamedButton(app.root, 'Remove photo')!)).toBe(true)
   })
 
   it('says the photo is being prepared while it is processing, with the space reserved and no image', async () => {
@@ -364,7 +349,22 @@ describe('a photo change in the editor', () => {
     await app.settle()
 
     expect(area(app).getAttribute('data-photo-pending')).toBe('none')
-    expect(app.button('Remove photo')).toBeDefined()
+    expect(findNamedButton(app.root, 'Remove photo')).toBeDefined()
+  })
+
+  it('takes a removed photo and a chosen one back with Undo', async () => {
+    detail = makeWithPhoto(ready)
+    const app = await openEditor()
+    app.button('Remove photo').click()
+    await app.settle()
+    choosePhoto(app, jpeg())
+    await app.settle()
+
+    await pressButton(app.root, 'Undo')
+    expect(area(app).getAttribute('data-photo-pending')).toBe('removal')
+    await pressButton(app.root, 'Undo')
+    expect(area(app).getAttribute('data-photo-pending')).toBe('none')
+    expect(findNamedButton(app.root, 'Undo')!.disabled).toBe(true)
   })
 
   it('replaces a pending removal when a new file is chosen', async () => {
@@ -450,14 +450,16 @@ describe('a photo change in the editor', () => {
     expect(findSentRequests(app)).toEqual([`PUT ${recipePath}`, `PUT ${photoPath}`, `PUT ${photoPath}`])
   })
 
-  it('lets a new recipe be given a photo, sent to the new recipe after it is created', async () => {
+  it('lets a new recipe be given a photo, sent to the new recipe after it is created, and changes neither while they are sent', async () => {
     const created = { ...soup, id: 'new-recipe', title: 'Flatbread', version: 1 }
+    const locked: boolean[] = []
+    const noteLock = () => locked.push(area(app).closest('[inert]') !== null)
     const app = await mountRoutedApp(
       '/recipes/new',
       {
         ...answers(),
-        [`POST ${listPath}`]: () => Response.json(created, { status: 201 }),
-        [`PUT ${listPath}/new-recipe/photo`]: () => Response.json(processing, { status: 202 }),
+        [`POST ${listPath}`]: () => (noteLock(), Response.json(created, { status: 201 })),
+        [`PUT ${listPath}/new-recipe/photo`]: () => (noteLock(), Response.json(processing, { status: 202 })),
         [`GET ${listPath}/new-recipe`]: () => Response.json(created),
       },
       true,
@@ -474,6 +476,7 @@ describe('a photo change in the editor', () => {
 
     await vi.waitFor(() => expect(app.where().path).toBe('/recipes/new-recipe'))
     expect(findSentRequests(app)).toEqual([`POST ${listPath}`, `PUT ${listPath}/new-recipe/photo`])
+    expect(locked).toEqual([true, true])
   })
 })
 

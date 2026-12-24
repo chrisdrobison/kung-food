@@ -10,7 +10,7 @@ public sealed class TagsScreen(Device device)
     private ILocator Main => device.Page.GetByRole(AriaRole.Main);
 
     private ILocator Field =>
-        Main.GetByRole(AriaRole.Combobox, new() { Name = "Tags", Exact = true });
+        Main.GetByRole(AriaRole.Combobox, new() { Name = "Add a tag", Exact = true });
 
     private ILocator Chips => Main.Locator("[data-tag-chip]");
 

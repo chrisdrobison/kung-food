@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { RecipeListItem, RecipeUpdate } from '@/api'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
+import { openRow } from '@/test/editor'
 import { chooseFromMenu, closeMenu, findMenuButton, findMenuEntries, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { pressAndWait } from '@/test/pressAndWait'
@@ -38,7 +39,13 @@ const editPizza = (answers: Answers = {}) => open(`/recipes/${pizzaId}/edit`, { 
 const lineMenu = (app: App, line: number) => findMenuButton(app.root, `More for Ingredient ${line} of ingredient group 1`)!
 const rows = () => [...document.body.querySelectorAll('[data-link-recipe-row]')].map((row) => readText(row))
 
+const lineRows = ['Edit pizza dough', 'Edit 200 g mozzarella']
+const openLine = async (app: App, line: number) => {
+  if (!lineMenu(app, line)) await openRow(app.root, lineRows[line - 1]!)
+}
+
 async function makeEntriesOf(app: App, line: number) {
+  await openLine(app, line)
   await openMenu(lineMenu(app, line))
   const names = findMenuEntries().map((entry) => readText(entry))
   await closeMenu()
@@ -46,6 +53,7 @@ async function makeEntriesOf(app: App, line: number) {
 }
 
 async function pick(app: App, line: number, title: string) {
+  await openLine(app, line)
   await chooseFromMenu(lineMenu(app, line), 'Link a recipe')
   await vi.waitFor(() => expect(rows()).toContain(title))
   ;[...document.body.querySelectorAll<HTMLElement>('[data-link-recipe-row]')].find((row) => readText(row) === title)!.click()
@@ -69,16 +77,16 @@ afterEach(() => {
 })
 
 describe('the menu of an ingredient line', () => {
-  it('offers Link a recipe before Remove on a line that is not linked', async () => {
+  it('offers Link a recipe on a line that is not linked', async () => {
     const app = await editPizza()
 
-    expect(await makeEntriesOf(app, 2)).toEqual(['Show the parts', 'Link a recipe', 'Remove'])
+    expect(await makeEntriesOf(app, 2)).toEqual(['Put a heading above', 'Link a recipe'])
   })
 
-  it('offers Change the linked recipe and Remove the recipe link before Remove on a linked line', async () => {
+  it('offers Change the linked recipe and Remove the recipe link on a linked line', async () => {
     const app = await editPizza()
 
-    expect(await makeEntriesOf(app, 1)).toEqual(['Show the parts', 'Change the linked recipe', 'Remove the recipe link', 'Remove'])
+    expect(await makeEntriesOf(app, 1)).toEqual(['Put a heading above', 'Change the linked recipe', 'Remove the recipe link'])
   })
 
   it('offers no link items to a household editing a shared cookbook, which still shows the link', async () => {
@@ -91,8 +99,8 @@ describe('the menu of an ingredient line', () => {
     })
     await vi.waitFor(() => expect(app.root.querySelector('[data-recipe-editor]')).not.toBeNull())
 
-    expect(await makeEntriesOf(app, 1)).toEqual(['Show the parts', 'Remove'])
-    expect(readText(app.root.querySelector('[data-sub-recipe]'))).toBe('Uses the recipe Pizza dough')
+    expect(await makeEntriesOf(app, 1)).toEqual(['Put a heading above'])
+    expect(readText(app.root.querySelector('[data-sub-recipe]'))).toBe('Recipe: Pizza dough')
     await save(app)
     const sent = (await app.requests.find((r) => r.method === 'PUT')!.json()) as RecipeUpdate
     expect(sent.ingredientGroups![0]!.lines![0]).toMatchObject({ id: 'dough', subRecipeId: doughId })
@@ -103,6 +111,7 @@ describe('the picker', () => {
   it('is a dialog titled Link a recipe with one field, listing the recipes without the one being edited', async () => {
     const app = await editPizza()
 
+    await openLine(app, 2)
     await chooseFromMenu(lineMenu(app, 2), 'Link a recipe')
     await vi.waitFor(() => expect(rows()).toHaveLength(2))
 
@@ -114,6 +123,7 @@ describe('the picker', () => {
 
   it('searches the household\'s recipes as the text is typed and says when none match', async () => {
     const app = await editPizza()
+    await openLine(app, 2)
     await chooseFromMenu(lineMenu(app, 2), 'Link a recipe')
     await vi.waitFor(() => expect(rows()).toHaveLength(2))
     const field = findDialog()!.querySelector<HTMLInputElement>('input')!
@@ -132,7 +142,7 @@ describe('the picker', () => {
 
     await pick(app, 2, 'Starter')
 
-    expect(readText(app.root.querySelectorAll('[data-sub-recipe]')[1])).toBe('Uses the recipe Starter')
+    expect(readText(app.root.querySelectorAll('[data-sub-recipe]')[1])).toBe('Recipe: Starter')
     await save(app)
     const sent = (await app.requests.find((r) => r.method === 'PUT')!.json()) as RecipeUpdate
     expect(sent.ingredientGroups![0]!.lines![1]).toMatchObject({ text: '200 g mozzarella', subRecipeId: 's' })
@@ -141,13 +151,14 @@ describe('the picker', () => {
 
   it('changes the recipe a linked line uses', async () => {
     const app = await editPizza()
+    await openLine(app, 1)
     await chooseFromMenu(lineMenu(app, 1), 'Change the linked recipe')
     await vi.waitFor(() => expect(rows()).toContain('Starter'))
     ;[...document.body.querySelectorAll<HTMLElement>('[data-link-recipe-row]')].find((row) => readText(row) === 'Starter')!.click()
     await vi.waitFor(() => expect(findDialog()).toBeNull())
     await app.settle()
 
-    expect(readText(app.root.querySelector('[data-sub-recipe]'))).toBe('Uses the recipe Starter')
+    expect(readText(app.root.querySelector('[data-sub-recipe]'))).toBe('Recipe: Starter')
   })
 })
 
@@ -155,6 +166,7 @@ describe('removing the link', () => {
   it('keeps the line and its text and sends no recipe for it', async () => {
     const app = await editPizza({ [`PUT ${recipes}/${pizzaId}`]: () => Response.json({ ...pizzaWithDough, version: 3 }) })
 
+    await openLine(app, 1)
     await chooseFromMenu(lineMenu(app, 1), 'Remove the recipe link')
 
     await vi.waitFor(() => expect(app.root.querySelector('[data-sub-recipe]')).toBeNull())
@@ -177,6 +189,7 @@ describe('a refused link', () => {
             { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
           ),
       })
+      await openLine(app, 1)
       app.type(app.input('Ingredient 1'), '2 batches pizza dough')
       await app.settle()
 

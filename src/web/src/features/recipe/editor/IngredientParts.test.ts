@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
-import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
+import { findMenuButton, openMenu } from '@/test/menus'
+import { findField, findNamedButton, openRow, pressButton } from '@/test/editor'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
@@ -26,7 +27,6 @@ async function openSoup(extra: Record<string, () => Response> = {}) {
 }
 
 type App = Awaited<ReturnType<typeof openSoup>>
-const lineMenu = (app: App, line: number) => findMenuButton(app.root, `More for Ingredient ${line} of ingredient group 1`)!
 const partsOf = (app: App) => app.root.querySelectorAll('[data-parts]')
 const menuNames = () => [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim())
 
@@ -43,34 +43,28 @@ afterEach(() => {
 })
 
 describe('an ingredient line in the editor', () => {
-  it('is one line, with its parts hidden until they are asked for', async () => {
+  it('is shown as a row, and open with its parts read back until their fields are asked for', async () => {
     const app = await openSoup()
 
+    expect(app.root.querySelector('input[name^="ingredientGroups"]')).toBeNull()
+    await openRow(app.root, 'Edit ⅓ cup flour, sifted')
     expect(partsOf(app)).toHaveLength(0)
-    expect(app.root.querySelector('input[name$=".quantity"]')).toBeNull()
-    await openMenu(lineMenu(app, 1))
-    expect(menuNames()).toEqual(['Show the parts', 'Link a recipe', 'Remove'])
-  })
+    expect(app.root.querySelector('[data-read-back]')!.textContent).toContain('Amount ⅓ cup')
 
-  it('shows the parts of one line only, and hides them again', async () => {
-    const app = await openSoup()
-
-    await chooseFromMenu(lineMenu(app, 1), 'Show the parts')
-    expect(partsOf(app)).toHaveLength(1)
-    expect((app.root.querySelector('input[name$=".food"]') as HTMLInputElement).value).toBe('flour')
-
-    await openMenu(lineMenu(app, 1))
-    expect(menuNames()).toEqual(['Hide the parts', 'Link a recipe', 'Remove'])
-    findEntryNamed('Hide the parts')!.click()
-    await vi.waitFor(() => expect(partsOf(app)).toHaveLength(0))
+    await pressButton(app.root, 'Change the parts')
+    expect(findField(app.root, 'ingredientGroups[0].lines[0].food').value).toBe('flour')
+    await pressButton(app.root, 'Hide the parts')
+    expect(partsOf(app)).toHaveLength(0)
   })
 
   it('says Saved as typed for a line that could not be read, and offers no parts', async () => {
     const app = await openSoup()
 
-    expect(app.root.querySelectorAll('[data-saved-as-typed]')).toHaveLength(1)
-    await openMenu(lineMenu(app, 5))
-    expect(menuNames()).toEqual(['Link a recipe', 'Remove'])
+    await openRow(app.root, 'Edit a handful of parsley, torn')
+    expect(app.root.querySelector('[data-saved-as-typed]')!.textContent).toBe('Saved as typed')
+    expect(findNamedButton(app.root, 'Change the parts')).toBeUndefined()
+    await openMenu(findMenuButton(app.root, 'More for Ingredient 5 of ingredient group 1')!)
+    expect(menuNames()).toEqual(['Put a heading above', 'Link a recipe'])
   })
 
   it('opens the parts and focuses the field when the server refuses a part', async () => {
@@ -99,7 +93,7 @@ describe('an ingredient line in the editor', () => {
 })
 
 describe('the editor bar', () => {
-  it('holds the title, Cancel and the one Save recipe button that submits the form', async () => {
+  it('holds the title, Undo, Cancel and the one Save recipe button that submits the form', async () => {
     const app = await openSoup()
 
     const bar = app.root.querySelector<HTMLElement>('[data-editor-bar]')!
@@ -107,7 +101,8 @@ describe('the editor bar', () => {
     expect(bar.className).toContain('bg-ground')
     expect(bar.closest('form')).not.toBeNull()
     expect(bar.querySelector('h1')!.textContent).toBe('Edit recipe')
-    expect([...bar.querySelectorAll('button, a')].map((e) => e.getAttribute('aria-label') ?? e.textContent?.trim())).toEqual(['Cancel', 'Save recipe'])
+    expect(bar.textContent).toContain('Click anything to change it')
+    expect([...bar.querySelectorAll('button, a')].map((e) => e.getAttribute('aria-label') ?? e.textContent?.trim())).toEqual(['Undo', 'Cancel', 'Save recipe'])
     expect(bar.querySelector<HTMLButtonElement>('button[type="submit"]')).not.toBeNull()
   })
 
@@ -119,8 +114,9 @@ describe('the editor bar', () => {
     }
   })
 
-  it('tells how to link an ingredient in a popover beside Steps, not in the page', async () => {
+  it('tells how to link an ingredient in a popover in the open step, not on the page', async () => {
     const app = await openSoup()
+    await openRow(app.root, 'Edit step 1: Warm the oil.')
 
     expect(app.root.textContent).not.toContain('Type @ in a step to link')
     app.root.querySelector<HTMLElement>('button[aria-label="About linking ingredients"]')!.click()

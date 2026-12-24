@@ -14,6 +14,10 @@ withDefaults(
     name?: string
     rows?: number
     disabled?: boolean
+    /** Grows with what is typed. */
+    autoresize?: boolean
+    /** The classes of a page's title, typed in place: large, with only a line under it. */
+    titleClass?: string
     readonly?: boolean
     /** A page's one big box: larger type, growing with its text. */
     large?: boolean
@@ -31,11 +35,12 @@ withDefaults(
       :placeholder="placeholder"
       :disabled="disabled"
       :readonly="readonly"
-      :autoresize="large"
+      :autoresize="autoresize || large"
       :maxrows="large ? 10 : undefined"
+      :variant="titleClass ? 'none' : 'outline'"
       size="md"
       class="w-full"
-      :ui="{ base: large ? 'max-h-80 rounded-xl px-4 py-3.5 text-lg md:text-xl' : 'px-(--kf-px) py-(--kf-py) text-(length:--kf-field-text) md:text-(length:--kf-field-text)' }"
+      :ui="{ base: titleClass ? ['resize-none overflow-hidden rounded-none border-b border-line-strong px-0 py-1 font-heading leading-[1.04] font-extrabold', titleClass] : large ? 'max-h-80 rounded-xl px-4 py-3.5 text-lg md:text-xl' : ['px-(--kf-px) py-(--kf-py) text-(length:--kf-field-text) md:text-(length:--kf-field-text)', autoresize ? 'resize-none' : ''] }"
     />
   </UFormField>
 </template>

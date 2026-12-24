@@ -22,6 +22,7 @@ import RecipeCover from '@/features/recipe/cover/RecipeCover.vue'
 import AppStateButton from '@/ui/AppStateButton.vue'
 import AppStepper from '@/ui/AppStepper.vue'
 import AppTabs from '@/ui/AppTabs.vue'
+import AppTagInput from '@/ui/AppTagInput.vue'
 import AppTextarea from '@/ui/AppTextarea.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 import { useAppToast } from '@/ui/useAppToast'
@@ -148,6 +149,15 @@ const choices = [
       <AppFileInput v-model="photo" label="Take a photo" accept="image/*" icon="lucide:camera" compact in-row filled />
       <AppTextarea v-model="step" label="Paste a link" hide-label placeholder="The page's one big box" large />
       <AppSelect model-value="cup" label="Unit, label hidden" hide-label :options="unitOptions" />
+      <AppField v-model="name" label="Underlined" underline />
+      <AppTagInput label="Underlined tags" underline placeholder="Add a tag" :tags="['Soup']" :suggestions="[]" />
+      <AppTextarea v-model="step" label="Title that grows" hide-label autoresize :rows="1" title-class="text-title" />
+      <div class="flex flex-wrap items-center gap-3 rounded-lg bg-sunken p-4" data-gallery-on-picture>
+        <AppFileInput v-model="photo" label="Change photo" accept="image/*" compact on-picture icon="lucide:camera" />
+        <AppButton label="On a picture" variant="picture" />
+        <AppIconButton icon="lucide:trash-2" label="Remove photo" variant="picture" full />
+        <AppButton label="Looks right" variant="caution" small />
+      </div>
     </section>
 
     <section class="space-y-3" aria-labelledby="g-search">
