@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeProblemResponse } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { expectToast } from '@/test/toasts'
@@ -18,6 +18,18 @@ describe('forgot password page', () => {
     app.stop()
   })
 
+  it('asks for an address before it sends anything', async () => {
+    const app = await mountRoutedApp('/forgot-password', accepted)
+    app.type(app.input('Email'), '  ')
+    app.button('Send reset link').click()
+    await app.settle()
+
+    expect(app.input('Email').getAttribute('aria-invalid')).toBe('true')
+    expect(app.root.textContent).toContain('Enter your email address.')
+    expect(app.requests.some((r) => r.url.endsWith('/password/reset/request'))).toBe(false)
+    app.stop()
+  })
+
   it('sends the trimmed email and shows what to do next in place of the form', async () => {
     const app = await mountRoutedApp('/forgot-password', accepted)
     app.type(app.input('Email'), '  ana@example.com ')
@@ -26,11 +38,37 @@ describe('forgot password page', () => {
 
     const request = app.requests.find((r) => r.url.endsWith('/password/reset/request'))!
     expect(await request.json()).toEqual({ email: 'ana@example.com' })
-    const status = app.root.querySelector('[role="status"]')!
-    expect(status.textContent).toContain('Check your email')
-    expect(status.textContent).toContain('If an account uses that email, a link to set a new password is on its way.')
+    const heading = app.root.querySelector('h1')!
+    expect(heading.textContent).toBe('Check your email')
+    await vi.waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(app.root.textContent).toContain('If ana@example.com has an account, a link is on its way.')
     expect(app.root.querySelector('form')).toBeNull()
     expect(findLinkTo(app.root, 'Back to sign in')).toBeDefined()
+    app.stop()
+  })
+
+  it('shows the address as text, never as HTML', async () => {
+    const app = await mountRoutedApp('/forgot-password', accepted)
+    app.type(app.input('Email'), '<img src=x>@example.com')
+    app.button('Send reset link').click()
+    await app.settle()
+
+    expect(app.root.textContent).toContain('If <img src=x>@example.com has an account')
+    expect(app.root.querySelector('img[src="x"]')).toBeNull()
+    app.stop()
+  })
+
+  it('brings the form back empty from "Send it to another address"', async () => {
+    const app = await mountRoutedApp('/forgot-password', accepted)
+    app.type(app.input('Email'), 'ana@example.com')
+    app.button('Send reset link').click()
+    await app.settle()
+
+    app.button('Send it to another address').click()
+    await app.settle()
+    expect(app.input('Email').value).toBe('')
+    expect(app.root.querySelector('h1')?.textContent).toBe('Forgot password')
+    expect(document.activeElement).toBe(app.input('Email'))
     app.stop()
   })
 

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { ApiProblem } from '@/api'
 import AdminSignInAgain from '@/features/admin/AdminSignInAgain.vue'
 import { signInAgainType } from '@/features/admin/adminRoleText'
+import { forgetLastSignIn } from '@/features/session/lastSignIn'
 import { toFailure, useSessionStore } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -57,8 +58,10 @@ async function attempt() {
     return 'failed' as const
   }
   open.value = false
-  if (endsSession.value) await session.signOut()
-  else emit('changed')
+  if (endsSession.value) {
+    forgetLastSignIn()
+    await session.signOut()
+  } else emit('changed')
   return 'done' as const
 }
 

@@ -87,10 +87,16 @@ The light tokens live in `src/web/src/theme.css`, the single source. Role names 
 
 ### Sign-in screens
 
-- Register and sign in are single-column forms, at most 24 rem wide and vertically centred, with no navigation: the shell hides the sidebar and bottom bar on routes marked public. The signed-in shell has one account entry: a row with the member's avatar and name at the foot of the sidebar (desktop), or, on a phone, a round avatar at the top right of Tonight (a suspended household, which has no Tonight, keeps a You tab). Both open the account page, which holds Appearance and Sign out.
+- Sign in, register, forgot password, new password, the household invitation and welcome share one layout ([ADR 0183](../decisions/0183-sign-in-at-the-set-table.md)): from 1024 px the dark green with the mark and three dishes on the left and a column of at most 400 px on the right; narrower, a 212 px band above the form, 88 px with the mark alone in a window under 480 px high. The pictures are decoration. Buttons are 54 px and fields 50 px (`kf-entry` in `theme.css`). No navigation: the shell hides it on public and full-screen routes.
+- Sign in has one filled button, the passkey, then Google, "Use a password" and "Create an account", which appear together once the server has answered. The password form is `?way=password`, so Back returns. With no passkey support the reason is in words and Google, or else the password, is filled.
+- The device keeps the account's id, name and last way, never the email, and then says "Welcome back" with that way and "Sign in another way". Deleting your account on this device removes it; another device keeps the name until someone else signs in there.
+- Register is one form: a passkey, or a password after "Use a password instead". A new account going nowhere in particular lands on `/welcome`.
+- Offline, also when the browser reports the connection dropped, the ways are off with the reason and "Try again"; they come back once the server has said what it offers.
+- Every password field has a "Show password" button.
+- The signed-in shell has one account entry: a row with the member's avatar and name at the foot of the sidebar (desktop), or, on a phone, a round avatar at the top right of Tonight (a suspended household, which has no Tonight, keeps a You tab). Both open the account page, which holds Appearance and Sign out.
 - Fields are labelled, an error is tied to its field (`aria-invalid`, described by the message) and focus moves to the first invalid field. A problem that belongs to no field shows as a toast ([ADR 0163](../decisions/0163-toasts-for-what-an-action-led-to.md)). Notices that are not errors, such as "You are offline", use the caution tone and `role="status"`.
 - `AppAlert` uses the chip tones, so its text pairs are the chip pairs already checked by `check:contrast`; it adds no new pairing. An alert always has an icon and words, never colour alone.
-- Screenshots: `doc/screenshots/66-sign-in-screens/`.
+- Screenshots: `doc/screenshots/568-sign-in/`.
 
 ### Cook mode
 

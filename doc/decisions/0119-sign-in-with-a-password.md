@@ -30,3 +30,5 @@ Issue 415. Passkeys ([ADR 0006](0006-identity-stays-in-the-transport.md)) and Go
 2. **Identity's password store and lockout.** The store means `UserManager` and a password column on Identity's terms in the core; its lockout counts per user in a way we would still have to store, and our rules (a right password during a lock is refused) differ.
 3. **An Argon2 library.** A new dependency to review and keep current; PBKDF2 at 210,000 iterations is what the framework ships and is within current guidance.
 4. **A per-IP rate limit.** It needs a trusted client address behind the proxy and a store for it, and does nothing against slow guessing across addresses. The per-account lock is the limit for now.
+
+Added later: see [0183](0183-sign-in-at-the-set-table.md).

@@ -16,9 +16,9 @@ Changes save immediately and are recorded in [Activity](index.md#activity).
 
 ## Invite-only behaviour
 
-On an invite-only server, the **Create your account** page shows **This server is invite only.** and a **Sign in** link instead of the form. Sign-up attempts by any method, including Google, are refused.
+On an invite-only server, the **Create your account** page shows **This server is invite only** and a **Sign in** button instead of the form. Sign-up attempts by any method, including Google, are refused.
 
-![The sign-up page on an invite-only server](@site/screenshots/455-sign-up-mode/register-invite-only-desktop.webp)
+![The sign-up page on an invite-only server](@site/screenshots/568-sign-in/invite-only-desktop.webp)
 
 ## Household invitations still work
 
@@ -28,7 +28,7 @@ The same applies when sign-ups are open; without an invitation, a new account ge
 
 Expired, used or withdrawn invitations show **This invitation can't be used.** Existing accounts never need an invitation to sign in.
 
-![The sign-in page after Google was refused on an invite-only server](@site/screenshots/455-sign-up-mode/sign-in-closed-desktop.webp)
+![The sign-in page after Google was refused on an invite-only server](@site/screenshots/568-sign-in/sign-in-closed-desktop.webp)
 
 ## Sign-up invites
 
@@ -51,6 +51,6 @@ The list shows open invites, oldest first, with recipient, creator and expiry. *
 
 The link opens the **Create your account** form. The person signs up by any method and owns a new household. A used, revoked or expired link shows **This invitation can't be used.**
 
-![The register page opened from an invite that no longer works](@site/screenshots/456-sign-up-invites/register-dead-invite-desktop.webp)
+![The register page opened from an invite that no longer works](@site/screenshots/568-sign-in/dead-invite-desktop.webp)
 
 The token is in the URL fragment and moves to session storage on load, so it never reaches server logs or browser history. If a household invitation is pending in the same browser, it takes precedence.

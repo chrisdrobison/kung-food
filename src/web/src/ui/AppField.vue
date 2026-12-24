@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import UFormField from '@nuxt/ui/components/FormField.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
+import { computed, ref } from 'vue'
+import AppIcon from './AppIcon.vue'
 import type { AppIconName } from './icons'
 
 const model = defineModel<string>({ default: '' })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     label: string
     /** Keeps the label as the field's name but draws no text; for a field in a row whose place says what it is. */
@@ -34,13 +36,16 @@ withDefaults(
   }>(),
   { type: 'text' },
 )
+
+const revealed = ref(false)
+const inputType = computed(() => (props.type === 'password' && revealed.value ? 'text' : props.type))
 </script>
 
 <template>
   <UFormField :label="label" :hint="hint" :error="error" :required="required" :ui="{ label: hideLabel ? 'sr-only' : 'block flex-1 pb-1', container: 'mt-0' }">
     <UInput
       v-model="model"
-      :type="type"
+      :type="inputType"
       :required="required"
       :disabled="disabled"
       :readonly="readonly"
@@ -56,9 +61,20 @@ withDefaults(
       :icon="icon"
       size="md"
       class="w-full"
-      :ui="{ base: [hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'px-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text)', icon ? 'ps-11' : '', inputClass], leadingIcon: 'size-(--kf-icon)' }"
+      :ui="{ trailing: type === 'password' ? 'pe-1' : '', base: [type === 'password' ? 'pe-13' : '', hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'px-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text)', icon ? 'ps-11' : '', inputClass], leadingIcon: 'size-(--kf-icon)' }"
     >
-      <template v-if="suffix" #trailing
+      <template v-if="type === 'password'" #trailing>
+        <button
+          type="button"
+          class="flex size-[max(2.25rem,var(--kf-hit))] cursor-pointer items-center justify-center rounded-md text-ink-muted"
+          :aria-label="revealed ? 'Hide password' : 'Show password'"
+          @mousedown.prevent
+          @click="revealed = !revealed"
+        >
+          <AppIcon :name="revealed ? 'lucide:eye-off' : 'lucide:eye'" class="size-5" aria-hidden="true" />
+        </button>
+      </template>
+      <template v-else-if="suffix" #trailing
         ><span class="text-ink-muted" aria-hidden="true" data-field-suffix>{{ suffix }}</span></template
       >
     </UInput>

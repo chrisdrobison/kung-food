@@ -359,6 +359,30 @@
   color: var(--kf-ink);
 }
 
+/* The larger controls of the pages before the app is open: sign in, register and their like. Sizes only. */
+.kf-entry {
+  --kf-control: 3.375rem;
+  --kf-control-text: 1.0625rem;
+  --kf-field-text: 1.0625rem;
+  --text-title: 2.125rem;
+}
+
+@media (min-width: 64rem) {
+  .kf-entry {
+    --text-title: 2.5rem;
+  }
+}
+
+.kf-entry input {
+  min-height: 3.125rem;
+  border-radius: 0.625rem;
+}
+
+.kf-entry .kf-hit {
+  border-radius: 0.75rem;
+  font-weight: 600;
+}
+
 .kf-hit {
   position: relative;
 }
