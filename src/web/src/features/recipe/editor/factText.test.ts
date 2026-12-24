@@ -18,6 +18,7 @@ describe('reading what a recipe makes', () => {
     ['½ cup', fraction(1, 2), null, 'cup'],
     ['4', fraction(4), null, 'servings'],
     ['one big pie', null, null, 'one big pie'],
+    ['24 - 2 inch cookies', fraction(24), null, '- 2 inch cookies'],
   ])('reads %s', (text, amount, amountTo, unit) => {
     expect(sent(text)).toEqual({ amount, amountTo, unit })
   })
@@ -31,6 +32,7 @@ describe('reading what a recipe makes', () => {
     ['200000 cookies', '100000 or less'],
     ['6 to 6 servings', 'above the first one'],
     ['8 to 6 servings', 'above the first one'],
+    ['2 to ½ cups', 'above the first one'],
     ['x'.repeat(61), '60 characters'],
   ])('refuses %s', (text, words) => {
     expect(sent(text)).toContain(words)
@@ -54,6 +56,12 @@ describe('reading a time', () => {
     ['1 hr 15 min', 75],
     ['1h 15m', 75],
     ['1.5 hours', 90],
+    ['8.3 hours', 498],
+    ['1 1/2 hours', 90],
+    ['½ hour', 30],
+    ['1 hour, 15 minutes', 75],
+    ['1 hr 15', 75],
+    ['1h15', 75],
     ['1 hour and 5 minutes', 65],
     ['10080', 10080],
     ['', null],

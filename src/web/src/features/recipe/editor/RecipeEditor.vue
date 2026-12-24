@@ -79,9 +79,16 @@ useErrorToast(
   () => alert.value?.title,
 )
 
+/** Focuses the page's heading when what had the focus is gone. */
+function keepFocus(gone = !root.value?.contains(document.activeElement)) {
+  if (gone) root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
+}
+
 async function reload() {
   open.dismiss()
   await loadLatest()
+  await nextTick()
+  keepFocus()
 }
 
 const exists = (key: string) =>
@@ -102,7 +109,7 @@ async function undo() {
   await nextTick()
   if (result.target) findChanged(result.target)?.scrollIntoView?.({ block: 'nearest' })
   const left = editor.changes.value
-  if (left === 0) root.value?.querySelector<HTMLElement>('[data-page-heading]')?.focus()
+  keepFocus(left === 0 || undefined)
   announce(`Undone. ${left === 0 ? 'No changes' : formatPlural(left, 'change')} left.`)
 }
 

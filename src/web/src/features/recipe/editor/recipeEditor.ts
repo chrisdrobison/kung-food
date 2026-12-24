@@ -214,16 +214,39 @@ const isEmptyNewGroup = (group: { id?: string; name: string }, count: number) =>
 
 const copyDraft = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
-const buildSnapshot = (draft: RecipeDraft) =>
-  JSON.stringify(
+/**
+ * Puts what is under a heading made here that has no name back into the group above, or, when it was moved to the top,
+ * into the unnamed group after it. `made` holds the keys of the groups made here.
+ */
+function joinBlankHeadings<G extends { key: string; name: string }>(groups: G[], items: (group: G) => unknown[], made: ReadonlySet<string>, openKey?: string) {
+  const isUnnamed = (group: G) => made.has(group.key) && isBlank(group.name) && group.key !== openKey
+  for (let at = groups.length - 1; at > 0; at--)
+    if (isUnnamed(groups[at]!)) {
+      items(groups[at - 1]!).push(...items(groups[at]!))
+      groups.splice(at, 1)
+    }
+  const [first, next] = groups
+  if (first && next && isUnnamed(first) && isBlank(next.name)) {
+    items(next).unshift(...items(first))
+    groups.shift()
+  }
+}
+
+function buildSnapshot(draft: RecipeDraft, made: ReadonlySet<string>) {
+  const ingredientGroups = draft.ingredientGroups.map((g) => ({ ...g, lines: g.lines.filter((l) => !isBlank(l.text)) }))
+  const stepGroups = draft.stepGroups.map((g) => ({ ...g, steps: g.steps.filter((x) => !isBlank(x.text)) }))
+  joinBlankHeadings(ingredientGroups, (g) => g.lines, made)
+  joinBlankHeadings(stepGroups, (g) => g.steps, made)
+  return JSON.stringify(
     {
       ...draft,
-      ingredientGroups: draft.ingredientGroups.map((g) => ({ ...g, lines: g.lines.filter((l) => !isBlank(l.text)) })).filter((g) => !isEmptyNewGroup(g, g.lines.length)),
-      stepGroups: draft.stepGroups.map((g) => ({ ...g, steps: g.steps.filter((x) => !isBlank(x.text)) })).filter((g) => !isEmptyNewGroup(g, g.steps.length)),
+      ingredientGroups: ingredientGroups.filter((g) => !isEmptyNewGroup(g, g.lines.length)),
+      stepGroups: stepGroups.filter((g) => !isEmptyNewGroup(g, g.steps.length)),
       notes: listFilledNotes(draft.notes),
     },
     (name, value: unknown) => (name === 'key' || name === 'replaced' || name === 'corrected' ? undefined : value),
   )
+}
 
 const toNullIfBlank = (text: string) => text.trim() || null
 
@@ -268,18 +291,20 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
   const importId = imported?.importId
   const ai = imported?.ai
   const draft = reactive<RecipeDraft>(imported ? imported.draft : detail ? toDraft(detail) : createBlankDraft())
-  const baseline = ref(buildSnapshot(draft))
+  const madeGroups = new Set<string>()
+  const takeSnapshot = () => buildSnapshot(draft, madeGroups)
+  const baseline = ref(takeSnapshot())
   let version: RecipeDetail['version'] | null = detail?.version ?? null
 
-  const dirty = computed(() => buildSnapshot(draft) !== baseline.value)
+  const dirty = computed(() => takeSnapshot() !== baseline.value)
 
   const history = createEditHistory({
-    capture: () => ({ draft: copyDraft(draft), image: buildSnapshot(draft), photo: photo?.capture() }),
+    capture: () => ({ draft: copyDraft(draft), image: takeSnapshot(), photo: photo?.capture() }),
     restore: (kept) => {
       Object.assign(draft, copyDraft(kept.draft))
       photo?.restore(kept.photo)
     },
-    isSame: (kept) => buildSnapshot(draft) === kept.image && (photo?.isSame(kept.photo) ?? true),
+    isSame: (kept) => takeSnapshot() === kept.image && (photo?.isSame(kept.photo) ?? true),
   })
   const { change } = history
 
@@ -454,13 +479,10 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
       : { ...createBlankStepGroup(), steps: items as StepDraft[] }
   }
 
-  /** The groups made here for a heading; one never named is not kept apart. */
-  const madeForHeading = new Set<string>()
-
   /** Puts a new group into the list; its name, typed next, is part of the same change. */
   function insertGroup(list: ListKind, at: number, group: { key: string; name: string }, before?: () => void) {
     const groups = listGroups(list)
-    madeForHeading.add(group.key)
+    madeGroups.add(group.key)
     history.start(
       buildFieldKey(group, 'name'),
       () => {
@@ -475,7 +497,11 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
   /** The list's last group, made when a stored recipe has none. */
   function findLastGroup(list: ListKind) {
     const groups = listGroups(list)
-    if (groups.length === 0) groups.push(createGroup(list))
+    if (groups.length === 0) {
+      const group = createGroup(list)
+      madeGroups.add(group.key)
+      groups.push(group)
+    }
     return groups[groups.length - 1]!
   }
 
@@ -515,32 +541,8 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
         if (item && isBlank(item.text)) removeFrom(items, item)
       }
       pruneLinks()
-    } else {
-      const list = kind === 'ingredient-heading' ? 'ingredient' : 'step'
-      const groups = listGroups(list)
-      const at = groups.findIndex((group) => group.key === key)
-      const group = groups[at] as IngredientGroupDraft | StepGroupDraft | undefined
-      if (group && group.id === undefined && isBlank(group.name) && at > 0) joinAbove(list, at)
-    }
+    } else joinHeadings()
     history.settle()
-  }
-
-  function joinAbove(list: ListKind, at: number) {
-    const groups = listGroups(list)
-    const above = listItems(list, groups[at - 1]!) as LineDraft[]
-    above.push(...(listItems(list, groups[at]!) as LineDraft[]))
-    groups.splice(at, 1)
-  }
-
-  /** Puts the rows under a new heading that has no name back into the group above. */
-  function joinBlankHeadings(openKey?: string) {
-    for (const list of ['ingredient', 'step'] as const) {
-      const groups = listGroups(list)
-      for (let at = groups.length - 1; at > 0; at--) {
-        const { key, name } = groups[at]!
-        if (madeForHeading.has(key) && isBlank(name) && key !== openKey) joinAbove(list, at)
-      }
-    }
   }
 
   function paste(group: IngredientGroupDraft, line: LineDraft, text: string): PasteSummary | null {
@@ -577,20 +579,25 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
     for (const group of draft.ingredientGroups) group.lines = keepRows(group.lines)
     for (const group of draft.stepGroups) group.steps = keepRows(group.steps)
     draft.notes = keepRows(draft.notes)
-    const keep = <G extends { id?: string; name: string }>(groups: G[], count: (group: G) => number) => {
+    const keep = <G extends { key: string; id?: string; name: string }>(groups: G[], count: (group: G) => number) => {
       const kept = groups.filter((group) => !isEmptyNewGroup(group, count(group)))
-      return kept.length > 0 ? kept : groups.slice(0, 1)
+      return kept.length > 0 ? kept : groups.slice(0, 1).filter((group) => !madeGroups.has(group.key))
     }
     draft.ingredientGroups = keep(draft.ingredientGroups, (group) => group.lines.length)
     draft.stepGroups = keep(draft.stepGroups, (group) => group.steps.length)
     pruneLinks()
   }
 
+  function joinHeadings(openKey?: string) {
+    joinBlankHeadings(draft.ingredientGroups, (group) => group.lines, madeGroups, openKey)
+    joinBlankHeadings(draft.stepGroups, (group) => group.steps, madeGroups, openKey)
+  }
+
   /** Takes the last change back, without the blank rows and headings that were open when it was made. */
   function undo(openKey?: string) {
     const undone = history.undo()
     if (undone) {
-      joinBlankHeadings(openKey)
+      joinHeadings(openKey)
       pruneBlanks(openKey)
       history.settle()
     }
@@ -599,7 +606,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
 
   /** Drops what is blank, then names what stops a save. Nothing is sent while this returns a problem. */
   function check(openKey?: string): FieldProblem[] {
-    joinBlankHeadings()
+    joinHeadings()
     pruneBlanks(openKey)
     const problems: FieldProblem[] = []
     if (isBlank(draft.title)) problems.push({ field: 'title', message: 'Enter a title for the recipe.' })
@@ -717,7 +724,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
 
   const markSaved = () => {
     history.clear()
-    baseline.value = buildSnapshot(draft)
+    baseline.value = takeSnapshot()
   }
 
   function reset(latest: RecipeDetail) {

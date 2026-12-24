@@ -29,9 +29,11 @@ export function provideOpenItem(editor: RecipeEditor, root: () => HTMLElement | 
     const was = current.value
     if (!was) return
     const list = findItem(was.key)?.closest<HTMLElement>('[data-editor-list]')
+    const items = [...(list?.querySelectorAll<HTMLElement>('[data-item]') ?? [])]
+    const after = was.kind.endsWith('heading') ? items[items.findIndex((item) => item.dataset.item === was.key) + 1]?.dataset.item : undefined
     dismiss()
     await nextTick()
-    const row = findItem(was.key)?.querySelector<HTMLElement>('[data-row]')
+    const row = [was.key, after].map((key) => key && findItem(key)?.querySelector<HTMLElement>('[data-row]')).find(Boolean) as HTMLElement | undefined
     ;(row ?? list?.querySelector<HTMLElement>('[data-add]'))?.focus()
   }
 

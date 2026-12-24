@@ -222,21 +222,47 @@ describe('the recipe page as the editor', () => {
     expect(document.activeElement?.getAttribute('name')).toBe(name)
   })
 
-  it('takes Enter in a blank new heading as Done', async () => {
+  it.each([
+    ['ingredients', 'add-ingredient'],
+    ['instructions', 'add-step'],
+  ])('takes Enter in a blank new heading of the %s as Done', async (list, name) => {
     const app = await open({})
-    await pressButton(app.root, 'Add a heading to ingredients')
+    await pressButton(app.root, `Add a heading to ${list}`)
     await pressKey(document.activeElement!, 'Enter')
     expect(app.root.querySelector('[data-open-item]')).toBeNull()
-    expect(document.activeElement?.getAttribute('name')).toBe('add-ingredient')
+    expect(document.activeElement?.getAttribute('name')).toBe(name)
   })
 
-  it('counts nothing for a heading put above a line and left blank', async () => {
+  it('goes back to the line when a heading put above it is left blank', async () => {
     const app = await open({})
     await openRow(app.root, 'Edit ½ to 1 tsp chilli flakes')
     await chooseFromMenu(findMenuButton(app.root, 'More for Ingredient 3 of ingredient group 1')!, 'Put a heading above')
     await vi.waitFor(() => expect(document.activeElement?.getAttribute('name')).toBe('ingredientGroups[1].name'))
     await pressButton(app.root, 'Done')
     expect(isUndoDisabled(app)).toBe(true)
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit ½ to 1 tsp chilli flakes')
+  })
+
+  it('keeps the focus in the editor when Ctrl+Z takes the focused row away', async () => {
+    const app = await open({})
+    await typeInto(findField(app.root, 'title'), 'Stew')
+    await openRow(app.root, 'Edit 1 tbsp olive oil')
+    await pressKey(document.activeElement!, 'Enter')
+    await typeInto(document.activeElement as HTMLInputElement, '2 eggs')
+    await pressKey(document.activeElement!, 'Escape')
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit 2 eggs')
+    await pressKey(document.activeElement!, 'z', { ctrlKey: true })
+    expect(findBarWords(app.root)).toContain('1 change')
+    expect(document.activeElement?.hasAttribute('data-page-heading')).toBe(true)
+  })
+
+  it('takes the messages of a refused save away with Undo', async () => {
+    const app = await open({})
+    await typeInto(findField(app.root, 'cookMinutes'), 'soon')
+    await save(app)
+    expect(findField(app.root, 'cookMinutes').getAttribute('aria-invalid')).toBe('true')
+    await undo(app)
+    expect(findField(app.root, 'cookMinutes').getAttribute('aria-invalid')).not.toBe('true')
   })
 
   it.each([

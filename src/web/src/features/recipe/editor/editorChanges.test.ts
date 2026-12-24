@@ -129,30 +129,90 @@ describe('headings', () => {
     expect(groupAt(editor, 0).lines).toHaveLength(6)
   })
 
-  it('stores no unnamed group for a new heading that is blank when saving', () => {
-    const editor = createRecipeEditor(soup)
-    const group = editor.splitAt('ingredient', lineAt(editor, 0, 2).key)!
-    editor.check(group.key)
-    expect(names(editor)).toEqual(['Soup', 'Finish'])
-    expect(texts(editor)[0]).toHaveLength(5)
+  describe.each(['ingredient', 'step'] as const)('a new %s heading that is never named', (list) => {
+    const listRows = (editor: RecipeEditor) =>
+      list === 'ingredient'
+        ? editor.draft.ingredientGroups.map((group) => [group.name, ...group.lines.map((line) => line.text)])
+        : editor.draft.stepGroups.map((group) => [group.name, ...group.steps.map((step) => step.text)])
+    const kind = `${list}-heading` as const
+
+    function split() {
+      const editor = createRecipeEditor(soup)
+      const before = listRows(editor)
+      const key = list === 'ingredient' ? lineAt(editor, 0, 1).key : editor.draft.stepGroups[0]!.steps[1]!.key
+      const group = editor.splitAt(list, key)!
+      return { editor, before, group }
+    }
+
+    it('is no change, while it is open and after', () => {
+      const { editor, before, group } = split()
+      editor.leave(group, 'name')
+      expect(editor.changes.value).toBe(0)
+      expect(editor.dirty.value).toBe(false)
+      editor.discardIfBlank(kind, group.key)
+      expect(listRows(editor)).toEqual(before)
+      expect(editor.changes.value).toBe(0)
+    })
+
+    it('is no change when its bin takes it away', () => {
+      const { editor, before, group } = split()
+      if (list === 'ingredient') editor.removeIngredientGroup(group as (typeof editor.draft.ingredientGroups)[number])
+      else editor.removeStepGroup(group as (typeof editor.draft.stepGroups)[number])
+      expect(listRows(editor)).toEqual(before)
+      expect(editor.changes.value).toBe(0)
+    })
+
+    it('is not saved, even while it is open', () => {
+      const { editor, before, group } = split()
+      editor.check(group.key)
+      expect(listRows(editor)).toEqual(before)
+    })
+
+    it('is not brought back by undoing a change made while it was open', () => {
+      const { editor, before, group } = split()
+      editor.addTag('Winter')
+      expect(editor.changes.value).toBe(1)
+      editor.discardIfBlank(kind, group.key)
+      editor.undo()
+      expect(listRows(editor)).toEqual(before)
+      expect(editor.changes.value).toBe(0)
+    })
   })
 
-  it('brings no blank heading back that was open when the change was made', () => {
+  it('counts a heading named after its field was left as one change', () => {
     const editor = createRecipeEditor(soup)
     const group = editor.splitAt('ingredient', lineAt(editor, 0, 2).key)!
-    editor.addTag('Winter')
-    editor.discardIfBlank('ingredient-heading', group.key)
-    editor.undo()
-    expect(names(editor)).toEqual(['Soup', 'Finish'])
-    expect(editor.changes.value).toBe(0)
+    editor.leave(group, 'name')
+    editor.set(group, 'name', 'Spices')
+    expect(editor.changes.value).toBe(1)
   })
 
-  it('joins the lines back when a new heading is closed without a name', () => {
-    const editor = createRecipeEditor(soup)
+  it('joins a blank heading moved to the top to the unnamed lines after it', () => {
+    const editor = createRecipeEditor({ ...soup, ingredientGroups: [{ ...soup.ingredientGroups[0]!, name: null }] })
     const group = editor.splitAt('ingredient', lineAt(editor, 0, 2).key)!
+    editor.stepIngredientGroup(groupAt(editor, 1), -1)
     editor.discardIfBlank('ingredient-heading', group.key)
-    expect(names(editor)).toEqual(['Soup', 'Finish'])
-    expect(editor.changes.value).toBe(0)
+    expect(editor.draft.ingredientGroups.map((g) => g.id)).toEqual(['g1'])
+    expect(texts(editor)[0]![0]).toBe('1/2 to 1 tsp chilli')
+    expect(groupAt(editor, 0).lines).toHaveLength(5)
+  })
+
+  it('leaves a group that an import gave no name where it is', () => {
+    const { draft } = createRecipeEditor(soup)
+    for (const group of draft.ingredientGroups) delete group.id
+    draft.ingredientGroups[1]!.name = ''
+    const editor = createRecipeEditor({ importId: 'i', draft })
+    const group = editor.splitAt('ingredient', lineAt(editor, 1, 0).key)!
+    editor.discardIfBlank('ingredient-heading', group.key)
+    expect(names(editor)).toEqual(['Soup', ''])
+  })
+
+  it('sends no group for a recipe stored with none when an added one is left empty', () => {
+    const editor = createRecipeEditor({ ...soup, stepGroups: [] })
+    const step = editor.addToLastGroup('step')
+    editor.discardIfBlank('step', step.key)
+    editor.check()
+    expect(editor.toUpdatedRecipe().stepGroups).toEqual([])
   })
 })
 

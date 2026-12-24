@@ -29,7 +29,7 @@ export function readMakes(text: string): MakesReading {
     if (sign(amount.lo) <= 0) return refuse('Enter what it makes with an amount above 0, or leave it empty.')
     if (compare(amount.hi ?? amount.lo, YIELD_AMOUNT_MAX) > 0) return refuse('Enter an amount of 100000 or less.')
     // The parser reads no range that goes down, and leaves its second amount with the words.
-    const goesDown = !amount.hi && /^(?:to|-|–)\s*\d/i.test(unit)
+    const goesDown = !amount.hi && /^to\s+[\d¼-¾⅐-⅞]/i.test(unit)
     if (goesDown || (amount.hi && compare(amount.hi, amount.lo) <= 0)) return refuse('Enter an amount above the first one, or leave it empty.')
   }
   if (unit.length > UNIT_MAX_LENGTH) return refuse(`Keep the unit to ${UNIT_MAX_LENGTH} characters or fewer.`)
@@ -56,13 +56,19 @@ export function formatMakes(stored: YieldDetail | null | undefined): string {
 
 export type TimeReading = { ok: true; minutes: number | null } | { ok: false }
 
-const timePattern = /^(?:(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\.?)?\s*(?:(?:and\s+)?(\d+)\s*(?:minutes?|mins?|m)\.?)?$/i
+const timePattern = /^(?:(.+?)\s*(?:hours?|hrs?|h)\.?,?)?\s*(?:(?:and\s+)?(\d+)\s*(?:minutes?|mins?|m)?\.?)?$/i
 
-/** Reads "45", "45 min", "1 hr 15 min" or "1.5 hours" as whole minutes. */
+function readHours(text: string | undefined) {
+  if (text === undefined) return 0
+  const reading = readAmountText(text)
+  return reading.ok && reading.amount && !reading.amount.hi ? Number(reading.amount.lo.n * 60n) / Number(reading.amount.lo.d) : NaN
+}
+
+/** Reads "45", "45 min", "1 hr 15 min" or "1 1/2 hours" as whole minutes. */
 export function readTime(text: string): TimeReading {
   const trimmed = text.trim()
   if (trimmed === '') return { ok: true, minutes: null }
   const match = timePattern.exec(trimmed)
-  const minutes = /^\d+$/.test(trimmed) ? Number(trimmed) : match ? Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0) : NaN
+  const minutes = match ? readHours(match[1]) + Number(match[2] ?? 0) : NaN
   return Number.isInteger(minutes) && minutes >= 1 && minutes <= MINUTES_MAX ? { ok: true, minutes } : { ok: false }
 }
