@@ -99,14 +99,14 @@ afterEach(() => {
 })
 
 describe('Suggest tags in the cookbook menu', () => {
-  it('is offered right after Suggest sections when a model is set up and the cookbook has a recipe', async () => {
+  it('is offered right after Edit cookbook when a model is set up and the cookbook has a recipe', async () => {
     const app = await open()
     await vi.waitFor(async () => {
       await openMenu(bookMenu(app))
       expect(findEntryNamed('Suggest tags')).toBeDefined()
     })
     const names = [...document.body.querySelectorAll('[role="menuitem"]')].map((e) => readText(e))
-    expect(names.indexOf('Suggest tags')).toBe(names.indexOf('Suggest sections') + 1)
+    expect(names.indexOf('Suggest tags')).toBe(names.indexOf('Edit cookbook') + 1)
   })
 
   it.each([
@@ -119,7 +119,7 @@ describe('Suggest tags in the cookbook menu', () => {
 
     await openMenu(bookMenu(app))
 
-    expect(findEntryNamed('New section')).toBeDefined()
+    expect(findEntryNamed('Edit cookbook')).toBeDefined()
     expect(findEntryNamed('Suggest tags')).toBeUndefined()
   })
 
@@ -273,6 +273,23 @@ describe('adding the suggested tags', () => {
     await vi.waitFor(() => expect(findRequests(app, 'GET', bookPath).length).toBe(before + 1))
     await vi.waitFor(() => expect(findRequests(app, 'GET', `${base}/recipes`).length).toBeGreaterThan(0))
     await vi.waitFor(() => expect(readToasts()).toEqual(['Tags added.']))
+  })
+
+  it('closes and says so while the recipe list has not been read again', async () => {
+    let accepted = false
+    const app = await open({
+      [`POST ${bookPath}/tags/accepted`]: () => {
+        accepted = true
+        return new Response(null, { status: 204 })
+      },
+      [`GET ${base}/recipes`]: () => (accepted ? new Promise<Response>(() => {}) : Response.json(cookbook.recipes)),
+    })
+    await openSuggested(app)
+
+    button('Add tags')!.click()
+
+    await expectToast('Tags added.')
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
   })
 
   it('loads the cookbook again, closes the sheet and says so when someone else changed it', async () => {

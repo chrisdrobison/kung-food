@@ -741,7 +741,7 @@ export type CookbookActivitySeen = {
 };
 
 /**
- * What a cookbook's name and description become. Its recipes are not touched.
+ * What a cookbook's name, description and colour become. Its recipes are not touched.
  */
 export type CookbookChanges = {
     /**
@@ -752,6 +752,41 @@ export type CookbookChanges = {
      * The new description. Omitted or blank removes it.
      */
     description: null | string;
+    colour?: null | CookbookColour;
+};
+
+/**
+ * The colour a cookbook's book is drawn in.
+ */
+export type CookbookColour = 'Green' | 'Rust' | 'Saffron' | 'Blue' | 'Cream' | 'Plum';
+
+/**
+ * Which recipe a cookbook's picture comes from.
+ */
+export type CookbookCoverChange = {
+    /**
+     * A recipe in the cookbook. Null or omitted goes back to the first with a photo.
+     */
+    recipeId: null | string;
+};
+
+/**
+ * A cookbook's picture, taken from one of its recipes.
+ */
+export type CookbookCoverDetail = {
+    /**
+     * The recipe it comes from.
+     */
+    recipeId: string;
+    /**
+     * That recipe's name.
+     */
+    title: string;
+    /**
+     * Whether a member chose the recipe.
+     */
+    chosen: boolean;
+    photo?: null | RecipePhotoDetail;
 };
 
 /**
@@ -778,6 +813,20 @@ export type CookbookDetail = {
      * What it is for. Absent when it has none.
      */
     description?: null | string;
+};
+
+/**
+ * Recipes that look alike but are not the same dish.
+ */
+export type CookbookDifferentRecipes = {
+    /**
+     * 2 to 50 recipes of the cookbook, each once.
+     */
+    recipeIds: null | Array<string>;
+    /**
+     * True remembers that every two of them are different; false forgets it.
+     */
+    different: boolean;
 };
 
 /**
@@ -826,9 +875,18 @@ export type CookbookListItem = {
      */
     recipeCount: number | string;
     /**
+     * Its colour.
+     */
+    colour: CookbookColour;
+    /**
+     * The names of the households that have accepted it, by name. Empty when none has.
+     */
+    sharedWith: Array<string>;
+    /**
      * What it is for. Absent when it has none.
      */
     description?: null | string;
+    cover?: null | CookbookCoverDetail;
 };
 
 /**
@@ -4099,7 +4157,7 @@ export type RecipeListItem = {
     photo?: null | RecipePhotoDetail;
     match?: null | RecipeMatchDetail;
     /**
-     * The newest date the recipe was cooked on, `yyyy-MM-dd`. Absent when it has no cook log entry.
+     * The newest date the recipe was cooked on, `yyyy-MM-dd`. Absent when it has no cook log entry, and in another household's cookbook.
      */
     lastCookedOn?: null | string;
     /**
@@ -4107,7 +4165,7 @@ export type RecipeListItem = {
      */
     totalMinutes?: null | number | string;
     /**
-     * The newest verdict of each eater in the household now, in the household's order. Absent when there is none, and in a cookbook's list.
+     * The newest verdict of each eater in the household now, in the household's order. Absent when there is none, and in another household's cookbook.
      */
     verdicts?: null | Array<RecipeListVerdictDetail>;
     /**
@@ -4468,9 +4526,14 @@ export type SharedCookbookListItem = {
      */
     householdName: string;
     /**
+     * Its colour.
+     */
+    colour: CookbookColour;
+    /**
      * What it is for. Absent when it has none.
      */
     description?: null | string;
+    cover?: null | CookbookCoverDetail;
 };
 
 /**
@@ -7289,7 +7352,7 @@ export type GetCookbookResponse = GetCookbookResponses[keyof GetCookbookResponse
 
 export type UpdateCookbookData = {
     /**
-     * What the name and description become.
+     * What the name, description and colour become.
      */
     body: CookbookChanges;
     path: {
@@ -7335,6 +7398,100 @@ export type UpdateCookbookResponses = {
 };
 
 export type UpdateCookbookResponse = UpdateCookbookResponses[keyof UpdateCookbookResponses];
+
+export type SetCookbookCoverData = {
+    /**
+     * The recipe, or null to go back to the first with a photo.
+     */
+    body: CookbookCoverChange;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/cover';
+};
+
+export type SetCookbookCoverErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, no such cookbook in it, or the recipe is not in the cookbook.
+     */
+    404: ProblemDetails;
+};
+
+export type SetCookbookCoverError = SetCookbookCoverErrors[keyof SetCookbookCoverErrors];
+
+export type SetCookbookCoverResponses = {
+    /**
+     * The cookbook shows that recipe's picture while the recipe is in it.
+     */
+    204: void;
+};
+
+export type SetCookbookCoverResponse = SetCookbookCoverResponses[keyof SetCookbookCoverResponses];
+
+export type SetRecipesDifferentData = {
+    /**
+     * The recipes and which way.
+     */
+    body: CookbookDifferentRecipes;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+        /**
+         * The cookbook's id.
+         */
+        cookbookId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/cookbooks/{cookbookId}/duplicates/different';
+};
+
+export type SetRecipesDifferentErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * There is no such household, or no such cookbook in it.
+     */
+    404: ProblemDetails;
+    /**
+     * The ids are not 2 to 50 recipes of the cookbook, each once. Nothing changed.
+     */
+    409: ProblemDetails;
+};
+
+export type SetRecipesDifferentError = SetRecipesDifferentErrors[keyof SetRecipesDifferentErrors];
+
+export type SetRecipesDifferentResponses = {
+    /**
+     * The household's pairs are as asked.
+     */
+    204: void;
+};
+
+export type SetRecipesDifferentResponse = SetRecipesDifferentResponses[keyof SetRecipesDifferentResponses];
 
 export type RemoveRecipeFromCookbookData = {
     body?: never;

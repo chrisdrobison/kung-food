@@ -13,7 +13,7 @@ public sealed class CookbookSharingScreen(Device device)
 
     public async Task<string> MakeALinkAsync(string? to = null)
     {
-        await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "Share");
+        await OpenTheSharePanelAsync();
         if (to is not null)
             await Dialog.Locator("label").Filter(new() { HasText = to }).ClickAsync();
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Make a link" }).ClickAsync();
@@ -24,11 +24,21 @@ public sealed class CookbookSharingScreen(Device device)
 
     public async Task<string> TurnOnThePublicPageAsync()
     {
-        await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "Share");
-        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Turn on" }).ClickAsync();
+        await OpenTheSharePanelAsync();
+        await Dialog.GetByRole(AriaRole.Checkbox, new() { Name = "Public page" }).ClickAsync();
         var link = Dialog.Locator("[data-public-page-link]");
         await Expect(link).ToHaveValueAsync(new Regex("/c/[A-Za-z0-9_-]{43}$"));
         return await link.InputValueAsync();
+    }
+
+    private async Task OpenTheSharePanelAsync()
+    {
+        await Expect(Main.Locator("[data-cookbook-name]")).ToBeVisibleAsync();
+        var button = Main.Locator("[data-cookbook-share-open]");
+        if (await button.IsVisibleAsync())
+            await button.ClickAsync();
+        else
+            await MoreMenu.ChooseAsync(device, Main, "More for this cookbook", "Share");
     }
 
     public async Task OpenAsync(string link)

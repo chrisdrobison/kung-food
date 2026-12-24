@@ -145,6 +145,8 @@ public static class CookbookSharingHandlers
         ICookbookRepository cookbooks,
         ICookbookShareRepository shares,
         IHouseholdRepository households,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -165,14 +167,18 @@ public static class CookbookSharingHandlers
             return Result.Fail<SharedCookbookListing>(new CookbookAlreadyYours());
 
         return
-            await FindSharedListingAsync(
-                accepted.OwnerHouseholdId,
-                accepted.CookbookId,
-                cookbooks,
-                households,
-                cancellationToken
+            (
+                await ReadSharedListingsAsync(
+                    accepted.OwnerHouseholdId,
+                    [accepted.CookbookId],
+                    cookbooks,
+                    households,
+                    recipes,
+                    photos,
+                    cancellationToken
+                )
             )
-                is { } listing
+                is [var listing]
             ? Result.Ok(listing)
             : Result.Fail<SharedCookbookListing>(new CookbookShareNotUsable());
     }
@@ -182,27 +188,28 @@ public static class CookbookSharingHandlers
         ICookbookRepository cookbooks,
         ICookbookShareRepository shares,
         IHouseholdRepository households,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
         CancellationToken cancellationToken
     )
     {
         var listed = new List<SharedCookbookListing>();
         foreach (
-            var access in await shares.ListReadableAsync(
-                query.Caller.HouseholdId,
-                cancellationToken
-            )
+            var owner in (
+                await shares.ListReadableAsync(query.Caller.HouseholdId, cancellationToken)
+            ).GroupBy(a => a.OwnerHouseholdId, a => a.CookbookId)
         )
-            if (
-                await FindSharedListingAsync(
-                    access.OwnerHouseholdId,
-                    access.CookbookId,
+            listed.AddRange(
+                await ReadSharedListingsAsync(
+                    owner.Key,
+                    [.. owner],
                     cookbooks,
                     households,
+                    recipes,
+                    photos,
                     cancellationToken
-                ) is
-                { } one
-            )
-                listed.Add(one);
+                )
+            );
 
         return
         [
@@ -618,21 +625,43 @@ public static class CookbookSharingHandlers
         );
     }
 
-    private static async Task<SharedCookbookListing?> FindSharedListingAsync(
+    /// <summary>What a list shows of those of one owner's cookbooks that still exist, in the order given.</summary>
+    private static async Task<IReadOnlyList<SharedCookbookListing>> ReadSharedListingsAsync(
         Guid ownerHouseholdId,
-        Guid cookbookId,
+        IReadOnlyList<Guid> cookbookIds,
         ICookbookRepository cookbooks,
         IHouseholdRepository households,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
         CancellationToken cancellationToken
-    ) =>
-        await cookbooks.FindAsync(ownerHouseholdId, cookbookId, cancellationToken) is { } cookbook
-        && await households.FindAsync(ownerHouseholdId, cancellationToken) is { } owner
-            ? new SharedCookbookListing(
-                cookbook.Id,
-                cookbook.Name,
-                cookbook.Description,
-                cookbook.RecipeIds.Count,
+    )
+    {
+        if (await households.FindAsync(ownerHouseholdId, cancellationToken) is not { } owner)
+            return [];
+        var found = new List<Cookbook>();
+        foreach (var id in cookbookIds)
+            if (await cookbooks.FindAsync(ownerHouseholdId, id, cancellationToken) is { } cookbook)
+                found.Add(cookbook);
+        var covers = await CookbookCoverReading.ReadCoversAsync(
+            ownerHouseholdId,
+            found,
+            recipes,
+            photos,
+            cancellationToken
+        );
+        return
+        [
+            .. found.Select(c => new SharedCookbookListing(
+                c.Id,
+                c.Name,
+                c.Description,
+                c.RecipeIds.Count,
                 owner.Name
             )
-            : null;
+            {
+                Colour = c.Colour,
+                Cover = covers.GetValueOrDefault(c.Id),
+            }),
+        ];
+    }
 }

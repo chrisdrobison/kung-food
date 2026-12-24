@@ -62,23 +62,22 @@ public static class RecipesHandlers
         var byRecipe = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>
             p.RecipeId
         );
-        var lastCooked = (
-            await cookLog.ListLastCookedAsync(householdId, cancellationToken)
-        ).ToDictionary(c => c.RecipeId, c => c.LastCookedOn);
-        var verdicts = CookLogRules.ListNewestVerdicts(
-            await cookLog.ListRecentVerdictsAsync(householdId, cancellationToken),
-            await EaterRoster.ReadAsync(householdId, households, eaters, cancellationToken)
-        );
         var cookbookIds = (
             await cookbooks.ListMembershipsAsync(householdId, cancellationToken)
         ).ToLookup(m => m.RecipeId, m => m.CookbookId);
+        var cooked = await RecipeListingCooking.AddCookingAsync(
+            householdId,
+            listed,
+            cookLog,
+            households,
+            eaters,
+            cancellationToken
+        );
         return Result.Ok<IReadOnlyList<RecipeListing>>([
-            .. listed.Select(r =>
+            .. cooked.Select(r =>
                 r with
                 {
                     Photo = byRecipe.GetValueOrDefault(r.Id),
-                    LastCookedOn = lastCooked.TryGetValue(r.Id, out var on) ? on : null,
-                    Verdicts = verdicts.GetValueOrDefault(r.Id),
                     CookbookIds = cookbookIds.Contains(r.Id) ? [.. cookbookIds[r.Id]] : null,
                 }
             ),

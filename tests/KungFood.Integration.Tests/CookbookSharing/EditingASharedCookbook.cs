@@ -412,7 +412,7 @@ public class EditingASharedCookbook
         await Assert
             .That(
                 (
-                    await App.Send<Result<Cookbook>>(
+                    await App.Send<Result<CookbookListing>>(
                         new UpdateCookbook(b, cookbook.Id, "Mine", null)
                     )
                 ).IsFailed

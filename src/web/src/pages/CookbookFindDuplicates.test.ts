@@ -6,7 +6,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { chooseFromMenu, findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
-import { expectToast } from '@/test/toasts'
+import { expectToast, pressUndo } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { findDialog, findRequests, readText } from '@/test/queries'
 import { makeUsage } from '@/test/modelUsageFakes'
@@ -107,7 +107,7 @@ describe('Find duplicates in the cookbook menu', () => {
 
     await openMenu(bookMenu(app))
 
-    expect(findEntryNamed('New section')).toBeDefined()
+    expect(findEntryNamed('Edit cookbook')).toBeDefined()
     expect(findEntryNamed('Find duplicates')).toBeUndefined()
   })
 })
@@ -298,5 +298,66 @@ describe('removing a recipe from the sheet', () => {
     button('Done')!.click()
 
     await vi.waitFor(() => expect(findDialog()).toBeNull())
+  })
+})
+
+describe('They are different', () => {
+  const differentPath = `${bookPath}/duplicates/different`
+  const bananas = () => [bananaA.id, bananaB.id]
+  const markButton = (title: string) => findDialog()!.querySelector<HTMLButtonElement>(`button[aria-label="They are different: ${title}"]`)!
+
+  async function sendDifferent(request: Request) {
+    const sent = (await request.json()) as { recipeIds: string[]; different: boolean }
+    groups = sent.different
+      ? groups.filter((group) => group.recipeIds[0] !== sent.recipeIds[0])
+      : [{ recipeIds: sent.recipeIds, reasons: ['MatchingNames'] }, ...groups]
+    return new Response(null, { status: 204 })
+  }
+
+  it('remembers the group, says so, drops it and moves focus to the next group', async () => {
+    const app = await open({ [`PUT ${differentPath}`]: sendDifferent })
+    await openFound(app)
+
+    markButton('Banana bread, Easy Banana Bread').click()
+
+    await vi.waitFor(() => expect(findAllGroupsShown()).toHaveLength(1))
+    expect(await findRequests(app, 'PUT', differentPath)[0]!.json()).toEqual({ recipeIds: bananas(), different: true })
+    await expectToast('Remembered as different.')
+    expect(findRequests(app, 'GET', `${bookPath}/duplicates`)).toHaveLength(2)
+    await vi.waitFor(() => expect(document.activeElement).toBe(findAllGroupsShown()[0]!.querySelector('a')))
+  })
+
+  it('forgets it on Undo and compares again', async () => {
+    const app = await open({ [`PUT ${differentPath}`]: sendDifferent })
+    await openFound(app)
+    markButton('Banana bread, Easy Banana Bread').click()
+    await vi.waitFor(() => expect(findAllGroupsShown()).toHaveLength(1))
+
+    await pressUndo()
+
+    await vi.waitFor(() => expect(findAllGroupsShown()).toHaveLength(2))
+    expect(await findRequests(app, 'PUT', differentPath)[1]!.json()).toEqual({ recipeIds: bananas(), different: false })
+  })
+
+  it('says the cookbook changed and compares again when the server says so', async () => {
+    const app = await open({ [`PUT ${differentPath}`]: () => makeProblemResponse(409, 'cookbook-duplicates-mismatch', 'Those no longer fit.') })
+    await openFound(app)
+
+    markButton('Banana bread, Easy Banana Bread').click()
+
+    await expectToast('The cookbook changed, so the recipes were compared again.')
+    await vi.waitFor(() => expect(findRequests(app, 'GET', `${bookPath}/duplicates`)).toHaveLength(2))
+    expect(findAllGroupsShown()).toHaveLength(2)
+  })
+
+  it('has no button on a group of more than 50', async () => {
+    const many = Array.from({ length: 51 }, (_, at) => makeItem(`55555555-0000-4000-8000-${String(at + 100).padStart(12, '0')}`, `Stew ${at}`))
+    cookbook = { ...cookbook, recipes: many }
+    groups = [{ recipeIds: many.map((recipe) => recipe.id), reasons: ['MatchingNames'] }]
+    const app = await open()
+
+    await openFound(app)
+
+    expect(findDialog()!.querySelector('[data-duplicate-different]')).toBeNull()
   })
 })

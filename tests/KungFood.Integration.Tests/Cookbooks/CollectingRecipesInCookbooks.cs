@@ -359,7 +359,7 @@ public class CollectingRecipesInCookbooks
         await App.Add(sam, cookbook, a);
 
         App.Clock.Set(Noon.AddHours(2));
-        var updated = await App.Send<Result<Cookbook>>(
+        var updated = await App.Send<Result<CookbookListing>>(
             new UpdateCookbook(sam, cookbook.Id, "  Quick   dinners ", "")
         );
 
@@ -384,7 +384,7 @@ public class CollectingRecipesInCookbooks
         {
             (await App.Send<Result<CookbookContents>>(new GetCookbook(sam, missing))).ToResult(),
             (
-                await App.Send<Result<Cookbook>>(new UpdateCookbook(sam, missing, "x", null))
+                await App.Send<Result<CookbookListing>>(new UpdateCookbook(sam, missing, "x", null))
             ).ToResult(),
             await App.Send<Result>(new DeleteCookbook(sam, missing)),
             await App.Send<Result>(new AddRecipeToCookbook(sam, missing, pie.Id)),

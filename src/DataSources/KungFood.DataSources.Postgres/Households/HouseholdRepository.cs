@@ -22,6 +22,21 @@ internal sealed class HouseholdRepository(KungFoodDbContext db) : IHouseholdRepo
             )
         )?.ToDomain();
 
+    public async Task<IReadOnlyDictionary<Guid, string>> ListNamesByIdsAsync(
+        IReadOnlyCollection<Guid> householdIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (householdIds.Count == 0)
+            return new Dictionary<Guid, string>();
+        var asked = householdIds.ToArray();
+        return await db
+            .Households.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(h => asked.Contains(h.Id))
+            .ToDictionaryAsync(h => h.Id, h => h.Name, cancellationToken);
+    }
+
     public Task<bool> IsMemberAsync(
         Guid householdId,
         Guid accountId,

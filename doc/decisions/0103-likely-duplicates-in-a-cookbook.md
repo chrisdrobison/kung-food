@@ -39,3 +39,5 @@ Merging two recipes, deleting a recipe from the sheet, remembering that two reci
 1. **Embeddings and a merge,** as the plan says. The app has no embeddings, a cookbook is at most 500 recipes, and a rule that reads the same words the import reads is enough to start.
 2. **A model to judge sameness.** It costs money, is slow, does not work without a model and answers differently each time; the member would have to trust a verdict that code can show as a reason.
 3. **The import's 0.8 for titles.** It would miss "Grandma's banana bread" next to "Banana bread", which is what a member looking for duplicates wants to see.
+
+Added later: see [ADR 0182](0182-a-shelf-of-covers-and-panels-for-a-cookbook.md): a group can be marked as different, which is remembered for the household.

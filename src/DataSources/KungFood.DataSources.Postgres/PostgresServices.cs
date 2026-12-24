@@ -82,6 +82,7 @@ public static class PostgresServices
         builder.Services.AddScoped<IRecipeRepository, RecipeRepository>();
         builder.Services.AddScoped<IRecipePhotoRepository, RecipePhotoRepository>();
         builder.Services.AddScoped<ICookbookRepository, CookbookRepository>();
+        builder.Services.AddScoped<IDifferentRecipesRepository, DifferentRecipesRepository>();
         builder.Services.AddScoped<ICookbookShareRepository, CookbookShareRepository>();
         builder.Services.AddScoped<IPublicCookbookLinkRepository, PublicCookbookLinkRepository>();
         builder.Services.AddScoped<IRecipeCommentRepository, RecipeCommentRepository>();

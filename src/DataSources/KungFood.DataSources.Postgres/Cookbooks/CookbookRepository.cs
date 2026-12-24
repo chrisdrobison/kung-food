@@ -8,30 +8,12 @@ namespace KungFood.DataSources.Postgres.Cookbooks;
 
 internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookRepository
 {
-    public async Task<IReadOnlyList<CookbookListing>> ListAsync(
+    public async Task<IReadOnlyList<Domain.Cookbooks.Cookbook>> ListAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
         [
-            .. (
-                await db.RunInHouseholdAsync(
-                    householdId,
-                    () =>
-                        db
-                            .Cookbooks.AsNoTracking()
-                            .Where(c => c.HouseholdId == householdId)
-                            .Select(c => new CookbookListing(
-                                c.Id,
-                                c.Name,
-                                c.Description,
-                                db.CookbookRecipes.Count(r =>
-                                    r.HouseholdId == householdId && r.CookbookId == c.Id
-                                )
-                            ))
-                            .ToListAsync(cancellationToken),
-                    cancellationToken
-                )
-            )
+            .. (await ReadCookbooksAsync(householdId, null, cancellationToken))
                 .OrderBy(c => c.Name, StringComparer.InvariantCultureIgnoreCase)
                 .ThenBy(c => c.Id),
         ];
@@ -51,57 +33,11 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
             cancellationToken
         );
 
-    public Task<Domain.Cookbooks.Cookbook?> FindAsync(
+    public async Task<Domain.Cookbooks.Cookbook?> FindAsync(
         Guid householdId,
         Guid cookbookId,
         CancellationToken cancellationToken = default
-    ) =>
-        db.RunInHouseholdAsync(
-            householdId,
-            async () =>
-            {
-                var row = await db
-                    .Cookbooks.AsNoTracking()
-                    .FirstOrDefaultAsync(
-                        c => c.HouseholdId == householdId && c.Id == cookbookId,
-                        cancellationToken
-                    );
-                if (row is null)
-                    return null;
-
-                var sections = await db
-                    .CookbookSections.AsNoTracking()
-                    .Where(x => x.HouseholdId == householdId && x.CookbookId == cookbookId)
-                    .OrderBy(x => x.Position)
-                    .ThenBy(x => x.Id)
-                    .ToListAsync(cancellationToken);
-                var placed = await db
-                    .CookbookRecipes.AsNoTracking()
-                    .Where(r => r.HouseholdId == householdId && r.CookbookId == cookbookId)
-                    .OrderBy(r => r.Position)
-                    .ThenBy(r => r.RecipeId)
-                    .Select(r => new { r.RecipeId, r.SectionId })
-                    .ToListAsync(cancellationToken);
-                var bySection = placed.ToLookup(r => r.SectionId);
-                return (Domain.Cookbooks.Cookbook?)
-                    new Domain.Cookbooks.Cookbook(
-                        row.Id,
-                        row.Name,
-                        row.Description,
-                        row.CreatedAt,
-                        row.UpdatedAt,
-                        [.. bySection[null].Select(r => r.RecipeId)],
-                        [
-                            .. sections.Select(x => new Domain.Cookbooks.CookbookSection(
-                                x.Id,
-                                x.Name,
-                                [.. bySection[x.Id].Select(r => r.RecipeId)]
-                            )),
-                        ]
-                    );
-            },
-            cancellationToken
-        );
+    ) => (await ReadCookbooksAsync(householdId, cookbookId, cancellationToken)).SingleOrDefault();
 
     public Task<Guid?> FindIdByNameKeyAsync(
         Guid householdId,
@@ -139,6 +75,8 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                             Name = cookbook.Name,
                             NameKey = cookbook.NameKey,
                             Description = cookbook.Description,
+                            Colour = cookbook.Colour,
+                            CoverRecipeId = cookbook.CoverRecipeId,
                             CreatedAt = cookbook.CreatedAt,
                             UpdatedAt = cookbook.UpdatedAt,
                         }
@@ -214,6 +152,7 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                                     set.SetProperty(c => c.Name, cookbook.Name)
                                         .SetProperty(c => c.NameKey, cookbook.NameKey)
                                         .SetProperty(c => c.Description, cookbook.Description)
+                                        .SetProperty(c => c.Colour, cookbook.Colour)
                                         .SetProperty(c => c.UpdatedAt, cookbook.UpdatedAt),
                                 cancellationToken
                             ),
@@ -225,6 +164,27 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
             return false;
         }
     }
+
+    public async Task<bool> SetCoverAsync(
+        Guid householdId,
+        Guid cookbookId,
+        Guid? recipeId,
+        DateTimeOffset at,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.RunInHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Cookbooks.Where(c => c.HouseholdId == householdId && c.Id == cookbookId)
+                    .ExecuteUpdateAsync(
+                        set =>
+                            set.SetProperty(c => c.CoverRecipeId, recipeId)
+                                .SetProperty(c => c.UpdatedAt, at),
+                        cancellationToken
+                    ),
+            cancellationToken
+        ) > 0;
 
     public async Task<bool> RemoveAsync(
         Guid householdId,
@@ -627,6 +587,79 @@ internal sealed class CookbookRepository(KungFoodDbContext db) : ICookbookReposi
                 .OrderBy(c => c.Name, StringComparer.InvariantCultureIgnoreCase)
                 .ThenBy(c => c.Id),
         ];
+
+    /// <summary>Reads the household's cookbooks, or only the one with <paramref name="cookbookId"/>, in three queries either way.</summary>
+    private Task<List<Domain.Cookbooks.Cookbook>> ReadCookbooksAsync(
+        Guid householdId,
+        Guid? cookbookId,
+        CancellationToken cancellationToken
+    ) =>
+        db.RunInHouseholdAsync(
+            householdId,
+            async () =>
+            {
+                var found = await db
+                    .Cookbooks.AsNoTracking()
+                    .Where(c =>
+                        c.HouseholdId == householdId && (cookbookId == null || c.Id == cookbookId)
+                    )
+                    .ToListAsync(cancellationToken);
+                if (found.Count == 0)
+                    return [];
+
+                var sections = (
+                    await db
+                        .CookbookSections.AsNoTracking()
+                        .Where(x =>
+                            x.HouseholdId == householdId
+                            && (cookbookId == null || x.CookbookId == cookbookId)
+                        )
+                        .OrderBy(x => x.Position)
+                        .ThenBy(x => x.Id)
+                        .ToListAsync(cancellationToken)
+                ).ToLookup(x => x.CookbookId);
+                var placed = (
+                    await db
+                        .CookbookRecipes.AsNoTracking()
+                        .Where(r =>
+                            r.HouseholdId == householdId
+                            && (cookbookId == null || r.CookbookId == cookbookId)
+                        )
+                        .OrderBy(r => r.Position)
+                        .ThenBy(r => r.RecipeId)
+                        .Select(r => new
+                        {
+                            r.CookbookId,
+                            r.RecipeId,
+                            r.SectionId,
+                        })
+                        .ToListAsync(cancellationToken)
+                ).ToLookup(r => (r.CookbookId, r.SectionId), r => r.RecipeId);
+                return found
+                    .Select(row => new Domain.Cookbooks.Cookbook(
+                        row.Id,
+                        row.Name,
+                        row.Description,
+                        row.CreatedAt,
+                        row.UpdatedAt,
+                        [.. placed[(row.Id, null)]],
+                        [
+                            .. sections[row.Id]
+                                .Select(x => new Domain.Cookbooks.CookbookSection(
+                                    x.Id,
+                                    x.Name,
+                                    [.. placed[(row.Id, x.Id)]]
+                                )),
+                        ]
+                    )
+                    {
+                        Colour = row.Colour,
+                        CoverRecipeId = row.CoverRecipeId,
+                    })
+                    .ToList();
+            },
+            cancellationToken
+        );
 
     /// <summary>Locks the cookbook row until the transaction ends; false when it is gone.</summary>
     private async Task<bool> LockAsync(

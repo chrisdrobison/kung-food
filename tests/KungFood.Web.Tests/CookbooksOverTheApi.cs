@@ -41,7 +41,12 @@ public class CookbooksOverTheApi
         var holidays = Guid.NewGuid();
         site.Bus.WhenInvokedMessageOf<ListCookbooks>(q => q.Caller.HouseholdId == Household)
             .RespondWith<IReadOnlyList<CookbookListing>>([
-                new CookbookListing(holidays, "Holidays", "Big meals", 1),
+                new CookbookListing(holidays, "Holidays", "Big meals", 1)
+                {
+                    Colour = CookbookColour.Rust,
+                    Cover = new CookbookCover(RecipeId, "Chili", null, true),
+                    SharedWith = ["Lee's"],
+                },
                 new CookbookListing(CookbookId, "Weeknights", null, 0),
             ]);
 
@@ -51,7 +56,7 @@ public class CookbooksOverTheApi
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""[{"id":"{{holidays}}","name":"Holidays","recipeCount":1,"description":"Big meals"},{"id":"{{CookbookId}}","name":"Weeknights","recipeCount":0}]"""
+                $$$"""[{"id":"{{{holidays}}}","name":"Holidays","recipeCount":1,"colour":"Rust","sharedWith":["Lee's"],"description":"Big meals","cover":{"recipeId":"{{{RecipeId}}}","title":"Chili","chosen":true}},{"id":"{{{CookbookId}}}","name":"Weeknights","recipeCount":0,"colour":"Green","sharedWith":[]}]"""
             );
     }
 
@@ -134,7 +139,9 @@ public class CookbooksOverTheApi
             .IsEqualTo($"{Root}/cookbooks/{CookbookId}");
         await Assert
             .That(await response.Content.ReadAsStringAsync())
-            .IsEqualTo($$"""{"id":"{{CookbookId}}","name":"Weeknights","recipeCount":0}""");
+            .IsEqualTo(
+                $$"""{"id":"{{CookbookId}}","name":"Weeknights","recipeCount":0,"colour":"Green","sharedWith":[]}"""
+            );
     }
 
     [Test]
@@ -158,20 +165,33 @@ public class CookbooksOverTheApi
                 && c.CookbookId == CookbookId
                 && c.Name == "Midweek"
                 && c.Description == "Mine"
+                && c.Colour == CookbookColour.Plum
             )
-            .RespondWith(Result.Ok(Weeknights with { Name = "Midweek", Description = "Mine" }));
+            .RespondWith(
+                Result.Ok(
+                    new CookbookListing(CookbookId, "Midweek", "Mine", 1)
+                    {
+                        Colour = CookbookColour.Plum,
+                    }
+                )
+            );
 
         var response = await site.CreateClient(Sam)
             .PutAsJsonAsync(
                 $"{Root}/cookbooks/{CookbookId}",
-                new { name = "Midweek", description = "Mine" }
+                new
+                {
+                    name = "Midweek",
+                    description = "Mine",
+                    colour = "Plum",
+                }
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""{"id":"{{CookbookId}}","name":"Midweek","recipeCount":1,"description":"Mine"}"""
+                $$"""{"id":"{{CookbookId}}","name":"Midweek","recipeCount":1,"colour":"Plum","sharedWith":[],"description":"Mine"}"""
             );
     }
 
@@ -207,6 +227,52 @@ public class CookbooksOverTheApi
             .PutAsJsonAsync(
                 $"{Root}/cookbooks/{CookbookId}/order",
                 new { recipeIds = new[] { second, first } }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Choosing_the_cover_is_a_204_and_sends_the_recipe_on_or_none(bool chosen)
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        Guid? recipe = chosen ? RecipeId : null;
+        site.Bus.WhenInvokedMessageOf<SetCookbookCover>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.RecipeId == recipe
+            )
+            .RespondWith(Result.Ok());
+
+        var response = await site.CreateClient(Sam)
+            .PutAsJsonAsync($"{Root}/cookbooks/{CookbookId}/cover", new { recipeId = recipe });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Marking_recipes_as_different_is_a_204_and_sends_the_recipes_and_which_way_on(
+        bool different
+    )
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var other = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<SetRecipesDifferent>(c =>
+                c.Caller.HouseholdId == Household
+                && c.CookbookId == CookbookId
+                && c.RecipeIds.SequenceEqual([RecipeId, other])
+                && c.Different == different
+            )
+            .RespondWith(Result.Ok());
+
+        var response = await site.CreateClient(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/cookbooks/{CookbookId}/duplicates/different",
+                new { recipeIds = new[] { RecipeId, other }, different }
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
@@ -614,6 +680,10 @@ public class CookbooksOverTheApi
     [Arguments("FindCookbookDuplicates", "no-such-cookbook", 404, null)]
     [Arguments("RemoveCookbookSection", "no-such-cookbook", 404, null)]
     [Arguments("RemoveCookbookSection", "no-such-cookbook-section", 404, null)]
+    [Arguments("SetCookbookCover", "no-such-cookbook", 404, null)]
+    [Arguments("SetCookbookCover", "no-such-recipe", 404, null)]
+    [Arguments("SetRecipesDifferent", "no-such-cookbook", 404, null)]
+    [Arguments("SetRecipesDifferent", "cookbook-duplicates-mismatch", 409, null)]
     public async Task Each_refusal_is_its_problem_with_its_status(
         string endpoint,
         string slug,
@@ -689,6 +759,8 @@ public class CookbooksOverTheApi
             "SuggestCookbookTags",
             "AddSuggestedCookbookTags",
             "FindCookbookDuplicates",
+            "SetCookbookCover",
+            "SetRecipesDifferent",
         ];
 
     private static HttpRequestMessage BuildRequest(string endpoint)
@@ -744,6 +816,16 @@ public class CookbooksOverTheApi
                 $"{Root}/recipes/{RecipeId}/cookbooks",
                 null
             ),
+            "SetCookbookCover" => (
+                HttpMethod.Put,
+                $"{book}/cover",
+                (object?)new { recipeId = RecipeId }
+            ),
+            "SetRecipesDifferent" => (
+                HttpMethod.Put,
+                $"{book}/duplicates/different",
+                (object?)new { recipeIds = new[] { RecipeId }, different = true }
+            ),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
         };
         return new HttpRequestMessage(method, path)
@@ -767,7 +849,8 @@ public class CookbooksOverTheApi
                 site.Bus.WhenInvokedMessageOf<CreateCookbook>().RespondWith(book);
                 break;
             case "UpdateCookbook":
-                site.Bus.WhenInvokedMessageOf<UpdateCookbook>().RespondWith(book);
+                site.Bus.WhenInvokedMessageOf<UpdateCookbook>()
+                    .RespondWith(Result.Fail<CookbookListing>(refusal!));
                 break;
             case "DeleteCookbook":
                 site.Bus.WhenInvokedMessageOf<DeleteCookbook>(c => c.CookbookId == CookbookId)
@@ -832,6 +915,12 @@ public class CookbooksOverTheApi
                 site.Bus.WhenInvokedMessageOf<ListCookbooksOfRecipe>()
                     .RespondWith(Result.Fail<IReadOnlyList<CookbookRef>>(refusal!));
                 break;
+            case "SetCookbookCover":
+                site.Bus.WhenInvokedMessageOf<SetCookbookCover>().RespondWith(plain);
+                break;
+            case "SetRecipesDifferent":
+                site.Bus.WhenInvokedMessageOf<SetRecipesDifferent>().RespondWith(plain);
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(endpoint));
         }
@@ -859,6 +948,7 @@ public class CookbooksOverTheApi
             "cookbook-sections-full" => new CookbookSectionsFull(CookbookRules.MaxSections),
             "cookbook-sections-mismatch" => new SuggestedSectionsMismatch(),
             "cookbook-tags-mismatch" => new SuggestedTagsMismatch(),
+            "cookbook-duplicates-mismatch" => new CookbookDuplicatesMismatch(),
             "tag-name-invalid" => new TagNameInvalid(TagProblem.Blank),
             "recipe-changed" => new RecipeVersionConflict(),
             "model-budget-spent" => new ModelBudgetSpent(1.5m, 1m),

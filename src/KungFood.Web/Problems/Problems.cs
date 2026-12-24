@@ -270,6 +270,13 @@ internal static class Problems
         "The tags sent to `POST .../cookbooks/{cookbookId}/tags/accepted` are none, hold no recipe, name a recipe that is not in the cookbook or name one twice in a tag, or a recipe would have over 20 tags. Nothing is changed before the check; if a recipe reaches 20 tags while the others are saved, the ones already saved stay and asking again finishes. Read the cookbook again."
     );
 
+    internal static readonly Problem CookbookDuplicatesMismatch = new(
+        "urn:kungfood:problem:cookbook-duplicates-mismatch",
+        "Those recipes no longer fit the cookbook",
+        StatusCodes.Status409Conflict,
+        "The recipes sent to `PUT .../cookbooks/{cookbookId}/duplicates/different` are not 2 to 50 recipes of the cookbook, each once. Nothing is changed; read the cookbook again."
+    );
+
     internal static readonly Problem NoSuchCookbookSection = new(
         "urn:kungfood:problem:no-such-cookbook-section",
         "No such cookbook section",

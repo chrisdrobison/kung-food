@@ -59,3 +59,5 @@ Sections inside a cookbook, covers, sharing outside the household, filtering the
 Added later: a household can share a cookbook with another household to read, see [0094](0094-sharing-a-cookbook-with-a-household.md).
 
 Added later: a cookbook can be divided into sections made by hand, so the order is the recipes in no section and then each section, see [0101](0101-sections-in-a-cookbook.md).
+
+Added later: see [ADR 0182](0182-a-shelf-of-covers-and-panels-for-a-cookbook.md): a cookbook has a colour and a cover picture, and its page works through side panels.

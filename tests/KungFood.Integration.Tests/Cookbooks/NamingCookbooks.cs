@@ -76,14 +76,14 @@ public class NamingCookbooks
         var weeknights = await App.MakeCookbook(sam, "Weeknights");
         await App.MakeCookbook(sam, "Holidays");
 
-        var taken = await App.Send<Result<Cookbook>>(
+        var taken = await App.Send<Result<CookbookListing>>(
             new UpdateCookbook(sam, weeknights.Id, "holidays", null)
         );
-        var blank = await App.Send<Result<Cookbook>>(
+        var blank = await App.Send<Result<CookbookListing>>(
             new UpdateCookbook(sam, weeknights.Id, " ", null)
         );
         var afterRefusals = (await App.OpenCookbookAsync(sam, weeknights)).Cookbook.Name;
-        var recased = await App.Send<Result<Cookbook>>(
+        var recased = await App.Send<Result<CookbookListing>>(
             new UpdateCookbook(sam, weeknights.Id, "WEEKNIGHTS", "Fast")
         );
 
@@ -102,7 +102,7 @@ public class NamingCookbooks
         var sam = await App.CreateHouseholdAsync();
         var weeknights = await App.MakeCookbook(sam, "Weeknights");
         var sundays = await App.MakeCookbook(sam, "Sundays");
-        await App.Send<Result<Cookbook>>(
+        await App.Send<Result<CookbookListing>>(
             new UpdateCookbook(sam, weeknights.Id, "Late suppers", null)
         );
         await App.Send<Result>(new DeleteCookbook(sam, sundays.Id));

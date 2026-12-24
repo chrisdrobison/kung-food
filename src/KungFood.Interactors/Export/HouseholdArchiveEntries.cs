@@ -121,13 +121,7 @@ internal sealed class HouseholdArchiveEntries(
             }
         }
 
-        var books = new List<Domain.Cookbooks.Cookbook>();
-        foreach (var listing in await cookbooks.ListAsync(householdId, cancellationToken))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (await cookbooks.FindAsync(householdId, listing.Id, cancellationToken) is { } book)
-                books.Add(book);
-        }
+        var books = await cookbooks.ListAsync(householdId, cancellationToken);
         counts.Cookbooks = books.Count;
         yield return ArchiveEntry.FromBytes(
             "cookbooks.json",
