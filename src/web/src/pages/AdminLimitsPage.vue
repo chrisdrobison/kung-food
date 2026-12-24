@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { formatAmountField, formatGigabytesField, parseAmountField, parseGigabytesField } from '@/features/admin/adminAmountText'
 import {
   budgetInfoLabel,
@@ -12,6 +12,7 @@ import {
   formatSpentSoFar,
   loadFailedText,
   noLimitLabel,
+  pageName,
   saveLabel,
   savedText,
   storageInfoLabel,
@@ -19,6 +20,7 @@ import {
   storageSentence,
   storageTitle,
 } from '@/features/admin/adminLimitsText'
+import { formatNamedFailure } from '@/features/admin/adminChangeText'
 import { loadAdminOverview } from '@/features/admin/adminOverviewSource'
 import { loadAdminSettings, saveAdminSettings, type AdminSettingsValues } from '@/features/admin/adminSettingsSource'
 import { toFailure } from '@/features/session/useSessionStore'
@@ -41,6 +43,8 @@ const loadFailed = ref(false)
 const failure = ref<string | null>(null)
 useErrorToast(failure)
 const saving = ref(false)
+let left = false
+onBeforeUnmount(() => (left = true))
 
 const writeBudget = (s: AdminSettingsValues) => formatAmountField(s.modelBudgetUsd)
 const writeStorage = (s: AdminSettingsValues) => (s.storageQuotaMb === null ? '' : formatGigabytesField(s.storageQuotaMb))
@@ -113,7 +117,9 @@ async function save() {
     fillSentFields(next, sent)
     toast.say(savedText)
   } catch (error) {
-    failure.value = toFailure(error).message
+    const message = toFailure(error).message
+    if (left) toast.fail(formatNamedFailure(pageName, message))
+    else failure.value = message
   }
   saving.value = false
 }
@@ -121,7 +127,7 @@ async function save() {
 
 <template>
   <div class="max-w-180">
-    <h1 class="text-title font-semibold">Limits</h1>
+    <h1 class="text-title font-semibold">{{ pageName }}</h1>
     <AppAlert v-if="loadFailed" class="mt-3" tone="caution">{{ loadFailedText }}</AppAlert>
     <form v-else-if="saved" class="mt-5" @submit.prevent="save">
       <div class="divide-y divide-line border-y border-line">

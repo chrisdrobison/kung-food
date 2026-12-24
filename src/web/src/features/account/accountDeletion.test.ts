@@ -260,3 +260,49 @@ describe('deleting an account as an admin', () => {
     await vi.waitFor(() => expect(app.where().name).toBe('sign-in'))
   })
 })
+
+describe('an account deletion left behind by the admin', () => {
+  async function deleteBenSlowly(answer: () => Response) {
+    let gone = false
+    let release = () => {}
+    const passed = new Promise<void>((resolve) => (release = resolve))
+    const app = await openAdminPage({
+      'GET /api/admin/accounts': () => Response.json({ accounts: gone ? [anaAccount] : [anaAccount, ben], total: gone ? 1 : 2, page: 1, pageSize: 50 }),
+      [`POST /api/admin/accounts/${ben.id}/deletion`]: (async () => {
+        await passed
+        const response = answer()
+        gone = response.ok
+        return response
+      }) as unknown as () => Response,
+    })
+    const readRows = () => [...app.root.querySelectorAll('[data-account]')].map((row) => row.textContent)
+    ;[...app.root.querySelectorAll<HTMLElement>('[data-account]')][1]!.click()
+    const findDelete = () => [...document.querySelectorAll<HTMLElement>('[data-account-panel] button')].find((b) => readText(b) === 'Delete')
+    await vi.waitFor(() => expect(findDelete()).toBeTruthy())
+    findDelete()!.click()
+    await vi.waitFor(() => expect(readDialogText()).toContain(`Delete ${ben.email}?`))
+    await typeInto(ben.email)
+    await vi.waitFor(() => expect(press('Delete account').disabled).toBe(false))
+    press('Delete account').click()
+    await vi.waitFor(() => expect(press('Cancel').disabled).toBe(true))
+    app.router.back()
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    return { release, readRows }
+  }
+
+  it('holds Cancel while it runs, and still takes the row away when its panel has gone', async () => {
+    const { release, readRows } = await deleteBenSlowly(() => new Response(null, { status: 204 }))
+
+    release()
+
+    await vi.waitFor(() => expect(readRows()).toHaveLength(1))
+  })
+
+  it('names the account when it is refused after its panel has gone', async () => {
+    const { release } = await deleteBenSlowly(() => makeProblemResponse(409, 'x', 'Not allowed.'))
+
+    release()
+
+    await expectToast('ben@example.test: Not allowed.')
+  })
+})

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, makeProblemResponse } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { expectToast } from '@/test/toasts'
+import { expectToast, readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { readText } from '@/test/queries'
 
@@ -299,5 +299,82 @@ describe('the invite panel', () => {
     await app.settle()
 
     expect(readText(panel()!.querySelector(`label[for="${linkField()!.id}"]`))).toBe(label)
+  })
+})
+
+describe('an invite made and then changed', () => {
+  async function makeForCy() {
+    const app = await open({ 'DELETE /api/admin/sign-up-invites/i-9': () => new Response(null, { status: 204 }) })
+    await openForm(app)
+    app.type(emailField(), 'cy@example.com')
+    press('Make the link')
+    await app.settle()
+    return app
+  }
+
+  it('closes the panel showing its link when it is cancelled in the list', async () => {
+    const app = await makeForCy()
+
+    ;[...findAllRows(app)[0]!.querySelectorAll('button')].at(-1)!.click()
+
+    await vi.waitFor(() => expect(panel()).toBeNull())
+  })
+
+  async function makeWithEmailThatDoesNotSend(answer: () => Response, leave: (app: Awaited<ReturnType<typeof open>>) => Promise<void>) {
+    canEmail = true
+    let release = () => {}
+    const passed = new Promise<void>((resolve) => (release = resolve))
+    const app = await open({ 'POST /api/admin/sign-up-invites': async () => (await passed, answer()) })
+    await openForm(app)
+    app.type(emailField(), 'cy@example.com')
+    await app.settle()
+    checkbox()!.click()
+    await app.settle()
+    press('Make the link')
+    await app.settle()
+    await leave(app)
+    release()
+  }
+  const close = async () => {
+    panel()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
+    await vi.waitFor(() => expect(panel()).toBeNull())
+  }
+
+  it('tells of an email that did not send when the panel was closed meanwhile', async () => {
+    await makeWithEmailThatDoesNotSend(() => Response.json(made, { status: 201 }), close)
+
+    await expectToast("The email to cy@example.com didn't send. Cancel the invite and make a new one.")
+  })
+
+  it('tells of a failure that arrives after the page was left', async () => {
+    await makeWithEmailThatDoesNotSend(
+      () => makeProblemResponse(500, 'server-error', 'It did not work.'),
+      async (app) => {
+        await app.router.push('/admin/limits')
+        await app.settle()
+      },
+    )
+
+    await vi.waitFor(() => expect(readToasts()).toContain('It did not work.'))
+  })
+
+  it('shows the list again once it can be read after a failure', async () => {
+    let fail = false
+    const app = await open({ 'GET /api/admin/sign-up-invites': () => (fail ? makeProblemResponse(500, 'x', 'x') : Response.json({ invites, canEmail })) })
+    fail = true
+    await openForm(app)
+    press('Make the link')
+    await app.settle()
+    expect(readText(section(app))).toContain('Could not load the sign-up invites.')
+    press('Done')
+    await vi.waitFor(() => expect(panel()).toBeNull())
+
+    fail = false
+    await openForm(app)
+    press('Make the link')
+    await app.settle()
+
+    expect(readText(section(app))).not.toContain('Could not load')
+    expect(findAllRows(app)).toHaveLength(2)
   })
 })

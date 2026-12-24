@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminAccount, AdminAccountList } from '@/api'
 import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { expectToast, pressUndo } from '@/test/toasts'
+import { expectToast, pressUndo, readToasts } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { findRequests, readText } from '@/test/queries'
 import { pickAvatarTone } from './adminAccountsText'
@@ -308,5 +308,96 @@ describe('the Undo of a disabled account', () => {
     await app.settle()
 
     await vi.waitFor(() => expect(findUndo()).toBeUndefined())
+  })
+})
+
+const searchBox = (app: Mounted) => app.input('Search a name or email')
+const listSearches = (app: Mounted) => findRequests(app, 'GET', '/api/admin/accounts').map((r) => new URL(r.url).searchParams.get('search') ?? '')
+function typeAndEnter(app: Mounted, value: string) {
+  app.type(searchBox(app), value)
+  searchBox(app).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+}
+
+describe('the search box', () => {
+  it('searches by itself after a pause in typing', async () => {
+    const app = await open()
+
+    app.type(searchBox(app), 'ben')
+
+    await vi.waitFor(() => expect(app.where().query).toEqual({ search: 'ben' }), 2000)
+    expect(listSearches(app).at(-1)).toBe('ben')
+  })
+
+  it('is filled again by Back', async () => {
+    const app = await open()
+    typeAndEnter(app, 'ana')
+    await app.settle()
+    typeAndEnter(app, 'ben')
+    await app.settle()
+
+    app.router.back()
+    await app.settle()
+
+    expect(searchBox(app).value).toBe('ana')
+  })
+
+  it('searches for everyone again when cleared', async () => {
+    const app = await open('/admin/accounts?search=ben')
+
+    app.root.querySelector<HTMLButtonElement>('button[aria-label="Clear the search box"]')!.click()
+    await app.settle()
+
+    expect(app.where().query).toEqual({})
+    expect(listSearches(app).at(-1)).toBe('')
+  })
+})
+
+describe('the list behind the panel', () => {
+  it('is not read again to open, move or close it', async () => {
+    const app = await open()
+    await openPanel(app, 1)
+    findRows(app)[0]!.click()
+    await app.settle()
+    findButton('Done')!.click()
+    await app.settle()
+
+    expect(findRequests(app, 'GET', '/api/admin/accounts')).toHaveLength(1)
+  })
+})
+
+describe('a disable still running, or not read again', () => {
+  it('names the account when it is refused after its panel moved on, which works on its own', async () => {
+    let release = () => {}
+    const passed = new Promise<void>((resolve) => (release = resolve))
+    const app = await open('/admin/accounts', () => [ana, ben, cy], {
+      [`POST /api/admin/accounts/${ben.id}/disabled`]: (async () => (await passed, makeProblemResponse(409, 'x', 'Not that one.'))) as unknown as () => Response,
+      [`POST /api/admin/accounts/${cy.id}/disabled`]: () => new Response(null, { status: 204 }),
+    })
+    await openPanel(app, 1)
+    findButton('Disable')!.click()
+    await app.settle()
+    findRows(app)[2]!.click()
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('Cy Dunn'))
+
+    findButton('Disable')!.click()
+    await expectToast("Cy Dunn can't sign in.")
+    release()
+
+    await vi.waitFor(() => expect(readToasts()).toContain('Ben Ortiz: Not that one.'))
+  })
+
+  it('says so when the list cannot be read after Disable, and still offers Undo', async () => {
+    let changed = false
+    const app = await open('/admin/accounts', undefined, {
+      'GET /api/admin/accounts': () =>
+        changed ? makeProblemResponse(500, 'server-error', 'Broken.') : Response.json({ accounts: [ana, ben], total: 2, page: 1, pageSize: 50 }),
+      [`POST /api/admin/accounts/${ben.id}/disabled`]: () => ((changed = true), new Response(null, { status: 204 })),
+    })
+    await openPanel(app, 1)
+
+    findButton('Disable')!.click()
+
+    await vi.waitFor(() => expect(readToasts()).toEqual(['Saved, but it could not be read again. Reload the page.', expect.stringContaining("Ben Ortiz can't sign in.")]))
+    expect(findUndo()).toBeDefined()
   })
 })

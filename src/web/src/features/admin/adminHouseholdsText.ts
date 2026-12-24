@@ -49,8 +49,6 @@ export const formatSuspendedToast = (name: string) => `${name} is suspended.`
 
 export const formatResumedToast = (name: string) => `${name} is open again.`
 
-export const notReadAgainText = 'Saved, but it could not be read again. Reload the page.'
-
 export const loadFailedText = 'Could not load the households. Check your connection and reload.'
 
 export const suspendedChip = 'Suspended'

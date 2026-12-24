@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { stubViewport } from '@/test/viewport'
@@ -145,6 +145,20 @@ describe('the admin route', () => {
 
     expect(meta.content).toBe('#173f30')
     document.head.innerHTML = ''
+  })
+
+  it.each([
+    ['/admin', true],
+    ['/recipes', false],
+  ])('keeps a deletion notice on %s clear of the admin side bar: %s', async (path, padded) => {
+    stubViewport(1280)
+    const app = await open(path, {
+      ...buildSignedInRoutes(ana),
+      'GET /api/households/deletion-notices': () => Response.json([{ id: 'n1', householdName: 'Pine', deletedBy: 'Sam', deletedAt: '2026-12-20T09:00:00Z' }]),
+    }, true)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-household-deletion-notices]')).not.toBeNull())
+
+    expect(app.root.querySelector('[data-household-deletion-notices]')!.closest('.lg\\:pl-58') !== null).toBe(padded)
   })
 
   it('skips to the content past the admin navigation', async () => {

@@ -19,7 +19,7 @@ const failed = ref(false)
 let latest = 0
 
 watch(
-  () => [readQueryParam('admin'), readQueryParam('target'), parsePageFromAddress(route.query.page)] as const,
+  [() => readQueryParam('admin'), () => readQueryParam('target'), () => parsePageFromAddress(route.query.page)],
   async ([admin, target, page]) => {
     const mine = ++latest
     failed.value = false

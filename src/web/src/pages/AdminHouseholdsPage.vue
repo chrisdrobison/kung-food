@@ -44,7 +44,7 @@ async function load() {
   }
 }
 
-watch(() => [readSearch(), readSort(), parsePageFromAddress(route.query.page)] as const, load, { immediate: true })
+watch([readSearch, readSort, () => parsePageFromAddress(route.query.page)], load, { immediate: true })
 
 /** The household of the panel; it stays while the panel slides away. */
 const shown = shallowRef<AdminHousehold | null>(null)

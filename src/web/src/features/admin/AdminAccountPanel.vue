@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { AdminAccount } from '@/api'
 import DeleteAccountDialog from '@/features/account/DeleteAccountDialog.vue'
@@ -7,9 +7,9 @@ import { toFailure, useSessionStore } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useAppToast } from '@/ui/useAppToast'
-import { useErrorToast } from '@/ui/useErrorToast'
 import AdminPanelAction from './AdminPanelAction.vue'
 import AdminRoleDialog from './AdminRoleDialog.vue'
+import { notReadAgainText } from './adminChangeText'
 import {
   formatDisabledToast,
   formatEnabledToast,
@@ -19,20 +19,21 @@ import {
 } from './adminAccountsText'
 import { formatLastSignInInPanel } from './adminDateText'
 import { disable, enable } from './adminDisableSource'
+import { useChangeFailure } from './useChangeFailure'
 
 const props = defineProps<{
   account: AdminAccount
-  /** Reads the list again. */
-  reload: () => Promise<void>
+  /** Reads the list again; answers whether it was read. */
+  reload: () => Promise<boolean>
   focusAfterClose: () => Pick<HTMLElement, 'focus'> | null | undefined
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const session = useSessionStore()
 const toast = useAppToast()
-const working = ref(false)
-const failure = ref<string | null>(null)
-useErrorToast(failure)
+/** The accounts with a change still running. */
+const busy = reactive(new Set<string>())
+const { failure, reportFailure } = useChangeFailure((id) => open.value && props.account.id === id)
 const changingRole = ref(false)
 /** Fixed as the dialog opens, so the answer does not change its words before it has closed. */
 const roleMode = ref<'grant' | 'revoke'>('grant')
@@ -65,19 +66,19 @@ async function changeSignIn(accountId: string, change: typeof disable | typeof e
   } catch (error) {
     return toFailure(error).message
   }
-  await props.reload()
+  if (!(await props.reload())) toast.fail(notReadAgainText)
   return null
 }
 
 async function toggleSignIn() {
-  if (working.value) return
   const { id, displayName, isDisabled } = props.account
-  working.value = true
+  if (busy.has(id)) return
+  busy.add(id)
   failure.value = null
   if (isDisabled) toast.takeUndo()
   const problem = await changeSignIn(id, isDisabled ? enable : disable)
-  working.value = false
-  if (problem) failure.value = problem
+  busy.delete(id)
+  if (problem) reportFailure({ id, name: displayName }, problem)
   else if (isDisabled) toast.say(formatEnabledToast(displayName))
   else toast.offerUndo(formatDisabledToast(displayName), () => changeSignIn(id, enable))
 }
@@ -134,8 +135,8 @@ async function toggleSignIn() {
         </AdminPanelAction>
       </div>
     </div>
-    <AdminRoleDialog v-if="changingRole" v-model:open="changingRole" :mode="roleMode" :account-id="account.id" :email="account.email" @changed="reload" />
-    <DeleteAccountDialog v-if="deleting" v-model:open="deleting" :account-id="account.id" :email="account.email" @changed="reload" />
+    <AdminRoleDialog v-if="changingRole" v-model:open="changingRole" :mode="roleMode" :account-id="account.id" :email="account.email" :after-change="reload" />
+    <DeleteAccountDialog v-if="deleting" v-model:open="deleting" :account-id="account.id" :email="account.email" :after-change="reload" />
 
     <template #foot>
       <AppButton class="flex-1" label="Done" @click="open = false" />

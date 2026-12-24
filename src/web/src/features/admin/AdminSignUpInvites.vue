@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { toFailure } from '@/features/session/useSessionStore'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
@@ -22,6 +22,7 @@ import {
   formatInviteTerms,
   formatLinkLabel,
   formatSentNotice,
+  formatUnsentNotice,
   heading,
   infoLabel,
   infoText,
@@ -50,6 +51,9 @@ const notSent = ref(false)
 const linkFor = ref('')
 /** Goes up each time the panel closes, so an answer can tell it is for an earlier one. */
 let closings = 0
+onBeforeUnmount(() => closings++)
+/** The invite whose link is shown. */
+let shownInvite: string | null = null
 
 const typed = computed(() => email.value.trim() !== '')
 const mayEmail = computed(() => loaded.value?.canEmail === true && typed.value)
@@ -59,6 +63,7 @@ onMounted(load)
 async function load() {
   try {
     loaded.value = await loadSignUpInvites()
+    loadFailed.value = false
   } catch {
     loadFailed.value = true
   }
@@ -86,14 +91,17 @@ async function make() {
     if (made.emailed) toast.say(formatSentNotice(to))
     if (askedIn === closings) {
       linkFor.value = to
+      shownInvite = made.id
       link.value = buildSignUpInviteLink(made.token, window.location.origin)
       notSent.value = asked && !made.emailed
-    }
+    } else if (asked && !made.emailed) toast.fail(formatUnsentNotice(to))
     await load()
     await nextTick()
     if (askedIn === closings) body.value?.querySelector<HTMLElement>('[data-sign-up-invite-link]')?.focus()
   } catch (error) {
-    failure.value = toFailure(error).message
+    const message = toFailure(error).message
+    if (askedIn === closings) failure.value = message
+    else toast.fail(message)
   } finally {
     working.value = false
   }
@@ -115,6 +123,7 @@ async function cancel(id: string) {
   try {
     await revokeInvite(id)
     if (loaded.value) loaded.value = { ...loaded.value, invites: loaded.value.invites.filter((i) => i.id !== id) }
+    if (link.value && id === shownInvite) making.value = false
   } catch (error) {
     failure.value = toFailure(error).message
   } finally {

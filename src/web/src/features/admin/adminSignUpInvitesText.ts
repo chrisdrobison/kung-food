@@ -31,6 +31,8 @@ export const formatSentNotice = (email: string) => `Sent to ${email}.`
 
 export const notSentText = "The email didn't send. Copy the link instead."
 
+export const formatUnsentNotice = (email: string) => `The email to ${email} didn't send. Cancel the invite and make a new one.`
+
 export const formatInvitee = (email: string | null | undefined) => email ?? 'Anyone'
 
 export const formatInviteTerms = (invite: { expiresAt: string; madeBy: string }) => `Works until ${formatShortDay(invite.expiresAt)}, made by ${invite.madeBy}`

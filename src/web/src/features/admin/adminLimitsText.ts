@@ -1,5 +1,7 @@
 import { formatDollars } from './adminAmountText'
 
+export const pageName = 'Limits'
+
 export const budgetTitle = 'AI per household'
 
 export const budgetSentence = 'Each month, unless the household has its own amount.'

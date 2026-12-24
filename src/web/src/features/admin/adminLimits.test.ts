@@ -145,6 +145,32 @@ describe('the Limits page', () => {
     expect(findSave(app).disabled).toBe(false)
   })
 
+  it('tells of a save refused after the page was left', async () => {
+    let release = () => {}
+    const passed = new Promise<void>((resolve) => (release = resolve))
+    const app = await open({ 'PUT /api/admin/settings': async () => (await passed, makeProblemResponse(500, 'server-error', 'Broken.')) })
+    app.type(findField(app, 'budget'), '6')
+    await app.settle()
+    findSave(app).click()
+    await app.settle()
+    await app.router.push('/admin/accounts')
+
+    release()
+
+    await expectToast('Limits: Broken.')
+  })
+
+  it('sends a storage nobody touched as it was loaded, though its gigabytes are rounded', async () => {
+    const app = await open({ 'GET /api/admin/settings': () => Response.json({ modelBudgetUsd: 5, storageQuotaMb: 21, modelCeilingUsd: 20 }) })
+    app.type(findField(app, 'budget'), '6')
+    await app.settle()
+
+    findSave(app).click()
+    await app.settle()
+
+    expect(saved).toEqual([{ modelBudgetUsd: 6, storageQuotaMb: 21, modelCeilingUsd: 20 }])
+  })
+
   it('shows the server’s refusal', async () => {
     const app = await open({ 'PUT /api/admin/settings': () => makeProblemResponse(400, 'budget-invalid', 'A budget is from $0 to $10,000, in whole cents.') })
 

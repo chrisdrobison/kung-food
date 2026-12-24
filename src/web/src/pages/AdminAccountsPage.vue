@@ -32,21 +32,25 @@ let latest = 0
 let listFor = ''
 const readWanted = () => JSON.stringify([readSearch(), parsePageFromAddress(route.query.page)])
 
+/** Reads the list; answers false only when the read that counts failed. */
 async function load() {
   const mine = ++latest
   const wanted = readWanted()
   failed.value = false
   try {
     const loaded = await loadAdminAccounts(readSearch(), parsePageFromAddress(route.query.page))
-    if (mine !== latest) return
+    if (mine !== latest) return true
     listFor = wanted
     list.value = loaded
   } catch {
-    if (mine === latest) failed.value = true
+    if (mine !== latest) return true
+    failed.value = true
+    return false
   }
+  return true
 }
 
-watch(() => [readSearch(), parsePageFromAddress(route.query.page)] as const, load, { immediate: true })
+watch([readSearch, () => parsePageFromAddress(route.query.page)], load, { immediate: true })
 
 /** The account of the panel; it stays while the panel slides away. */
 const shown = shallowRef<AdminAccount | null>(null)

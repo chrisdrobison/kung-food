@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import type { AdminHousehold } from '@/api'
 import { toFailure } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
@@ -8,10 +8,10 @@ import AppField from '@/ui/AppField.vue'
 import AppMeter from '@/ui/AppMeter.vue'
 import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useAppToast } from '@/ui/useAppToast'
-import { useErrorToast } from '@/ui/useErrorToast'
 import AdminDeleteDialog from './AdminDeleteDialog.vue'
 import AdminPanelAction from './AdminPanelAction.vue'
 import { formatDollars, formatUsedSize } from './adminAmountText'
+import { notReadAgainText } from './adminChangeText'
 import { planBudgetChange, planStorageChange, readDraft } from './adminHouseholdDraft'
 import { clearOwnBudget, clearOwnStorageQuota, resume, saveHouseholdBudget, saveStorageQuota, suspend } from './adminHouseholdsSource'
 import {
@@ -23,8 +23,8 @@ import {
   formatResumedToast,
   formatSince,
   formatSuspendedToast,
-  notReadAgainText,
 } from './adminHouseholdsText'
+import { useChangeFailure } from './useChangeFailure'
 
 const props = defineProps<{
   household: AdminHousehold
@@ -36,14 +36,13 @@ const open = defineModel<boolean>('open', { default: false })
 
 const toast = useAppToast()
 const draft = ref(readDraft(props.household))
-const working = ref(false)
-const saving = ref(false)
+/** The households with a change still running, and of those the ones being saved. */
+const busy = reactive(new Set<string>())
+const savingIds = reactive(new Set<string>())
+const saving = computed(() => savingIds.has(props.household.id))
 /** The draft a running save started from; a part that differs from it was typed since. */
 let atSave = draft.value
-let left = false
-onBeforeUnmount(() => (left = true))
-const failure = ref<string | null>(null)
-useErrorToast(failure)
+const { failure, reportFailure, hasLeft } = useChangeFailure((id) => open.value && props.household.id === id)
 const deleting = ref(false)
 const foot = ref<HTMLElement | null>(null)
 
@@ -100,19 +99,13 @@ const storageOptions = computed(() => [
   { label: 'No limit', value: 'none' },
 ])
 
-/** Tells why a save did not work, naming the household if its panel is no longer the one shown. */
-function reportSaveFailure(household: { id: string; name: string }, message: string) {
-  if (left || !open.value || props.household.id !== household.id) toast.fail(`${household.name}: ${message}`)
-  else failure.value = message
-}
-
 async function save() {
-  if (working.value || !maySave.value) return
+  if (busy.has(props.household.id) || !maySave.value) return
   const { id, name } = props.household
   const budget = budgetChange.value
   const storage = storageChange.value
-  working.value = true
-  saving.value = true
+  busy.add(id)
+  savingIds.add(id)
   atSave = { ...draft.value }
   failure.value = null
   let saved = false
@@ -123,14 +116,14 @@ async function save() {
     else if (storage && storage !== 'invalid') await saveStorageQuota(id, storage.mb)
     saved = true
   } catch (error) {
-    reportSaveFailure({ id, name }, toFailure(error).message)
+    reportFailure({ id, name }, toFailure(error).message)
   }
   const read = await props.refresh(id)
   await nextTick()
   if (saved && !read) toast.fail(notReadAgainText)
   if (props.household.id === id) rewriteSavedParts()
-  saving.value = false
-  working.value = false
+  savingIds.delete(id)
+  busy.delete(id)
 }
 
 /** Suspends or resumes; answers with the sentence of a refusal. */
@@ -140,27 +133,29 @@ async function changeSuspension(householdId: string, change: typeof suspend | ty
   } catch (error) {
     return toFailure(error).message
   }
-  await props.refresh(householdId)
+  if (!(await props.refresh(householdId))) toast.fail(notReadAgainText)
   return null
 }
 
 async function toggleSuspension() {
-  if (working.value) return
   const { id, name, suspended } = props.household
-  working.value = true
+  if (busy.has(id)) return
+  busy.add(id)
   failure.value = null
   if (suspended) toast.takeUndo()
   const problem = await changeSuspension(id, suspended ? resume : suspend)
-  working.value = false
-  if (problem) failure.value = problem
+  busy.delete(id)
+  if (problem) reportFailure({ id, name }, problem)
   else if (suspended) toast.say(formatResumedToast(name))
   else toast.offerUndo(formatSuspendedToast(name), () => changeSuspension(id, resume))
 }
 
-async function showDeletion() {
-  await props.refresh(props.household.id)
+/** Reads the household that is now being deleted, and moves focus to Close if its panel is still open. */
+const buildDeletionShower = (householdId: string) => async () => {
+  toast.takeUndo()
+  await props.refresh(householdId)
   await nextTick()
-  foot.value?.querySelector<HTMLElement>('[data-panel-close]')?.focus()
+  if (!hasLeft(householdId)) foot.value?.querySelector<HTMLElement>('[data-panel-close]')?.focus()
 }
 </script>
 
@@ -237,7 +232,7 @@ async function showDeletion() {
         </AdminPanelAction>
       </template>
     </div>
-    <AdminDeleteDialog v-model:open="deleting" :household="household" @changed="showDeletion" />
+    <AdminDeleteDialog v-if="deleting" v-model:open="deleting" :household="household" :after-change="buildDeletionShower(household.id)" />
 
     <template #foot>
       <div ref="foot" class="flex w-full gap-2">

@@ -545,13 +545,14 @@ describe('saving from the panel', () => {
     expect(findField('own-amount').value).toBe('10')
   })
 
-  it('keeps only its own toast when a suspended household cannot be read again', async () => {
+  it('says so when a suspended household cannot be read again, and still offers Undo', async () => {
     const app = await openWithFailingReload(`PUT /api/admin/households/${id}/suspended`)
     await openPanel(app)
 
     press('Suspend')
 
-    await expectToast('Alder is suspended.')
+    await vi.waitFor(() => expect(readToasts()).toEqual(['Saved, but it could not be read again. Reload the page.', expect.stringContaining('Alder is suspended.')]))
+    expect(findUndo()).toBeDefined()
   })
 
   it('drops the own storage limit when Default is chosen', async () => {
@@ -663,5 +664,267 @@ describe('a use that rounds to its limit', () => {
     const [row] = findRows(app)
     expect(readText(row!.querySelector('[data-household-ai-use]'))).toBe('AI almost $5 of $5')
     expect(readText(row!.querySelector('[data-household-storage-use]'))).toBe('almost 5 GB of 5 GB')
+  })
+})
+
+const birchId = makeBirch().id
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const signInAgain = () => makeProblemResponse(403, 'sign-in-again', 'Sign in again to continue.')
+const accepted = () => new Response(null, { status: 202 })
+const findDialogButton = (label: string) => findButton(label, document.body)!
+
+/** Two suspended households whose deletion answers as the test says. */
+async function openTwoSuspended(deletion: () => Response | Promise<Response>, extra: Extra = {}) {
+  let deleting = false
+  const app = await open('/admin/households', () => [makeHousehold({ suspended: true, deleting }), makeBirch({ suspended: true })], {
+    [`POST /api/admin/households/${id}/deletion`]: async () => {
+      const response = await deletion()
+      deleting = response.ok
+      return response
+    },
+    [`POST /api/admin/households/${birchId}/deletion`]: accepted,
+    'POST /api/auth/sign-in/begin': () => Response.json({ challenge: 'BAUG' }),
+    ...extra,
+  })
+  return app
+}
+
+async function confirmDeletion(app: Mounted) {
+  press('Delete for good')
+  await vi.waitFor(() => expect(readText(document.body)).toContain('Delete Alder?'))
+  app.type(document.body.querySelector<HTMLInputElement>('input[name="confirm-name"]')!, 'Alder')
+  await app.settle()
+  findDialogButton('Delete household').click()
+  await app.settle()
+}
+
+const listDeletions = (app: Mounted) => sent(app).map((r) => new URL(r.url).pathname).filter((path) => path.endsWith('/deletion'))
+
+describe('a deletion that is left behind', () => {
+  async function askForSignIn() {
+    const signIn = makeGate()
+    let calls = 0
+    const app = await openTwoSuspended(() => (++calls === 1 ? signInAgain() : accepted()), {
+      'POST /api/auth/sign-in/finish': async () => (await signIn.passed, Response.json(admin)),
+    })
+    await openPanel(app, 1)
+    findRows(app)[0]!.click()
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('4 members, 5 people'))
+    await vi.waitFor(() => expect(app.where().query).toEqual({ open: id }))
+    await confirmDeletion(app)
+    await vi.waitFor(() => expect(findDialogButton('Use a passkey')).toBeDefined())
+    findDialogButton('Use a passkey').click()
+    await app.settle()
+    return { app, release: signIn.release }
+  }
+
+  it('never deletes the household the panel moved to while signing in again', async () => {
+    const { app, release } = await askForSignIn()
+    app.router.back()
+    await vi.waitFor(() => expect(app.where().query).toEqual({ open: birchId }))
+
+    release()
+    await sleep(50)
+
+    expect(listDeletions(app)).toEqual([`/api/admin/households/${id}/deletion`])
+  })
+
+  it('does not happen once signing in again is cancelled', async () => {
+    const { app, release } = await askForSignIn()
+    findDialogButton('Cancel').click()
+    await vi.waitFor(() => expect(readText(document.body)).not.toContain('For your safety'))
+
+    release()
+    await sleep(50)
+
+    expect(listDeletions(app)).toHaveLength(1)
+  })
+
+  async function leaveWhileDeleting(answer: () => Response, extra: Extra = {}) {
+    const gate = makeGate()
+    const app = await openTwoSuspended(async () => (await gate.passed, answer()), extra)
+    await openPanel(app)
+    await confirmDeletion(app)
+    expect(findDialogButton('Cancel').disabled).toBe(true)
+    app.router.back()
+    await vi.waitFor(() => expect(findPanel()).toBeNull())
+    return { app, release: gate.release }
+  }
+
+  it('holds Cancel while it runs, and still shows the row as Deleting when its panel has gone', async () => {
+    const { app, release } = await leaveWhileDeleting(accepted)
+
+    release()
+
+    await vi.waitFor(() => expect(readText(findRows(app)[0])).toContain('Deleting'))
+  })
+
+  it('names the household when it is refused after its panel has gone', async () => {
+    const { release } = await leaveWhileDeleting(() => makeProblemResponse(409, 'x', 'Suspend it first.'))
+
+    release()
+
+    await expectToast('Alder: Suspend it first.')
+  })
+
+  it('says nothing of signing in again once its dialog has gone', async () => {
+    const { release } = await leaveWhileDeleting(signInAgain)
+
+    release()
+    await sleep(50)
+
+    expect(readToasts()).toEqual([])
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('leaves focus and the panel of another household alone', async () => {
+    const gate = makeGate()
+    const app = await openTwoSuspended(async () => (await gate.passed, accepted()))
+    await openPanel(app, 1)
+    findRows(app)[0]!.click()
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('4 members, 5 people'))
+    await confirmDeletion(app)
+    app.router.back()
+    await vi.waitFor(() => expect(app.where().query).toEqual({ open: birchId }))
+    await sleep(50)
+    const resume = findButton('Resume')!
+    resume.focus()
+
+    gate.release()
+
+    await vi.waitFor(() => expect(readText(findRows(app)[0])).toContain('Deleting'))
+    await app.settle()
+    expect(document.activeElement).toBe(resume)
+    expect(readText(findPanel())).toContain('Birch')
+  })
+
+  it('takes a waiting Undo offer away', async () => {
+    let suspended = false
+    const app = await open('/admin/households', () => [makeHousehold({ suspended })], {
+      [`PUT /api/admin/households/${id}/suspended`]: () => ((suspended = true), done()),
+      [`POST /api/admin/households/${id}/deletion`]: accepted,
+    })
+    await openPanel(app)
+    press('Suspend')
+    await vi.waitFor(() => expect(findUndo()).toBeDefined())
+
+    await confirmDeletion(app)
+
+    await vi.waitFor(() => expect(findUndo()).toBeUndefined())
+  })
+
+  it('shows the row as Deleting once it is accepted', async () => {
+    const app = await openTwoSuspended(accepted)
+    await openPanel(app)
+
+    await confirmDeletion(app)
+
+    await vi.waitFor(() => expect(readText(findRows(app)[0])).toContain('Deleting'))
+  })
+})
+
+describe('a change still running', () => {
+  /** Alder and Birch, with Alder's saves and suspensions held until released. */
+  async function openSlowPair() {
+    const gate = makeGate()
+    let suspended = false
+    const app = await open('/admin/households', () => [makeHousehold(), makeBirch({ suspended })], {
+      [`PUT /api/admin/households/${id}/budget`]: async () => (await gate.passed, done()),
+      [`PUT /api/admin/households/${birchId}/suspended`]: () => ((suspended = true), done()),
+      [`PUT /api/admin/households/${birchId}/budget`]: done,
+    })
+    await openPanel(app)
+    choose('AI a month', 'own')
+    await app.settle()
+    app.type(findField('own-amount'), '10')
+    await app.settle()
+    press('Save')
+    await app.settle()
+    findRows(app)[1]!.click()
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('Birch'))
+    return { app, release: gate.release }
+  }
+  const findSpinner = () => findButton('Save')!.querySelector('[class*="animate-spin"]')
+
+  it('lets another household be suspended and saved, with no spinner there', async () => {
+    const { app, release } = await openSlowPair()
+    expect(findSpinner()).toBeNull()
+
+    press('Suspend')
+    await vi.waitFor(() => expect(findButton('Resume')).toBeDefined())
+    choose('AI a month', 'own')
+    await app.settle()
+    app.type(findField('own-amount'), '7')
+    await app.settle()
+    press('Save')
+
+    await vi.waitFor(() => expect(sent(app).map((r) => new URL(r.url).pathname)).toContain(`/api/admin/households/${birchId}/budget`))
+    release()
+  })
+
+  it('holds the same household when its panel is opened again', async () => {
+    const { app, release } = await openSlowPair()
+    findRows(app)[0]!.click()
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('4 members, 5 people'))
+
+    expect(findSpinner()).not.toBeNull()
+    press('Suspend')
+    await app.settle()
+
+    expect(sent(app)).toHaveLength(1)
+    release()
+  })
+
+  it('names the household when Suspend is refused after its panel has gone', async () => {
+    const gate = makeGate()
+    const app = await open('/admin/households', undefined, {
+      [`PUT /api/admin/households/${id}/suspended`]: async () => (await gate.passed, makeProblemResponse(409, 'x', 'You cannot suspend it.')),
+    })
+    await openPanel(app)
+    press('Suspend')
+    await app.settle()
+    await closePanel()
+
+    gate.release()
+
+    await expectToast('Alder: You cannot suspend it.')
+  })
+})
+
+describe('what the panel does not carry over', () => {
+  it('does not take what was typed for one household to the next', async () => {
+    const app = await open()
+    await openPanel(app)
+    choose('AI a month', 'own')
+    await app.settle()
+    app.type(findField('own-amount'), '500')
+    await app.settle()
+
+    findRows(app)[1]!.click()
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('Birch'))
+
+    expect(findPanel()!.querySelector('input[name="own-amount"]')).toBeNull()
+    expect(findButton('Save')!.disabled).toBe(true)
+  })
+
+  it('closes without adding to history, so Back does not open it again', async () => {
+    const app = await open()
+    await openPanel(app)
+    await closePanel()
+
+    app.router.back()
+    await app.settle()
+
+    expect(app.where().query).toEqual({})
+  })
+
+  it('does not read the list again to open, move or close it', async () => {
+    const app = await open()
+    await openPanel(app)
+    findRows(app)[1]!.click()
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('Birch'))
+    await closePanel()
+
+    expect(findRequests(app, 'GET', '/api/admin/households')).toHaveLength(1)
   })
 })

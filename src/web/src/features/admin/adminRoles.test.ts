@@ -28,7 +28,7 @@ const makePage = (accounts: AdminAccount[]): AdminAccountList => ({ accounts, to
 
 const methods = { passkeys: 1, externalLogins: [{ provider: 'google', subject: 'sub-1', linkedAt: '2026-12-07T10:00:00Z' }], password: true }
 
-type Extra = Record<string, (request: Request) => Response>
+type Extra = Record<string, (request: Request) => Response | Promise<Response>>
 const open = async (extra: Extra = {}, me: () => object = () => ana) => {
   const app = await mountRoutedApp(
     '/admin/accounts',
@@ -162,6 +162,25 @@ describe('making and removing an admin', () => {
     expect(calls).toBe(1)
   })
 
+  it('goes to the start page for another account even when signing in was cancelled meanwhile', async () => {
+    let release = () => {}
+    const passed = new Promise<void>((resolve) => (release = resolve))
+    const app = await open({
+      [`POST /api/admin/accounts/${ben.id}/admin`]: () => makeProblemResponse(403, 'sign-in-again', 'Sign in again to continue.'),
+      'POST /api/auth/sign-in/finish': async () => (await passed, Response.json({ ...cook, id: ben.id, email: ben.email })),
+    })
+    await chooseFromPanel(app, ben.email, 'Make admin')
+    press('Make admin')
+    await vi.waitFor(() => expect(readAskedText()).toContain('Sign in again'))
+    press('Use a passkey')
+    press('Cancel')
+    await vi.waitFor(() => expect(findAsked()).toBeNull())
+
+    release()
+
+    await vi.waitFor(() => expect(app.where().path).toBe('/'))
+  })
+
   it('stays signed in after a wrong password, and goes on with the right one', async () => {
     let calls = 0
     let tries = 0
@@ -200,5 +219,61 @@ describe('making and removing an admin', () => {
     await expectToast('That passkey did not sign you in.')
     expect(useSessionStore().status).toBe('signedIn')
     expect(readAskedText()).toContain('Sign in again')
+  })
+})
+
+describe('a role change and its row', () => {
+  /** Ben's Make admin, answered when released. */
+  async function makeBenAdmin(answer: () => Response) {
+    let admin = false
+    let release = () => {}
+    const passed = new Promise<void>((resolve) => (release = resolve))
+    const app = await open({
+      'GET /api/admin/accounts': () => Response.json(makePage([anaAccount, { ...ben, isInstanceAdmin: admin }])),
+      [`POST /api/admin/accounts/${ben.id}/admin`]: async () => {
+        await passed
+        const response = answer()
+        admin = response.ok
+        return response
+      },
+    })
+    await chooseFromPanel(app, ben.email, 'Make admin')
+    press('Make admin')
+    await app.settle()
+    return { app, release }
+  }
+  const readRow = (app: Awaited<ReturnType<typeof open>>) => readText([...app.root.querySelectorAll('[data-account]')][1]!)
+  const done = () => new Response(null, { status: 204 })
+
+  async function leavePanel(app: Awaited<ReturnType<typeof open>>) {
+    app.router.back()
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull())
+  }
+
+  it('shows Admin on the row afterwards', async () => {
+    const { app, release } = await makeBenAdmin(done)
+
+    release()
+
+    await vi.waitFor(() => expect(readRow(app)).toContain('Admin'))
+  })
+
+  it('holds Cancel while it runs, and still shows Admin on the row when its panel has gone', async () => {
+    const { app, release } = await makeBenAdmin(done)
+    expect([...findAsked()!.querySelectorAll('button')].find((b) => readText(b) === 'Cancel')!.disabled).toBe(true)
+    await leavePanel(app)
+
+    release()
+
+    await vi.waitFor(() => expect(readRow(app)).toContain('Admin'))
+  })
+
+  it('names the account when it is refused after its panel has gone', async () => {
+    const { app, release } = await makeBenAdmin(() => makeProblemResponse(409, 'x', 'Refused.'))
+    await leavePanel(app)
+
+    release()
+
+    await expectToast('ben@example.test: Refused.')
   })
 })
