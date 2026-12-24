@@ -34,6 +34,7 @@ internal static class ImportMapping
             ParentId: row.ParentId,
             PartIndex: row.PartIndex,
             PartTitle: row.PartTitle,
+            FoundCount: row.FoundCount,
             Image: row.ImageState is { } state
                 ? new ImportImage(
                     state,
@@ -59,6 +60,7 @@ internal static class ImportMapping
             ParentId = import.ParentId,
             PartIndex = import.PartIndex,
             PartTitle = import.PartTitle,
+            FoundCount = import.FoundCount,
             Status = import.Status,
             StartedBy = import.StartedBy,
             StartedAt = import.StartedAt,

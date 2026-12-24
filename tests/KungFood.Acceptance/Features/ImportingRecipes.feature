@@ -107,8 +107,9 @@ Feature: Importing recipes
   Scenario: A member uploads a scanned PDF when no AI model is available and is told why
     Given "Casey Cook" has created an account and is signed in
     When I choose to import a recipe from a file
-    Then I am told that scans and photos are read by an AI model and the file is sent to it
-    When I upload a scanned PDF named "card-scan.pdf"
+    And I choose a scanned PDF named "card-scan.pdf"
+    Then I am told that a scan is sent to an AI model
+    When I get the recipe
     Then I am told the import did not work because "the AI model that reads those is not available"
 
   Scenario: A member pastes text the reader cannot split and sorts it by hand

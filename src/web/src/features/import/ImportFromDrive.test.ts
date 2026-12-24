@@ -64,18 +64,18 @@ beforeEach(() => {
 })
 
 describe('Google Drive as a source', () => {
-  it('is offered when the server answers, and ?source=drive chooses it', async () => {
+  it('is offered in the box when the server answers, and says what it reads behind the info button', async () => {
     await open()
-    expect(document.body.textContent).toContain('Google Drive')
-    expect(text('[data-import-drive]')).toContain('Pick Docs, PDFs, Word files or photos. Kung Food reads only the files you pick.')
-    expect(document.body.querySelector('[data-drive-choose]')!.textContent).toContain('Choose from Drive')
+    expect(text('[data-drive-choose]')).toBe('Google Drive')
+    document.body.querySelector<HTMLElement>('[data-import-about]')!.click()
+    await vi.waitFor(() => expect(text('[data-info-content]')).toContain('Google Drive reads only the files you pick.'))
   })
 
-  it('is not offered when the server does not answer, and ?source=drive falls back to the web address', async () => {
+  it('is not offered when the server does not answer', async () => {
     vi.mocked(loadDriveSettings).mockResolvedValue(null)
     await open()
     expect(document.body.textContent).not.toContain('Google Drive')
-    expect(document.body.querySelector('[name="url"]')).not.toBeNull()
+    expect(document.body.querySelector('[name="box"]')).not.toBeNull()
   })
 })
 
@@ -169,5 +169,41 @@ describe('Google not answering', () => {
 
     expect(start).not.toHaveBeenCalled()
     expect(text('[data-drive-message]')).toBe('Google Drive could not be opened. Try again.')
+  })
+})
+
+describe('what Google Drive said, once something is in the box', () => {
+  const isHidden = (element: Element | null) => {
+    for (let at = element as HTMLElement | null; at; at = at.parentElement) if (at.style.display === 'none') return true
+    return element === null
+  }
+  const typeIntoTheBox = async () => {
+    const box = document.body.querySelector<HTMLTextAreaElement>('[name="box"]')!
+    box.value = 'Gnocchi'
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+  }
+
+  it('keeps a refusal in sight', async () => {
+    pick.mockResolvedValue({ files: files(1), accessToken: 'token' })
+    start.mockRejectedValue(problem('drive-file-unavailable'))
+    await open()
+    await choose()
+
+    await typeIntoTheBox()
+
+    expect(isHidden(document.body.querySelector('[data-drive-message]'))).toBe(false)
+    expect(isHidden(document.body.querySelector('[data-drive-choose]'))).toBe(true)
+  })
+
+  it('keeps the run of several files in sight', async () => {
+    pick.mockResolvedValue({ files: files(2), accessToken: 'token' })
+    start.mockResolvedValue({ id: 'import-1' } as never)
+    await open()
+    await choose()
+
+    await typeIntoTheBox()
+
+    expect(isHidden(document.body.querySelector('[data-drive-run]'))).toBe(false)
   })
 })

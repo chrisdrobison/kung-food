@@ -10,6 +10,10 @@ namespace KungFood.Contracts;
 /// <param name="ParentId">The import of the document this recipe was chosen from. Null unless the import is a chosen recipe.</param>
 /// <param name="PartIndex">The recipe's place in the document it was chosen from. Null unless the import is a chosen recipe.</param>
 /// <param name="RecipeId">The recipe saved from the import. Present only when the state is saved.</param>
+/// <param name="FileName">The name of the uploaded file. Null unless the import is of a file.</param>
+/// <param name="LinesToCheck">How many lines of the draft the review marks as to check. Present only when the state is drafted.</param>
+/// <param name="RecipesFound">How many recipes the document holds. Present only while it waits for a choice; null for one recorded before the number was kept.</param>
+/// <param name="RecipesLeft">How many of those are not chosen yet, never below zero. Null when the number found is null.</param>
 public sealed record ImportListItem(
     Guid Id,
     ImportSourceKind Kind,
@@ -19,5 +23,9 @@ public sealed record ImportListItem(
     ImportFailureDetail? Failure,
     Guid? ParentId,
     int? PartIndex,
-    Guid? RecipeId
+    Guid? RecipeId,
+    string? FileName = null,
+    int? LinesToCheck = null,
+    int? RecipesFound = null,
+    int? RecipesLeft = null
 );

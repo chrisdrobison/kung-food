@@ -125,7 +125,11 @@ internal static class ImportMapping
                 : null,
             import.ParentId,
             import.PartIndex,
-            import.Status == ImportStatus.Saved ? import.RecipeId : null
+            import.Status == ImportStatus.Saved ? import.RecipeId : null,
+            import.FileName,
+            import.Status == ImportStatus.Drafted ? import.Draft?.LinesToCheck : null,
+            import.Status == ImportStatus.NeedsChoice ? import.FoundCount : null,
+            import.Status == ImportStatus.NeedsChoice ? import.RecipesLeft : null
         );
 
     internal static ImportDraftDetail ToDetail(this ImportDraft draft) =>

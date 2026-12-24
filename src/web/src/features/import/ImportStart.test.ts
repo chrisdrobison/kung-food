@@ -44,32 +44,42 @@ beforeEach(() => {
 })
 
 describe('the import page opened by a share', () => {
-  it('fills the address, starts nothing, and leaves no query behind', async () => {
-    const { router } = await open('/recipes/import?title=Lemon%20tart&text=https%3A%2F%2Fexample.org%2Flemon-tart')
-    expect(field('url')!.value).toBe('https://example.org/lemon-tart')
-    expect(startImportOf).not.toHaveBeenCalled()
+  const press = async (label: string) => {
+    ;[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!.click()
+    await flushPromises()
+  }
+
+  it('puts the address in the box, starts nothing, leaves no query behind, and offers the words', async () => {
+    const { router } = await open('/recipes/import?title=Lemon%20tart&text=2%20lemons%0Ahttps%3A%2F%2Fexample.org%2Flemon-tart')
+    expect(field('box')!.value).toBe('https://example.org/lemon-tart')
     expect(router.currentRoute.value.fullPath).toBe('/recipes/import')
+
+    await press('Use the shared text instead')
+
+    expect(field('box')!.value).toBe('Lemon tart\n\n2 lemons')
+    expect(document.body.textContent).not.toContain('Use the shared text instead')
+    expect(startImportOf).not.toHaveBeenCalled()
+    expect(startTextImportOf).not.toHaveBeenCalled()
+  })
+
+  it('offers no words when only an address was shared', async () => {
+    await open('/recipes/import?url=https%3A%2F%2Fexample.org%2Flemon-tart')
+    expect(field('box')!.value).toBe('https://example.org/lemon-tart')
+    expect(document.body.textContent).not.toContain('Use the shared text instead')
   })
 
   it('starts the import on the press as a pasted address does', async () => {
     const { router } = await open('/recipes/import?text=https%3A%2F%2Fexample.org%2Flemon-tart')
-    document.body.querySelector<HTMLButtonElement>('button[type="submit"]')!.click()
-    await flushPromises()
+    await press('Get the recipe')
     expect(startImportOf).toHaveBeenCalledExactlyOnceWith('https://example.org/lemon-tart')
     expect(router.currentRoute.value.name).toBe('import')
   })
 
-  it('fills the pasted text from a caption with no address', async () => {
+  it('puts a caption with no address in the box', async () => {
     const { router } = await open('/recipes/import?title=Grandma%27s%20soup&text=2%20carrots')
-    expect(field('text')!.value).toBe("Grandma's soup\n\n2 carrots")
+    expect(field('box')!.value).toBe("Grandma's soup\n\n2 carrots")
     expect(startTextImportOf).not.toHaveBeenCalled()
     expect(router.currentRoute.value.fullPath).toBe('/recipes/import')
-  })
-
-  it('opens as before with nothing shared, and keeps ?source=text', async () => {
-    const { router } = await open('/recipes/import?source=text')
-    expect(field('text')!.value).toBe('')
-    expect(router.currentRoute.value.fullPath).toBe('/recipes/import?source=text')
   })
 })
 
@@ -97,32 +107,21 @@ describe('a photo on the import page', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('offers Take a photo only where the main pointer is coarse', async () => {
-    stubCoarsePointer(false)
-    await open('/recipes/import?source=file')
-    expect(field('camera')).toBeNull()
-
-    document.body.innerHTML = ''
-    stubCoarsePointer(true)
-    await open('/recipes/import?source=file')
-    expect(field('camera')!.getAttribute('capture')).toBe('environment')
-  })
-
   it('makes the photo taken the chosen file, with its preview and Crop and rotate', async () => {
     stubCoarsePointer(true)
-    await open('/recipes/import?source=file')
+    await open('/recipes/import')
     const input = field('camera')!
     Object.defineProperty(input, 'files', { value: [jpeg()], configurable: true })
     input.dispatchEvent(new Event('change', { bubbles: true }))
     await flushPromises()
 
-    expect(document.body.querySelector('[data-file-chosen]')!.textContent).toContain('card.jpg')
+    expect(document.body.querySelector('[data-box-file]')!.textContent).toContain('card.jpg')
     expect(preview()!.querySelector('img')!.getAttribute('src')).toBe('blob:card')
     expect(button('Crop and rotate')).toBeDefined()
   })
 
   it('shows no preview and no Crop and rotate for a PDF or a HEIC photo', async () => {
-    await open('/recipes/import?source=file')
+    await open('/recipes/import')
 
     await choose(new File(['x'], 'card.pdf', { type: 'application/pdf' }))
     expect(preview()).toBeNull()
@@ -133,13 +132,13 @@ describe('a photo on the import page', () => {
   })
 
   it('replaces the chosen file with the cropped one', async () => {
-    await open('/recipes/import?source=file')
+    await open('/recipes/import')
     await choose(jpeg())
 
     button('Crop and rotate')!.click()
     await vi.waitFor(() => expect(document.body.querySelector('[data-crop-frame]')).not.toBeNull())
     ;[...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === 'Use photo')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
 
-    await vi.waitFor(() => expect(document.body.querySelector('[data-file-chosen]')!.textContent).toContain('cropped.jpg'))
+    await vi.waitFor(() => expect(document.body.querySelector('[data-box-file]')!.textContent).toContain('cropped.jpg'))
   })
 })

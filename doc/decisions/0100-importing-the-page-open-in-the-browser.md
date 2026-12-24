@@ -31,3 +31,5 @@ Issue 376, part of the browser route of [plan 03](../plans/03-import.md). The se
 3. **Sending the page at once.** Any site could then add to a household. The press is the point.
 4. **Cleaning in the bookmark.** It cannot be changed after it is installed.
 5. **A new import kind.** The pipeline after the fetch is the same; the kind would only be a label ([ADR 0027](0027-importing-pasted-text.md) needed one because there was no address).
+
+Added later: see [0181](0181-one-box-to-bring-in-a-recipe.md): the bookmark is "Send to Kung Food", offered in a panel at the foot of the import page.

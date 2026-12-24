@@ -1969,6 +1969,22 @@ export type ImportListItem = {
      * The recipe saved from the import. Present only when the state is saved.
      */
     recipeId: null | string;
+    /**
+     * The name of the uploaded file. Null unless the import is of a file.
+     */
+    fileName?: null | string;
+    /**
+     * How many lines of the draft the review marks as to check. Present only when the state is drafted.
+     */
+    linesToCheck?: null | number | string;
+    /**
+     * How many recipes the document holds. Present only while it waits for a choice; null for one recorded before the number was kept.
+     */
+    recipesFound?: null | number | string;
+    /**
+     * How many of those are not chosen yet, never below zero. Null when the number found is null.
+     */
+    recipesLeft?: null | number | string;
 };
 
 /**

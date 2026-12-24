@@ -127,6 +127,47 @@ public class ImportingSeveralRecipes
         await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(1);
     }
 
+    private async Task<Import> FindListedAsync(Caller who, Guid importId) =>
+        (await ListImportsAsync(who)).Single(i => i.Id == importId);
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task The_queue_says_how_many_recipes_were_found_and_how_many_are_left(bool pasted)
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var text = CreateCookbookText(3, ImportScenes.CreateUniqueWord());
+
+        var parent = pasted
+            ? await ImportTextAsync(sam, text)
+            : await ImportFileAsync(sam, "cookbook", text);
+        var before = await FindListedAsync(sam, parent.Id);
+        var chosen = await ChooseRecipeAsync(sam, parent.Id, 1);
+        await WaitUntilSettledAsync(sam, chosen[0]);
+        var after = await FindListedAsync(sam, parent.Id);
+        await App.Send<Result>(new DiscardImport(sam, chosen[0].Id));
+        var discarded = await FindListedAsync(sam, parent.Id);
+
+        await Assert.That((before.FoundCount, before.RecipesLeft)).IsEqualTo((3, 3));
+        await Assert.That((after.FoundCount, after.RecipesLeft)).IsEqualTo((3, 2));
+        await Assert.That(discarded.RecipesLeft).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task Taking_it_all_as_one_recipe_chooses_none_of_those_found()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var parent = await ImportFileAsync(
+            sam,
+            "cookbook",
+            CreateCookbookText(2, ImportScenes.CreateUniqueWord())
+        );
+
+        await App.Send<Result<IReadOnlyList<Import>>>(new ChooseRecipes(sam, parent.Id, [], true));
+
+        await Assert.That((await FindListedAsync(sam, parent.Id)).RecipesLeft).IsEqualTo(2);
+    }
+
     [Test]
     public async Task A_file_with_one_recipe_goes_straight_to_a_draft_as_before()
     {

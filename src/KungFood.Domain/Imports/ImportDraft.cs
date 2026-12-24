@@ -44,6 +44,12 @@ public sealed record ImportDraft
     public bool HasAiMarks =>
         AiFilled.Any || IngredientGroups.Any(group => group.Lines.Any(line => line.SuggestedByAi));
 
+    /// <summary>How many lines the review marks as to check: unsure, doubtful or suggested by AI, each line counted once.</summary>
+    public int LinesToCheck =>
+        IngredientGroups
+            .SelectMany(group => group.Lines)
+            .Count(line => line.Unsure || line.Doubtful || line.SuggestedByAi);
+
     /// <summary>True when pasted text could not be split into ingredients and steps: its text is one step to be sorted by hand.</summary>
     public bool Unsplit { get; init; }
 

@@ -35,3 +35,5 @@ Epic 340, issue 346, the last of six. After [0088](0088-the-week-at-a-glance.md)
 1. **Separate sections for people and for foods.** The same people twice, and the reason someone is listed under foods had to be explained.
 2. **The made token inside the dialog.** See Why 3.
 3. **A Cancel button on the import page.** The page leaves by the side bar; a button that does the same thing is one more thing to read.
+
+Added later: see [0181](0181-one-box-to-bring-in-a-recipe.md): the import page is one box, rows with one button and a bin, and two side panels.

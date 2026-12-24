@@ -36,6 +36,7 @@ export async function mountRoutedApp(path: string, answers: Record<string, Answe
 
   const root = wrapper.root
   return {
+    wrapper,
     root,
     router,
     requests,
