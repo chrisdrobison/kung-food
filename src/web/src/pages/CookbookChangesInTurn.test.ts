@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { cook } from '@/test/authFakes'
+import { cook, makeProblemResponse } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { type FakeCookbook, makeCookbookItem, makeCookbookServer } from '@/test/cookbookFakes'
 import { chooseFromMenu, findMenuButton } from '@/test/menus'
@@ -34,12 +34,14 @@ function holdRoute(route: string) {
   }
 }
 
-async function openKept(start: FakeCookbook) {
+type Answers = ReturnType<typeof makeCookbookServer>['answers']
+
+async function openKept(start: FakeCookbook, override: (answers: Answers) => Answers = () => ({})) {
   stubViewport(1360)
   stubContainerWidth(1120)
   const server = makeCookbookServer(base, bookId, recipes, start)
   const answers = Object.fromEntries(
-    Object.entries(server.answers).map(([route, answer]) => [
+    Object.entries({ ...server.answers, ...override(server.answers) }).map(([route, answer]) => [
       route,
       async (request: Request) => {
         await gates.get(route)
@@ -132,7 +134,7 @@ describe('changes to a cookbook made one after another', () => {
     await letAnswersArrive(app)
     expect(held.loose).toEqual(order.map((r) => r.id))
     expect(showsTitles(app)).toEqual(order.map((r) => r.title))
-    expect(readToasts().join()).not.toContain('Someone else')
+    expect(readToasts().join()).not.toContain('loaded again')
   }
 
   it('saves an order still on its way before an Undo from the page that was left, and keeps both', async () => {
@@ -193,6 +195,64 @@ describe('changes to a cookbook made one after another', () => {
     await expectBothSaved(app, held, [stew, lentils])
   })
 
+  const twoSections: FakeCookbook = {
+    loose: [],
+    sections: [
+      { id: soupsId, name: 'Soups', recipeIds: [lentils.id, stew.id] },
+      { id: bakesId, name: 'Bakes', recipeIds: [bread.id] },
+    ],
+  }
+
+  it.each([
+    { button: 'later', moved: lentils, out: stew },
+    { button: 'earlier', moved: stew, out: lentils },
+  ])('keeps a recipe moved $button in its section when its neighbour is taken out first', async ({ button, moved, out }) => {
+    const { app, held } = await openKept(twoSections)
+    await openPanel(app, out.title)
+    const release = holdRoute(`DELETE ${bookPath}/recipes/${out.id}`)
+    find('remove').click()
+    await openPanel(app, moved.title)
+
+    find(button).click()
+    release()
+
+    await vi.waitFor(() => expect(countSent(app, 'PUT', `${bookPath}/order`)).toBe(1))
+    await letAnswersArrive(app)
+    expect(held.sections.map((s) => s.recipeIds)).toEqual([[moved.id], [bread.id]])
+  })
+
+  it('does not scroll the page to the card again when an answer arrives', async () => {
+    const { app } = await openKept(loose(lentils, stew))
+    await openPanel(app, 'Lentil soup')
+    await letAnswersArrive(app)
+    const release = holdRoute(`PUT ${bookPath}/order`)
+    find('later').click()
+    await letAnswersArrive(app)
+    const scroll = vi.fn()
+    app.root.querySelectorAll<HTMLElement>('[data-recipe-id]').forEach((card) => (card.scrollIntoView = scroll))
+
+    release()
+    await letAnswersArrive(app)
+
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  it('does not send a change queued behind a refused one', async () => {
+    const { app } = await openKept(loose(lentils, stew), () => ({
+      [`PUT ${bookPath}/order`]: () => makeProblemResponse(500, 'server-error', 'Something went wrong.'),
+    }))
+    await openPanel(app, 'Lentil soup')
+    const release = holdRoute(`PUT ${bookPath}/order`)
+    find('later').click()
+    find('remove').click()
+
+    release()
+
+    await expectToast('put back as it was')
+    await letAnswersArrive(app)
+    expect(countSent(app, 'DELETE', `${bookPath}/recipes/${lentils.id}`)).toBe(0)
+  })
+
   it('keeps an order pressed while a new section is being saved', async () => {
     const { app, held } = await openKept(loose(lentils, stew))
     await typeNewSection(app, 'Sides')
@@ -207,7 +267,7 @@ describe('changes to a cookbook made one after another', () => {
     await vi.waitFor(() => expect(held.loose).toEqual([stew.id, lentils.id]))
     await letAnswersArrive(app)
     expect(held.sections.map((s) => s.name)).toEqual(['Sides'])
-    expect(readToasts().join()).not.toContain('Someone else')
+    expect(readToasts().join()).not.toContain('loaded again')
   })
 
   it('shows a removal that was still under way when the page was left and opened again', async () => {
@@ -223,14 +283,14 @@ describe('changes to a cookbook made one after another', () => {
     await vi.waitFor(() => expect(showsTitles(app)).toEqual(['Bean stew', 'Soda bread']))
   })
 
-  it('says someone else changed the cookbook, and shows its new cover, when they did', async () => {
+  it('says the cookbook changed, and shows its new cover, when someone else changed it', async () => {
     const { app, held } = await openKept(loose(lentils, stew, bread))
     await openPanel(app, 'Bean stew')
     held.loose = [stew.id, bread.id]
 
     find('later').click()
 
-    await expectToast('Someone else changed this cookbook')
+    await expectToast('This cookbook changed, so it was loaded again. Your change was not saved.')
     await vi.waitFor(() => expect(showsTitles(app)).toEqual(['Bean stew', 'Soda bread']))
     await vi.waitFor(() => expect(readText(find('cover-use'))).toBe('On the cover'))
   })
@@ -260,6 +320,72 @@ describe('changes to a cookbook made one after another', () => {
     expect(held.loose).toEqual([])
     expect(showsTitles(app)).toEqual(['Lentil soup', 'Bean stew', 'Soda bread'])
     expect([...app.root.querySelectorAll('[data-section-heading]')].map((h) => readText(h))).toEqual(['Soups', 'Bakes'])
+  })
+})
+
+describe('a change that gets no answer', () => {
+  /** Lets the test end the time limit of the requests sent from here on. */
+  function stubTimeLimit() {
+    const limit = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal)
+    return { timeout, pass: () => limit.abort(new DOMException('The operation timed out.', 'TimeoutError')) }
+  }
+
+  /** Ends as a real request does: only when its signal is aborted, at once if it already is. */
+  const neverAnswer = (request: Request) =>
+    new Promise<Response>((_, reject) => {
+      const giveUp = () => reject(request.signal.reason)
+      if (request.signal.aborted) giveUp()
+      else request.signal.addEventListener('abort', giveUp)
+    })
+
+  async function sendUnanswered(save: boolean, canRead: boolean) {
+    let orders = 0
+    let reads = 0
+    const { app, held } = await openKept(loose(lentils, stew), (answers) => ({
+      [`PUT ${bookPath}/order`]: async (request) => {
+        if (++orders > 1) return answers[`PUT ${bookPath}/order`]!(request)
+        if (save) await answers[`PUT ${bookPath}/order`]!(request.clone())
+        return neverAnswer(request)
+      },
+      [`GET ${bookPath}`]: (request) => (++reads > 1 && !canRead ? neverAnswer(request) : answers[`GET ${bookPath}`]!(request)),
+    }))
+    await openPanel(app, 'Lentil soup')
+    const limit = stubTimeLimit()
+    find('later').click()
+    await vi.waitFor(() => expect(orders).toBe(1))
+    return { app, held, limit }
+  }
+
+  it('is given up after twenty seconds, and the cookbook is read to see what was saved', async () => {
+    const { app, limit } = await sendUnanswered(true, true)
+    expect(limit.timeout).toHaveBeenCalledWith(20_000)
+
+    limit.timeout.mockRestore()
+    limit.pass()
+
+    await expectToast('The connection dropped, so the cookbook was loaded again. Check your last change.')
+    expect(showsTitles(app)).toEqual(['Bean stew', 'Lentil soup'])
+  })
+
+  it('puts the page back when the cookbook cannot be read either', async () => {
+    const { app, limit } = await sendUnanswered(true, false)
+
+    limit.pass()
+
+    await expectToast('The change could not be saved, so the cookbook was put back as it was. Cookbooks need a connection.')
+    expect(showsTitles(app)).toEqual(['Lentil soup', 'Bean stew'])
+  })
+
+  it('lets the changes made after it be saved', async () => {
+    const { held, limit } = await sendUnanswered(false, true)
+    limit.timeout.mockRestore()
+    limit.pass()
+    await expectToast('The connection dropped')
+
+    find('later').click()
+
+    await vi.waitFor(() => expect(held.loose).toEqual([stew.id, lentils.id]))
   })
 })
 

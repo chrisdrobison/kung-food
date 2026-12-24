@@ -144,6 +144,28 @@ describe('a shared cookbook for an editor', () => {
     expect(readText(app.root.querySelector('[data-cookbook-announcement]'))).toBe('Lentil soup moved to position 2 of 2.')
   })
 
+  it('gives the order a time limit, so one with no answer does not hold back later changes', async () => {
+    const limit = new AbortController()
+    let sent: Request | undefined
+    const app = await open(`/cookbooks/shared/${bakeId}`, {
+      [`PUT ${bookPath}/order`]: (request) => {
+        sent = request
+        return new Response(null, { status: 204 })
+      },
+    })
+    await vi.waitFor(() => expect(app.root.querySelector('[data-shared-recipe]')).not.toBeNull())
+    await chooseFromMenu(findMenuButton(app.root, 'More for this cookbook')!, 'Change order')
+    await vi.waitFor(() => expect(app.root.querySelector('[data-order-done]')).not.toBeNull())
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal)
+
+    altDown(app.root.querySelectorAll<HTMLElement>('[data-cookbook-recipe] [data-sort-handle]')[0]!)
+    await vi.waitFor(() => expect(sent).toBeDefined())
+    limit.abort()
+
+    expect(timeout).toHaveBeenCalledWith(20_000)
+    expect(sent!.signal.aborted).toBe(true)
+  })
+
   it('puts the order back and shows the sentence when the role was taken away', async () => {
     const app = await open(`/cookbooks/shared/${bakeId}`, { [`PUT ${bookPath}/order`]: () => makeRefusalResponse(403, 'cookbook-read-only', readOnly) })
     await vi.waitFor(() => expect(app.root.querySelector('[data-shared-recipe]')).not.toBeNull())

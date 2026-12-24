@@ -319,7 +319,7 @@ describe('using the suggested sections', () => {
     button('Use these 2')!.click()
 
     await vi.waitFor(() => expect(findDialog()).toBeNull())
-    await expectToast('Someone else changed this cookbook, so it was loaded again. Your change was not saved.')
+    await expectToast('This cookbook changed, so it was loaded again. Your change was not saved.')
     expect(headings(app)).toEqual(['Soups'])
   })
 

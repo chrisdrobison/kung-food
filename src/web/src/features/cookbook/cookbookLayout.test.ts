@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { RecipeListItem } from '@/api'
-import { type CookbookLayout, buildLayout, moveToSection, buildOrderRequest, findSectionId } from './cookbookLayout'
+import {
+  type CookbookLayout,
+  buildLayout,
+  moveToSection,
+  buildOrderRequest,
+  findSectionId,
+  findRecipeSpot,
+  placeRecipeAt,
+  findNeighbours,
+  placeSectionAt,
+} from './cookbookLayout'
 
 const makeRecipe = (id: string) => ({ id, title: id.toUpperCase() }) as RecipeListItem
 const [a, b, c] = ['a', 'b', 'c'].map(makeRecipe) as [RecipeListItem, RecipeListItem, RecipeListItem]
@@ -42,5 +52,39 @@ describe('a cookbook layout', () => {
     const layout = buildLayout([a, b, c], [soups])
     expect(findSectionId(layout, 'b')?.name).toBe('Soups')
     expect(findSectionId(layout, 'a')).toBeNull()
+  })
+})
+
+describe('a move made again after the cookbook changed', () => {
+  const recipes = ['a', 'b', 'c', 'd', 'e'].map(makeRecipe)
+  const build = (loose: string, soups = '') =>
+    buildLayout(
+      [...loose, ...soups].map((id) => recipes.find((recipe) => recipe.id === id)!),
+      [{ id: 's1', name: 'Soups', recipeIds: [...soups] }],
+    )
+  const read = (layout: CookbookLayout | null) => layout && [layout.loose, layout.sections[0]!.recipes].map((list) => list.map((r) => r.id).join(''))
+  /** Where `d` was put: in no section, between `b` and `c`. */
+  const spot = findRecipeSpot(build('abdc'), 'd')!
+
+  it.each([
+    ['after the nearest earlier neighbour still there', build('bcd'), ['bdc', '']],
+    ['before the nearest later neighbour when no earlier one is', build('ecd'), ['edc', '']],
+    ['last when it has no neighbour left', build('de'), ['ed', '']],
+    ['in the list it was put in, wherever it is now', build('abc', 'd'), ['abdc', '']],
+  ])('puts a recipe %s', (_, now, lists) => {
+    expect(read(placeRecipeAt(now, 'd', spot))).toEqual(lists)
+  })
+
+  it('no longer applies when the recipe or the list it was put in is gone', () => {
+    expect(placeRecipeAt(build('abc'), 'd', spot)).toBeNull()
+    expect(placeRecipeAt(build('abcd'), 'd', { ...spot, list: 'gone' })).toBeNull()
+  })
+
+  it('puts a section among the sections the same way', () => {
+    const sections = (ids: string) => ({ loose: [], sections: [...ids].map((id) => ({ id, name: id, recipes: [] })) })
+    const between = findNeighbours(sections('xzy').sections, 'z')
+
+    expect(placeSectionAt(sections('zwy'), 'z', between)!.sections.map((s) => s.id)).toEqual(['w', 'z', 'y'])
+    expect(placeSectionAt(sections('xy'), 'z', between)).toBeNull()
   })
 })

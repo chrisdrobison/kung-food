@@ -16,6 +16,10 @@ import {
   moveToSection,
   buildOrderRequest,
   findSectionId,
+  findNeighbours,
+  findRecipeSpot,
+  placeRecipeAt,
+  placeSectionAt,
 } from './cookbookLayout'
 import {
   type DuplicateGroup,
@@ -239,7 +243,7 @@ export function useCookbookRecipes(
     problem.value = text
   }
 
-  async function reloadWithNotice(text = 'Someone else changed this cookbook, so it was loaded again. Your change was not saved.') {
+  async function reloadWithNotice(text = 'This cookbook changed, so it was loaded again. Your change was not saved.') {
     await readAgain()
     tell(text)
     saveState.value = 'idle'
@@ -248,9 +252,12 @@ export function useCookbookRecipes(
   const isRefusedAs = (error: unknown, slug: string) => error instanceof ApiProblem && error.type?.endsWith(slug)
 
   async function putBack(error: unknown) {
-    if (isRefusedAs(error, 'cookbook-order-mismatch') || isRefusedAs(error, 'no-such-recipe')) {
+    const refused = isRefusedAs(error, 'cookbook-order-mismatch') || isRefusedAs(error, 'no-such-recipe')
+    // With no answer the change may or may not have been saved, so only reading the cookbook again tells.
+    const unanswered = toFailure(error).kind === 'unreachable'
+    if (refused || unanswered) {
       try {
-        await reloadWithNotice()
+        await reloadWithNotice(unanswered ? 'The connection dropped, so the cookbook was loaded again. Check your last change.' : undefined)
         return
       } catch {
         // Fall through to the plain message.
@@ -283,33 +290,27 @@ export function useCookbookRecipes(
   const describeRecipePlace = (recipe: RecipeListItem, index: number, count: number, place: Place, sections: boolean) =>
     `${capitaliseFirstLetter(recipe.title)} moved to position ${index + 1} of ${count}${sections ? ` in ${place.name}` : ''}.`
 
-  /** Moves a recipe within and between the lists of a layout; null when it is gone or cannot move. */
-  function placeRecipe(of: CookbookLayout, id: string, move: (places: Place[], recipe: RecipeListItem) => ItemPlacement<Place> | null) {
-    const next = cloneLayout(of)
+  /**
+   * Makes the move on what is shown, and keeps where that put the recipe rather than how far it went, so that it lands
+   * there after other changes too.
+   */
+  function reorderRecipe(id: string, move: (places: Place[], recipe: RecipeListItem) => ItemPlacement<Place> | null) {
+    const next = cloneLayout(layout.value)
     const recipe = flatten(next).find((r) => r.id === id)
     const placed = recipe ? move(listPlaces(next), recipe) : null
-    return recipe && placed ? { next, recipe, placed } : null
-  }
-
-  function placeSection(of: CookbookLayout, id: string, move: (sections: CookbookSection[], section: CookbookSection) => GroupPlacement | null) {
-    const next = cloneLayout(of)
-    const section = next.sections.find((s) => s.id === id)
-    const placed = section ? move(next.sections, section) : null
-    return section && placed ? { next, section, placed } : null
-  }
-
-  function reorderRecipe(id: string, move: (places: Place[], recipe: RecipeListItem) => ItemPlacement<Place> | null) {
-    const made = placeRecipe(layout.value, id, move)
-    if (!made) return false
-    const { recipe, placed, next } = made
-    reorder((of) => placeRecipe(of, id, move)?.next ?? null, describeRecipePlace(recipe, placed.index, placed.count, placed.group, next.sections.length > 0))
+    if (!recipe || !placed) return false
+    const spot = findRecipeSpot(next, id)!
+    reorder((of) => placeRecipeAt(of, id, spot), describeRecipePlace(recipe, placed.index, placed.count, placed.group, next.sections.length > 0))
     return true
   }
 
   function reorderSection(id: string, move: (sections: CookbookSection[], section: CookbookSection) => GroupPlacement | null) {
-    const made = placeSection(layout.value, id, move)
-    if (!made) return false
-    reorder((of) => placeSection(of, id, move)?.next ?? null, describeSectionPlace(made.section.name, made.placed.index, made.placed.count))
+    const next = cloneLayout(layout.value)
+    const section = next.sections.find((s) => s.id === id)
+    const placed = section ? move(next.sections, section) : null
+    if (!section || !placed) return false
+    const spot = findNeighbours(next.sections, id)
+    reorder((of) => placeSectionAt(of, id, spot), describeSectionPlace(section.name, placed.index, placed.count))
     return true
   }
 
@@ -563,7 +564,7 @@ export function useCookbookRecipes(
     })
   }
 
-  /** Puts the chosen recipes in sections, all or nothing. A refusal is thrown for the sheet to show, except that the cookbook was changed by someone else. */
+  /** Puts the chosen recipes in sections, all or nothing. A refusal is thrown for the sheet to show, except that the cookbook changed. */
   function acceptSections(chosen: SuggestedSection[]): Promise<AcceptedSections> {
     return runInTurn(async () => {
       const before = new Set(confirmed.sections.map((section) => section.id))

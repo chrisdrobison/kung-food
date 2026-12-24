@@ -57,6 +57,11 @@ export interface RecipeCookbook {
   name: string
 }
 
+const REQUEST_TIME_LIMIT_MS = 20_000
+
+/** Gives up a request that gets no answer, which would otherwise hold back every later change to the cookbook. */
+export const limitRequestTime = () => ({ signal: AbortSignal.timeout(REQUEST_TIME_LIMIT_MS) })
+
 // Cookbooks are read from the server each time and kept nowhere offline.
 export const needsConnection = 'Cookbooks need a connection. Check your connection and try again.'
 
@@ -80,7 +85,7 @@ export async function loadCookbooks(): Promise<CookbookSummary[]> {
 
 export async function loadCookbook(cookbookId: string): Promise<CookbookContents> {
   const householdId = await useHouseholdStore().resolve()
-  const { data } = await getCookbook({ path: { householdId, cookbookId } })
+  const { data } = await getCookbook({ ...limitRequestTime(), path: { householdId, cookbookId } })
   return { id: data.id, name: data.name, description: data.description ?? null, recipes: data.recipes, sections: data.sections }
 }
 
@@ -102,14 +107,14 @@ export async function updateCookbookOf(cookbookId: string, name: string, descrip
 /** Chooses the recipe whose picture the cookbook shows; null goes back to the first with a photo. */
 export async function setCoverOf(cookbookId: string, recipeId: string | null) {
   const householdId = await useHouseholdStore().resolve()
-  await setCookbookCover({ path: { householdId, cookbookId }, body: { recipeId } })
+  await setCookbookCover({ ...limitRequestTime(), path: { householdId, cookbookId }, body: { recipeId } })
   announceRecipesChanged()
 }
 
 /** Remembers, or forgets, that these recipes are not the same dish. */
 export async function setDifferentIn(cookbookId: string, recipeIds: string[], different: boolean) {
   const householdId = await useHouseholdStore().resolve()
-  await setRecipesDifferent({ path: { householdId, cookbookId }, body: { recipeIds, different } })
+  await setRecipesDifferent({ ...limitRequestTime(), path: { householdId, cookbookId }, body: { recipeIds, different } })
 }
 
 export const formatSharedWith = (names: readonly string[]): string | null => {
@@ -127,37 +132,37 @@ export async function deleteCookbookOf(cookbookId: string) {
 
 export async function addRecipeTo(cookbookId: string, recipeId: string) {
   const householdId = await useHouseholdStore().resolve()
-  await addRecipeToCookbook({ path: { householdId, cookbookId, recipeId } })
+  await addRecipeToCookbook({ ...limitRequestTime(), path: { householdId, cookbookId, recipeId } })
   announceRecipesChanged()
 }
 
 export async function removeRecipeFrom(cookbookId: string, recipeId: string) {
   const householdId = await useHouseholdStore().resolve()
-  await removeRecipeFromCookbook({ path: { householdId, cookbookId, recipeId } })
+  await removeRecipeFromCookbook({ ...limitRequestTime(), path: { householdId, cookbookId, recipeId } })
   announceRecipesChanged()
 }
 
 export async function saveOrder(cookbookId: string, order: { recipeIds: string[]; sections: { id: string; recipeIds: string[] }[] }) {
   const householdId = await useHouseholdStore().resolve()
-  await setCookbookOrder({ path: { householdId, cookbookId }, body: order })
+  await setCookbookOrder({ ...limitRequestTime(), path: { householdId, cookbookId }, body: order })
   announceRecipesChanged()
 }
 
 export async function addSectionTo(cookbookId: string, name: string): Promise<SectionIds> {
   const householdId = await useHouseholdStore().resolve()
-  const { data } = await addCookbookSection({ path: { householdId, cookbookId }, body: { name } })
+  const { data } = await addCookbookSection({ ...limitRequestTime(), path: { householdId, cookbookId }, body: { name } })
   return { id: data.id, name: data.name, recipeIds: data.recipeIds }
 }
 
 export async function renameSectionOf(cookbookId: string, sectionId: string, name: string): Promise<SectionIds> {
   const householdId = await useHouseholdStore().resolve()
-  const { data } = await renameCookbookSection({ path: { householdId, cookbookId, sectionId }, body: { name } })
+  const { data } = await renameCookbookSection({ ...limitRequestTime(), path: { householdId, cookbookId, sectionId }, body: { name } })
   return { id: data.id, name: data.name, recipeIds: data.recipeIds }
 }
 
 export async function removeSectionFrom(cookbookId: string, sectionId: string) {
   const householdId = await useHouseholdStore().resolve()
-  await removeCookbookSection({ path: { householdId, cookbookId, sectionId } })
+  await removeCookbookSection({ ...limitRequestTime(), path: { householdId, cookbookId, sectionId } })
   announceRecipesChanged()
 }
 
@@ -177,7 +182,7 @@ export async function suggestSectionsFor(cookbookId: string): Promise<SuggestedS
 /** The cookbook's sections as they are after the recipes were put in. */
 export async function addSuggestedSectionsTo(cookbookId: string, sections: SuggestedSection[]): Promise<SectionIds[]> {
   const householdId = await useHouseholdStore().resolve()
-  const { data } = await addSuggestedCookbookSections({ path: { householdId, cookbookId }, body: { sections } })
+  const { data } = await addSuggestedCookbookSections({ ...limitRequestTime(), path: { householdId, cookbookId }, body: { sections } })
   announceRecipesChanged()
   return data.map((section) => ({ id: section.id, name: section.name, recipeIds: section.recipeIds }))
 }
@@ -204,7 +209,7 @@ export async function suggestTagsFor(cookbookId: string): Promise<SuggestedTag[]
 /** Puts the tags on the recipes, then reads them again for the copies kept for offline use and for what counts tags. */
 export async function addSuggestedTagsTo(cookbookId: string, tags: AcceptedTag[]): Promise<void> {
   const householdId = await useHouseholdStore().resolve()
-  await addSuggestedCookbookTags({ path: { householdId, cookbookId }, body: { tags } })
+  await addSuggestedCookbookTags({ ...limitRequestTime(), path: { householdId, cookbookId }, body: { tags } })
   try {
     await refreshKeptRecipes(tags.flatMap((tag) => tag.recipeIds))
   } catch {

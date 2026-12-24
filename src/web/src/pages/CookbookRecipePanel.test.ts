@@ -204,7 +204,7 @@ describe('the panel of a recipe', () => {
     findSections()[1]!.click()
 
     await vi.waitFor(() => expect(findDialog()).toBeNull())
-    await expectToast('Someone else changed this cookbook')
+    await expectToast('This cookbook changed, so it was loaded again.')
     expect(findCard(app, bread)).toBeNull()
   })
 

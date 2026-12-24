@@ -424,7 +424,7 @@ describe('changing the order with sections', () => {
 
     altKey(findRecipeHandle(app, 'Soda bread'), 'ArrowDown')
 
-    await expectToast('Someone else changed this cookbook')
+    await expectToast('This cookbook changed, so it was loaded again.')
     expect([...app.root.querySelectorAll('[data-order-section] [data-section-name]')].map((n) => readText(n))).toEqual(['Bakes', 'Soups'])
     expect(titles(app.root.querySelector('[data-order-list]'))).toEqual(['Soda bread', 'Bean stew', 'Lentil soup'])
   })

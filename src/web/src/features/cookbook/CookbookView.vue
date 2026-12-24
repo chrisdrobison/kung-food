@@ -145,7 +145,8 @@ async function keepCardInView() {
   await nextTick()
   findInPage(`[data-recipe-id="${shownId.value}"]`)?.scrollIntoView?.({ block: 'nearest' })
 }
-watch([() => panel.value, layout], keepCardInView)
+/** The recipe the panel is open on and where it is; the view follows the card only when this changes. */
+watch(() => (panel.value?.kind === 'recipe' ? `${shownId.value} ${shownSection.value?.id} ${shownAt.value}` : null), keepCardInView)
 
 const isMarked = (id: string) => beside.value && panel.value?.kind === 'recipe' && shownId.value === id
 
