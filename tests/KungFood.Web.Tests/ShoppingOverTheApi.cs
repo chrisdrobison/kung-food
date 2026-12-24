@@ -245,6 +245,51 @@ public class ShoppingOverTheApi
     }
 
     [Test]
+    public async Task Changing_an_amount_sends_its_parts_on_and_is_a_200_with_what_is_needed()
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var changed = new ShoppingItemView(
+            new ShoppingItem(ItemId, "flour", "Flour", false, Day, [Bread]),
+            new ShoppingAmount([Quantity.Exact(new Rational(1), Unit.Pound)], false),
+            new ShoppingAmount([Quantity.Exact(new Rational(200), Unit.Gram)], false)
+        );
+        site.Bus.WhenInvokedMessageOf<ChangeShoppingItemAmount>(c =>
+                c.Caller.HouseholdId == Household
+                && c
+                    is {
+                        Numerator: 1,
+                        Denominator: 2,
+                        ToNumerator: 3,
+                        ToDenominator: 4,
+                        Unit: "lb",
+                    }
+                && c.ItemId == ItemId
+            )
+            .RespondWith(Result.Ok(new ShoppingListView([new ShoppingAisle(null, [changed])], 5)));
+
+        var response = await site.CreateClient(Sam)
+            .PutAsJsonAsync(
+                $"{Root}/items/{ItemId}/amount",
+                new
+                {
+                    quantity = new { numerator = 1, denominator = 2 },
+                    quantityTo = new { numerator = 3, denominator = 4 },
+                    unit = "lb",
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var item = (await response.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("aisles")[0]
+            .GetProperty("items")[0];
+        await Assert
+            .That(item.GetProperty("needed").GetRawText())
+            .IsEqualTo(
+                """{"parts":[{"quantity":{"numerator":200,"denominator":1},"unit":"g"}],"estimate":false}"""
+            );
+    }
+
+    [Test]
     [Arguments("RemoveRecipe")]
     [Arguments("DeleteItem")]
     [Arguments("ClearChecked")]
@@ -269,6 +314,8 @@ public class ShoppingOverTheApi
     [Arguments("AddItem", "shopping-item-id-invalid", 400, null)]
     [Arguments("SetChecked", "no-such-shopping-item", 404, null)]
     [Arguments("DeleteItem", "no-such-shopping-item", 404, null)]
+    [Arguments("ChangeAmount", "shopping-amount-invalid", 400, null)]
+    [Arguments("ChangeAmount", "no-such-shopping-item", 404, null)]
     public async Task Each_refusal_is_its_problem_with_its_status(
         string endpoint,
         string slug,
@@ -326,7 +373,16 @@ public class ShoppingOverTheApi
     }
 
     public static IEnumerable<string> ListEndpoints() =>
-        ["Get", "AddRecipe", "RemoveRecipe", "AddItem", "SetChecked", "DeleteItem", "ClearChecked"];
+        [
+            "Get",
+            "AddRecipe",
+            "RemoveRecipe",
+            "AddItem",
+            "SetChecked",
+            "ChangeAmount",
+            "DeleteItem",
+            "ClearChecked",
+        ];
 
     private static HttpRequestMessage BuildRequest(string endpoint)
     {
@@ -341,6 +397,7 @@ public class ShoppingOverTheApi
                 $"{Root}/items/{ItemId}/checked",
                 new { @checked = true }
             ),
+            "ChangeAmount" => (HttpMethod.Put, $"{Root}/items/{ItemId}/amount", new { }),
             "DeleteItem" => (HttpMethod.Delete, $"{Root}/items/{ItemId}", null),
             "ClearChecked" => (HttpMethod.Delete, $"{Root}/checked", null),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint)),
@@ -372,6 +429,9 @@ public class ShoppingOverTheApi
             case "SetChecked":
                 site.Bus.WhenInvokedMessageOf<SetShoppingItemChecked>().RespondWith(answer);
                 break;
+            case "ChangeAmount":
+                site.Bus.WhenInvokedMessageOf<ChangeShoppingItemAmount>().RespondWith(answer);
+                break;
             case "DeleteItem":
                 site.Bus.WhenInvokedMessageOf<DeleteShoppingItem>(c => c.ItemId == ItemId)
                     .RespondWith(answer);
@@ -396,6 +456,7 @@ public class ShoppingOverTheApi
             ),
             "shopping-item-id-invalid" => new ShoppingItemIdInvalid(),
             "no-such-shopping-item" => new NoSuchShoppingItem(),
+            "shopping-amount-invalid" => new ShoppingAmountInvalid(),
             _ => throw new ArgumentOutOfRangeException(nameof(slug)),
         };
 }

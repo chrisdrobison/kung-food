@@ -1,3 +1,4 @@
+using System.Numerics;
 using KungFood.Domain.Shopping;
 using KungFood.Kitchen;
 using KungFood.Repositories;
@@ -97,7 +98,14 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
                     i.Text,
                     i.Checked,
                     i.AddedAt,
-                    [.. contributions[i.Id].Select(ToDomain)]
+                    [.. contributions[i.Id].Select(ToDomain)],
+                    ReadQuantity(
+                        i.AmountNumerator,
+                        i.AmountDenominator,
+                        i.AmountToNumerator,
+                        i.AmountToDenominator,
+                        i.AmountUnit
+                    )
                 )),
             ],
             version
@@ -154,32 +162,42 @@ internal sealed class ShoppingListRepository(KungFoodDbContext db) : IShoppingLi
             Checked = item.Checked,
             AddedAt = item.AddedAt,
             Position = position,
+            AmountNumerator = item.ChangedAmount?.Lo.Numerator,
+            AmountDenominator = item.ChangedAmount?.Lo.Denominator,
+            AmountToNumerator = item.ChangedAmount?.Hi?.Numerator,
+            AmountToDenominator = item.ChangedAmount?.Hi?.Denominator,
+            AmountUnit = item.ChangedAmount?.Unit?.Code,
         };
 
-    private static Domain.Shopping.ShoppingContribution ToDomain(ShoppingContribution row)
-    {
-        var unit = row.Unit is null ? null : Unit.Find(row.Unit);
-        Quantity? quantity = row
-            is { QuantityNumerator: { } numerator, QuantityDenominator: { } denominator }
-            ? row
-                is {
-                    QuantityToNumerator: { } toNumerator,
-                    QuantityToDenominator: { } toDenominator,
-                }
-                ? Quantity.Range(
-                    new Rational(numerator, denominator),
-                    new Rational(toNumerator, toDenominator),
-                    unit
-                )
-                : Quantity.Exact(new Rational(numerator, denominator), unit)
-            : null;
-        return new Domain.Shopping.ShoppingContribution(
+    private static Domain.Shopping.ShoppingContribution ToDomain(ShoppingContribution row) =>
+        new(
             row.Id,
             row.RecipeId,
             row.RecipeTitle,
             row.LineText,
-            quantity,
+            ReadQuantity(
+                row.QuantityNumerator,
+                row.QuantityDenominator,
+                row.QuantityToNumerator,
+                row.QuantityToDenominator,
+                row.Unit
+            ),
             new Rational(row.ScaleNumerator, row.ScaleDenominator)
         );
+
+    private static Quantity? ReadQuantity(
+        BigInteger? numerator,
+        BigInteger? denominator,
+        BigInteger? toNumerator,
+        BigInteger? toDenominator,
+        string? unitCode
+    )
+    {
+        if (numerator is not { } top || denominator is not { } bottom)
+            return null;
+        var unit = unitCode is null ? null : Unit.Find(unitCode);
+        return toNumerator is { } toTop && toDenominator is { } toBottom
+            ? Quantity.Range(new Rational(top, bottom), new Rational(toTop, toBottom), unit)
+            : Quantity.Exact(new Rational(top, bottom), unit);
     }
 }

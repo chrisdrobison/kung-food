@@ -32,4 +32,15 @@ public sealed class FollowingTheShoppingListLiveSteps(
         await second.Screens.Shopping.ShouldShowItemAsync(text);
         await second.Screens.Shopping.ShouldNotHaveReloadedAsync();
     }
+
+    [When("I change the amount of {string} on the shopping list to {string}")]
+    public Task WhenIChangeTheAmount(string food, string amount) =>
+        screens.Shopping.ChangeAmountAsync(food, amount);
+
+    [Then("my second device shows {string} of {string} on the shopping list without a reload")]
+    public async Task ThenMySecondDeviceShowsTheAmount(string amount, string food)
+    {
+        await second.Screens.Shopping.ShouldShowAmountAsync(food, amount);
+        await second.Screens.Shopping.ShouldNotHaveReloadedAsync();
+    }
 }

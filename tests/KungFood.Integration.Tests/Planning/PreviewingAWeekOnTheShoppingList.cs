@@ -1,6 +1,7 @@
 using FluentResults;
 using KungFood.Application.Planning;
 using KungFood.Application.Recipes;
+using KungFood.Application.Shopping;
 using KungFood.Domain.Households;
 using KungFood.Domain.Pantry;
 using KungFood.Domain.Recipes;
@@ -111,6 +112,34 @@ public class PreviewingAWeekOnTheShoppingList
         var preview = (await Preview(sam, ids)).Value;
 
         await Assert.That(preview.Changed).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_changed_amount_is_changed_by_a_week_that_adds_to_it_and_not_by_one_that_adds_nothing()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var bread = await CreateBreadAsync(sam);
+        await App.Plan(sam, bread, GetDay(1));
+        var ids = await GetMealIdsAsync(sam);
+        await Shop.AddByHand(App, sam, "100 g flour");
+        var flour = (await Shop.GetShoppingListAsync(App, sam)).FindItem("flour").Item;
+        await App.Send<Result<ShoppingListView>>(
+            new ChangeShoppingItemAmount(sam, flour.Id, 500, 1, null, null, "g")
+        );
+
+        var adding = (await Preview(sam, ids)).Value;
+        await App.Send<Result<WeekAddedToShoppingList>>(new AddWeekToShoppingList(sam, Week, ids));
+        await App.Send<Result<ShoppingListView>>(
+            new ChangeShoppingItemAmount(sam, flour.Id, 500, 1, null, null, "g")
+        );
+        var addingNothing = (await Preview(sam, ids)).Value;
+
+        await Assert.That(adding.Changed).IsEquivalentTo([flour.Id]);
+        await Assert.That(adding.List.FindItem("flour").Needed).IsNull();
+        await Assert.That(addingNothing.Changed).IsEmpty();
+        await Assert
+            .That(addingNothing.List.FindItem("flour").Amount.Parts.Single())
+            .IsEqualTo(Quantity.Exact(new Rational(500), Unit.Gram));
     }
 
     [Test]

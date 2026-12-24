@@ -207,7 +207,7 @@ describe('items to buy by type', () => {
       total: 3,
       types: [
         { name: 'Produce', count: 2 },
-        { name: 'Dairy and Eggs', count: 1 },
+        { name: 'Dairy', count: 1 },
       ],
     })
   })
@@ -217,7 +217,7 @@ describe('items to buy by type', () => {
     expect(counted.total).toBe(11)
     expect(counted.types.map((type) => [type.name, type.count])).toEqual([
       ['Produce', 3],
-      ['Dairy and Eggs', 2],
+      ['Dairy', 2],
       ['Everything else', 6],
     ])
   })

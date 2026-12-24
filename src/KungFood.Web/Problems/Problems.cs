@@ -344,7 +344,7 @@ internal static class Problems
         "urn:kungfood:problem:no-such-shopping-item",
         "No such shopping list item",
         StatusCodes.Status404NotFound,
-        "The household's shopping list has no item with that id, when checking or deleting one. An item of another household is the same response."
+        "The household's shopping list has no item with that id, when checking, deleting or changing the amount of one. An item of another household is the same response."
     );
 
     internal static readonly Problem RecipeNotOnShoppingList = new(
@@ -366,6 +366,13 @@ internal static class Problems
         "The text of the item is not valid",
         StatusCodes.Status400BadRequest,
         "The text of an item to add by hand is missing or blank (`reason` is `missing`) or over 1000 characters once trimmed (`too-long`). Nothing is added."
+    );
+
+    internal static readonly Problem ShoppingAmountInvalid = new(
+        "urn:kungfood:problem:shopping-amount-invalid",
+        "The amount is not valid",
+        StatusCodes.Status400BadRequest,
+        "An amount set on a shopping item is not an exact fraction above 0 with a numerator and a denominator of at most 1,000,000,000, the unit is not one we know, the top of a range is below its start, or a unit or a top came without an amount. Nothing changes."
     );
 
     internal static readonly Problem ShoppingItemIdInvalid = new(

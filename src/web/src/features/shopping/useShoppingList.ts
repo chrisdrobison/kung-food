@@ -7,6 +7,7 @@ import { onOfflineCleared } from '@/features/offline/offlineStore'
 import { readCopy, readQueue, writeCopy, writeQueue } from './shoppingDevice'
 import { applyChange, applyQueue, enqueue, describeChangeLabel, createItemId, type ShoppingChange, type QueuedShoppingChange } from './shoppingQueue'
 import * as source from './shoppingSource'
+import type { TypedAmount } from './shoppingAmountText'
 
 export interface DroppedChange {
   label: string
@@ -215,6 +216,7 @@ export function useShoppingList() {
   function send(entry: ShoppingChange) {
     if (entry.kind === 'check') return source.setChecked(entry.itemId, entry.checked)
     if (entry.kind === 'delete') return source.removeItem(entry.itemId)
+    if (entry.kind === 'amount') return source.changeAmount(entry.itemId, entry.amount)
     return source.addByHand(entry.text, entry.itemId)
   }
 
@@ -294,6 +296,10 @@ export function useShoppingList() {
     const itemId = createItemId()
     const typed = text.trim()
     return applyOrQueueChange({ kind: 'add', itemId, text: typed }, () => source.addByHand(typed, itemId))
+  }
+
+  async function changeAmount(itemId: string, amount: TypedAmount | null): Promise<boolean> {
+    return applyOrQueueChange({ kind: 'amount', itemId, amount }, () => source.changeAmount(itemId, amount))
   }
 
   async function removeItem(itemId: string): Promise<boolean> {
@@ -401,6 +407,7 @@ export function useShoppingList() {
       change(() => source.putRecipeOnList(recipeId, scale, leftOut)),
     addByHand,
     setChecked,
+    changeAmount,
     removeItem,
     removeRecipe: (recipeId: string) => change(() => source.takeRecipeOffList(recipeId)),
     clearChecked: () => change(() => source.clearChecked()),

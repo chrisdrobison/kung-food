@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ShoppingAmountDetail } from '@/api'
-import { formatAisleTitle, formatShownAmount, listRecipes } from './shoppingAmount'
+import { formatShownAmount, listRecipes } from './shoppingAmount'
 import { makeFraction } from '@/test/recipeFakes'
 
 describe('formatShownAmount', () => {
@@ -51,12 +51,5 @@ describe('listRecipes', () => {
       { id: 'r1', title: 'Bread' },
       { id: 'r2', title: 'Cake' },
     ])
-  })
-})
-
-describe('formatAisleTitle', () => {
-  it('says an aisle in words and calls the unknown ones Other', () => {
-    expect(formatAisleTitle('DairyAndEggs')).toBe('Dairy and Eggs')
-    expect(formatAisleTitle(undefined)).toBe('Other')
   })
 })

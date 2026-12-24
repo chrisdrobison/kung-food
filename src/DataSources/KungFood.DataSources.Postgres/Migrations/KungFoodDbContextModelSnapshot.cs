@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223234520_PlannedMealShoppedScale";
+    public override string LastMigrationId => "20261224003903_ShoppingItemChangedAmount";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2338,6 +2338,22 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("AddedAt")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<BigInteger?>("AmountDenominator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger?>("AmountNumerator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger?>("AmountToDenominator")
+                    .HasColumnType("numeric");
+
+                b.Property<BigInteger?>("AmountToNumerator")
+                    .HasColumnType("numeric");
+
+                b.Property<string>("AmountUnit")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
                 b.Property<bool>("Checked")
                     .HasColumnType("boolean");
 
@@ -2357,7 +2373,10 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("HouseholdId", "Position");
 
-                b.ToTable("ShoppingItems");
+                b.ToTable("ShoppingItems", t =>
+                    {
+                        t.HasCheckConstraint("CK_ShoppingItems_Amount", "(\"AmountNumerator\" IS NULL AND \"AmountDenominator\" IS NULL AND \"AmountToNumerator\" IS NULL AND \"AmountToDenominator\" IS NULL AND \"AmountUnit\" IS NULL) OR (\"AmountNumerator\" IS NOT NULL AND \"AmountDenominator\" IS NOT NULL AND \"AmountNumerator\" > 0 AND \"AmountDenominator\" > 0 AND ((\"AmountToNumerator\" IS NULL AND \"AmountToDenominator\" IS NULL) OR (\"AmountToNumerator\" IS NOT NULL AND \"AmountToDenominator\" IS NOT NULL AND \"AmountToDenominator\" > 0 AND \"AmountToNumerator\" * \"AmountDenominator\" >= \"AmountNumerator\" * \"AmountToDenominator\")))");
+                    });
             });
 
         modelBuilder.Entity("KungFood.DataSources.Postgres.Shopping.ShoppingList", b =>

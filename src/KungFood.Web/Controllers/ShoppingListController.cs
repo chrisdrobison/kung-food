@@ -148,6 +148,36 @@ public sealed class ShoppingListController(IMessageBus bus) : ControllerBase
             )
         );
 
+    /// <summary>Changes the amount of an item.</summary>
+    /// <remarks>
+    /// The amount stands while the lines of the item that have an amount stay the same; when one is added or taken away, the item has
+    /// their sum again. Leaving everything out puts the sum back.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="itemId">The item's id.</param>
+    /// <param name="request">The amount, or nothing for the sum.</param>
+    /// <response code="200">The list as it is now.</response>
+    /// <response code="400">The amount is not valid (`shopping-amount-invalid`). Or the request header is missing.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, or no such item on its list.</response>
+    [HttpPut("items/{itemId:guid}/amount", Name = "ChangeShoppingItemAmount")]
+    [ProducesResponseType<ShoppingListDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<ShoppingListDetail>> ChangeAmount(
+        Guid householdId,
+        Guid itemId,
+        ShoppingItemAmount request,
+        CancellationToken cancellationToken
+    ) =>
+        ToResponse(
+            await bus.InvokeAsync<Result<ShoppingListView>>(
+                request.ToCommand(HttpContext.GetCaller(), itemId),
+                cancellationToken
+            )
+        );
+
     /// <summary>Deletes an item with everything it holds.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <param name="itemId">The item's id.</param>
@@ -217,6 +247,13 @@ public sealed class ShoppingListController(IMessageBus bus) : ControllerBase
                 text.Extensions["reason"] =
                     refusal.Problem == ShoppingTextProblem.Missing ? "missing" : "too-long";
                 return StatusCode(Problems.ShoppingTextInvalid.Status, text);
+            case ShoppingAmountInvalid:
+                return StatusCode(
+                    Problems.ShoppingAmountInvalid.Status,
+                    Problems.ShoppingAmountInvalid.CreateProblemDetails(
+                        "An amount is an exact fraction above 0 with a unit we know or none, and a range goes up."
+                    )
+                );
             case ShoppingItemIdInvalid:
                 return StatusCode(
                     Problems.ShoppingItemIdInvalid.Status,

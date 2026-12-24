@@ -73,38 +73,49 @@ public sealed class ShoppingScreen(Device device)
 
     public async Task TickAsync(string foodId)
     {
-        var box = FindItem(foodId).Locator("[data-shopping-check] [role=checkbox]");
+        var box = FindBox(foodId);
         await device.Page.RunAndWaitForResponseAsync(
-            () => box.CheckAsync(),
+            () => box.ClickAsync(),
             response => response.Url.EndsWith("/checked", StringComparison.Ordinal)
         );
-        await Expect(box).ToBeCheckedAsync();
+        await ShouldBeTickedAsync(foodId);
     }
 
-    public async Task PutCheckedInPantryAsync()
+    public async Task PutTheCartAwayAsync()
     {
-        await MoreMenu.ChooseAsync(
-            device,
-            Page,
-            "More for the shopping list",
-            "Put checked in pantry"
-        );
+        await Page.Locator("[data-shopping-put-away]").ClickAsync();
         var confirm = Dialog.Locator("[data-pantry-put-confirm]");
         await Expect(confirm).ToBeVisibleAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () => confirm.ClickAsync(),
             response =>
-                response.Url.EndsWith("/pantry/stock", StringComparison.Ordinal)
-                && response.Request.Method == "POST"
+                response.Url.EndsWith("/shopping-list/checked", StringComparison.Ordinal)
+                && response.Request.Method == "DELETE"
         );
         await Toasts.ShouldSayAsync(device, "in the pantry.");
     }
+
+    public async Task ChangeAmountAsync(string foodId, string amount)
+    {
+        await FindItem(foodId).Locator("[data-shopping-menu]").ClickAsync();
+        var field = Dialog.GetByLabel("How much");
+        await field.FillAsync(amount);
+        await device.Page.RunAndWaitForResponseAsync(
+            () => field.PressAsync("Enter"),
+            response => response.Url.EndsWith("/amount", StringComparison.Ordinal)
+        );
+        await Dialog.GetByRole(AriaRole.Button, new() { Name = "Done", Exact = true }).ClickAsync();
+        await Expect(Dialog).ToBeHiddenAsync();
+    }
+
+    public async Task ShouldShowAmountAsync(string foodId, string amount) =>
+        await Expect(FindItem(foodId).Locator("[data-shopping-amount]")).ToHaveTextAsync(amount);
 
     /// <summary>Taps the row by screen position, as a finger does.</summary>
     public async Task TapAsync(string foodId, string part)
     {
         var item = FindItem(foodId);
-        var box = item.Locator("[data-shopping-check] [role=checkbox]");
+        var box = FindBox(foodId);
         var checkedNow = await box.IsCheckedAsync();
         var area = part == "amount" ? item.Locator("[data-shopping-amount]") : item;
         var at = (await area.BoundingBoxAsync())!;
@@ -115,14 +126,13 @@ public sealed class ShoppingScreen(Device device)
             response => response.Url.EndsWith("/checked", StringComparison.Ordinal)
         );
         if (checkedNow)
-            await Expect(box).Not.ToBeCheckedAsync();
+            await ShouldBeUncheckedAsync(foodId);
         else
-            await Expect(box).ToBeCheckedAsync();
+            await ShouldBeTickedAsync(foodId);
     }
 
     public async Task ShouldBeUncheckedAsync(string foodId) =>
-        await Expect(FindItem(foodId).Locator("[data-shopping-check] [role=checkbox]"))
-            .Not.ToBeCheckedAsync();
+        await Expect(FindBox(foodId)).Not.ToBeCheckedAsync();
 
     public async Task RowShouldBeAtMostAsync(string foodId, int height) =>
         AssertWithin(await MeasureHeightAsync(FindItem(foodId)), max: height);
@@ -130,9 +140,15 @@ public sealed class ShoppingScreen(Device device)
     public async Task RowShouldBeAtLeastAsync(string foodId, int height) =>
         AssertWithin(await MeasureHeightAsync(FindItem(foodId)), min: height);
 
-    public async Task ShouldBeTickedAsync(string foodId) =>
-        await Expect(FindItem(foodId).Locator("[data-shopping-check] [role=checkbox]"))
-            .ToBeCheckedAsync();
+    /// <summary>A ticked thing is in the cart, which is opened to see it.</summary>
+    public async Task ShouldBeTickedAsync(string foodId)
+    {
+        var cart = Page.Locator("[data-shopping-cart-toggle]");
+        await Expect(cart).ToBeVisibleAsync();
+        if (await cart.GetAttributeAsync("aria-expanded") != "true")
+            await cart.ClickAsync();
+        await Expect(FindBox(foodId)).ToBeCheckedAsync();
+    }
 
     public async Task AddItemAsync(string text)
     {
@@ -156,9 +172,8 @@ public sealed class ShoppingScreen(Device device)
 
     public async Task TickWithoutAConnectionAsync(string foodId)
     {
-        var box = FindItem(foodId).Locator("[data-shopping-check] [role=checkbox]");
-        await box.CheckAsync();
-        await Expect(box).ToBeCheckedAsync();
+        await FindBox(foodId).ClickAsync();
+        await ShouldBeTickedAsync(foodId);
     }
 
     public async Task ShouldSayChangesAreWaitingAsync(int count) =>
@@ -193,6 +208,9 @@ public sealed class ShoppingScreen(Device device)
         if (height < (min ?? 0) || height > (max ?? double.MaxValue))
             throw new Exception($"Expected a height of {min}..{max} px but it is {height} px");
     }
+
+    private ILocator FindBox(string foodId) =>
+        FindItem(foodId).Locator("[data-shopping-check] [role=checkbox]");
 
     private ILocator FindItem(string foodId) =>
         Page.Locator($"[data-shopping-item][data-food-id='{foodId}']");

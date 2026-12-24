@@ -16,6 +16,8 @@ const props = defineProps<{
   changeable?: boolean
   /** The foods are not ticked: each is put in, so its name is plain text. */
   plain?: boolean
+  /** Each location stands right of its food's name. */
+  inline?: boolean
   /** A muted line under a food's name, by food id; an own item no location stocks says it is new. */
   notes?: Record<string, string | null | undefined>
 }>()
@@ -79,8 +81,8 @@ watch(
 
 <template>
   <ul class="divide-y divide-line">
-    <li v-for="food in foods" :key="getFoodKey(food)" class="space-y-2 py-2" data-pantry-put :data-food-id="food.id" :data-own-item="food.id ? undefined : ''">
-      <div class="flex items-center justify-between gap-2">
+    <li v-for="food in foods" :key="getFoodKey(food)" :class="inline ? 'flex min-h-15 items-center gap-2.5 py-1.5' : 'space-y-2 py-2'" data-pantry-put :data-food-id="food.id" :data-own-item="food.id ? undefined : ''">
+      <div class="flex items-center justify-between gap-2" :class="inline ? 'min-w-0 flex-1' : ''">
         <div class="min-w-0">
           <p v-if="plain" class="break-words" data-pantry-food-name>{{ food.name }}</p>
           <AppCheckbox v-else v-model="ticked[getFoodKey(food)]" :label="food.name" />
@@ -106,6 +108,8 @@ watch(
         @choose="change(food, $event)"
       />
       <AppSelect
+        :class="inline ? 'max-w-[45%] shrink-0' : ''"
+        :hide-label="inline"
         :model-value="where[getFoodKey(food)]"
         :label="`Location for ${food.name}`"
         :options="options"

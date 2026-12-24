@@ -88,8 +88,8 @@ describe('the count on Shopping in the side bar', () => {
     useLiveStore().connect(() => Promise.resolve(householdId))
     await expectCount(app, '2')
 
-    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item] [role="checkbox"]')).toHaveLength(3))
-    app.root.querySelectorAll<HTMLElement>('[data-shopping-item] [role="checkbox"]')[1]!.click()
+    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shopping-item] [role="checkbox"]')).toHaveLength(2))
+    app.root.querySelectorAll<HTMLElement>('[data-shopping-item] [role="checkbox"]')[0]!.click()
     await expectCount(app, '1')
 
     list = makeList(3, makeItem('Eggs'), makeItem('Milk'), makeItem('Rice'), makeItem('Salt'))

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import UFormField from '@nuxt/ui/components/FormField.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
+import type { AppIconName } from './icons'
 
 const model = defineModel<string>({ default: '' })
 
@@ -9,6 +10,8 @@ withDefaults(
     label: string
     /** Keeps the label as the field's name but draws no text; for a field in a row whose place says what it is. */
     hideLabel?: boolean
+    /** An icon inside the input at its start. */
+    icon?: AppIconName
     placeholder?: string
     /** Classes for the input itself, such as `font-semibold`. */
     inputClass?: string
@@ -50,9 +53,10 @@ withDefaults(
       :step="step"
       :inputmode="inputmode"
       v-bind="inputAttrs"
+      :icon="icon"
       size="md"
       class="w-full"
-      :ui="{ base: [hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'px-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text)', inputClass] }"
+      :ui="{ base: [hideLabel ? 'min-h-[max(var(--kf-control),var(--kf-hit))]' : 'min-h-(--kf-control)', 'px-(--kf-px) text-(length:--kf-field-text) md:text-(length:--kf-field-text)', icon ? 'ps-11' : '', inputClass], leadingIcon: 'size-(--kf-icon)' }"
     >
       <template v-if="suffix" #trailing
         ><span class="text-ink-muted" aria-hidden="true" data-field-suffix>{{ suffix }}</span></template

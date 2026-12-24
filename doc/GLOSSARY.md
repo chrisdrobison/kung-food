@@ -40,6 +40,8 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Stock | A catalogue food or an own item in one location with a state (have, low or out) and an optional exact amount. Each is in a location once. Type: `PantryStock`. |
 | Own item | Something stocked in the pantry in the member's own words, because no catalogue food is it ([ADR 0167](decisions/0167-own-items-in-the-pantry.md)). |
 | Contribution | What one ingredient line adds to a shopping item: its recipe, text, exact amount and scale. |
+| Changed amount | How much of a shopping item the household chose to buy, in place of what its contributions come to ([ADR 0177](decisions/0177-the-shopping-list-by-type-or-by-dinner.md)). |
+| Cart | The ticked items of the shopping list ([ADR 0177](decisions/0177-the-shopping-list-by-type-or-by-dinner.md)). |
 | Cook mode | A full-screen layout for cooking, one step at a time ([ADR 0039](decisions/0039-cook-mode.md)). |
 | Copy (of a shared recipe) | A copy of a shared recipe saved into your household, with the other household's name and a link to the original. The two are separate afterwards ([ADR 0096](decisions/0096-saving-a-copy-of-a-shared-recipe.md)). |
 | Ingredient group | A named section of ingredients ("Marinade", "Sauce"). A recipe with no sections has one unnamed group. |

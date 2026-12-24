@@ -56,7 +56,7 @@ function answerPreview(body: { mealIds: string[]; recipeId?: string }): Shopping
     list: makeList([...[flour, bought].map((item) => ({ ...item, checked: ticked.has(item.id) })), ...week, ...held], onList.version),
     changed: week.map((item) => item.id),
     changedByRecipe: held.map((item) => item.id),
-    things: [{ aisle: 'Pantry', things: [makeThing('Eggs')] }],
+    things: [{ aisle: 'Produce', things: [makeThing('Eggs')] }],
   })
 }
 
@@ -111,7 +111,7 @@ describe('the shopping list beside the week', () => {
 
     await vi.waitFor(() => expect(readColumn(app, 'data-plan-put-on')).toBe('1 thing to put on the list'))
     expect(readColumn(app, 'data-plan-list-count')).toBe('2')
-    expect(readText(findColumn(app)!.querySelector('h3'))).toBe('Pantry')
+    expect(readText(findColumn(app)!.querySelector('h3'))).toBe('Produce')
     expect(readItems(app)).toEqual(['Flour1 cup', 'Not on the list yet: Eggs1 cup'])
     expect(await readSentBodies(app, 'POST', previewPath)).toContainEqual({ mealIds: ['m1'], leaveOutPantry: true })
   })

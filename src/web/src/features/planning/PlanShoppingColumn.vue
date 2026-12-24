@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import type { ShoppingListDetail } from '@/api'
 import ShoppingAmount from '@/features/shopping/ShoppingAmount.vue'
-import { formatAisleTitle, formatShownAmount } from '@/features/shopping/shoppingAmount'
+import { formatItemAmount } from '@/features/shopping/shoppingAmount'
+import { groupByType } from '@/features/shopping/shoppingTypes'
 import { readShoppingUnits } from '@/features/shopping/shoppingUnits'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
@@ -22,12 +23,9 @@ const emit = defineEmits<{ choose: [] }>()
 
 const system = readShoppingUnits()
 const groups = computed(() =>
-  (props.list?.aisles ?? [])
-    .map((group) => ({
-      title: formatAisleTitle(group.aisle),
-      things: group.items.filter((item) => !item.checked).map((item) => ({ id: item.id, text: item.text, amount: formatShownAmount(item.amount, system) })),
-    }))
-    .filter((group) => group.things.length > 0),
+  groupByType(props.list?.aisles ?? [], (group) =>
+    group.items.filter((item) => !item.checked).map((item) => ({ id: item.id, text: item.text, amount: formatItemAmount(item, system) })),
+  ),
 )
 </script>
 
