@@ -35,9 +35,9 @@ describe('what the review shows of the page photo', () => {
     })
   })
 
-  it('is a wait while the photo is being copied and nothing once the wait was given up', () => {
+  it('is a wait while the photo is being copied and a failure once the wait was given up', () => {
     expect(getImportPhotoFacts(makeDetail(fetching), 'house', true)?.state).toBe('fetching')
-    expect(getImportPhotoFacts(makeDetail(fetching), 'house', false)).toBeNull()
+    expect(getImportPhotoFacts(makeDetail(fetching), 'house', false)).toEqual({ state: 'failed', width: 0, height: 0, src: null })
   })
 
   it('is a quiet failure when no copy was kept', () => {

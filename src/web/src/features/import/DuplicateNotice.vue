@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import AppAlert from '@/ui/AppAlert.vue'
-import type { DuplicateNotice } from './duplicateNotice'
+import type { DuplicateLine } from './duplicateNotice'
 
-defineProps<{ notice: DuplicateNotice }>()
+defineProps<{ lines: DuplicateLine[] }>()
 </script>
 
 <template>
-  <AppAlert tone="caution" :title="notice.title" data-duplicate-notice>
-    <ul class="mt-1 list-disc space-y-1 pl-5">
-      <li v-for="item in notice.items" :key="item.recipeId">
-        <RouterLink :to="item.to" class="inline-flex min-h-(--kf-target) items-center font-medium underline">{{ item.title }}</RouterLink>
-        <span class="text-ink-muted"> ({{ item.why }})</span>
-      </li>
-    </ul>
-  </AppAlert>
+  <div data-duplicate-notice>
+    <p v-for="line in lines" :key="line.lead" class="flex flex-wrap items-center gap-x-1.5">
+      <span>{{ line.lead }}</span>{{ ' ' }}
+      <span v-for="(item, index) in line.items" :key="item.recipeId">
+        <RouterLink :to="item.to" class="inline-flex min-h-(--kf-hit) items-center font-semibold [overflow-wrap:anywhere] text-primary underline">{{ item.title }}</RouterLink>{{ index < line.items.length - 1 ? ', ' : '' }}
+      </span>
+    </p>
+  </div>
 </template>

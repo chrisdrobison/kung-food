@@ -52,6 +52,14 @@ export interface PhotoChange {
   capture: () => unknown
   restore: (kept: unknown) => void
   isSame: (kept: unknown) => boolean
+  isRemoved?: () => boolean
+}
+
+/** What the page that gave the draft does while the recipe is made. */
+export interface RecipeCreation {
+  stopReading: () => void
+  resumeReading: () => void
+  notePhotoOutcome: (keptPhoto: boolean) => void
 }
 
 export interface SubRecipe {
@@ -93,8 +101,9 @@ export interface ImportedDraft {
   draft: RecipeDraft
   /** Set when a model filled in anything: the member must confirm it before the recipe is saved. */
   ai?: AiReview
-  /** What to send as `keepPhoto`: the member's choice for a copied photo they can see, undefined when the import has none. Read when saving. */
-  keepPhoto?: () => boolean | undefined
+  /** What to send as `keepPhoto`, given whether the member removed the copied photo; undefined when the import has none. Read when saving. */
+  keepPhoto?: (removed: boolean) => boolean | undefined
+  creation?: RecipeCreation
   /** Where the draft was read from, said above the title. */
   from?: { text: string; icon: AppIconName }
 }
@@ -652,7 +661,7 @@ export function createRecipeEditor(source?: RecipeDetail | ImportedDraft, photo?
 
   function toNewRecipe(): NewRecipe {
     const linked = collectLinkedKeys()
-    const keepPhoto = imported?.keepPhoto?.()
+    const keepPhoto = imported?.keepPhoto?.(photo?.isRemoved?.() ?? false)
     return {
       title: draft.title.trim(),
       ingredientGroups: draft.ingredientGroups.map((group) => ({
