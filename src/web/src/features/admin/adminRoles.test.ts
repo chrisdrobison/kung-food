@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminAccount, AdminAccountList } from '@/api'
+import { useSessionStore } from '@/features/session/useSessionStore'
 import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { chooseFromMenu, findMenuButton } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
@@ -149,5 +150,45 @@ describe('making and removing an admin', () => {
 
     await vi.waitFor(() => expect(app.where().path).toBe('/'))
     expect(calls).toBe(1)
+  })
+
+  it('stays signed in after a wrong password, and goes on with the right one', async () => {
+    let calls = 0
+    let tries = 0
+    const app = await open({
+      [`POST /api/admin/accounts/${ben.id}/admin`]: () =>
+        ++calls === 1 ? makeProblemResponse(403, 'sign-in-again', 'Sign in again to continue.') : new Response(null, { status: 204 }),
+      'POST /api/auth/sign-in/password': () =>
+        ++tries === 1 ? makeProblemResponse(401, 'sign-in-failed', 'That email and password did not sign you in.') : Response.json(ana),
+    })
+    await chooseFromMenu(menuFor(app, ben.email), 'Make admin')
+    press('Make admin')
+    await vi.waitFor(() => expect(readDialogText()).toContain('Sign in again'))
+
+    press('Use your password')
+    await expectToast(/email and password/)
+    expect(useSessionStore().status).toBe('signedIn')
+    expect(app.where().path).toBe('/admin/accounts')
+    expect(calls).toBe(1)
+
+    press('Use your password')
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    expect(calls).toBe(2)
+    expect(app.where().path).toBe('/admin/accounts')
+  })
+
+  it('stays signed in when the server refuses the passkey', async () => {
+    const app = await open({
+      [`POST /api/admin/accounts/${ben.id}/admin`]: () => makeProblemResponse(403, 'sign-in-again', 'Sign in again to continue.'),
+      'POST /api/auth/sign-in/finish': () => makeProblemResponse(401, 'sign-in-failed', 'That passkey did not sign you in.'),
+    })
+    await chooseFromMenu(menuFor(app, ben.email), 'Make admin')
+    press('Make admin')
+    await vi.waitFor(() => expect(readDialogText()).toContain('Sign in again'))
+
+    press('Use a passkey')
+    await expectToast('That passkey did not sign you in.')
+    expect(useSessionStore().status).toBe('signedIn')
+    expect(readDialogText()).toContain('Sign in again')
   })
 })

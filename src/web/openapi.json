@@ -19590,6 +19590,43 @@
             ],
             "description": "The recipe saved from the import. Present only when the state is saved.",
             "format": "uuid"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the uploaded file. Null unless the import is of a file."
+          },
+          "linesToCheck": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How many lines of the draft the review marks as to check. Present only when the state is drafted.",
+            "format": "int32"
+          },
+          "recipesFound": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How many recipes the document holds. Present only while it waits for a choice; null for one recorded before the number was kept.",
+            "format": "int32"
+          },
+          "recipesLeft": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How many of those are not chosen yet, never below zero. Null when the number found is null.",
+            "format": "int32"
           }
         },
         "description": "An import as the queue of unfinished imports lists it, or as a document\u0027s chosen recipes list it."

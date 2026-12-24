@@ -17,6 +17,7 @@ export function useDiscardImport(target: DiscardTarget, { discard = discardImpor
   const open = ref(false)
   const working = ref(false)
   const problem = ref<string | null>(null)
+  const discarded = ref(false)
 
   const warning = computed(() => {
     const kept =
@@ -44,6 +45,7 @@ export function useDiscardImport(target: DiscardTarget, { discard = discardImpor
     problem.value = null
     try {
       await discard(target.importId)
+      discarded.value = true
       open.value = false
       return true
     } catch (error) {
@@ -58,5 +60,5 @@ export function useDiscardImport(target: DiscardTarget, { discard = discardImpor
     }
   }
 
-  return { open, working, problem, warning, ask, cancel, confirm }
+  return { open, working, problem, discarded, warning, ask, cancel, confirm }
 }

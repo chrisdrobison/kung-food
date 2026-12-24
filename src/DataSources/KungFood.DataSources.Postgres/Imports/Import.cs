@@ -53,6 +53,8 @@ public sealed class Import
 
     public string? PartTitle { get; set; }
 
+    public int? FoundCount { get; set; }
+
     public ImportImageState? ImageState { get; set; }
 
     public ImportImageFailure? ImageFailure { get; set; }

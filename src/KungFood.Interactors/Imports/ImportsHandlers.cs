@@ -105,7 +105,8 @@ public static class ImportsHandlers
                 bytes.LongLength,
                 "utf-8"
             ),
-            Kind: ImportSourceKind.Text
+            Kind: ImportSourceKind.Text,
+            FoundCount: several is > 0 and <= ImportRules.MaxFoundRecipes ? several : null
         );
         try
         {
@@ -490,6 +491,7 @@ public static class ImportsHandlers
             householdId,
             command.ImportId,
             snapshot,
+            outcome.Recipes.Count,
             cancellationToken
         );
         return [];
@@ -565,6 +567,7 @@ public static class ImportsHandlers
                     householdId,
                     command.ImportId,
                     snapshot,
+                    found.Count,
                     cancellationToken
                 );
             return [];

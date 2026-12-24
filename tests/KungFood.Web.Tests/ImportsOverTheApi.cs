@@ -175,8 +175,19 @@ public class ImportsOverTheApi
             Status = ImportStatus.Saved,
             RecipeId = Guid.NewGuid(),
         };
+        var drafted = CreateDraftedImport(ImportDraft.From(Pie)!) with { Id = Guid.NewGuid() };
+        var waiting = CreateQueuedImport() with
+        {
+            Id = Guid.NewGuid(),
+            SourceUrl = null,
+            Kind = ImportSourceKind.File,
+            FileName = "all.pdf",
+            Status = ImportStatus.NeedsChoice,
+            FoundCount = 3,
+            ChosenCount = 1,
+        };
         site.Bus.WhenInvokedMessageOf<ListImports>(q => q.Caller.HouseholdId == Household)
-            .RespondWith((IReadOnlyList<Import>)[failed, chosen, saved]);
+            .RespondWith((IReadOnlyList<Import>)[failed, chosen, saved, drafted, waiting]);
 
         var response = await site.CreateClient(Sam).GetAsync(Root);
 
@@ -189,9 +200,11 @@ public class ImportsOverTheApi
             .That(items)
             .IsEquivalentTo(
                 [
-                    $$"""{"id":"{{ImportId}}","kind":"Url","state":"Failed","name":"https://recipes.example/pie","startedAt":"2026-12-09T12:00:00+00:00","failure":{"code":"TooLarge","message":"The page is larger than the size limit."},"parentId":null,"partIndex":null,"recipeId":null}""",
-                    $$"""{"id":"{{chosen.Id}}","kind":"File","state":"Queued","name":"Soup","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"parentId":"{{ImportId}}","partIndex":2,"recipeId":null}""",
-                    $$"""{"id":"{{saved.Id}}","kind":"Text","state":"Saved","name":"Pasted text","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"parentId":null,"partIndex":null,"recipeId":"{{saved.RecipeId}}"}""",
+                    $$"""{"id":"{{ImportId}}","kind":"Url","state":"Failed","name":"https://recipes.example/pie","startedAt":"2026-12-09T12:00:00+00:00","failure":{"code":"TooLarge","message":"The page is larger than the size limit."},"parentId":null,"partIndex":null,"recipeId":null,"fileName":null,"linesToCheck":null,"recipesFound":null,"recipesLeft":null}""",
+                    $$"""{"id":"{{chosen.Id}}","kind":"File","state":"Queued","name":"Soup","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"parentId":"{{ImportId}}","partIndex":2,"recipeId":null,"fileName":"book.pdf","linesToCheck":null,"recipesFound":null,"recipesLeft":null}""",
+                    $$"""{"id":"{{saved.Id}}","kind":"Text","state":"Saved","name":"Pasted text","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"parentId":null,"partIndex":null,"recipeId":"{{saved.RecipeId}}","fileName":null,"linesToCheck":null,"recipesFound":null,"recipesLeft":null}""",
+                    $$"""{"id":"{{drafted.Id}}","kind":"Url","state":"Drafted","name":"Apple Pie","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"parentId":null,"partIndex":null,"recipeId":null,"fileName":null,"linesToCheck":1,"recipesFound":null,"recipesLeft":null}""",
+                    $$"""{"id":"{{waiting.Id}}","kind":"File","state":"NeedsChoice","name":"all.pdf","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"parentId":null,"partIndex":null,"recipeId":null,"fileName":"all.pdf","linesToCheck":null,"recipesFound":3,"recipesLeft":2}""",
                 ],
                 CollectionOrdering.Matching
             );

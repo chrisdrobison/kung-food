@@ -373,7 +373,12 @@ public class ImportsKeptApart
         var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
         var parent = CreateQueuedImport(seeded.AccountA);
         await imports.AddAsync(seeded.HouseholdA, parent);
-        await imports.MarkNeedsChoiceAsync(seeded.HouseholdA, parent.Id, CreatePageSnapshot(null));
+        await imports.MarkNeedsChoiceAsync(
+            seeded.HouseholdA,
+            parent.Id,
+            CreatePageSnapshot(null),
+            3
+        );
         var child = CreateChildImport(seeded.AccountA, parent.Id, 2, "Pear Tart");
 
         await imports.AddAsync(seeded.HouseholdA, child);
@@ -429,6 +434,45 @@ public class ImportsKeptApart
     }
 
     [Test]
+    public async Task The_queue_counts_only_the_households_own_chosen_recipes_and_no_number_found_means_none_left_is_known()
+    {
+        var seeded = await Databases.SeedTwoHouseholds(System);
+        await using var services = await ApplicationHost.Build(System);
+        await using var scope = services.CreateAsyncScope();
+        var imports = scope.ServiceProvider.GetRequiredService<IImportRepository>();
+        var mine = CreateQueuedImport(seeded.AccountA);
+        var theirs = CreateQueuedImport(seeded.AccountB);
+        var old = CreateQueuedImport(seeded.AccountA) with { Status = ImportStatus.NeedsChoice };
+        await imports.AddAsync(seeded.HouseholdA, mine);
+        await imports.AddAsync(seeded.HouseholdB, theirs);
+        await imports.AddAsync(seeded.HouseholdA, old);
+        await imports.MarkNeedsChoiceAsync(seeded.HouseholdA, mine.Id, CreatePageSnapshot(null), 3);
+        await imports.MarkNeedsChoiceAsync(
+            seeded.HouseholdB,
+            theirs.Id,
+            CreatePageSnapshot(null),
+            3
+        );
+        await imports.AddAsync(
+            seeded.HouseholdA,
+            CreateChildImport(seeded.AccountA, mine.Id, 0, "Soup")
+        );
+        foreach (var place in new[] { 0, 1 })
+            await imports.AddAsync(
+                seeded.HouseholdB,
+                CreateChildImport(seeded.AccountB, theirs.Id, place, "Tart")
+            );
+
+        var listed = await imports.ListOpenAsync(seeded.HouseholdA, 50);
+
+        var waiting = listed.Single(i => i.Id == mine.Id);
+        await Assert.That((waiting.FoundCount, waiting.RecipesLeft)).IsEqualTo((3, 2));
+        var unrecorded = listed.Single(i => i.Id == old.Id);
+        await Assert.That(unrecorded.FoundCount).IsNull();
+        await Assert.That(unrecorded.RecipesLeft).IsNull();
+    }
+
+    [Test]
     public async Task Discarding_drops_the_snapshot_and_draft_only_from_a_waiting_drafted_or_failed_import_of_the_household()
     {
         var seeded = await Databases.SeedTwoHouseholds(System);
@@ -439,7 +483,12 @@ public class ImportsKeptApart
         var queued = CreateQueuedImport(seeded.AccountA);
         await imports.AddAsync(seeded.HouseholdA, waiting);
         await imports.AddAsync(seeded.HouseholdA, queued);
-        await imports.MarkNeedsChoiceAsync(seeded.HouseholdA, waiting.Id, CreatePageSnapshot(null));
+        await imports.MarkNeedsChoiceAsync(
+            seeded.HouseholdA,
+            waiting.Id,
+            CreatePageSnapshot(null),
+            3
+        );
 
         var byOther = await imports.MarkDiscardedAsync(seeded.HouseholdB, waiting.Id);
         var whileQueued = await imports.MarkDiscardedAsync(seeded.HouseholdA, queued.Id);

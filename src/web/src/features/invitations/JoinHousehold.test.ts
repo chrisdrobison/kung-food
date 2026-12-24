@@ -67,9 +67,10 @@ describe('the invitation page, for a visitor', () => {
     await app.settle()
 
     expect(app.where().name).toBe('household-join')
-    expect(text(app, 'h1')).toBe('You are invited to join a household.')
-    expect(app.root.textContent).toContain('Sign in or create an account to join it.')
-    expect(link(app, 'Sign in').getAttribute('href')).toMatch(/^\/sign-in\?redirect=(\/|%2F)households(\/|%2F)join$/)
+    expect(text(app, 'h1')).toBe('You’re invited to join a household')
+    expect(app.root.textContent).toContain('Share recipes, the week’s plan and the shopping list.')
+    expect(link(app, 'Create an account').compareDocumentPosition(link(app, 'I have an account')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(link(app, 'I have an account').getAttribute('href')).toMatch(/^\/sign-in\?redirect=(\/|%2F)households(\/|%2F)join$/)
     expect(link(app, 'Create an account').getAttribute('href')).toMatch(/^\/register\?redirect=(\/|%2F)households(\/|%2F)join$/)
     expect(join(app)).toBeNull()
     expect(acceptCalls(app)).toHaveLength(0)
@@ -99,7 +100,7 @@ describe('the invitation page, for a visitor', () => {
     })
     await app.settle()
 
-    link(app, 'Sign in').click()
+    link(app, 'I have an account').click()
     await vi.waitFor(() => expect(app.where().name).toBe('sign-in'))
     expect(app.where().query.redirect).toBe('/households/join')
     app.button('Sign in with a passkey').click()
@@ -126,8 +127,9 @@ describe('the invitation page, for someone signed in', () => {
     const app = await open(`/households/join#${token}`, buildSignedInRoutes())
     await vi.waitFor(() => expect(join(app)).not.toBeNull())
 
-    expect(text(app, 'h1')).toBe('You are invited to join a household.')
-    expect(app.root.querySelector('[data-invitation-sign-in]')).toBeNull()
+    expect(text(app, 'h1')).toBe('You’re invited to join a household')
+    expect(app.root.textContent).toContain('Share recipes, the week’s plan and the shopping list.')
+    expect(link(app, 'I have an account')).toBeUndefined()
     expect(acceptCalls(app)).toHaveLength(0)
     join(app).click()
 
@@ -176,7 +178,7 @@ describe('the invitation page, for someone signed in', () => {
 
     join(app).click()
     await vi.waitFor(() => expect(readToasts()).toHaveLength(1))
-    expect(text(app, 'h1')).toBe('You are invited to join a household.')
+    expect(text(app, 'h1')).toBe('You’re invited to join a household')
     expect(sessionStorage.getItem('kungfood.invitation')).toBe(token)
 
     reachable = true

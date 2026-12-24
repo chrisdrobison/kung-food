@@ -79,7 +79,7 @@ const ui = computed(() => ({
   ].join(' '),
   wrapper: 'mr-auto min-w-0',
   title: 'font-heading text-[1.625rem] leading-[1.12] font-bold break-words',
-  description: ['mt-0.5 text-[0.9375rem]', descriptionTones[props.descriptionTone ?? 'muted']].join(' '),
+  description: ['mt-0.5 min-w-0 text-[0.9375rem] [overflow-wrap:anywhere]', descriptionTones[props.descriptionTone ?? 'muted']].join(' '),
   close: slots.picture
     ? 'absolute! top-3! end-3! z-10 size-11 justify-center rounded-full bg-surface text-ink shadow-md hover:bg-tint'
     : 'kf-hit relative! top-auto! end-auto! min-h-(--kf-control-sm) min-w-(--kf-control-sm) shrink-0 justify-center',

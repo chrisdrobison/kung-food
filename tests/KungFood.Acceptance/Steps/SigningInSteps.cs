@@ -28,6 +28,7 @@ public sealed class SigningInSteps(AppScreens screens, Visitor visitor)
         visitor.Name = name;
         await screens.SignIn.ChooseToCreateAnAccountAsync();
         await screens.Register.CreateAccountAsync(visitor.Email, name);
+        await screens.Welcome.ChooseToLookAroundAsync();
     }
 
     [When("I sign out")]

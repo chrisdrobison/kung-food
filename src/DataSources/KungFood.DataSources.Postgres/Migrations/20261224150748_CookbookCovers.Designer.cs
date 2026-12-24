@@ -1100,6 +1100,9 @@ partial class _20261224150748_CookbookCovers
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
 
+                b.Property<int?>("FoundCount")
+                    .HasColumnType("integer");
+
                 b.Property<string>("ImageFailure")
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)");

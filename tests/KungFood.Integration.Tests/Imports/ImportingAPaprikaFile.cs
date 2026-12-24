@@ -114,6 +114,8 @@ public class ImportingAPaprikaFile
             .That(read.Found![0].Preview)
             .IsEquivalentTo([$"2 cups red lentils {tag}", "1 tbsp olive oil", "1 onion, diced"]);
         await Assert.That(read.Skipped!.Single().Name).IsEqualTo("junk");
+        var listed = await App.Send<IReadOnlyList<Import>>(new ListImports(sam));
+        await Assert.That(listed.Single(i => i.Id == import.Id).FoundCount).IsEqualTo(2);
         await Assert.That(read.Children).IsEmpty();
         await Assert.That(App.Models.GetAsks(ModelAsk.Mentioning(tag))).IsEmpty();
         await Assert.That(App.Blobs.CountHeldBlobs(sam.HouseholdId)).IsEqualTo(1);
