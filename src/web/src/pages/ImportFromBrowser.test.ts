@@ -65,13 +65,13 @@ describe('the page that opens from the bookmark', () => {
     expect(document.activeElement).toBe(app.root.querySelector('h1'))
   })
 
-  it('asks "Import this page?" with the title as text and the host, and sends nothing yet', async () => {
+  it('asks "Bring in this page?" with the title as text and the host, and sends nothing yet', async () => {
     const app = await open()
 
     send()
     await app.settle()
 
-    expect(heading(app)).toBe('Import this page?')
+    expect(heading(app)).toBe('Bring in this page?')
     expect(app.root.querySelector('[data-page-title]')!.textContent).toBe('Pancakes <b>Best</b>')
     expect(app.root.querySelector('[data-page-title] b')).toBeNull()
     expect(app.root.querySelector('[data-page-host]')!.textContent).toBe('cook.example')
@@ -105,7 +105,7 @@ describe('the page that opens from the bookmark', () => {
     send()
     await app.settle()
 
-    app.button('Import recipe').click()
+    app.button('Get the recipe').click()
     await vi.waitFor(() => expect(app.where().fullPath).toBe(`/recipes/import/${importId}`))
 
     const [url, html] = vi.mocked(startPageImportOf).mock.calls[0]!
@@ -135,11 +135,11 @@ describe('the page that opens from the bookmark', () => {
     send()
     await app.settle()
 
-    app.button('Import recipe').click()
+    app.button('Get the recipe').click()
     await vi.waitFor(() => expect(app.root.textContent).toContain('The import was not started'))
 
     expect(app.root.textContent).toContain(message)
-    expect(app.button('Import recipe')).toBeTruthy()
+    expect(app.button('Get the recipe')).toBeTruthy()
     expect(app.where().name).toBe('import-from-browser')
   })
 
@@ -163,7 +163,7 @@ describe('the page that opens from the bookmark', () => {
 
     send()
     await app.settle()
-    expect(heading(app)).toBe('Import this page?')
+    expect(heading(app)).toBe('Bring in this page?')
   })
 
   it('announces the state politely', async () => {
@@ -173,6 +173,6 @@ describe('the page that opens from the bookmark', () => {
 
     const status = app.root.querySelector('[role="status"]')!
     expect(status.getAttribute('aria-live')).toBe('polite')
-    expect(status.textContent).toContain('Import this page?')
+    expect(status.textContent).toContain('Bring in this page?')
   })
 })

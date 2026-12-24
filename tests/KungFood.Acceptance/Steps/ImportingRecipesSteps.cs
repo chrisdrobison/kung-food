@@ -63,11 +63,7 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     public Task WhenIPasteTheAddress() => screens.Import.ImportAsync(site.Recipe);
 
     [When("I choose to import a recipe from pasted text")]
-    public async Task WhenIChooseToImportPastedText()
-    {
-        await screens.Import.StartImportAsync();
-        await screens.Import.ChoosePastedTextAsync();
-    }
+    public Task WhenIChooseToImportPastedText() => screens.Import.StartImportAsync();
 
     [When("I paste the text of a lentil stew recipe")]
     public Task WhenIPasteTheStew() => screens.Import.ImportTextAsync(LentilStew);
@@ -76,19 +72,18 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     public Task WhenIPasteNoHeadings() => screens.Import.ImportTextAsync(NoHeadings);
 
     [When("I choose to import a recipe from a file")]
-    public async Task WhenIChooseToImportAFile()
-    {
-        await screens.Import.StartImportAsync();
-        await screens.Import.ChooseFileAsync();
-    }
+    public Task WhenIChooseToImportAFile() => screens.Import.StartImportAsync();
 
     [When("I upload a PDF of a lentil stew recipe named {string}")]
     public Task WhenIUploadAPdf(string name) =>
         screens.Import.ImportFileAsync(name, RecipePdfs.CreateLentilStewPdf());
 
-    [When("I upload a scanned PDF named {string}")]
-    public Task WhenIUploadAScan(string name) =>
-        screens.Import.ImportFileAsync(name, RecipePdfs.CreateScannedPdf());
+    [When("I choose a scanned PDF named {string}")]
+    public Task WhenIChooseAScan(string name) =>
+        screens.Import.ChooseFileAsync(name, RecipePdfs.CreateScannedPdf());
+
+    [When("I get the recipe")]
+    public Task WhenIGetTheRecipe() => screens.Import.GetTheRecipeAsync();
 
     [When("I upload a PDF of a cookbook with three recipes named {string}")]
     public Task WhenIUploadACookbook(string name) =>
@@ -130,9 +125,8 @@ public sealed class ImportingRecipesSteps(AppScreens screens, ScenarioRecipeSite
     [When("I open {string} from the queue")]
     public Task WhenIOpenFromTheQueue(string name) => screens.Import.OpenFromTheQueueAsync(name);
 
-    [Then("I am told that scans and photos are read by an AI model and the file is sent to it")]
-    public Task ThenTheFileHintSaysAiReadsScans() =>
-        screens.Import.ShouldSayScansAreReadByAiAsync();
+    [Then("I am told that a scan is sent to an AI model")]
+    public Task ThenTheBoxSaysAiReadsScans() => screens.Import.ShouldSayScansAreReadByAiAsync();
 
     [Then("the text from the file is beside the draft")]
     public Task ThenTheFileTextIsBeside() =>

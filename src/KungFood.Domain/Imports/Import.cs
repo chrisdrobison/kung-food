@@ -16,6 +16,8 @@ namespace KungFood.Domain.Imports;
 /// <param name="Image">The copy of the web page's photo, dropped when the import is saved, discarded or its recipe deleted.</param>
 /// <param name="Skipped">The entries of a Paprika file that could not be read; not stored on the row.</param>
 /// <param name="DriveFileId">The Google Drive file it was read from, copied to the imports chosen from it.</param>
+/// <param name="FoundCount">How many recipes a document that waits for a choice was found to hold; null for one recorded before this was kept.</param>
+/// <param name="ChosenCount">How many of those recipes have an import that is neither discarded nor its recipe deleted; filled by the queue, not stored on the row.</param>
 public sealed record Import(
     Guid Id,
     Uri? SourceUrl,
@@ -38,7 +40,9 @@ public sealed record Import(
     IReadOnlyList<Import>? Children = null,
     ImportImage? Image = null,
     IReadOnlyList<SkippedEntry>? Skipped = null,
-    string? DriveFileId = null
+    string? DriveFileId = null,
+    int? FoundCount = null,
+    int ChosenCount = 0
 )
 {
     /// <summary>What the queue calls the import: the draft's title, else the title found in the document, else the file name, else the address, else "Pasted text".</summary>
@@ -48,4 +52,7 @@ public sealed record Import(
         )
         ?? (Snapshot?.FinalUrl ?? SourceUrl)?.AbsoluteUri
         ?? "Pasted text";
+
+    /// <summary>How many found recipes are not chosen yet, never below zero; null when the number found is not known.</summary>
+    public int? RecipesLeft => FoundCount is { } found ? Math.Max(0, found - ChosenCount) : null;
 }

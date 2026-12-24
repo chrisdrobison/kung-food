@@ -35,18 +35,18 @@ The app checks for a new version when it opens. When one is ready, the notice **
 
 ## Sharing to Kung Food
 
-Sharing a recipe page or a caption to Kung Food opens the import page filled in: a shared address in **Web address**, or shared text in **Pasted text**. Nothing is imported until you press **Import recipe**. If you are signed out, the page fills in after you sign in.
+Sharing a recipe page or a caption to Kung Food opens **Bring in a recipe** with the box filled: the shared address, or the shared text. Nothing is brought in until you press **Get the recipe**. If you are signed out, the page fills in after you sign in.
 
-Only links and text can be shared, not files or photos. Use **File** on the import page for a PDF, Word document or photo.
+Only links and text can be shared, not files or photos. Use **Choose a file** or **Take a photo** on that page for a PDF, Word document or photo.
 
-![The import page on a phone, filled in from a shared recipe page](@site/screenshots/431-share-target/phone-390-shared-page.webp)
+![Bring in a recipe on a phone, with a web address in the box](@site/screenshots/567-bring-in-a-recipe/phone-link.webp)
 
 ### Android, ChromeOS and Windows
 
 On browsers that support the [Web Share Target API](https://developer.mozilla.org/docs/Web/Progressive_web_apps/Manifest/Reference/share_target) (Chrome and Edge), the installed app is listed in the share sheet.
 
 1. On a recipe page, or in any app with a caption or text, open the share sheet and choose **Kung Food**.
-2. Review the import page and press **Import recipe**.
+2. Check what is in the box and press **Get the recipe**.
 
 ### iPhone and iPad
 
@@ -72,17 +72,17 @@ If you'd rather not make a shortcut, use the [bookmarklet](#import-bookmarklet) 
 
 ## Import bookmarklet
 
-The **Import to Kung Food** bookmarklet sends the page open in your browser to Kung Food. Use it for sites that block the server's fetch, or for pages you have to sign in to read. The server does not fetch the page itself: the browser sends its HTML, with scripts, styles, embedded images and form fields removed.
+The **Send to Kung Food** bookmarklet sends the page open in your browser to Kung Food. Use it for sites that block the server's fetch, or for pages you have to sign in to read. The server does not fetch the page itself: the browser sends its HTML, with scripts, styles, embedded images and form fields removed.
 
-It is on the import page (**Recipes** → **Add** → **Web address**), under **Import from your browser**.
+It is at the foot of **Bring in a recipe** (**Recipes** → **Add**), under **Site won't let us in? Add a button to your browser**.
 
-![The Import from your browser section of the import page](@site/screenshots/376-import-bookmark/desktop-import-page-bookmark.webp)
+![The panel A button for your browser](@site/screenshots/567-bring-in-a-recipe/desktop-browser-button.webp)
 
 ### Desktop
 
-1. Drag **Import to Kung Food** to the bookmarks bar.
+1. Drag **Send to Kung Food** to the bookmarks bar.
 2. On a recipe page, click the bookmark.
-3. Kung Food opens in a new tab with the page. Press **Import recipe**.
+3. Kung Food opens in a new tab with the page. Press **Get the recipe**.
 
 If the browser blocks the new tab, allow pop-ups for the recipe site and click the bookmark again.
 
@@ -90,9 +90,9 @@ If the browser blocks the new tab, allow pop-ups for the recipe site and click t
 
 Touch browsers can't drag a link to the bookmarks, so the bookmark is made by hand:
 
-1. On the import page, press **Copy the code**.
+1. In that panel, press **Copy the code**.
 2. Bookmark any page.
-3. Edit that bookmark: name it **Import to Kung Food** and replace its address with the copied code.
+3. Edit that bookmark: name it **Send to Kung Food** and replace its address with the copied code.
 4. On a recipe page, open the bookmarks and choose it.
 
 In Chrome on Android, typing the bookmark's name in the address bar and choosing it from the suggestions also runs it.
@@ -118,7 +118,7 @@ After an online visit, the installed app opens without a connection. Data is kep
 |---|---|---|
 | Screen wake lock | Cook mode | Keeps the screen on while cook mode is open. If the browser refuses (for example in low-power mode), the screen sleeps as usual. |
 | Timer alerts | Cook mode | A sound, and a vibration where the device supports it. There is no alert while the app is closed. |
-| Camera | Recipe editor, import page (**File**), pantry | **Take a photo** opens the rear camera on a phone. In the editor and on the import page, a photo can be cropped and rotated before it is sent. |
+| Camera | Recipe editor, **Bring in a recipe**, pantry | **Take a photo** opens the rear camera on a phone. In the editor and on **Bring in a recipe**, a photo can be cropped and rotated before it is sent. |
 | Barcode scanning | **Pantry** → **Scan** (the barcode icon on a phone) | Reads a product barcode with the camera. Browsers without the `BarcodeDetector` API, such as Safari, use a decoder the app serves itself. |
 | Calendar subscription | **Plan** → **⋯** → **Calendar feed** → **Turn on** | **Subscribe** opens the feed as a `webcal:` link in the device's calendar app. Each planned meal is an all-day event. Anyone with the address can read the plan. |
 

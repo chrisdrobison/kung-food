@@ -19,7 +19,7 @@ const working = ref(false)
 
 const state = computed(() => (page.value ? 'arrived' : timedOut.value ? 'none' : 'waiting'))
 const announcement = computed(() =>
-  state.value === 'arrived' ? 'A page arrived. Import this page?' : state.value === 'none' ? 'No page arrived.' : 'Waiting for the page.',
+  state.value === 'arrived' ? 'A page arrived. Bring in this page?' : state.value === 'none' ? 'No page arrived.' : 'Waiting for the page.',
 )
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -72,12 +72,12 @@ async function send() {
   <div class="space-y-4 p-4 md:p-6 sm:max-w-xl" data-import-from-browser :data-state="state">
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</p>
     <template v-if="state === 'arrived' && page">
-      <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none">Import this page?</h1>
+      <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none">Bring in this page?</h1>
       <div class="[overflow-wrap:anywhere]">
         <p v-if="page.title.trim()" class="font-medium" data-page-title>{{ page.title.trim() }}</p>
         <p class="text-sm text-ink-muted" data-page-host>{{ page.host }}</p>
       </div>
-      <AppButton label="Import recipe" :loading="working" data-import-page @click="send" />
+      <AppButton label="Get the recipe" :loading="working" data-import-page @click="send" />
     </template>
     <template v-else-if="state === 'none'">
       <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none">No page arrived</h1>

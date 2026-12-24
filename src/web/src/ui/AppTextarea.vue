@@ -14,6 +14,9 @@ withDefaults(
     name?: string
     rows?: number
     disabled?: boolean
+    readonly?: boolean
+    /** A page's one big box: larger type, growing with its text. */
+    large?: boolean
   }>(),
   { rows: 3 },
 )
@@ -21,6 +24,18 @@ withDefaults(
 
 <template>
   <UFormField :label="label" :hint="hint" :error="error" :ui="{ label: hideLabel ? 'sr-only' : 'block flex-1 pb-1', container: 'mt-0' }">
-    <UTextarea v-model="model" :name="name" :rows="rows" :placeholder="placeholder" :disabled="disabled" size="md" class="w-full" :ui="{ base: 'px-(--kf-px) py-(--kf-py) text-(length:--kf-field-text) md:text-(length:--kf-field-text)' }" />
+    <UTextarea
+      v-model="model"
+      :name="name"
+      :rows="rows"
+      :placeholder="placeholder"
+      :disabled="disabled"
+      :readonly="readonly"
+      :autoresize="large"
+      :maxrows="large ? 10 : undefined"
+      size="md"
+      class="w-full"
+      :ui="{ base: large ? 'max-h-80 rounded-xl px-4 py-3.5 text-lg md:text-xl' : 'px-(--kf-px) py-(--kf-py) text-(length:--kf-field-text) md:text-(length:--kf-field-text)' }"
+    />
   </UFormField>
 </template>

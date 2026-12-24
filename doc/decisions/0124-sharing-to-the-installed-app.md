@@ -28,3 +28,5 @@ Issue 431, part of the share-target work of [plan 03](../plans/03-import.md). A 
 2. **Starting the import on arrival.** Any site could then add to a household; see ADR 0100.
 3. **Telling the member that the page was filled in.** The filled field and the Import recipe button are the whole of it.
 4. **A different import for an Instagram, TikTok or YouTube address.** It is imported like any other address.
+
+Added later: see [0181](0181-one-box-to-bring-in-a-recipe.md): what is shared fills the one box, and the button is "Get the recipe".

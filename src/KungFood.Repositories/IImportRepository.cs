@@ -66,11 +66,12 @@ public interface IImportRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Marks a queued import as waiting for a choice among the recipes found in its text, keeping its snapshot. False, with nothing changed, when the household has no such import or it is no longer queued.</summary>
+    /// <summary>Marks a queued import as waiting for a choice among the recipes found in its text, keeping its snapshot and how many were found. False, with nothing changed, when the household has no such import or it is no longer queued.</summary>
     Task<bool> MarkNeedsChoiceAsync(
         Guid householdId,
         Guid importId,
         ImportSnapshot snapshot,
+        int foundCount,
         CancellationToken cancellationToken = default
     );
 
@@ -81,7 +82,7 @@ public interface IImportRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>The household's imports that are not finished (queued, fetched, waiting for a choice, drafted or failed), newest first, at most <paramref name="limit"/>.</summary>
+    /// <summary>The household's imports that are not finished (queued, fetched, waiting for a choice, drafted or failed), newest first, at most <paramref name="limit"/>. One that waits for a choice carries how many of its recipes are chosen.</summary>
     Task<IReadOnlyList<Import>> ListOpenAsync(
         Guid householdId,
         int limit,

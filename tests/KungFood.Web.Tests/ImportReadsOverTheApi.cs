@@ -440,7 +440,7 @@ public class ImportReadsOverTheApi
         await Assert
             .That(read.GetProperty("children").EnumerateArray().Single().GetRawText())
             .IsEqualTo(
-                $$"""{"id":"{{chosen.Id}}","kind":"Text","state":"Queued","name":"Stew","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"parentId":"{{ImportId}}","partIndex":1,"recipeId":null}"""
+                $$"""{"id":"{{chosen.Id}}","kind":"Text","state":"Queued","name":"Stew","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"parentId":"{{ImportId}}","partIndex":1,"recipeId":null,"fileName":null,"linesToCheck":null,"recipesFound":null,"recipesLeft":null}"""
             );
     }
 

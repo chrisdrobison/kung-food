@@ -145,6 +145,8 @@ const choices = [
       <AppTextarea v-model="step" label="Step, label hidden" hide-label />
       <AppFileInput v-model="photo" label="Add a photo" accept="image/*" compact />
       <AppFileInput v-model="photo" label="Choose a zip" accept=".zip" compact in-row />
+      <AppFileInput v-model="photo" label="Take a photo" accept="image/*" icon="lucide:camera" compact in-row filled />
+      <AppTextarea v-model="step" label="Paste a link" hide-label placeholder="The page's one big box" large />
       <AppSelect model-value="cup" label="Unit, label hidden" hide-label :options="unitOptions" />
     </section>
 

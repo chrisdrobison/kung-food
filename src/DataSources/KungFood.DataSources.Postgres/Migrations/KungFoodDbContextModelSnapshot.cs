@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224003903_ShoppingItemChangedAmount";
+    public override string LastMigrationId => "20261224150409_AddImportFoundCount";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1072,6 +1072,9 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("FileName")
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
+
+                b.Property<int?>("FoundCount")
+                    .HasColumnType("integer");
 
                 b.Property<string>("ImageFailure")
                     .HasMaxLength(30)

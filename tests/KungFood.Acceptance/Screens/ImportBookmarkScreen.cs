@@ -14,7 +14,10 @@ public sealed class ImportBookmarkScreen(Device device)
     public async Task TakeTheBookmarkAsync()
     {
         await device.Page.GotoAsync("/recipes/import");
-        var link = device.Page.GetByRole(AriaRole.Link, new() { Name = "Import to Kung Food" });
+        await device
+            .Page.GetByRole(AriaRole.Button, new() { Name = "Add a button to your browser" })
+            .ClickAsync();
+        var link = device.Page.GetByRole(AriaRole.Link, new() { Name = "Send to Kung Food" });
         await Expect(link).ToBeVisibleAsync();
         var address = await link.GetAttributeAsync("href");
         _script = Uri.UnescapeDataString(address![Prefix.Length..]);
@@ -36,9 +39,9 @@ public sealed class ImportBookmarkScreen(Device device)
     }
 
     public Task ShouldAskToImportAsync() =>
-        Expect(device.Page.GetByRole(AriaRole.Heading, new() { Name = "Import this page?" }))
+        Expect(device.Page.GetByRole(AriaRole.Heading, new() { Name = "Bring in this page?" }))
             .ToBeVisibleAsync();
 
     public Task ImportTheOpenPageAsync() =>
-        device.Page.GetByRole(AriaRole.Button, new() { Name = "Import recipe" }).ClickAsync();
+        device.Page.GetByRole(AriaRole.Button, new() { Name = "Get the recipe" }).ClickAsync();
 }

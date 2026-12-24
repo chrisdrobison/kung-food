@@ -43,3 +43,5 @@ A file with several recipes was read as one recipe: the first title won and ever
 3. **Storing the found list on the parent.** A second thing to keep in step with the file; recomputing is a parse of at most 10 MB.
 4. **Drafting the parent and letting the member pull recipes out of the draft.** The draft is the review's input; a wrong merge of twelve recipes is not something to review.
 5. **Letting a being-read import be discarded.** Its background message would then race the discard.
+
+Added later: see [0181](0181-one-box-to-bring-in-a-recipe.md): choosing is a side panel over the import page, all recipes ticked, and the list says how many are left.
