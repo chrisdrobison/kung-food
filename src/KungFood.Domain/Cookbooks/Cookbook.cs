@@ -27,6 +27,11 @@ public sealed record Cookbook(
     )
         : this(id, name, description, createdAt, updatedAt, recipeIds, []) { }
 
+    public CookbookColour Colour { get; init; }
+
+    /// <summary>The recipe a member chose for the picture; honoured only while it is in the cookbook (<see cref="CookbookCovers"/>).</summary>
+    public Guid? CoverRecipeId { get; init; }
+
     /// <summary>What makes two names the same: <see cref="TextKey.BuildTextKey"/>, as for tags.</summary>
     public string NameKey => TextKey.BuildTextKey(Name);
 

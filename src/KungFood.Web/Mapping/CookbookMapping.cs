@@ -4,11 +4,36 @@ namespace KungFood.Web.Mapping;
 
 internal static class CookbookMapping
 {
-    public static CookbookListItem ToListItem(this Domain.Cookbooks.Cookbook cookbook) =>
-        new(cookbook.Id, cookbook.Name, cookbook.RecipeIds.Count, cookbook.Description);
+    /// <summary>The list item of a cookbook just made: it holds no recipe and nobody else has it yet.</summary>
+    public static CookbookListItem ToNewListItem(this Domain.Cookbooks.Cookbook cookbook) =>
+        new(
+            cookbook.Id,
+            cookbook.Name,
+            cookbook.RecipeIds.Count,
+            cookbook.Colour.ToContract(),
+            [],
+            cookbook.Description
+        );
 
     public static CookbookListItem ToListItem(this Domain.Cookbooks.CookbookListing listing) =>
-        new(listing.Id, listing.Name, listing.RecipeCount, listing.Description);
+        new(
+            listing.Id,
+            listing.Name,
+            listing.RecipeCount,
+            listing.Colour.ToContract(),
+            listing.SharedWith,
+            listing.Description,
+            listing.Cover?.ToDetail()
+        );
+
+    public static CookbookColour ToContract(this Domain.Cookbooks.CookbookColour colour) =>
+        Enum.Parse<CookbookColour>(colour.ToString());
+
+    public static Domain.Cookbooks.CookbookColour ToDomain(this CookbookColour colour) =>
+        Enum.Parse<Domain.Cookbooks.CookbookColour>(colour.ToString());
+
+    public static CookbookCoverDetail ToDetail(this Domain.Cookbooks.CookbookCover cover) =>
+        new(cover.RecipeId, cover.Title, cover.Chosen, cover.Photo?.ToDetail());
 
     public static CookbookDetail ToDetail(this Domain.Cookbooks.CookbookContents contents) =>
         new(

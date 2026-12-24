@@ -56,7 +56,9 @@ internal static class CookbookSharingMapping
             listing.Name,
             listing.RecipeCount,
             listing.HouseholdName,
-            listing.Description
+            listing.Colour.ToContract(),
+            listing.Description,
+            listing.Cover?.ToDetail()
         );
 
     public static SharedCookbookDetail ToDetail(

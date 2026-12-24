@@ -40,8 +40,9 @@ internal static class ArchiveReadme
             that could not be, is left out and counted in manifest.json.
 
         cookbooks.json
-            Each cookbook's name, description and recipes in the cookbook's order,
-            each with the path of its recipe file.
+            Each cookbook's name, colour, description and recipes in the cookbook's
+            order, each with the path of its recipe file. The recipe chosen for the
+            cover is marked.
 
         manifest.json
             The format version, when this was made, the household and how many

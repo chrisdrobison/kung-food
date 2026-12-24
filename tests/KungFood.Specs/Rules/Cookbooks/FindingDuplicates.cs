@@ -208,4 +208,21 @@ public class FindingDuplicates
         await Assert.That(CookbookDuplicates.Find([a.Id, Guid.NewGuid()], [a])).IsEmpty();
         await Assert.That(CookbookDuplicates.Find([], [])).IsEmpty();
     }
+
+    [Test]
+    public async Task A_pair_marked_as_different_is_never_linked_but_a_third_recipe_like_both_still_groups_them()
+    {
+        var a = CreateRecipe("Banana bread", Five);
+        var b = CreateRecipe("Banana bread", Five);
+        var c = CreateRecipe("Banana bread", Five);
+        HashSet<RecipePair> different = [new(b.Id, a.Id)];
+
+        await Assert.That(CookbookDuplicates.Find(GetIds(a, b), [a, b], different)).IsEmpty();
+        var groups = CookbookDuplicates.Find(GetIds(a, b, c), [a, b, c], different);
+
+        await Assert.That(groups).Count().IsEqualTo(1);
+        await Assert
+            .That(groups[0].RecipeIds)
+            .IsEquivalentTo(GetIds(a, b, c), CollectionOrdering.Matching);
+    }
 }

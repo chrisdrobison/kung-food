@@ -34,3 +34,5 @@ A suggestion by code or a model (added later: see [ADR 0102](0102-suggested-sect
 1. **A section as its own ordered list of mixed items.** A cookbook would hold recipes and sections as one list of two kinds of item. Every reader of the flat order would have to flatten it, and a recipe would have two homes.
 2. **Sections as tags.** A tag is the household's, not one cookbook's, and has no order of its own in a cookbook.
 3. **A whole-layout write that also makes and renames sections.** One call would carry new names and ids as well as the order, so a name refusal, a limit and a mismatch would all come from one body, and an editor who may only move things would send the power to rename.
+
+Added later: see [ADR 0182](0182-a-shelf-of-covers-and-panels-for-a-cookbook.md): a section is named in place, and removing one offers Undo.

@@ -144,7 +144,7 @@ public class CookbookSharingOverTheApi
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""{"id":"{{CookbookId}}","name":"Weeknights","recipeCount":2,"householdName":"Alex's"}"""
+                $$"""{"id":"{{CookbookId}}","name":"Weeknights","recipeCount":2,"householdName":"Alex's","colour":"Green"}"""
             );
     }
 
@@ -154,7 +154,11 @@ public class CookbookSharingOverTheApi
         using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListSharedCookbooks>(q => q.Caller.HouseholdId == Household)
             .RespondWith<IReadOnlyList<SharedCookbookListing>>([
-                new SharedCookbookListing(CookbookId, "Weeknights", "Fast", 2, "Alex's"),
+                new SharedCookbookListing(CookbookId, "Weeknights", "Fast", 2, "Alex's")
+                {
+                    Colour = CookbookColour.Cream,
+                    Cover = new CookbookCover(RecipeId, "Chili", null, false),
+                },
             ]);
 
         var response = await site.CreateClient(Sam).GetAsync(Shared);
@@ -163,7 +167,7 @@ public class CookbookSharingOverTheApi
         await Assert
             .That(await response.Content.ReadAsStringAsync())
             .IsEqualTo(
-                $$"""[{"id":"{{CookbookId}}","name":"Weeknights","recipeCount":2,"householdName":"Alex's","description":"Fast"}]"""
+                $$$"""[{"id":"{{{CookbookId}}}","name":"Weeknights","recipeCount":2,"householdName":"Alex's","colour":"Cream","description":"Fast","cover":{"recipeId":"{{{RecipeId}}}","title":"Chili","chosen":false}}]"""
             );
     }
 

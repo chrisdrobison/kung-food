@@ -3,8 +3,8 @@ using KungFood.Domain.Cookbooks;
 namespace KungFood.Interactors.Export;
 
 /// <summary>
-/// Each cookbook's name, description, section names and recipes in the cookbook's order, with where each recipe's file is in the archive
-/// and the name of the section it is in.
+/// Each cookbook's name, colour, description, section names and recipes in the cookbook's order, with where each recipe's file is in the archive
+/// the name of the section it is in, and whether a member chose it for the cover.
 /// </summary>
 internal static class CookbooksJson
 {
@@ -22,6 +22,7 @@ internal static class CookbooksJson
                 writer.WriteStartObject();
                 writer.WriteString("id", cookbook.Id);
                 writer.WriteString("name", cookbook.Name);
+                writer.WriteString("colour", cookbook.Colour.ToString());
                 if (cookbook.Description is { } description)
                     writer.WriteString("description", description);
                 if (cookbook.Sections.Count > 0)
@@ -46,6 +47,8 @@ internal static class CookbooksJson
                     writer.WriteString("path", recipe.Path);
                     if (sectionOf.TryGetValue(id, out var sectionName))
                         writer.WriteString("section", sectionName);
+                    if (id == cookbook.CoverRecipeId)
+                        writer.WriteBoolean("cover", true);
                     writer.WriteEndObject();
                 }
                 writer.WriteEndArray();

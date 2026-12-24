@@ -333,6 +333,11 @@ public static class HouseholdScopeAllowList
         ),
         new(
             typeof(IHouseholdRepository),
+            nameof(IHouseholdRepository.ListNamesByIdsAsync),
+            "Reads only the names of other households, the ones that have accepted a household's cookbooks."
+        ),
+        new(
+            typeof(IHouseholdRepository),
             nameof(IHouseholdRepository.StartIfNoneAsync),
             "Starts a household for an account that belongs to none, so the account's memberships are asked across households."
         ),

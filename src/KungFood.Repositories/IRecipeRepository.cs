@@ -29,6 +29,13 @@ public interface IRecipeRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>The titles of those of the household's recipes that are among <paramref name="recipeIds"/>, by recipe id.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ListTitlesByIdsAsync(
+        Guid householdId,
+        IReadOnlyCollection<Guid> recipeIds,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>
     /// The tags in use on the household's recipes with how many recipes have each, most used first, then by label. A tag is one key;
     /// its label is the one on the most recently created recipe that has it.

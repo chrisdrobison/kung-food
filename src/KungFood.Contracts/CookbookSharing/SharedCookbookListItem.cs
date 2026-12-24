@@ -7,12 +7,17 @@ namespace KungFood.Contracts;
 /// <param name="Name">Its name.</param>
 /// <param name="RecipeCount">How many recipes it holds.</param>
 /// <param name="HouseholdName">The name of the household that has it.</param>
+/// <param name="Colour">Its colour.</param>
 /// <param name="Description">What it is for. Absent when it has none.</param>
+/// <param name="Cover">Its picture. Absent when it holds no recipe.</param>
 public sealed record SharedCookbookListItem(
     Guid Id,
     string Name,
     int RecipeCount,
     string HouseholdName,
+    CookbookColour Colour,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        string? Description = null
+        string? Description = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        CookbookCoverDetail? Cover = null
 );

@@ -236,6 +236,24 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
             cancellationToken
         );
 
+    public async Task<IReadOnlyList<CookbookShareReader>> ListAcceptedReadersAsync(
+        Guid householdId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.RunInHouseholdAsync<IReadOnlyList<CookbookShareReader>>(
+            householdId,
+            async () =>
+                await db
+                    .CookbookShares.AsNoTracking()
+                    .Where(s => s.HouseholdId == householdId && s.SharedWithHouseholdId != null)
+                    .Select(s => new CookbookShareReader(
+                        s.CookbookId,
+                        s.SharedWithHouseholdId!.Value
+                    ))
+                    .ToListAsync(cancellationToken),
+            cancellationToken
+        );
+
     public async Task<bool> LeaveAsync(
         Guid householdId,
         Guid cookbookId,

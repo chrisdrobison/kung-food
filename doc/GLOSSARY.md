@@ -31,6 +31,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Cook log entry | A record that a recipe was cooked: date, scale, note and a verdict per eater ([ADR 0045](decisions/0045-cook-log.md)). "Cook log" is the collection. |
 | Cookbook | A named, ordered collection of a household's recipes ([ADR 0041](decisions/0041-cookbooks.md)). A recipe can appear in many. |
 | Cookbook section | A named run of a cookbook's recipes; a recipe is in one section of the cookbook or in none. The recipes in no section come first, then each section, which is the cookbook's one order ([ADR 0101](decisions/0101-sections-in-a-cookbook.md)). |
+| Cookbook cover | A cookbook drawn as a book: its name on its colour, and the picture of one of its recipes, chosen by a member or else the first with a photo ([ADR 0182](decisions/0182-a-shelf-of-covers-and-panels-for-a-cookbook.md)). |
 | Shopping list | A household's one list of things to buy, filled from recipes and by hand ([ADR 0048](decisions/0048-shopping-list.md)). |
 | Device copy | The shopping list as the device last had it from the server, shown when offline ([ADR 0050](decisions/0050-offline-shopping-list.md)). |
 | Change queue | The shopping list changes a device made while offline, kept in order and sent when the connection returns ([ADR 0050](decisions/0050-offline-shopping-list.md)). |
@@ -105,6 +106,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Import whose recipe was deleted | An import whose recipe a member deleted; only a small record stays ([ADR 0029](decisions/0029-deleting-a-recipe.md)). |
 | Duplicate import | A recipe the household already has that a draft looks like ([ADR 0028](decisions/0028-duplicate-imports.md)). |
 | Likely duplicates | Recipes of one cookbook that look like the same dish: saved from one page, matching names, or similar names and ingredients; grouped, and shown for the member to remove ([ADR 0103](decisions/0103-likely-duplicates-in-a-cookbook.md)). |
+| Different recipes | Two recipes a member said are not the same dish; remembered for the household, so they are never likely duplicates again ([ADR 0182](decisions/0182-a-shelf-of-covers-and-panels-for-a-cookbook.md)). Type: `DifferentRecipes`. |
 | Provenance | What a recipe saved from an import records about where it came from, set once when saved ([ADR 0024](decisions/0024-saving-an-import-with-provenance.md)). |
 | Snapshot | The raw HTML, file or screenshot kept with its URL, fetch time and hash, so re-extraction is possible. |
 | Pasted text | A recipe a member pasted as text instead of giving an address ([ADR 0027](decisions/0027-importing-pasted-text.md)). |
