@@ -143,3 +143,35 @@ describe('the household name, on the account page', () => {
     expect(input().disabled).toBe(true)
   })
 })
+
+describe('two renames of the household', () => {
+  it('sends the second only once the first is answered, also with the panel closed and opened between', async () => {
+    const held: (() => void)[] = []
+    const app = await open('Owner', {
+      [`PUT ${base}`]: async (request) => {
+        const body = await request.json()
+        sent.push(body)
+        return new Promise<Response>((answer) =>
+          held.push(() => {
+            current = { ...current, name: String(body.name) }
+            answer(Response.json(current))
+          }),
+        )
+      },
+    })
+    typeName(app, 'First')
+    await closePanel()
+    await openPanel(app, 'household')
+    typeName(app, 'Second')
+    pressKey('Enter')
+    await app.settle()
+    expect(sent).toEqual([{ name: 'First' }])
+
+    held[0]!()
+    await vi.waitFor(() => expect(held).toHaveLength(2))
+    held[1]!()
+
+    await vi.waitFor(() => expect(rowName(app)).toBe('Second'))
+    expect(input().value).toBe('Second')
+  })
+})

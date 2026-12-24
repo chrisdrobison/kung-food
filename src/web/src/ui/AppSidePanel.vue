@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useSlots, watch } from 'vue'
+import { computed, ref, useSlots, useTemplateRef, watch } from 'vue'
 import USlideover from '@nuxt/ui/components/Slideover.vue'
 import { useMediaQuery } from './useMediaQuery'
 import { usePublishedRootProperty } from './usePublishedRootProperty'
@@ -14,6 +14,8 @@ const props = defineProps<{
   /** From 80rem the panel stands beside the page, which makes room for it and stays in use. */
   beside?: boolean
   portal?: string
+  /** Names what the panel shows; when it changes, the panel starts at the top again. */
+  contentKey?: string
   /** Where focus goes when the panel closes, instead of back to what opened it; return nothing to use the default. */
   focusAfterClose?: () => Pick<HTMLElement, 'focus'> | null | undefined
 }>()
@@ -37,6 +39,15 @@ watch(
 // The widths repeat `lg:w-110` and `xl:w-88` below, for what stands next to the panel.
 usePublishedRootProperty('--kf-panel-width', () => (!open.value || !desktop.value ? null : standsBeside.value && wide.value ? '22rem' : '27.5rem'))
 usePublishedRootProperty('--kf-panel-room', () => (open.value && desktop.value && standsBeside.value ? '22rem' : null))
+
+const top = useTemplateRef<HTMLElement>('top')
+watch(
+  () => props.contentKey,
+  () => {
+    if (top.value?.parentElement) top.value.parentElement.scrollTop = 0
+  },
+  { flush: 'post' },
+)
 
 /** Sends focus back to the opener, unless the member has moved it to the page beside the panel. */
 function returnFocus(event: Event) {
@@ -110,6 +121,7 @@ const stripFooter = 'flex-col items-stretch gap-0 p-0 sm:p-0'
       <slot name="actions" />
     </template>
     <template #body>
+      <span ref="top" hidden />
       <slot />
     </template>
     <template v-if="$slots.foot || $slots.strip" #footer>

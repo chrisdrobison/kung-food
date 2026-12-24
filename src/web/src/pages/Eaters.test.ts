@@ -345,6 +345,22 @@ describe('the people you cook for, on the account page', () => {
     expect(names(app)).toEqual(['Cook', 'Robin'])
   })
 
+  it('takes someone removed on another device off the list when a change finds them gone', async () => {
+    let gone = false
+    const app = await open({
+      [`GET ${base}/eaters`]: () => Response.json(gone ? eaters.filter((eater) => eater.id !== robin) : eaters),
+      [`DELETE ${base}/eaters/${robin}`]: () => makeProblemResponse(404, 'eater-not-found', 'There is no such person here.'),
+    })
+    await openPanel(app, `person:${robin}`)
+    gone = true
+
+    clickElement(findPanelFrame()!.querySelector('[data-eater-remove]'))
+    await vi.waitFor(() => expect(findAsk()).not.toBeNull())
+    clickElement(findAsk()!.querySelector('[data-eater-remove-yes]'))
+
+    await vi.waitFor(() => expect(names(app)).toEqual(['Cook']))
+  })
+
   it('needs a connection to add, rename or remove, says why, and still lists everyone', async () => {
     const app = await open()
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
@@ -378,5 +394,215 @@ describe('the people you cook for, on the account page', () => {
     clickElement(app.root.querySelector('[data-eaters-retry]'))
 
     await vi.waitFor(() => expect(names(app)).toEqual(['Cook', 'Robin']))
+  })
+})
+
+describe('a name still on its way', () => {
+  type Held = { name: string; accept: () => void; refuse: () => void }
+
+  async function openHeld() {
+    const held: Held[] = []
+    const app = await open({
+      [`PUT ${base}/eaters/${robin}`]: async (request) => {
+        const body = await request.json()
+        sent.push({ method: 'PUT', path: `/eaters/${robin}`, body })
+        return new Promise<Response>((answer) =>
+          held.push({
+            name: String(body.name),
+            accept: () => {
+              eaters = eaters.map((e) => (e.id === robin ? { ...e, name: String(body.name) } : e))
+              answer(Response.json(eaters.find((e) => e.id === robin)))
+            },
+            refuse: () => answer(makeProblemResponse(400, 'eater-name-invalid', `${body.name} cannot be used.`)),
+          }),
+        )
+      },
+    })
+    await openPanel(app, `person:${robin}`)
+    return { app, held }
+  }
+
+  function enter(app: Mounted, name: string) {
+    typeName(app, name)
+    pressKey(findNameField(), 'Enter')
+  }
+
+  const readSentNames = () => sent.map((s) => (s.body as { name: string }).name)
+
+  it('keeps the corrected name in the field when the first is answered, and sends each once', async () => {
+    const { app, held } = await openHeld()
+    enter(app, 'Rowan')
+    await app.settle()
+    enter(app, 'Rowanna')
+    await app.settle()
+
+    held[0]!.accept()
+    await vi.waitFor(() => expect(held).toHaveLength(2))
+    expect(findNameField().value).toBe('Rowanna')
+    findNameField().blur()
+    held[1]!.accept()
+    await app.settle()
+    findNameField().focus()
+    findNameField().blur()
+    await app.settle()
+
+    expect(readSentNames()).toEqual(['Rowan', 'Rowanna'])
+    expect(findNameField().value).toBe('Rowanna')
+  })
+
+  it('does not put the refusal of an older name on a newer typed one', async () => {
+    const { app, held } = await openHeld()
+    enter(app, 'Rowan')
+    await app.settle()
+    typeName(app, 'Rowanna')
+
+    held[0]!.refuse()
+    await app.settle()
+
+    expect(findNameField().value).toBe('Rowanna')
+    expect(findPanel()!.textContent).not.toContain('Rowan cannot be used.')
+    await expectToast('Rowan cannot be used.')
+  })
+
+  it('says a changed name was not saved when the connection dropped before the panel was closed', async () => {
+    const app = await open()
+    await openPanel(app, `person:${robin}`)
+    typeName(app, 'Rowan')
+    vi.stubGlobal('navigator', { ...navigator, onLine: false })
+    window.dispatchEvent(new Event('offline'))
+    await app.settle()
+
+    await closePanel()
+
+    await expectToast('The new name was not saved. There is no connection.')
+    expect(sent).toEqual([])
+  })
+})
+
+describe('adding someone, the panel’s focus and a late refusal', () => {
+  it.each([1280, 390])('focuses the name as Add someone opens, at %i px', async (width) => {
+    stubViewport(width)
+    const app = await open()
+
+    await openPanel(app, 'add')
+
+    await app.settle()
+    await new Promise((done) => setTimeout(done, 20))
+    expect(document.activeElement).toBe(findPanel()!.querySelector('input[data-eater-add-name]'))
+  })
+
+  it('says as a toast that the name was refused when Add someone was closed before the answer', async () => {
+    let refuse = () => {}
+    const app = await open({
+      [`POST ${base}/eaters`]: () => new Promise<Response>((answer) => (refuse = () => answer(makeProblemResponse(400, 'eater-name-invalid', 'Someone is already called Juno.')))),
+    })
+    await addNamed(app, 'Juno')
+    await app.settle()
+
+    clickElement(findPanelFrame()!.querySelector('[data-eater-add-cancel]'))
+    await vi.waitFor(() => expect(findPanel()).toBeNull())
+    refuse()
+
+    await expectToast('Someone is already called Juno.')
+  })
+})
+
+describe('adding someone while the list is not there yet', () => {
+  const listed = () => Response.json(sorted(eaters))
+
+  async function openAdding(first: () => Response | Promise<Response>) {
+    let reads = 0
+    const app = await mountRoutedApp(
+      '/account',
+      {
+        'GET /api/auth/me': () => Response.json(cook),
+        'GET /api/households': () => Response.json([household]),
+        [`GET ${base}/eaters`]: () => (++reads === 1 ? first() : listed()),
+        [`POST ${base}/eaters`]: async (request) => {
+          const added = makeEater(newId, String((await request.json()).name))
+          eaters = [...eaters, added]
+          return Response.json(added, { status: 201 })
+        },
+      },
+      true,
+    )
+    mounted = app
+    await vi.waitFor(() => expect(app.root.querySelector('[data-account-opens="add"]')).not.toBeNull())
+    return app
+  }
+
+  it('shows everyone the server has when the list could not be read before', async () => {
+    const app = await openAdding(() => Response.error())
+    await vi.waitFor(() => expect(app.root.querySelector('[data-eaters-load-failed]')).not.toBeNull())
+
+    await addNamed(app, 'Juno')
+
+    await vi.waitFor(() => expect(names(app)).toEqual(['Cook', 'Juno', 'Robin']))
+    await vi.waitFor(() => expect(findPanel()?.getAttribute('data-panel')).toBe(`person:${newId}`))
+  })
+
+  it('keeps the person added, and their panel open, when an older read is answered afterwards', async () => {
+    const older = Response.json(sorted(eaters))
+    let release = () => {}
+    const app = await openAdding(() => new Promise<Response>((resolve) => (release = () => resolve(older))))
+
+    await addNamed(app, 'Juno')
+    await vi.waitFor(() => expect(findPanel()?.getAttribute('data-panel')).toBe(`person:${newId}`))
+    release()
+    await app.settle()
+
+    expect(names(app)).toEqual(['Cook', 'Juno', 'Robin'])
+    expect(findPanel()?.getAttribute('data-panel')).toBe(`person:${newId}`)
+  })
+})
+
+describe('the name field', () => {
+  const refuseBad: Answer = async (request) => {
+    const body = await request.json()
+    sent.push({ method: 'PUT', path: `/eaters/${robin}`, body })
+    if (body.name === 'Bad') return makeProblemResponse(400, 'eater-name-invalid', 'That name cannot be used.')
+    eaters = eaters.map((e) => (e.id === robin ? { ...e, name: String(body.name) } : e))
+    return Response.json(eaters.find((e) => e.id === robin))
+  }
+  const enter = async (app: Mounted, name: string) => {
+    typeName(app, name)
+    pressKey(findNameField(), 'Enter')
+    await app.settle()
+  }
+
+  it('asks the server again about a refused name once another has been saved', async () => {
+    const app = await open({ [`PUT ${base}/eaters/${robin}`]: refuseBad })
+    await openPanel(app, `person:${robin}`)
+
+    await enter(app, 'Bad')
+    await enter(app, 'Good')
+    await enter(app, 'Bad')
+
+    await vi.waitFor(() => expect(sent).toHaveLength(3))
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('That name cannot be used.'))
+  })
+
+  it('does not save on the Enter that confirms what an input method composed', async () => {
+    const app = await open()
+    await openPanel(app, `person:${robin}`)
+    typeName(app, 'Rowan')
+
+    findNameField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }))
+    await app.settle()
+
+    expect(sent).toEqual([])
+  })
+
+  it('goes back to the name being sent on Escape, not the older one', async () => {
+    const app = await open({ [`PUT ${base}/eaters/${robin}`]: () => new Promise<Response>(() => undefined) })
+    await openPanel(app, `person:${robin}`)
+    await enter(app, 'Rowan')
+    typeName(app, 'Rowanna')
+    await app.settle()
+
+    pressKey(findNameField(), 'Escape')
+    await app.settle()
+
+    expect(findNameField().value).toBe('Rowan')
   })
 })

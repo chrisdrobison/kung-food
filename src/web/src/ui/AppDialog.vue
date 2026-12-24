@@ -24,7 +24,7 @@ const content = computed(() => ({
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="title" :description="description" :close="false" :portal="portal ?? true" :content="content" :ui="{ content: 'max-w-md' }">
+  <UModal v-model:open="open" :title="title" :description="description" :close="false" :portal="portal ?? true" :content="content" :ui="{ content: 'max-w-md', title: '[overflow-wrap:anywhere]', description: '[overflow-wrap:anywhere]', body: '[overflow-wrap:anywhere]' }">
     <template #body>
       <slot />
     </template>

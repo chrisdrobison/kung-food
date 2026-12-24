@@ -248,3 +248,144 @@ describe('account page', () => {
     expect(app.where().name).toBe('sign-in')
   })
 })
+
+describe('the account page when something cannot be read', () => {
+  it('works as usual when only the sign-in methods could not be read', async () => {
+    const app = await openLoaded('/account', { 'GET /api/auth/sign-in-methods': () => Response.error() })
+    await vi.waitFor(() => expect(readValue(app, 'sign-in')).toBe('Could not load'))
+
+    const person = await openPanel(app, `person:${robin}`)
+    expect(person.querySelector<HTMLInputElement>('[data-eater-name-input]')!.disabled).toBe(false)
+    expect(person.querySelector<HTMLButtonElement>('[data-eater-food-remove]')!.disabled).toBe(false)
+    expect(person.querySelector('input[type="search"]')).not.toBeNull()
+    const home = await openPanel(app, 'household')
+    await vi.waitFor(() => expect(home.querySelector<HTMLInputElement>('[data-household-name-input]')?.disabled).toBe(false))
+    const data = await openPanel(app, 'data')
+    expect(data.querySelector('a[data-download-everything]')).not.toBeNull()
+    expect(data.querySelector('[data-your-data-offline]')).toBeNull()
+    expect(app.root.querySelector<HTMLButtonElement>('[data-delete-account-open]')!.disabled).toBe(false)
+    expect(app.root.querySelector<HTMLButtonElement>('[data-delete-household-open]')!.disabled).toBe(false)
+  })
+
+  it('offers Try again in the household panel when the household could not be read', async () => {
+    let up = false
+    const app = await open('/account', {
+      'GET /api/households': () => (up ? Response.json([{ ...household, name: 'Maple Street', role: 'Owner' }]) : Response.error()),
+    })
+    await vi.waitFor(() => expect(readValue(app, 'household')).toBe('Could not load'))
+    await openPanel(app, 'household')
+    await vi.waitFor(() => expect(findPanel()!.querySelector('[data-household-retry]')).not.toBeNull())
+
+    up = true
+    clickElement(findPanel()!.querySelector('[data-household-retry]'))
+
+    await vi.waitFor(() => expect(readValue(app, 'household')).toBe('Maple Street'))
+  })
+
+  it('reads everything it could not once the connection returns', async () => {
+    let up = false
+    const whenUp = (path: string): [string, Answer] => {
+      const answer = buildRoutes()[path]!
+      return [path, (request) => (up ? answer(request) : Response.error())]
+    }
+    const failing = [
+      'GET /api/households',
+      'GET /api/auth/providers',
+      'GET /api/auth/sign-in-methods',
+      `GET ${base}/eaters`,
+      `GET ${base}/storage`,
+      `GET ${base}/model-usage`,
+      `GET ${base}/access-tokens`,
+      'GET /api/oauth/connections',
+    ]
+    const app = await open('/account', Object.fromEntries(failing.map(whenUp)))
+    await vi.waitFor(() => expect(readValue(app, 'sign-in')).toBe('Could not load'))
+    setOffline()
+    window.dispatchEvent(new Event('offline'))
+    await app.settle()
+
+    up = true
+    vi.stubGlobal('navigator', { ...navigator, onLine: true })
+    window.dispatchEvent(new Event('online'))
+
+    await vi.waitFor(() => expect(readValue(app, 'household')).toBe('Maple Street'))
+    await vi.waitFor(() => expect(readValue(app, 'sign-in')).toBe('Passkey'))
+    await vi.waitFor(() => expect(readValue(app, 'apps')).toBe('None'))
+    expect(readValue(app, 'storage')).toContain('of 1 GB')
+    expect(readValue(app, 'usage')).toBe('$0.70 of $5.00')
+    expect(app.root.querySelector('[data-eater]')).not.toBeNull()
+    const signIn = await openPanel(app, 'sign-in')
+    await vi.waitFor(() => expect(signIn.textContent).toContain('Link Google'))
+  })
+
+  it('reads the invitations of the open panel once the connection returns', async () => {
+    const app = await openLoaded('/account', { [`GET ${base}/invitations`]: () => Response.json([{ id: 'i1', createdBy: cook.id, expiresAt: '2026-12-21T10:00:00Z' }]) })
+    setOffline()
+    window.dispatchEvent(new Event('offline'))
+    const panel = await openPanel(app, 'household')
+
+    vi.stubGlobal('navigator', { ...navigator, onLine: true })
+    window.dispatchEvent(new Event('online'))
+
+    await vi.waitFor(() => expect(panel.querySelector('[data-invitation]')).not.toBeNull())
+  })
+
+  it('finds the running archive restore once the connection returns', async () => {
+    let up = false
+    const running = { id: 'r1', state: 'Running', startedAt: '2026-12-10T10:00:00Z', recipesTotal: 3, recipesDone: 1, fileName: 'kung-food.zip', summary: null }
+    const app = await openLoaded('/account', {
+      [`GET ${base}/archive-restores`]: () => (up ? Response.json([running]) : Response.error()),
+      [`GET ${base}/archive-restores/r1`]: () => Response.json(running),
+    })
+    setOffline()
+    window.dispatchEvent(new Event('offline'))
+    const panel = await openPanel(app, 'data')
+
+    up = true
+    vi.stubGlobal('navigator', { ...navigator, onLine: true })
+    window.dispatchEvent(new Event('online'))
+
+    await vi.waitFor(() => expect(panel.querySelector('[data-archive-progress]')).not.toBeNull())
+  })
+})
+
+describe('the account page offline, on reconnect and between panels', () => {
+  it('turns Delete account and Delete household off with no connection', async () => {
+    const app = await openLoaded()
+    const buttons = () => ['account', 'household'].map((what) => app.root.querySelector<HTMLButtonElement>(`[data-delete-${what}-open]`)!.disabled)
+    await vi.waitFor(() => expect(app.root.querySelector('[data-delete-household-open]')).not.toBeNull())
+    expect(buttons()).toEqual([false, false])
+
+    setOffline()
+    window.dispatchEvent(new Event('offline'))
+
+    await vi.waitFor(() => expect(buttons()).toEqual([true, true]))
+  })
+
+  it('offers Link Google in the open panel once the connection returns', async () => {
+    let up = false
+    const app = await openLoaded('/account', { 'GET /api/auth/providers': () => (up ? Response.json({ google: true }) : Response.error()) })
+    setOffline()
+    window.dispatchEvent(new Event('offline'))
+    const panel = await openPanel(app, 'sign-in')
+    await vi.waitFor(() => expect(panel.textContent).toContain('Not set up on this server'))
+
+    up = true
+    vi.stubGlobal('navigator', { ...navigator, onLine: true })
+    window.dispatchEvent(new Event('online'))
+
+    await vi.waitFor(() => expect(panel.textContent).toContain('Link Google'))
+  })
+
+  it('starts the next person’s panel at the top', async () => {
+    const app = await openLoaded()
+    const panel = await openPanel(app, `person:${robin}`)
+    const scroller = panel.closest<HTMLElement>('[data-slot="body"]')!
+    let top = 400
+    Object.defineProperty(scroller, 'scrollTop', { get: () => top, set: (value: number) => (top = value), configurable: true })
+
+    await openPanel(app, `person:${casey}`)
+
+    expect(top).toBe(0)
+  })
+})

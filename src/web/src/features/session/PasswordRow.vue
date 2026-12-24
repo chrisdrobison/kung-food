@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { findPanelControl } from '@/features/account/findPanelControl'
 import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -26,12 +27,21 @@ function askToRemove() {
   asking.value = true
 }
 
+let removed = false
+
+const focusAfterRemoving = () => {
+  if (!removed) return null
+  removed = false
+  return findPanelControl('[data-password-set]')
+}
+
 async function remove() {
   if (working.value || props.blocked) return
   working.value = true
   failure.value = null
   try {
     await methods.removePassword()
+    removed = true
   } catch (error) {
     failure.value = toFailure(error).message
   } finally {
@@ -56,7 +66,7 @@ async function remove() {
       </template>
       <AppButton v-else variant="secondary" small label="Set a password" data-password-set @click="emit('edit', 'set')" />
     </span>
-    <AppDialog v-model:open="asking" title="Remove password?">
+    <AppDialog v-model:open="asking" title="Remove password?" :focus-after-close="focusAfterRemoving">
       <p>You will no longer be able to sign in with a password.</p>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="working" data-password-cancel @click="asking = false" />

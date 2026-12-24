@@ -6,11 +6,11 @@ import HouseholdInvitations from '@/features/invitations/HouseholdInvitations.vu
 import type { InvitationBook } from '@/features/invitations/useInvitations'
 import { toFailure } from '@/features/recipe/recipeSource'
 import AppAlert from '@/ui/AppAlert.vue'
+import AppButton from '@/ui/AppButton.vue'
 import AppChoiceButtons from '@/ui/AppChoiceButtons.vue'
 import { useAppToast } from '@/ui/useAppToast'
 import HouseholdMembers from './HouseholdMembers.vue'
 import { getHouseholdNameRefusal, needsConnectionToChange } from './householdNames'
-import { renameHouseholdById } from './householdSource'
 import { suspendedSentence } from './householdSuspended'
 import NameField from './NameField.vue'
 import type { HouseholdView } from './useAccountHousehold'
@@ -36,7 +36,7 @@ watch(
 function makeRename(householdId: string) {
   return async (name: string) => {
     try {
-      props.view.put(await renameHouseholdById(householdId, name))
+      await props.view.rename(householdId, name)
       announcement.value = `The household is now ${name}.`
       return null
     } catch (error) {
@@ -54,7 +54,10 @@ function makeRename(householdId: string) {
   <div class="space-y-5" data-household>
     <p class="sr-only" role="status" aria-live="polite" data-household-announcement>{{ announcement }}</p>
 
-    <AppAlert v-if="view.failure" tone="caution" data-household-load-failed>{{ view.failure }}</AppAlert>
+    <div v-if="view.failure" class="space-y-3">
+      <AppAlert tone="caution" data-household-load-failed>{{ view.failure }}</AppAlert>
+      <AppButton variant="secondary" label="Try again" data-household-retry @click="view.load()" />
+    </div>
     <p v-else-if="!view.household" class="text-ink-muted">Loading…</p>
     <template v-else>
       <NameField

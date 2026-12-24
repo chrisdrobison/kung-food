@@ -13,39 +13,49 @@ const sortMembersFirst = (eaters: EaterDetail[]) => [...eaters.filter((e) => e.h
 export function useEaters() {
   const eaters = ref<EaterDetail[] | null>(null)
   const failure = ref<string | null>(null)
-  /** Goes up each time the list is dropped, so a change made before knows not to put its answer back. */
-  const epoch = ref(0)
   let turn = 0
+  let reading: Promise<void> | null = null
 
-  async function load() {
+  /** Reads the list; a read overtaken by a newer one answers once the newer one has. */
+  function load(): Promise<void> {
     const mine = ++turn
-    try {
-      const loaded = await loadEaters()
-      if (mine !== turn) return
-      eaters.value = loaded
-      failure.value = null
-    } catch (error) {
-      if (mine === turn) failure.value = toFailure(error).message
-    }
+    const read: Promise<void> = loadEaters().then(
+      (loaded) => {
+        if (mine !== turn) return reading ?? undefined
+        reading = null
+        eaters.value = loaded
+        failure.value = null
+      },
+      (error) => {
+        if (mine !== turn) return reading ?? undefined
+        reading = null
+        failure.value = toFailure(error).message
+      },
+    )
+    reading = read
+    return read
   }
 
   function reset() {
     turn++
-    epoch.value++
+    reading = null
     eaters.value = null
     failure.value = null
   }
 
-  const put = (saved: EaterDetail) => {
-    const held = eaters.value ?? []
-    eaters.value = held.some((e) => e.id === saved.id) ? sortMembersFirst(held.map((e) => (e.id === saved.id ? saved : e))) : sortMembersFirst([...held, saved])
+  /** Makes a change to the held list, reading again when there is none or an older read is on its way. */
+  async function apply(change: (held: EaterDetail[]) => EaterDetail[]) {
+    const held = eaters.value
+    if (held) eaters.value = change(held)
+    if (!held || reading) await load()
   }
 
-  const drop = (id: string) => {
-    eaters.value = (eaters.value ?? []).filter((e) => e.id !== id)
-  }
+  const put = (saved: EaterDetail) =>
+    apply((held) => sortMembersFirst(held.some((e) => e.id === saved.id) ? held.map((e) => (e.id === saved.id ? saved : e)) : [...held, saved]))
 
-  return reactive({ eaters, failure, epoch, load, reset, put, drop })
+  const drop = (id: string) => apply((held) => held.filter((e) => e.id !== id))
+
+  return reactive({ eaters, failure, load, reset, put, drop })
 }
 
 export type Roster = ReturnType<typeof useEaters>

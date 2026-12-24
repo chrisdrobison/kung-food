@@ -231,3 +231,57 @@ describe('the password, in the Ways to sign in panel', () => {
     expect(form()).toBeNull()
   })
 })
+
+describe('the password form’s focus and a late refusal', () => {
+  const settle = () => new Promise((done) => setTimeout(done, 20))
+
+  it.each([
+    ['set', false, 'New password'],
+    ['change', true, 'Current password'],
+  ] as const)('focuses the first field of the %s form, and Cancel puts focus back on its button', async (mode, password, label) => {
+    await open(() => ({ passkeys: 1, externalLogins: [], password }))
+
+    await startForm(mode)
+    await settle()
+    expect(document.activeElement).toBe(findField(label))
+    inFrame('cancel')!.focus()
+    inFrame('cancel')!.click()
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(row()!.querySelector(`[data-password-${mode}]`)))
+  })
+
+  it('says as a toast that the password was refused when the form was closed before the answer', async () => {
+    let refuse = () => {}
+    await open(() => ({ passkeys: 1, externalLogins: [], password: false }), {
+      'PUT /api/auth/password': () =>
+        new Promise<Response>((answer) => (refuse = () => answer(makeProblemResponse(400, 'password-invalid', 'That password is too short.')))) as unknown as Response,
+    })
+    await startForm('set')
+    type(findField('New password'), 'short')
+    confirm().click()
+    await settle()
+
+    findField('New password').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await vi.waitFor(() => expect(form()).toBeNull())
+    refuse()
+
+    await expectToast('That password is too short.')
+  })
+
+  it('keeps focus in the panel after the password is removed', async () => {
+    let password = true
+    await open(() => ({ passkeys: 1, externalLogins: [], password }), {
+      'DELETE /api/auth/password': () => {
+        password = false
+        return new Response(null, { status: 204 })
+      },
+    })
+    clickElement(row()!.querySelector('[data-password-remove]'))
+    await vi.waitFor(() => expect(findAsk()).not.toBeNull())
+
+    inAsk('confirm').click()
+
+    await vi.waitFor(() => expect(findAsk()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(row()!.querySelector('[data-password-set]')))
+  })
+})

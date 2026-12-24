@@ -1,4 +1,5 @@
 import { ApiProblem, type EaterDetail, type FoodExclusionKind } from '@/api'
+import { createKeyedQueue } from './createKeyedQueue'
 import { saveEaterFoods } from './eaterFoodsSource'
 import { removePerson, renamePerson } from './eatersSource'
 import type { Roster } from './useEaters'
@@ -12,19 +13,12 @@ export interface KeptFood {
 /** Sends the changes to each person one after another, each made from the newest answer about them. */
 export function usePersonChanges(roster: Roster) {
   const household = useHouseholdStore()
-  const tails = new Map<string, Promise<unknown>>()
+  const queue = createKeyedQueue()
   const answers = new Map<string, EaterDetail>()
 
-  function queue<T>(id: string, job: () => Promise<T>): Promise<T> {
-    const result = (tails.get(id) ?? Promise.resolve()).then(job)
-    tails.set(
-      id,
-      result.catch(() => undefined),
-    )
-    return result
-  }
-
   const findPerson = (id: string) => roster.eaters?.find((eater) => eater.id === id)
+
+  const isOpen = (householdId: string) => household.householdId === householdId
 
   async function reloadIfGone(error: unknown) {
     if (error instanceof ApiProblem && error.status === 404) await roster.load()
@@ -34,16 +28,15 @@ export function usePersonChanges(roster: Roster) {
   function change(id: string, send: (person: EaterDetail, householdId: string) => Promise<EaterDetail> | null): Promise<boolean> {
     const held = findPerson(id)
     const householdId = household.householdId
-    const epoch = roster.epoch
     if (!held || !householdId) return Promise.resolve(false)
     return queue(id, async () => {
-      const current = epoch === roster.epoch ? findPerson(id) : (answers.get(id) ?? held)
+      const current = isOpen(householdId) && roster.eaters ? findPerson(id) : (answers.get(id) ?? held)
       const sending = current && send(current, householdId)
       if (!sending) return false
       try {
         const saved = await sending
         answers.set(id, saved)
-        if (epoch === roster.epoch) roster.put(saved)
+        if (isOpen(householdId)) void roster.put(saved)
         return true
       } catch (error) {
         await reloadIfGone(error)
@@ -64,7 +57,6 @@ export function usePersonChanges(roster: Roster) {
   /** Removes a person, running `beforeDropping` while they are still listed. */
   function remove(id: string, beforeDropping: () => Promise<void>) {
     const householdId = household.householdId
-    const epoch = roster.epoch
     if (!householdId) return Promise.resolve()
     return queue(id, async () => {
       try {
@@ -74,7 +66,7 @@ export function usePersonChanges(roster: Roster) {
         throw error
       }
       await beforeDropping()
-      if (epoch === roster.epoch) roster.drop(id)
+      if (isOpen(householdId)) void roster.drop(id)
     })
   }
 

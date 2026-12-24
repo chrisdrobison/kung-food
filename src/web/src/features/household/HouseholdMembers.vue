@@ -2,12 +2,12 @@
 import { computed, ref } from 'vue'
 import { ApiProblem } from '@/api'
 import type { HouseholdMember } from '@/api'
+import { findPanelControl } from '@/features/account/findPanelControl'
 import { toFailure } from '@/features/recipe/recipeSource'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { makeCurrentHouseholdOwner, stepDownInCurrentHousehold } from './householdSource'
 import type { HouseholdView } from './useAccountHousehold'
 
 const props = defineProps<{ view: HouseholdView; blocked: boolean }>()
@@ -26,28 +26,45 @@ const myId = computed(() => session.account?.id)
 const isOwner = computed(() => props.view.household?.role === 'Owner')
 const owners = computed(() => members.value.filter((m) => m.role === 'Owner').length)
 
-async function change(work: () => Promise<Parameters<HouseholdView['put']>[0]>, done: string) {
-  if (working.value || props.blocked) return
+let changed: { button: string; accountId: string } | null = null
+
+/** Where focus goes once a change is confirmed: the next such button, or else Done. */
+function findFocusAfterChange() {
+  if (!changed) return
+  const { button, accountId } = changed
+  changed = null
+  return findPanelControl(`[data-household-member]:not([data-household-member="${accountId}"]) ${button}`)
+}
+
+async function change(work: (householdId: string) => Promise<void>, done: string) {
+  const householdId = props.view.household?.id
+  if (working.value || props.blocked || !householdId) return
   working.value = true
   problem.value = null
   try {
-    props.view.put(await work())
+    await work(householdId)
     announcement.value = done
   } catch (error) {
     problem.value = toFailure(error).message
     if (error instanceof ApiProblem && [403, 404, 409].includes(error.status)) await props.view.load()
   } finally {
     working.value = false
-    making.value = null
-    steppingDown.value = false
   }
 }
 
-const makeOwner = () => {
+function makeOwner() {
   const member = making.value
-  if (member) void change(() => makeCurrentHouseholdOwner(member.accountId), `${member.displayName} is now an owner.`)
+  if (!member) return
+  changed = { button: '[data-household-make-owner]', accountId: member.accountId }
+  void change((householdId) => props.view.makeOwner(householdId, member.accountId), `${member.displayName} is now an owner.`)
+  making.value = null
 }
-const stepDown = () => void change(stepDownInCurrentHousehold, 'You are now a member.')
+
+function stepDown() {
+  changed = { button: '[data-household-step-down]', accountId: myId.value ?? '' }
+  void change((householdId) => props.view.stepDown(householdId), 'You are now a member.')
+  steppingDown.value = false
+}
 </script>
 
 <template>
@@ -81,19 +98,19 @@ const stepDown = () => void change(stepDownInCurrentHousehold, 'You are now a me
       </li>
     </ul>
 
-    <AppDialog v-model:open="makingOpen" :title="`Make ${making?.displayName ?? ''} an owner?`">
+    <AppDialog v-model:open="makingOpen" :title="`Make ${making?.displayName ?? ''} an owner?`" :focus-after-close="findFocusAfterChange">
       <p>Owners can rename the household and invite people.</p>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="working" data-household-make-owner-cancel @click="making = null" />
-        <AppButton label="Make owner" :loading="working" data-household-make-owner-yes @click="makeOwner" />
+        <AppButton label="Make owner" :disabled="blocked" :loading="working" data-household-make-owner-yes @click="makeOwner" />
       </template>
     </AppDialog>
 
-    <AppDialog v-model:open="steppingDown" title="Step down as owner?">
+    <AppDialog v-model:open="steppingDown" title="Step down as owner?" :focus-after-close="findFocusAfterChange">
       <p>You stay a member. Only an owner can make you an owner again.</p>
       <template #actions>
         <AppButton variant="secondary" label="Cancel" :disabled="working" data-household-step-down-cancel @click="steppingDown = false" />
-        <AppButton label="Step down" :loading="working" data-household-step-down-yes @click="stepDown" />
+        <AppButton label="Step down" :disabled="blocked" :loading="working" data-household-step-down-yes @click="stepDown" />
       </template>
     </AppDialog>
   </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import type { HouseholdMember } from '@/api'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
@@ -13,9 +13,11 @@ const root = ref<HTMLElement | null>(null)
 
 const findMakerName = (id: string) => props.members.find((m) => m.accountId === id)?.displayName ?? null
 
-onMounted(() => {
-  if (!props.blocked) void props.book.load()
-})
+watch(
+  () => props.blocked,
+  (blocked) => !blocked && void props.book.load(),
+  { immediate: true },
+)
 
 async function makeAndShow() {
   await props.book.make()

@@ -1,29 +1,34 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
-import { useErrorToast } from '@/ui/useErrorToast'
-import { useArchiveRestore } from './useArchiveRestore'
+import type { ArchiveRestore } from './useArchiveRestore'
 
-defineProps<{ blocked: boolean }>()
+const props = defineProps<{ archive: ArchiveRestore; blocked: boolean }>()
 
-const { restore, failure, starting, running, begin } = useArchiveRestore()
-useErrorToast(() => failure.value?.message)
 const chosen = ref<File | null>(null)
 
+const restore = computed(() => props.archive.restore)
+const running = computed(() => props.archive.running)
+const starting = computed(() => props.archive.starting)
 const summary = computed(() => (restore.value?.state === 'Done' ? restore.value.summary : null))
 const progress = computed(() => {
   const total = Number(restore.value?.recipesTotal ?? 0)
   return total > 0 ? `${Number(restore.value?.recipesDone ?? 0)} of ${total} recipes looked at` : 'Opening the archive'
 })
 
+// Another member may have started a restore since the page was opened.
+onMounted(() => {
+  if (!running.value && !starting.value) void props.archive.resume()
+})
+
 const count = (n: number | string, one: string, many: string) => (Number(n) === 1 ? `1 ${one}` : `${Number(n)} ${many}`)
 
 async function submit() {
   if (!chosen.value) return
-  await begin(chosen.value)
-  if (!failure.value) chosen.value = null
+  await props.archive.begin(chosen.value)
+  if (!props.archive.failure) chosen.value = null
 }
 </script>
 
@@ -31,7 +36,8 @@ async function submit() {
   <li class="flex min-h-[3.375rem] flex-wrap items-center justify-between gap-2 py-2" data-bring-in-archive-section>
     <span class="min-w-0">
       <span class="block font-semibold">Bring in an archive</span>
-      <span v-if="chosen" class="block break-all text-ink-muted" data-archive-chosen>{{ chosen.name }}</span>
+      <span v-if="archive.sending" class="block break-all text-ink-muted">{{ archive.sending }} <span role="status">Sending…</span></span>
+      <span v-else-if="chosen" class="block break-all text-ink-muted" data-archive-chosen>{{ chosen.name }}</span>
     </span>
     <form class="ml-auto flex items-center gap-2" @submit.prevent="submit">
       <AppFileInput
@@ -44,7 +50,7 @@ async function submit() {
         data-bring-in-archive
       />
       <AppButton
-        v-if="chosen"
+        v-if="chosen || starting"
         variant="secondary"
         type="submit"
         label="Bring in"

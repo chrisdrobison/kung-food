@@ -114,6 +114,8 @@ export const pairs = [
   { fg: '--kf-accent-soft-ink', bg: '--kf-accent-soft', min: textMin, use: 'soft accent' },
   { fg: '--kf-ink', bg: '--kf-accent-soft', min: textMin, use: 'text on today\'s column' },
   { fg: '--kf-muted', bg: '--kf-accent-soft', min: textMin, use: 'muted text on today\'s column' },
+  { fg: '--kf-bad-ink', bg: '--kf-tint', min: textMin, use: 'allergies of the person under the pointer', themes: appThemes },
+  { fg: '--kf-caution-ink', bg: '--kf-tint', min: textMin, use: 'dislikes of the person under the pointer', themes: appThemes },
   { fg: '--kf-bad-ink', bg: '--kf-accent-soft', min: textMin, use: 'allergies of the person whose panel is open' },
   { fg: '--kf-caution-ink', bg: '--kf-accent-soft', min: textMin, use: 'dislikes of the person whose panel is open' },
   ...['--kf-surface', '--kf-ground', '--kf-sunken'].flatMap((bg) => [

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { ApiProblem } from '@/api'
 import PanelFoot from '@/features/account/PanelFoot.vue'
 import { toFailure } from '@/features/recipe/recipeSource'
@@ -21,6 +21,13 @@ const next = ref('')
 const currentError = ref<string>()
 const nextError = ref<string>()
 const working = ref(false)
+let gone = false
+
+onMounted(async () => {
+  await nextTick()
+  form.value?.querySelector<HTMLInputElement>('input')?.focus()
+})
+onBeforeUnmount(() => (gone = true))
 
 async function save() {
   if (working.value || props.blocked) return
@@ -34,6 +41,8 @@ async function save() {
     if (type === 'urn:kungfood:problem:current-password-wrong') currentError.value = 'That is not your current password.'
     else if (type === 'urn:kungfood:problem:password-invalid') nextError.value = toFailure(error).message
     else toast.fail(toFailure(error).message)
+    const atField = currentError.value ?? nextError.value
+    if (gone && atField) toast.fail(atField, 'Could not change your password')
     await focusFirstError(form.value)
   } finally {
     working.value = false

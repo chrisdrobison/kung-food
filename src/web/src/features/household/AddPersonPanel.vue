@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { ApiProblem, type EaterDetail } from '@/api'
 import PanelFoot from '@/features/account/PanelFoot.vue'
 import { usePanelFoot } from '@/features/account/panelFoot'
@@ -10,37 +10,45 @@ import { useAppToast } from '@/ui/useAppToast'
 import { getNameRefusal, needsConnection } from './eaterNames'
 import { addPerson } from './eatersSource'
 import type { Roster } from './useEaters'
+import { useHouseholdStore } from './useHouseholdStore'
 
 const props = defineProps<{ roster: Roster; blocked: boolean }>()
 
 const emit = defineEmits<{ added: [eater: EaterDetail] }>()
 
 const toast = useAppToast()
+const household = useHouseholdStore()
 const { close } = usePanelFoot()
 const root = useTemplateRef<HTMLElement>('root')
 const name = ref('')
 const error = ref<string>()
 const working = ref(false)
+let gone = false
+
+onBeforeUnmount(() => (gone = true))
 
 async function focusName() {
   await nextTick()
   root.value?.querySelector<HTMLInputElement>('[data-eater-add-name]')?.focus()
 }
 
+// Before the panel focuses its first control, which is its close button.
+onMounted(focusName)
+
 async function add() {
   if (working.value || props.blocked) return
   error.value = getNameRefusal(name.value) ?? undefined
   if (error.value) return focusName()
   working.value = true
-  const epoch = props.roster.epoch
   try {
-    const saved = await addPerson(name.value.trim())
-    if (epoch !== props.roster.epoch) return
-    props.roster.put(saved)
+    const householdId = await household.resolve()
+    const saved = await addPerson(householdId, name.value.trim())
+    if (household.householdId !== householdId) return
+    await props.roster.put(saved)
     emit('added', saved)
   } catch (failure) {
     const { message } = toFailure(failure)
-    if (failure instanceof ApiProblem && failure.status === 400) error.value = message
+    if (failure instanceof ApiProblem && failure.status === 400 && !gone) error.value = message
     else toast.fail(message, 'Could not change who eats here')
     await focusName()
   } finally {

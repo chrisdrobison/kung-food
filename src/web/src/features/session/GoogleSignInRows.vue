@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { findPanelControl } from '@/features/account/findPanelControl'
 import { toFailure } from '@/features/recipe/recipeSource'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
@@ -30,6 +31,14 @@ const open = computed({
 
 onMounted(() => void providers.load())
 
+let removed = false
+
+const focusAfterRemoving = () => {
+  if (!removed) return null
+  removed = false
+  return findPanelControl('[data-google-remove]', '[data-google-link]', '[data-password-change]', '[data-password-set]')
+}
+
 async function remove() {
   const subject = removing.value
   if (!subject || working.value || props.blocked) return
@@ -37,6 +46,7 @@ async function remove() {
   problem.value = null
   try {
     await methods.unlinkGoogle(subject)
+    removed = true
   } catch (error) {
     problem.value = toFailure(error).message
   } finally {
@@ -75,10 +85,10 @@ async function remove() {
     </span>
     <template v-if="providers.google">
       <AppButton v-if="blocked" class="ml-auto" variant="secondary" small label="Link Google" disabled />
-      <AppButton v-else class="ml-auto" variant="secondary" small label="Link Google" external :to="linkGoogleUrl()" />
+      <AppButton v-else class="ml-auto" variant="secondary" small label="Link Google" external :to="linkGoogleUrl()" data-google-link />
     </template>
   </li>
-  <AppDialog v-model:open="open" title="Remove Google sign-in?">
+  <AppDialog v-model:open="open" title="Remove Google sign-in?" :focus-after-close="focusAfterRemoving">
     <p>You will no longer be able to sign in with this Google account.</p>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" :disabled="working" data-google-cancel @click="removing = null" />

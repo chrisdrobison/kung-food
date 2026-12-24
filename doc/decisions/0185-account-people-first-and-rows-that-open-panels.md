@@ -11,11 +11,11 @@ Epic 543, issue 577, the eighteenth slice of [the design upgrade](../plans/12-de
 1. **The people you cook for come first and largest**, each with their colour and what they do not eat in words.
 2. **The rest is rows** in "Your home" and "You", each a name and its value. A row that changes something opens a side panel; the person opens one too.
 3. **One panel** for the whole page, beside it from 1280 px. Its content changes; the panel does not.
-4. **The page reads what its rows say** and keeps it, with the token just made. Switching household reads it again, and a late answer for the household before is dropped.
+4. **The page reads what its rows say** and keeps it, with the token just made. Switching household reads it again, and a late answer for the household before is dropped. An archive being brought in keeps running with its panel closed.
 5. **A name saves as it is left**: Enter, leaving the field, or closing the panel.
-6. **Changes to one person go one after another**, each built from the newest answer.
+6. **Changes to one person go one after another**, each built from the newest answer. So do a household's rename and owner changes.
 7. **An app is named by the address it proved**: Claude, ChatGPT, else the address. Never by the name it gives itself.
-8. **Dialogs only ask yes or no.** A form stands in its panel, with its Cancel and Save at the foot.
+8. **A form stands in its panel**, with its Cancel and Save at the foot. Dialogs ask yes or no, except the two that delete the account or the household: they ask for the email or the name typed, and may ask to sign in again.
 
 ## Why
 

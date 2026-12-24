@@ -48,7 +48,7 @@ function buildLines(eater: EaterDetail) {
         <p>Recipes with foods someone does not eat show a warning, and Suggest meals leaves them out when that person is eating. Note who liked what you cooked, and Suggest meals picks it more often.</p>
       </AppInfo>
       <AppButton
-        class="ml-auto shrink-0 text-(--kf-link)"
+        class="-mr-(--kf-px) ml-auto shrink-0 text-(--kf-link)"
         variant="quiet"
         icon="lucide:plus"
         :label="wide ? 'Add someone' : 'Add'"
@@ -66,11 +66,11 @@ function buildLines(eater: EaterDetail) {
       <AppButton variant="secondary" label="Try again" data-eaters-retry @click="roster.load()" />
     </div>
     <p v-else-if="!roster.eaters" class="py-2 text-ink-muted">Loading…</p>
-    <ul v-else class="max-sm:divide-y max-sm:divide-line sm:grid sm:grid-cols-[repeat(auto-fill,minmax(max(10.25rem,calc((100%-1.5rem)/3)),1fr))] sm:gap-3">
+    <ul v-else class="max-sm:divide-y max-sm:divide-line sm:-mx-2.5 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(max(10.25rem,calc((100%-1.5rem)/3)),1fr))] sm:gap-3">
       <li v-for="{ eater, lines, name, tone } in people" :key="eater.id" class="max-sm:py-1">
         <button
           type="button"
-          class="kf-hit flex h-full w-full cursor-pointer items-center gap-3.5 rounded-xl p-2.5 text-left sm:items-start"
+          class="kf-hit flex h-full w-full cursor-pointer items-center gap-3.5 rounded-xl p-2.5 text-left max-sm:-mx-2.5 max-sm:w-[calc(100%+1.25rem)] sm:items-start"
           :class="expanded === `person:${eater.id}` ? 'bg-accent-soft' : 'hover:bg-tint'"
           :aria-label="name"
           :aria-expanded="expanded === `person:${eater.id}`"

@@ -55,7 +55,7 @@ For OpenAI's steps, see [Connecting custom MCP servers in ChatGPT](https://help.
 
 1. On **Account**, open **Connected apps**, choose **Use a token instead**, then **Make a token**.
 2. Name it, select permissions, and set an expiry (default 90 days).
-3. Copy the token; it is shown only once.
+3. Copy the token; it is shown until you leave the page.
 4. Run the command shown beside it:
 
 ```bash

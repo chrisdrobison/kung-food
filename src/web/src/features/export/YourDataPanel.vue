@@ -6,8 +6,9 @@ import AppButton from '@/ui/AppButton.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import BringInArchive from './BringInArchive.vue'
 import { buildHouseholdExportAddress } from './exportAddress'
+import type { ArchiveRestore } from './useArchiveRestore'
 
-const props = defineProps<{ blocked: boolean }>()
+const props = defineProps<{ archive: ArchiveRestore; blocked: boolean }>()
 
 const household = useHouseholdStore()
 const address = computed(() => (household.householdId ? buildHouseholdExportAddress(household.householdId) : null))
@@ -47,7 +48,7 @@ const address = computed(() => (household.householdId ? buildHouseholdExportAddr
           :aria-describedby="blocked ? 'download-everything-note' : undefined"
         />
       </li>
-      <BringInArchive :blocked="props.blocked" />
+      <BringInArchive :archive="props.archive" :blocked="props.blocked" />
     </ul>
     <p v-if="blocked" id="download-everything-note" class="mt-2 text-sm text-ink-muted" data-your-data-offline>
       Downloading and bringing in an archive need a connection.

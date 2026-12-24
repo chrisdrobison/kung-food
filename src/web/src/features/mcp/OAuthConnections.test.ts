@@ -165,3 +165,25 @@ describe('the connected apps, on the account page', () => {
     await vi.waitFor(() => expect(findAllRows()).toHaveLength(2))
   })
 })
+
+describe('focus after a connection is ended', () => {
+  it('lands on the next End, and after the last one on Copy', async () => {
+    connections = connections.slice(0, 2)
+    await open({
+      [`DELETE /api/oauth/connections/${chatgpt}`]: () => {
+        connections = connections.filter((c) => c.id !== chatgpt)
+        return new Response(null, { status: 204 })
+      },
+    })
+
+    await end(0)
+    inDialog('end-yes').click()
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(1))
+    await vi.waitFor(() => expect(document.activeElement).toBe(findAllRows()[0]!.querySelector('[data-connection-end]')))
+
+    await end(0)
+    inDialog('end-yes').click()
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(0))
+    await vi.waitFor(() => expect(document.activeElement).toBe(hook('copy')))
+  })
+})

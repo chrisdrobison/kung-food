@@ -6,8 +6,7 @@ export async function loadEaters(): Promise<EaterDetail[]> {
   return (await listEaters({ path: { householdId } })).data
 }
 
-export async function addPerson(name: string): Promise<EaterDetail> {
-  const householdId = await useHouseholdStore().resolve()
+export async function addPerson(householdId: string, name: string): Promise<EaterDetail> {
   return (await addEater({ path: { householdId }, body: { name, dietaryFlags: [] } })).data
 }
 

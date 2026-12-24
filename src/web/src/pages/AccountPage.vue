@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, provide, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { EaterDetail } from '@/api'
 import { type AccountPanel, buildPanelKey } from '@/features/account/accountPanel'
@@ -8,6 +8,7 @@ import DeleteAccountButton from '@/features/account/DeleteAccountButton.vue'
 import { panelFootKey } from '@/features/account/panelFoot'
 import { describeReading, findReadState } from '@/features/account/readingText'
 import { useReading } from '@/features/account/useReading'
+import { useArchiveRestore } from '@/features/export/useArchiveRestore'
 import { useOnline } from '@/features/export/useOnline'
 import YourDataPanel from '@/features/export/YourDataPanel.vue'
 import AddPersonPanel from '@/features/household/AddPersonPanel.vue'
@@ -56,6 +57,8 @@ const invitations = useInvitationBook()
 const usage = useReading(loadModelUsage)
 const storage = useReading(loadStorageUsed)
 const online = useOnline()
+const archive = reactive(useArchiveRestore())
+useErrorToast(() => archive.failure?.message)
 const wide = useMediaQuery('(min-width: 40rem)')
 const route = useRoute()
 const router = useRouter()
@@ -67,7 +70,7 @@ useErrorToast(signOutFailure)
 const signingOut = ref(false)
 const announcement = ref('')
 
-const blocked = computed(() => methods.failed || !online.value)
+const blocked = computed(() => !online.value)
 
 // One panel for the whole page: what it shows changes, so the page beside it never moves.
 const open = ref(false)
@@ -106,7 +109,9 @@ const findPanelOpener = () =>
 
 function showAdded(eater: EaterDetail) {
   announcement.value = `${eater.name} was added.`
-  if (open.value && shown.value?.kind === 'add') show({ kind: 'person', id: eater.id, focusFood: true })
+  if (!open.value || shown.value?.kind !== 'add') return
+  if (roster.eaters?.some((listed) => listed.id === eater.id)) show({ kind: 'person', id: eater.id, focusFood: true })
+  else open.value = false
 }
 
 const householdName = computed(() =>
@@ -141,6 +146,10 @@ watch(online, (now) => {
   if (!now) return
   loadMissing()
   if (!roster.eaters) void roster.load()
+  if (!current.household || current.failure) void current.load()
+  if (methods.failed || !methods.methods) void methods.load()
+  void providers.load()
+  if (!archive.restore) void archive.resume()
 })
 
 watch(
@@ -154,6 +163,7 @@ watch(
     usage.reset()
     storage.reset()
     invitations.reset()
+    archive.reset()
     void roster.load()
     if (online.value) loadMissing()
     if (current.household?.id !== next) void current.load()
@@ -285,11 +295,11 @@ onMounted(async () => {
     <div class="mt-9 border-t border-line pt-4">
       <div class="-ml-(--kf-px) flex flex-wrap gap-x-2 gap-y-2">
         <DeleteHouseholdButton :view="current" :offline="blocked" />
-        <DeleteAccountButton :offline="methods.failed" />
+        <DeleteAccountButton :offline="blocked" />
       </div>
     </div>
 
-    <AppSidePanel v-model:open="open" :title="title" :description="description" beside :focus-after-close="findPanelOpener">
+    <AppSidePanel v-model:open="open" :title="title" :description="description" beside :focus-after-close="findPanelOpener" :content-key="panelKey">
       <div v-if="shown" :key="panelKey" data-account-panel :data-panel="panelKey">
         <PersonPanel
           v-if="shown.kind === 'person'"
@@ -302,8 +312,8 @@ onMounted(async () => {
         />
         <AddPersonPanel v-else-if="shown.kind === 'add'" :roster="roster" :blocked="blocked" @added="showAdded" />
         <HouseholdPanel v-else-if="shown.kind === 'household'" :view="current" :invitations="invitations" :blocked="blocked" />
-        <YourDataPanel v-else-if="shown.kind === 'data'" :blocked="blocked" />
-        <SignInPanel v-else-if="shown.kind === 'sign-in'" :blocked="!online" />
+        <YourDataPanel v-else-if="shown.kind === 'data'" :archive="archive" :blocked="blocked" />
+        <SignInPanel v-else-if="shown.kind === 'sign-in'" :blocked="blocked" />
         <ConnectedAppsPanel v-else :connections="connections" :tokens="tokens" :online="online" />
       </div>
       <template #foot>

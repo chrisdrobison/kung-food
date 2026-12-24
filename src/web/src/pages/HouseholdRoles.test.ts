@@ -155,3 +155,66 @@ describe('the household members and their roles, on the account page', () => {
     )
   })
 })
+
+describe('a role question left open when the connection drops', () => {
+  it.each([
+    ['[data-household-make-owner]', benId, 'Member'],
+    ['[data-household-step-down]', cook.id, 'Owner'],
+  ] as const)('turns off the yes of %s', async (selector, pressed, bens) => {
+    await open('Owner', bens)
+    clickElement(row(pressed)!.querySelector(selector))
+    await vi.waitFor(() => expect(findAsk()).not.toBeNull())
+
+    vi.stubGlobal('navigator', { ...navigator, onLine: false })
+    window.dispatchEvent(new Event('offline'))
+
+    await vi.waitFor(() => expect(inDialog(`${selector.slice(0, -1)}-yes]`)).toHaveProperty('disabled', true))
+  })
+})
+
+describe('changing roles beside a rename, and focus after it', () => {
+  async function confirm(selector: string, id: string) {
+    clickElement(row(id)!.querySelector(selector))
+    await vi.waitFor(() => expect(findAsk()).not.toBeNull())
+    clickElement(inDialog(`${selector.slice(0, -1)}-yes]`))
+  }
+
+  it.each([
+    ['[data-household-make-owner]', benId, 'Member', `PUT ${base}/owners/${benId}`, benId, 'Owner'],
+    ['[data-household-step-down]', cook.id, 'Owner', `DELETE ${base}/owners/me`, cook.id, 'Member'],
+  ] as const)('sends %s after the rename before it, so that the older answer cannot undo it', async (selector, pressed, bens, route, changed, role) => {
+    let answerRename = () => {}
+    const app = await open('Owner', bens, {
+      [`PUT ${base}`]: async (request) => {
+        const name = String((await request.json()).name)
+        current = { ...current, name }
+        const before = Response.json(current)
+        return new Promise<Response>((resolve) => (answerRename = () => resolve(before)))
+      },
+    })
+    const field = section().querySelector<HTMLInputElement>('[data-household-name-input]')!
+    field.focus()
+    app.type(field, 'Oak Street')
+    field.blur()
+    await app.settle()
+
+    await confirm(selector, pressed)
+    await app.settle()
+    expect(app.requests.some((r) => `${r.method} ${new URL(r.url).pathname}` === route)).toBe(false)
+    answerRename()
+
+    await vi.waitFor(() => expect(readText(row(changed)!.querySelector('[data-household-member-role]'))).toBe(role))
+  })
+
+  it.each([
+    ['[data-household-make-owner]', benId, 'Member'],
+    ['[data-household-step-down]', cook.id, 'Owner'],
+  ] as const)('puts focus on Done once %s is confirmed and no button is left', async (selector, pressed, bens) => {
+    await open('Owner', bens)
+
+    await confirm(selector, pressed)
+
+    await vi.waitFor(() => expect(findAsk()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement?.hasAttribute('data-panel-done')).toBe(true))
+  })
+})

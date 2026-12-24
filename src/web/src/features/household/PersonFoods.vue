@@ -81,25 +81,36 @@ async function add(food: FoundFoodDetail, kind: FoodExclusionKind) {
   if (text.value !== searched) return
   text.value = ''
   await nextTick()
-  focusSearchField()
+  if (full.value) findRemoveButtons().at(-1)?.focus()
+  else focusSearchField()
 }
+
+const findRemoveButtons = () => [...(root.value?.querySelectorAll<HTMLButtonElement>('[data-eater-food-remove]') ?? [])]
 
 async function takeOff(food: string, foodName: string, kind: FoodExclusionKind) {
   const { id, name } = props.eater
-  const at = props.eater.foods.findIndex((kept) => kept.food === food)
+  const at = lists.value.flatMap((list) => list.foods).findIndex((kept) => kept.food === food)
+  let removed = kind
   try {
-    const taken = await props.changes.changeFoods(id, (foods) =>
-      foods.some((kept) => kept.food === food) ? foods.filter((kept) => kept.food !== food) : null,
-    )
+    const taken = await props.changes.changeFoods(id, (foods) => {
+      const kept = foods.find((each) => each.food === food)
+      if (!kept) return null
+      removed = kept.kind
+      return foods.filter((each) => each.food !== food)
+    })
     if (!taken) return
   } catch (error) {
     toast.fail(toFailure(error).message, buildFailureTitle(name))
     return
   }
   toast.offerUndo(`Removed ${foodName} for ${name}.`, async () => {
+    let listed = false
     try {
-      await props.changes.changeFoods(id, (foods) => (foods.some((kept) => kept.food === food) ? null : [...foods, { food, kind }]))
-      return null
+      await props.changes.changeFoods(id, (foods) => {
+        listed = true
+        return foods.some((kept) => kept.food === food && kept.kind === removed) ? null : placeFood(foods, food, removed)
+      })
+      return listed ? null : `${name} is no longer listed here.`
     } catch (error) {
       return toFailure(error).message
     }
@@ -110,8 +121,9 @@ async function takeOff(food: string, foodName: string, kind: FoodExclusionKind) 
 
 /** Keeps focus in the panel once the pressed chip is gone. */
 function focusAfterTakingOff(at: number) {
-  if (!root.value || (document.activeElement && document.activeElement !== document.body)) return
-  const buttons = root.value.querySelectorAll<HTMLButtonElement>('[data-eater-food-remove]')
+  const active = document.activeElement
+  if (!root.value || (active && !active.contains(root.value))) return
+  const buttons = findRemoveButtons()
   const next = buttons[Math.min(at, buttons.length - 1)]
   if (next) next.focus()
   else focusSearchField()
@@ -139,7 +151,7 @@ function focusAfterTakingOff(at: number) {
       </ul>
     </div>
 
-    <p v-if="full" class="text-ink-muted" data-eater-foods-full>
+    <p v-if="full" class="text-ink-muted [overflow-wrap:anywhere]" data-eater-foods-full>
       {{ eater.name }} has {{ maxFoodsPerEater }} foods, the most allowed. Remove one to add another.
     </p>
     <div v-else-if="!blocked" class="space-y-2">

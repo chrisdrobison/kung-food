@@ -14,12 +14,10 @@ export async function renameHouseholdById(householdId: string, name: string): Pr
   return (await renameHousehold({ path: { householdId }, body: { name } })).data
 }
 
-export async function makeCurrentHouseholdOwner(accountId: string): Promise<HouseholdDetail> {
-  const householdId = await useHouseholdStore().resolve()
+export async function makeHouseholdOwner(householdId: string, accountId: string): Promise<HouseholdDetail> {
   return (await makeOwner({ path: { householdId, accountId } })).data
 }
 
-export async function stepDownInCurrentHousehold(): Promise<HouseholdDetail> {
-  const householdId = await useHouseholdStore().resolve()
+export async function stepDownInHousehold(householdId: string): Promise<HouseholdDetail> {
   return (await stepDown({ path: { householdId } })).data
 }

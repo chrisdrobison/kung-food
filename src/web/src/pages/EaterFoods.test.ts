@@ -35,7 +35,7 @@ let mounted: { unmount: () => void; stop: () => void } | null = null
 async function saveFoods(id: string, request: Request) {
   const body = await request.json()
   sent.push({ eaterId: id, path: 'foods', body })
-  const next = { ...eaters.find((e) => e.id === id)!, foods: (body.foods as { food: string; kind: 'Allergy' | 'Avoids' }[]).map((f) => makeKept(f.food, foodNames[f.food]!, f.kind)) }
+  const next = { ...eaters.find((e) => e.id === id)!, foods: (body.foods as { food: string; kind: 'Allergy' | 'Avoids' }[]).map((f) => makeKept(f.food, foodNames[f.food] ?? f.food, f.kind)) }
   eaters = eaters.map((other) => (other.id === id ? next : other))
   return Response.json(next)
 }
@@ -283,5 +283,137 @@ describe('the foods someone does not eat, in their panel', () => {
     const words = readText(document.body.querySelector('[data-info-content]'))
     expect(words).toContain('Tell Kung Food who you cook for, so it can warn you about their allergies and suggest meals they like.')
     expect(words).not.toContain('menu')
+  })
+})
+
+describe('taking a food back, and where focus goes', () => {
+  it('brings the food back on its old list when it was added again with the other kind', async () => {
+    const app = await open()
+    await openPanel(app, `person:${robin}`)
+    findRemove('sesame').click()
+    await vi.waitFor(() => expect(readChips()).toEqual([]))
+    await search(app, 'sesame')
+    findResult('sesame', 'avoids').click()
+    await vi.waitFor(() => expect(readChips()).toEqual([['sesame', 'Avoids']]))
+
+    await pressUndo()
+
+    await vi.waitFor(() => expect(readChips()).toEqual([['sesame', 'Allergy']]))
+  })
+
+  it('says the person is no longer listed, not “Undone.”, when they were removed since', async () => {
+    const app = await open({
+      [`DELETE ${base}/eaters/${robin}`]: () => {
+        eaters = eaters.filter((e) => e.id !== robin)
+        return new Response(null, { status: 204 })
+      },
+    })
+    await openPanel(app, `person:${robin}`)
+    findRemove('sesame').click()
+    await vi.waitFor(() => expect(readChips()).toEqual([]))
+    clickElement(document.body.querySelector('[data-eater-remove]'))
+    await vi.waitFor(() => expect(document.body.querySelector('[data-eater-remove-yes]')).not.toBeNull())
+    clickElement(document.body.querySelector('[data-eater-remove-yes]'))
+    await vi.waitFor(() => expect(findOpener(app, `person:${robin}`)).toBeNull())
+
+    await pressUndo()
+
+    await vi.waitFor(() => expect(readToasts().join(' ')).toContain('Robin is no longer listed here.'))
+    expect(readToasts().join(' ')).not.toContain('Undone.')
+  })
+
+  it('puts focus on the next chip’s × after one is taken off', async () => {
+    eaters = [makeEater(sam, 'Cook'), makeEater(robin, 'Robin', [makeKept('sesame', 'Sesame', 'Allergy'), makeKept('pea', 'Pea', 'Avoids')])]
+    const app = await open()
+    await openPanel(app, `person:${robin}`)
+
+    findRemove('sesame').focus()
+    findRemove('sesame').click()
+
+    await vi.waitFor(() => expect(readChips()).toEqual([['pea', 'Avoids']]))
+    await vi.waitFor(() => expect(document.activeElement).toBe(findRemove('pea')))
+  })
+
+  it('puts focus on the next chip as drawn when allergies and other foods are mixed', async () => {
+    eaters = [makeEater(robin, 'Robin', [makeKept('cashew', 'Cashew', 'Avoids'), makeKept('pea', 'Pea', 'Allergy'), makeKept('peanut', 'Peanut', 'Avoids'), makeKept('sesame', 'Sesame', 'Allergy')])]
+    const app = await open()
+    await openPanel(app, `person:${robin}`)
+
+    findRemove('pea').focus()
+    findRemove('pea').click()
+
+    await vi.waitFor(() => expect(readChips()).toHaveLength(3))
+    await vi.waitFor(() => expect(document.activeElement).toBe(findRemove('sesame')))
+  })
+
+  it('puts focus on the last chip’s × when the fiftieth food takes the search away', async () => {
+    eaters = [makeEater(sam, 'Cook'), makeEater(robin, 'Robin', Array.from({ length: 49 }, (_, at) => makeKept(`food-${at}`, `Food ${at}`, 'Avoids')))]
+    const app = await open()
+    await openPanel(app, `person:${robin}`)
+    await search(app, 'cashew')
+
+    findResult('cashew', 'avoids').focus()
+    findResult('cashew', 'avoids').click()
+
+    await vi.waitFor(() => expect(findSearch()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(findRemove('cashew')))
+  })
+})
+
+describe('focus and Undo after a chip’s ×', () => {
+  it.each([1280, 390])('puts focus on the next × when Reka has moved it to the panel, at %i px', async (width) => {
+    stubViewport(width)
+    eaters = [makeEater(sam, 'Cook'), makeEater(robin, 'Robin', [makeKept('sesame', 'Sesame', 'Allergy'), makeKept('pea', 'Pea', 'Avoids')])]
+    let answer = () => {}
+    const app = await open({
+      [`PUT ${base}/eaters/${robin}/foods`]: (request) => new Promise<Response>((resolve) => (answer = () => void saveFoods(robin, request).then(resolve))),
+    })
+    await openPanel(app, `person:${robin}`)
+    findRemove('sesame').focus()
+    findRemove('sesame').click()
+    await app.settle()
+    findPanel()!.closest<HTMLElement>('[role="dialog"]')!.focus()
+
+    answer()
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(findRemove('pea')))
+  })
+
+  it('brings back the kind that was really removed, not the one still drawn', async () => {
+    const held: (() => void)[] = []
+    const app = await open({
+      [`PUT ${base}/eaters/${robin}/foods`]: (request) => new Promise<Response>((resolve) => held.push(() => void saveFoods(robin, request).then(resolve))),
+    })
+    await openPanel(app, `person:${robin}`)
+    await search(app, 'sesame')
+    findResult('sesame', 'avoids').click()
+    await app.settle()
+    findRemove('sesame').click()
+    await app.settle()
+    held[0]!()
+    await vi.waitFor(() => expect(held).toHaveLength(2))
+    held[1]!()
+
+    await pressUndo()
+    await vi.waitFor(() => expect(held).toHaveLength(3))
+    held[2]!()
+
+    await vi.waitFor(() => expect(readChips()).toEqual([['sesame', 'Avoids']]))
+  })
+
+  it('still sends the next change after one is refused', async () => {
+    eaters = [makeEater(sam, 'Cook'), makeEater(robin, 'Robin', [makeKept('sesame', 'Sesame', 'Allergy'), makeKept('pea', 'Pea', 'Avoids')])]
+    let calls = 0
+    const app = await open({
+      [`PUT ${base}/eaters/${robin}/foods`]: (request) =>
+        ++calls === 1 ? makeProblemResponse(400, 'eater-foods-invalid', 'No.') : saveFoods(robin, request),
+    })
+    await openPanel(app, `person:${robin}`)
+
+    findRemove('sesame').click()
+    findRemove('pea').click()
+
+    await vi.waitFor(() => expect(readChips()).toEqual([['sesame', 'Allergy']]))
+    expect(calls).toBe(2)
   })
 })

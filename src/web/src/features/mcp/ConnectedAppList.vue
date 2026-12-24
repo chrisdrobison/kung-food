@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { OAuthConnectionDetail } from '@/api'
+import { findPanelControl } from '@/features/account/findPanelControl'
 import { findReadState } from '@/features/account/readingText'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
@@ -20,9 +21,18 @@ const endOpen = computed({
   },
 })
 
+let ended: string | null = null
+
+const focusAfterEnding = () => {
+  const gone = ended !== null && !props.connections.list.value?.some((connection) => connection.id === ended)
+  ended = null
+  return gone ? findPanelControl('[data-connection-end]:not(:disabled)', '[data-connections-copy]') : null
+}
+
 async function end() {
   const connection = ending.value
   if (!connection || !props.online) return
+  ended = connection.id
   await props.connections.end(connection)
   ending.value = null
 }
@@ -58,7 +68,7 @@ async function end() {
       <AppButton variant="secondary" label="Try again" data-connections-retry @click="connections.list.load()" />
     </div>
 
-    <AppDialog v-model:open="endOpen" title="End this connection?">
+    <AppDialog v-model:open="endOpen" title="End this connection?" :focus-after-close="focusAfterEnding">
       <p data-connection-end-confirm>
         <strong>{{ ending ? nameApp(ending.clientHost) : '' }}</strong> stops working at once.
       </p>

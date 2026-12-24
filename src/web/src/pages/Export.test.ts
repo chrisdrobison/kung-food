@@ -2,13 +2,15 @@ import 'fake-indexeddb/auto'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearOffline } from '@/features/offline/offlineStore'
-import { cook, stubPasskeyBrowser } from '@/test/authFakes'
+import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { closePanel, findPanel, openPanel } from '@/test/accountPage'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
+
+import { expectToast } from '@/test/toasts'
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
 const online = {
@@ -64,11 +66,13 @@ describe('downloading a recipe', () => {
     expect(app.root.querySelector('[data-recipe-download]')).toBeNull()
     expect(app.root.textContent).not.toContain('JSON-LD')
     app.stop()
+    app.unmount()
   })
 
   it('is disabled and not a link while the recipe is shown from the copy on the device', async () => {
     const app = await openRecipe(online)
     app.stop()
+    app.unmount()
     const second = await openRecipe({
       'GET /api/auth/me': throwFetchFailure,
       'GET /api/households': throwFetchFailure,
@@ -81,6 +85,7 @@ describe('downloading a recipe', () => {
     expect(item.getAttribute('href')).toBeNull()
     expect(second.root.querySelector('[data-offline-needs]')!.textContent).toContain('download')
     second.stop()
+    second.unmount()
   })
 
   it('is disabled and not a link when the browser reports no connection', async () => {
@@ -93,6 +98,7 @@ describe('downloading a recipe', () => {
     expect(item.getAttribute('href')).toBeNull()
     expect(app.root.querySelector('[data-offline-needs]')!.textContent).toContain('download')
     app.stop()
+    app.unmount()
   })
 })
 
@@ -135,11 +141,11 @@ describe('downloading everything', () => {
     expect(section.textContent).toContain('Downloading and bringing in an archive need a connection.')
   })
 
-  it('is disabled with its reason when the account page cannot reach the server', async () => {
+  it('still downloads when only the sign-in methods could not be read', async () => {
     await openAccount({ ...account, 'GET /api/auth/sign-in-methods': throwFetchFailure })
-    await vi.waitFor(() => expect(findData().textContent).toContain('Downloading and bringing in an archive need a connection.'))
 
-    expect(findData().querySelector('a')).toBeNull()
+    await vi.waitFor(() => expect(findData().querySelector('a[data-download-everything]')).not.toBeNull())
+    expect(findData().textContent).not.toContain('need a connection')
   })
 })
 
@@ -278,4 +284,91 @@ describe('bringing an archive in', () => {
     expect(findPanel()!.querySelector('[data-archive-summary]')!.textContent).toContain('Nothing was brought in')
     expect(findPanel()!.querySelector('[data-archive-summary]')!.textContent).toContain('not a Kung Food archive')
   })
+
+  const holdUpload = async () => {
+    let answer: (response: Response) => void = () => {}
+    let posts = 0
+    const app = await openAccount({
+      ...account,
+      [`POST ${restoresPath}`]: () => {
+        posts++
+        return new Promise<Response>((resolve) => (answer = resolve)) as unknown as Response
+      },
+    })
+    const input = findData().querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!
+    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array(20)], 'kung-food.zip')], configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await app.settle()
+    findData().querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.click()
+    await app.settle()
+    return { app, answer: (response: Response) => answer(response), countPosts: () => posts }
+  }
+
+  it('keeps an upload running while the panel is closed, and takes no second one', async () => {
+    const { app, countPosts } = await holdUpload()
+
+    await closePanel()
+    await openPanel(app, 'data')
+    await app.settle()
+
+    expect(findData().querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!.disabled).toBe(true)
+    expect(countPosts()).toBe(1)
+  })
+
+  it('says the archive was refused when the panel was closed before the answer', async () => {
+    const { answer } = await holdUpload()
+
+    await closePanel()
+    answer(makeProblemResponse(400, 'archive-invalid', 'That zip is too big.'))
+
+    await expectToast('That zip is too big.')
+  })
+
+
+  const running = { ...done, state: 'Running', summary: null, recipesDone: 1 }
+
+  it('shows the file’s name and that it is being sent when opened again during the upload', async () => {
+    const { app } = await holdUpload()
+
+    await closePanel()
+    await openPanel(app, 'data')
+
+    const section = findData().querySelector('[data-bring-in-archive-section]')!
+    expect(section.textContent).toContain('kung-food.zip')
+    expect(section.querySelector('[role="status"]')?.textContent).toBe('Sending…')
+    expect(section.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.disabled).toBe(true)
+  })
+
+  it('is not left stuck when the connection drops and returns during the upload', async () => {
+    const { app, answer, countPosts } = await holdUpload()
+    setOnLine(false)
+    window.dispatchEvent(new Event('offline'))
+    await app.settle()
+    setOnLine(true)
+    window.dispatchEvent(new Event('online'))
+    await app.settle()
+
+    answer(Response.json(running, { status: 202 }))
+
+    await vi.waitFor(() => expect(findData().querySelector('[data-archive-progress]')).not.toBeNull())
+    expect(findData().textContent).not.toContain('Sending…')
+    expect(countPosts()).toBe(1)
+  })
+
+  it('looks for a restore again each time Your data is opened', async () => {
+    let restores: object[] = []
+    const app = await openAccount({
+      ...account,
+      [`GET ${restoresPath}`]: () => Response.json(restores),
+      [`GET ${restoresPath}/restore-1`]: () => Response.json(running),
+    })
+    await app.settle()
+    await closePanel()
+    restores = [running]
+
+    await openPanel(app, 'data')
+
+    await vi.waitFor(() => expect(findData().querySelector('[data-archive-progress]')).not.toBeNull())
+  })
+
 })

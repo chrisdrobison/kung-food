@@ -172,3 +172,22 @@ describe('Google, in the Ways to sign in panel', () => {
     expect(findPanel()!.querySelector('[data-sign-in-retry]')).not.toBeNull()
   })
 })
+
+describe('focus after Google is removed', () => {
+  it('lands on Link Google', async () => {
+    let logins = [buildGoogleRoutes('sub-1')]
+    await open(() => ({ passkeys: 1, externalLogins: logins }), {
+      [unlinkPath('sub-1')]: () => {
+        logins = []
+        return new Response(null, { status: 204 })
+      },
+    })
+    await remove()
+
+    inDialog('confirm').click()
+
+    await vi.waitFor(() => expect(findAsk()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toContain('Link Google'))
+    expect(findPanel()!.contains(document.activeElement)).toBe(true)
+  })
+})
