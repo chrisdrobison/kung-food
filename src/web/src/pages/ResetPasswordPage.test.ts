@@ -83,11 +83,11 @@ describe('reset password page', () => {
     })
     await save(app)
 
-    const alert = app.root.querySelector<HTMLElement>('[role="alert"]')!
-    expect(alert.textContent).toContain('This link no longer works')
-    expect(alert.textContent).toContain('Ask for a new one.')
+    const heading = app.root.querySelector('h1')!
+    expect(heading.textContent).toBe('This link no longer works')
+    await vi.waitFor(() => expect(document.activeElement).toBe(heading))
     expect(app.root.querySelector('form')).toBeNull()
-    expect(findLinkTo(app.root, 'Forgot password')?.getAttribute('href')).toBe('/forgot-password')
+    expect(findLinkTo(app.root, 'Get a new link')?.getAttribute('href')).toBe('/forgot-password')
     app.stop()
   })
 
@@ -95,8 +95,8 @@ describe('reset password page', () => {
     arriveWith(hash)
     const app = await mountRoutedApp('/reset-password', saved)
 
-    expect(app.root.textContent).toContain('This link no longer works')
-    expect(findLinkTo(app.root, 'Forgot password')?.getAttribute('href')).toBe('/forgot-password')
+    expect(app.root.querySelector('h1')?.textContent).toBe('This link no longer works')
+    expect(findLinkTo(app.root, 'Get a new link')?.getAttribute('href')).toBe('/forgot-password')
     expect(app.root.querySelector('form')).toBeNull()
     expect(app.requests.some((r) => r.url.endsWith('/password/reset'))).toBe(false)
     app.stop()

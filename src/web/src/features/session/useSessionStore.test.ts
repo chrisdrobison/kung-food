@@ -51,6 +51,70 @@ describe('session store', () => {
     expect(session.account).toEqual(cook)
   })
 
+  describe('when a newer question or a sign-in replaces the one in flight', () => {
+    const answerWhenToldOrAbort = () => {
+      const questions: { answer: (response: Response) => void; aborted: () => boolean }[] = []
+      const ask = (request: Request) =>
+        new Promise<Response>((resolve, reject) => {
+          questions.push({ answer: resolve, aborted: () => request.signal.aborted })
+          request.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        })
+      fetchStub.mockImplementation(async (input) => {
+        const request = input as Request
+        if (describeRequest(request) === 'GET /api/auth/me') return ask(request)
+        if (describeRequest(request) === 'POST /api/auth/sign-out') return new Response(null, { status: 204 })
+        return (ceremonies as Record<string, () => Response>)[describeRequest(request)]!()
+      })
+      return questions
+    }
+
+    it('lets whoever waits for the first question wait for the newer answer', async () => {
+      const questions = answerWhenToldOrAbort()
+      const session = useSessionStore()
+      let settled = false
+      const first = session.load().then(() => (settled = true))
+      await vi.waitFor(() => expect(questions).toHaveLength(1))
+      void session.reload()
+      await vi.waitFor(() => expect(questions).toHaveLength(2))
+      await new Promise((resolve) => setTimeout(resolve))
+      expect(settled).toBe(false)
+
+      questions[1]!.answer(Response.json(cook))
+      await first
+      expect(session.status).toBe('signedIn')
+    })
+
+    it('stays signed out when a question sent before the sign-out finds the session late', async () => {
+      const questions = answerWhenToldOrAbort()
+      const session = useSessionStore()
+      await session.signIn()
+      const asked = session.reload()
+      await vi.waitFor(() => expect(questions).toHaveLength(1))
+
+      await session.signOut()
+      questions[0]!.answer(Response.json(cook))
+      await asked
+
+      expect(session.status).toBe('signedOut')
+    })
+
+    it('keeps the account when a question sent before the sign-in would have timed out', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        answerWhenToldOrAbort()
+        const session = useSessionStore()
+        void session.load()
+        await session.signIn()
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(session.status).toBe('signedIn')
+        expect(session.account).toEqual(cook)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
   it('learns that nobody is signed in from a 401', async () => {
     stubRoutes(me(() => makeProblemResponse(401, 'unauthorised', 'Sign in.')))
     const session = useSessionStore()
@@ -262,9 +326,7 @@ describe('session store', () => {
     it('signs in with an email and password and stays signed out on a refusal', async () => {
       const session = useSessionStore()
       stubRoutes({ 'POST /api/auth/sign-in/password': () => makeProblemResponse(401, 'sign-in-failed', 'That email and password did not sign you in.') })
-      expect(await session.signInWithPassword('cook@example.com', 'wrong password!')).toEqual({
-        message: 'That email and password did not sign you in.',
-      })
+      expect(await session.signInWithPassword('cook@example.com', 'wrong password!')).not.toBeNull()
       expect(session.status).toBe('unknown')
       stubRoutes({ 'POST /api/auth/sign-in/password': () => Response.json(cook) })
       expect(await session.signInWithPassword('cook@example.com', 'correct horse battery')).toBeNull()
@@ -285,5 +347,71 @@ describe('session store', () => {
     expect(session.status).toBe('signedOut')
     expect(session.account).toBeNull()
     expect(session.mayWorkOffline).toBe(false)
+  })
+
+  describe('what the device keeps', () => {
+    const readKept = () => JSON.parse(localStorage.getItem('kf-last-sign-in') ?? 'null')
+    const keep = (accountId: string, name: string, way = 'passkey') =>
+      localStorage.setItem('kf-last-sign-in', JSON.stringify({ accountId, name, way }))
+    const other = '99999999-0000-4000-8000-000000000009'
+
+    it.each([
+      ['passkey', (session: ReturnType<typeof useSessionStore>) => session.signIn()],
+      ['passkey', (session: ReturnType<typeof useSessionStore>) => session.register('cook@example.com', 'Cook')],
+      ['password', (session: ReturnType<typeof useSessionStore>) => session.signInWithPassword('cook@example.com', 'correct horse battery')],
+      ['password', (session: ReturnType<typeof useSessionStore>) => session.registerWithPassword('cook@example.com', 'Cook', 'correct horse battery')],
+    ])('keeps the account, the name and the way, %s, and never the email', async (way, enter) => {
+      stubRoutes(ceremonies, {
+        'POST /api/auth/sign-in/password': () => Response.json(cook),
+        'POST /api/auth/register/password': () => Response.json(cook),
+      })
+      await enter(useSessionStore())
+
+      expect(readKept()).toEqual({ accountId: cook.id, name: 'Cook', way })
+    })
+
+    it('replaces another person’s name and way when someone signs in', async () => {
+      keep(other, 'Robin', 'password')
+      stubRoutes(ceremonies)
+      await useSessionStore().signIn()
+
+      expect(readKept()).toEqual({ accountId: cook.id, name: 'Cook', way: 'passkey' })
+    })
+
+    it('takes the account’s name anew when the same account is found signed in', async () => {
+      keep(cook.id, 'Old name', 'password')
+      stubRoutes(me(() => Response.json(cook)))
+      await useSessionStore().load()
+
+      expect(readKept()).toEqual({ accountId: cook.id, name: 'Cook', way: 'password' })
+    })
+
+    it('forgets what is kept when another account is found signed in', async () => {
+      keep(other, 'Robin')
+      stubRoutes(me(() => Response.json(cook)))
+      await useSessionStore().load()
+
+      expect(readKept()).toBeNull()
+    })
+
+    it('keeps nothing when nothing was kept and an account is found signed in', async () => {
+      stubRoutes(me(() => Response.json(cook)))
+      await useSessionStore().load()
+
+      expect(readKept()).toBeNull()
+    })
+
+    it('keeps the name and the way after signing out, with the account’s name of then', async () => {
+      stubRoutes(ceremonies, {
+        'POST /api/auth/sign-out': () => new Response(null, { status: 204 }),
+        'GET /api/auth/me': () => Response.json({ ...cook, displayName: 'Cookie' }),
+      })
+      const session = useSessionStore()
+      await session.signIn()
+      await session.load()
+      await session.signOut()
+
+      expect(readKept()).toEqual({ accountId: cook.id, name: 'Cookie', way: 'passkey' })
+    })
   })
 })

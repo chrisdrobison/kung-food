@@ -28,3 +28,5 @@ Issue 478. [ADR 0014](0014-invitations.md) built the API for invitations; the we
 3. **A confirmation before Withdraw.** Nothing is lost that one click cannot make again.
 
 Added later: see [0141](0141-sign-up-mode.md).
+
+Added later: see [0183](0183-sign-in-at-the-set-table.md).

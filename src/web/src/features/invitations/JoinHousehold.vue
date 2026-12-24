@@ -6,6 +6,7 @@ import { notUsable, readTokenFromHash } from '@/features/cookbookSharing/sharing
 import { getFailureMessage } from '@/features/cookbook/cookbookSource'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { toFailure } from '@/features/recipe/recipeSource'
+import EntryPage from '@/features/session/EntryPage.vue'
 import { useSessionStore } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
@@ -59,22 +60,22 @@ async function join() {
 </script>
 
 <template>
-  <div class="space-y-4 p-4 md:p-6 sm:max-w-xl" data-invitation-page>
-    <template v-if="refusal">
-      <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none" data-invitation-refusal>{{ notUsable }}</h1>
-      <AppButton v-if="session.status === 'signedIn'" variant="secondary" label="Go to recipes" to="/recipes" />
-      <AppButton v-else variant="secondary" label="Sign in" :to="{ path: '/sign-in' }" />
-    </template>
-    <template v-else>
-      <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none">{{ invitedHeading }}</h1>
-      <AppButton v-if="session.status === 'signedIn'" label="Join" :loading="working" data-invitation-join @click="join" />
+  <EntryPage>
+    <div class="flex flex-col gap-5 lg:gap-6" data-invitation-page>
+      <template v-if="refusal">
+        <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none" data-invitation-refusal>{{ notUsable }}</h1>
+        <AppButton v-if="session.status === 'signedIn'" class="w-full" variant="secondary" label="Go to recipes" to="/recipes" />
+        <AppButton v-else class="w-full" variant="secondary" label="Sign in" :to="{ path: '/sign-in' }" />
+      </template>
       <template v-else>
-        <p>{{ invitedLine }}</p>
-        <div class="flex flex-wrap gap-3">
-          <AppButton label="Sign in" :to="{ path: '/sign-in', query: back }" />
-          <AppButton variant="secondary" label="Create an account" :to="{ path: '/register', query: back }" />
+        <h1 ref="heading" tabindex="-1" class="text-title font-semibold outline-none">{{ invitedHeading }}</h1>
+        <p class="text-[1.0625rem]">{{ invitedLine }}</p>
+        <AppButton v-if="session.status === 'signedIn'" class="w-full" label="Join" :loading="working" data-invitation-join @click="join" />
+        <div v-else class="flex flex-col gap-3">
+          <AppButton class="w-full" label="Create an account" :to="{ path: '/register', query: back }" />
+          <AppButton class="w-full" variant="secondary" label="I have an account" :to="{ path: '/sign-in', query: back }" />
         </div>
       </template>
-    </template>
-  </div>
+    </div>
+  </EntryPage>
 </template>

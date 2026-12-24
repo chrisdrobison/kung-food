@@ -17,6 +17,6 @@ public sealed class ForgotPasswordScreen(Device device)
     }
 
     public async Task ShouldSayToCheckEmailAsync() =>
-        await Expect(device.Page.GetByRole(AriaRole.Status).GetByText("Check your email"))
+        await Expect(device.Page.GetByRole(AriaRole.Heading, new() { Name = "Check your email" }))
             .ToBeVisibleAsync();
 }

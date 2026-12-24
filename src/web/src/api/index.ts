@@ -47,9 +47,9 @@ export function onHouseholdSuspended(listener: () => void) {
 
 const householdSuspendedType = 'urn:kungfood:problem:household-suspended'
 
-api.interceptors.error.use((error, response) => {
+api.interceptors.error.use((error, response, request) => {
   if (!response) return error
-  if (response.status === 401) unauthorizedListeners.forEach((listener) => listener())
+  if (response.status === 401 && !request?.signal.aborted) unauthorizedListeners.forEach((listener) => listener())
   const problem = new ApiProblem(response.status, typeof error === 'object' ? (error as ProblemDetails) : undefined)
   if (response.status === 403 && problem.type === householdSuspendedType) suspendedListeners.forEach((listener) => listener())
   return problem

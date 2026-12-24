@@ -17,6 +17,7 @@ public sealed class SigningInWithAPasswordSteps(AppScreens screens, Visitor visi
             name,
             visitor.Password
         );
+        await screens.Welcome.ChooseToLookAroundAsync();
     }
 
     [When("I sign in with my email and password")]

@@ -31,3 +31,5 @@ Issue 455, the fifth slice of epic 450 ([the plan](../plans/11-instance-admin.md
 4. **One settings row per setting.** Typed columns cannot hold a wrong type or a missing setting, and a read is one row.
 
 Added later: see [0144](0144-sign-up-invites.md).
+
+Added later: see [0183](0183-sign-in-at-the-set-table.md).

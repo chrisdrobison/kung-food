@@ -12,6 +12,7 @@ It does not import .NET code. It talks to the API through `src/api/`, generated 
 - `src/features/<feature>/`: one folder per feature, with its components, its composables (`useX.ts`), its API calls (`xSource.ts`) and its pure logic as plain `.ts` files that tests drive without the DOM.
 - `src/pages/`: one component per route, thin: it composes feature components.
 - `src/layout/`: the shell, the side bar and the tab bar (`navItems.ts`).
+- The pages before the app is open (sign in, register and their like) use `features/session/EntryPage.vue`; its `kf-entry` scope in `theme.css` makes the controls larger, sizes only.
 - `src/api/`: the generated client (`generated/`, committed).
 - `src/kitchen/`: the TypeScript port of the Kitchen engine.
 - `index.html`: also holds the splash. `src/mountWhenReady.ts` keeps it up until the session guard has settled on a first page, so no page is drawn before we know who is asking.

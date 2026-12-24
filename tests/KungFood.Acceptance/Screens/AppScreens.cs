@@ -12,6 +12,8 @@ public sealed class AppScreens(Device device)
 
     public ResetPasswordScreen ResetPassword { get; } = new(device);
 
+    public WelcomeScreen Welcome { get; } = new(device);
+
     public HomeScreen Home { get; } = new(device);
 
     public TonightScreen Tonight { get; } = new(device);
