@@ -20,6 +20,7 @@ import {
 import { formatLastSignInInPanel } from './adminDateText'
 import { disable, enable } from './adminDisableSource'
 import { useChangeFailure } from './useChangeFailure'
+import { useUndoOffer } from './useUndoOffer'
 
 const props = defineProps<{
   account: AdminAccount
@@ -31,6 +32,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const session = useSessionStore()
 const toast = useAppToast()
+const { offerUndoFor, takeUndoFor } = useUndoOffer()
 /** The accounts with a change still running. */
 const busy = reactive(new Set<string>())
 const { failure, reportFailure } = useChangeFailure((id) => open.value && props.account.id === id)
@@ -70,17 +72,23 @@ async function changeSignIn(accountId: string, change: typeof disable | typeof e
   return null
 }
 
+/** Takes a deleted account's Undo away and reads the list again. */
+const buildDeletionCleaner = (accountId: string) => async () => {
+  takeUndoFor(accountId)
+  await props.reload()
+}
+
 async function toggleSignIn() {
   const { id, displayName, isDisabled } = props.account
   if (busy.has(id)) return
   busy.add(id)
   failure.value = null
-  if (isDisabled) toast.takeUndo()
+  if (isDisabled) takeUndoFor(id)
   const problem = await changeSignIn(id, isDisabled ? enable : disable)
   busy.delete(id)
   if (problem) reportFailure({ id, name: displayName }, problem)
   else if (isDisabled) toast.say(formatEnabledToast(displayName))
-  else toast.offerUndo(formatDisabledToast(displayName), () => changeSignIn(id, enable))
+  else offerUndoFor(id, formatDisabledToast(displayName), () => changeSignIn(id, enable))
 }
 </script>
 
@@ -136,7 +144,7 @@ async function toggleSignIn() {
       </div>
     </div>
     <AdminRoleDialog v-if="changingRole" v-model:open="changingRole" :mode="roleMode" :account-id="account.id" :email="account.email" :after-change="reload" />
-    <DeleteAccountDialog v-if="deleting" v-model:open="deleting" :account-id="account.id" :email="account.email" :after-change="reload" />
+    <DeleteAccountDialog v-if="deleting" v-model:open="deleting" :account-id="account.id" :email="account.email" :after-change="buildDeletionCleaner(account.id)" />
 
     <template #foot>
       <AppButton class="flex-1" label="Done" @click="open = false" />

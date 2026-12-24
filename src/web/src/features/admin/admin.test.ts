@@ -158,7 +158,9 @@ describe('the admin route', () => {
     }, true)
     await vi.waitFor(() => expect(app.root.querySelector('[data-household-deletion-notices]')).not.toBeNull())
 
-    expect(app.root.querySelector('[data-household-deletion-notices]')!.closest('.lg\\:pl-58') !== null).toBe(padded)
+    const notices = app.root.querySelector('[data-household-deletion-notices]')!
+    expect(notices.closest('.lg\\:pl-58') !== null).toBe(padded)
+    expect(notices.parentElement!.classList.contains('xl:pr-(--kf-panel-room,0px)')).toBe(padded)
   })
 
   it('skips to the content past the admin navigation', async () => {

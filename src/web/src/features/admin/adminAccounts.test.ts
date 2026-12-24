@@ -401,3 +401,48 @@ describe('a disable still running, or not read again', () => {
     expect(findUndo()).toBeDefined()
   })
 })
+
+describe('an Undo and another account', () => {
+  async function disableBen(extra: Extra = {}) {
+    let disabled = false
+    let gone = false
+    let cyDisabled = true
+    const app = await open('/admin/accounts', () => [ana, ...(gone ? [] : [{ ...ben, isDisabled: disabled }]), { ...cy, isDisabled: cyDisabled }], {
+      [`POST /api/admin/accounts/${ben.id}/disabled`]: () => ((disabled = true), new Response(null, { status: 204 })),
+      [`DELETE /api/admin/accounts/${cy.id}/disabled`]: () => ((cyDisabled = false), new Response(null, { status: 204 })),
+      [`GET /api/admin/accounts/${ben.id}/deletion`]: () => Response.json({ households: [] }),
+      [`POST /api/admin/accounts/${ben.id}/deletion`]: () => ((gone = true), new Response(null, { status: 204 })),
+      ...extra,
+    })
+    await openPanel(app, 1)
+    findButton('Disable')!.click()
+    await vi.waitFor(() => expect(findUndo()).toBeDefined())
+    return app
+  }
+
+  it('keeps the Undo when Enable is pressed on the other', async () => {
+    const app = await disableBen()
+    findRows(app)[2]!.click()
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('Cy Dunn'))
+
+    findButton('Enable')!.click()
+    await vi.waitFor(() => expect(findButton('Disable')).toBeDefined())
+    await app.settle()
+
+    expect(findUndo()).toBeDefined()
+  })
+
+  it('takes the Undo away once that account is deleted', async () => {
+    const app = await disableBen()
+    findButton('Delete')!.click()
+    await vi.waitFor(() => expect(readText(document.body)).toContain('Delete ben@example.test?'))
+    app.type(document.body.querySelector<HTMLInputElement>('input[name="confirm-email"]')!, ben.email)
+    const sure = () => [...document.body.querySelectorAll('button')].find((b) => readText(b) === 'Delete account')!
+    await vi.waitFor(() => expect(sure().disabled).toBe(false))
+
+    sure().click()
+
+    await vi.waitFor(() => expect(findRows(app)).toHaveLength(2))
+    await vi.waitFor(() => expect(findUndo()).toBeUndefined())
+  })
+})

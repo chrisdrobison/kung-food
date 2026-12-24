@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ApiProblem, type HouseholdDeletionPreview } from '@/api'
+import { formatNamedFailure } from '@/features/admin/adminChangeText'
 import AdminSignInAgain from '@/features/admin/AdminSignInAgain.vue'
 import { signInAgainType } from '@/features/admin/adminRoleText'
 import { buildHouseholdExportAddress } from '@/features/export/exportAddress'
@@ -8,13 +9,18 @@ import { toFailure } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { deleteHousehold, loadHouseholdDeletionPreview } from './householdDeletionSource'
 import { deleteHouseholdLabel, formatDeletionDialogTitle, downloadFirstText, downloadLabel, describeWhatIsDeleted, formatNameFieldLabel, nameMatches } from './householdDeletionText'
 
-const props = defineProps<{ householdId: string }>()
+const props = defineProps<{ householdId: string; afterChange: () => Promise<unknown> | void }>()
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ deleted: [] }>()
+// Fixed as the dialog opens, so nothing it sends can move to another household.
+const { householdId, afterChange } = props
+const toast = useAppToast()
+let left = false
+onBeforeUnmount(() => (left = true))
 
 const step = ref<'confirm' | 'sign-in-again'>('confirm')
 const typed = ref('')
@@ -25,33 +31,27 @@ useErrorToast(failure)
 
 const matches = computed(() => preview.value !== null && nameMatches(typed.value, preview.value.name))
 
-watch(
-  open,
-  async (now) => {
-    if (!now) return
-    step.value = 'confirm'
-    typed.value = ''
-    preview.value = null
-    failure.value = null
-    try {
-      preview.value = await loadHouseholdDeletionPreview(props.householdId)
-    } catch (error) {
-      failure.value = toFailure(error).message
-    }
-  },
-  { immediate: true },
-)
+onMounted(async () => {
+  try {
+    preview.value = await loadHouseholdDeletionPreview(householdId)
+  } catch (error) {
+    failure.value = toFailure(error).message
+  }
+})
 
 async function attempt() {
+  const name = preview.value?.name ?? ''
   try {
-    await deleteHousehold(props.householdId, typed.value)
+    await deleteHousehold(householdId, typed.value)
   } catch (error) {
     if (error instanceof ApiProblem && error.type === signInAgainType) return 'sign-in-again' as const
-    failure.value = toFailure(error).message
+    const message = toFailure(error).message
+    if (left) toast.fail(formatNamedFailure(name, message))
+    else failure.value = message
     return 'failed' as const
   }
-  open.value = false
-  emit('deleted')
+  if (!left) open.value = false
+  await afterChange()
   return 'done' as const
 }
 
@@ -74,7 +74,7 @@ async function confirm() {
       <AppField v-model="typed" class="mt-3" :label="formatNameFieldLabel(preview.name)" name="confirm-household-name" autocomplete="off" />
     </template>
     <template #actions>
-      <AppButton label="Cancel" variant="secondary" @click="open = false" />
+      <AppButton label="Cancel" variant="secondary" :disabled="working" @click="open = false" />
       <AppButton :label="deleteHouseholdLabel" variant="danger" :disabled="!matches" :loading="working" @click="confirm" />
     </template>
   </AppDialog>

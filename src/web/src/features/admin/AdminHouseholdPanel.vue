@@ -25,6 +25,7 @@ import {
   formatSuspendedToast,
 } from './adminHouseholdsText'
 import { useChangeFailure } from './useChangeFailure'
+import { useUndoOffer } from './useUndoOffer'
 
 const props = defineProps<{
   household: AdminHousehold
@@ -35,6 +36,7 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 
 const toast = useAppToast()
+const { offerUndoFor, takeUndoFor } = useUndoOffer()
 const draft = ref(readDraft(props.household))
 /** The households with a change still running, and of those the ones being saved. */
 const busy = reactive(new Set<string>())
@@ -142,17 +144,17 @@ async function toggleSuspension() {
   if (busy.has(id)) return
   busy.add(id)
   failure.value = null
-  if (suspended) toast.takeUndo()
+  if (suspended) takeUndoFor(id)
   const problem = await changeSuspension(id, suspended ? resume : suspend)
   busy.delete(id)
   if (problem) reportFailure({ id, name }, problem)
   else if (suspended) toast.say(formatResumedToast(name))
-  else toast.offerUndo(formatSuspendedToast(name), () => changeSuspension(id, resume))
+  else offerUndoFor(id, formatSuspendedToast(name), () => changeSuspension(id, resume))
 }
 
 /** Reads the household that is now being deleted, and moves focus to Close if its panel is still open. */
 const buildDeletionShower = (householdId: string) => async () => {
-  toast.takeUndo()
+  takeUndoFor(householdId)
   await props.refresh(householdId)
   await nextTick()
   if (!hasLeft(householdId)) foot.value?.querySelector<HTMLElement>('[data-panel-close]')?.focus()

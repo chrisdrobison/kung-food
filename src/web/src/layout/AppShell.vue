@@ -122,8 +122,8 @@ const tabItems = computed(() =>
             : 'pr-[env(safe-area-inset-right)] pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)]'
       "
     >
-      <!-- The admin side bar is fixed over the left of the page. -->
-      <div :class="{ 'lg:pl-58': route.meta.admin }">
+      <!-- The admin side bar is fixed over the left of the page, and an open side panel over the right. -->
+      <div :class="{ 'lg:pl-58 xl:pr-(--kf-panel-room,0px)': route.meta.admin }">
         <HouseholdDeletionNotices v-if="signedIn && !route.meta.public && !route.meta.fullscreen" />
       </div>
       <SuspendedHousehold v-if="suspended" />

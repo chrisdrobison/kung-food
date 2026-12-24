@@ -108,7 +108,8 @@ describe('making and removing an admin', () => {
     await chooseFromPanel(app, ana.email, 'Remove admin')
     press('Remove admin')
 
-    await vi.waitFor(() => expect(app.where().path).toBe('/'))
+    // The start page loads its code the first time, which can pass a second on a cold cache.
+    await vi.waitFor(() => expect(app.where().path).toBe('/'), 5000)
   })
 
   it('shows the server’s refusal for the last admin in the dialog', async () => {
@@ -275,5 +276,37 @@ describe('a role change and its row', () => {
     release()
 
     await expectToast('ben@example.test: Refused.')
+  })
+})
+
+describe('Cancel on signing in again', () => {
+  it('is held only while the action runs again', async () => {
+    let finishSignIn = () => {}
+    const signedIn = new Promise<void>((resolve) => (finishSignIn = resolve))
+    let finishChange = () => {}
+    const changed = new Promise<void>((resolve) => (finishChange = resolve))
+    let calls = 0
+    const app = await open({
+      [`POST /api/admin/accounts/${ben.id}/admin`]: async () => {
+        if (++calls === 1) return makeProblemResponse(403, 'sign-in-again', 'Sign in again to continue.')
+        await changed
+        return new Response(null, { status: 204 })
+      },
+      'POST /api/auth/sign-in/finish': async () => (await signedIn, Response.json(ana)),
+    })
+    const findCancel = () => [...findAsked()!.querySelectorAll('button')].find((b) => readText(b) === 'Cancel')!
+    await chooseFromPanel(app, ben.email, 'Make admin')
+    press('Make admin')
+    await vi.waitFor(() => expect(readAskedText()).toContain('Sign in again'))
+    press('Use a passkey')
+    await app.settle()
+    expect(findCancel().disabled).toBe(false)
+
+    finishSignIn()
+
+    await vi.waitFor(() => expect(calls).toBe(2))
+    expect(findCancel().disabled).toBe(true)
+    finishChange()
+    await vi.waitFor(() => expect(findAsked()).toBeNull())
   })
 })

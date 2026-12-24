@@ -45,7 +45,7 @@ Web app, under `src/web/src`: `layout/AdminLayout.vue`, which also turns the col
 - Households: `AdminHouseholdRow.vue`, `AdminHouseholdPanel.vue` (what its fields hold and Save sends is `adminHouseholdDraft.ts`) and `AdminDeleteDialog.vue`.
 - Accounts: `AdminAccountRow.vue`, `AdminAccountPanel.vue` and `AdminRoleDialog.vue`. The panel also opens `features/account/DeleteAccountDialog.vue`, which `features/account/DeleteAccountSection.vue` on `/account` opens too.
 - `AdminActionList.vue` draws the changes on Overview and Activity; `AdminStorageCheckPanel.vue` and `AdminSignUpInvites.vue` are on Overview and Sign-ups.
-- Shared: `AdminPanelAction.vue`, `AdminSignInAgain.vue` (the sign-in step of the role and delete dialogs), `useOpenInAddress.ts` and `useSearchInAddress.ts`.
+- Shared: `AdminPanelAction.vue`, `AdminSignInAgain.vue` (the sign-in step of the role and delete dialogs), `useOpenInAddress.ts`, `useSearchInAddress.ts`, `useChangeFailure.ts` (a refusal that arrives late names what it was for) and `useUndoOffer.ts` (an Undo is taken away only for what it was offered for).
 - `*Source.ts` calls the API and `*Text.ts` holds the words; `adminAmountText.ts` and `adminDateText.ts` write amounts and dates.
 
 The router guard in `features/session/sessionGuard.ts` shows `pages/NotFoundPage.vue` to anyone who is not an admin.

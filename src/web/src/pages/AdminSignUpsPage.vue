@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import AdminSignUpInvites from '@/features/admin/AdminSignUpInvites.vue'
 import { loadSignUps, saveSignUps, type SignUpChoice } from '@/features/admin/adminSignUpsSource'
 import { groupLabel, infoLabel, infoText, loadFailedText, options, formatSavedNotice } from '@/features/admin/adminSignUpsText'
@@ -15,6 +15,8 @@ const mode = ref<SignUpChoice | null>(null)
 const loadFailed = ref(false)
 const failure = ref<string | null>(null)
 useErrorToast(failure)
+let left = false
+onBeforeUnmount(() => (left = true))
 
 onMounted(async () => {
   try {
@@ -35,7 +37,9 @@ async function choose(next: string | undefined) {
     toast.say(formatSavedNotice(chosen))
   } catch (error) {
     mode.value = before
-    failure.value = toFailure(error).message
+    const message = toFailure(error).message
+    if (left) toast.fail(message)
+    else failure.value = message
   }
 }
 </script>

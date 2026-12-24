@@ -49,11 +49,22 @@ watch([readSearch, readSort, () => parsePageFromAddress(route.query.page)], load
 /** The household of the panel; it stays while the panel slides away. */
 const shown = shallowRef<AdminHousehold | null>(null)
 
-/** Reads one household into the panel; answers whether it was read. */
+/** Puts what was just read into its row, and into the panel if that is the household it shows or is to show. */
+function showReadHousehold(household: AdminHousehold) {
+  if (list.value) list.value = { ...list.value, households: list.value.households.map((row) => (row.id === household.id ? household : row)) }
+  if (openId.value === household.id || shown.value?.id === household.id) shown.value = household
+}
+
+/** The latest read of each household, so an older answer that comes later is dropped. */
+const reads = new Map<string, number>()
+
+/** Reads one household; answers whether it was read. */
 async function readHousehold(id: string, quiet = false) {
+  const mine = (reads.get(id) ?? 0) + 1
+  reads.set(id, mine)
   try {
     const household = await loadAdminHousehold(id)
-    if (openId.value === id) shown.value = household
+    if (reads.get(id) === mine) showReadHousehold(household)
     return true
   } catch (error) {
     if (openId.value !== id) return false
@@ -74,8 +85,10 @@ watch(
       return
     }
     const row = list.value?.households.find((household) => household.id === id)
-    if (row) shown.value = row
-    else if ((list.value || failed.value) && shown.value?.id !== id && asked !== id) {
+    if (row) {
+      shown.value = row
+      asked = ''
+    } else if ((list.value || failed.value) && shown.value?.id !== id && asked !== id) {
       asked = id
       void readHousehold(id)
     }

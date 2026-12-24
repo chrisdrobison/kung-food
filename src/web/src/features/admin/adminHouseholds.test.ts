@@ -928,3 +928,120 @@ describe('what the panel does not carry over', () => {
     expect(findRequests(app, 'GET', '/api/admin/households')).toHaveLength(1)
   })
 })
+
+describe('what was last read of a household', () => {
+  const listOf = (households: AdminHousehold[]) => Response.json({ households, total: households.length, page: 1, pageSize: 50 })
+
+  it('stays on its row when the list could not be read again', async () => {
+    let suspended = false
+    let failures = 0
+    const app = await open('/admin/households', undefined, {
+      'GET /api/admin/households': () =>
+        suspended && failures++ === 0 ? makeProblemResponse(500, 'server-error', 'Broken.') : listOf([makeHousehold({ suspended })]),
+      [`GET /api/admin/households/${id}`]: () => Response.json(makeHousehold({ suspended })),
+      [`PUT /api/admin/households/${id}/suspended`]: () => ((suspended = true), done()),
+    })
+    await openPanel(app)
+    press('Suspend')
+    await vi.waitFor(() => expect(findButton('Resume')).toBeDefined())
+    app.router.back()
+    await vi.waitFor(() => expect(findPanel()).toBeNull())
+
+    app.router.forward()
+    await vi.waitFor(() => expect(findPanel()).not.toBeNull())
+
+    expect(findButton('Resume')).toBeDefined()
+  })
+
+  it('is shown when a household off the page is reopened after a change made while closed', async () => {
+    let suspended = false
+    const gate = makeGate()
+    const app = await open('/admin/households', () => [makeBirch()], {
+      [`GET /api/admin/households/${id}`]: () => Response.json(makeHousehold({ suspended })),
+      [`PUT /api/admin/households/${id}/suspended`]: async () => (await gate.passed, (suspended = true), done()),
+    })
+    await app.router.push(`/admin/households?open=${id}`)
+    await vi.waitFor(() => expect(findButton('Suspend')).toBeDefined())
+    press('Suspend')
+    await app.settle()
+    app.router.back()
+    await vi.waitFor(() => expect(findPanel()).toBeNull())
+    gate.release()
+    await expectToast('Alder is suspended.')
+
+    app.router.forward()
+
+    await vi.waitFor(() => expect(findButton('Resume')).toBeDefined())
+  })
+
+  it('is not replaced by an older read that answers later', async () => {
+    const gate = makeGate()
+    let reads = 0
+    const app = await open('/admin/households', () => [makeBirch()], {
+      [`GET /api/admin/households/${id}`]: async () => {
+        const read = ++reads
+        if (read === 2) await gate.passed
+        return Response.json(makeHousehold({ suspended: read > 2 }))
+      },
+      [`PUT /api/admin/households/${id}/suspended`]: done,
+    })
+    await app.router.push(`/admin/households?open=${id}`)
+    await vi.waitFor(() => expect(findButton('Suspend')).toBeDefined())
+    press('Suspend')
+    await vi.waitFor(() => expect(reads).toBe(2))
+    findRows(app)[0]!.click()
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('Birch'))
+    await app.router.push(`/admin/households?open=${id}`)
+    await vi.waitFor(() => expect(findButton('Resume')).toBeDefined())
+
+    gate.release()
+    await expectToast('Alder is suspended.')
+
+    expect(findButton('Resume')).toBeDefined()
+  })
+})
+
+describe('an Undo of another household', () => {
+  it('stays when a deletion of this one finishes', async () => {
+    const gate = makeGate()
+    let suspended = false
+    const app = await open('/admin/households', () => [makeHousehold({ suspended: true }), makeBirch({ suspended })], {
+      [`POST /api/admin/households/${id}/deletion`]: async () => (await gate.passed, accepted()),
+      [`PUT /api/admin/households/${birchId}/suspended`]: () => ((suspended = true), done()),
+    })
+    await openPanel(app)
+    await confirmDeletion(app)
+    app.router.back()
+    await vi.waitFor(() => expect(findPanel()).toBeNull())
+    await openPanel(app, 1)
+    press('Suspend')
+    await vi.waitFor(() => expect(findUndo()).toBeDefined())
+    const reads = findRequests(app, 'GET', '/api/admin/households').length
+
+    gate.release()
+    await vi.waitFor(() => expect(findRequests(app, 'GET', '/api/admin/households').length).toBeGreaterThan(reads))
+    await app.settle()
+
+    expect(findUndo()).toBeDefined()
+  })
+
+  it('stays when Resume is pressed on this one', async () => {
+    let suspended = false
+    let birchSuspended = true
+    const app = await open('/admin/households', () => [makeHousehold({ suspended }), makeBirch({ suspended: birchSuspended })], {
+      [`PUT /api/admin/households/${id}/suspended`]: () => ((suspended = true), done()),
+      [`DELETE /api/admin/households/${birchId}/suspended`]: () => ((birchSuspended = false), done()),
+    })
+    await openPanel(app)
+    press('Suspend')
+    await vi.waitFor(() => expect(findUndo()).toBeDefined())
+    findRows(app)[1]!.click()
+    await vi.waitFor(() => expect(readText(findPanel())).toContain('Birch'))
+
+    press('Resume')
+    await vi.waitFor(() => expect(findButton('Suspend')).toBeDefined())
+    await app.settle()
+
+    expect(findUndo()).toBeDefined()
+  })
+})

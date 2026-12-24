@@ -19,6 +19,7 @@ const session = useSessionStore()
 const methods = useSignInMethodsStore()
 
 const working = ref(false)
+const retrying = ref(false)
 const password = ref('')
 
 const passkeys = computed(() => Number(methods.methods?.passkeys ?? 0) > 0)
@@ -42,7 +43,9 @@ async function handleSignedInAgain(result: Awaited<ReturnType<typeof session.sig
   if (left || !open.value) return
   working.value = true
   failure.value = null
+  retrying.value = true
   const outcome = await props.attempt()
+  retrying.value = false
   working.value = false
   if (outcome === 'sign-in-again') failure.value = 'Could not confirm your sign-in. Try again.'
 }
@@ -80,7 +83,7 @@ async function signInWithPassword() {
       <AppButton v-if="methods.googleLinked" label="Continue with Google" variant="secondary" external :to="googleReturn" />
     </div>
     <template #actions>
-      <AppButton label="Cancel" variant="secondary" @click="open = false" />
+      <AppButton label="Cancel" variant="secondary" :disabled="retrying" @click="open = false" />
     </template>
   </AppDialog>
 </template>

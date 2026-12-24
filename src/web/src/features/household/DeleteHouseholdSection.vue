@@ -22,6 +22,6 @@ const blocked = computed(() => !!props.offline || !online.value)
       <p class="min-w-0 flex-1 basis-56 text-ink-muted">{{ sectionText }}</p>
       <AppButton variant="danger" :label="deleteHouseholdLabel" :disabled="blocked" data-delete-household-open @click="open = true" />
     </div>
-    <DeleteHouseholdDialog v-if="open" v-model:open="open" :household-id="household.id" @deleted="view.load()" />
+    <DeleteHouseholdDialog v-if="open" v-model:open="open" :household-id="household.id" :after-change="() => view.load()" />
   </AccountSection>
 </template>

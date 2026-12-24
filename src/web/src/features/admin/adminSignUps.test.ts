@@ -98,6 +98,19 @@ describe('the Sign-ups page', () => {
     expect(document.body.textContent).not.toContain('Sign-ups are invite only.')
   })
 
+  it('tells of a refusal that arrives after the page was left', async () => {
+    let release = () => {}
+    const passed = new Promise<void>((resolve) => (release = resolve))
+    const app = await open({ 'PUT /api/admin/sign-ups': async () => (await passed, makeProblemResponse(500, 'server-error', 'Not changed.')) })
+    findAllRadios(app)[0]!.click()
+    await app.settle()
+    await app.router.push('/admin/limits')
+
+    release()
+
+    await vi.waitFor(() => expect(readToasts()).toEqual(['Not changed.']))
+  })
+
   it('says so when the setting cannot be loaded', async () => {
     const app = await open({ 'GET /api/admin/sign-ups': () => makeProblemResponse(500, 'server-error', 'Something went wrong.') })
 

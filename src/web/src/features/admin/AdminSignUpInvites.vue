@@ -51,7 +51,11 @@ const notSent = ref(false)
 const linkFor = ref('')
 /** Goes up each time the panel closes, so an answer can tell it is for an earlier one. */
 let closings = 0
-onBeforeUnmount(() => closings++)
+let left = false
+onBeforeUnmount(() => {
+  left = true
+  closings++
+})
 /** The invite whose link is shown. */
 let shownInvite: string | null = null
 
@@ -125,7 +129,9 @@ async function cancel(id: string) {
     if (loaded.value) loaded.value = { ...loaded.value, invites: loaded.value.invites.filter((i) => i.id !== id) }
     if (link.value && id === shownInvite) making.value = false
   } catch (error) {
-    failure.value = toFailure(error).message
+    const message = toFailure(error).message
+    if (left) toast.fail(message)
+    else failure.value = message
   } finally {
     working.value = false
   }

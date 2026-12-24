@@ -378,3 +378,35 @@ describe('an invite made and then changed', () => {
     expect(findAllRows(app)).toHaveLength(2)
   })
 })
+
+describe('cancelling another invite', () => {
+  it('leaves the panel and its link alone', async () => {
+    invites = [cy]
+    const app = await open({ 'DELETE /api/admin/sign-up-invites/i-1': () => new Response(null, { status: 204 }) })
+    await openForm(app)
+    press('Make the link')
+    await app.settle()
+
+    ;[...findAllRows(app)[0]!.querySelectorAll('button')].at(-1)!.click()
+    await app.settle()
+
+    expect(findAllRows(app)).toHaveLength(1)
+    expect(linkField()?.value).toBe(`${window.location.origin}/register#${made.token}`)
+  })
+
+  it('tells of a refusal that arrives after the page was left', async () => {
+    invites = [cy]
+    let release = () => {}
+    const passed = new Promise<void>((resolve) => (release = resolve))
+    const app = await open({
+      'DELETE /api/admin/sign-up-invites/i-1': async () => (await passed, makeProblemResponse(500, 'server-error', 'Not cancelled.')),
+    })
+    findAllRows(app)[0]!.querySelector('button')!.click()
+    await app.settle()
+    await app.router.push('/admin/limits')
+
+    release()
+
+    await expectToast('Not cancelled.')
+  })
+})
