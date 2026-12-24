@@ -3,7 +3,9 @@ import { computed, nextTick, ref } from 'vue'
 import type { NewPlannedMeal, PantryUseRowDetail, PlannedMealDetail } from '@/api'
 import CookLogDialog from '@/features/cookLog/CookLogDialog.vue'
 import { formatScaleText } from '@/features/cookLog/cookLog'
-import PantryUseStep from '@/features/pantry/PantryUseStep.vue'
+import PantryUseButtons from '@/features/pantry/PantryUseButtons.vue'
+import PantryUseRows from '@/features/pantry/PantryUseRows.vue'
+import { usePantryUse } from '@/features/pantry/usePantryUse'
 import PlanAddDialog from '@/features/planning/PlanAddDialog.vue'
 import PlanLeftoversDialog from '@/features/planning/PlanLeftoversDialog.vue'
 import { compareByPlace, getMealName } from '@/features/planning/plannedMeals'
@@ -89,13 +91,13 @@ async function focusNext() {
   findNextFocus()?.focus()
 }
 
-const leftRows = ref<PantryUseRowDetail[]>([])
+const pantryUse = usePantryUse()
 const leftOpen = ref(false)
 
 async function finishAnswer(left: PantryUseRowDetail[]) {
   await tonight.load()
   if (left.length === 0) return focusNext()
-  leftRows.value = left
+  pantryUse.begin(left)
   leftOpen.value = true
 }
 
@@ -235,8 +237,11 @@ async function reloadAfterSheet() {
       :focus-after-close="findNextFocus"
       @saved="reloadAfterSheet"
     />
-    <AppSidePanel v-model:open="leftOpen" title="What is left?" :focus-after-close="findNextFocus">
-      <PantryUseStep :rows="leftRows" @close="leftOpen = false" />
+    <AppSidePanel v-model:open="leftOpen" title="What is left?" description="Changes your pantry." :focus-after-close="findNextFocus">
+      <PantryUseRows :form="pantryUse" />
+      <template #foot>
+        <PantryUseButtons :form="pantryUse" @close="leftOpen = false" />
+      </template>
     </AppSidePanel>
   </div>
 </template>

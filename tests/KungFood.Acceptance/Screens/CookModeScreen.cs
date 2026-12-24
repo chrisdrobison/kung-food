@@ -22,15 +22,14 @@ public sealed class CookModeScreen(Device device)
 
     public async Task ChangeScaleAsync(string label)
     {
-        await Page.Locator("[data-scale-button]").ClickAsync();
-        var sheet = Page.GetByRole(AriaRole.Dialog);
-        var option = sheet
-            .Locator("[role=radiogroup][aria-label=Scale] label")
+        var scale = Page.Locator("[data-scale-button]");
+        await scale.ClickAsync();
+        var option = Page.Locator("[role=radiogroup][aria-label=Scale] label")
             .Filter(new() { HasText = label });
         await option.ClickAsync();
         await Expect(option.GetByRole(AriaRole.Radio)).ToHaveAttributeAsync("aria-checked", "true");
-        await device.Page.Keyboard.PressAsync("Escape");
-        await Expect(sheet).ToHaveCountAsync(0);
+        await scale.ClickAsync();
+        await Expect(scale).ToHaveAttributeAsync("aria-expanded", "false");
     }
 
     public async Task OpenAsync()
@@ -40,6 +39,13 @@ public sealed class CookModeScreen(Device device)
             .GetByRole(AriaRole.Link, new() { Name = "Start cooking", Exact = true })
             .ClickAsync();
         await Expect(Heading).ToBeVisibleAsync();
+    }
+
+    public async Task StartCookingAsync()
+    {
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Start cooking", Exact = true })
+            .ClickAsync();
+        await Expect(Heading).ToContainTextAsync("Step 1 of");
     }
 
     public async Task GoToNextAsync(int times)
@@ -58,82 +64,85 @@ public sealed class CookModeScreen(Device device)
 
     public async Task ShouldListAsync(string ingredient, string amount)
     {
-        var line = Page.Locator("[data-step-ingredient]").Filter(new() { HasText = ingredient });
+        var line = Page.Locator("[data-cook-ingredient][data-in-step]")
+            .Filter(new() { HasText = ingredient });
         await Expect(line).ToBeVisibleAsync();
         await Expect(line.Locator("[data-amount]")).ToHaveTextAsync(amount);
     }
 
+    private ILocator FindTickBox(string ingredient) =>
+        Page.Locator("[data-cook-ingredient]")
+            .GetByRole(
+                AriaRole.Checkbox,
+                new() { NameRegex = new Regex(Regex.Escape(ingredient)) }
+            );
+
     public async Task TickAsync(string ingredient)
     {
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Ingredients", Exact = true })
-            .ClickAsync();
-        var box = Page.GetByRole(
-            AriaRole.Checkbox,
-            new() { NameRegex = new Regex(Regex.Escape(ingredient)) }
-        );
+        var box = FindTickBox(ingredient);
         await box.CheckAsync();
         await Expect(box).ToBeCheckedAsync();
-        await device.Page.Keyboard.PressAsync("Escape");
-        await Expect(Page.GetByRole(AriaRole.Dialog)).ToHaveCountAsync(0);
     }
 
-    private ILocator Timers => Page.Locator("[data-timer-tray]");
-
-    private ILocator FindTimerRow(string name) =>
-        Timers.Locator($"[data-timer-id][aria-label='{name} timer']");
+    private ILocator FindTimer(string name) =>
+        Page.Locator($"[data-timer-id][aria-label='{name} timer']");
 
     public async Task StartTimerAsync(string label)
     {
         await Page.GetByRole(AriaRole.Button, new() { Name = label, Exact = true }).ClickAsync();
-        await Expect(Timers).ToBeVisibleAsync();
+        await Expect(Page.Locator("[data-cook-timer]")).ToBeVisibleAsync();
+    }
+
+    public async Task GoToTimerAsync(string name)
+    {
+        await FindTimer(name)
+            .GetByRole(AriaRole.Button, new() { NameRegex = new Regex("go to step") })
+            .ClickAsync();
+        await Expect(Page.Locator("[data-cook-timer]")).ToBeVisibleAsync();
     }
 
     public Task ShouldCountDownAsync(string name, int minutes) =>
-        Expect(FindTimerRow(name).Locator("[data-timer-clock]"))
+        Expect(FindTimer(name).Locator("[data-timer-clock]"))
             .ToHaveTextAsync(new Regex($"^({minutes}|{minutes - 1}):\\d\\d$"));
 
     public async Task PauseTimerAsync(string name)
     {
-        await FindTimerRow(name)
+        await FindTimer(name)
             .GetByRole(AriaRole.Button, new() { Name = $"Pause {name} timer" })
             .ClickAsync();
-        await Expect(FindTimerRow(name)).ToHaveAttributeAsync("data-timer-state", "paused");
+        await Expect(FindTimer(name)).ToHaveAttributeAsync("data-timer-state", "paused");
     }
 
     public Task ShouldBePausedAsync(string name) =>
-        Expect(FindTimerRow(name)).ToHaveAttributeAsync("data-timer-state", "paused");
+        Expect(FindTimer(name)).ToHaveAttributeAsync("data-timer-state", "paused");
 
     public async Task CancelTimerAsync(string name)
     {
-        await FindTimerRow(name)
+        await FindTimer(name)
             .GetByRole(AriaRole.Button, new() { Name = $"Cancel {name} timer" })
             .ClickAsync();
-        await Expect(Timers).ToHaveCountAsync(0);
+        await Expect(Page.Locator("[data-timer-id]")).ToHaveCountAsync(0);
     }
 
     public async Task LeaveAsync()
     {
-        await Page.GetByRole(AriaRole.Link, new() { Name = "Close", Exact = true }).ClickAsync();
+        await Page.GetByRole(AriaRole.Link, new() { Name = "Close cook mode", Exact = true })
+            .ClickAsync();
         await Expect(Page).ToHaveCountAsync(0);
     }
 
     public async Task FinishAsync()
     {
         await Page.GetByRole(AriaRole.Button, new() { Name = "Finish", Exact = true }).ClickAsync();
+        await Expect(Heading).ToHaveTextAsync("How was it?");
+    }
+
+    public async Task ChooseLaterAsync()
+    {
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Later", Exact = true }).ClickAsync();
         await Expect(Page).ToHaveCountAsync(0);
     }
 
-    public async Task ShouldHaveTickedAsync(string ingredient)
-    {
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Ingredients", Exact = true })
-            .ClickAsync();
-        await Expect(
-                Page.GetByRole(
-                    AriaRole.Checkbox,
-                    new() { NameRegex = new Regex(Regex.Escape(ingredient)) }
-                )
-            )
-            .ToBeCheckedAsync();
-        await device.Page.Keyboard.PressAsync("Escape");
-    }
+    public Task ShouldHaveTickedAsync(string ingredient) =>
+        Expect(FindTickBox(ingredient)).ToBeCheckedAsync();
 }

@@ -21,8 +21,7 @@ public sealed class TonightScreen(Device device)
 
     public async Task SaveCookFromCookModeAsync()
     {
-        await device.Page.Locator("[data-cook-mode] [data-cooked-this]").ClickAsync();
-        await device.Page.Locator("[data-cook-log-save]").ClickAsync();
-        await Expect(device.Page.Locator("[data-cook-log-form]")).ToHaveCountAsync(0);
+        await device.Page.Locator("[data-cook-mode] [data-cook-log-save]").ClickAsync();
+        await Expect(device.Page.Locator("[data-cook-mode]")).ToHaveCountAsync(0);
     }
 }

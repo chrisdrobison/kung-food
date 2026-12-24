@@ -14,4 +14,4 @@
 
 ## Where things are
 
-`CookLogController` serves `/recipes/{r}/cook-log`. Web app: `features/cookLog/` (`CookHistoryPanel.vue` on the recipe page, [ADR 0173](../../../doc/decisions/0173-the-recipe-page-and-how-it-went.md); `CookLogDialog.vue` in cook mode, on the plan and on the recipe list, which takes a planned meal's date, scale and eaters. Both use one form, `useCookLogForm.ts`, and after a new cook go on to the pantry's "What is left?" step, [ADR 0104](../../../doc/decisions/0104-what-is-left-after-cooking.md)).
+`CookLogController` serves `/recipes/{r}/cook-log`. Web app: `features/cookLog/` (`CookHistoryPanel.vue` on the recipe page, [ADR 0173](../../../doc/decisions/0173-the-recipe-page-and-how-it-went.md); `CookLogDialog.vue` on Tonight, the plan and the recipe list, which takes a planned meal's date, scale and eaters; cook mode's own "How was it?" screen, `features/recipe/cook/CookHow.vue`. All use one form, `useCookLogForm.ts`, and after a new cook go on to the pantry's "What is left?" step, [ADR 0104](../../../doc/decisions/0104-what-is-left-after-cooking.md)).

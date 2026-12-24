@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sortByFewestToBuy, formatFitStatus, formatFitWords, sortBySoonestExpiry, formatSimilarFoods, startsTicked, formatSuggestion, formatUseSoonStatus, formatUseSoonWords } from './pantryFit'
+import { sortByFewestToBuy, formatFitStatus, formatFitWords, formatNotInHouse, sortBySoonestExpiry, formatSimilarFoods, startsTicked, formatSuggestion, formatUseSoonStatus, formatUseSoonWords } from './pantryFit'
 
 const makeFit = (missing: string[], unrecognised = 0, substituted: string[] = [], useSoon: { name: string; useBy: string }[] = []) => ({
   missing,
@@ -172,5 +172,17 @@ describe('formatSuggestion', () => {
     expect(formatSuggestion(['Yogurt'], null)).toBe('Try yogurt.')
     expect(formatSuggestion(['Milk', 'Lemon juice'], null)).toBe('Try milk and lemon juice.')
     expect(formatSuggestion(['Milk', 'Lemon juice', 'Butter'], 'It will be richer.')).toBe('Try milk, lemon juice and butter. It will be richer.')
+  })
+})
+
+describe('what is not in the house', () => {
+  it.each([
+    [[], ''],
+    [['Lemongrass'], 'Not in the house: lemongrass.'],
+    [['Lemongrass', 'Eggplant'], 'Not in the house: lemongrass and eggplant.'],
+    [['Rice', 'Basil', 'Lime'], 'Not in the house: rice, basil and lime.'],
+    [['Rice', 'Basil', 'Lime', 'Chilli', 'Sugar'], 'Not in the house: rice, basil, lime and 2 more.'],
+  ])('names %j', (missing, words) => {
+    expect(formatNotInHouse(missing)).toBe(words)
   })
 })

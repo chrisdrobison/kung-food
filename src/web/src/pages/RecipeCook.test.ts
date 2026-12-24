@@ -9,7 +9,7 @@ import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { readScaleWords } from '@/test/recipeToolbar'
 import { household, householdId, linkedSoup, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
-import { findDialog, findRequests } from '@/test/queries'
+import { findDialog, findRequests, readText } from '@/test/queries'
 import { setVisibility } from '@/test/pageVisibility'
 
 const recipePath = `GET /api/households/${householdId}/recipes/${soupId}`
@@ -23,9 +23,9 @@ const cookPath = (query = '') => `/recipes/${soupId}/cook${query}`
 
 const mounted: { unmount: () => void }[] = []
 
-async function openCook(query = '', detail: RecipeDetail = linkedSoup, table: Record<string, () => Response> = buildAnswerRoutes(detail)) {
-  stubViewport(390)
-  stubContainerWidth(390)
+async function openCook(query = '?step=1', detail: RecipeDetail = linkedSoup, table: Record<string, () => Response> = buildAnswerRoutes(detail), width = 390) {
+  stubViewport(width)
+  stubContainerWidth(width)
   const app = await mountRoutedApp(cookPath(query), table, true)
   await vi.waitFor(() => expect(app.root.querySelector('[data-cook-mode], h1')).not.toBeNull())
   await vi.waitFor(() => expect(app.root.textContent).not.toContain('Loading recipe'))
@@ -54,19 +54,28 @@ const readStepIngredients = (app: Mounted) =>
     li.querySelector('[data-amount]')!.textContent!.trim(),
     li.querySelector('[data-name]')!.textContent!.trim(),
   ])
-const scaleButton = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-scale-button]')!
-const openScale = async (app: Mounted) => {
-  scaleButton(app).focus()
-  scaleButton(app).click()
-  await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+const named = (label: string) => document.body.querySelector<HTMLElement>(`[aria-label="${label}"]`)!
+const clickNamed = async (label: string) => {
+  expect(named(label), label).not.toBeNull()
+  named(label).click()
+  await flushPromises()
 }
-const chooseScale = async (label: string) => {
-  const radio = [...findDialog()!.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="Scale"] [role="radio"]')].find(
+const scaleButton = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-scale-button]')!
+const shownServings = () => readText(document.body.querySelector('[data-servings-shown]'))
+const openScale = async (app: Mounted) => {
+  scaleButton(app).click()
+  await flushPromises()
+}
+const chooseIn = async (group: string, label: string) => {
+  const radio = [...document.body.querySelectorAll<HTMLElement>(`[role="radiogroup"][aria-label="${group}"] [role="radio"]`)].find(
     (r) => r.closest('label')?.textContent?.trim() === label,
   )
   radio!.click()
   await flushPromises()
 }
+const chooseScale = (label: string) => chooseIn('Scale', label)
+const inStep = (app: Mounted) => [...app.root.querySelectorAll('[data-cook-ingredient][data-in-step]')].map((li) => readText(li))
+const startCooking = (app: Mounted) => click(app, 'Start cooking')
 const announced = (app: Mounted) => app.root.querySelector('[data-cook-announcement]')!.textContent!.trim()
 const setView = (scale: string, units = 'us') => localStorage.setItem(`kf-recipe-view:${soupId}`, JSON.stringify({ scale, units }))
 
@@ -168,40 +177,43 @@ describe('cook mode', () => {
     expect(heading(app)).toBe('Step 2 of 3')
   })
 
-  it('disables Back on the first step and makes Next into Finish on the last, which returns to the recipe', async () => {
+  it('goes to Get ready with Back on the first step, and makes Next into Finish on the last', async () => {
     const app = await openCook()
-    expect(app.button('Back').disabled).toBe(true)
+    await click(app, 'Back')
+    expect(heading(app)).toBe('Lentil soup')
+    await startCooking(app)
     await click(app, 'Next')
     await click(app, 'Next')
     expect(app.button('Next')).toBeUndefined()
     await click(app, 'Finish')
-    await vi.waitFor(() => expect(app.where().path).toBe(`/recipes/${soupId}`))
+    expect(heading(app)).toBe('How was it?')
   })
 
   it('reports progress with an accessible name and value', async () => {
     const app = await openCook()
     await click(app, 'Next')
     const bar = app.root.querySelector('[role="progressbar"]')!
+    expect([...bar.children].map((part) => part.hasAttribute('data-reached'))).toEqual([true, true, false])
     expect(bar.getAttribute('aria-label')).toBe('Progress through the steps')
     expect(bar.getAttribute('aria-valuenow')).toBe('2')
     expect(bar.getAttribute('aria-valuemax')).toBe('3')
     expect(bar.getAttribute('aria-valuetext')).toBe('Step 2 of 3')
   })
 
-  it('moves with the arrow keys and the page keys, and stays inside the steps', async () => {
+  it('moves with the arrow keys and the page keys, Get ready counted, and finishes with none of them', async () => {
     const app = await openCook()
     await press('ArrowLeft')
-    expect(heading(app)).toBe('Step 1 of 3')
+    expect(heading(app)).toBe('Lentil soup')
+    await press('ArrowLeft')
     await press('ArrowRight')
-    expect(heading(app)).toBe('Step 2 of 3')
+    expect(heading(app)).toBe('Step 1 of 3')
+    await press('PageDown')
     await press('PageDown')
     expect(heading(app)).toBe('Step 3 of 3')
     await press('ArrowRight')
     expect(heading(app)).toBe('Step 3 of 3')
     await press('PageUp')
     expect(heading(app)).toBe('Step 2 of 3')
-    await press('ArrowLeft')
-    expect(heading(app)).toBe('Step 1 of 3')
   })
 
   it('moves focus to the step heading and announces the step politely when it changes', async () => {
@@ -262,11 +274,11 @@ describe('swiping', () => {
 })
 
 describe('the ingredients of a step', () => {
-  it('lists the linked lines with their amounts, and marks the mention with its amount inline', async () => {
+  it('lists the linked lines with their amounts, and marks the mention in bold with no amount in the text', async () => {
     const app = await openCook()
     expect(readStepIngredients(app)).toEqual([['1 tbsp', 'olive oil']])
-    expect(text(app)).toBe('Warm the oil (1 tbsp).')
-    expect(app.root.querySelector('[data-step-link]')!.textContent).toBe('oil')
+    expect(text(app)).toBe('Warm the oil.')
+    expect(app.root.querySelector('strong[data-step-link]')!.textContent).toBe('oil')
   })
 
   it('scales the amounts by the factor chosen on the recipe page', async () => {
@@ -276,8 +288,6 @@ describe('the ingredients of a step', () => {
       ['1 to 2 tsp', 'chilli flakes'],
       ['⅔ cup', 'flour, sifted'],
     ])
-    expect(text(app)).toBe('Add chilli (1 to 2 tsp) and flour (⅔ cup).')
-    expect(scaleButton(app).textContent!.trim()).toBe('Scale: 2×')
   })
 
   it('uses the units chosen on the recipe page', async () => {
@@ -286,33 +296,84 @@ describe('the ingredients of a step', () => {
     expect(readStepIngredients(app)).toEqual([['30 mL', 'olive oil']])
   })
 
-  it('names the servings on the scale button when the recipe has a yield', async () => {
-    setView('3')
-    const yielding = { ...linkedSoup, yield: { amount: { numerator: 3, denominator: 1 }, amountTo: null, unit: 'servings' } } as RecipeDetail
-    const app = await openCook('', yielding)
-    expect(scaleButton(app).textContent!.trim()).toBe('Scale: 9 servings')
-  })
-
   it('shows no list and no empty heading for a step with no linked ingredients', async () => {
     const app = await openCook('?step=3')
     expect(app.root.querySelector('[data-step-ingredients]')).toBeNull()
     expect(app.root.querySelector('[data-step-ingredient]')).toBeNull()
+  })
+
+  it('makes them stand out in the column on a wide screen, with no list under the step, and scrolls to the first', async () => {
+    const scrolled = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrolled })
+    const app = await openCook('?step=1', linkedSoup, buildAnswerRoutes(), 1280)
+
+    await click(app, 'Next')
+
+    expect(inStep(app)).toEqual(['⅓ cup flour, sifted', '½ to 1 tsp chilli flakes'])
+    expect(app.root.querySelector('[data-step-ingredients]')).toBeNull()
+    await vi.waitFor(() => expect(scrolled.mock.contexts.at(-1)).toBe(app.root.querySelector('[data-cook-ingredient][data-in-step]')))
+    delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+  })
+
+  it('says what comes next at the foot, but not on the last step', async () => {
+    const app = await openCook()
+    expect(readText(app.root.querySelector('[data-next-line]'))).toBe('Then add chilli and flour')
+    await click(app, 'Next')
+    await click(app, 'Next')
+    expect(app.root.querySelector('[data-next-line]')).toBeNull()
+  })
+})
+
+describe('Get ready', () => {
+  const fitPath = `GET /api/households/${householdId}/pantry/recipes/${soupId}`
+  const fit = () => Response.json({ stocked: true, missing: ['Lemongrass', 'Small eggplant'], substituted: [], unrecognised: 0, useSoon: [], lines: [] })
+
+  it('is where cook mode opens, with no step in the address, and leads to step 1', async () => {
+    const app = await openCook('')
+    expect(heading(app)).toBe('Lentil soup')
+    expect(app.where().query.step).toBeUndefined()
+    expect(app.root.querySelector('[role="progressbar"]')).toBeNull()
+    expect([...app.root.querySelectorAll('[data-cook-ingredient]')]).toHaveLength(6)
+    expect(app.root.textContent).toContain('Get these out')
+    await startCooking(app)
+    expect(heading(app)).toBe('Step 1 of 3')
+    await vi.waitFor(() => expect(app.where().query.step).toBe('1'))
+    await click(app, 'Back')
+    await vi.waitFor(() => expect(app.where().query.step).toBeUndefined())
+  })
+
+  it('names the foods the pantry says to buy', async () => {
+    const app = await openCook('', linkedSoup, { ...buildAnswerRoutes(), [fitPath]: fit })
+    await vi.waitFor(() => expect(readText(app.root.querySelector('[data-not-in-house]'))).toBe('Not in the house: lemongrass and small eggplant.'))
+  })
+
+  it('has the note from last time, and no pantry line with no connection', async () => {
+    const cooked = { ...linkedSoup, cookLog: { lastCookedOn: '2026-12-17', timesCooked: 1, verdicts: [], lastNote: { text: 'Less salt.', cookedOn: '2026-12-17' } } } as RecipeDetail
+    const app = await openCook('', cooked, buildAnswerRoutes(cooked))
+    expect(app.root.querySelector('[data-last-note]')!.textContent).toContain('Less salt.')
+    expect(app.root.querySelector('[data-not-in-house]')).toBeNull()
+  })
+
+  it('tells a wide screen to tick things off in the column', async () => {
+    const app = await openCook('', linkedSoup, buildAnswerRoutes(), 1280)
+    expect(app.root.textContent).toContain('Tick things off as you get them out.')
+    expect(app.root.textContent).not.toContain('Get these out')
   })
 })
 
 describe('all the ingredients', () => {
   const panel = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
   const findAllBoxes = () => [...document.body.querySelectorAll<HTMLElement>('[data-cook-ingredient] [role="checkbox"]')]
-  const open = async (app: Mounted) => {
-    app.button('Ingredients').focus()
-    await click(app, 'Ingredients')
+  const open = async () => {
+    named('All ingredients').focus()
+    await clickNamed('All ingredients')
     await vi.waitFor(() => expect(panel()).not.toBeNull())
   }
 
   it('opens a grouped list with scaled amounts, inside the night scope', async () => {
     setView('2')
-    const app = await openCook()
-    await open(app)
+    await openCook()
+    await open()
     expect(panel()!.closest('.kf-night')).not.toBeNull()
     expect([...panel()!.querySelectorAll('h3')].map((h) => h.textContent?.trim())).toEqual(['Soup', 'Finish'])
     expect(findAllBoxes()).toHaveLength(6)
@@ -322,23 +383,23 @@ describe('all the ingredients', () => {
 
   it('keeps the ticks across step changes and returns focus to its button when closed', async () => {
     const app = await openCook()
-    await open(app)
+    await open()
     findAllBoxes()[1]!.click()
     await flushPromises()
     expect(findAllBoxes()[1]!.getAttribute('aria-checked')).toBe('true')
     await press('Escape')
     await vi.waitFor(() => expect(panel()).toBeNull())
     expect(app.where().path).toBe(cookPath())
-    await vi.waitFor(() => expect(document.activeElement).toBe(app.button('Ingredients')))
+    await vi.waitFor(() => expect(document.activeElement).toBe(named('All ingredients')))
     await click(app, 'Next')
-    await open(app)
+    await open()
     expect(findAllBoxes()[1]!.getAttribute('aria-checked')).toBe('true')
     expect(findAllBoxes()[0]!.getAttribute('aria-checked')).toBe('false')
   })
 
   it('does not change step on the arrow keys while the panel is open', async () => {
     const app = await openCook()
-    await open(app)
+    await open()
     await press('ArrowRight')
     expect(heading(app)).toBe('Step 1 of 3')
   })
@@ -364,7 +425,7 @@ describe('keeping the screen on', () => {
   })
 
   it('says once, quietly, that the screen may sleep where the browser has no wake lock', async () => {
-    const app = await openCook()
+    const app = await openCook('')
     expect(app.root.querySelector('[data-wake-note]')!.textContent).toBe('This browser may let the screen sleep.')
     expect(app.root.querySelector('[role="alert"]')).toBeNull()
   })
@@ -413,7 +474,7 @@ describe('where you are', () => {
     await click(first, 'Next')
     await click(first, 'Next')
     first.unmount()
-    const again = await openCook()
+    const again = await openCook('')
     expect(heading(again)).toBe('Step 3 of 3')
     await vi.waitFor(() => expect(again.where().query.step).toBe('3'))
   })
@@ -424,10 +485,10 @@ describe('where you are', () => {
     expect(heading(app)).toBe('Step 2 of 3')
   })
 
-  it('starts again at step 1 when the kept place was saved for another version of the recipe', async () => {
+  it('starts again at Get ready when the kept place was saved for another version of the recipe', async () => {
     sessionStorage.setItem(`kf-cook:${soupId}`, JSON.stringify({ version: 7, step: 3, ticked: ['oil'] }))
-    const app = await openCook()
-    expect(heading(app)).toBe('Step 1 of 3')
+    const app = await openCook('')
+    expect(heading(app)).toBe('Lentil soup')
   })
 
   it('keeps it in session storage, not local storage', async () => {
@@ -437,24 +498,22 @@ describe('where you are', () => {
     expect(Object.keys(localStorage).some((key) => key.startsWith('kf-cook'))).toBe(false)
   })
 
-  it('clears what it kept when the cook finishes', async () => {
+  it('keeps the place while asking how it was, where a reload opens the last step', async () => {
     const app = await openCook('?step=3')
     await click(app, 'Finish')
-    await vi.waitFor(() => expect(app.where().path).toBe(`/recipes/${soupId}`))
-    expect(sessionStorage.getItem(`kf-cook:${soupId}`)).toBeNull()
+    expect(sessionStorage.getItem(`kf-cook:${soupId}`)).toContain('"step":3')
+    expect(app.where().query.step).toBe('3')
   })
 
   it('keeps the ticks for the next visit of the session', async () => {
     const first = await openCook()
-    first.button('Ingredients').focus()
-    await click(first, 'Ingredients')
+    await clickNamed('All ingredients')
     await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).not.toBeNull())
     document.body.querySelector<HTMLElement>('[data-cook-ingredient] [role="checkbox"]')!.click()
     await flushPromises()
     first.unmount()
-    const again = await openCook()
-    again.button('Ingredients').focus()
-    await click(again, 'Ingredients')
+    await openCook()
+    await clickNamed('All ingredients')
     await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).not.toBeNull())
     expect(document.body.querySelector('[data-cook-ingredient] [role="checkbox"]')!.getAttribute('aria-checked')).toBe('true')
   })
@@ -462,9 +521,16 @@ describe('where you are', () => {
 
 describe('leaving', () => {
   it('has a Close control that returns to the recipe', async () => {
+    await openCook('?step=2')
+    expect(named('Close cook mode').getAttribute('href')).toBe(`/recipes/${soupId}`)
+  })
+
+  it('returns to the plan when it was opened from there', async () => {
+    window.history.replaceState({ back: '/plan?week=2026-12-21' }, '')
     const app = await openCook('?step=2')
-    const close = [...app.root.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.trim() === 'Close')!
-    expect(close.getAttribute('href')).toBe(`/recipes/${soupId}`)
+    window.history.replaceState(null, '')
+    await press('Escape')
+    await vi.waitFor(() => expect(app.where().fullPath).toBe('/plan?week=2026-12-21'))
   })
 
   it('returns to the recipe on Escape when no panel is open', async () => {
@@ -512,7 +578,7 @@ describe('offline', () => {
     await vi.waitFor(() => expect(online.root.querySelector('main h1')?.textContent).toBe('Lentil soup'))
     online.unmount()
 
-    const offline = await openCook('', fourSteps, {
+    const offline = await openCook('?step=1', fourSteps, {
       'GET /api/auth/me': () => Response.json(cook),
       'GET /api/households': () => Response.json([household]),
     })
@@ -538,83 +604,64 @@ describe('changing the scale in cook mode', () => {
   }
   const findAllBoxes = () => [...document.body.querySelectorAll<HTMLElement>('[data-cook-ingredient] [role="checkbox"]')]
 
-  it('opens a sheet from a labelled button inside the night scope, moves focus in and returns it on Escape', async () => {
-    const app = await openCook()
-    expect(scaleButton(app).textContent!.trim()).toBe('Scale: 1×')
-    await openScale(app)
-    expect(findDialog()!.closest('.kf-night')).not.toBeNull()
-    await vi.waitFor(() => expect(findDialog()!.contains(document.activeElement)).toBe(true))
-    await press('Escape')
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
-    expect(app.where().path).toBe(cookPath())
-    await vi.waitFor(() => expect(document.activeElement).toBe(scaleButton(app)))
-  })
-
-  it('shows the new amounts in the step and in the whole list at once, and announces the change', async () => {
-    const app = await openCook()
-    await openScale(app)
-    await chooseScale('2×')
-    expect(readStepIngredients(app)).toEqual([['2 tbsp', 'olive oil']])
-    expect(text(app)).toBe('Warm the oil (2 tbsp).')
-    expect(scaleButton(app).textContent!.trim()).toBe('Scale: 2×')
-    expect(announced(app)).toBe('Scale: 2×')
-    await press('Escape')
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
-    app.button('Ingredients').click()
+  const openPanel = async () => {
+    await clickNamed('All ingredients')
     await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    expect(findDialog()!.textContent).toContain('2 tbsp olive oil')
-    expect(findDialog()!.textContent).toContain('⅔ cup flour, sifted')
-  })
+  }
 
-  it('scales by servings when the recipe has a yield', async () => {
-    const app = await openCook('', yielding)
+  it('opens in place from the button named for it, with no second panel', async () => {
+    const app = await openCook('?step=1', linkedSoup, buildAnswerRoutes(), 1280)
+    expect(shownServings()).toBe('1×')
+    expect(scaleButton(app).getAttribute('aria-label')).toBe('Scale and units')
+    expect(scaleButton(app).getAttribute('aria-expanded')).toBe('false')
     await openScale(app)
-    findDialog()!.querySelector<HTMLButtonElement>('[data-stepper-more]')!.click()
-    await flushPromises()
-    expect(scaleButton(app).textContent!.trim()).toBe('Scale: 4 servings')
-    expect(readStepIngredients(app)).toEqual([['1 tbsp + 1 tsp', 'olive oil']])
+    expect(scaleButton(app).getAttribute('aria-expanded')).toBe('true')
+    expect(findDialog()).toBeNull()
+    expect(document.body.querySelector('[data-servings]')).toBeNull()
+    expect(document.body.querySelectorAll('[role="radiogroup"][aria-label="Scale"] [role="radio"]')).toHaveLength(4)
+    await chooseScale('2×')
+    await chooseIn('Units', 'Metric')
+    expect(announced(app)).toBe('Scale: 2×')
+    expect(inStep(app)).toEqual([expect.stringContaining('30 mL')])
   })
 
-  it('offers only the factors when the recipe has no yield', async () => {
-    const app = await openCook()
-    await openScale(app)
-    expect(findDialog()!.querySelector('[data-servings]')).toBeNull()
-    expect(findDialog()!.querySelectorAll('[role="radiogroup"][aria-label="Scale"] [role="radio"]')).toHaveLength(4)
+  it('raises the servings by one from the column, and says what they are', async () => {
+    const app = await openCook('?step=1', yielding, buildAnswerRoutes(yielding), 1280)
+    expect(shownServings()).toBe('3 servings')
+    await clickNamed('More servings')
+    expect(shownServings()).toBe('4 servings')
+    expect(announced(app)).toBe('Scale: 4 servings')
+    expect(inStep(app)).toEqual([expect.stringContaining('1 tbsp + 1 tsp')])
   })
 
-  it('keeps the step, the check-offs and a running timer', async () => {
+  it('keeps the step, the check-offs and a running timer, from the panel on a phone', async () => {
     const app = await openCook('?step=2', timed)
     app.root.querySelector<HTMLElement>('[data-time-button]')!.click()
     await flushPromises()
-    app.button('Ingredients').click()
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    await openPanel()
     findAllBoxes()[0]!.click()
     await flushPromises()
-    await press('Escape')
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
-
-    await openScale(app)
+    await openScale(app.root.querySelector('[data-scale-button]') ? app : ({ root: document.body } as unknown as Mounted))
     await chooseScale('3×')
     await press('Escape')
     await vi.waitFor(() => expect(findDialog()).toBeNull())
 
     expect(heading(app)).toBe('Step 2 of 2')
-    expect(app.root.querySelector('[data-timer-tray] [data-timer-state="running"]')).not.toBeNull()
-    expect(app.root.querySelector('[data-time-button]')!.textContent).toContain('30 minutes')
-    app.button('Ingredients').click()
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    expect(app.root.querySelector('[data-timer-state="running"]')).not.toBeNull()
+    await openPanel()
     expect(findAllBoxes()[0]!.getAttribute('aria-checked')).toBe('true')
+    expect(findDialog()!.textContent).toContain('3 tbsp olive oil')
   })
 
   it('is the scale last chosen when cook mode is opened again and on the recipe page', async () => {
-    const first = await openCook()
+    const first = await openCook('?step=1', linkedSoup, buildAnswerRoutes(), 1280)
     await openScale(first)
     await chooseScale('3×')
     first.unmount()
     mounted.splice(0)
 
     const again = await openCook()
-    expect(scaleButton(again).textContent!.trim()).toBe('Scale: 3×')
+    expect(readStepIngredients(again)).toEqual([['3 tbsp', 'olive oil']])
     expect(readStepIngredients(again)).toEqual([['3 tbsp', 'olive oil']])
     again.unmount()
     mounted.splice(0)
@@ -630,72 +677,134 @@ describe('changing the scale in cook mode', () => {
     online.unmount()
     mounted.splice(0)
 
-    const offline = await openCook('', linkedSoup, {
-      'GET /api/auth/me': () => Response.json(cook),
-      'GET /api/households': () => Response.json([household]),
-    })
+    const offline = await openCook(
+      '?step=1',
+      linkedSoup,
+      { 'GET /api/auth/me': () => Response.json(cook), 'GET /api/households': () => Response.json([household]) },
+      1280,
+    )
     await openScale(offline)
     await chooseScale('2×')
-    expect(readStepIngredients(offline)).toEqual([['2 tbsp', 'olive oil']])
+    expect(inStep(offline)).toEqual([expect.stringContaining('2 tbsp')])
   })
 })
 
-describe('cooking a planned meal', () => {
+describe('how was it, and what is left', () => {
   const week = '2026-12-14'
   const mealId = '99999999-0000-4000-8000-000000000001'
   const logPath = `POST /api/households/${householdId}/recipes/${soupId}/cook-log`
-  const eaters = { [`GET /api/households/${householdId}/eaters`]: () => Response.json([]) }
+  const sam = { id: 'sam', name: 'Sam', avoids: [] }
+  const extra: Record<string, () => Response> = {
+    [`GET /api/households/${householdId}/eaters`]: () => Response.json([sam]),
+  }
+  const requests = (app: Mounted) => findRequests(app, 'POST', logPath.slice('POST '.length))
+  const save = (app: Mounted) => app.root.querySelector<HTMLButtonElement>('[data-cook-log-save]')!
 
-  async function cookLast(query: string, answer: () => Response) {
-    const app = await openCook(query, linkedSoup, {
-      ...buildAnswerRoutes(),
-      ...eaters,
-      [logPath]: answer,
-    })
-    for (let at = 0; at < 10 && !app.root.querySelector('[data-cooked-this]'); at++) await press('ArrowRight')
-    const post = async () => {
-      app.root.querySelector<HTMLButtonElement>('[data-cooked-this]')!.click()
-      await vi.waitFor(() => expect(findDialog()?.querySelector<HTMLButtonElement>('[data-cook-log-save]')?.disabled).toBe(false))
-      findDialog()!.querySelector<HTMLButtonElement>('[data-cook-log-save]')!.click()
-      await flushPromises()
-    }
-    return { app, post }
+  async function finishCooking(query = '', answer: () => Response = () => Response.json({ id: 'e' }), table: Record<string, () => Response> = {}) {
+    const app = await openCook(`?step=3${query}`, linkedSoup, { ...buildAnswerRoutes(), ...extra, [logPath]: answer, ...table })
+    await click(app, 'Finish')
+    await vi.waitFor(() => expect(save(app).disabled).toBe(false))
+    return app
   }
 
-  const requests = (app: Mounted) => findRequests(app, 'POST', logPath.slice('POST '.length))
+  const post = async (app: Mounted) => {
+    save(app).click()
+    await flushPromises()
+  }
 
-  it('takes the scale from the address and answers the meal, after steps and a reload', async () => {
-    const { app, post } = await cookLast(`?scale=2&week=${week}&meal=${mealId}`, () => Response.json({ id: 'e' }))
-    expect(app.where().query).toEqual({ week, meal: mealId, step: app.where().query.step })
+  it('asks who liked it and a note, and neither the date nor the scale', async () => {
+    const app = await finishCooking('&scale=2')
+    expect(heading(app)).toBe('How was it?')
+    expect(app.root.textContent).toContain('Lentil soup, 2×')
+    expect(app.root.querySelector('input[name="cooked-on"]')).toBeNull()
+    expect(app.root.querySelector('input[name="cook-scale"]')).toBeNull()
+    expect(announced(app)).toBe('How was it?')
+  })
 
-    await post()
+  it('records it for today at the scale cooked at, with the verdicts and note, answers the meal and leaves', async () => {
+    const app = await finishCooking(`&scale=2&week=${week}&meal=${mealId}`)
+    await clickNamed('Sam: Loved')
+    app.type(app.root.querySelector<HTMLInputElement>('textarea[name="cook-note"]')!, 'Less salt.')
 
-    await vi.waitFor(() => expect(requests(app)).toHaveLength(1))
-    expect(await requests(app)[0]!.json()).toMatchObject({ scale: { numerator: 2, denominator: 1 }, plannedMeal: { week, mealId } })
-    await vi.waitFor(() => expect(app.where().query.meal).toBeUndefined())
+    await post(app)
+
+    await vi.waitFor(() => expect(app.where().path).toBe(`/recipes/${soupId}`))
+    const today = new Date().toLocaleDateString('en-CA')
+    expect(await requests(app)[0]!.json()).toEqual({
+      cookedOn: today,
+      scale: { numerator: 2, denominator: 1 },
+      note: 'Less salt.',
+      verdicts: [{ eaterId: 'sam', verdict: 'Loved' }],
+      plannedMeal: { week, mealId },
+    })
+    expect(app.where().query.meal).toBeUndefined()
+    expect(sessionStorage.getItem(`kf-cook:${soupId}`)).toBeNull()
   })
 
   it('keeps the cook without the meal when the meal is gone', async () => {
     let answered = 0
-    const { app, post } = await cookLast(`?week=${week}&meal=${mealId}`, () =>
+    const app = await finishCooking(`&week=${week}&meal=${mealId}`, () =>
       answered++ === 0 ? makeProblemResponse(404, 'no-such-planned-meal', 'That meal is gone.') : Response.json({ id: 'e' }),
     )
-
-    await post()
-
+    await post(app)
     await vi.waitFor(() => expect(requests(app)).toHaveLength(2))
     expect(await requests(app)[1]!.json()).not.toHaveProperty('plannedMeal')
   })
 
   it.each([
-    ['a week that is not a Monday', `?week=2026-12-15&meal=${mealId}`],
-    ['a meal that is not an id', `?week=${week}&meal=dinner`],
+    ['a week that is not a Monday', `&week=2026-12-15&meal=${mealId}`],
+    ['a meal that is not an id', `&week=${week}&meal=dinner`],
   ])('ignores %s', async (_, query) => {
-    const { app, post } = await cookLast(query, () => Response.json({ id: 'e' }))
-
-    await post()
-
+    const app = await finishCooking(query)
+    await post(app)
     await vi.waitFor(() => expect(requests(app)).toHaveLength(1))
     expect(await requests(app)[0]!.json()).not.toHaveProperty('plannedMeal')
+  })
+
+  it('records nothing on Later, and opens at Get ready next time', async () => {
+    const app = await finishCooking()
+    await click(app, 'Later')
+    await vi.waitFor(() => expect(app.where().path).toBe(`/recipes/${soupId}`))
+    expect(requests(app)).toHaveLength(0)
+    app.unmount()
+    expect(heading(await openCook(''))).toBe('Lentil soup')
+  })
+
+  it('ignores Escape and the arrow keys', async () => {
+    const app = await finishCooking()
+    await press('Escape')
+    await press('ArrowLeft')
+    expect(heading(app)).toBe('How was it?')
+    expect(app.where().path).toBe(cookPath())
+  })
+
+  it('has Save off with the reason with no connection, and Later still works', async () => {
+    const app = await openCook('?step=3', linkedSoup, { ...buildAnswerRoutes(), ...extra })
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    window.dispatchEvent(new Event('offline'))
+    await click(app, 'Finish')
+    expect(app.root.textContent).toContain('Recording a cook needs a connection.')
+    expect(save(app).disabled).toBe(true)
+    expect(app.root.querySelector('[data-cook-log-form]')).toBeNull()
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(app.root.querySelector('[data-verdict-eater]')).not.toBeNull())
+
+    await click(app, 'Later')
+    await vi.waitFor(() => expect(app.where().path).toBe(`/recipes/${soupId}`))
+  })
+
+  it('goes on to ask what is left when the pantry has something to say, and Skip leaves', async () => {
+    const rows = [{ stockId: 's', name: 'Lentils', locationName: 'Cupboard', before: { state: 'Have' }, after: { state: 'Low' }, estimate: false }]
+    const app = await finishCooking('', undefined, { [`GET /api/households/${householdId}/pantry/recipes/${soupId}/use`]: () => Response.json({ rows }) })
+
+    await post(app)
+
+    await vi.waitFor(() => expect(heading(app)).toBe('What is left?'))
+    expect(app.root.textContent).toContain('Changes your pantry.')
+    expect(app.root.querySelectorAll('[data-pantry-use-row]')).toHaveLength(1)
+    await click(app, 'Skip')
+    await vi.waitFor(() => expect(app.where().path).toBe(`/recipes/${soupId}`))
   })
 })

@@ -62,7 +62,7 @@ const barPairs = [
   { fg: '--kf-mark-ink', bg: '--kf-mark', min: textMin, use: 'avatar and new mark' },
 ].map((pair) => ({ ...pair, themes: appThemes }))
 
-// The initials of the people who gave a verdict.
+// The initials of the people who gave a verdict. Cook mode draws them too; the colours are the same in every theme.
 const personPairs = [1, 2, 3, 4, 5, 6].map((n) => ({
   fg: '--kf-mark-ink',
   bg: `--kf-person-${n}`,
@@ -71,7 +71,7 @@ const personPairs = [1, 2, 3, 4, 5, 6].map((n) => ({
   themes: appThemes,
 }))
 
-// Covers are drawn in the light and dark themes only.
+// Cook mode draws the covers too; the colours are the same in every theme.
 const coverPairs = ['citrus', 'mushroom', 'fish', 'bowl', 'loaf', 'cake', 'poultry', 'meat', 'leaf', 'noodles', 'egg', 'root', 'cup'].map((name) => ({
   fg: `--kf-cover-${name}-ink`,
   bg: `--kf-cover-${name}`,
@@ -80,7 +80,14 @@ const coverPairs = ['citrus', 'mushroom', 'fish', 'bowl', 'loaf', 'cake', 'poult
   themes: appThemes,
 }))
 
+// Cook mode's saffron: the OK button of a finished timer, and the progress and timer bars.
+const cookPairs = [
+  { fg: '--ui-primary', bg: '--kf-on-primary', min: textMin, use: 'label of OK on a finished timer' },
+  { fg: '--ui-primary', bg: '--kf-ground', min: componentMin, use: 'progress bar, timer bar and time button outline' },
+].map((pair) => ({ ...pair, themes: ['cook'] }))
+
 export const pairs = [
+  ...cookPairs,
   ...barPairs,
   ...coverPairs,
   ...personPairs,

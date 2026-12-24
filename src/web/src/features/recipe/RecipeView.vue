@@ -18,7 +18,7 @@ import { useRecipeCookbooks } from '../cookbook/useRecipeCookbooks'
 import CookHistoryPanel from '../cookLog/CookHistoryPanel.vue'
 import { useCookLog } from '../cookLog/useCookLog'
 import RecipeConversations from '../recipeComments/RecipeConversations.vue'
-import { buildCookSteps, formatStepName } from './cook/cookSteps'
+import { buildCookSteps, nameStepTimer } from './cook/cookSteps'
 import { formatSpokenDuration } from './cook/cookTimers'
 import CookTimerTray from './cook/CookTimerTray.vue'
 import type { StepTime } from './cook/stepTimes'
@@ -74,7 +74,8 @@ const cookbooks = useRecipeCookbooks(props.recipe.id, props.recipe.title, !!prop
 const linkedCookbooks = computed(() => (props.offline ? [] : cookbooks.holding))
 
 const steps = buildCookSteps(props.recipe)
-const nameStep = (step: number) => formatStepName(steps, step)
+const ingredientIds = computed(() => new Set(props.recipe.groups.flatMap((group) => group.ingredients.map((ingredient) => ingredient.id))))
+const nameStep = (step: number) => nameStepTimer(steps, (id) => ingredientIds.value.has(id), step)
 const cookTimers = useCookTimers(props.recipe.id, props.recipe.edits, nameStep)
 const announcement = ref('')
 const tray = ref<HTMLElement | null>(null)

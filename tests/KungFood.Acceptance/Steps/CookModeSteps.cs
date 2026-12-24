@@ -20,6 +20,9 @@ public sealed class CookModeSteps(AppScreens screens, RecipeSeeder recipes)
     [When("I open cook mode")]
     public Task WhenIOpenCookMode() => screens.CookMode.OpenAsync();
 
+    [When("I start cooking")]
+    public Task WhenIStartCooking() => screens.CookMode.StartCookingAsync();
+
     [When("I go to the next step {int} times")]
     public Task WhenIGoToTheNextStep(int times) => screens.CookMode.GoToNextAsync(times);
 
@@ -40,6 +43,9 @@ public sealed class CookModeSteps(AppScreens screens, RecipeSeeder recipes)
     [When("I finish cooking")]
     public Task WhenIFinish() => screens.CookMode.FinishAsync();
 
+    [When("I leave saying how it was for later")]
+    public Task WhenILeaveItForLater() => screens.CookMode.ChooseLaterAsync();
+
     [Then("{string} is still ticked in the ingredient list")]
     public Task ThenStillTicked(string ingredient) =>
         screens.CookMode.ShouldHaveTickedAsync(ingredient);
@@ -53,6 +59,9 @@ public sealed class CookModeSteps(AppScreens screens, RecipeSeeder recipes)
     [Then("the timer {string} shows about {int} minutes left")]
     public Task ThenTheTimerShows(string name, int minutes) =>
         screens.CookMode.ShouldCountDownAsync(name, minutes);
+
+    [When("I go to the step of the timer {string}")]
+    public Task WhenIGoToTheTimer(string name) => screens.CookMode.GoToTimerAsync(name);
 
     [When("I pause the timer {string}")]
     public Task WhenIPauseTheTimer(string name) => screens.CookMode.PauseTimerAsync(name);

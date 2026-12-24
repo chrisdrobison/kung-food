@@ -104,3 +104,10 @@ export function formatMultiplier(multiplier: Rational): string {
   const low = { form: 'measure', terms: [{ amount: multiplier }], isExact: true } as const
   return `${renderDisplayed({ kind: 'exact', low, high: null })}×`
 }
+
+/** What cook mode says the recipe makes at a factor: "4 servings", or the factor for a yield with no amount. */
+export function describeCookScale(recipeYield: RecipeYield | undefined, factor: Rational): string {
+  if (!recipeYield?.amount) return formatFactor(factor)
+  const servings = computeServings(recipeYield.amount, factor)
+  return `${formatServingsInput(servings)} ${getServingsUnit(recipeYield, servings)}`
+}

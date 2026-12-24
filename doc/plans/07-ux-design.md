@@ -94,12 +94,13 @@ The light tokens live in `src/web/src/theme.css`, the single source. Role names 
 
 ### Cook mode
 
-- Route `/recipes/:recipeId/cook`, opened by a **Cook** button on the recipe (shown only with steps). No side bar or tab bar; the layout is a fixed full-screen column: a header (Close, title, Ingredients), a thin progress bar, the step area and two large Back and Next buttons (56 px) at the bottom, with the safe-area insets respected.
-- It always wears its own green and saffron tokens and its 44 px control sizes through the `kf-night` scope in `theme.css`, whatever the app's theme; `check:contrast` resolves that scope on its own. Step text is fluid, 1.5rem at 360 px to 2.25rem on a tablet.
-- One step at a time, numbered across groups ("Step 3 of 8"), the group name above it, then that step's linked ingredients at the scale and units chosen on the recipe page, and the amount in brackets after each linked mention. Moving: buttons, arrow and Page keys, a deliberate horizontal swipe (60 px and twice as far across as down). The whole list, with check-offs, is one tap away.
-- The screen is kept on with a wake lock; where it is missing or refused, one quiet line says so. The step and ticks are kept for the session and in `?step=`.
-
-- Timers: times in a step's text are found by code and shown in place as buttons that start a timer, with a tray of running timers on every step; see [ADR 0040](../decisions/0040-cook-mode-timers.md).
+- Route `/recipes/:recipeId/cook`, shown only with steps. No side bar or tab bar. A wide screen (1024 px up) has an ingredient column beside the step; a narrow one a single column.
+- It always wears its own green and saffron tokens and its 44 px control sizes through the `kf-night` scope in `theme.css`, whatever the app's theme; `check:contrast` resolves that scope on its own.
+- Get ready comes first: the picture, the title, what is not in the house, the last note, every ingredient with a tick, and "Start cooking".
+- One step at a time: a bar per step, a large step number, the group name, the text with linked mentions in bold, that step's ingredients, and what comes next. Back and Next (also arrow and Page keys, and a swipe of 60 px, twice as far across as down).
+- The scale is changed in place. The screen is kept on with a wake lock; where it is missing or refused, one quiet line says so. The step and ticks are kept for the session and in `?step=`.
+- Timers: times in a step's text are found by code and start from a button under the step. A timer is named by its ingredient, large on its own step and a row on the others; see [ADR 0040](../decisions/0040-cook-mode-timers.md).
+- Finish asks "How was it?", then "What is left?"; see [ADR 0179](../decisions/0179-cook-mode-get-ready-one-step-and-how-it-went.md).
 
 Market's large title band remains a candidate for cookbook covers and public share pages.
 

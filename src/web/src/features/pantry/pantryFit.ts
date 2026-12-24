@@ -100,3 +100,12 @@ export function formatFitStatus(fits: readonly (FitFacts | undefined)[]): string
 
 /** Whether a line starts ticked on the shopping list. A line the answer does not have, such as one just added to the recipe, does. */
 export const startsTicked = (fit: LineFit | undefined) => fit !== 'OnHand' && fit !== 'Substitute' && fit !== 'Staple'
+
+/** The sentence naming the foods to buy for a recipe: up to three by name, the rest counted; empty when there are none. */
+export function formatNotInHouse(missing: readonly string[]): string {
+  if (missing.length === 0) return ''
+  const names = missing.slice(0, 3).map(toLowerCaseName)
+  if (missing.length > 3) return `Not in the house: ${names.join(', ')} and ${missing.length - 3} more.`
+  const last = names.pop()!
+  return `Not in the house: ${names.length > 0 ? `${names.join(', ')} and ${last}` : last}.`
+}

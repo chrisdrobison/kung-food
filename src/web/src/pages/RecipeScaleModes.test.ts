@@ -142,15 +142,13 @@ describe('scale modes in cook mode', () => {
 
   it('shows the same amounts and words in the ingredient sheet and the step', async () => {
     setScale('2')
-    const app = await open(`/recipes/${soupId}/cook`, makeRecipe(), 390)
+    const app = await open(`/recipes/${soupId}/cook?step=1`, makeRecipe(), 390)
 
     const step = app.root.querySelector('[data-step-ingredients]')!
     expect(step.querySelector('[data-taste-adjust]')).not.toBeNull()
     expect(step.querySelector('[data-amount]')!.textContent).toContain('2 tsp')
-    expect(app.root.querySelector('[data-inline-amount] [data-taste-adjust]')!.textContent).toBe(', taste and adjust')
 
-    app.button('Ingredients').focus()
-    app.button('Ingredients').click()
+    app.root.querySelector<HTMLButtonElement>('[aria-label="All ingredients"]')!.click()
     await vi.waitFor(() => expect(sheet()).not.toBeNull())
     await flushPromises()
     const rows = [...sheet()!.querySelectorAll('[data-cook-ingredient]')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim())
@@ -159,10 +157,9 @@ describe('scale modes in cook mode', () => {
 
   it('shows a count that cannot be split as the whole numbers around it', async () => {
     setScale('1/2')
-    const app = await open(`/recipes/${soupId}/cook`, makeRecipe(), 390)
+    const app = await open(`/recipes/${soupId}/cook?step=1`, makeRecipe(), 390)
 
-    app.button('Ingredients').focus()
-    app.button('Ingredients').click()
+    app.root.querySelector<HTMLButtonElement>('[aria-label="All ingredients"]')!.click()
     await vi.waitFor(() => expect(sheet()).not.toBeNull())
     await flushPromises()
     expect([...sheet()!.querySelectorAll('[data-cook-ingredient]')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
@@ -172,14 +169,13 @@ describe('scale modes in cook mode', () => {
     ])
   })
 
-  it('says not scaled for a fixed line in the ingredient sheet and inside the step', async () => {
+  it('says not scaled for a fixed line in the ingredient sheet and under the step', async () => {
     setScale('2')
-    const app = await open(`/recipes/${soupId}/cook`, makeByPurpose(), 390)
+    const app = await open(`/recipes/${soupId}/cook?step=1`, makeByPurpose(), 390)
 
-    expect(app.root.querySelector('[data-inline-amount]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('(2 tbsp, not scaled)')
+    expect(app.root.querySelector('[data-step-ingredient] [data-not-scaled]')!.textContent).toBe('not scaled')
 
-    app.button('Ingredients').focus()
-    app.button('Ingredients').click()
+    app.root.querySelector<HTMLButtonElement>('[aria-label="All ingredients"]')!.click()
     await vi.waitFor(() => expect(sheet()).not.toBeNull())
     await flushPromises()
     const rows = [...sheet()!.querySelectorAll('[data-cook-ingredient]')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim())

@@ -9,9 +9,9 @@ Feature: Tonight
     And I open Tonight
     Then tonight's dinner is "Dal"
     When I open cook mode
+    And I start cooking
+    And I finish cooking
     And I save that I cooked it in cook mode
-    And I leave cook mode
-    And I open Tonight
     Then Tonight says "Cooked."
 
   @phone
