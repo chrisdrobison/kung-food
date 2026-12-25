@@ -86,6 +86,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -552,6 +553,31 @@ describe('a section while something else is under way', () => {
 
     await vi.waitFor(() => expect(headings(app)).toEqual(['Bakes']))
     await app.settle()
+    expect(countSent(app, 'DELETE', `${bookPath}/sections/${soupsId}`)).toBe(1)
+  })
+
+  it('sends nothing for a second press of Remove section that runs once the section is gone', async () => {
+    const gate = makeGate()
+    const app = await open({
+      [`DELETE ${bookPath}/sections/${soupsId}`]: async () => {
+        await gate.passed
+        return new Response(null, { status: 204 })
+      },
+    })
+    const sectionMenu = () => findMenuButton(app.root, 'More for Soups')!
+    await chooseFromMenu(sectionMenu(), 'Remove section')
+    await vi.waitFor(() => expect(countSent(app, 'DELETE', `${bookPath}/sections/${soupsId}`)).toBe(1))
+    await openMenu(sectionMenu())
+
+    // The menu runs the pressed item on a timer once it has closed, held here until the first removal is answered.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    findEntryNamed('Remove section')!.click()
+    gate.release()
+    while (headings(app).includes('Soups')) await app.settle()
+    vi.advanceTimersByTime(1000)
+    await app.settle()
+
+    expect(headings(app)).toEqual(['Bakes'])
     expect(countSent(app, 'DELETE', `${bookPath}/sections/${soupsId}`)).toBe(1)
   })
 })
