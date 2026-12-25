@@ -314,10 +314,12 @@ public class ImportReadsOverTheApi
             null,
             draft,
             Kind: ImportSourceKind.File,
-            FileName: "card.jpg"
+            FileName: "card.jpg",
+            SourcePictures: 2
         );
 
         var detail = await GetImportJsonAsync(read);
+        await Assert.That(detail.GetProperty("sourcePictures").GetInt32()).IsEqualTo(2);
 
         await Assert
             .That(detail.GetProperty("draft").GetProperty("method").GetString())

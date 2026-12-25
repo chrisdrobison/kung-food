@@ -42,3 +42,5 @@ The photo or scan a recipe was read from, shown beside it: the API does not give
 
 1. **A panel over the page at every width.** A wide screen has room for both.
 2. **A second photo component for imports.** The editor's already holds, crops and discards a photo.
+
+Added later: see [ADR 0185](0185-show-the-photo-while-checking-an-import.md). The source of an import read from a photo now shows the photo.

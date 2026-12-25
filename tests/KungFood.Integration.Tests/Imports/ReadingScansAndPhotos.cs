@@ -20,33 +20,13 @@ public class ReadingScansAndPhotos
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
 
-    private static readonly ModelRecipeAnswer Card = new(
+    internal static readonly ModelRecipeAnswer Card = new(
         "Smoky Lentil Stew",
         [new(null, ["1½ cups brown lentils, rinsed", "2 tbsp olive oil"])],
         [new(null, ["Heat the oil in a pot.", "Add the lentils and simmer for 25 minutes."])]
     );
 
-    private static ModelUsage CreateUsage() => new("a-model", 3_000, 400, new ModelPrice(1m, 5m));
-
-    private async Task<Import> ImportFileAsync(Caller who, byte[] file, string fileName)
-    {
-        var started = await App.Send<Result<Import>>(new StartFileImport(who, fileName, file));
-        return await ImportScenes.WaitUntilSettledAsync(App, who, started.Value.Id);
-    }
-
-    /// <summary>Makes an upright JPEG; each test uses sizes no other does.</summary>
-    private async Task<byte[]> CreateJpegAsync(int width, int height)
-    {
-        var png = GeneratedPictures.CreatePng(width, height);
-        return await App.UsePortAsync<IImageProcessor, byte[]>(async images =>
-        {
-            var made = await images.WriteVariantsAsync(
-                png,
-                [new ImageVariantRequest(ImageVariantFormat.Jpeg, Math.Max(width, height), 85)]
-            );
-            return made.Value![0].Content;
-        });
-    }
+    internal static ModelUsage CreateUsage() => new("a-model", 3_000, 400, new ModelPrice(1m, 5m));
 
     /// <summary>Matches model calls sending pictures of these sizes, in order.</summary>
     private static Func<ModelAsk, bool> SendingPictures(params (int Width, int Height)[] sizes) =>
@@ -97,7 +77,7 @@ public class ReadingScansAndPhotos
         var pdf = DocumentFixtures.CreateScannedPdf(pages: 3);
         App.Models.Answer(ModelAsk.Sending(pdf), Card, CreateUsage());
 
-        var import = await ImportFileAsync(sam, pdf, "card.pdf");
+        var import = await ImportScenes.ImportFileAsync(App, sam, pdf, "card.pdf");
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         var draft = import.Draft!;
@@ -127,7 +107,7 @@ public class ReadingScansAndPhotos
         var photo = ImageFixtures.Read("orientation-6.jpg");
         App.Models.Answer(SendingPictures((720, 960)), Card, CreateUsage());
 
-        var import = await ImportFileAsync(sam, photo, "card.jpg");
+        var import = await ImportScenes.ImportFileAsync(App, sam, photo, "card.jpg");
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(import.Draft!.Method).IsEqualTo(ExtractionSource.ImageRead);
@@ -150,7 +130,12 @@ public class ReadingScansAndPhotos
         var sam = await App.CreateHouseholdAsync();
         App.Models.Answer(SendingPictures((330, 220)), Card, CreateUsage());
 
-        var import = await ImportFileAsync(sam, GeneratedPictures.CreatePng(330, 220), "card.png");
+        var import = await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            GeneratedPictures.CreatePng(330, 220),
+            "card.png"
+        );
 
         await Assert.That(import.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(import.Snapshot!.ContentType).IsEqualTo("image/png");
@@ -167,7 +152,8 @@ public class ReadingScansAndPhotos
             .ToArray();
         App.Models.Answer(SendingPictures(sizes), Card, CreateUsage());
 
-        var import = await ImportFileAsync(
+        var import = await ImportScenes.ImportFileAsync(
+            App,
             sam,
             DocumentFixtures.CreateDocxOfPictures(pictures),
             "card.docx"
@@ -199,7 +185,7 @@ public class ReadingScansAndPhotos
         ]);
         App.Models.Answer(ModelAsk.Sending(pdf), Card, CreateUsage());
 
-        var import = await ImportFileAsync(sam, pdf, "stew.pdf");
+        var import = await ImportScenes.ImportFileAsync(App, sam, pdf, "stew.pdf");
 
         await Assert.That(import.Draft!.Method).IsEqualTo(ExtractionSource.DocumentText);
         await Assert.That(App.Models.GetAsks(ModelAsk.Sending(pdf))).IsEmpty();
@@ -216,8 +202,8 @@ public class ReadingScansAndPhotos
         App.Models.Answer(ModelAsk.Sending(tenPages), Card, CreateUsage());
         App.Models.Answer(ModelAsk.Sending(elevenPages), Card, CreateUsage());
 
-        var ten = await ImportFileAsync(sam, tenPages, "ten.pdf");
-        var eleven = await ImportFileAsync(sam, elevenPages, "eleven.pdf");
+        var ten = await ImportScenes.ImportFileAsync(App, sam, tenPages, "ten.pdf");
+        var eleven = await ImportScenes.ImportFileAsync(App, sam, elevenPages, "eleven.pdf");
 
         await Assert.That(ten.Status).IsEqualTo(ImportStatus.Drafted);
         await Assert.That(eleven.Status).IsEqualTo(ImportStatus.Failed);
@@ -238,7 +224,8 @@ public class ReadingScansAndPhotos
         var sent = SendingPictures(pictures.Select((_, n) => (101 + n, 100)).ToArray());
         App.Models.Answer(sent, Card, CreateUsage());
 
-        var import = await ImportFileAsync(
+        var import = await ImportScenes.ImportFileAsync(
+            App,
             sam,
             DocumentFixtures.CreateDocxOfPictures(pictures),
             "many.docx"
@@ -257,7 +244,7 @@ public class ReadingScansAndPhotos
         var sam = await App.CreateHouseholdAsync();
         var docx = DocumentFixtures.CreateDocx(DocumentFixtures.CreateParagraph(""));
 
-        var import = await ImportFileAsync(sam, docx, "empty.docx");
+        var import = await ImportScenes.ImportFileAsync(App, sam, docx, "empty.docx");
 
         await Assert.That(import.Failure).IsEqualTo(ImportFailure.NothingReadable);
     }
@@ -267,12 +254,18 @@ public class ReadingScansAndPhotos
     {
         var sam = await App.CreateHouseholdAsync();
 
-        var scan = await ImportFileAsync(
+        var scan = await ImportScenes.ImportFileAsync(
+            App,
             sam,
             DocumentFixtures.CreateScannedPdf(pages: 2),
             "card.pdf"
         );
-        var photo = await ImportFileAsync(sam, await CreateJpegAsync(340, 230), "card.jpg");
+        var photo = await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            await ImportScenes.CreateJpegAsync(App, 340, 230),
+            "card.jpg"
+        );
 
         await Assert.That(scan.Failure).IsEqualTo(ImportFailure.NoTextLayer);
         await Assert.That(photo.Failure).IsEqualTo(ImportFailure.NeedsModel);
@@ -291,7 +284,12 @@ public class ReadingScansAndPhotos
     {
         var sam = await App.CreateHouseholdAsync();
 
-        var import = await ImportFileAsync(sam, ImageFixtures.Read(fixture), "stew.pdf");
+        var import = await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            ImageFixtures.Read(fixture),
+            "stew.pdf"
+        );
 
         await Assert.That(import.Failure).IsEqualTo(ImportFailure.NeedsModel);
         await Assert.That(import.Snapshot!.ContentType).IsEqualTo(contentType);
@@ -304,9 +302,19 @@ public class ReadingScansAndPhotos
         var sam = await App.CreateHouseholdAsync();
         App.Models.Answer(SendingPictures((350, 240)), Card, CreateOverCapUsage());
         App.Models.Answer(SendingPictures((351, 241)), Card, CreateUsage());
-        await ImportFileAsync(sam, await CreateJpegAsync(350, 240), "first.jpg");
+        await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            await ImportScenes.CreateJpegAsync(App, 350, 240),
+            "first.jpg"
+        );
 
-        var photo = await ImportFileAsync(sam, await CreateJpegAsync(351, 241), "card.jpg");
+        var photo = await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            await ImportScenes.CreateJpegAsync(App, 351, 241),
+            "card.jpg"
+        );
 
         await Assert
             .That((await App.GetModelUsageAsync(sam)).SpentUsd)
@@ -321,7 +329,12 @@ public class ReadingScansAndPhotos
         var sam = await App.CreateHouseholdAsync();
         App.Models.AnswerNonConforming(SendingPictures((360, 250)), "not json", CreateUsage());
 
-        var photo = await ImportFileAsync(sam, await CreateJpegAsync(360, 250), "card.jpg");
+        var photo = await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            await ImportScenes.CreateJpegAsync(App, 360, 250),
+            "card.jpg"
+        );
 
         await Assert.That(photo.Status).IsEqualTo(ImportStatus.Failed);
         await Assert.That(photo.Failure).IsEqualTo(ImportFailure.NeedsModel);
@@ -339,7 +352,12 @@ public class ReadingScansAndPhotos
             CreateUsage()
         );
 
-        var photo = await ImportFileAsync(sam, await CreateJpegAsync(370, 260), "blur.jpg");
+        var photo = await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            await ImportScenes.CreateJpegAsync(App, 370, 260),
+            "blur.jpg"
+        );
 
         await Assert.That(photo.Failure).IsEqualTo(ImportFailure.NothingReadable);
         await Assert.That(photo.Draft).IsNull();
@@ -349,11 +367,11 @@ public class ReadingScansAndPhotos
     public async Task A_photo_the_processor_refuses_fails_as_unreadable_and_nothing_is_sent()
     {
         var sam = await App.CreateHouseholdAsync();
-        var bad = await CreateJpegAsync(380, 270);
+        var bad = await ImportScenes.CreateJpegAsync(App, 380, 270);
         App.Images.GetScript(bad).VariantRefusal = ImageRefusal.Damaged;
         App.Models.Answer(SendingPictures((380, 270)), Card, CreateUsage());
 
-        var photo = await ImportFileAsync(sam, bad, "bad.jpg");
+        var photo = await ImportScenes.ImportFileAsync(App, sam, bad, "bad.jpg");
 
         await Assert.That(photo.Failure).IsEqualTo(ImportFailure.Unreadable);
         await Assert.That(App.Models.GetAsks(SendingPictures((380, 270)))).IsEmpty();
@@ -373,7 +391,12 @@ public class ReadingScansAndPhotos
             CreateUsage()
         );
 
-        var photo = await ImportFileAsync(sam, await CreateJpegAsync(410, 290), "groups.jpg");
+        var photo = await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            await ImportScenes.CreateJpegAsync(App, 410, 290),
+            "groups.jpg"
+        );
 
         var draft = photo.Draft!;
         await Assert
@@ -398,7 +421,12 @@ public class ReadingScansAndPhotos
             CreateUsage()
         );
 
-        var photo = await ImportFileAsync(sam, await CreateJpegAsync(390, 280), "long.jpg");
+        var photo = await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            await ImportScenes.CreateJpegAsync(App, 390, 280),
+            "long.jpg"
+        );
 
         var draft = photo.Draft!;
         await Assert
@@ -412,7 +440,12 @@ public class ReadingScansAndPhotos
     {
         var sam = await App.CreateHouseholdAsync();
         App.Models.Answer(SendingPictures((400, 290)), Card, CreateUsage());
-        var import = await ImportFileAsync(sam, await CreateJpegAsync(400, 290), "card.jpg");
+        var import = await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            await ImportScenes.CreateJpegAsync(App, 400, 290),
+            "card.jpg"
+        );
 
         var saved = await App.Send<Result<Recipe>>(CreateReviewedRecipe(sam, import.Id));
 
@@ -432,7 +465,12 @@ public class ReadingScansAndPhotos
     {
         var sam = await App.CreateHouseholdAsync();
         App.Models.Answer(SendingPictures((410, 300)), Card, CreateUsage());
-        var import = await ImportFileAsync(sam, await CreateJpegAsync(410, 300), "card.jpg");
+        var import = await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            await ImportScenes.CreateJpegAsync(App, 410, 300),
+            "card.jpg"
+        );
 
         var read = await App.Send<Result<Import>>(new GetImport(sam, import.Id));
 
@@ -444,7 +482,12 @@ public class ReadingScansAndPhotos
     {
         var (sam, alex) = await App.CreateTwoHouseholdsAsync();
         App.Models.Answer(SendingPictures((420, 310)), Card, CreateUsage());
-        var import = await ImportFileAsync(sam, await CreateJpegAsync(420, 310), "card.jpg");
+        var import = await ImportScenes.ImportFileAsync(
+            App,
+            sam,
+            await ImportScenes.CreateJpegAsync(App, 420, 310),
+            "card.jpg"
+        );
         var asked = App.Models.GetAsks(SendingPictures((420, 310))).Count;
 
         var alexReads = await App.Send<Result<Import>>(new GetImport(alex, import.Id));
