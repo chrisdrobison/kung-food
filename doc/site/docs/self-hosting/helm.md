@@ -140,7 +140,9 @@ Only the migrator connects as the owner. It creates the database if it is missin
 
 By default the chart runs [versitygw](https://github.com/versity/versitygw) with one volume, whose file system must support extended attributes; many NFS servers don't. The API's AWS credentials are then the store's own, so Amazon Bedrock as the [model provider](../configuration/index.md#example-choose-a-model-provider) needs another blob store.
 
-To use Amazon S3 or another S3-compatible store, create the bucket, then:
+### Amazon S3 and compatible stores
+
+Create the bucket, then:
 
 ```yaml
 blobstore:
@@ -153,7 +155,35 @@ extraEnvFrom:
       name: kung-food-blobs # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY
 ```
 
-The settings for each store are under [Blob store](./without-compose.md#blob-store); mount a Google Cloud key file with `extraVolumes` and `extraVolumeMounts`, or set `serviceAccount.annotations` for workload identity on GKE.
+For a store other than Amazon S3, see its [settings](./without-compose.md#blob-store).
+
+### Firebase Storage or Google Cloud Storage
+
+Create the bucket and a service account key as in [Deploying without Compose](./without-compose.md#google-cloud-storage-or-firebase-storage), and put the key in a Secret:
+
+```bash
+kubectl --namespace kung-food create secret generic kung-food-gcs \
+  --from-file=key.json=<path to the key>
+```
+
+```yaml
+blobstore:
+  enabled: false
+settings:
+  BlobStore__Provider: GoogleCloudStorage
+  BlobStore__Bucket: my-project.firebasestorage.app
+  GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/gcs/key.json
+extraVolumes:
+  - name: gcs-key
+    secret:
+      secretName: kung-food-gcs
+extraVolumeMounts:
+  - name: gcs-key
+    mountPath: /var/secrets/gcs
+    readOnly: true
+```
+
+On GKE, workload identity needs no key: leave out `GOOGLE_APPLICATION_CREDENTIALS`, `extraVolumes` and `extraVolumeMounts`, and set `serviceAccount.annotations`.
 
 ## Secrets
 

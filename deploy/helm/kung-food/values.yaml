@@ -70,6 +70,32 @@ externalDatabase:
   connectionOptions: ""
 
 # An S3-compatible blob store for photos and uploads. When false, name your own store in settings.
+#
+# Firebase Storage or Google Cloud Storage, with a service account's key in the Secret kung-food-gcs:
+#   blobstore:
+#     enabled: false
+#   settings:
+#     BlobStore__Provider: GoogleCloudStorage
+#     BlobStore__Bucket: my-project.firebasestorage.app
+#     GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/gcs/key.json
+#   extraVolumes:
+#     - name: gcs-key
+#       secret:
+#         secretName: kung-food-gcs
+#   extraVolumeMounts:
+#     - name: gcs-key
+#       mountPath: /var/secrets/gcs
+#       readOnly: true
+#
+# Amazon S3, with AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY in the Secret kung-food-blobs:
+#   blobstore:
+#     enabled: false
+#   settings:
+#     AWS__Region: us-east-1
+#     BlobStore__Bucket: my-kung-food-photos
+#   extraEnvFrom:
+#     - secretRef:
+#         name: kung-food-blobs
 blobstore:
   enabled: true
   image:
