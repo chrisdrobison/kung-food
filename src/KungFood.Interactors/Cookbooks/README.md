@@ -24,7 +24,7 @@ Named, ordered collections of a household's recipes. Decisions: [ADR 0041](../..
 
 ## Where things are
 
-`CookbooksController`. Web app: `features/cookbook/` (data layer and components), `pages/CookbooksPage.vue` and `pages/CookbookPage.vue` (`/cookbooks`, `/cookbooks/:cookbookId`), and `RecipeCookbooks.vue` on the recipe page. `CookbookView.vue` is the page of a household's own cookbook; `useCookbookRecipes` holds its changes and their Undo, and `CookbookCover.vue` draws the book everywhere. A shared cookbook keeps its own page (`features/cookbookSharing/SharedCookbookView.vue`).
+`CookbooksController`. Web app: `features/cookbook/` (data layer and components), `pages/CookbooksPage.vue` and `pages/CookbookPage.vue` (`/cookbooks`, `/cookbooks/:cookbookId`), and `RecipeCookbooks.vue` on the recipe page. `CookbookView.vue` is the page of a household's own cookbook; `useCookbookRecipes` holds its changes and their Undo, and `CookbookCover.vue` draws the book everywhere. A shared cookbook keeps its own page (`features/cookbookSharing/SharedCookbookView.vue`), which shares the header, the sections, the recipe panel and `useRecipePanelOfCookbook` with it.
 
 In the web app:
 

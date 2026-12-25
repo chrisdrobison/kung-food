@@ -1638,7 +1638,7 @@ export const restoreRecipeVersion = <ThrowOnError extends boolean = true>(option
 /**
  * Adds the cookbook a link was made for to the household, to read.
  *
- * A household that already reads the cookbook gets it again and the link is not used up.
+ * A household that already reads the cookbook, by this link or another, gets it again and no link is used up.
  */
 export const acceptCookbookShare = <ThrowOnError extends boolean = true>(options: Options<AcceptCookbookShareData, ThrowOnError>): RequestResult<AcceptCookbookShareResponses, AcceptCookbookShareErrors, ThrowOnError> => (options.client ?? client).post<AcceptCookbookShareResponses, AcceptCookbookShareErrors, ThrowOnError>({
     url: '/api/households/{householdId}/shared-cookbooks/accept',

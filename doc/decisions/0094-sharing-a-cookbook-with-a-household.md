@@ -45,3 +45,5 @@ Added later: a cookbook can have a public page that needs no account, see [0097]
 Added later: a share can let the other household comment on the recipes, see [0098](0098-comments-on-a-shared-recipe.md).
 
 Added later: a shared cookbook has an activity of what others added, changed and commented on, see [0099](0099-activity-of-a-shared-cookbook.md).
+
+Added later: the shared cookbook has the cookbook page's look with marks on its cards, joining asks which household, and the household that used a link can use it again, see [0188](0188-a-shared-cookbook-in-the-apps-look.md).

@@ -49,6 +49,15 @@ public static class CookbookActivityRules
         && (seenThrough is null || entry.At > seenThrough)
         && (acceptedAt is null || entry.At >= acceptedAt);
 
+    /// <summary>The recipes with an entry that is new for the reader and says they were added.</summary>
+    public static IReadOnlySet<Guid> ListNewlyAddedRecipeIds(
+        IEnumerable<(CookbookHappening Entry, bool IsNew)> entries
+    ) =>
+        entries
+            .Where(e => e.IsNew && e.Entry.Kind == CookbookActivityKind.Added)
+            .Select(e => e.Entry.RecipeId)
+            .ToHashSet();
+
     private static bool IsSameRun(CookbookHappening kept, CookbookHappening next) =>
         kept.Kind == CookbookActivityKind.Changed
         && next.Kind == CookbookActivityKind.Changed

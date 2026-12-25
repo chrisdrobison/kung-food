@@ -37,6 +37,16 @@ public interface IRecipeRepository
     );
 
     /// <summary>
+    /// For each of <paramref name="originalRecipeIds"/> that the household has a copy of, the id of its newest copy (by when it was
+    /// created, then id), by the id copied from.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, Guid>> ListNewestCopyIdsAsync(
+        Guid householdId,
+        IReadOnlyCollection<Guid> originalRecipeIds,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
     /// The tags in use on the household's recipes with how many recipes have each, most used first, then by label. A tag is one key;
     /// its label is the one on the most recently created recipe that has it.
     /// </summary>

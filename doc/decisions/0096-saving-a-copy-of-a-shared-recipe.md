@@ -39,3 +39,5 @@ Copying a whole cookbook, choosing a cookbook or tags while copying, saying that
 6. **A `Caller` for the other household.** As in 0094, a `Caller` is proof of membership.
 
 Added later: see [ADR 0115](0115-an-ingredient-line-links-to-a-recipe.md).
+
+Added later: the button is Save to your recipes, with no info button; a card saves with one press, and a toast says the copy does not follow later changes, see [0188](0188-a-shared-cookbook-in-the-apps-look.md).

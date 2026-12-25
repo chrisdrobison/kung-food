@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { CookbookColour, CookbookCoverDetail } from '@/api'
-import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
@@ -20,8 +19,21 @@ const props = defineProps<{
   householdId: string | null
   menu: MenuItem[]
   wide: boolean
+  /** Set for a cookbook another household shares, so the book's photo is read through it. */
+  cookbookId?: string
 }>()
-const emit = defineEmits<{ add: []; share: [] }>()
+defineSlots<{
+  /** What the cookbook holds and who has it, in place of the household's own words. */
+  line?: () => unknown
+  /** The buttons before the menu on a narrow screen's top row. */
+  tools?: () => unknown
+  /** The buttons before the menu from a wide screen up. */
+  actions?: () => unknown
+  /** What follows under the words and buttons. */
+  default?: () => unknown
+  /** What follows the description on a narrow screen. */
+  below?: () => unknown
+}>()
 
 const who = computed(() => formatSharedWith(props.sharedWith))
 </script>
@@ -32,7 +44,7 @@ const who = computed(() => formatSharedWith(props.sharedWith))
       <RouterLink to="/cookbooks" class="mr-auto -ml-1 inline-flex min-h-(--kf-target) items-center gap-1 text-[0.9375rem] font-semibold text-primary no-underline">
         <AppIcon name="lucide:chevron-left" class="size-5" aria-hidden="true" />Cookbooks
       </RouterLink>
-      <AppIconButton full icon="lucide:plus" label="Add recipes" data-add-recipes-open @click="emit('add')" />
+      <slot name="tools" />
       <AppMenu label="More for this cookbook" :items="menu">
         <template #trigger><AppIconButton full icon="lucide:ellipsis" label="More for this cookbook" /></template>
       </AppMenu>
@@ -45,6 +57,7 @@ const who = computed(() => formatSharedWith(props.sharedWith))
         :colour="colour"
         :cover="cover"
         :household-id="householdId"
+        :cookbook-id="cookbookId"
         sizes="(min-width: 64rem) 9.5rem, 5rem"
       />
       <div class="min-w-0 flex-1">
@@ -55,12 +68,13 @@ const who = computed(() => formatSharedWith(props.sharedWith))
           {{ name }}
         </h1>
         <p v-if="description && wide" class="mt-2 text-lg whitespace-pre-line [overflow-wrap:anywhere]" data-cookbook-description>{{ description }}</p>
-        <p class="mt-1.5 text-base font-semibold [overflow-wrap:anywhere] lg:mt-2">
-          <span data-cookbook-count>{{ formatRecipeCount(recipeCount) }}</span><span v-if="who" class="text-ink-muted" data-cookbook-shared> · {{ who }}</span>
-        </p>
+        <slot name="line">
+          <p class="mt-1.5 text-base font-semibold [overflow-wrap:anywhere] lg:mt-2">
+            <span data-cookbook-count>{{ formatRecipeCount(recipeCount) }}</span><span v-if="who" class="text-ink-muted" data-cookbook-shared> · {{ who }}</span>
+          </p>
+        </slot>
         <div v-if="wide" class="mt-4.5 flex flex-wrap items-center gap-2">
-          <AppButton label="Add recipes" icon="lucide:plus" data-add-recipes-open @click="emit('add')" />
-          <AppButton variant="secondary" label="Share" icon="lucide:share-2" data-cookbook-share-open @click="emit('share')" />
+          <slot name="actions" />
           <AppMenu label="More for this cookbook" :items="menu">
             <template #trigger><AppIconButton full icon="lucide:ellipsis" label="More for this cookbook" /></template>
           </AppMenu>
@@ -69,5 +83,6 @@ const who = computed(() => formatSharedWith(props.sharedWith))
       </div>
     </div>
     <p v-if="description && !wide" class="mt-3 whitespace-pre-line [overflow-wrap:anywhere]" data-cookbook-description>{{ description }}</p>
+    <slot v-if="!wide" name="below" />
   </header>
 </template>

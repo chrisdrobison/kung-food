@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import type { RecipeListItem } from '@/api'
 import { getTodayDate } from '@/features/planning/weekDates'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { checkModelAvailable } from '@/features/models/modelUsageSource'
@@ -12,6 +11,7 @@ import { useCookbooksAndTagsStore } from '@/features/recipe/useCookbooksAndTagsS
 import type { Delta } from '@/features/recipe/editor/moves'
 import { listPeople } from '@/features/recipe/verdicts'
 import CookbookActivityButton from '@/features/cookbookActivity/CookbookActivityButton.vue'
+import CookbookActivityPanel from '@/features/cookbookActivity/CookbookActivityPanel.vue'
 import { useCookbookActivity } from '@/features/cookbookActivity/useCookbookActivity'
 import CookbookSharePanel from '@/features/cookbookSharing/CookbookSharePanel.vue'
 import AppButton from '@/ui/AppButton.vue'
@@ -32,6 +32,7 @@ import SuggestSectionsSheet from './SuggestSectionsSheet.vue'
 import SuggestTagsSheet from './SuggestTagsSheet.vue'
 import { type CookbookContents, deleteCookbookOf, getFailureMessage, needsConnection } from './cookbookSource'
 import { useCookbookRecipes } from './useCookbookRecipes'
+import { isFocusLost, useRecipePanelOfCookbook } from './useRecipePanelOfCookbook'
 
 const props = defineProps<{ cookbook: CookbookContents }>()
 
@@ -97,15 +98,16 @@ const modelOffered = ref(false)
 
 void checkModelAvailable().then((offered) => (modelOffered.value = offered))
 
-type Panel = { kind: 'add' | 'edit' | 'share' | 'suggest' | 'tags' | 'duplicates' } | { kind: 'recipe'; id: string }
+type Panel = 'add' | 'edit' | 'share' | 'suggest' | 'tags' | 'duplicates' | 'recipe' | 'news'
 /** The one side panel that is open. */
 const panel = ref<Panel | null>(null)
 
-const bindPanel = (kind: Panel['kind']) =>
+const bindPanel = (kind: Panel) =>
   computed({
-    get: () => panel.value?.kind === kind,
+    get: () => panel.value === kind,
     set: (open) => {
-      if (!open && panel.value?.kind === kind) panel.value = null
+      if (open) panel.value = kind
+      else if (panel.value === kind) panel.value = null
     },
   })
 const adding = bindPanel('add')
@@ -115,48 +117,31 @@ const suggesting = bindPanel('suggest')
 const tagging = bindPanel('tags')
 const finding = bindPanel('duplicates')
 const showingRecipe = bindPanel('recipe')
+const showingNews = bindPanel('news')
 
 const findInPage = (selector: string) => root.value?.querySelector<HTMLElement>(selector)
-const findRecipeButton = (id: string) => findInPage(`[data-recipe-id="${id}"] [data-recipe-menu]`)
 const findSectionName = (id: string) => findInPage(`[data-section-id="${id}"] [data-section-name-button]`)
 
-/** The recipe the panel is about, kept while it closes. */
-const shownId = ref<string | null>(null)
-let neighbourId: string | null = null
-const shownRecipe = computed<RecipeListItem | null>(() => recipes.value.find((recipe) => recipe.id === shownId.value) ?? null)
-const lastShown = ref<{ id: string; title: string } | null>(null)
-watch(shownRecipe, (recipe) => {
-  if (recipe) lastShown.value = recipe
-  else if (panel.value?.kind === 'recipe') panel.value = null
+const {
+  shownId,
+  shownRecipe,
+  lastShown,
+  shownSection,
+  shownList,
+  shownAt,
+  openOn: openRecipePanel,
+  isMarked,
+  focusAfterClose: focusAfterRecipePanel,
+  rememberNeighbour,
+} = useRecipePanelOfCookbook({
+  root,
+  open: showingRecipe,
+  layout,
+  recipes,
+  sectionOf,
+  beside,
+  findFallback: () => findInPage('[data-add-recipes-open]'),
 })
-
-const shownSection = computed(() => (shownId.value ? sectionOf(shownId.value) : null))
-const shownList = computed(() => shownSection.value?.recipes ?? layout.value.loose)
-const shownAt = computed(() => shownList.value.findIndex((recipe) => recipe.id === shownId.value))
-
-function openRecipePanel(id: string) {
-  shownId.value = id
-  lastShown.value = shownRecipe.value
-  panel.value = { kind: 'recipe', id }
-}
-
-async function keepCardInView() {
-  if (!beside.value || panel.value?.kind !== 'recipe') return
-  await nextTick()
-  findInPage(`[data-recipe-id="${shownId.value}"]`)?.scrollIntoView?.({ block: 'nearest' })
-}
-/** The recipe the panel is open on and where it is; the view follows the card only when this changes. */
-const shownSpot = computed(() => {
-  if (panel.value?.kind !== 'recipe') return null
-  const sectionAt = layout.value.sections.findIndex((section) => section.id === shownSection.value?.id)
-  return [shownId.value, shownSection.value?.id, sectionAt, shownAt.value].join(' ')
-})
-watch(shownSpot, keepCardInView)
-
-const isMarked = (id: string) => beside.value && panel.value?.kind === 'recipe' && shownId.value === id
-
-const focusAfterRecipePanel = () =>
-  (shownId.value ? findRecipeButton(shownId.value) : null) ?? (neighbourId ? findRecipeButton(neighbourId) : null) ?? findInPage('[data-add-recipes-open]')
 
 const moveShown = (sectionId: string | null) => shownId.value && moveTo(shownId.value, sectionId)
 const stepShown = (delta: Delta) => shownId.value && step(shownId.value, delta)
@@ -165,17 +150,10 @@ const coverShown = () => shownId.value && void setCover(shownId.value)
 async function takeOutShown() {
   const id = shownId.value
   if (!id) return
-  const at = recipes.value.findIndex((recipe) => recipe.id === id)
-  neighbourId = (recipes.value[at + 1] ?? recipes.value[at - 1])?.id ?? null
+  rememberNeighbour(id)
   if (!(await takeOut(id))) return
   await nextTick()
   if (isFocusLost('[data-recipe-panel]')) focusAfterRecipePanel()?.focus()
-}
-
-/** True when focus has gone nowhere, or is still in the panel holding this element. Focus moved elsewhere is left there. */
-function isFocusLost(panelContent?: string) {
-  const active = document.activeElement
-  return !active || active === document.body || (!!panelContent && !!active.closest('[role="dialog"]')?.querySelector(panelContent))
 }
 
 const newSection = ref(false)
@@ -231,7 +209,7 @@ const buildSectionMenu = (section: { id: string }, at: number): MenuItem[] => [
 
 const indexOfSection = (id: string) => layout.value.sections.findIndex((section) => section.id === id)
 
-const openPanel = (kind: Exclude<Panel['kind'], 'recipe'>) => (panel.value = { kind })
+const openPanel = (kind: Exclude<Panel, 'recipe'>) => (panel.value = kind)
 
 const menu = computed<MenuItem[]>(() => {
   const items: MenuItem[] = [{ label: 'Edit cookbook', icon: 'lucide:pencil', data: { 'data-cookbook-edit': '' }, onSelect: () => openPanel('edit') }]
@@ -311,10 +289,15 @@ async function deleteCookbook() {
       :household-id="household.householdId"
       :menu="menu"
       :wide="wide"
-      @add="openPanel('add')"
-      @share="openPanel('share')"
     >
-      <CookbookActivityButton v-if="activity.has(cookbook.id)" class="mt-3" :cookbook-id="cookbook.id" :recipe-to="(id) => `/recipes/${id}`" />
+      <template #tools>
+        <AppIconButton full icon="lucide:plus" label="Add recipes" data-add-recipes-open @click="openPanel('add')" />
+      </template>
+      <template #actions>
+        <AppButton label="Add recipes" icon="lucide:plus" data-add-recipes-open @click="openPanel('add')" />
+        <AppButton variant="secondary" label="Share" icon="lucide:share-2" data-cookbook-share-open @click="openPanel('share')" />
+      </template>
+      <CookbookActivityButton v-if="activity.has(cookbook.id)" class="mt-3" :cookbook-id="cookbook.id" @open="showingNews = true" />
     </CookbookHeader>
     <div v-else class="flex items-center justify-between gap-3 px-4 pt-6 md:px-6 lg:px-10">
       <h1 tabindex="-1" class="min-w-0 text-title font-semibold outline-none [overflow-wrap:anywhere]" data-cookbook-name>Order of {{ name }}</h1>
@@ -334,7 +317,7 @@ async function deleteCookbook() {
         @drop-section="dropSection"
       />
       <template v-else>
-        <CookbookSections :layout="layout" own>
+        <CookbookSections :layout="layout">
           <template #recipe="{ recipe }">
             <li
               :data-recipe-id="recipe.id"
@@ -395,12 +378,19 @@ async function deleteCookbook() {
       :section-id="shownSection?.id ?? null"
       :first="shownAt <= 0"
       :last="shownAt === shownList.length - 1"
+      coverable
       :is-cover="!!listed?.cover && listed.cover.recipeId === shownId"
       :focus-after-close="focusAfterRecipePanel"
       @move="moveShown"
       @step="stepShown"
       @cover="coverShown"
       @remove="takeOutShown"
+    />
+    <CookbookActivityPanel
+      v-model:open="showingNews"
+      :cookbook-id="cookbook.id"
+      :recipe-to="(id) => `/recipes/${id}`"
+      :find-button="() => findInPage('[data-activity-open]')"
     />
     <CookbookSharePanel v-model:open="sharing" :cookbook-id="cookbook.id" :cookbook-name="name" />
     <SuggestSectionsSheet v-model:open="suggesting" :suggest="suggestSections" :accept="acceptSections" :focus-after="(id) => findInPage(`[data-section-id='${id}']`)" />

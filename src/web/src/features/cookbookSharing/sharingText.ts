@@ -48,15 +48,15 @@ export const formatLinkLine = (role: ShareRole, expiresAt: string) => `Link to $
 export const formatRoleChangedNotice = (household: string, role: ShareRole) =>
   role === 'Viewer' ? `${household} can only read now.` : `${household} can ${linkWords[role]} now.`
 
-export const formatRemoveRecipeQuestion = (title: string) => `Remove “${title}”?`
+export const formatRemoveRecipeQuestion = (title: string) => `Take “${title}” out?`
 
-export const formatRemoveRecipeWarning = (household: string) => `You cannot add it back. ${household} keeps the recipe.`
+export const formatRemoveRecipeWarning = (household: string) => `It leaves the cookbook for ${household} too. They keep the recipe, and you cannot add it back.`
 
 export const formatEditingNotice = (household: string) => `You are changing a recipe of ${household}.`
 
-export const saveCopyLabel = 'Save a copy'
+export const saveCopyLabel = 'Save to your recipes'
 
-export const saveCopyInfo = 'Adds this recipe to your own recipes, so you can edit it and plan meals with it. Later changes to this one do not change your copy.'
+export const formatSavedNotice = (title: string) => `${title} is in your recipes. It will not follow their later changes.`
 
 export const anotherHouseholdHeading = 'Another household'
 

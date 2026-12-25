@@ -36,3 +36,5 @@ Cooked and rated entries (a reader is not given the cook log), an entry for a re
 1. **A separate event log written beside each change.** Two records of one fact, and deletions to chase: a deleted comment or a recipe taken out would have to remove its entries too.
 2. **A feed for the whole household.** The activity of a cookbook is what two households that share it have in common; a feed of everything would be a different feature.
 3. **Marking seen when the sheet opens, before the entries are read.** The mark could pass entries the person never saw.
+
+Added later: the button and panel are called What's new, an entry about a comment on a shared recipe opens its comments, and a card says New for a recipe added, see [0188](0188-a-shared-cookbook-in-the-apps-look.md).

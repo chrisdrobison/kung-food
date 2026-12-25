@@ -304,6 +304,25 @@ public class SharingACookbook
     }
 
     [Test]
+    public async Task Eight_The_household_that_used_a_link_gets_the_cookbook_again_with_its_share_unchanged()
+    {
+        var (a, b) = await App.CreateTwoHouseholdsAsync();
+        App.Clock.Set(Noon);
+        var cookbook = await App.MakeCookbook(a, "Weeknights");
+        var token = await App.LinkAsync(a, cookbook);
+        await App.AcceptAsync(b, token);
+        var before = (await App.ListSharesAsync(a, cookbook)).Single();
+        App.Clock.Set(Noon.AddDays(8));
+
+        var again = await App.AcceptAsync(b, token);
+
+        await Assert.That(again.IsSuccess).IsTrue();
+        await Assert.That(again.Value.Id).IsEqualTo(cookbook.Id);
+        await Assert.That((await App.ListSharesAsync(a, cookbook)).Single()).IsEqualTo(before);
+        App.Clock.Set(Noon);
+    }
+
+    [Test]
     public async Task Nine_When_the_owner_stops_sharing_or_deletes_the_cookbook_it_is_not_found_and_not_listed()
     {
         var (a, b) = await App.CreateTwoHouseholdsAsync();

@@ -4299,6 +4299,7 @@ export type RecipeListItem = {
      * The household's cookbooks that hold the recipe. Absent when none does, and in a cookbook's list.
      */
     cookbookIds?: null | Array<string>;
+    shared?: null | SharedRecipeMarksDetail;
 };
 
 /**
@@ -4627,9 +4628,14 @@ export type SharedCookbookDetail = {
      */
     sections: Array<CookbookSectionItem>;
     /**
+     * Its colour.
+     */
+    colour: CookbookColour;
+    /**
      * What it is for. Absent when it has none.
      */
     description?: null | string;
+    cover?: null | CookbookCoverDetail;
 };
 
 /**
@@ -4661,6 +4667,28 @@ export type SharedCookbookListItem = {
      */
     description?: null | string;
     cover?: null | CookbookCoverDetail;
+};
+
+/**
+ * What a recipe of another household's cookbook is to the person and household reading it.
+ */
+export type SharedRecipeMarksDetail = {
+    /**
+     * Another household added it since the person last looked at the cookbook's activity. Only the newest 50 entries of the activity count.
+     */
+    isNew: boolean;
+    /**
+     * How many comments it has in this cookbook.
+     */
+    commentCount: number | string;
+    /**
+     * The eaters of the household that reads who do not eat a food of the recipe's own lines. Empty when none.
+     */
+    foodConflicts: Array<RecipeFoodConflictDetail>;
+    /**
+     * The household's newest copy of the recipe. Absent when it has none.
+     */
+    savedAs?: null | string;
 };
 
 /**
@@ -12742,7 +12770,7 @@ export type AcceptCookbookShareErrors = {
      */
     401: ProblemDetails;
     /**
-     * The token is unknown, expired, already used or withdrawn: all the same response. Or there is no such household.
+     * The token is unknown, expired, already used by another household or withdrawn: all the same response. Or there is no such household.
      */
     404: ProblemDetails;
     /**

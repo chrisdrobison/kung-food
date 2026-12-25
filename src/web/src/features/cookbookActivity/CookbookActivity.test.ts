@@ -5,7 +5,7 @@ import { cook } from '@/test/authFakes'
 import { chooseFromMenu, findMenuButton } from '@/test/menus'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
-import { household, householdId } from '@/test/recipeFakes'
+import { household, householdId, soup } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 import { findDialog, readText } from '@/test/queries'
 import { makeCookbookItem } from '@/test/cookbookFakes'
@@ -19,6 +19,9 @@ const breadId = '55555555-0000-4000-8000-000000000002'
 
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 type App = Awaited<ReturnType<typeof mountRoutedApp>>
+
+// Local times, so the days read the same in every time zone.
+const buildTime = (day: number, hour = 10) => new Date(2026, 11, day, hour).toISOString()
 
 const makeEntry = (kind: string, at: string, extra: object = {}) => ({
   kind,
@@ -36,6 +39,7 @@ let entries: ReturnType<typeof makeEntry>[]
 let marks: unknown[]
 let failReads: boolean
 let apps: App[]
+let viewport: ReturnType<typeof stubViewport>
 
 const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   'GET /api/auth/me': () => Response.json(cook),
@@ -63,7 +67,7 @@ const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
 })
 
 async function open(path: string, width = 1360, extra: Answers = {}) {
-  stubViewport(width)
+  viewport = stubViewport(width)
   stubContainerWidth(width - 240)
   const app = await mountRoutedApp(path, buildAnswerRoutes(extra), true)
   apps.push(app)
@@ -74,6 +78,8 @@ const requestsTo = (app: App, path: string) => app.requests.filter((r) => new UR
 const opener = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-activity-open]')
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(buildTime(17, 12))
   localStorage.clear()
   await clearOffline()
   counts = [
@@ -81,9 +87,9 @@ beforeEach(async () => {
     { cookbookId: sharedId, newCount: 1 },
   ]
   entries = [
-    makeEntry('Commented', '2026-12-16T10:00:00Z', { isNew: true, comment: 'Needs more salt.' }),
-    makeEntry('Changed', '2026-12-15T10:00:00Z', { isNew: true, personName: undefined }),
-    makeEntry('Added', '2026-12-14T10:00:00Z', { householdName: undefined }),
+    makeEntry('Commented', buildTime(16), { isNew: true, comment: 'Needs more salt.' }),
+    makeEntry('Changed', buildTime(15), { isNew: true, personName: undefined }),
+    makeEntry('Added', buildTime(14), { householdName: undefined }),
   ]
   marks = []
   failReads = false
@@ -96,6 +102,7 @@ afterEach(() => {
     app.stop()
   })
   document.body.innerHTML = ''
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -176,15 +183,17 @@ describe('what is new in cookbooks', () => {
   })
 })
 
-describe('the activity of a cookbook', () => {
+describe('what’s new in one cookbook', () => {
   it('has a button on a shared cookbook, with how many are new beside it', async () => {
     const app = await open(`/cookbooks/shared/${sharedId}`)
-    await vi.waitFor(() => expect(readText(opener(app))).toBe('Activity 1 new'))
+    await vi.waitFor(() => expect(opener(app)?.getAttribute('aria-label')).toBe("What's new, 1 new"))
+    expect(readText(opener(app)!.querySelector('[data-activity-new-count]'))).toBe('1')
+    expect(readText(opener(app))).toContain("What's new")
   })
 
   it('has a button on an own cookbook only while it is among the counts', async () => {
     const shared = await open(`/cookbooks/${ownId}`)
-    await vi.waitFor(() => expect(readText(opener(shared))).toBe('Activity 2 new'))
+    await vi.waitFor(() => expect(opener(shared)?.getAttribute('aria-label')).toBe("What's new, 2 new"))
 
     const alone = await open(`/cookbooks/${aloneId}`)
     await vi.waitFor(() => expect(requestsTo(alone, `${base}/cookbook-activity`)).toBeGreaterThan(0))
@@ -206,25 +215,37 @@ describe('the activity of a cookbook', () => {
     opener(app)!.click()
     await vi.waitFor(() => expect(findDialog()?.querySelectorAll('[data-activity-entry]').length).toBe(3))
 
+    expect(readText(findDialog()!.querySelector('h2'))).toBe("What's new")
     const rows = [...findDialog()!.querySelectorAll('[data-activity-entry]')]
     expect(rows.map((r) => [...r.querySelectorAll('p')].map((p) => readText(p)).join(' | '))).toEqual([
-      'Ana commented on Leek pie New | The Smiths · 16 December | Needs more salt.',
-      'A former member changed Leek pie New | The Smiths · 15 December',
-      'Ana added Leek pie | 14 December',
+      'Ana commented on Leek pie | Needs more salt. | The Smiths · Yesterday · New',
+      'A former member changed Leek pie | The Smiths · Tuesday · New',
+      'Ana added Leek pie | Monday',
     ])
     expect(rows[0]!.querySelector('b')?.textContent).toBe('Ana')
     expect(rows[0]!.querySelector('[data-activity-comment]')?.className).toContain('line-clamp-2')
     expect(rows[2]!.querySelector('[data-activity-is-new]')).toBeNull()
-    expect(rows[0]!.querySelector('a')?.getAttribute('href')).toBe(`/cookbooks/shared/${sharedId}/recipes/${pieId}`)
+    expect(rows[0]!.querySelector('a')?.getAttribute('href')).toBe(`/cookbooks/shared/${sharedId}/recipes/${pieId}?comments`)
+    expect(rows[1]!.querySelector('a')?.getAttribute('href')).toBe(`/cookbooks/shared/${sharedId}/recipes/${pieId}`)
+  })
+
+  it('links a comment in the household’s own cookbook to the recipe alone', async () => {
+    const app = await open(`/cookbooks/${ownId}`)
+    await vi.waitFor(() => expect(opener(app)).not.toBeNull())
+    opener(app)!.click()
+    await vi.waitFor(() => expect(findDialog()?.querySelectorAll('[data-activity-entry]').length).toBe(3))
+
+    expect(findDialog()!.querySelector('[data-activity-entry] a')?.getAttribute('href')).toBe(`/recipes/${pieId}`)
   })
 
   it('marks the activity seen through the newest entry as given, and the count goes to nothing while the entries keep New', async () => {
     const app = await open(`/cookbooks/shared/${sharedId}`)
-    await vi.waitFor(() => expect(readText(opener(app))).toBe('Activity 1 new'))
+    await vi.waitFor(() => expect(opener(app)?.getAttribute('aria-label')).toBe("What's new, 1 new"))
     opener(app)!.click()
-    await vi.waitFor(() => expect(marks).toEqual([{ through: '2026-12-16T10:00:00Z' }]))
+    await vi.waitFor(() => expect(marks).toEqual([{ through: buildTime(16) }]))
 
-    await vi.waitFor(() => expect(readText(opener(app))).toBe('Activity'))
+    await vi.waitFor(() => expect(opener(app)?.getAttribute('aria-label')).toBe("What's new"))
+    expect(opener(app)!.querySelector('[data-activity-new-count]')).toBeNull()
     expect(findDialog()!.querySelectorAll('[data-activity-is-new]').length).toBe(2)
     expect(app.root.querySelector('nav a[aria-label="Cookbooks, 2 new"]')).not.toBeNull()
   })
@@ -260,16 +281,109 @@ describe('the activity of a cookbook', () => {
     opener(app)!.click()
     await vi.waitFor(() => expect(findDialog()?.querySelectorAll('[data-activity-entry]').length).toBe(3))
     await app.settle()
-    expect(readText(opener(app))).toBe('Activity 1 new')
+    expect(opener(app)?.getAttribute('aria-label')).toBe("What's new, 1 new")
   })
 
-  it('closes the sheet when a recipe link is followed', async () => {
-    const app = await open(`/cookbooks/shared/${sharedId}`)
+  it('opens a comment’s recipe with its comments, and closes the panel behind it', async () => {
+    const app = await open(`/cookbooks/shared/${sharedId}`, 1360, {
+      [`GET ${base}/shared-cookbooks/${sharedId}/recipes/${pieId}`]: () => Response.json({ ...soup, id: pieId }),
+      [`GET ${base}/shared-cookbooks/${sharedId}/recipes/${pieId}/comments`]: () =>
+        Response.json([{ id: 'c1', text: 'Needs more salt.', writtenAt: buildTime(16), canDelete: false, writerName: 'Ana' }]),
+    })
     await vi.waitFor(() => expect(opener(app)).not.toBeNull())
     opener(app)!.click()
     await vi.waitFor(() => expect(findDialog()?.querySelector('[data-activity-entry] a')).toBeTruthy())
     findDialog()!.querySelector<HTMLAnchorElement>('[data-activity-entry] a')!.click()
+
     await vi.waitFor(() => expect(app.where().path).toBe(`/cookbooks/shared/${sharedId}/recipes/${pieId}`))
+    await vi.waitFor(() => expect(document.body.querySelector('[data-recipe-comments-panel] [data-recipe-comment]')).not.toBeNull())
+    expect(document.body.querySelector('[data-activity-sheet]')).toBeNull()
+  })
+})
+
+describe('what’s new on the household’s own cookbook', () => {
+  it('is one side panel with the others: the recipe’s closes for it, and the other way round', async () => {
+    const app = await open(`/cookbooks/${ownId}`)
+    await vi.waitFor(() => expect(opener(app)).not.toBeNull())
+    const openRecipePanel = async () => {
+      app.root.querySelector<HTMLButtonElement>('[data-recipe-menu]')!.click()
+      await vi.waitFor(() => expect(document.body.querySelector('[data-recipe-panel]')).not.toBeNull())
+    }
+    await openRecipePanel()
+
+    opener(app)!.click()
+    await vi.waitFor(() => expect(document.body.querySelector('[data-activity-sheet]')).not.toBeNull())
+    await vi.waitFor(() => expect(document.body.querySelector('[data-recipe-panel]')).toBeNull())
+    await vi.waitFor(() => expect(document.body.querySelectorAll('[data-activity-entry]')).toHaveLength(3))
+
+    await openRecipePanel()
+    await vi.waitFor(() => expect(document.body.querySelector('[data-activity-sheet]')).toBeNull())
+  })
+})
+
+describe('the what’s new panel', () => {
+  const close = () => findDialog()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
+  const findNewMarks = () => findDialog()!.querySelectorAll('[data-activity-is-new]')
+
+  async function openNews(app: App) {
+    await vi.waitFor(() => expect(opener(app)).not.toBeNull())
+    opener(app)!.focus()
+    opener(app)!.click()
+    await vi.waitFor(() => expect(findDialog()?.querySelector('[data-activity-sheet]')).toBeTruthy())
+  }
+
+  it.each([`/cookbooks/shared/${sharedId}`, `/cookbooks/${ownId}`])('stays as it was when the window crosses to the other header, on %s', async (path) => {
+    const id = path.split('/').at(-1)!
+    const app = await open(path, 1100, { [`PUT ${base}/cookbook-activity/${id}/seen`]: () => new Response(null, { status: 204 }) })
+    await openNews(app)
+    await vi.waitFor(() => expect(findNewMarks()).toHaveLength(2))
+
+    viewport.resize(900)
+    await app.settle()
+
+    expect(findNewMarks()).toHaveLength(2)
+    expect(requestsTo(app, `${base}/cookbook-activity/${id}`)).toBe(1)
+    close()
     await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(opener(app)))
+  })
+
+  it('marks nothing seen when it is closed before the entries arrive', async () => {
+    let finish: () => void = () => {}
+    const app = await open(`/cookbooks/shared/${sharedId}`, 1360, {
+      [`GET ${base}/cookbook-activity/${sharedId}`]: () => new Promise<Response>((resolve) => (finish = () => resolve(Response.json({ entries })))),
+    })
+    await openNews(app)
+    close()
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+
+    finish()
+    await app.settle()
+    await app.settle()
+
+    expect(marks).toEqual([])
+  })
+
+  it('keeps a newer list of entries when an older one arrives after it', async () => {
+    let reads = 0
+    let finish: () => void = () => {}
+    const app = await open(`/cookbooks/shared/${sharedId}`, 1360, {
+      [`GET ${base}/cookbook-activity/${sharedId}`]: () => {
+        reads += 1
+        if (reads > 1) return Response.json({ entries })
+        return new Promise<Response>((resolve) => (finish = () => resolve(Response.json({ entries: entries.slice(0, 1) }))))
+      },
+    })
+    await openNews(app)
+    close()
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await openNews(app)
+    await vi.waitFor(() => expect(findDialog()!.querySelectorAll('[data-activity-entry]')).toHaveLength(3))
+
+    finish()
+    await app.settle()
+    await app.settle()
+
+    expect(findDialog()!.querySelectorAll('[data-activity-entry]')).toHaveLength(3)
   })
 })

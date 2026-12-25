@@ -176,7 +176,7 @@ internal static class Problems
         "urn:kungfood:problem:cookbook-share-not-usable",
         "The cookbook link cannot be used",
         StatusCodes.Status404NotFound,
-        "The token of a cookbook link to accept is unknown, expired, already used or withdrawn, or is not shaped like a token. All of these give this one response."
+        "The token of a cookbook link to accept is unknown, expired, already used by another household or withdrawn, or is not shaped like a token. All of these give this one response."
     );
 
     internal static readonly Problem CookbookAlreadyYours = new(

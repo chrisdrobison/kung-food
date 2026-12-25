@@ -8,6 +8,7 @@ using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
 using KungFood.Domain.Cookbooks;
 using KungFood.Domain.CookbookSharing;
+using KungFood.Domain.Eaters;
 using KungFood.Domain.Recipes;
 
 namespace KungFood.Web.Tests;
@@ -202,7 +203,14 @@ public class CookbookSharingOverTheApi
                                 "Bakes",
                                 []
                             ),
-                        ]
+                        ],
+                        CookbookColour.Cream,
+                        null,
+                        new Dictionary<Guid, SharedRecipeMarks>
+                        {
+                            [RecipeId] = new(false, 0, [], null),
+                            [beans] = new(false, 0, [], null),
+                        }
                     )
                 )
             );
@@ -228,6 +236,73 @@ public class CookbookSharingOverTheApi
             .That(sections[0].GetProperty("recipeIds").EnumerateArray().Select(x => x.GetGuid()))
             .IsEquivalentTo([beans]);
         await Assert.That(sections[1].GetProperty("recipeIds").GetArrayLength()).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task A_shared_cookbook_says_its_colour_and_cover_and_what_each_recipe_is_to_the_reader()
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var beans = Guid.NewGuid();
+        var copy = Guid.NewGuid();
+        var eater = Guid.NewGuid();
+        var line = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<GetSharedCookbook>(q =>
+                q.Caller.HouseholdId == Household && q.CookbookId == CookbookId
+            )
+            .RespondWith(
+                Result.Ok(
+                    new SharedCookbookContents(
+                        CookbookId,
+                        "Weeknights",
+                        null,
+                        "Alex's",
+                        CookbookShareRole.Viewer,
+                        [
+                            new RecipeListing(RecipeId, "Chili", Day),
+                            new RecipeListing(beans, "Beans", Day),
+                        ],
+                        [],
+                        CookbookColour.Rust,
+                        new CookbookCover(RecipeId, "Chili", null, false),
+                        new Dictionary<Guid, SharedRecipeMarks>
+                        {
+                            [RecipeId] = new(
+                                true,
+                                2,
+                                [
+                                    new RecipeFoodConflict(
+                                        eater,
+                                        "Robin",
+                                        "cilantro",
+                                        "Cilantro",
+                                        FoodExclusionKind.Allergy,
+                                        [line]
+                                    ),
+                                ],
+                                copy
+                            ),
+                            [beans] = new(false, 0, [], null),
+                        }
+                    )
+                )
+            );
+
+        var body = await site.CreateClient(Sam).GetStringAsync($"{Shared}/{CookbookId}");
+
+        var read = JsonDocument.Parse(body).RootElement;
+        await Assert.That(read.GetProperty("colour").GetString()).IsEqualTo("Rust");
+        await Assert
+            .That(read.GetProperty("cover").GetProperty("recipeId").GetGuid())
+            .IsEqualTo(RecipeId);
+        var marks = read.GetProperty("recipes")[0].GetProperty("shared");
+        await Assert
+            .That(marks.GetRawText())
+            .IsEqualTo(
+                $$$"""{"isNew":true,"commentCount":2,"foodConflicts":[{"eaterId":"{{{eater}}}","eaterName":"Robin","food":"cilantro","foodName":"Cilantro","kind":"Allergy","lineIds":["{{{line}}}"]}],"savedAs":"{{{copy}}}"}"""
+            );
+        await Assert
+            .That(read.GetProperty("recipes")[1].GetProperty("shared").GetRawText())
+            .IsEqualTo("""{"isNew":false,"commentCount":0,"foodConflicts":[]}""");
     }
 
     [Test]

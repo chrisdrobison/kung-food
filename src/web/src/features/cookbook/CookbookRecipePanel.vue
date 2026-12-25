@@ -16,11 +16,19 @@ const props = defineProps<{
   sectionId: string | null
   first: boolean
   last: boolean
-  isCover: boolean
-  focusAfterClose: () => HTMLElement | null | undefined
+  isCover?: boolean
+  /** Offers to use the recipe as the cover, which only the household that has the cookbook chooses. */
+  coverable?: boolean
+  /** The words that take the recipe out; the cookbook's name in them when absent. */
+  removeWords?: string
+  focusAfterClose: () => Pick<HTMLElement, 'focus'> | null | undefined
 }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ move: [sectionId: string | null]; step: [delta: Delta]; cover: []; remove: [] }>()
+defineSlots<{
+  /** Rows above the section and order. */
+  default?: () => unknown
+}>()
 
 const root = ref<HTMLElement | null>(null)
 
@@ -40,6 +48,7 @@ async function moveOnePlace(delta: Delta) {
 <template>
   <AppSidePanel v-model:open="open" beside :title="recipe?.title ?? ''" :focus-after-close="focusAfterClose">
     <div ref="root" class="space-y-5" data-recipe-panel>
+      <slot />
       <div v-if="sections.length > 0">
         <h3 class="pb-2 font-sans text-sm font-semibold">Section</h3>
         <AppChoiceButtons
@@ -60,6 +69,7 @@ async function moveOnePlace(delta: Delta) {
       </div>
       <!-- Not `disabled`, which would drop focus from the button the moment it becomes the cover. -->
       <AppButton
+        v-if="coverable"
         variant="secondary"
         :label="isCover ? 'On the cover' : 'Use as the cover'"
         :aria-disabled="isCover || undefined"
@@ -68,7 +78,7 @@ async function moveOnePlace(delta: Delta) {
       />
       <div class="border-t border-line pt-2">
         <AppButton variant="quiet" icon="lucide:x" class="-ml-3 text-tone-bad-ink" data-recipe-remove @click="emit('remove')">
-          <span class="text-left [overflow-wrap:anywhere]">Take it out of {{ cookbookName }}</span>
+          <span class="text-left [overflow-wrap:anywhere]">{{ removeWords ?? `Take it out of ${cookbookName}` }}</span>
         </AppButton>
       </div>
     </div>
