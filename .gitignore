@@ -19,3 +19,4 @@ dist/
 src/web/test-results/
 src/KungFood.Web/Internal/
 artifacts/
+deploy/helm/*/charts/

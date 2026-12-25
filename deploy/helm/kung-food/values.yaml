@@ -1,0 +1,150 @@
+# Kung Food on Kubernetes. The guide: https://kungfood.dev/docs/self-hosting/helm
+# ./build.ps1 Test-Chart installs this chart with images built from the commit, so keep it in step with the code.
+
+# The host name people reach the site at, with no scheme or port. Set it before anyone signs up: passkeys are bound to it.
+# localhost works through: kubectl port-forward service/kung-food 8080:80
+host: localhost
+# The public origin. Empty means https:// and the host, or http://localhost:8080 for localhost.
+origin: ""
+
+image:
+  repository: ghcr.io/chrisdrobison/kung-food
+  # Empty means the chart's appVersion. The migrator always runs the same tag.
+  tag: ""
+  pullPolicy: IfNotPresent
+migratorImage:
+  repository: ghcr.io/chrisdrobison/kung-food-migrator
+imagePullSecrets: []
+
+# Any other setting of the API, by environment variable name, such as Admin__FirstAdminEmail: you@example.com
+# The keys: https://kungfood.dev/docs/configuration/reference
+settings: {}
+# Secret settings, such as Smtp__Password or Models__Anthropic__ApiKey: a list of envFrom sources.
+extraEnvFrom: []
+extraEnv: []
+
+secrets:
+  # Makes the Secret on the first install and keeps its values on every upgrade and after an uninstall.
+  # Set to false, and make the Secret yourself, when the chart is rendered without a cluster to read (Argo CD).
+  create: true
+  # The same name as postgres.postgresql.existingSecret.name.
+  name: kung-food-secrets
+
+# Postgres from the pgvector chart: https://artifacthub.io/packages/helm/cagriekin/pgvector
+postgres:
+  enabled: true
+  # One pod of the stock pgvector image. The chart's high availability needs more pods and an image of its own.
+  ha:
+    enabled: false
+  service:
+    port: 5432
+  postgresql:
+    replicaCount: 0
+    username: postgres
+    database: kungfood
+    # A volume's size cannot be changed by an upgrade; choose it now.
+    persistence:
+      size: 10Gi
+      storageClass: ""
+    existingSecret:
+      enabled: true
+      name: kung-food-secrets
+      usernameKey: postgres-username
+      passwordKey: postgres-password
+      databaseKey: postgres-database
+      appPasswordKey: postgres-chart-app-password
+      pgpoolCheckPasswordKey: postgres-chart-pgpool-password
+
+# Your own Postgres 18 with pgvector, used when postgres.enabled is false.
+externalDatabase:
+  host: ""
+  port: 5432
+  database: kungfood
+  # The role the migrator connects as. It must be able to create extensions and roles.
+  ownerUsername: postgres
+  # A Secret you make with that role's password.
+  ownerPasswordSecret:
+    name: ""
+    key: password
+  # Added to the Npgsql connection string, such as: SSL Mode=Require
+  connectionOptions: ""
+
+# An S3-compatible blob store for photos and uploads. When false, name your own store in settings.
+blobstore:
+  enabled: true
+  image:
+    repository: versity/versitygw
+    tag: v1.12.0
+    pullPolicy: IfNotPresent
+  # Makes the bucket.
+  clientImage:
+    repository: amazon/aws-cli
+    tag: 2.44.3
+    pullPolicy: IfNotPresent
+  persistence:
+    size: 10Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  tls:
+    enabled: true
+    # Empty means the release's name with -tls.
+    secretName: ""
+
+serviceAccount:
+  create: true
+  # Empty means the release's name, or default when create is false.
+  name: ""
+  annotations: {}
+
+# Requests only: reading a large photo can take over 1.5 GB for a moment, and a memory limit would kill the API.
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+
+podAnnotations: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1654
+  runAsGroup: 1654
+  fsGroup: 1654
+  seccompProfile:
+    type: RuntimeDefault
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+# Mounted in the API and the migrator, such as a CA certificate for externalDatabase.connectionOptions.
+extraVolumes: []
+extraVolumeMounts: []
+
+# The published images are for amd64 only.
+nodeSelector:
+  kubernetes.io/arch: amd64
+tolerations: []
+affinity: {}

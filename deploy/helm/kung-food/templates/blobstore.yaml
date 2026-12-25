@@ -1,0 +1,102 @@
+{{- if .Values.blobstore.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kung-food.fullname" . }}-blobstore
+  labels:
+    {{- include "kung-food.labels" . | nindent 4 }}
+spec:
+  ports:
+    - name: s3
+      port: 7070
+      targetPort: s3
+  selector:
+    {{- include "kung-food.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: blobstore
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "kung-food.fullname" . }}-blobstore
+  labels:
+    {{- include "kung-food.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "kung-food.fullname" . }}-blobstore
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kung-food.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: blobstore
+  template:
+    metadata:
+      labels:
+        {{- include "kung-food.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: blobstore
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.blobstore.podSecurityContext | nindent 8 }}
+      containers:
+        - name: versitygw
+          image: {{ .Values.blobstore.image.repository }}:{{ .Values.blobstore.image.tag }}
+          imagePullPolicy: {{ .Values.blobstore.image.pullPolicy }}
+          args: ["posix", "/data"]
+          env:
+            - name: ROOT_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: blob-access-key
+            - name: ROOT_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: blob-secret-key
+          ports:
+            - name: s3
+              containerPort: 7070
+          readinessProbe:
+            tcpSocket:
+              port: s3
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: s3
+            periodSeconds: 10
+            failureThreshold: 6
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.blobstore.resources | nindent 12 }}
+          volumeMounts:
+            - name: blobs
+              mountPath: /data
+      {{- with .Values.blobstore.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.blobstore.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.blobstore.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: blobs
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with .Values.blobstore.persistence.storageClass }}
+        storageClassName: {{ ternary "" . (eq . "-") | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.blobstore.persistence.size }}
+{{- end }}
