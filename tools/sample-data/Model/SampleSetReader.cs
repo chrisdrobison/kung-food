@@ -18,6 +18,9 @@ public static class SampleSetReader
             Path.Combine(folder, "photos")
         );
 
+    public static LargeHouseholdData ReadLargeHousehold(string folder) =>
+        ReadFile<LargeHouseholdData>(Path.Combine(folder, "large-household.json"));
+
     private static T ReadFile<T>(string path)
     {
         var name = Path.GetFileName(path);

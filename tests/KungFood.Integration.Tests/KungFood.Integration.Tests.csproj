@@ -40,8 +40,8 @@
   </ItemGroup>
   <ItemGroup>
     <None
-      Include="../../tools/sample-data/Data/households.json"
-      Link="SampleData/households.json"
+      Include="../../tools/sample-data/Data/households.json;../../tools/sample-data/Data/large-household.json"
+      Link="SampleData/%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"
     />
   </ItemGroup>
