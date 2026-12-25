@@ -23,7 +23,7 @@ The chart hasn't been run on a public cluster with a real domain and TLS, with a
 
 The chart is published as `oci://ghcr.io/chrisdrobison/charts/kung-food`, together with the [container images](./index.md#container-images) it runs. Its version is the image tag as three numbers: chart `2026.1221.2` runs the images tagged `2026.12.21.2`. Helm installs the newest version unless you pass `--version`.
 
-The first published chart follows the next image build. If Helm can't find it yet, install [from a clone](#from-a-clone).
+The first published chart follows the next release. If Helm can't find it yet, install [from a clone](#from-a-clone).
 
 ```bash
 kubectl create namespace kung-food

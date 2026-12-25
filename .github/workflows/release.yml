@@ -1,12 +1,13 @@
-name: Images
-run-name: "Images #${{ github.run_number }}"
+name: Release
+run-name: "Release #${{ github.run_number }}"
 
-# Run by hand only: Actions, Images, Run workflow. Builds from the branch chosen there.
+# Publishes the container images and the Helm chart. Run by hand only: Actions, Release, Run workflow. Builds from the
+# branch chosen there.
 on:
   workflow_dispatch:
 
 concurrency:
-  group: images
+  group: release
   cancel-in-progress: false
 
 permissions:
