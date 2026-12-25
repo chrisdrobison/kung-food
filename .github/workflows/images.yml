@@ -60,3 +60,11 @@ jobs:
           # The SDK pushes with these; the base image is still pulled without them.
           DOTNET_CONTAINER_PUSH_REGISTRY_UNAME: ${{ github.actor }}
           DOTNET_CONTAINER_PUSH_REGISTRY_PWORD: ${{ secrets.GITHUB_TOKEN }}
+      # Helm installs the newest chart by default, so only main publishes one.
+      - if: github.ref == 'refs/heads/main'
+        run: printf '%s' "$TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
+        env:
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - if: github.ref == 'refs/heads/main'
+        run: ./build.ps1 Publish-Chart --tag ${{ needs.version.outputs.tag }} --registry ghcr.io --repository-prefix ${{ github.repository_owner }}

@@ -70,6 +70,7 @@ From the repository root. Every check is a target in `build/build.cs`, run throu
 ./build.ps1 Generate-Code      # write the Wolverine handler code Production starts from (src/KungFood.Web/Internal/Generated, not committed)
 ./build.ps1 Publish-Web        # Generate-Code, then publish the API with the web app to artifacts/web
 ./build.ps1 Publish-Images     # Generate-Code, then the API and migrator images tagged yyyy.MM.dd.N; --registry and --repository-prefix push them
+./build.ps1 Publish-Chart      # package deploy/helm/kung-food for the images of --tag into artifacts/chart; --registry and --repository-prefix push it; Helm
 ./build.ps1 Docs-Build         # typecheck and build the documentation site in doc/site; broken links fail it
 ./build.ps1 Docs-Serve         # the documentation site's dev server
 ./build.ps1 Generate-Problems  # rewrite doc/problems.md from src/KungFood.Web/Problems/Problems.cs after a problem changes
