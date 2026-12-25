@@ -48,7 +48,7 @@ jobs:
               - '!.claude/**'
               - '!LICENSE'
               - '!.github/workflows/docs.yml'
-              - '!.github/workflows/images.yml'
+              - '!.github/workflows/release.yml'
             build:
               - 'build/**'
             decisions:

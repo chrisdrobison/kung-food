@@ -373,6 +373,62 @@ Task("Publish-Images")
             );
     });
 
+var chart = "deploy/helm/kung-food";
+
+// 2026.12.21.2 becomes 2026.1221.2: SemVer takes three numbers and no leading zeros, and a later tag stays the higher version.
+string ChartVersion(string tag)
+{
+    var parts = System.Text.RegularExpressions.Regex.Match(
+        tag,
+        @"^(\d{4})\.(\d{2})\.(\d{2})\.(0|[1-9]\d*)$"
+    );
+    if (!parts.Success)
+        throw new CakeException($"The image tag '{tag}' is not <yyyy.MM.dd>.<build number>.");
+    return $"{parts.Groups[1].Value}.{int.Parse(parts.Groups[2].Value + parts.Groups[3].Value)}.{parts.Groups[4].Value}";
+}
+
+// Packages the chart with its dependency, to run the images of that tag by default, and returns the archive.
+FilePath PackageChart(string tag)
+{
+    var version = ChartVersion(tag);
+    var folder = root.Combine("artifacts/chart");
+    EnsureDirectoryExists(folder);
+    Run("helm", $"dependency update {chart}");
+    Run(
+        "helm",
+        $"package {chart} --version {version} --app-version {tag} --destination {folder.FullPath}"
+    );
+    return folder.CombineWithFilePath($"kung-food-{version}.tgz");
+}
+
+Task("Publish-Chart")
+    .Description(
+        "Packages deploy/helm/kung-food into artifacts/chart for the images of --tag, or of <yyyy.MM.dd>.<build number>. --registry and --repository-prefix push it to <registry>/<prefix>/charts, after helm registry login; --plain-http for a local registry."
+    )
+    .Does(() =>
+    {
+        var archive = PackageChart(
+            Argument("tag", "") is { Length: > 0 } given ? given : ImageTag()
+        );
+        var registry = Argument("registry", "");
+        if (registry.Length == 0)
+        {
+            Information($"Packaged {archive}");
+            return;
+        }
+
+        var prefix = Argument("repository-prefix", "").ToLowerInvariant();
+        var repository = prefix.Length > 0 ? $"{registry}/{prefix}/charts" : $"{registry}/charts";
+        var plainHttp = HasArgument("plain-http") ? " --plain-http" : "";
+        Run("helm", $"push {archive} oci://{repository}{plainHttp}");
+
+        var version = archive.GetFilenameWithoutExtension().FullPath["kung-food-".Length..];
+        var reference = $"oci://{repository}/kung-food --version {version}";
+        Information($"Published {reference}");
+        if (EnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } summary)
+            System.IO.File.AppendAllLines(summary, ["## Chart", "", $"- `{reference}`", ""]);
+    });
+
 // Waits for /health, which means the database and the bucket answer, then checks the web app and the OAuth issuer.
 // The site is reached at address under the origin's host name, as through a proxy.
 async System.Threading.Tasks.Task CheckTheSiteAnswers(Uri address, string origin)
@@ -480,24 +536,24 @@ Task("Test-Compose")
         }
     });
 
-// deploy/helm/kung-food installed on a throwaway k3s with images of this commit (ADR 0191).
+// deploy/helm/kung-food, packaged as Publish-Chart does, installed on a throwaway k3s with images of this commit (ADR 0191).
 Task("Test-Chart")
     .Description(
-        "Builds the images, installs deploy/helm/kung-food with them on a k3s container, checks the API answers, then removes it all. Needs Docker and Helm."
+        "Builds the images, packages deploy/helm/kung-food, installs it with them on a k3s container, checks the API answers, then removes it all. Needs Docker and Helm."
     )
     .IsDependentOn("Generate-Code")
     .Does(async () =>
     {
-        const string tag = "chart-check";
+        // No published tag has this date, so removing the check's images removes nothing else.
+        const string tag = "2000.01.02.3";
         const string cluster = "kung-food-chart-check";
-        const string chart = "deploy/helm/kung-food";
         const string site = "http://localhost:18081";
         const string kubernetesPort = "16443";
         var removeCluster = $"rm --force --volumes {cluster}";
 
         var images = PublishImages(tag, "", "");
-        Run("helm", $"dependency update {chart}");
-        Run("helm", $"lint {chart}");
+        var package = PackageChart(tag);
+        Run("helm", $"lint {package}");
 
         var folder = root.Combine("artifacts/chart-check");
         EnsureDirectoryExists(folder);
@@ -508,9 +564,9 @@ Task("Test-Chart")
         void Helm(string arguments) => Run("helm", $"{arguments} --kubeconfig {kubeconfig}");
         void Install(string ns, string arguments) =>
             Helm(
-                $"upgrade --install kung-food {chart} --namespace {ns} --create-namespace --wait --timeout 8m "
+                $"upgrade --install kung-food {package} --namespace {ns} --create-namespace --wait --timeout 8m "
                     + $"--set image.repository={images[0].Split(':')[0]} --set migratorImage.repository={images[1].Split(':')[0]} "
-                    + $"--set image.tag={tag} --set image.pullPolicy=Never --set nodeSelector=null "
+                    + $"--set image.pullPolicy=Never --set nodeSelector=null "
                     + $"--set ingress.enabled=true --set ingress.className=traefik --set ingress.tls.enabled=false {arguments}"
             );
         string Read(string tool, string arguments)
@@ -550,14 +606,14 @@ Task("Test-Chart")
                 "helm",
                 new ProcessSettings
                 {
-                    Arguments = $"template kung-food {chart} --set postgres.enabled=false",
+                    Arguments = $"template kung-food {package} --set postgres.enabled=false",
                     Silent = true,
                 }
             ) == 0
         )
             throw new CakeException("The chart renders with neither a Postgres nor its host.");
         if (
-            Read("helm", $"template kung-food {chart} --set secrets.create=false")
+            Read("helm", $"template kung-food {package} --set secrets.create=false")
                 .Contains("kind: Secret")
         )
             throw new CakeException("The chart makes a Secret with secrets.create=false.");

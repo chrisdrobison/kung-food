@@ -9,7 +9,7 @@ Date: 2026-12-17. Status: accepted. Built by issue 399.
 ## Decision
 
 1. **A `changes` job reads the pull request's files** with `dorny/paths-filter` and sets four outputs:
-   1. `code`: any file outside `doc/`, `build/`, `.claude/`, Markdown files, `LICENSE`, and the docs and images workflows.
+   1. `code`: any file outside `doc/`, `build/`, `.claude/`, Markdown files, `LICENSE`, and the docs and images workflows. (Added later: the images workflow is now `release.yml`.)
    2. `build`: a file in `build/`.
    3. `decisions`: a file in `doc/decisions/`, which the architecture tests check against the index.
    4. `problems`: `doc/problems.md`, which the web host tests compare with `Problems.cs`.

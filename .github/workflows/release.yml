@@ -1,12 +1,13 @@
-name: Images
-run-name: "Images #${{ github.run_number }}"
+name: Release
+run-name: "Release #${{ github.run_number }}"
 
-# Run by hand only: Actions, Images, Run workflow. Builds from the branch chosen there.
+# Publishes the container images and the Helm chart. Run by hand only: Actions, Release, Run workflow. Builds from the
+# branch chosen there.
 on:
   workflow_dispatch:
 
 concurrency:
-  group: images
+  group: release
   cancel-in-progress: false
 
 permissions:
@@ -60,3 +61,11 @@ jobs:
           # The SDK pushes with these; the base image is still pulled without them.
           DOTNET_CONTAINER_PUSH_REGISTRY_UNAME: ${{ github.actor }}
           DOTNET_CONTAINER_PUSH_REGISTRY_PWORD: ${{ secrets.GITHUB_TOKEN }}
+      # Helm installs the newest chart by default, so only main publishes one.
+      - if: github.ref == 'refs/heads/main'
+        run: printf '%s' "$TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
+        env:
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - if: github.ref == 'refs/heads/main'
+        run: ./build.ps1 Publish-Chart --tag ${{ needs.version.outputs.tag }} --registry ghcr.io --repository-prefix ${{ github.repository_owner }}
