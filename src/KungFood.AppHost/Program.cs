@@ -145,6 +145,7 @@ builder
     .WithEnvironment("KUNGFOOD_API_URL", api.GetEndpoint("http"))
     .WaitFor(api)
     .WithUrl(ReferenceExpression.Create($"{web.GetEndpoint("http")}"), "Open the app")
+    .WithGenerateRecipesCommand()
     .WithExplicitStart();
 
 // Declared only when set, so a system with no Google client starts without asking for them.
