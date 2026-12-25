@@ -9,9 +9,13 @@ public sealed record MenuTimeline(
     IReadOnlyList<Guid> UntimedDishIds
 )
 {
+    /// <summary>When the first dish is begun; null when no dish has a time.</summary>
+    public DateTime? FirstStartAt =>
+        Entries is [{ Kind: not MenuTimelineKind.Serve } first, ..] ? first.At : null;
+
     /// <summary>
     /// A dish starts at serving minus <see cref="Recipes.RecipeListing.ShownMinutes"/>, and starts cooking at serving minus its cook time when that is
-    /// known and the shown time is unknown or longer. Entries are in time order; equal times keep dish order, a start before a start cooking, and serve last.
+    /// known and the shown time is unknown or longer. When the cook time is the shown time or longer, the one entry at the shown time starts cooking. Entries are in time order; equal times keep dish order, a start before a start cooking, and serve last.
     /// </summary>
     public static MenuTimeline BuildTimeline(
         DateOnly date,
@@ -30,9 +34,10 @@ public sealed record MenuTimeline(
             if (shown is null && cook is null)
                 untimed.Add(dish.DishId);
             if (shown is { } start)
-                entries.Add(
-                    (CreateEntryBefore(serving, start, MenuTimelineKind.Start, dish), order)
-                );
+            {
+                var kind = cook >= start ? MenuTimelineKind.StartCooking : MenuTimelineKind.Start;
+                entries.Add((CreateEntryBefore(serving, start, kind, dish), order));
+            }
             if (cook is { } cooking && (shown is null || shown > cooking))
                 entries.Add(
                     (

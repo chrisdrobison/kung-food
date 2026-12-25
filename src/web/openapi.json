@@ -8409,7 +8409,7 @@
         "tags": [
           "Menus"
         ],
-        "summary": "Lists the household\u0027s menus.",
+        "summary": "Lists the household\u0027s menus, each with its dishes and when the first is begun.",
         "operationId": "ListMenus",
         "parameters": [
           {
@@ -8479,7 +8479,7 @@
           }
         ],
         "requestBody": {
-          "description": "The name, day and serving time.",
+          "description": "The name, day, serving time and people.",
           "content": {
             "application/json": {
               "schema": {
@@ -8511,7 +8511,7 @@
             }
           },
           "400": {
-            "description": "The name is blank or over 80 characters (\u0060menu-name-invalid\u0060), or the serving time is not \u0060HH:mm\u0060. Or the request header is missing.",
+            "description": "The name is blank or over 80 characters (\u0060menu-name-invalid\u0060), the people are not 1 to 100 (\u0060menu-people-invalid\u0060), or the serving time is not \u0060HH:mm\u0060. Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -8620,7 +8620,8 @@
         "tags": [
           "Menus"
         ],
-        "summary": "Changes a menu\u0027s name, day and serving time.",
+        "summary": "Changes a menu\u0027s name, day, serving time and people.",
+        "description": "Changing the people from one number to another rescales each dish that served exactly the old number.",
         "operationId": "ChangeMenu",
         "parameters": [
           {
@@ -8645,7 +8646,7 @@
           }
         ],
         "requestBody": {
-          "description": "The new name, day and serving time. Its dishes stay.",
+          "description": "The new name, day, serving time and people. Its dishes stay.",
           "content": {
             "application/json": {
               "schema": {
@@ -8677,7 +8678,7 @@
             }
           },
           "400": {
-            "description": "The name is blank or over 80 characters (\u0060menu-name-invalid\u0060), or the serving time is not \u0060HH:mm\u0060. Or the request header is missing.",
+            "description": "The name is blank or over 80 characters (\u0060menu-name-invalid\u0060), the people are not 1 to 100 (\u0060menu-people-invalid\u0060), or the serving time is not \u0060HH:mm\u0060. Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -8769,8 +8770,8 @@
         "tags": [
           "Menus"
         ],
-        "summary": "Puts a recipe last on a menu.",
-        "description": "The recipe\u0027s title is copied now, so the dish can still be named if the recipe is deleted. A menu has at most 30 dishes and a recipe is on it once.",
+        "summary": "Puts a recipe on a menu.",
+        "description": "The recipe\u0027s title is copied now, so the dish can still be named if the recipe is deleted. A menu has at most 30 dishes and a recipe is on it once. It goes last unless a position is given. With no scale it gets the one that serves the menu\u0027s people, counted from the recipe\u0027s servings, else 1.",
         "operationId": "AddMenuDish",
         "parameters": [
           {
@@ -8795,7 +8796,7 @@
           }
         ],
         "requestBody": {
-          "description": "The recipe and its scale.",
+          "description": "The recipe, its scale and its position.",
           "content": {
             "application/json": {
               "schema": {
@@ -20461,9 +20462,19 @@
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             "type": "string",
             "description": "When the menu is served, \u0060HH:mm\u0060."
+          },
+          "people": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How many people it is for, 1 to 100. Omitted means none. A change from one number to another rescales each dish that served exactly the old number.",
+            "format": "int32"
           }
         },
-        "description": "What a menu\u0027s name, day and serving time become. Its dishes stay."
+        "description": "What a menu\u0027s name, day, serving time and people become. Its dishes stay."
       },
       "MenuDetail": {
         "required": [
@@ -20517,6 +20528,16 @@
               "format": "uuid"
             },
             "description": "The dishes whose recipe has no time to count back from. A dish whose recipe is gone is in neither list."
+          },
+          "people": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How many people it is for. Absent when not said.",
+            "format": "int32"
           }
         },
         "description": "A menu with its dishes and the timeline counted back from serving."
@@ -20580,9 +20601,55 @@
                 "$ref": "#/components/schemas/RecipePhotoDetail"
               }
             ]
+          },
+          "yield": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the recipe makes. Absent when it says nothing and when the recipe is gone.",
+                "$ref": "#/components/schemas/YieldDetail"
+              }
+            ]
           }
         },
         "description": "A recipe on a menu."
+      },
+      "MenuListDish": {
+        "required": [
+          "recipeId",
+          "title",
+          "recipeGone"
+        ],
+        "type": "object",
+        "properties": {
+          "recipeId": {
+            "type": "string",
+            "description": "The recipe\u0027s id.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "The recipe\u0027s current title, or the one kept when the dish was added once RecipeGone."
+          },
+          "recipeGone": {
+            "type": "boolean",
+            "description": "True when the recipe was deleted."
+          },
+          "photo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The recipe\u0027s photo. Absent when it has none and when the recipe is gone.",
+                "$ref": "#/components/schemas/RecipePhotoDetail"
+              }
+            ]
+          }
+        },
+        "description": "A dish of a listed menu."
       },
       "MenuListItem": {
         "required": [
@@ -20590,7 +20657,7 @@
           "name",
           "date",
           "serveTime",
-          "dishCount"
+          "dishes"
         ],
         "type": "object",
         "properties": {
@@ -20613,14 +20680,30 @@
             "type": "string",
             "description": "When it is served, \u0060HH:mm\u0060."
           },
-          "dishCount": {
+          "dishes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MenuListDish"
+            },
+            "description": "Its dishes in the order they are on the menu."
+          },
+          "people": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
+              "null",
               "integer",
               "string"
             ],
-            "description": "How many dishes it has.",
+            "description": "How many people it is for. Absent when not said.",
             "format": "int32"
+          },
+          "firstStartAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the first dish is begun, a local date and time with no zone. It can be on a day before the menu\u0027s. Absent when no dish has a time.",
+            "format": "date-time"
           }
         },
         "description": "A menu as a list shows it."
@@ -21081,6 +21164,16 @@
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             "type": "string",
             "description": "When the menu is served, \u0060HH:mm\u0060 on the household\u0027s own clock. There is no time zone."
+          },
+          "people": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How many people it is for, 1 to 100. Omitted when not said.",
+            "format": "int32"
           }
         },
         "description": "A menu to make."
@@ -21102,13 +21195,23 @@
                 "type": "null"
               },
               {
-                "description": "The factor the recipe is cooked at, exact. Omitted means 1. Above 0, each part at most 1,000,000.",
+                "description": "The factor the recipe is cooked at, exact. Omitted means the scale that serves the menu\u0027s people, or 1 when that cannot be said. Above 0, each part at most 1,000,000.",
                 "$ref": "#/components/schemas/Fraction"
               }
             ]
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Where among the dishes, from 0. Omitted or past the end is last; below 0 is first.",
+            "format": "int32"
           }
         },
-        "description": "A recipe to put last on a menu."
+        "description": "A recipe to put on a menu."
       },
       "NewPantryLocation": {
         "required": [

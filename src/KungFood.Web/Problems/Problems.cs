@@ -1229,6 +1229,13 @@ internal static class Problems
         "The name of a menu, when making or changing it, is blank or over 80 characters once trimmed. Nothing is saved."
     );
 
+    internal static readonly Problem MenuPeopleInvalid = new(
+        "urn:kungfood:problem:menu-people-invalid",
+        "The number of people is not valid",
+        StatusCodes.Status400BadRequest,
+        "The people a menu is for, when making or changing it, are not from 1 to 100. Nothing is saved."
+    );
+
     internal static readonly Problem TooManyMenus = new(
         "urn:kungfood:problem:too-many-menus",
         "The household has the most menus it may",

@@ -87,7 +87,7 @@ const toRecipeImport = (detail: RecipeDetail): RecipeImport | null =>
       }
     : null
 
-const toRecipeYield = (detail: YieldDetail | null | undefined): RecipeYield | undefined => {
+export const toRecipeYield = (detail: YieldDetail | null | undefined): RecipeYield | undefined => {
   if (!detail) return undefined
   try {
     const amount = detail.amount ? toRatio(detail.amount) : undefined

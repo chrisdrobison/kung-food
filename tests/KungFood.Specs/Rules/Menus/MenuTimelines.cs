@@ -72,7 +72,9 @@ public class MenuTimelines
     [Test]
     [Arguments(270)]
     [Arguments(300)]
-    public async Task A_cook_time_that_is_not_below_the_total_gives_only_a_start(int cook)
+    public async Task A_cook_time_that_is_not_below_the_total_is_one_start_cooking_at_the_total(
+        int cook
+    )
     {
         var timeline = BuildTimeline(
             Christmas,
@@ -83,7 +85,7 @@ public class MenuTimelines
         await Assert
             .That(SplitLines(timeline))
             .IsEquivalentTo(
-                ["2026-12-25 12:30 Start Roast turkey", "2026-12-25 17:00 Serve"],
+                ["2026-12-25 12:30 StartCooking Roast turkey", "2026-12-25 17:00 Serve"],
                 CollectionOrdering.Matching
             );
     }

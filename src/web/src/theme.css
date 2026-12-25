@@ -58,6 +58,7 @@
 
   --color-tint: var(--kf-tint);
   --color-cook: var(--kf-cook);
+  --color-prep: var(--kf-prep);
   --color-cook-text: var(--kf-cook-text);
   --color-ground: var(--kf-ground);
   --color-surface: var(--kf-surface);
@@ -161,6 +162,8 @@
   --kf-cook: #c2401c;
   --kf-on-cook: #ffffff;
   --kf-cook-text: #c2401c;
+  /* A menu's bar while a dish is got ready, in every theme; cooking is the primary green. */
+  --kf-prep: #8fb8a1;
 
   --kf-bar: #143629;
   --kf-bar-ink: #d5e3da;

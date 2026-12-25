@@ -7,27 +7,30 @@ namespace KungFood.DataSources.Postgres.Menus;
 
 internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
 {
-    public Task<IReadOnlyList<MenuSummary>> ListAsync(
+    public Task<IReadOnlyList<Domain.Menus.Menu>> ListAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     ) =>
-        db.RunInHouseholdAsync<IReadOnlyList<MenuSummary>>(
+        db.RunInHouseholdAsync<IReadOnlyList<Domain.Menus.Menu>>(
             householdId,
             async () =>
-                await db
+            {
+                var rows = await db
                     .Menus.AsNoTracking()
                     .Where(m => m.HouseholdId == householdId)
                     .OrderBy(m => m.Date)
                     .ThenBy(m => m.ServeTime)
                     .ThenBy(m => m.Id)
-                    .Select(m => new MenuSummary(
-                        m.Id,
-                        m.Name,
-                        m.Date,
-                        m.ServeTime,
-                        db.MenuDishes.Count(d => d.HouseholdId == householdId && d.MenuId == m.Id)
-                    ))
-                    .ToListAsync(cancellationToken),
+                    .ToListAsync(cancellationToken);
+                var dishes = (
+                    await db
+                        .MenuDishes.AsNoTracking()
+                        .Where(d => d.HouseholdId == householdId)
+                        .OrderBy(d => d.Position)
+                        .ToListAsync(cancellationToken)
+                ).ToLookup(d => d.MenuId);
+                return [.. rows.Select(m => ToMenu(m, dishes[m.Id]))];
+            },
             cancellationToken
         );
 
@@ -71,6 +74,7 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
                         Name = menu.Name,
                         Date = menu.Date,
                         ServeTime = menu.ServeTime,
+                        People = menu.People,
                     }
                 );
                 db.MenuDishes.AddRange(
@@ -108,7 +112,8 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
                         s =>
                             s.SetProperty(m => m.Name, changed.Name)
                                 .SetProperty(m => m.Date, changed.Date)
-                                .SetProperty(m => m.ServeTime, changed.ServeTime),
+                                .SetProperty(m => m.ServeTime, changed.ServeTime)
+                                .SetProperty(m => m.People, changed.People),
                         cancellationToken
                     );
                 await db
@@ -158,7 +163,11 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
             .Where(d => d.HouseholdId == householdId && d.MenuId == menuId)
             .OrderBy(d => d.Position)
             .ToListAsync(cancellationToken);
-        return new Domain.Menus.Menu(
+        return ToMenu(row, dishes);
+    }
+
+    private static Domain.Menus.Menu ToMenu(Menu row, IEnumerable<MenuDish> dishes) =>
+        new(
             row.Id,
             row.Name,
             row.Date,
@@ -170,9 +179,9 @@ internal sealed class MenuRepository(KungFoodDbContext db) : IMenuRepository
                     d.RecipeTitle,
                     new Rational(d.ScaleNumerator, d.ScaleDenominator)
                 )),
-            ]
+            ],
+            row.People
         );
-    }
 
     /// <summary>Detaches tracked dishes that a bulk delete left stale.</summary>
     private void DetachTrackedDishes()

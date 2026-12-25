@@ -33,27 +33,110 @@ public class MakingMenusOnPostgres
     }
 
     [Test]
-    public async Task Menus_are_listed_by_date_then_time_with_their_dish_counts()
+    public async Task Menus_are_listed_by_date_then_time_each_with_its_dishes_and_first_start()
     {
         var sam = await App.CreateHouseholdAsync();
         var soup = await App.CreateRecipeAsync(sam, "Soup");
+        var turkey = await App.CreateTimedRecipeAsync(sam, "Roast turkey", 270);
         var late = (await App.Make(sam, "Late", Christmas, new TimeOnly(19, 0))).Value;
         var early = (await App.Make(sam, "Early", Christmas, new TimeOnly(12, 0))).Value;
-        var before = (
-            await App.Make(sam, "Before", Christmas.AddDays(-1), new TimeOnly(23, 0))
-        ).Value;
+        await App.Make(sam, "Before", Christmas.AddDays(-1), new TimeOnly(23, 0));
         await App.Put(sam, early, soup);
+        await App.Put(sam, late, turkey);
+        await App.Put(sam, late, soup);
+        await App.Send<Result>(new DeleteRecipe(sam, soup.Id));
 
-        var listed = await App.Send<IReadOnlyList<MenuSummary>>(new ListMenus(sam));
+        var listed = await App.Send<IReadOnlyList<MenuView>>(new ListMenus(sam));
 
         await Assert
-            .That(listed.Select(m => m.Name))
+            .That(listed.Select(m => m.Menu.Name))
             .IsEquivalentTo(["Before", "Early", "Late"], CollectionOrdering.Matching);
         await Assert
-            .That(listed.Select(m => m.DishCount))
-            .IsEquivalentTo([0, 1, 0], CollectionOrdering.Matching);
-        await Assert.That(listed.Select(m => m.Id)).Contains(late.Menu.Id);
-        await Assert.That(before.Menu.Id).IsEqualTo(listed[0].Id);
+            .That(
+                listed.Select(m =>
+                    string.Join(",", m.Dishes.Select(d => $"{d.Title} {d.RecipeGone}"))
+                )
+            )
+            .IsEquivalentTo(
+                ["", "Soup True", "Roast turkey False,Soup True"],
+                CollectionOrdering.Matching
+            );
+        await Assert
+            .That(listed.Select(m => m.Timeline.FirstStartAt))
+            .IsEquivalentTo(
+                [null, null, (DateTime?)new DateTime(2026, 12, 25, 14, 30, 0)],
+                CollectionOrdering.Matching
+            );
+    }
+
+    [Test]
+    public async Task People_are_kept_changed_and_cleared_and_change_the_dishes_that_served_everyone()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var forEight = (await App.CreateServingRecipeAsync(sam, "Stew", 4)).Value;
+        var forFour = (await App.CreateServingRecipeAsync(sam, "Salad", 4)).Value;
+        var made = (await App.Make(sam, people: 8)).Value;
+        await App.Put(sam, made, forEight);
+        await App.Put(sam, made, forFour, 1, 1);
+
+        var changed = await App.Send<Result<MenuView>>(
+            new UpdateMenu(sam, made.Menu.Id, "Christmas dinner", Christmas, Five, 10)
+        );
+        var read = await App.Read(sam, made);
+        await App.Send<Result<MenuView>>(
+            new UpdateMenu(sam, made.Menu.Id, "Christmas dinner", Christmas, Five)
+        );
+        var cleared = await App.Read(sam, made);
+
+        await Assert.That(made.Menu.People).IsEqualTo(8);
+        await Assert.That(changed.Value.Menu.People).IsEqualTo(10);
+        await Assert.That(read.Menu.People).IsEqualTo(10);
+        await Assert
+            .That(read.Dishes.Select(d => d.Dish.Scale))
+            .IsEquivalentTo([new Rational(5, 2), Rational.One], CollectionOrdering.Matching);
+        await Assert.That(cleared.Menu.People).IsNull();
+    }
+
+    [Test]
+    public async Task A_dish_added_with_no_scale_serves_the_menus_people_at_the_position_asked_for()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var stew = (await App.CreateServingRecipeAsync(sam, "Stew", 3)).Value;
+        var bread = await App.CreateRecipeAsync(sam, "Bread");
+        var menu = (await App.Make(sam, people: 8)).Value;
+        await App.Put(sam, menu, bread);
+
+        await App.Send<Result<MenuView>>(
+            new AddMenuDish(sam, menu.Menu.Id, stew.Id, null, null, Position: 0)
+        );
+
+        var dishes = (await App.Read(sam, menu)).Dishes;
+        await Assert
+            .That(dishes.Select(d => d.Dish.Title))
+            .IsEquivalentTo(["Stew", "Bread"], CollectionOrdering.Matching);
+        await Assert.That(dishes[0].Dish.Scale).IsEqualTo(new Rational(8, 3));
+        await Assert.That(dishes[0].Yield!.Amount).IsEqualTo(new Rational(3, 1));
+    }
+
+    [Test]
+    public async Task People_out_of_bounds_are_refused_and_nothing_changes()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var menu = (await App.Make(sam, people: 4)).Value;
+
+        var made = await App.Make(sam, "Nobody", people: 0);
+        var changed = await App.Send<Result<MenuView>>(
+            new UpdateMenu(sam, menu.Menu.Id, "Crowd", Christmas, Five, 101)
+        );
+
+        var read = await App.Read(sam, menu);
+        await Assert.That(made.HasError<MenuPeopleInvalid>()).IsTrue();
+        await Assert.That(changed.HasError<MenuPeopleInvalid>()).IsTrue();
+        await Assert.That(read.Menu.Name).IsEqualTo("Christmas dinner");
+        await Assert.That(read.Menu.People).IsEqualTo(4);
+        await Assert
+            .That((await App.Send<IReadOnlyList<MenuView>>(new ListMenus(sam))).Count)
+            .IsEqualTo(1);
     }
 
     [Test]
@@ -86,9 +169,7 @@ public class MakingMenusOnPostgres
                 ).HasError<NoSuchMenu>()
             )
             .IsTrue();
-        await Assert
-            .That((await App.Send<IReadOnlyList<MenuSummary>>(new ListMenus(sam))))
-            .IsEmpty();
+        await Assert.That((await App.Send<IReadOnlyList<MenuView>>(new ListMenus(sam)))).IsEmpty();
         await Assert
             .That(
                 (
@@ -217,7 +298,7 @@ public class MakingMenusOnPostgres
 
         await Assert.That(over.HasError<TooManyMenus>()).IsTrue();
         await Assert
-            .That((await App.Send<IReadOnlyList<MenuSummary>>(new ListMenus(sam))).Count)
+            .That((await App.Send<IReadOnlyList<MenuView>>(new ListMenus(sam))).Count)
             .IsEqualTo(MenuRules.MaxMenus);
     }
 
@@ -235,7 +316,7 @@ public class MakingMenusOnPostgres
         var added = await App.Put(alex, menu, theirs);
         var removed = await App.Send<Result>(new DeleteMenu(alex, menu.Menu.Id));
         var theirRecipe = await App.Put(sam, menu, theirs);
-        var theirList = await App.Send<IReadOnlyList<MenuSummary>>(new ListMenus(alex));
+        var theirList = await App.Send<IReadOnlyList<MenuView>>(new ListMenus(alex));
         var noDish = await App.Send<Result<MenuView>>(
             new RemoveMenuDish(sam, menu.Menu.Id, Guid.NewGuid())
         );

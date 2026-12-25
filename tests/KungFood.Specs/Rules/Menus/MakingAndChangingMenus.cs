@@ -36,7 +36,9 @@ public class MakingAndChangingMenus
             menu,
             "Boxing day",
             Christmas.AddDays(1),
-            new TimeOnly(9, 15)
+            new TimeOnly(9, 15),
+            null,
+            new Dictionary<Guid, RecipeYield>()
         );
 
         await Assert.That(changed.Name).IsEqualTo("Boxing day");
@@ -55,6 +57,24 @@ public class MakingAndChangingMenus
         await Assert
             .That(added.Dishes.Select(d => d.Title))
             .IsEquivalentTo(["Soup", "Bread", "Pie"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments(0, "Pie,Soup,Bread")]
+    [Arguments(1, "Soup,Pie,Bread")]
+    [Arguments(2, "Soup,Bread,Pie")]
+    [Arguments(99, "Soup,Bread,Pie")]
+    [Arguments(-3, "Pie,Soup,Bread")]
+    public async Task A_dish_goes_at_the_position_asked_for_kept_within_the_menu(
+        int position,
+        string order
+    )
+    {
+        var menu = CreateDinnerMenu(CreateDish("Soup"), CreateDish("Bread"));
+
+        var added = MenuRules.AddDish(menu, CreateDish("Pie"), position);
+
+        await Assert.That(string.Join(",", added.Dishes.Select(d => d.Title))).IsEqualTo(order);
     }
 
     [Test]

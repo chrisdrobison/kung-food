@@ -20,7 +20,12 @@ public static class MenuFiller
             {
                 menu = await account.Api.PostAsync<MenuDetail>(
                     path,
-                    new NewMenu(wanted.Name, today.AddDays(wanted.DaysAhead), wanted.ServeTime),
+                    new NewMenu(
+                        wanted.Name,
+                        today.AddDays(wanted.DaysAhead),
+                        wanted.ServeTime,
+                        wanted.People
+                    ),
                     item
                 );
                 tally.CountAdded();

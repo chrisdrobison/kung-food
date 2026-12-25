@@ -27,7 +27,14 @@ public class MenusOverTheApi
     private static MenuView CreateView()
     {
         var turkey = new MenuDish(DishId, RecipeId, "Roast turkey", new Rational(3, 2));
-        var menu = new Menu(MenuId, "Christmas dinner", Christmas, new TimeOnly(17, 0), [turkey]);
+        var menu = new Menu(
+            MenuId,
+            "Christmas dinner",
+            Christmas,
+            new TimeOnly(17, 0),
+            [turkey],
+            8
+        );
         return MenuRules.BuildView(
             menu,
             new Dictionary<Guid, Domain.Recipes.RecipeListing>
@@ -37,19 +44,24 @@ public class MenusOverTheApi
                     "Roast turkey",
                     DateTimeOffset.UnixEpoch,
                     TotalMinutes: 270,
-                    CookMinutes: 240
+                    CookMinutes: 240,
+                    Yield: new Domain.Recipes.RecipeYield(4, null, "servings")
                 ),
             }
         );
     }
 
     [Test]
-    public async Task Listing_menus_is_a_200_of_summaries_with_the_time_as_HH_mm()
+    public async Task Listing_menus_is_a_200_with_each_menus_people_first_start_and_dishes()
     {
         using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<ListMenus>(q => q.Caller.HouseholdId == Household)
-            .RespondWith<IReadOnlyList<MenuSummary>>([
-                new MenuSummary(MenuId, "Christmas dinner", Christmas, new TimeOnly(17, 0), 1),
+            .RespondWith<IReadOnlyList<MenuView>>([
+                CreateView(),
+                MenuRules.BuildView(
+                    new Menu(MenuId, "Lunch", Christmas, new TimeOnly(12, 0), []),
+                    new Dictionary<Guid, Domain.Recipes.RecipeListing>()
+                ),
             ]);
 
         var response = await site.CreateClient(Sam).GetAsync(Root);
@@ -58,7 +70,7 @@ public class MenusOverTheApi
         await Assert
             .That((await response.Content.ReadFromJsonAsync<JsonElement>()).GetRawText())
             .IsEqualTo(
-                $$"""[{"id":"{{MenuId}}","name":"Christmas dinner","date":"2026-12-25","serveTime":"17:00","dishCount":1}]"""
+                $$"""[{"id":"{{MenuId}}","name":"Christmas dinner","date":"2026-12-25","serveTime":"17:00","dishes":[{"recipeId":"{{RecipeId}}","title":"Roast turkey","recipeGone":false}],"people":8,"firstStartAt":"2026-12-25T12:30:00"},{"id":"{{MenuId}}","name":"Lunch","date":"2026-12-25","serveTime":"12:00","dishes":[]}]"""
             );
     }
 
@@ -71,6 +83,7 @@ public class MenusOverTheApi
                 && c.Name == " Christmas dinner "
                 && c.Date == Christmas
                 && c.ServeTime == new TimeOnly(17, 0)
+                && c.People == 8
             )
             .RespondWith(Result.Ok(CreateView()));
 
@@ -82,6 +95,7 @@ public class MenusOverTheApi
                     name = " Christmas dinner ",
                     date = "2026-12-25",
                     serveTime = "17:00",
+                    people = 8,
                 }
             );
 
@@ -126,6 +140,7 @@ public class MenusOverTheApi
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var menu = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert.That(menu.GetProperty("serveTime").GetString()).IsEqualTo("17:00");
+        await Assert.That(menu.GetProperty("people").GetInt32()).IsEqualTo(8);
         var dish = menu.GetProperty("dishes")[0];
         await Assert.That(dish.GetProperty("id").GetGuid()).IsEqualTo(DishId);
         await Assert.That(dish.GetProperty("recipeId").GetGuid()).IsEqualTo(RecipeId);
@@ -134,6 +149,11 @@ public class MenusOverTheApi
         await Assert
             .That(dish.GetProperty("scale").GetRawText())
             .IsEqualTo("""{"numerator":3,"denominator":2}""");
+        await Assert
+            .That(dish.GetProperty("yield").GetRawText())
+            .IsEqualTo(
+                """{"amount":{"numerator":4,"denominator":1},"amountTo":null,"unit":"servings"}"""
+            );
         var timeline = menu.GetProperty("timeline");
         await Assert.That(timeline[0].GetProperty("at").GetString()).StartsWith("2026-12-25T12:30");
         await Assert.That(timeline[0].GetProperty("kind").GetString()).IsEqualTo("Start");
@@ -153,6 +173,7 @@ public class MenusOverTheApi
                 && c.Name == "Boxing day"
                 && c.Date == Christmas.AddDays(1)
                 && c.ServeTime == new TimeOnly(9, 30)
+                && c.People == 10
             )
             .RespondWith(Result.Ok(CreateView()));
 
@@ -164,6 +185,7 @@ public class MenusOverTheApi
                     name = "Boxing day",
                     date = "2026-12-26",
                     serveTime = "09:30",
+                    people = 10,
                 }
             );
 
@@ -182,7 +204,7 @@ public class MenusOverTheApi
     }
 
     [Test]
-    public async Task Adding_a_dish_sends_the_recipe_and_the_scale_parts_and_is_a_200_of_the_menu()
+    public async Task Adding_a_dish_sends_the_recipe_the_scale_parts_and_the_position_and_is_a_200_of_the_menu()
     {
         using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
         site.Bus.WhenInvokedMessageOf<AddMenuDish>(c =>
@@ -190,13 +212,19 @@ public class MenusOverTheApi
                 && c.RecipeId == RecipeId
                 && c.ScaleNumerator == 3
                 && c.ScaleDenominator == 2
+                && c.Position == 1
             )
             .RespondWith(Result.Ok(CreateView()));
 
         var response = await site.CreateClient(Sam)
             .PostAsJsonAsync(
                 $"{Root}/{MenuId}/dishes",
-                new { recipeId = RecipeId, scale = new { numerator = 3, denominator = 2 } }
+                new
+                {
+                    recipeId = RecipeId,
+                    scale = new { numerator = 3, denominator = 2 },
+                    position = 1,
+                }
             );
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -237,6 +265,7 @@ public class MenusOverTheApi
 
     [Test]
     [Arguments("menu-name-invalid", 400)]
+    [Arguments("menu-people-invalid", 400)]
     [Arguments("dish-scale-invalid", 400)]
     [Arguments("too-many-menus", 409)]
     [Arguments("menu-full", 409)]
@@ -250,6 +279,7 @@ public class MenusOverTheApi
         IError refusal = slug switch
         {
             "menu-name-invalid" => new MenuNameInvalid(80),
+            "menu-people-invalid" => new MenuPeopleInvalid(100),
             "dish-scale-invalid" => new DishScaleInvalid(1_000_000),
             "too-many-menus" => new TooManyMenus(100),
             "menu-full" => new MenuFull(30),

@@ -1,0 +1,362 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MenuDetail, MenuDishDetail } from '@/api'
+import { makeRecipeItem } from '@/test/planFakes'
+import { cake, cakeId, lamb, lambId, makeDish, makeNewYear, menuPath, openMenuPage, readBodies, type MenuApp } from '@/test/menuFakes'
+import { stubContainerWidth } from '@/test/containerWidth'
+import { setVisibility } from '@/test/pageVisibility'
+import { chooseFromMenu } from '@/test/menus'
+import { findDialog, findRequests, readText } from '@/test/queries'
+import { householdId, makeFraction } from '@/test/recipeFakes'
+import { expectToast, pressUndo, readToasts } from '@/test/toasts'
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 20, 10, 0))
+  localStorage.clear()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+const recipesPath = `/api/households/${householdId}/recipes`
+const dishPath = (id: string) => `${menuPath}/dishes/${id}`
+
+const setTimeOfDay = (day: number, hour: number, minute: number) => {
+  vi.setSystemTime(new Date(2026, 11, day, hour, minute))
+  setVisibility('visible')
+}
+const readBand = (app: MenuApp) => {
+  const band = app.root.querySelector('[data-menu-band]')
+  return band ? [readText(band.querySelector('[data-menu-next]')), readText(band.querySelector('[data-menu-next-when]'))] : null
+}
+const findRow = (app: MenuApp, id: string) => app.root.querySelector<HTMLElement>(`[data-menu-dish][data-dish-id="${id}"]`)!
+const refuse = (detail: string) => Response.json({ detail }, { status: 400, headers: { 'content-type': 'application/problem+json' } })
+const waitFor = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+/** Longer than the half second a change waits before it is sent. */
+const afterSaving = 700
+const clickInBody = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!.click()
+
+/** Opens a dish's panel with its "…" button. */
+async function openDishPanel(app: MenuApp, title: string) {
+  app.root.querySelector<HTMLButtonElement>(`button[aria-label="Change ${title}"]`)!.click()
+  await vi.waitFor(() => expect(document.querySelector('[data-dish-panel]')).not.toBeNull())
+}
+
+const gone = makeDish('gone', 'Old pie', { recipeGone: true, yield: undefined })
+const rolls = makeDish('rolls', 'Rolls', { scale: makeFraction(1, 3), yield: undefined })
+const withUnplaced = makeNewYear({ dishes: [lamb, cake, gone, rolls], untimedDishIds: ['rolls'] })
+
+describe('the bars of a menu', () => {
+  it('give each dish a bar with what it serves, its times and the recipe at its scale', async () => {
+    const app = await openMenuPage(makeNewYear())
+
+    const row = findRow(app, lambId)
+    expect(readText(row.querySelector('[data-menu-dish-makes]'))).toBe('Serves 8')
+    expect(readText(row.querySelector('[data-menu-bar-words]'))).toBe('Start 4:00 pm, cook 4:20 pm')
+    expect(row.querySelector('[data-menu-dish-title]')!.getAttribute('href')).toBe(`/recipes/${lamb.recipeId}?scale=2`)
+    expect(parseFloat(row.querySelector<HTMLElement>('[data-menu-bar]')!.style.width)).toBeCloseTo(60)
+    expect(parseFloat(row.querySelector<HTMLElement>('[data-menu-bar-cooking]')!.style.width)).toBeCloseTo((160 / 180) * 100)
+    expect(app.root.querySelector('[data-menu-schedule]')).toBeNull()
+  })
+
+  it('draws the scale for the width of the track', async () => {
+    stubContainerWidth(260)
+    const app = await openMenuPage(makeNewYear(), {}, { width: 1280 })
+
+    expect([...app.root.querySelectorAll('[data-menu-tick]')].map(readText)).toEqual(['2 pm', '4 pm'])
+    expect(readText(app.root.querySelector('[data-menu-serve-label]'))).toBe('Serve 7:00 pm')
+  })
+
+  it('says a dish has no times or its recipe is gone, with no bar', async () => {
+    const app = await openMenuPage(withUnplaced)
+
+    expect(readText(findRow(app, 'rolls').querySelector('[data-menu-no-times]'))).toBe('No times yet. Add them')
+    expect(findRow(app, 'rolls').querySelector('[data-menu-no-times] a')!.getAttribute('href')).toBe(`/recipes/${rolls.recipeId}/edit`)
+    expect(readText(findRow(app, 'rolls').querySelector('[data-menu-dish-makes]'))).toBe('1/3×')
+    expect(readText(findRow(app, 'gone').querySelector('[data-menu-dish-makes]'))).toBe('Recipe gone')
+    expect(app.root.querySelectorAll('[data-menu-bar]')).toHaveLength(2)
+  })
+})
+
+describe('the list of a menu on a narrow screen', () => {
+  it('lists what to do in time order, then serving, then the dishes with no times or no recipe', async () => {
+    const app = await openMenuPage(withUnplaced, {}, { width: 390, pointer: 'coarse' })
+
+    expect([...app.root.querySelectorAll('[data-menu-step]')].map((step) => [readText(step.querySelector('[data-menu-step-time]')), readText(step.querySelector('[data-menu-step-words]'))])).toEqual([
+      ['3:00 pm', 'Start · serves 8'],
+      ['4:00 pm', 'Start · serves 8'],
+      ['4:20 pm', 'Start cooking Roast lamb with lemon'],
+      ['7:00 pm', 'Serve'],
+    ])
+    expect([...app.root.querySelectorAll('[data-menu-unplaced]')].map((row) => [...row.querySelectorAll('[data-menu-dish-title], [data-menu-dish-title] ~ span')].map(readText))).toEqual([
+      ['Old pie', 'Recipe gone'],
+      ['Rolls', 'No times yet. Add them'],
+    ])
+    expect(app.root.querySelector('[data-menu-bars]')).toBeNull()
+  })
+})
+
+describe('on the day', () => {
+  it('says what comes next as the clock moves, and nothing before the day or after serving', async () => {
+    setTimeOfDay(30, 12, 0)
+    const app = await openMenuPage(makeNewYear(), {}, { width: 390 })
+    expect(readBand(app)).toBeNull()
+
+    setTimeOfDay(31, 16, 10)
+    await vi.waitFor(() => expect(readBand(app)).toEqual(['Start cooking Roast lamb with lemon', '4:20 pm, in 10 min']))
+    const readMarks = () => [...app.root.querySelectorAll('[data-menu-step]')].map((step) => (step.hasAttribute('data-next') ? 'next' : step.hasAttribute('data-passed') ? 'passed' : ''))
+    expect(readMarks()).toEqual(['passed', 'passed', 'next', ''])
+
+    setTimeOfDay(31, 16, 21)
+    await vi.waitFor(() => expect(readBand(app)).toEqual(['Serve', '7:00 pm, in 2 hr 39 min']))
+
+    setTimeOfDay(31, 19, 1)
+    await vi.waitFor(() => expect(readBand(app)).toBeNull())
+    expect(readMarks()).toEqual(['', '', '', ''])
+  })
+
+  it('draws a line at the present time on the bars', async () => {
+    setTimeOfDay(31, 16, 30)
+    const app = await openMenuPage(makeNewYear())
+
+    expect(app.root.querySelector<HTMLElement>('[data-menu-now]')!.style.left).toBe('50%')
+  })
+
+  it('follows the clock with nothing pressed', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date(2026, 11, 31, 16, 20))
+    const app = await openMenuPage(makeNewYear())
+    await vi.waitFor(() => expect(readBand(app)?.[1]).toBe('4:20 pm, now'))
+
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    await vi.waitFor(() => expect(readBand(app)?.[0]).toBe('Serve'))
+  })
+})
+
+/** A server that keeps the menu and changes its dishes as asked. */
+function keepMenu(initial: MenuDetail) {
+  const kept = { menu: initial }
+  const answerWith = (dishes: MenuDishDetail[]) => {
+    kept.menu = { ...kept.menu, dishes }
+    return Response.json(kept.menu)
+  }
+  return {
+    kept,
+    answers: {
+      [`PUT ${dishPath(cakeId)}`]: async (request: Request) => {
+        const { scale } = await request.clone().json()
+        return answerWith(kept.menu.dishes.map((dish) => (dish.id === cakeId ? { ...dish, scale } : dish)))
+      },
+      [`DELETE ${dishPath(cakeId)}`]: () => answerWith(kept.menu.dishes.filter((dish) => dish.id !== cakeId)),
+      [`POST ${menuPath}/dishes`]: async (request: Request) => {
+        const { recipeId, position } = await request.clone().json()
+        const added = recipeId === cake.recipeId ? cake : makeDish(`d-${recipeId}`, recipeId, { recipeId })
+        const dishes = [...kept.menu.dishes]
+        dishes.splice(position ?? dishes.length, 0, added)
+        return answerWith(dishes)
+      },
+    },
+  }
+}
+
+describe("a dish's panel", () => {
+  it('sends one change for three quick presses and keeps it when closed at once', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    await openDishPanel(app, cake.title)
+    expect(readText(document.querySelector('[data-dish-start]'))).toBe('Start at 3:00 pm')
+
+    for (let press = 0; press < 3; press++) clickInBody('[data-dish-panel] [data-stepper-more]')
+    clickInBody('[data-dish-done]')
+
+    await vi.waitFor(() => expect(readText(findRow(app, cakeId).querySelector('[data-menu-dish-makes]'))).toBe('Serves 11'))
+    expect(await readBodies(app, 'PUT', dishPath(cakeId))).toEqual([{ scale: { numerator: 11, denominator: 4 } }])
+  })
+
+  it('takes a typed scale such as 1/3 for a recipe with no amount', async () => {
+    const plain = { ...cake, yield: undefined, scale: makeFraction(1) }
+    const server = keepMenu(makeNewYear({ dishes: [lamb, plain] }))
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    await openDishPanel(app, cake.title)
+
+    const field = document.querySelector<HTMLInputElement>('input[name="scale"]')!
+    field.value = '1/3'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    clickInBody('[data-dish-done]')
+
+    await vi.waitFor(() => expect(readText(findRow(app, cakeId).querySelector('[data-menu-dish-makes]'))).toBe('1/3×'))
+    expect(await readBodies(app, 'PUT', dishPath(cakeId))).toEqual([{ scale: { numerator: 1, denominator: 3 } }])
+  })
+
+  it('goes back and says why when a change is refused', async () => {
+    const app = await openMenuPage(makeNewYear(), { [`PUT ${dishPath(cakeId)}`]: () => refuse('The scale is not allowed.') })
+    await openDishPanel(app, cake.title)
+    const readServings = () => document.querySelector<HTMLInputElement>('[data-dish-panel] input[name="servings"]')!.value
+
+    clickInBody('[data-dish-panel] [data-stepper-more]')
+    await vi.waitFor(() => expect(readServings()).toBe('9'))
+
+    await vi.waitFor(() => expect(document.body.textContent).toContain('The scale is not allowed.'))
+    await vi.waitFor(() => expect(readServings()).toBe('8'))
+  })
+
+  it('leaves what is being typed alone when a save answers, and saves nothing for a scale half typed', async () => {
+    const plain = { ...cake, yield: undefined, scale: makeFraction(2) }
+    const server = keepMenu(makeNewYear({ dishes: [lamb, plain] }))
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    await openDishPanel(app, cake.title)
+    const field = document.querySelector<HTMLInputElement>('input[name="scale"]')!
+    const typeText = (text: string) => {
+      field.value = text
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+
+    typeText('1')
+    typeText('1/')
+    await waitFor(afterSaving)
+    expect(field.value).toBe('1/')
+    expect(findRequests(app, 'PUT', dishPath(cakeId))).toHaveLength(0)
+
+    typeText('3')
+    await vi.waitFor(() => expect(findRequests(app, 'PUT', dishPath(cakeId))).toHaveLength(1))
+    typeText('')
+    await waitFor(afterSaving)
+    expect(field.value).toBe('')
+    typeText('1/3')
+
+    await vi.waitFor(async () => expect(await readBodies(app, 'PUT', dishPath(cakeId))).toEqual([{ scale: makeFraction(3) }, { scale: makeFraction(1, 3) }]))
+  })
+
+  it('opens again on what is being saved', async () => {
+    const server = keepMenu(makeNewYear())
+    let answer = () => {}
+    const held = new Promise<void>((resolve) => (answer = resolve))
+    const put = server.answers[`PUT ${dishPath(cakeId)}`]!
+    const app = await openMenuPage(server.kept.menu, { ...server.answers, [`PUT ${dishPath(cakeId)}`]: async (request) => held.then(() => put(request)) })
+    await openDishPanel(app, cake.title)
+    for (let press = 0; press < 3; press++) clickInBody('[data-dish-panel] [data-stepper-more]')
+    clickInBody('[data-dish-done]')
+    await vi.waitFor(() => expect(document.querySelector('[data-dish-panel]')).toBeNull())
+
+    await openDishPanel(app, cake.title)
+    expect(document.querySelector<HTMLInputElement>('[data-dish-panel] input[name="servings"]')!.value).toBe('11')
+    clickInBody('[data-dish-panel] [data-stepper-more]')
+    answer()
+
+    await vi.waitFor(() => expect(readText(findRow(app, cakeId).querySelector('[data-menu-dish-makes]'))).toBe('Serves 12'))
+  })
+
+  it('sends a typed number once, though leaving the field says it again', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    await openDishPanel(app, cake.title)
+    const field = document.querySelector<HTMLInputElement>('[data-dish-panel] input[name="servings"]')!
+    field.value = '12'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(readText(findRow(app, cakeId).querySelector('[data-menu-dish-makes]'))).toBe('Serves 12'))
+
+    field.dispatchEvent(new Event('change', { bubbles: true }))
+    await waitFor(afterSaving)
+
+    expect(findRequests(app, 'PUT', dishPath(cakeId))).toHaveLength(1)
+  })
+
+  it('keeps a change when another dish is opened at once', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    await openDishPanel(app, cake.title)
+    clickInBody('[data-dish-panel] [data-stepper-more]')
+
+    await openDishPanel(app, lamb.title)
+
+    await vi.waitFor(() => expect(readText(findRow(app, cakeId).querySelector('[data-menu-dish-makes]'))).toBe('Serves 9'))
+    expect(document.querySelector<HTMLInputElement>('[data-dish-panel] input[name="servings"]')!.value).toBe('8')
+  })
+
+  it('sends a change when the page is left at once, and says when it is refused', async () => {
+    const app = await openMenuPage(makeNewYear(), { [`PUT ${dishPath(cakeId)}`]: () => refuse('The scale is not allowed.') })
+    await openDishPanel(app, cake.title)
+    clickInBody('[data-dish-panel] [data-stepper-more]')
+    app.root.querySelector<HTMLAnchorElement>('[data-menu-header] a[href="/menus"]')!.click()
+
+    await vi.waitFor(() => expect(app.where().path).toBe('/menus'))
+    await expectToast('The scale is not allowed.')
+  })
+
+  it('keeps a change made just before the dish could not be taken off', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, { ...server.answers, [`DELETE ${dishPath(cakeId)}`]: () => refuse('Not now.') })
+    await openDishPanel(app, cake.title)
+    clickInBody('[data-dish-panel] [data-stepper-more]')
+    clickInBody('[data-dish-take-off]')
+
+    await expectToast('Not now.')
+    expect(readText(findRow(app, cakeId).querySelector('[data-menu-dish-makes]'))).toBe('Serves 9')
+  })
+
+  it('takes a dish off and Undo puts it back in its place at its scale', async () => {
+    const server = keepMenu(makeNewYear({ dishes: [cake, lamb] }))
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    await openDishPanel(app, cake.title)
+
+    clickInBody('[data-dish-take-off]')
+    await vi.waitFor(() => expect(findRow(app, cakeId)).toBeNull())
+    await pressUndo()
+
+    await vi.waitFor(() => expect([...app.root.querySelectorAll('[data-menu-dish-title]')].map(readText)).toEqual([cake.title, lamb.title]))
+    expect(await readBodies(app, 'POST', `${menuPath}/dishes`)).toEqual([{ recipeId: cake.recipeId, scale: cake.scale, position: 0 }])
+  })
+})
+
+describe('adding dishes', () => {
+  it('adds both of two recipes pressed quickly and stays open, with a tick on what is on the menu', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, {
+      ...server.answers,
+      [`GET ${recipesPath}`]: () => Response.json([makeRecipeItem(lamb.recipeId, lamb.title), makeRecipeItem('soup', 'Soup'), makeRecipeItem('rice', 'Rice')]),
+    })
+
+    app.root.querySelector<HTMLButtonElement>('[data-menu-add]')!.click()
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-add-row]')).toHaveLength(3))
+    expect(document.querySelectorAll('[data-recipe-added]')).toHaveLength(1)
+    clickInBody('[data-recipe-id="soup"] [data-recipe-add]')
+    clickInBody('[data-recipe-id="rice"] [data-recipe-add]')
+
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-recipe-added]')).toHaveLength(3))
+    expect(findRequests(app, 'POST', `${menuPath}/dishes`)).toHaveLength(2)
+    expect(await readBodies(app, 'POST', `${menuPath}/dishes`)).toEqual([{ recipeId: 'soup' }, { recipeId: 'rice' }])
+    expect(findDialog()).not.toBeNull()
+  })
+  it('says once why a recipe could not be added', async () => {
+    const app = await openMenuPage(makeNewYear(), {
+      [`GET ${recipesPath}`]: () => Response.json([makeRecipeItem('soup', 'Soup')]),
+      [`POST ${menuPath}/dishes`]: () => refuse('The menu already has 30 dishes.'),
+    })
+    app.root.querySelector<HTMLButtonElement>('[data-menu-add]')!.click()
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-add-row]')).toHaveLength(1))
+
+    clickInBody('[data-recipe-id="soup"] [data-recipe-add]')
+
+    await vi.waitFor(() => expect(readToasts()).not.toEqual([]))
+    await waitFor(50)
+    expect(readToasts()).toEqual(['The menu already has 30 dishes.'])
+  })
+})
+
+describe('deleting a menu', () => {
+  it('cannot be confirmed once the connection is gone', async () => {
+    const app = await openMenuPage(makeNewYear())
+    await chooseFromMenu(app.root.querySelector<HTMLButtonElement>('button[aria-label="More for this menu"]')!, 'Delete')
+    await vi.waitFor(() => expect(document.querySelector('[data-menu-delete-yes]')).not.toBeNull())
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    window.dispatchEvent(new Event('offline'))
+
+    await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>('[data-menu-delete-yes]')!.disabled).toBe(true))
+  })
+})

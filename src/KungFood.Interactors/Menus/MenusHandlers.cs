@@ -12,11 +12,21 @@ namespace KungFood.Interactors.Menus;
 [WolverineHandler]
 public static class MenusHandlers
 {
-    public static Task<IReadOnlyList<MenuSummary>> Handle(
+    public static async Task<IReadOnlyList<MenuView>> Handle(
         ListMenus query,
         IMenuRepository menus,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
         CancellationToken cancellationToken
-    ) => menus.ListAsync(query.Caller.HouseholdId, cancellationToken);
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        var listed = await menus.ListAsync(householdId, cancellationToken);
+        var listings = listed.Any(m => m.Dishes.Count > 0)
+            ? await ReadListingsAsync(householdId, recipes, photos, cancellationToken)
+            : [];
+        return [.. listed.Select(m => MenuRules.BuildView(m, listings))];
+    }
 
     public static async Task<Result<MenuView>> Handle(
         GetMenu query,
@@ -45,7 +55,15 @@ public static class MenusHandlers
         var householdId = command.Caller.HouseholdId;
         if (MenuRules.CleanName(command.Name) is not { } name)
             return Result.Fail<MenuView>(new MenuNameInvalid(MenuRules.NameMaxLength));
-        var menu = MenuRules.Create(Guid.CreateVersion7(), name, command.Date, command.ServeTime);
+        if (!MenuRules.IsValidPeople(command.People))
+            return Result.Fail<MenuView>(new MenuPeopleInvalid(MenuRules.MaxPeople));
+        var menu = MenuRules.Create(
+            Guid.CreateVersion7(),
+            name,
+            command.Date,
+            command.ServeTime,
+            command.People
+        );
         if (!await menus.AddAsync(householdId, menu, MenuRules.MaxMenus, cancellationToken))
             return Result.Fail<MenuView>(new TooManyMenus(MenuRules.MaxMenus));
         return Result.Ok(
@@ -64,10 +82,25 @@ public static class MenusHandlers
         var householdId = command.Caller.HouseholdId;
         if (MenuRules.CleanName(command.Name) is not { } name)
             return Result.Fail<MenuView>(new MenuNameInvalid(MenuRules.NameMaxLength));
+        if (!MenuRules.IsValidPeople(command.People))
+            return Result.Fail<MenuView>(new MenuPeopleInvalid(MenuRules.MaxPeople));
+        var yields = command.People is null
+            ? []
+            : (await recipes.ListAsync(householdId, cancellationToken: cancellationToken))
+                .Where(r => r.Yield is not null)
+                .ToDictionary(r => r.Id, r => r.Yield!);
         var kept = await menus.UpdateAsync(
             householdId,
             command.MenuId,
-            menu => MenuRules.Change(menu, name, command.Date, command.ServeTime),
+            menu =>
+                MenuRules.Change(
+                    menu,
+                    name,
+                    command.Date,
+                    command.ServeTime,
+                    command.People,
+                    yields
+                ),
             cancellationToken
         );
         return kept is null
@@ -95,9 +128,10 @@ public static class MenusHandlers
     )
     {
         var householdId = command.Caller.HouseholdId;
+        var asked = command.ScaleNumerator is not null || command.ScaleDenominator is not null;
         if (
             CookLogRules.ParseScale(command.ScaleNumerator, command.ScaleDenominator)
-            is not { } scale
+            is not { } sent
         )
             return Result.Fail<MenuView>(new DishScaleInvalid(CookLogRules.ScalePartMax));
         if (
@@ -121,7 +155,13 @@ public static class MenusHandlers
                 return refusal is null
                     ? MenuRules.AddDish(
                         menu,
-                        new MenuDish(Guid.CreateVersion7(), recipe.Id, recipe.Title, scale)
+                        new MenuDish(
+                            Guid.CreateVersion7(),
+                            recipe.Id,
+                            recipe.Title,
+                            asked ? sent : MenuRules.ComputeStartingScale(menu.People, recipe.Yield)
+                        ),
+                        command.Position
                     )
                     : null;
             },
@@ -227,23 +267,26 @@ public static class MenusHandlers
         CancellationToken cancellationToken
     )
     {
-        var listings = new Dictionary<Guid, RecipeListing>();
-        if (menu.Dishes.Count > 0)
-        {
-            var photoOf = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>
-                p.RecipeId
-            );
-            foreach (
-                var listing in await recipes.ListAsync(
-                    householdId,
-                    cancellationToken: cancellationToken
-                )
-            )
-                listings[listing.Id] = listing with
-                {
-                    Photo = photoOf.GetValueOrDefault(listing.Id),
-                };
-        }
+        var listings =
+            menu.Dishes.Count > 0
+                ? await ReadListingsAsync(householdId, recipes, photos, cancellationToken)
+                : [];
         return MenuRules.BuildView(menu, listings);
+    }
+
+    /// <summary>The household's recipes by id, each with its photo.</summary>
+    private static async Task<Dictionary<Guid, RecipeListing>> ReadListingsAsync(
+        Guid householdId,
+        IRecipeRepository recipes,
+        IRecipePhotoRepository photos,
+        CancellationToken cancellationToken
+    )
+    {
+        var photoOf = (await photos.ListAsync(householdId, cancellationToken)).ToDictionary(p =>
+            p.RecipeId
+        );
+        return (
+            await recipes.ListAsync(householdId, cancellationToken: cancellationToken)
+        ).ToDictionary(r => r.Id, r => r with { Photo = photoOf.GetValueOrDefault(r.Id) });
     }
 }

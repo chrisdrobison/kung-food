@@ -4,5 +4,6 @@ public sealed record MenuData(
     string Name,
     int DaysAhead,
     TimeOnly ServeTime,
-    IReadOnlyList<string> Dishes
+    IReadOnlyList<string> Dishes,
+    int? People = null
 );
