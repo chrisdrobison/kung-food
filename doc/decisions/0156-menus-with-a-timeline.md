@@ -34,3 +34,5 @@ Everything the issue lists as not in this slice: the shopping list from a menu, 
 2. **Storing the timeline.** It would go stale when a recipe's times change.
 3. **A date-time for the serving moment.** The date and the clock time are two inputs in the dialog and sorted that way; one value would invite a time zone this slice does not have.
 4. **Reusing the week plan's tables.** A week plan is seven days named by a Monday and rewritten as a week; a menu is one day with a clock time and its own limits.
+
+Added later: see [0190](0190-menus-as-cards-and-bars.md). A menu may say how many people it is for, a dish added with no scale serves them, a recipe with no time beyond its cook time only starts cooking, and both pages are redrawn.

@@ -392,6 +392,7 @@
           "name": "Birthday dinner",
           "daysAhead": 10,
           "serveTime": "18:30",
+          "people": 8,
           "dishes": [
             "roast-chicken",
             "hummus"

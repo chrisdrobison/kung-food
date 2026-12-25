@@ -80,11 +80,27 @@ internal static class RecipeMapping
         };
 
     public static Domain.Recipes.RecipeYield? ToYield(this Recipe row) =>
-        row is { YieldNumerator: not null } or { YieldUnit: not null }
+        ToYield(
+            row.YieldNumerator,
+            row.YieldDenominator,
+            row.YieldNumeratorTo,
+            row.YieldDenominatorTo,
+            row.YieldUnit
+        );
+
+    /// <summary>The yield the stored columns hold; null when there is neither an amount nor a unit.</summary>
+    public static Domain.Recipes.RecipeYield? ToYield(
+        BigInteger? numerator,
+        BigInteger? denominator,
+        BigInteger? numeratorTo,
+        BigInteger? denominatorTo,
+        string? unit
+    ) =>
+        numerator is not null || unit is not null
             ? new Domain.Recipes.RecipeYield(
-                ToRational(row.YieldNumerator, row.YieldDenominator),
-                ToRational(row.YieldNumeratorTo, row.YieldDenominatorTo),
-                row.YieldUnit
+                ToRational(numerator, denominator),
+                ToRational(numeratorTo, denominatorTo),
+                unit
             )
             : null;
 

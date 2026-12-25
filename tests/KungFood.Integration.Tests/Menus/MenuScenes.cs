@@ -1,5 +1,6 @@
 using FluentResults;
 using KungFood.Application.Menus;
+using KungFood.Application.Recipes;
 using KungFood.Domain.Households;
 using KungFood.Domain.Menus;
 using KungFood.Integration.Tests.UseCases;
@@ -17,8 +18,28 @@ internal static class MenuScenes
         Caller who,
         string name = "Christmas dinner",
         DateOnly? date = null,
-        TimeOnly? time = null
-    ) => app.Send<Result<MenuView>>(new CreateMenu(who, name, date ?? Christmas, time ?? Five));
+        TimeOnly? time = null,
+        int? people = null
+    ) =>
+        app.Send<Result<MenuView>>(
+            new CreateMenu(who, name, date ?? Christmas, time ?? Five, people)
+        );
+
+    public static Task<Result<Domain.Recipes.Recipe>> CreateServingRecipeAsync(
+        this UseCaseSystem app,
+        Caller who,
+        string title,
+        int amount
+    ) =>
+        app.Send<Result<Domain.Recipes.Recipe>>(
+            new CreateRecipe(
+                who,
+                title,
+                [],
+                [],
+                Facts: new RecipeFactsInput(new YieldInput(amount, 1, null, null, "servings"))
+            )
+        );
 
     public static Task<Result<MenuView>> Put(
         this UseCaseSystem app,

@@ -43,9 +43,10 @@ export async function deleteMenuOf(menuId: string): Promise<void> {
   await deleteMenu({ path: { householdId, menuId } })
 }
 
-export async function addDish(menuId: string, recipeId: string, scale: Fraction): Promise<MenuDetail> {
+/** With no scale the server gives the one that serves the menu's people. */
+export async function addDish(menuId: string, recipeId: string, scale?: Fraction, position?: number): Promise<MenuDetail> {
   const householdId = await useHouseholdStore().resolve()
-  return (await addMenuDish({ path: { householdId, menuId }, body: { recipeId, scale } })).data
+  return (await addMenuDish({ path: { householdId, menuId }, body: { recipeId, scale, position } })).data
 }
 
 export async function changeDishScale(menuId: string, dishId: string, scale: Fraction): Promise<MenuDetail> {

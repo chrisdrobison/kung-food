@@ -1081,7 +1081,7 @@ export const acceptInvitation = <ThrowOnError extends boolean = true>(options: O
 });
 
 /**
- * Lists the household's menus.
+ * Lists the household's menus, each with its dishes and when the first is begun.
  */
 export const listMenus = <ThrowOnError extends boolean = true>(options: Options<ListMenusData, ThrowOnError>): RequestResult<ListMenusResponses, ListMenusErrors, ThrowOnError> => (options.client ?? client).get<ListMenusResponses, ListMenusErrors, ThrowOnError>({ url: '/api/households/{householdId}/menus', ...options });
 
@@ -1114,7 +1114,9 @@ export const deleteMenu = <ThrowOnError extends boolean = true>(options: Options
 export const getMenu = <ThrowOnError extends boolean = true>(options: Options<GetMenuData, ThrowOnError>): RequestResult<GetMenuResponses, GetMenuErrors, ThrowOnError> => (options.client ?? client).get<GetMenuResponses, GetMenuErrors, ThrowOnError>({ url: '/api/households/{householdId}/menus/{menuId}', ...options });
 
 /**
- * Changes a menu's name, day and serving time.
+ * Changes a menu's name, day, serving time and people.
+ *
+ * Changing the people from one number to another rescales each dish that served exactly the old number.
  */
 export const changeMenu = <ThrowOnError extends boolean = true>(options: Options<ChangeMenuData, ThrowOnError>): RequestResult<ChangeMenuResponses, ChangeMenuErrors, ThrowOnError> => (options.client ?? client).put<ChangeMenuResponses, ChangeMenuErrors, ThrowOnError>({
     url: '/api/households/{householdId}/menus/{menuId}',
@@ -1126,9 +1128,9 @@ export const changeMenu = <ThrowOnError extends boolean = true>(options: Options
 });
 
 /**
- * Puts a recipe last on a menu.
+ * Puts a recipe on a menu.
  *
- * The recipe's title is copied now, so the dish can still be named if the recipe is deleted. A menu has at most 30 dishes and a recipe is on it once.
+ * The recipe's title is copied now, so the dish can still be named if the recipe is deleted. A menu has at most 30 dishes and a recipe is on it once. It goes last unless a position is given. With no scale it gets the one that serves the menu's people, counted from the recipe's servings, else 1.
  */
 export const addMenuDish = <ThrowOnError extends boolean = true>(options: Options<AddMenuDishData, ThrowOnError>): RequestResult<AddMenuDishResponses, AddMenuDishErrors, ThrowOnError> => (options.client ?? client).post<AddMenuDishResponses, AddMenuDishErrors, ThrowOnError>({
     url: '/api/households/{householdId}/menus/{menuId}/dishes',

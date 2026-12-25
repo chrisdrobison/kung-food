@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { getTodayDate } from '@/features/planning/weekDates'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { checkModelAvailable } from '@/features/models/modelUsageSource'
+import AddRecipesPanel from '@/features/recipe/AddRecipesPanel.vue'
 import RecipeCard from '@/features/recipe/RecipeCard.vue'
 import { toFailure } from '@/features/recipe/recipeSource'
 import { useCookbooksAndTagsStore } from '@/features/recipe/useCookbooksAndTagsStore'
@@ -20,7 +21,6 @@ import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { useMediaQuery } from '@/ui/useMediaQuery'
-import AddCookbookRecipes from './AddCookbookRecipes.vue'
 import CookbookFormPanel from './CookbookFormPanel.vue'
 import CookbookHeader from './CookbookHeader.vue'
 import CookbookOrderList from './CookbookOrderList.vue'
@@ -30,7 +30,7 @@ import FindDuplicatesSheet from './FindDuplicatesSheet.vue'
 import SectionNameField from './SectionNameField.vue'
 import SuggestSectionsSheet from './SuggestSectionsSheet.vue'
 import SuggestTagsSheet from './SuggestTagsSheet.vue'
-import { type CookbookContents, deleteCookbookOf, getFailureMessage } from './cookbookSource'
+import { type CookbookContents, deleteCookbookOf, getFailureMessage, needsConnection } from './cookbookSource'
 import { useCookbookRecipes } from './useCookbookRecipes'
 import { isFocusLost, useRecipePanelOfCookbook } from './useRecipePanelOfCookbook'
 
@@ -369,7 +369,7 @@ async function deleteCookbook() {
     </div>
 
     <CookbookFormPanel v-model:open="editing" :cookbook="{ id: cookbook.id, name, description, colour: listed?.colour }" @saved="applySavedDetails" />
-    <AddCookbookRecipes v-model:open="adding" :cookbook-name="name" :held="ids" :add="add" :take-out="takeOut" />
+    <AddRecipesPanel v-model:open="adding" title="Add recipes" :into="name" :held="ids" :add="add" :take-out="takeOut" :offline="needsConnection" />
     <CookbookRecipePanel
       v-model:open="showingRecipe"
       :recipe="shownRecipe ?? lastShown"

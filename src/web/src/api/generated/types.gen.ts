@@ -2400,7 +2400,7 @@ export type LimitUse = 'fine' | 'close' | 'reached';
 export type LineFit = 'OnHand' | 'ToBuy' | 'Staple' | 'Substitute' | 'Unrecognised';
 
 /**
- * What a menu's name, day and serving time become. Its dishes stay.
+ * What a menu's name, day, serving time and people become. Its dishes stay.
  */
 export type MenuChanges = {
     /**
@@ -2415,6 +2415,10 @@ export type MenuChanges = {
      * When the menu is served, `HH:mm`.
      */
     serveTime: string;
+    /**
+     * How many people it is for, 1 to 100. Omitted means none. A change from one number to another rescales each dish that served exactly the old number.
+     */
+    people?: null | number | string;
 };
 
 /**
@@ -2449,6 +2453,10 @@ export type MenuDetail = {
      * The dishes whose recipe has no time to count back from. A dish whose recipe is gone is in neither list.
      */
     untimedDishIds: Array<string>;
+    /**
+     * How many people it is for. Absent when not said.
+     */
+    people?: null | number | string;
 };
 
 /**
@@ -2483,6 +2491,26 @@ export type MenuDishDetail = {
      */
     recipeGone: boolean;
     photo?: null | RecipePhotoDetail;
+    yield?: null | YieldDetail;
+};
+
+/**
+ * A dish of a listed menu.
+ */
+export type MenuListDish = {
+    /**
+     * The recipe's id.
+     */
+    recipeId: string;
+    /**
+     * The recipe's current title, or the one kept when the dish was added once RecipeGone.
+     */
+    title: string;
+    /**
+     * True when the recipe was deleted.
+     */
+    recipeGone: boolean;
+    photo?: null | RecipePhotoDetail;
 };
 
 /**
@@ -2506,9 +2534,17 @@ export type MenuListItem = {
      */
     serveTime: string;
     /**
-     * How many dishes it has.
+     * Its dishes in the order they are on the menu.
      */
-    dishCount: number | string;
+    dishes: Array<MenuListDish>;
+    /**
+     * How many people it is for. Absent when not said.
+     */
+    people?: null | number | string;
+    /**
+     * When the first dish is begun, a local date and time with no zone. It can be on a day before the menu's. Absent when no dish has a time.
+     */
+    firstStartAt?: null | string;
 };
 
 /**
@@ -2746,10 +2782,14 @@ export type NewMenu = {
      * When the menu is served, `HH:mm` on the household's own clock. There is no time zone.
      */
     serveTime: string;
+    /**
+     * How many people it is for, 1 to 100. Omitted when not said.
+     */
+    people?: null | number | string;
 };
 
 /**
- * A recipe to put last on a menu.
+ * A recipe to put on a menu.
  */
 export type NewMenuDish = {
     /**
@@ -2757,6 +2797,10 @@ export type NewMenuDish = {
      */
     recipeId: string;
     scale?: null | Fraction;
+    /**
+     * Where among the dishes, from 0. Omitted or past the end is last; below 0 is first.
+     */
+    position?: null | number | string;
 };
 
 /**
@@ -10243,7 +10287,7 @@ export type ListMenusResponse = ListMenusResponses[keyof ListMenusResponses];
 
 export type CreateMenuData = {
     /**
-     * The name, day and serving time.
+     * The name, day, serving time and people.
      */
     body: NewMenu;
     path: {
@@ -10258,7 +10302,7 @@ export type CreateMenuData = {
 
 export type CreateMenuErrors = {
     /**
-     * The name is blank or over 80 characters (`menu-name-invalid`), or the serving time is not `HH:mm`. Or the request header is missing.
+     * The name is blank or over 80 characters (`menu-name-invalid`), the people are not 1 to 100 (`menu-people-invalid`), or the serving time is not `HH:mm`. Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -10364,7 +10408,7 @@ export type GetMenuResponse = GetMenuResponses[keyof GetMenuResponses];
 
 export type ChangeMenuData = {
     /**
-     * The new name, day and serving time. Its dishes stay.
+     * The new name, day, serving time and people. Its dishes stay.
      */
     body: MenuChanges;
     path: {
@@ -10383,7 +10427,7 @@ export type ChangeMenuData = {
 
 export type ChangeMenuErrors = {
     /**
-     * The name is blank or over 80 characters (`menu-name-invalid`), or the serving time is not `HH:mm`. Or the request header is missing.
+     * The name is blank or over 80 characters (`menu-name-invalid`), the people are not 1 to 100 (`menu-people-invalid`), or the serving time is not `HH:mm`. Or the request header is missing.
      */
     400: ProblemDetails;
     /**
@@ -10409,7 +10453,7 @@ export type ChangeMenuResponse = ChangeMenuResponses[keyof ChangeMenuResponses];
 
 export type AddMenuDishData = {
     /**
-     * The recipe and its scale.
+     * The recipe, its scale and its position.
      */
     body: NewMenuDish;
     path: {

@@ -17,7 +17,7 @@ namespace KungFood.Web.Controllers;
 [Authorize(Policy = HouseholdMemberPolicy.Name)]
 public sealed class MenusController(IMessageBus bus) : ControllerBase
 {
-    /// <summary>Lists the household's menus.</summary>
+    /// <summary>Lists the household's menus, each with its dishes and when the first is begun.</summary>
     /// <param name="householdId">The household's id.</param>
     /// <response code="200">The menus by date, then serving time.</response>
     /// <response code="401">Nobody is signed in.</response>
@@ -32,21 +32,21 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
     ) =>
         Ok(
             (
-                await bus.InvokeAsync<IReadOnlyList<MenuSummary>>(
+                await bus.InvokeAsync<IReadOnlyList<MenuView>>(
                     new ListMenus(HttpContext.GetCaller()),
                     cancellationToken
                 )
             )
-                .Select(m => m.ToDetail())
+                .Select(m => m.ToListItem())
                 .ToList()
         );
 
     /// <summary>Makes a menu with no dishes.</summary>
     /// <remarks>A household has at most 100 menus. A name need not be unique.</remarks>
     /// <param name="householdId">The household's id.</param>
-    /// <param name="request">The name, day and serving time.</param>
+    /// <param name="request">The name, day, serving time and people.</param>
     /// <response code="201">The menu.</response>
-    /// <response code="400">The name is blank or over 80 characters (`menu-name-invalid`), or the serving time is not `HH:mm`. Or the request header is missing.</response>
+    /// <response code="400">The name is blank or over 80 characters (`menu-name-invalid`), the people are not 1 to 100 (`menu-people-invalid`), or the serving time is not `HH:mm`. Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household.</response>
     /// <response code="409">The household already has 100 menus (`too-many-menus`).</response>
@@ -97,12 +97,13 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
             )
         );
 
-    /// <summary>Changes a menu's name, day and serving time.</summary>
+    /// <summary>Changes a menu's name, day, serving time and people.</summary>
+    /// <remarks>Changing the people from one number to another rescales each dish that served exactly the old number.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="menuId">The menu's id.</param>
-    /// <param name="request">The new name, day and serving time. Its dishes stay.</param>
+    /// <param name="request">The new name, day, serving time and people. Its dishes stay.</param>
     /// <response code="200">The menu as it is now.</response>
-    /// <response code="400">The name is blank or over 80 characters (`menu-name-invalid`), or the serving time is not `HH:mm`. Or the request header is missing.</response>
+    /// <response code="400">The name is blank or over 80 characters (`menu-name-invalid`), the people are not 1 to 100 (`menu-people-invalid`), or the serving time is not `HH:mm`. Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such menu in it (`no-such-menu`).</response>
     [HttpPut("{menuId:guid}", Name = "ChangeMenu")]
@@ -147,11 +148,11 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
         return result.IsSuccess ? NoContent() : ToRefusal(result.Errors[0]);
     }
 
-    /// <summary>Puts a recipe last on a menu.</summary>
-    /// <remarks>The recipe's title is copied now, so the dish can still be named if the recipe is deleted. A menu has at most 30 dishes and a recipe is on it once.</remarks>
+    /// <summary>Puts a recipe on a menu.</summary>
+    /// <remarks>The recipe's title is copied now, so the dish can still be named if the recipe is deleted. A menu has at most 30 dishes and a recipe is on it once. It goes last unless a position is given. With no scale it gets the one that serves the menu's people, counted from the recipe's servings, else 1.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="menuId">The menu's id.</param>
-    /// <param name="request">The recipe and its scale.</param>
+    /// <param name="request">The recipe, its scale and its position.</param>
     /// <response code="200">The menu as it is now.</response>
     /// <response code="400">The scale is not above 0 or a part is over 1,000,000 (`dish-scale-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
@@ -235,6 +236,12 @@ public sealed class MenusController(IMessageBus bus) : ControllerBase
     private ActionResult ToRefusal(IError error) =>
         error switch
         {
+            MenuPeopleInvalid refusal => StatusCode(
+                Problems.MenuPeopleInvalid.Status,
+                Problems.MenuPeopleInvalid.CreateProblemDetails(
+                    $"A menu is for 1 to {refusal.Limit} people."
+                )
+            ),
             MenuNameInvalid refusal => StatusCode(
                 Problems.MenuNameInvalid.Status,
                 Problems.MenuNameInvalid.CreateProblemDetails(

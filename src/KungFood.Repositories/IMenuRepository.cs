@@ -5,8 +5,8 @@ namespace KungFood.Repositories;
 /// <summary>Where each household's menus are kept. Another household's menu reads as absent.</summary>
 public interface IMenuRepository
 {
-    /// <summary>The household's menus by date, then serving time, then id.</summary>
-    Task<IReadOnlyList<MenuSummary>> ListAsync(
+    /// <summary>The household's menus by date, then serving time, then id, each with its dishes in order.</summary>
+    Task<IReadOnlyList<Menu>> ListAsync(
         Guid householdId,
         CancellationToken cancellationToken = default
     );

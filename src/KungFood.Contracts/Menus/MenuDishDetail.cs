@@ -9,6 +9,7 @@ namespace KungFood.Contracts;
 /// <param name="Scale">The factor the recipe is cooked at, exact.</param>
 /// <param name="RecipeGone">True when the recipe was deleted. The dish stays, has no times and can be removed.</param>
 /// <param name="Photo">The recipe's photo. Absent when it has none and when the recipe is gone.</param>
+/// <param name="Yield">What the recipe makes. Absent when it says nothing and when the recipe is gone.</param>
 public sealed record MenuDishDetail(
     Guid Id,
     Guid RecipeId,
@@ -16,5 +17,7 @@ public sealed record MenuDishDetail(
     Fraction Scale,
     bool RecipeGone,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        RecipePhotoDetail? Photo = null
+        RecipePhotoDetail? Photo = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        YieldDetail? Yield = null
 );

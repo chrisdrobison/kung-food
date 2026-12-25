@@ -2,27 +2,34 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { RecipeListItem } from '@/api'
 import { getTodayDate } from '@/features/planning/weekDates'
-import RecipeThumbnail from '@/features/recipe/photo/RecipeThumbnail.vue'
+import RecipeThumbnail from './photo/RecipeThumbnail.vue'
 import { useHouseholdStore } from '@/features/household/useHouseholdStore'
-import { formatRecipeLine } from '@/features/recipe/recipeLine'
-import { useRecipeList } from '@/features/recipe/useRecipes'
-import { useRecipeSearch } from '@/features/recipe/useRecipeSearch'
+import { formatRecipeLine } from './recipeLine'
+import { useRecipeList } from './useRecipes'
+import { useRecipeSearch } from './useRecipeSearch'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
-import { getFailureMessage } from './cookbookSource'
+import type { Failure } from './recipeSource'
 
-/** Every recipe of the household, each with a button that adds it to the cookbook or takes it out at once. */
+/** Every recipe of the household, each with a button that adds it to a cookbook or a menu, or takes it out, at once. */
 const props = defineProps<{
-  cookbookName: string
-  /** The ids of the recipes the cookbook holds. */
+  title: string
+  /** The name of what the recipes go into. */
+  into: string
+  /** The ids of the recipes it holds. */
   held: ReadonlySet<string>
   add: (recipe: RecipeListItem) => Promise<boolean>
+  /** Whether `add` itself says why a recipe was not added. */
+  addTellsWhy?: boolean
   /** Takes the recipe out and offers Undo. */
   takeOut: (recipeId: string) => Promise<boolean>
+  /** What to say when the recipes cannot be read for want of a connection. */
+  offline: string
+  disabled?: boolean
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -65,6 +72,8 @@ const loadFailure = computed(() =>
   text.value ? search.failure.value : everyRecipe.value?.status.value === 'failed' ? everyRecipe.value.failure.value : null,
 )
 
+const describeFailure = (failure: Failure) => (failure.kind === 'unreachable' ? props.offline : failure.message)
+
 const busy = ref(new Set<string>())
 const failed = ref<string | null>(null)
 useErrorToast(failed)
@@ -91,19 +100,19 @@ async function toggle(recipe: RecipeListItem, event: MouseEvent) {
   failed.value = null
   status.value = ''
   if (props.held.has(recipe.id)) await props.takeOut(recipe.id)
-  else if (await props.add(recipe)) status.value = `${recipe.title} added to ${props.cookbookName}.`
-  else failed.value = `${recipe.title} could not be added.`
+  else if (await props.add(recipe)) status.value = `${recipe.title} added to ${props.into}.`
+  else if (!props.addTellsWhy) failed.value = `${recipe.title} could not be added.`
   busy.value.delete(recipe.id)
   if (focused && lastPressed === button) await keepFocusOn(button)
 }
 </script>
 
 <template>
-  <AppSidePanel v-model:open="open" beside title="Add recipes">
+  <AppSidePanel v-model:open="open" beside :title="title">
     <div class="space-y-3" data-add-recipes>
       <AppSearchField v-model="draft" label="Search your recipes" hide-label placeholder="Search your recipes" :maxlength="searchMaxLength" data-testid="add-recipes-search" @clear="draft = ''" />
       <p role="status" class="sr-only" data-add-status>{{ status }}</p>
-      <AppAlert v-if="loadFailure">{{ getFailureMessage(loadFailure) }}</AppAlert>
+      <AppAlert v-if="loadFailure">{{ describeFailure(loadFailure) }}</AppAlert>
       <p v-else-if="loading" class="text-ink-muted">Loading recipes…</p>
       <p v-else-if="rows.length === 0 && text" class="text-ink-muted">No recipes match that search.</p>
       <ul v-else-if="rows.length > 0" class="divide-y divide-line border-y border-line" data-add-list>
@@ -120,6 +129,7 @@ async function toggle(recipe: RecipeListItem, event: MouseEvent) {
             class="shrink-0 rounded-full!"
             :label="held.has(recipe.id) ? `Take out ${recipe.title}` : `Add ${recipe.title}`"
             :loading="busy.has(recipe.id)"
+            :disabled="disabled"
             v-bind="held.has(recipe.id) ? { 'data-recipe-added': '' } : { 'data-recipe-add': '' }"
             @click="toggle(recipe, $event)"
           />
