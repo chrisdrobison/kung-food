@@ -1,6 +1,6 @@
 # 0191: A Helm chart for Kubernetes, with an optional Postgres, installed on every change
 
-Date: 2026-12-25. Status: accepted. Built by issue 591.
+Date: 2026-12-25. Status: accepted. Built by issue 591. Added later: see [ADR 0193](0193-the-chart-is-published-with-the-images.md) for publishing the chart, which changes decision 7 and consequences 2 and 4.
 
 ## Context
 

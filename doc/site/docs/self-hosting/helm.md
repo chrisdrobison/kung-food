@@ -1,6 +1,6 @@
 ---
 title: Run it on Kubernetes with Helm
-description: Install Kung Food on a Kubernetes cluster with the chart from the repository, with its own Postgres or yours.
+description: Install Kung Food on a Kubernetes cluster with the Helm chart, with its own Postgres or yours.
 ---
 
 # Run it on Kubernetes with Helm
@@ -16,16 +16,16 @@ The chart hasn't been run on a public cluster with a real domain and TLS, with a
 ## Requirements
 
 - Kubernetes 1.27+ with an x86-64 node, and a default storage class or one you name.
-- [Helm](https://helm.sh/docs/intro/install/) 3.8+ and Git.
+- [Helm](https://helm.sh/docs/intro/install/) 3.8+.
 - For anything but a local trial: a domain name and an ingress controller with a TLS certificate.
 
 ## Installation
 
-The chart isn't published to a registry yet, so install it from a clone:
+The chart is published as `oci://ghcr.io/chrisdrobison/charts/kung-food`, together with the [container images](./index.md#container-images) it runs. Its version is the image tag as three numbers: chart `2026.1221.2` runs the images tagged `2026.12.21.2`. Helm installs the newest version unless you pass `--version`.
+
+The first published chart follows the next release. If Helm can't find it yet, install [from a clone](#from-a-clone).
 
 ```bash
-git clone --depth 1 https://github.com/chrisdrobison/kung-food.git && cd kung-food
-helm dependency update deploy/helm/kung-food
 kubectl create namespace kung-food
 ```
 
@@ -34,7 +34,7 @@ kubectl create namespace kung-food
 Every value has a default:
 
 ```bash
-helm install kung-food deploy/helm/kung-food --namespace kung-food
+helm install kung-food oci://ghcr.io/chrisdrobison/charts/kung-food --namespace kung-food
 kubectl --namespace kung-food rollout status deployment/kung-food
 kubectl --namespace kung-food port-forward service/kung-food 8080:80
 ```
@@ -55,7 +55,7 @@ ingress:
 ```
 
 ```bash
-helm upgrade --install kung-food deploy/helm/kung-food \
+helm upgrade --install kung-food oci://ghcr.io/chrisdrobison/charts/kung-food \
   --namespace kung-food --values values.yaml
 ```
 
@@ -68,6 +68,18 @@ Set the final `host` before anyone signs up. Passkeys are bound to it; changing 
 :::
 
 The first account becomes the [instance admin](./admin/index.md). See [Create the first account](./compose.md#4-create-the-first-account) for restricting sign-ups.
+
+### From a clone
+
+With Git, install the chart in the repository, such as to change it:
+
+```bash
+git clone --depth 1 https://github.com/chrisdrobison/kung-food.git && cd kung-food
+helm dependency update deploy/helm/kung-food
+helm upgrade --install kung-food deploy/helm/kung-food --namespace kung-food
+```
+
+It may name older images than the ones you run. Set `image.tag` to at least your current tag, since an older image can't use a newer database, and remove it when you go back to the published chart.
 
 ## Values
 
@@ -210,8 +222,7 @@ The `blob-` keys are needed only with `blobstore.enabled`, and the `postgres-` k
 ## Upgrades
 
 1. [Back up](#backups) the database, the blobs and the Secret.
-2. Update the clone and the dependency: `git pull && helm dependency update deploy/helm/kung-food`.
-3. Run the same `helm upgrade --install` command. To run a newer image than the chart names, add `--set image.tag=<tag>`.
+2. Run `helm upgrade kung-food oci://ghcr.io/chrisdrobison/charts/kung-food --namespace kung-food`, with `--values values.yaml` if you use one. It takes the newest chart and, unless you set `image.tag`, the images made with it.
 
 The API stops, the new migrator runs, then the new API starts. Migrations can't be rolled back except by restoring a backup, so `helm rollback` to an older image isn't supported.
 
@@ -231,7 +242,7 @@ Back up the volume `blobs-kung-food-blobstore-0` with your storage provider's sn
 
 ## Recovering admin access
 
-The [`grant-admin` command](./admin/index.md#recovering-admin-access) runs in a pod of its own, with the image tag you run:
+The [`grant-admin` command](./admin/index.md#recovering-admin-access) runs in a pod of its own, with the image tag you run, which `helm list` shows as the app version:
 
 ```bash
 kubectl --namespace kung-food run grant-admin --rm --stdin --restart=Never \

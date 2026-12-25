@@ -2,8 +2,9 @@ apiVersion: v2
 name: kung-food
 description: Household recipes, meal planning, pantry and shopping. The API with its web app, its migrator, Postgres and a blob store.
 type: application
+# Publish-Chart replaces version and appVersion with the image tag it is given; these are for an install from a clone.
 version: 0.1.0
-# The image tag the chart runs when image.tag is empty: the newest on ghcr.io when the chart was last changed.
+# The image tag the chart runs when image.tag is empty.
 appVersion: "2026.12.21.2"
 kubeVersion: ">=1.27.0-0"
 home: https://kungfood.dev

@@ -1,6 +1,6 @@
 # 0107: Container images, built by the SDK and pushed to GitHub's registry by hand
 
-Date: 2026-12-18. Status: accepted.
+Date: 2026-12-18. Status: accepted. Added later: see [ADR 0193](0193-the-chart-is-published-with-the-images.md); the workflow is now Release (`release.yml`) and publishes the Helm chart too.
 
 ## Context
 
