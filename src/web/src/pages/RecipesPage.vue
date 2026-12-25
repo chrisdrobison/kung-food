@@ -39,6 +39,7 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
+import AppLongRows from '@/ui/AppLongRows.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
@@ -444,20 +445,22 @@ async function showSavedVerdicts() {
           class="grid grid-cols-1 max-sm:-mx-4 max-sm:divide-y max-sm:divide-line max-sm:border-t max-sm:border-line sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-x-5.5 sm:gap-y-8"
           data-recipe-list
         >
-          <li v-for="recipe in rows" :key="recipe.id" :data-recipe-id="recipe.id" class="max-sm:px-4 max-sm:py-3">
-            <RecipeCard
-              own
-              :recipe="recipe"
-              :household-id="household.householdId"
-              :today="today"
-              :people="people"
-              :fit-words="getWords(recipe)"
-              :use-soon-words="getUseSoonWords(recipe)"
-              :have-everything="!fitWordsShown && hasEverything(fits?.get(recipe.id))"
-              :asks="online && isAwaitingVerdict(recipe, today)"
-              @how-was-it="askHowItWas(recipe.id)"
-            />
-          </li>
+          <AppLongRows v-slot="{ item: recipe }" :items="rows" :label="(recipe) => recipe.title" :attributes="() => ({ class: 'max-sm:px-4 max-sm:py-3' })" remember="recipes">
+            <li :data-recipe-id="recipe.id" class="max-sm:px-4 max-sm:py-3">
+              <RecipeCard
+                own
+                :recipe="recipe"
+                :household-id="household.householdId"
+                :today="today"
+                :people="people"
+                :fit-words="getWords(recipe)"
+                :use-soon-words="getUseSoonWords(recipe)"
+                :have-everything="!fitWordsShown && hasEverything(fits?.get(recipe.id))"
+                :asks="online && isAwaitingVerdict(recipe, today)"
+                @how-was-it="askHowItWas(recipe.id)"
+              />
+            </li>
+          </AppLongRows>
         </ul>
       </div>
     </template>

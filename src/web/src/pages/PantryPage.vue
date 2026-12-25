@@ -26,6 +26,7 @@ import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
+import { shareDrawnFirst } from '@/ui/drawnFirst'
 import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { useMediaQuery } from '@/ui/useMediaQuery'
@@ -93,6 +94,7 @@ const onList = computed(() => {
   return (shoppingList.value?.aisles ?? []).some((group) => group.items.some((item) => isSameStock(stock, { foodId: item.foodId, name: item.text })))
 })
 
+const drawnFirst = computed(() => shareDrawnFirst(locations.value.map((location) => location.stock.length)))
 const selectedId = computed(() => (panelOpen.value ? openId.value : null))
 
 const pantryMenu = computed<MenuItem[]>(() => [
@@ -282,12 +284,14 @@ watch(online, (now) => {
 
           <div class="grid grid-cols-1 items-start gap-x-8 gap-y-6 md:grid-cols-[repeat(auto-fill,minmax(max(11.25rem,calc((100%-4rem)/3)),1fr))]">
             <PantryLocationSection
-              v-for="location in locations"
+              v-for="(location, at) in locations"
               :key="location.id"
               :location="location"
               :read-state="readState"
               :find-next-state="findNextState"
               :selected-id="selectedId"
+              :keep="openId"
+              :drawn-first="drawnFirst[at]!"
               :offline="!online"
               @open="openPanel"
               @step="step"

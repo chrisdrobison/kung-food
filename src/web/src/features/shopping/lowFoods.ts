@@ -6,10 +6,11 @@ interface Food {
   name: string
 }
 
+const pickBestState = (states: readonly StockState[]) => (['Have', 'Low', 'Out'] as const).find((state) => states.includes(state)) ?? null
+
 /** What the pantry says of a food over all its places: Have when any has it, else Low, else Out; null when it is not held. */
 export function findPantryState(pantry: PantryDetail | null, food: Food): StockState | null {
-  const states = (pantry?.locations ?? []).flatMap((location) => location.stock.filter((stock) => isSameStock(stock, food)).map((stock) => stock.state))
-  return (['Have', 'Low', 'Out'] as const).find((state) => states.includes(state)) ?? null
+  return pickBestState((pantry?.locations ?? []).flatMap((location) => location.stock.filter((stock) => isSameStock(stock, food)).map((stock) => stock.state)))
 }
 
 export interface LowFood extends PantryFood {
@@ -18,14 +19,18 @@ export interface LowFood extends PantryFood {
 
 /** The foods that are low or out and not on the list: those out first, then by name. */
 export function listLowFoods(pantry: PantryDetail | null, items: readonly ShoppingItemDetail[]): LowFood[] {
-  const foods = new Map<string, LowFood>()
+  const toFood = ({ foodId, name }: Food): PantryFood => ({ ...(foodId ? { id: foodId } : {}), name })
+  const listed = new Set(items.map((item) => getFoodKey(toFood({ foodId: item.foodId, name: item.text }))))
+  const held = new Map<string, { food: PantryFood; states: StockState[] }>()
   for (const stock of (pantry?.locations ?? []).flatMap((location) => location.stock)) {
-    const food = { foodId: stock.foodId, name: stock.name }
-    const state = findPantryState(pantry, food)
-    if (state !== 'Low' && state !== 'Out') continue
-    if (items.some((item) => isSameStock(food, { foodId: item.foodId, name: item.text }))) continue
-    const held = { ...(stock.foodId ? { id: stock.foodId } : {}), name: stock.name, state }
-    foods.set(getFoodKey(held), held)
+    const food = toFood(stock)
+    const key = getFoodKey(food)
+    held.set(key, { food, states: [...(held.get(key)?.states ?? []), stock.state] })
   }
-  return [...foods.values()].sort((a, b) => Number(b.state === 'Out') - Number(a.state === 'Out') || a.name.localeCompare(b.name))
+  const foods: LowFood[] = []
+  for (const [key, { food, states }] of held) {
+    const state = pickBestState(states)
+    if ((state === 'Low' || state === 'Out') && !listed.has(key)) foods.push({ ...food, state })
+  }
+  return foods.sort((a, b) => Number(b.state === 'Out') - Number(a.state === 'Out') || a.name.localeCompare(b.name))
 }
