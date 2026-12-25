@@ -103,6 +103,22 @@ public sealed class PublicCookbookPagesController(
         return File(read.Value.Content, read.Value.ContentType);
     }
 
+    /// <summary>Reads one of the fonts the pages are set in.</summary>
+    /// <response code="200">The font.</response>
+    /// <response code="404">There is no such font: the same 404 page.</response>
+    [AcceptVerbs("GET", "HEAD", Route = "/c/fonts/{name}", Name = "ReadPublicFont")]
+    [ProducesResponseType(typeof(byte[]), StatusCodes.Status200OK, "font/woff2")]
+    [ProducesResponseType<string>(StatusCodes.Status404NotFound, "text/html")]
+    public async Task<ActionResult> GetFont(string name)
+    {
+        if (!PublicFonts.Files.TryGetValue(name, out var font))
+            return await RenderNotFoundAsync();
+
+        PublicPageHeaders.Apply(Response, page: false);
+        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return File(font, "font/woff2");
+    }
+
     /// <summary>Any other address under <c>/c/</c> is the same 404 page, and does not fall through to the app.</summary>
     /// <response code="404">The 404 page.</response>
     [AcceptVerbs("GET", "HEAD", Route = "/c/{**rest}", Name = "ReadNoPublicPage")]

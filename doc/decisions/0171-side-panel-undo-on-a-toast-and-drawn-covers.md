@@ -34,3 +34,5 @@ Epic 543, issue 547, the second slice of [the design upgrade](../plans/12-design
 ## Not built
 
 The layout of any screen, a cover on the recipe page, in its editor, on a cookbook or on the public page, and Undo in place of the questions the app asks today. Each is a later slice of [plan 12](../plans/12-design-upgrade.md).
+
+Added later: the drawn covers are on the public page too, from one data file, see [0189](0189-the-public-page-in-the-apps-look.md).

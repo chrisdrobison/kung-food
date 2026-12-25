@@ -1,10 +1,12 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentResults;
 using KungFood.Application.PublicCookbooks;
 using KungFood.Domain.Blobs;
+using KungFood.Domain.Cookbooks;
 using KungFood.Domain.Images;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
@@ -62,6 +64,23 @@ public partial class PublicCookbookPagesOverTheApi
         string title,
         RecipePhoto? photo = null
     ) => new(id, title, Day, photo);
+
+    private static PublicCookbookPage CreateCookbookPage(
+        string name,
+        IReadOnlyList<RecipeListing> recipes,
+        string? description = null,
+        IReadOnlyList<PublicCookbookSection>? sections = null,
+        CookbookColour colour = CookbookColour.Green,
+        Guid? cover = null
+    ) =>
+        new(
+            name,
+            description,
+            recipes,
+            sections ?? [],
+            colour,
+            cover ?? (recipes.Count > 0 ? recipes[0].Id : null)
+        );
 
     private static void StubPublicCookbook(EdgeOnlySite site, PublicCookbookPage page) =>
         site
@@ -126,14 +145,13 @@ public partial class PublicCookbookPagesOverTheApi
         using var site = CreateSite();
         StubPublicCookbook(
             site,
-            new PublicCookbookPage(
+            CreateCookbookPage(
                 "Weeknights",
-                "Quick and kind.",
                 [
                     CreateRecipeListing(PieId, "Apple pie", CreatePhoto(PieId)),
                     CreateRecipeListing(SoupId, "Soup"),
                 ],
-                []
+                description: "Quick and kind."
             )
         );
 
@@ -172,15 +190,18 @@ public partial class PublicCookbookPagesOverTheApi
         var bread = Guid.NewGuid();
         StubPublicCookbook(
             site,
-            new PublicCookbookPage(
+            CreateCookbookPage(
                 "Weeknights",
-                null,
                 [
                     CreateRecipeListing(PieId, "Apple pie"),
                     CreateRecipeListing(SoupId, "Soup"),
                     CreateRecipeListing(bread, "Rye"),
                 ],
-                [new PublicCookbookSection("Soups & stews", [SoupId]), new("Bakes", [bread])]
+                sections:
+                [
+                    new PublicCookbookSection("Soups & stews", [SoupId]),
+                    new("Bakes", [bread]),
+                ]
             )
         );
 
@@ -210,12 +231,7 @@ public partial class PublicCookbookPagesOverTheApi
         using var site = CreateSite();
         StubPublicCookbook(
             site,
-            new PublicCookbookPage(
-                "Weeknights",
-                null,
-                [CreateRecipeListing(PieId, "Apple pie")],
-                []
-            )
+            CreateCookbookPage("Weeknights", [CreateRecipeListing(PieId, "Apple pie")])
         );
 
         var html = await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}"));
@@ -227,11 +243,11 @@ public partial class PublicCookbookPagesOverTheApi
     public async Task An_empty_cookbook_says_no_recipes_yet_and_a_single_recipe_is_counted_in_the_singular()
     {
         using var site = CreateSite();
-        StubPublicCookbook(site, new PublicCookbookPage("Weeknights", null, [], []));
+        StubPublicCookbook(site, CreateCookbookPage("Weeknights", []));
         using var other = CreateSite();
         StubPublicCookbook(
             other,
-            new PublicCookbookPage("Weeknights", null, [CreateRecipeListing(PieId, "Pie")], [])
+            CreateCookbookPage("Weeknights", [CreateRecipeListing(PieId, "Pie")])
         );
 
         var empty = await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}"));
@@ -247,14 +263,13 @@ public partial class PublicCookbookPagesOverTheApi
         using var site = CreateSite();
         StubPublicCookbook(
             site,
-            new PublicCookbookPage(
+            CreateCookbookPage(
                 "Weeknights",
-                "Quick and kind.",
                 [
                     CreateRecipeListing(SoupId, "Soup"),
                     CreateRecipeListing(PieId, "Apple pie", CreatePhoto(PieId)),
                 ],
-                []
+                description: "Quick and kind."
             )
         );
         var request = new HttpRequestMessage(HttpMethod.Get, $"/c/{Token}");
@@ -290,11 +305,9 @@ public partial class PublicCookbookPagesOverTheApi
         using var site = CreateSite();
         StubPublicCookbook(
             site,
-            new PublicCookbookPage(
+            CreateCookbookPage(
                 "Weeknights",
-                null,
-                [CreateRecipeListing(PieId, "Pie"), CreateRecipeListing(SoupId, "Soup")],
-                []
+                [CreateRecipeListing(PieId, "Pie"), CreateRecipeListing(SoupId, "Soup")]
             )
         );
 
@@ -334,20 +347,28 @@ public partial class PublicCookbookPagesOverTheApi
         var html = await ReadHtmlAsync(response);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        await Assert.That(html).Contains("<h1 class=\"head\">Apple pie</h1>");
-        await Assert.That(html).Contains($"href=\"/c/{Token}\"").And.Contains("Weeknights</a>");
+        await Assert.That(html).Contains("<h1>Apple pie</h1>");
+        await Assert
+            .That(html)
+            .Contains($"href=\"/c/{Token}\"")
+            .And.Contains("<span>Weeknights</span></a>");
         await Assert
             .That(html)
             .Contains("<dt>Yield</dt><dd>4 servings</dd>")
             .And.Contains("<dt>Prep</dt><dd>15 min</dd>")
             .And.Contains("<dt>Cook</dt><dd>45 min</dd>")
-            .And.Contains("<dt>Total</dt><dd>1 hr</dd>");
+            .And.DoesNotContain("<dt>Total</dt>");
         await Assert
             .That(html)
             .Contains("<h3>Crust</h3>")
-            .And.Contains("<li>2 cups flour</li>")
-            .And.Contains("<li>6 apples</li>");
-        await Assert.That(html).Contains("<ol class=\"steps\"><li>Roll.</li><li>Bake.</li></ol>");
+            .And.Contains("<strong>2 cups</strong>")
+            .And.Contains("<strong>6</strong>");
+        await Assert.That(html).Contains("Instructions</h2>");
+        await Assert
+            .That(html)
+            .Contains(
+                "<ol class=\"steps\" role=\"list\" start=\"1\"><li>Roll.</li><li>Bake.</li></ol>"
+            );
         await Assert.That(html).Contains("<p>Serve warm.</p>");
         await Assert
             .That(html)
@@ -388,6 +409,14 @@ public partial class PublicCookbookPagesOverTheApi
                     [new Step(Guid.NewGuid(), "</script><script>alert(2)</script>")]
                 ),
             ],
+            IngredientGroups =
+            [
+                new IngredientGroup(
+                    Guid.NewGuid(),
+                    null,
+                    [new IngredientLine(Guid.NewGuid(), "2 <u>cups</u>", null, null, null)]
+                ),
+            ],
         } with
         {
             Notes = ["<a href=\"javascript:alert(3)\">note</a>"],
@@ -402,6 +431,7 @@ public partial class PublicCookbookPagesOverTheApi
         await Assert.That(html).Contains("&lt;/script&gt;&lt;script&gt;alert(2)");
         await Assert.That(html).Contains("&lt;a href=&quot;javascript:alert(3)&quot;&gt;note");
         await Assert.That(html).Contains("&lt;i&gt;Book&lt;/i&gt;");
+        await Assert.That(html).Contains("&lt;u&gt;cups&lt;/u&gt;").And.DoesNotContain("<u>");
         await Assert.That(html).DoesNotContain("<img src=x").And.DoesNotContain("<b>Part");
         await Assert.That(Regex.Matches(html, "<script").Count).IsEqualTo(1);
     }
@@ -465,10 +495,19 @@ public partial class PublicCookbookPagesOverTheApi
     public async Task Every_page_sends_the_privacy_headers_and_a_content_security_policy_that_allows_its_one_style_by_hash()
     {
         using var site = CreateSite();
-        StubPublicCookbook(site, new PublicCookbookPage("Weeknights", null, [], []));
+        StubPublicCookbook(
+            site,
+            CreateCookbookPage(
+                "Weeknights",
+                [
+                    CreateRecipeListing(PieId, "Apple pie", CreatePhoto(PieId)),
+                    CreateRecipeListing(SoupId, "Soup"),
+                ]
+            )
+        );
         StubPublicRecipe(site, CreatePieRecipe());
 
-        foreach (var path in new[] { $"/c/{Token}", $"/c/{Token}/{PieId}" })
+        foreach (var path in new[] { $"/c/{Token}", $"/c/{Token}/{PieId}", "/c/no/page" })
         {
             var response = await site.CreateClient().GetAsync(path);
             var style = MatchStyleBlock().Match(await ReadHtmlAsync(response)).Groups[1].Value;
@@ -483,15 +522,22 @@ public partial class PublicCookbookPagesOverTheApi
             await Assert
                 .That(response.Headers.GetValues("X-Content-Type-Options"))
                 .IsEquivalentTo(["nosniff"]);
-            await Assert.That(GetCacheDirectives(response)).IsEquivalentTo(["no-cache", "private"]);
+            await Assert
+                .That(GetCacheDirectives(response))
+                .IsEquivalentTo(
+                    response.IsSuccessStatusCode ? new[] { "no-cache", "private" } : ["no-store"]
+                );
             await Assert
                 .That(response.Headers.GetValues("Content-Security-Policy"))
                 .IsEquivalentTo([
-                    $"default-src 'none'; img-src 'self'; style-src 'sha256-{hash}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+                    $"default-src 'none'; img-src 'self'; font-src 'self'; style-src 'sha256-{hash}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
                 ]);
             await Assert
                 .That(await ReadHtmlAsync(response))
                 .Contains("<meta name=\"robots\" content=\"noindex, nofollow\">");
+            await Assert
+                .That(Regex.IsMatch(await ReadHtmlAsync(response), @"<[^>]*\sstyle="))
+                .IsFalse();
         }
     }
 
@@ -499,7 +545,7 @@ public partial class PublicCookbookPagesOverTheApi
     public async Task The_pages_are_read_with_no_account_and_the_token_is_what_the_message_carries()
     {
         using var site = CreateSite();
-        StubPublicCookbook(site, new PublicCookbookPage("Weeknights", null, [], []));
+        StubPublicCookbook(site, CreateCookbookPage("Weeknights", []));
         StubPublicRecipe(site, CreatePieRecipe());
 
         await site.CreateClient().GetAsync($"/c/{Token}");
@@ -516,7 +562,7 @@ public partial class PublicCookbookPagesOverTheApi
     public async Task A_head_request_answers_like_a_get()
     {
         using var site = CreateSite();
-        StubPublicCookbook(site, new PublicCookbookPage("Weeknights", null, [], []));
+        StubPublicCookbook(site, CreateCookbookPage("Weeknights", []));
 
         var response = await site.CreateClient()
             .SendAsync(new HttpRequestMessage(HttpMethod.Head, $"/c/{Token}"));
@@ -554,6 +600,320 @@ public partial class PublicCookbookPagesOverTheApi
             .IsEquivalentTo(["no-referrer"]);
     }
 
+    private static string ReadBook(string html)
+    {
+        var from = html.IndexOf("<div class=\"book ", StringComparison.Ordinal);
+        return from < 0 ? "" : html[from..html.IndexOf("<h1", from, StringComparison.Ordinal)];
+    }
+
+    private static string ReadCard(string html, Guid recipeId) =>
+        Regex
+            .Match(html, $"<a href=\"/c/{Token}/{recipeId}\">.*?</a>", RegexOptions.Singleline)
+            .Value;
+
+    private static async Task<string> ReadCookbookAsync(PublicCookbookPage page)
+    {
+        using var site = CreateSite();
+        StubPublicCookbook(site, page);
+        return await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}"));
+    }
+
+    private static async Task<string> ReadRecipeAsync(Recipe recipe)
+    {
+        using var site = CreateSite();
+        StubPublicRecipe(site, recipe);
+        return await ReadHtmlAsync(await site.CreateClient().GetAsync($"/c/{Token}/{recipe.Id}"));
+    }
+
+    private static string BuildPreviewTag(Guid recipeId) =>
+        $"<meta property=\"og:image\" content=\"{Origin}/c/{Token}/{recipeId}/";
+
+    [Test]
+    public async Task The_book_has_the_cookbooks_colour_and_the_picture_of_its_cover_recipe_which_the_link_preview_shows()
+    {
+        var html = await ReadCookbookAsync(
+            CreateCookbookPage(
+                "Weeknights",
+                [
+                    CreateRecipeListing(SoupId, "Soup", CreatePhoto(SoupId)),
+                    CreateRecipeListing(PieId, "Apple pie", CreatePhoto(PieId)),
+                ],
+                colour: CookbookColour.Rust,
+                cover: PieId
+            )
+        );
+
+        await Assert
+            .That(ReadBook(html))
+            .Contains("<div class=\"book book-rust\" aria-hidden=\"true\">")
+            .And.Contains("Weeknights")
+            .And.Contains($"/c/{Token}/{PieId}/photo/")
+            .And.DoesNotContain(SoupId.ToString());
+        await Assert.That(html).Contains(BuildPreviewTag(PieId));
+    }
+
+    [Test]
+    public async Task A_book_whose_recipe_has_no_photo_is_drawn_from_that_title_and_the_preview_takes_the_first_photo()
+    {
+        var html = await ReadCookbookAsync(
+            CreateCookbookPage(
+                "Weeknights",
+                [
+                    CreateRecipeListing(SoupId, "Soup"),
+                    CreateRecipeListing(PieId, "Apple pie", CreatePhoto(PieId)),
+                ],
+                cover: SoupId
+            )
+        );
+
+        await Assert
+            .That(ReadBook(html))
+            .Contains("data-recipe-cover=\"bowl\"")
+            .And.DoesNotContain("<img");
+        await Assert.That(html).Contains(BuildPreviewTag(PieId));
+    }
+
+    [Test]
+    public async Task The_book_of_an_empty_cookbook_is_drawn_from_its_name()
+    {
+        var html = await ReadCookbookAsync(CreateCookbookPage("Fish on Friday", []));
+
+        await Assert.That(ReadBook(html)).Contains("data-recipe-cover=\"fish\"");
+        await Assert.That(html).Contains("0 recipes").And.Contains("No recipes yet.");
+    }
+
+    [Test]
+    public async Task A_card_says_the_time_of_a_recipe_that_has_one()
+    {
+        var html = await ReadCookbookAsync(
+            CreateCookbookPage(
+                "Weeknights",
+                [
+                    CreateRecipeListing(SoupId, "Soup") with
+                    {
+                        PrepMinutes = 10,
+                        CookMinutes = 15,
+                    },
+                    CreateRecipeListing(PieId, "Apple pie"),
+                ]
+            )
+        );
+
+        await Assert.That(ReadCard(html, SoupId)).Contains(">25 min<");
+        await Assert.That(ReadCard(html, PieId)).Contains("Apple pie").And.DoesNotContain(" min<");
+    }
+
+    private sealed record CoverRow(string Title, string Drawing, string Colour);
+
+    private sealed record CoverRows(IReadOnlyList<CoverRow> Rows);
+
+    [Test]
+    public async Task A_recipe_with_no_photo_has_the_drawing_and_colour_the_web_app_gives_its_title()
+    {
+        var file = Path.Combine(FindRoot(), "src", "fixtures", "recipe-covers.json");
+        var rows = JsonSerializer
+            .Deserialize<CoverRows>(await File.ReadAllTextAsync(file), JsonSerializerOptions.Web)!
+            .Rows;
+        var recipes = rows.Select(r => CreateRecipeListing(Guid.NewGuid(), r.Title)).ToList();
+
+        var html = await ReadCookbookAsync(CreateCookbookPage("Weeknights", recipes));
+
+        using var all = Assert.Multiple();
+        foreach (var (row, recipe) in rows.Zip(recipes))
+            await Assert
+                .That(ReadCard(html, recipe.Id))
+                .Contains(
+                    $"<span class=\"cover cover-{row.Colour}\" data-recipe-cover=\"{row.Drawing}\""
+                )
+                .Because($"of \"{row.Title}\"");
+    }
+
+    private static Recipe CreateRecipeWithLines(params string[] lines) =>
+        CreatePieRecipe() with
+        {
+            IngredientGroups =
+            [
+                new IngredientGroup(
+                    Guid.NewGuid(),
+                    null,
+                    [.. lines.Select(l => new IngredientLine(Guid.NewGuid(), l, null, null, null))]
+                ),
+            ],
+        };
+
+    [Test]
+    public async Task The_amount_of_an_ingredient_line_is_set_apart_and_the_line_reads_as_it_was_written()
+    {
+        using var site = CreateSite();
+        StubPublicRecipe(
+            site,
+            CreateRecipeWithLines("2 cups flour", "Salt and pepper", "1 cup(packed) sugar")
+        );
+
+        var html = await (
+            await site.CreateClient().GetAsync($"/c/{Token}/{PieId}")
+        ).Content.ReadAsStringAsync();
+
+        await Assert.That(html).Contains("<ul class=\"ingredients amounts\" role=\"list\">");
+        await Assert.That(html).Contains("<li><strong>2 cups</strong> <span>flour</span></li>");
+        await Assert.That(html).Contains("<li><span>Salt and pepper</span></li>");
+        await Assert
+            .That(html)
+            .Contains("<li><strong>1 cup</strong><span>(packed) sugar</span></li>");
+    }
+
+    [Test]
+    public async Task A_recipe_with_a_long_amount_has_a_wider_column_for_all_its_amounts()
+    {
+        var html = await ReadRecipeAsync(
+            CreateRecipeWithLines("2 tablespoons lemon juice", "1 tsp salt")
+        );
+
+        await Assert.That(html).Contains("<ul class=\"ingredients amounts wide-amounts\"");
+    }
+
+    [Test]
+    public async Task A_recipe_whose_lines_have_no_amounts_has_no_column_for_them()
+    {
+        var html = await ReadRecipeAsync(CreateRecipeWithLines("Salt", "Pepper"));
+
+        await Assert.That(html).Contains("<ul class=\"ingredients\" role=\"list\">");
+        await Assert.That(html).DoesNotContain("<strong>");
+    }
+
+    [Test]
+    public async Task The_step_numbers_count_on_through_the_groups()
+    {
+        static StepGroup CreateGroup(string name, params string[] steps) =>
+            new(Guid.NewGuid(), name, [.. steps.Select(t => new Step(Guid.NewGuid(), t))]);
+
+        var html = await ReadRecipeAsync(
+            CreatePieRecipe() with
+            {
+                StepGroups = [CreateGroup("Crust", "a", "b"), CreateGroup("Fill", "c", "d", "e")],
+            }
+        );
+
+        await Assert
+            .That(html)
+            .Contains("start=\"1\"><li>a</li>")
+            .And.Contains("start=\"3\"><li>c</li>");
+    }
+
+    [Test]
+    [Arguments(null, null)]
+    [Arguments(45, null)]
+    [Arguments(120, "2 hr")]
+    public async Task The_total_is_shown_only_when_the_recipe_states_one_that_is_not_prep_and_cook_added_up(
+        int? stated,
+        string? shown
+    )
+    {
+        var html = await ReadRecipeAsync(
+            CreatePieRecipe() with
+            {
+                PrepMinutes = 10,
+                CookMinutes = 35,
+                TotalMinutes = stated,
+            }
+        );
+
+        if (shown is null)
+            await Assert.That(html).DoesNotContain("<dt>Total</dt>");
+        else
+            await Assert.That(html).Contains($"<dt>Total</dt><dd>{shown}</dd>");
+    }
+
+    [Test]
+    [Arguments("inter-latin-wght-normal.woff2")]
+    [Arguments("bricolage-grotesque-latin-opsz-normal.woff2")]
+    public async Task A_font_of_the_pages_is_served_for_a_year_to_anyone_at_an_address_that_carries_its_hash(
+        string name
+    )
+    {
+        using var site = CreateSite();
+        StubPublicCookbook(site, CreateCookbookPage("Weeknights", []));
+        var client = site.CreateClient();
+
+        var response = await client.GetAsync($"/c/fonts/{name}");
+        var head = await client.SendAsync(
+            new HttpRequestMessage(HttpMethod.Head, $"/c/fonts/{name}")
+        );
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        var html = await ReadHtmlAsync(await client.GetAsync($"/c/{Token}"));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(head.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("font/woff2");
+        await Assert.That(Encoding.ASCII.GetString(bytes, 0, 4)).IsEqualTo("wOF2");
+        await Assert
+            .That(GetCacheDirectives(response))
+            .IsEquivalentTo(["immutable", "max-age=31536000", "public"]);
+        await Assert
+            .That(response.Headers.GetValues("X-Content-Type-Options"))
+            .IsEquivalentTo(["nosniff"]);
+        await Assert
+            .That(html)
+            .Contains(
+                $"url(/c/fonts/{name}?v={Convert.ToHexStringLower(SHA256.HashData(bytes))[..16]})"
+            );
+    }
+
+    [Test]
+    public async Task The_pages_colours_are_those_of_the_web_apps_theme_in_both_themes()
+    {
+        var theme = await File.ReadAllTextAsync(
+            Path.Combine(FindRoot(), "src", "web", "src", "theme.css")
+        );
+        var html = await ReadCookbookAsync(CreateCookbookPage("Weeknights", []));
+        var sheet = MatchStyleBlock().Match(html).Groups[1].Value;
+
+        var appLight = ReadVariables(theme, @"^:root,\s*\.light\s*\{(.*?)^\}");
+        var appDark = OverlayVariables(appLight, ReadVariables(theme, @"^\.dark\s*\{(.*?)^\}"));
+        var pageLight = ReadVariables(sheet, @"^:root\{(.*?)\}");
+        var pageDark = OverlayVariables(
+            pageLight,
+            ReadVariables(sheet, @"@media\(prefers-color-scheme:dark\)\{:root\{(.*?)\}")
+        );
+
+        await Assert.That(pageLight.Keys).Contains("--kf-ground");
+        using var all = Assert.Multiple();
+        foreach (var name in pageLight.Keys)
+        {
+            await Assert
+                .That(ResolveValue(pageLight, name))
+                .IsEqualTo(ResolveValue(appLight, name))
+                .Because($"of {name} in the light theme");
+            await Assert
+                .That(ResolveValue(pageDark, name))
+                .IsEqualTo(ResolveValue(appDark, name))
+                .Because($"of {name} in the dark theme");
+        }
+    }
+
+    private static Dictionary<string, string> ReadVariables(string css, string block) =>
+        Regex
+            .Matches(
+                Regex
+                    .Match(css, block, RegexOptions.Multiline | RegexOptions.Singleline)
+                    .Groups[1]
+                    .Value,
+                @"(--kf-[\w-]+)\s*:\s*([^;}]+)"
+            )
+            .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value.Trim());
+
+    private static Dictionary<string, string> OverlayVariables(
+        Dictionary<string, string> under,
+        Dictionary<string, string> over
+    ) => under.Concat(over).GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.Last().Value);
+
+    private static string? ResolveValue(Dictionary<string, string> variables, string name) =>
+        variables.TryGetValue(name, out var value)
+            ? Regex.Replace(value, @"var\((--[\w-]+)\)", m =>
+                ResolveValue(variables, m.Groups[1].Value)!
+            )
+            : null;
+
     [Test]
     [Arguments("")]
     [Arguments("/{p}")]
@@ -581,6 +941,8 @@ public partial class PublicCookbookPagesOverTheApi
     [Arguments("/c/not-a-token/not-a-guid")]
     [Arguments("/c/x/y/z/w")]
     [Arguments("/c/")]
+    [Arguments("/c/fonts/other.woff2")]
+    [Arguments("/c/fonts/OFL-inter.txt")]
     public async Task An_address_under_c_that_is_no_page_is_the_same_404_page_and_asks_nothing(
         string path
     )
