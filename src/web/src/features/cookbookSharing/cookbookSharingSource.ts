@@ -63,6 +63,8 @@ export interface SharedCookbookContents {
   description: string | null
   householdName: string
   role: ShareRole
+  colour: CookbookColour
+  cover: CookbookCoverDetail | null
   recipes: RecipeListItem[]
   sections: SectionIds[]
 }
@@ -116,8 +118,7 @@ export async function endShare(cookbookId: string, shareId: string) {
   announceRecipesChanged()
 }
 
-export async function acceptLink(token: string): Promise<{ id: string }> {
-  const householdId = await useHouseholdStore().resolve()
+export async function acceptLink(token: string, householdId: string): Promise<{ id: string }> {
   const { data } = await acceptCookbookShare({ path: { householdId }, body: { token } })
   return { id: data.id }
 }
@@ -144,6 +145,8 @@ export async function loadSharedCookbook(cookbookId: string): Promise<SharedCook
     description: data.description ?? null,
     householdName: data.householdName,
     role: data.role,
+    colour: data.colour,
+    cover: data.cover ?? null,
     recipes: data.recipes,
     sections: data.sections,
   }

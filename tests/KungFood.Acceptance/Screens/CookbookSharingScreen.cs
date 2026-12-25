@@ -49,7 +49,12 @@ public sealed class CookbookSharingScreen(Device device)
 
     public async Task AddToMyHouseholdAsync(string household)
     {
-        await Main.GetByRole(AriaRole.Button, new() { Name = $"Add to {household}" }).ClickAsync();
+        var button = Main.GetByRole(AriaRole.Button, new() { Name = "Put it on your shelf" });
+        await Expect(button).ToBeVisibleAsync();
+        var choice = Main.GetByLabel("Household");
+        if (await choice.IsVisibleAsync())
+            await choice.SelectOptionAsync(new SelectOptionValue { Label = household });
+        await button.ClickAsync();
         await Expect(device.Page).ToHaveURLAsync(new Regex("/cookbooks/shared/[0-9a-f-]+$"));
     }
 
@@ -75,7 +80,7 @@ public sealed class CookbookSharingScreen(Device device)
 
     public async Task StartEditingAsync()
     {
-        await Main.Locator("[data-shared-recipe-edit]").ClickAsync();
+        await MoreMenu.ChooseAsync(device, Main, "More for this recipe", "Edit the recipe");
         await Expect(device.Page).ToHaveURLAsync(new Regex("/recipes/[0-9a-f-]+/edit$"));
     }
 
@@ -91,7 +96,7 @@ public sealed class CookbookSharingScreen(Device device)
 
     public async Task SaveACopyAsync()
     {
-        await Main.GetByRole(AriaRole.Button, new() { Name = "Save a copy" }).ClickAsync();
+        await Main.GetByRole(AriaRole.Button, new() { Name = "Save to your recipes" }).ClickAsync();
         await Expect(device.Page).ToHaveURLAsync(new Regex("/recipes/[0-9a-f-]+$"));
     }
 

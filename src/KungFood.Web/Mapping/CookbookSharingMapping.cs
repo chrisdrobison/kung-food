@@ -69,8 +69,27 @@ internal static class CookbookSharingMapping
             contents.Name,
             contents.HouseholdName,
             contents.Role.ToContract(),
-            [.. contents.Recipes.Select(r => r.ToListItem())],
+            [
+                .. contents.Recipes.Select(r =>
+                    r.ToListItem() with
+                    {
+                        Shared = contents.Marks[r.Id].ToDetail(),
+                    }
+                ),
+            ],
             [.. contents.Sections.Select(x => x.ToItem())],
-            contents.Description
+            contents.Colour.ToContract(),
+            contents.Description,
+            contents.Cover?.ToDetail()
+        );
+
+    private static SharedRecipeMarksDetail ToDetail(
+        this Domain.CookbookSharing.SharedRecipeMarks marks
+    ) =>
+        new(
+            marks.IsNew,
+            marks.CommentCount,
+            [.. marks.FoodConflicts.Select(c => c.ToDetail())],
+            marks.SavedAs
         );
 }

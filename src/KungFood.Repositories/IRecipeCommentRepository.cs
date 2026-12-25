@@ -16,6 +16,13 @@ public interface IRecipeCommentRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>How many comments each recipe has in the cookbook, by recipe id; a recipe with none is absent.</summary>
+    Task<IReadOnlyDictionary<Guid, int>> CountByRecipeAsync(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>The comments on the recipe in any of the household's cookbooks, oldest first, then by id.</summary>
     Task<IReadOnlyList<RecipeComment>> ListForRecipeAsync(
         Guid householdId,

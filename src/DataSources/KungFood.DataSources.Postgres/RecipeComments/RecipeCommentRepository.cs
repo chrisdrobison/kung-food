@@ -17,6 +17,23 @@ internal sealed class RecipeCommentRepository(KungFoodDbContext db) : IRecipeCom
             cancellationToken
         );
 
+    public async Task<IReadOnlyDictionary<Guid, int>> CountByRecipeAsync(
+        Guid householdId,
+        Guid cookbookId,
+        CancellationToken cancellationToken = default
+    ) =>
+        await db.RunInHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .RecipeComments.AsNoTracking()
+                    .Where(c => c.HouseholdId == householdId && c.CookbookId == cookbookId)
+                    .GroupBy(c => c.RecipeId)
+                    .Select(g => new { RecipeId = g.Key, Count = g.Count() })
+                    .ToDictionaryAsync(c => c.RecipeId, c => c.Count, cancellationToken),
+            cancellationToken
+        );
+
     public Task<IReadOnlyList<Domain.RecipeComments.RecipeComment>> ListForRecipeAsync(
         Guid householdId,
         Guid recipeId,

@@ -13083,7 +13083,7 @@
           "SharedCookbooks"
         ],
         "summary": "Adds the cookbook a link was made for to the household, to read.",
-        "description": "A household that already reads the cookbook gets it again and the link is not used up.",
+        "description": "A household that already reads the cookbook, by this link or another, gets it again and no link is used up.",
         "operationId": "AcceptCookbookShare",
         "parameters": [
           {
@@ -13150,7 +13150,7 @@
             }
           },
           "404": {
-            "description": "The token is unknown, expired, already used or withdrawn: all the same response. Or there is no such household.",
+            "description": "The token is unknown, expired, already used by another household or withdrawn: all the same response. Or there is no such household.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -24059,6 +24059,17 @@
               "format": "uuid"
             },
             "description": "The household\u0027s cookbooks that hold the recipe. Absent when none does, and in a cookbook\u0027s list."
+          },
+          "shared": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the recipe is to the reader. Absent except in another household\u0027s cookbook.",
+                "$ref": "#/components/schemas/SharedRecipeMarksDetail"
+              }
+            ]
           }
         },
         "description": "One recipe in a list."
@@ -24620,7 +24631,8 @@
           "householdName",
           "role",
           "recipes",
-          "sections"
+          "sections",
+          "colour"
         ],
         "type": "object",
         "properties": {
@@ -24655,12 +24667,27 @@
             },
             "description": "Its sections in order, empty ones too: an editor needs them to set the order. A recipe that is in none of them is in no section."
           },
+          "colour": {
+            "description": "Its colour.",
+            "$ref": "#/components/schemas/CookbookColour"
+          },
           "description": {
             "type": [
               "null",
               "string"
             ],
             "description": "What it is for. Absent when it has none."
+          },
+          "cover": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Its picture. Absent when it holds no recipe.",
+                "$ref": "#/components/schemas/CookbookCoverDetail"
+              }
+            ]
           }
         },
         "description": "A cookbook of another household with its recipes as they are now."
@@ -24721,6 +24748,45 @@
           }
         },
         "description": "One cookbook of another household that the household reads."
+      },
+      "SharedRecipeMarksDetail": {
+        "required": [
+          "isNew",
+          "commentCount",
+          "foodConflicts"
+        ],
+        "type": "object",
+        "properties": {
+          "isNew": {
+            "type": "boolean",
+            "description": "Another household added it since the person last looked at the cookbook\u0027s activity. Only the newest 50 entries of the activity count."
+          },
+          "commentCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many comments it has in this cookbook.",
+            "format": "int32"
+          },
+          "foodConflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeFoodConflictDetail"
+            },
+            "description": "The eaters of the household that reads who do not eat a food of the recipe\u0027s own lines. Empty when none."
+          },
+          "savedAs": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The household\u0027s newest copy of the recipe. Absent when it has none.",
+            "format": "uuid"
+          }
+        },
+        "description": "What a recipe of another household\u0027s cookbook is to the person and household reading it."
       },
       "ShoppingAisleDetail": {
         "required": [

@@ -27,6 +27,8 @@ const props = defineProps<{
   haveEverything?: boolean
   /** "How was it?" stands in place of the verdicts. */
   asks?: boolean
+  /** Shows the whole name however long it is, not two lines of it. */
+  wholeTitle?: boolean
 }>()
 const emit = defineEmits<{ howWasIt: [] }>()
 const target = computed(() => props.to ?? `/recipes/${props.recipe.id}`)
@@ -78,8 +80,10 @@ const match = computed(() =>
             <RecipeCover :title="recipe.title" />
           </span>
         </span>
-        <span class="line-clamp-2 font-heading text-[1.1875rem] leading-tight font-bold break-words text-ink" data-recipe-title>{{ recipe.title }}</span>
-        <span v-if="line" data-recipe-line class="mt-0.5 block text-sm text-ink-muted">{{ line }}</span>
+        <span class="font-heading text-[1.1875rem] leading-tight font-bold break-words text-ink" :class="wholeTitle ? 'block [overflow-wrap:anywhere]' : 'line-clamp-2'" data-recipe-title>{{ recipe.title }}</span>
+        <slot name="line">
+          <span v-if="line" data-recipe-line class="mt-0.5 block text-sm text-ink-muted">{{ line }}</span>
+        </slot>
         <span v-if="fitWords" data-fit-words class="block text-sm text-ink-muted">{{ fitWords }}</span>
         <span v-if="useSoonWords" data-use-soon class="block text-sm text-ink-muted">{{ useSoonWords }}</span>
         <span v-if="match" data-match-line class="block break-words text-sm text-ink-muted">{{ match }}</span>

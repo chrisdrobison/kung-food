@@ -1,6 +1,6 @@
 # Cookbook activity
 
-What happened in a cookbook that another household has or reads, and what is new for a person. Decision: [ADR 0099](../../../doc/decisions/0099-activity-of-a-shared-cookbook.md).
+What happened in a cookbook that another household has or reads, and what is new for a person. Decisions: [ADR 0099](../../../doc/decisions/0099-activity-of-a-shared-cookbook.md), [ADR 0188](../../../doc/decisions/0188-a-shared-cookbook-in-the-apps-look.md).
 
 ## Rules
 
@@ -11,7 +11,8 @@ What happened in a cookbook that another household has or reads, and what is new
 5. `CountNewCookbookActivity` counts over the same 50 entries `GetCookbookActivity` lists, for the household's own cookbooks that another household has accepted (`ListAcceptedCookbookIdsAsync`) and every cookbook it reads, zero included.
 6. Names are read each time (`DisplayNameLookup`, shared with `RecipeComments`) and are null when gone. Online only, nothing kept on the device.
 7. Anything that saves a recipe says who saved it with `RecipeSavedBy`; only `RenameTag` sets `TagsOnly`.
+8. The entries with whether each is new are read by `CookbookActivityReading`, which `CookbookSharing` uses too for New on a shared cookbook's cards.
 
 ## Where things are
 
-`CookbookActivityController`. Web app: `features/cookbookActivity/` (the store, the button and its sheet), with the count on `CookbookTile`, `AppNavItem` and the phone's recipe list.
+`CookbookActivityController`. Web app: `features/cookbookActivity/` (the store, the What's new button and its panel), with the count on `CookbookTile`, `AppNavItem` and the phone's recipe list.

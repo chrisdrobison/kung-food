@@ -31,8 +31,10 @@ let comments: Item[]
 let conversations: { cookbookId: string; cookbookName: string; comments: Item[] }[]
 let apps: App[]
 
-const lovely: Item = { id: 'c1', text: 'Lovely.\nMore salt next time.', writtenAt: '2026-12-16T12:00:00Z', canDelete: false, writerName: 'Robin', householdName: 'The Nguyens' }
-const mine: Item = { id: 'c2', text: 'Thanks!', writtenAt: '2026-12-17T12:00:00Z', canDelete: true, writerName: 'Casey', householdName: 'The Cooks' }
+// Local times, so the days read the same in every time zone.
+const buildTime = (day: number) => new Date(2026, 11, day, 12).toISOString()
+const lovely: Item = { id: 'c1', text: 'Lovely.\nMore salt next time.', writtenAt: buildTime(16), canDelete: false, writerName: 'Robin', householdName: 'The Nguyens' }
+const mine: Item = { id: 'c2', text: 'Thanks!', writtenAt: buildTime(17), canDelete: true, writerName: 'Casey', householdName: 'The Cooks' }
 
 const makeRefusalResponse = (status: number, slug: string, detail: string) =>
   Response.json({ type: `urn:kungfood:problem:${slug}`, title: slug, status, detail }, { status, headers: { 'Content-Type': 'application/problem+json' } })
@@ -45,7 +47,15 @@ const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   [`GET ${base}/recipes`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks/${bakeId}`]: () =>
-    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [] }),
+    Response.json({
+      id: bakeId,
+      name: 'Sunday lunches',
+      householdName: "Casey Cook's household",
+      role,
+      colour: 'Green',
+      recipes: [{ id: soupId, title: 'Lentil soup', createdAt: '2026-12-01T10:00:00Z', tags: [], shared: { isNew: false, commentCount: comments.length, foodConflicts: [] } }],
+      sections: [],
+    }),
   [`GET ${base}/shared-cookbooks/${bakeId}/recipes/${soupId}`]: () => Response.json({ ...soup, provenance: undefined }),
   [`GET ${sharedComments}`]: () => Response.json(comments),
   [`GET ${base}/recipes/${soupId}`]: () => Response.json(soup),
@@ -65,10 +75,32 @@ async function open(path: string, extra: Answers = {}) {
 const shared = (extra: Answers = {}) => open(`/cookbooks/shared/${bakeId}/recipes/${soupId}`, extra)
 const own = (extra: Answers = {}) => open(`/recipes/${soupId}`, extra)
 
-const section = (app: App) => app.root.querySelector<HTMLElement>('[data-shared-recipe-comments], [data-recipe-conversations]')
-const field = (app: App) => app.root.querySelector<HTMLTextAreaElement>('[data-recipe-comment-composer] textarea')
-const sendButton = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-recipe-comment-send]')!
-const findAllListed = (app: App) => [...app.root.querySelectorAll('[data-recipe-comment]')]
+// The shared recipe's comments are in a panel, drawn at the end of the body; the own recipe's are in the page.
+const findRootOf = (app: App) => findDialog()?.querySelector('[data-recipe-comments-panel]')?.closest<HTMLElement>('[role="dialog"]') ?? app.root
+const field = (app: App) => findRootOf(app).querySelector<HTMLTextAreaElement>('[data-recipe-comment-composer] textarea')
+const sendButton = (app: App) => findRootOf(app).querySelector<HTMLButtonElement>('[data-recipe-comment-send]')!
+const findAllListed = (app: App) => [...findRootOf(app).querySelectorAll('[data-recipe-comment]')]
+const findOpener = (app: App) => app.root.querySelector<HTMLButtonElement>('[data-shared-comments-open]')
+const announced = () => readText(document.body.querySelector('[data-recipe-comments-announcement]'))
+
+async function openComments(app: App) {
+  await vi.waitFor(() => expect(findOpener(app)).not.toBeNull())
+  findOpener(app)!.click()
+  await vi.waitFor(() => expect(document.body.querySelector('[data-recipe-comments-panel]')).not.toBeNull())
+}
+
+async function closeComments() {
+  findDialog()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
+  await vi.waitFor(() => expect(findDialog()).toBeNull())
+}
+
+const findQuestion = () => [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')].find((dialog) => !dialog.querySelector('[data-recipe-comments-panel]')) ?? null
+
+async function openShared(extra: Answers = {}) {
+  const app = await shared(extra)
+  await openComments(app)
+  return app
+}
 const write = (area: HTMLTextAreaElement, value: string) => {
   area.value = value
   area.dispatchEvent(new Event('input', { bubbles: true }))
@@ -76,6 +108,8 @@ const write = (area: HTMLTextAreaElement, value: string) => {
 const sentTo = (app: App, method: string, path: string) => app.requests.filter((r) => r.method === method && new URL(r.url).pathname === path)
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(buildTime(18))
   role = 'Commenter'
   comments = [lovely]
   conversations = []
@@ -86,41 +120,95 @@ beforeEach(async () => {
 
 afterEach(() => {
   apps.forEach((app) => app.unmount())
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
 
-describe('comments under a shared recipe', () => {
-  it('lists them under a Comments heading, the writer in bold, then household and day, the text as written', async () => {
-    const app = await shared()
+describe('comments of a shared recipe', () => {
+  it('has a button that says how many, and none for a household that only reads when there are none', async () => {
+    const one = await shared()
+    await vi.waitFor(() => expect(readText(findOpener(one)!.querySelector('[data-comments-words]'))).toBe('1 comment'))
+    apps.pop()!.unmount()
 
-    await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(1))
-    expect(readText(section(app)!.querySelector('h2'))).toBe('Comments')
-    const one = findAllListed(app)[0]!
-    expect(readText(one.querySelector('[data-recipe-comment-writer]'))).toBe('Robin')
-    expect(readText(one.querySelector('[data-recipe-comment-when]'))).toBe('· The Nguyens · 16 December')
-    expect(one.querySelector('[data-recipe-comment-text]')!.textContent).toBe('Lovely.\nMore salt next time.')
-    expect(one.querySelector('[data-recipe-comment-delete]')).toBeNull()
+    comments = [lovely, mine]
+    const two = await shared()
+    await vi.waitFor(() => expect(readText(findOpener(two)!.querySelector('[data-comments-words]'))).toBe('2 comments'))
+    apps.pop()!.unmount()
+
+    comments = []
+    const none = await shared()
+    await vi.waitFor(() => expect(readText(findOpener(none)!.querySelector('[data-comments-words]'))).toBe('Comment'))
+    apps.pop()!.unmount()
+
+    role = 'Viewer'
+    const read = await shared()
+    await vi.waitFor(() => expect(read.root.querySelector('[data-shared-recipe-page]')).not.toBeNull())
+    await read.settle()
+    expect(findOpener(read)).toBeNull()
   })
 
-  it('shows a household that only reads the comments and no field, and no section at all when there are none', async () => {
-    role = 'Viewer'
+  it('reads them when the panel is first opened and lists them with initials, name, household and day', async () => {
     const app = await shared()
+    await vi.waitFor(() => expect(findOpener(app)).not.toBeNull())
+    await app.settle()
+    expect(sentTo(app, 'GET', sharedComments)).toHaveLength(0)
+
+    await openComments(app)
+
+    await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(1))
+    expect(readText(findDialog()!.querySelector('h2'))).toBe('Comments')
+    const one = findAllListed(app)[0]!
+    expect(readText(one.querySelector('[data-recipe-comment-writer]'))).toBe('Robin')
+    expect(readText(one.querySelector('[data-recipe-comment-when]'))).toBe('The Nguyens · Wednesday')
+    expect(one.querySelector('[data-recipe-comment-text]')!.textContent).toBe('Lovely.\nMore salt next time.')
+    expect(one.querySelector('[data-recipe-comment-delete]')).toBeNull()
+    await closeComments()
+    await openComments(app)
+    expect(sentTo(app, 'GET', sharedComments)).toHaveLength(1)
+  })
+
+  it('shows a household that only reads the comments and no field', async () => {
+    role = 'Viewer'
+    const app = await openShared()
+
     await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(1))
     expect(field(app)).toBeNull()
-    expect(app.root.querySelector('[data-recipe-comment-send]')).toBeNull()
+    expect(document.body.querySelector('[data-recipe-comment-send]')).toBeNull()
+  })
 
-    apps.pop()!.unmount()
-    comments = []
-    const empty = await shared()
-    await vi.waitFor(() => expect(sentTo(empty, 'GET', sharedComments)).toHaveLength(1))
-    await empty.settle()
-    expect(section(empty)).toBeNull()
+  it('shows a failed load in the panel, with Try again', async () => {
+    let failing = true
+    const app = await openShared({ [`GET ${sharedComments}`]: () => (failing ? makeRefusalResponse(500, 'oops', 'Broken.') : Response.json(comments)) })
+    await vi.waitFor(() => expect(readText(findDialog())).toContain('Broken.'))
+
+    failing = false
+    ;[...findDialog()!.querySelectorAll('button')].find((b) => readText(b) === 'Try again')!.click()
+
+    await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(1))
+  })
+
+  it('keeps what was typed when the panel is closed', async () => {
+    const app = await openShared()
+    await vi.waitFor(() => expect(field(app)).not.toBeNull())
+    write(field(app)!, 'Half a thought')
+
+    await closeComments()
+    await openComments(app)
+
+    await vi.waitFor(() => expect(field(app)!.value).toBe('Half a thought'))
+  })
+
+  it('opens with its panel at an address with ?comments, and takes that from the address', async () => {
+    const app = await open(`/cookbooks/shared/${bakeId}/recipes/${soupId}?comments`)
+
+    await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(1))
+    await vi.waitFor(() => expect(app.where().fullPath).toBe(`/cookbooks/shared/${bakeId}/recipes/${soupId}`))
   })
 
   it('shows a field to a household that may comment, which sends the text, empties, adds the comment at the end and says so', async () => {
-    const app = await shared({
+    const app = await openShared({
       [`POST ${sharedComments}`]: async (request) => {
         const { text: sent } = (await request.json()) as { text: string }
         comments = [...comments, { ...mine, text: sent }]
@@ -141,11 +229,105 @@ describe('comments under a shared recipe', () => {
     expect(last.textContent).toBe('  Made it <b>twice</b>.  ')
     expect(last.querySelector('b')).toBeNull()
     expect(field(app)!.value).toBe('')
-    expect(readText(app.root.querySelector('[data-recipe-comments-announcement]'))).toBe('Comment added.')
+    expect(announced()).toBe('Comment added.')
+    expect(readText(findOpener(app)!.querySelector('[data-comments-words]'))).toBe('2 comments')
+  })
+
+  it('keeps what was typed while the comment was being sent', async () => {
+    let finish: () => void = () => {}
+    let sends = 0
+    const app = await openShared({
+      [`POST ${sharedComments}`]: async (request) => {
+        const { text: sent } = (await request.json()) as { text: string }
+        await new Promise<void>((resolve) => (finish = resolve))
+        sends += 1
+        return Response.json({ ...mine, id: `sent-${sends}`, text: sent }, { status: 201 })
+      },
+    })
+    await vi.waitFor(() => expect(field(app)).not.toBeNull())
+    const sendThenType = async (sent: string, typed: string) => {
+      write(field(app)!, sent)
+      await app.settle()
+      const before = findAllListed(app).length
+      sendButton(app).click()
+      await vi.waitFor(() => expect(sentTo(app, 'POST', sharedComments)).toHaveLength(sends + 1))
+      await app.settle()
+      write(field(app)!, typed)
+      finish()
+      await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(before + 1))
+      await app.settle()
+    }
+
+    await sendThenType('One.', 'One. And a second thought')
+    expect(field(app)!.value).toBe('And a second thought')
+
+    await sendThenType('Two.', 'Something else')
+    expect(field(app)!.value).toBe('Something else')
+  })
+
+  it('says there are none yet, to a household that only reads too', async () => {
+    comments = []
+    role = 'Viewer'
+    const app = await shared({})
+    await app.router.replace(`/cookbooks/shared/${bakeId}/recipes/${soupId}?comments`)
+
+    await vi.waitFor(() => expect(readText(document.body.querySelector('[data-recipe-comments-panel]'))).toBe('No comments yet.'))
+  })
+
+  it.each([
+    ['Commenter', '[data-shared-comments-open]'],
+    ['Viewer', 'h1'],
+  ] as const)('puts focus on the page after closing comments that the address opened, for a %s', async (given, target) => {
+    role = given
+    comments = []
+    const app = await open(`/cookbooks/shared/${bakeId}/recipes/${soupId}?comments`)
+    await vi.waitFor(() => expect(document.body.querySelector('[data-recipe-comments-panel]')).not.toBeNull())
+    await app.settle()
+
+    await closeComments()
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(app.root.querySelector(target)))
+  })
+
+  it('puts focus on the name when the button that opened them has gone by the time they close', async () => {
+    role = 'Viewer'
+    const app = await openShared({ [`GET ${sharedComments}`]: () => Response.json([]) })
+    await vi.waitFor(() => expect(findOpener(app)).toBeNull())
+
+    await closeComments()
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(app.root.querySelector('h1')))
+  })
+
+  it('leaves the question about another comment open and ready when a slow delete ends', async () => {
+    comments = [mine, { ...mine, id: 'c4', text: 'Also this.' }]
+    let finish: () => void = () => {}
+    const app = await openShared({
+      [`DELETE ${sharedComments}/c2`]: () => new Promise<Response>((resolve) => (finish = () => resolve(new Response(null, { status: 204 })))),
+    })
+    await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(2))
+    const ask = async (at: number) => {
+      findAllListed(app)[at]!.querySelector<HTMLElement>('[data-recipe-comment-delete]')!.click()
+      await vi.waitFor(() => expect(findQuestion()).not.toBeNull())
+    }
+    const confirm = () => document.body.querySelector<HTMLButtonElement>('[data-recipe-comment-confirm-delete]')!
+    await ask(0)
+    confirm().click()
+    await vi.waitFor(() => expect(sentTo(app, 'DELETE', `${sharedComments}/c2`)).toHaveLength(1))
+    ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await vi.waitFor(() => expect(findQuestion()).toBeNull())
+
+    await ask(1)
+    expect(confirm().disabled).toBe(false)
+
+    finish()
+    await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(1))
+    await app.settle()
+    expect(findQuestion()).not.toBeNull()
   })
 
   it('keeps the text and says why when the server refuses it', async () => {
-    const app = await shared({ [`POST ${sharedComments}`]: () => makeRefusalResponse(403, 'comments-not-allowed', 'Your household can read this cookbook, not comment on it.') })
+    const app = await openShared({ [`POST ${sharedComments}`]: () => makeRefusalResponse(403, 'comments-not-allowed', 'Your household can read this cookbook, not comment on it.') })
     await vi.waitFor(() => expect(field(app)).not.toBeNull())
 
     write(field(app)!, 'Hello')
@@ -158,32 +340,32 @@ describe('comments under a shared recipe', () => {
   })
 
   it('says the comment is too long at the field and will not send it', async () => {
-    const app = await shared()
+    const app = await openShared()
     await vi.waitFor(() => expect(field(app)).not.toBeNull())
 
     write(field(app)!, 'a'.repeat(1001))
     await app.settle()
 
-    expect(readText(app.root.querySelector('[data-recipe-comment-composer]'))).toContain('A comment can be up to 1000 characters.')
+    expect(readText(findRootOf(app).querySelector('[data-recipe-comment-composer]'))).toContain('A comment can be up to 1000 characters.')
     expect(sendButton(app).disabled).toBe(true)
     write(field(app)!, 'a'.repeat(1000))
     await app.settle()
     expect(sendButton(app).disabled).toBe(false)
   })
 
-  it('explains itself once, behind an info button', async () => {
-    const app = await shared()
+  it('says once, beside Send, who sees it', async () => {
+    const app = await openShared()
     await vi.waitFor(() => expect(field(app)).not.toBeNull())
 
-    const info = app.root.querySelector<HTMLElement>('[data-recipe-comment-composer] [data-info]')!
-    expect(info.getAttribute('aria-label')).toBe('About comments')
-    info.click()
-    await vi.waitFor(() => expect(readText(document.body.querySelector('[data-info-content]'))).toBe("Everyone who has this cookbook sees your comment, with your name and your household's name."))
+    const composer = findRootOf(app).querySelector('[data-recipe-comment-composer]')!
+    expect(readText(composer)).toContain('Everyone with this cookbook sees it, with your name.')
+    expect(composer.querySelector('[data-info]')).toBeNull()
+    expect(readText(sendButton(app))).toBe('Send')
   })
 
   it('asks before deleting a comment of the person, then removes it and says so', async () => {
     comments = [lovely, mine]
-    const app = await shared({
+    const app = await openShared({
       [`DELETE ${sharedComments}/c2`]: () => {
         comments = comments.filter((c) => c.id !== 'c2')
         return new Response(null, { status: 204 })
@@ -193,45 +375,45 @@ describe('comments under a shared recipe', () => {
     expect(findAllListed(app)[0]!.querySelector('[data-recipe-comment-delete]')).toBeNull()
 
     findAllListed(app)[1]!.querySelector<HTMLElement>('[data-recipe-comment-delete]')!.click()
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    expect(readText(findDialog())).toContain('Delete this comment?')
-    expect(readText(findDialog())).toContain('It goes for everyone who has this cookbook.')
+    await vi.waitFor(() => expect(findQuestion()).not.toBeNull())
+    expect(readText(findQuestion())).toContain('Delete this comment?')
+    expect(readText(findQuestion())).toContain('It goes for everyone who has this cookbook.')
     expect(sentTo(app, 'DELETE', `${sharedComments}/c2`)).toHaveLength(0)
-    ;[...findDialog()!.querySelectorAll('button')].find((b) => readText(b) === 'Delete')!.click()
+    ;[...findQuestion()!.querySelectorAll('button')].find((b) => readText(b) === 'Delete')!.click()
 
     await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(1))
     expect(sentTo(app, 'DELETE', `${sharedComments}/c2`)).toHaveLength(1)
-    expect(readText(app.root.querySelector('[data-recipe-comments-announcement]'))).toBe('Comment deleted.')
+    expect(announced()).toBe('Comment deleted.')
   })
 
   it('puts focus on the next comment that can be deleted, and on the heading after the last one', async () => {
     comments = [mine, { ...mine, id: 'c4', text: 'Also this.' }]
-    const app = await shared({
+    const app = await openShared({
       [`DELETE ${sharedComments}/c2`]: () => new Response(null, { status: 204 }),
       [`DELETE ${sharedComments}/c4`]: () => new Response(null, { status: 204 }),
     })
     await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(2))
     const deleteFirst = async () => {
       findAllListed(app)[0]!.querySelector<HTMLElement>('[data-recipe-comment-delete]')!.click()
-      await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+      await vi.waitFor(() => expect(findQuestion()).not.toBeNull())
       document.body.querySelector<HTMLElement>('[data-recipe-comment-confirm-delete]')!.click()
-      await vi.waitFor(() => expect(findDialog()).toBeNull())
+      await vi.waitFor(() => expect(findQuestion()).toBeNull())
     }
 
     await deleteFirst()
     await vi.waitFor(() => expect(document.activeElement).toBe(findAllListed(app)[0]!.querySelector('[data-recipe-comment-delete]')))
     await deleteFirst()
-    await vi.waitFor(() => expect(document.activeElement).toBe(section(app)!.querySelector('h2')))
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.body.querySelector('[data-recipe-comments]')))
   })
 
   it('does not delete when the question is cancelled', async () => {
     comments = [mine]
-    const app = await shared()
+    const app = await openShared()
     await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(1))
 
     findAllListed(app)[0]!.querySelector<HTMLElement>('[data-recipe-comment-delete]')!.click()
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    ;[...findDialog()!.querySelectorAll('button')].find((b) => readText(b) === 'Cancel')!.click()
+    await vi.waitFor(() => expect(findQuestion()).not.toBeNull())
+    ;[...findQuestion()!.querySelectorAll('button')].find((b) => readText(b) === 'Cancel')!.click()
     await app.settle()
 
     expect(sentTo(app, 'DELETE', `${sharedComments}/c2`)).toHaveLength(0)
@@ -239,8 +421,8 @@ describe('comments under a shared recipe', () => {
   })
 
   it('says A former member when the writer is gone', async () => {
-    comments = [{ id: 'c3', text: 'Hi', writtenAt: '2026-12-16T12:00:00Z', canDelete: false }]
-    const app = await shared()
+    comments = [{ id: 'c3', text: 'Hi', writtenAt: buildTime(16), canDelete: false }]
+    const app = await openShared()
 
     await vi.waitFor(() => expect(findAllListed(app)).toHaveLength(1))
     expect(readText(findAllListed(app)[0]!.querySelector('[data-recipe-comment-writer]'))).toBe('A former member')

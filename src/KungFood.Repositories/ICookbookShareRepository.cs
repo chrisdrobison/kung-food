@@ -42,8 +42,8 @@ public interface ICookbookShareRepository
     );
 
     /// <summary>
-    /// Makes the household a reader of the cookbook and uses the link up; only one caller can win. Null when no open link has the hash. A
-    /// household that has or reads the cookbook leaves the link open.
+    /// Makes the household a reader of the cookbook and uses the link up; only one caller can win. Null when the hash is of no open link and
+    /// of no link this household used. A household that has or reads the cookbook, by that link or another, changes nothing.
     /// </summary>
     Task<CookbookShareAcceptance?> AcceptAsync(
         Guid householdId,

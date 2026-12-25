@@ -24,13 +24,13 @@ public sealed class SharedCookbooksController(IMessageBus bus) : ControllerBase
     private const string PhotoRoute = RecipeRoute + "/photo/{variant}";
 
     /// <summary>Adds the cookbook a link was made for to the household, to read.</summary>
-    /// <remarks>A household that already reads the cookbook gets it again and the link is not used up.</remarks>
+    /// <remarks>A household that already reads the cookbook, by this link or another, gets it again and no link is used up.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="request">The token from the link.</param>
     /// <response code="200">The cookbook, as a list shows it.</response>
     /// <response code="400">The request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
-    /// <response code="404">The token is unknown, expired, already used or withdrawn: all the same response. Or there is no such household.</response>
+    /// <response code="404">The token is unknown, expired, already used by another household or withdrawn: all the same response. Or there is no such household.</response>
     /// <response code="409">The cookbook is the household's own. The link is not used up.</response>
     [HttpPost("accept", Name = "AcceptCookbookShare")]
     [ProducesResponseType<SharedCookbookListItem>(StatusCodes.Status200OK)]

@@ -34,7 +34,7 @@ const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   [`GET ${base}/cookbooks`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks`]: () => Response.json([]),
   [`GET ${bookPath}`]: () =>
-    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [makeCookbookItem(soupId, 'Lentil soup'), makeCookbookItem(breadId, 'Soda bread')], sections }),
+    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, colour: 'Green', recipes: [makeCookbookItem(soupId, 'Lentil soup'), makeCookbookItem(breadId, 'Soda bread')], sections }),
   [`GET ${recipePath}`]: () => Response.json(openSharedRecipe()),
   ...extra,
 })
@@ -78,21 +78,20 @@ describe('the sections of a shared cookbook', () => {
     const app = await open(`/cookbooks/shared/${bakeId}`)
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shared-recipe]')).toHaveLength(2))
 
-    expect(headings(app)).toEqual(['Soups 1'])
+    expect(headings(app)).toEqual(['Soups'])
     expect(app.root.querySelector('[data-section-empty]')).toBeNull()
     expect(app.root.querySelector('button[aria-label="More for Soups"]')).toBeNull()
   })
 
-  it('shows an editor Move to section on a card and sends the order with the sections', async () => {
+  it('moves a recipe to another section from the panel of its card', async () => {
     const app = await open(`/cookbooks/shared/${bakeId}`, { [`PUT ${bookPath}/order`]: () => new Response(null, { status: 204 }) })
     await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shared-recipe]')).toHaveLength(2))
 
-    await chooseFromMenu(findMenuButton(app.root, 'More for Soda bread')!, 'Move to section')
-    await vi.waitFor(() => expect(readText(findDialog()!.querySelector('h2'))).toBe('Move “Soda bread”'))
-    const radios = [...findDialog()!.querySelectorAll<HTMLElement>('[role="radio"]')]
-    expect(radios.map((r) => readText(r.closest('label')))).toEqual(['No section', 'Soups', 'Bakes'])
+    findMenuButton(app.root, 'More for Soda bread')!.click()
+    await vi.waitFor(() => expect(findDialog()?.querySelector('[data-recipe-sections]')).toBeTruthy())
+    const radios = [...findDialog()!.querySelectorAll<HTMLElement>('[data-recipe-sections] [role="radio"]')]
+    expect(radios.map((r) => readText(r.closest('label') ?? r))).toEqual(['No section', 'Soups', 'Bakes'])
     radios[2]!.click()
-    ;[...findDialog()!.querySelectorAll('button')].find((b) => readText(b) === 'Move')!.click()
 
     await vi.waitFor(() => expect(readText(app.root.querySelector('[data-cookbook-announcement]'))).toBe('Soda bread moved to Bakes.'))
     await vi.waitFor(() => expect(findRequests(app, 'PUT', `${bookPath}/order`)).toHaveLength(1))
@@ -103,16 +102,7 @@ describe('the sections of a shared cookbook', () => {
         { id: emptyId, recipeIds: [breadId] },
       ],
     })
-    expect(headings(app)).toEqual(['Soups 1', 'Bakes 1'])
-    await vi.waitFor(() => expect(document.activeElement).toBe(findMenuButton(app.root, 'More for Soda bread')))
-  })
-
-  it('does not offer Move to section to a viewer', async () => {
-    role = 'Viewer'
-    const app = await open(`/cookbooks/shared/${bakeId}`)
-    await vi.waitFor(() => expect(app.root.querySelectorAll('[data-shared-recipe]')).toHaveLength(2))
-
-    expect(app.root.querySelector('[data-recipe-menu]')).toBeNull()
+    expect(headings(app)).toEqual(['Soups', 'Bakes'])
   })
 
   it('lists every section while an editor changes the order, an empty one too', async () => {

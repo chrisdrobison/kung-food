@@ -5,6 +5,7 @@ export const appIcons = [
   'lucide:arrow-up',
   'lucide:arrow-up-right',
   'lucide:arrow-up-down',
+  'lucide:bell',
   'lucide:book',
   'lucide:book-open',
   'lucide:bookmark',

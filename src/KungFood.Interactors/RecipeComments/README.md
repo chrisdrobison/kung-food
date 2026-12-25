@@ -1,6 +1,6 @@
 # Recipe comments
 
-What households that have a shared cookbook say about its recipes. Decision: [ADR 0098](../../../doc/decisions/0098-comments-on-a-shared-recipe.md).
+What households that have a shared cookbook say about its recipes. Decisions: [ADR 0098](../../../doc/decisions/0098-comments-on-a-shared-recipe.md), [ADR 0188](../../../doc/decisions/0188-a-shared-cookbook-in-the-apps-look.md).
 
 ## Rules
 
@@ -13,4 +13,4 @@ What households that have a shared cookbook say about its recipes. Decision: [AD
 
 ## Where things are
 
-`SharedRecipeCommentsController` (the household that reads) and `RecipeCommentsController` (the household that has the cookbook). Web app: `features/recipeComments/`.
+`SharedRecipeCommentsController` (the household that reads) and `RecipeCommentsController` (the household that has the cookbook). Web app: `features/recipeComments/`; `useCommentThread` holds one recipe's comments for both the page's thread and the shared recipe's side panel.

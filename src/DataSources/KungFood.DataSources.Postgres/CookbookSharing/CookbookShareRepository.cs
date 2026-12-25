@@ -119,13 +119,16 @@ internal sealed class CookbookShareRepository(KungFoodDbContext db) : ICookbookS
         CancellationToken cancellationToken = default
     )
     {
+        // A link this household has used still matches, so asking again after a lost answer succeeds.
         var found = await db
             .CookbookShares.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s =>
                 s.TokenHash == tokenHash
-                && s.SharedWithHouseholdId == null
-                && s.ExpiresAt > now
+                && (
+                    (s.SharedWithHouseholdId == null && s.ExpiresAt > now)
+                    || (s.SharedWithHouseholdId == householdId && s.ExpiresAt == null)
+                )
                 && !db
                     .Households.IgnoreQueryFilters()
                     .Any(h => h.Id == s.HouseholdId && h.SuspendedAt != null)
