@@ -495,6 +495,7 @@ export function useCookbookRecipes(
 
   /** Removes the section, keeping its recipes, and offers Undo, which brings back the section, its place and its recipes. */
   async function removeSection(sectionId: string) {
+    if (!layout.value.sections.some((section) => section.id === sectionId)) return false
     let was = { name: '', at: 0, recipeIds: [] as string[] }
     problem.value = null
     const send = () => enqueue(async () => {
