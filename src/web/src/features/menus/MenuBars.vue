@@ -82,7 +82,7 @@ const columns = 'grid grid-cols-[clamp(11rem,30%,17rem)_minmax(0,1fr)_3.5rem] ga
           </p>
         </div>
 
-        <AppIconButton full icon="lucide:ellipsis" :label="`Change ${dish.title}`" :disabled="!online" data-menu-dish-change @click="emit('change', dish.id)" />
+        <AppIconButton full icon="lucide:ellipsis" :label="`Change ${dish.title}`" :disabled="!online" :data-menu-dish-change="dish.id" @click="emit('change', dish.id)" />
       </li>
     </ul>
 

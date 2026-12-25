@@ -12,4 +12,4 @@ A household's menus: a name, a day, a serving time and recipes at a scale, with 
 
 ## Where things are
 
-`MenusController` (`/menus`, `/menus/{id}/dishes`). Web app: `features/menus/`, `pages/MenusPage.vue` and `pages/MenuPage.vue`. `menuTimes.ts`, `menuBars.ts` and `menus.ts` are the pure words, times and bar places; every time comes from the server's timeline. `useMenu` sends a menu's changes one after another in one queue for the whole app, and reads the menu in it too; `useDishDraft` holds a dish's scale while it is typed and saved. The add panel is `features/recipe/AddRecipesPanel.vue`, shared with cookbooks.
+`MenusController` (`/menus`, `/menus/{id}/dishes`). Web app: `features/menus/`, `pages/MenusPage.vue` and `pages/MenuPage.vue`. `menuTimes.ts`, `menuBars.ts` and `menus.ts` are the pure words, times and bar places; every time comes from the server's timeline. `useMenu` sends a menu's changes one after another in one queue for the whole app, and gives each answer to the page that shows the menu now; `useDishDraft` holds a dish's scale while it is typed and saved. The add panel is `features/recipe/AddRecipesPanel.vue`, shared with cookbooks.

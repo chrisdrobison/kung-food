@@ -3,8 +3,9 @@ import type { Fraction, MenuDetail, MenuDishDetail, NewMenu } from '@/api'
 import { createKeyedQueue } from '@/features/household/createKeyedQueue'
 import { useAppToast } from '@/ui/useAppToast'
 import * as source from './menuSource'
+import { refreshMenuList } from './useMenus'
 
-/** One for the whole app, so a page opened again waits for what the page before it was still saving. */
+/** One for the whole app, so a page opened again saves after what the page before it was still saving. */
 const queue = createKeyedQueue()
 /** Shows a menu's newest answer on the page that has it on screen now. */
 const onScreen = new Map<string, (next: MenuDetail) => void>()
@@ -21,22 +22,32 @@ export function useMenu(menuId: string) {
   const deleting = ref(false)
   const toast = useAppToast()
 
-  const show = (next: MenuDetail) => void (menu.value = next)
+  /** How many answers this page has shown. */
+  let shown = 0
+  function show(next: MenuDetail) {
+    shown += 1
+    menu.value = next
+  }
   onScreen.set(menuId, show)
   onBeforeUnmount(() => {
     if (onScreen.get(menuId) === show) onScreen.delete(menuId)
   })
 
   function accept(next: MenuDetail) {
-    show(next)
-    onScreen.get(menuId)?.(next)
+    const showOnPage = onScreen.get(menuId)
+    if (showOnPage !== show) show(next)
+    if (showOnPage) showOnPage(next)
+    else void refreshMenuList()
   }
 
   async function load() {
     status.value = 'loading'
     problem.value = null
     try {
-      show(await queue(menuId, () => source.loadMenu(menuId)))
+      const before = shown
+      const read = await source.loadMenu(menuId)
+      // A change saved while it was read is newer than it.
+      if (shown === before) show(read)
       status.value = 'ready'
     } catch (error) {
       const failure = source.toFailure(error)
@@ -54,8 +65,8 @@ export function useMenu(menuId: string) {
         return null
       } catch (error) {
         const failure = source.toFailure(error)
-        // With no answer the change may have been kept, so only reading the menu again tells.
-        if (failure.kind === 'unreachable') await source.loadMenu(menuId).then(accept, () => undefined)
+        // With no answer the change may have been kept, and a dish not found is gone: only reading the menu again tells.
+        if (failure.kind !== 'problem') await source.loadMenu(menuId).then(accept, () => undefined)
         return failure.message
       }
     })

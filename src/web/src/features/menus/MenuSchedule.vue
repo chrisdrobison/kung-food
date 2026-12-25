@@ -52,7 +52,7 @@ const columns = 'grid min-h-17 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap
               >
               <span class="block text-sm" data-menu-step-words>{{ describeFirstRow(row, dishes.get(row.dishId!)!) }}</span>
             </span>
-            <AppIconButton full icon="lucide:ellipsis" :label="`Change ${row.title}`" :disabled="!online" data-menu-dish-change @click="emit('change', row.dishId!)" />
+            <AppIconButton full icon="lucide:ellipsis" :label="`Change ${row.title}`" :disabled="!online" :data-menu-dish-change="row.dishId" @click="emit('change', row.dishId!)" />
           </div>
           <span v-else class="min-w-0 [overflow-wrap:anywhere]" data-menu-step-words>{{ describeRow(row) }} {{ row.title }}</span>
         </li>
@@ -72,7 +72,7 @@ const columns = 'grid min-h-17 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap
             >No times yet. <RouterLink :to="`/recipes/${dish.recipeId}/edit`" class="kf-hit inline-block font-semibold text-ink underline">Add them</RouterLink></span
           >
         </span>
-        <AppIconButton full icon="lucide:ellipsis" :label="`Change ${dish.title}`" :disabled="!online" data-menu-dish-change @click="emit('change', dish.id)" />
+        <AppIconButton full icon="lucide:ellipsis" :label="`Change ${dish.title}`" :disabled="!online" :data-menu-dish-change="dish.id" @click="emit('change', dish.id)" />
       </li>
     </ul>
     <MenuLegendInfo class="mt-2" />

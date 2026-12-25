@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useOnline } from '@/features/export/useOnline'
 import MenuBand from '@/features/menus/MenuBand.vue'
@@ -71,7 +71,14 @@ const menuItems = computed<MenuItem[]>(() => [
   { label: 'Delete', icon: 'lucide:trash-2', danger: true, disabled: !online.value, data: { 'data-menu-delete': '' } as Record<string, string>, onSelect: () => (confirming.value = true) },
 ])
 
+const page = useTemplateRef<HTMLElement>('page')
+/** What has focus once the dish panel closes: the dish shown last, or Add dishes when it was taken off. */
+let focusNext = ''
+watch(dishId, (id) => id && (focusNext = `[data-menu-dish-change="${id}"]`))
+const findFocusAfterDish = () => page.value?.querySelector<HTMLElement>(focusNext)
+
 function takeDishOff(taken: { id: string }) {
+  focusNext = '[data-menu-add]'
   panel.value = null
   void takeOff(taken.id)
 }
@@ -83,7 +90,7 @@ async function deleteMenu() {
 </script>
 
 <template>
-  <div data-menu-page>
+  <div ref="page" data-menu-page>
     <p v-if="status === 'loading'" class="p-4 text-ink-muted md:p-6">Loading the menu…</p>
 
     <div v-else-if="status === 'failed'" class="max-w-xl space-y-3 p-4 md:p-6">
@@ -135,7 +142,7 @@ async function deleteMenu() {
         :offline="needsConnection"
         :disabled="!online"
       />
-      <MenuDishPanel v-model:open="changing" :dish="dish" :starts-at="startsAt" :online="online" :save="setScale" @take-off="takeDishOff" />
+      <MenuDishPanel v-model:open="changing" :dish="dish" :starts-at="startsAt" :online="online" :save="setScale" :focus-after-close="findFocusAfterDish" @take-off="takeDishOff" />
       <MenuFormPanel
         v-model:open="editing"
         :menu="{ name: menu.name, date: menu.date, serveTime: menu.serveTime, people: menu.people }"

@@ -21,6 +21,7 @@ const props = defineProps<{
   startsAt: string | null
   online: boolean
   save: (dishId: string, scale: Fraction) => Promise<MenuDishDetail | null>
+  focusAfterClose: () => HTMLElement | null | undefined
 }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ takeOff: [dish: MenuDishDetail] }>()
@@ -54,7 +55,9 @@ function step(direction: 1 | -1) {
 }
 
 function typeServings(text: string) {
-  if (/^\d+$/.test(text.trim()) && readServings(text)) setServings(readServings(text)!)
+  const typed = readServings(text)
+  // A number the field would write otherwise is not touched while it is typed.
+  if (typed && formatServingsInput(typed) === text.trim()) setServings(typed)
   else draft.hold()
 }
 
@@ -94,7 +97,7 @@ watch(open, (now) => now || draft.flush())
 </script>
 
 <template>
-  <AppSidePanel v-model:open="open" beside :title="shown?.title ?? ''" :content-key="shown?.id">
+  <AppSidePanel v-model:open="open" beside :title="shown?.title ?? ''" :content-key="shown?.id" :focus-after-close="focusAfterClose">
     <div v-if="shown" class="space-y-4" data-dish-panel>
       <p v-if="shown.recipeGone" class="text-ink-muted">Recipe gone</p>
       <template v-else-if="amount && servings">

@@ -256,6 +256,16 @@ describe("a dish's panel", () => {
       expect(findRequests(app, 'PUT', dishPath(cakeId))).toHaveLength(0)
     })
 
+    it('goes back to the kept one when it is refused', async () => {
+      const app = await openMenuPage(makeNewYear({ dishes: [lamb, plain] }), { [`PUT ${dishPath(cakeId)}`]: () => refuse('The scale is not allowed.') })
+      await openDishPanel(app, cake.title)
+
+      typeText('scale', '3')
+
+      await vi.waitFor(() => expect(readToasts()).toEqual(['The scale is not allowed.']), 5000)
+      await vi.waitFor(() => expect(findField('scale').value).toBe('2'))
+    })
+
     it('leaves the typing alone when an earlier save answers', async () => {
       const { app, server, release } = await openScaleField()
       typeText('scale', '3')
@@ -298,6 +308,21 @@ describe("a dish's panel", () => {
 
     await vi.waitFor(() => expect(findField('servings').value).toBe('8'))
     expect(findRequests(app, 'PUT', dishPath(cakeId))).toHaveLength(0)
+  })
+
+  it('saves half a serving typed and left with Escape', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    await openDishPanel(app, cake.title)
+
+    typeText('servings', '2')
+    await waitFor(0)
+    typeText('servings', '2.5')
+    await waitFor(0)
+    findField('servings').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+
+    await waitForMakes(app, 'Serves 2½')
+    expect(document.querySelector('[data-dish-panel]')).toBeNull()
   })
 
   it('makes one fewer with −', async () => {
@@ -371,7 +396,7 @@ describe("a dish's panel", () => {
     clickInBody('[data-dish-panel] [data-stepper-more]')
     await leaveForMenus(app)
     await comeBack(app)
-    await waitFor(100)
+    await waitForMakes(app, 'Serves 8')
     put.release()
 
     await waitForMakes(app, 'Serves 9')
@@ -393,6 +418,28 @@ describe("a dish's panel", () => {
     await waitForMakes(app, 'Serves 9')
     await expectToast('Could not reach Kung Food.')
     expect(findField('servings').value).toBe('9')
+  })
+
+  it('stays on the later of two changes when the first is refused', async () => {
+    const server = keepMenu(makeNewYear())
+    const put = server.answers[`PUT ${dishPath(cakeId)}`]!
+    const first = holdAnswer(() => refuse('Not now.'))
+    let sent = 0
+    const app = await openMenuPage(server.kept.menu, { ...server.answers, [`PUT ${dishPath(cakeId)}`]: (request) => (sent++ === 0 ? first.answer(request) : put(request)) })
+    await openDishPanel(app, cake.title)
+    typeText('servings', '12')
+    await waitForPuts(app, 1)
+    typeText('servings', '20')
+    await waitFor(afterSaving)
+
+    const shown: string[] = []
+    const watching = setInterval(() => shown.push(findField('servings').value), 1)
+    first.release()
+    await waitForMakes(app, 'Serves 20')
+    clearInterval(watching)
+
+    expect(new Set(shown)).toEqual(new Set(['20']))
+    expect(readToasts()).toEqual(['Not now.'])
   })
 
   it('keeps saying one dish was refused while another is saved', async () => {
@@ -449,6 +496,42 @@ describe("a dish's panel", () => {
     await pressUndo()
 
     await waitForMakes(app, 'Serves 8')
+  })
+
+  it('puts the dish back on its card when undone from the list', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, {
+      ...server.answers,
+      [`GET ${menusPath}`]: () => Response.json([makeListed('New Year’s Eve', '2026-12-31', { id: menuId, dishes: server.kept.menu.dishes })]),
+    })
+    const readCard = () => [...app.root.querySelectorAll('[data-menu-card-dish]')].map(readText)
+    await openDishPanel(app, cake.title)
+    clickInBody('[data-dish-take-off]')
+    await vi.waitFor(() => expect(findRow(app, cakeId)).toBeNull())
+    await leaveForMenus(app)
+    await vi.waitFor(() => expect(readCard()).toEqual([lamb.title]))
+
+    await pressUndo()
+
+    await vi.waitFor(() => expect(readCard()).toEqual([lamb.title, cake.title]))
+  })
+
+  it('returns focus to the dish shown last, and to Add dishes once it is taken off', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    const isFocused = (label: string) => vi.waitFor(() => expect(document.activeElement?.getAttribute('aria-label') ?? readText(document.activeElement)).toBe(label))
+    await openDishPanel(app, lamb.title)
+    await openDishPanel(app, cake.title)
+    findField('servings').focus()
+    clickInBody('[data-dish-done]')
+    await isFocused(`Change ${cake.title}`)
+
+    await openDishPanel(app, cake.title)
+    await vi.waitFor(() => expect(findField('servings')).not.toBeNull())
+    findField('servings').focus()
+    clickInBody('[data-dish-take-off]')
+
+    await isFocused('Add dishes')
   })
 
   it('takes a dish off once when pressed twice', async () => {
