@@ -1,0 +1,19 @@
+<span class="cover cover-@Drawn.Colour" data-recipe-cover="@Drawn.Drawing" aria-hidden="true">
+    <svg viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+        @foreach (var circle in PublicCoverChoice.FindShapes(Drawn.Drawing).Circles ?? [])
+        {
+            <circle cx="@FormatNumber(circle[0])" cy="@FormatNumber(circle[1])" r="@FormatNumber(circle[2])" />
+        }
+        @foreach (var path in PublicCoverChoice.FindShapes(Drawn.Drawing).Paths)
+        {
+            <path d="@path" />
+        }
+    </svg>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public required DrawnCover Drawn { get; set; }
+
+    /// <summary>Writes a number with a point in every culture, as SVG needs.</summary>
+    private static string FormatNumber(double value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}

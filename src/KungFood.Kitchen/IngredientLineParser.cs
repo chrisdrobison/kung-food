@@ -9,6 +9,7 @@ public static class IngredientLineParser
     public const int Version = 2;
 
     private static readonly Regex Whitespace = new(@"[\s﻿]+", RegexOptions.Compiled);
+    private static readonly Regex SecondAmount = new(@"^[\p{L}. ]+/ ?\p{N}", RegexOptions.Compiled);
     private static readonly Regex Substance = new(@"[\p{L}\p{N}]", RegexOptions.Compiled);
 
     private static readonly Dictionary<char, Rational> Glyphs = new()
@@ -62,6 +63,27 @@ public static class IngredientLineParser
             : new ParsedIngredientLine(text, null, null, null);
     }
 
+    /// <summary>Cuts a line after the amount it opens with, keeping its own characters; the amount is null when there is nothing to cut, or when a second amount follows a slash ("2 cups/500 ml milk").</summary>
+    public static AmountSplit SplitAmount(string text)
+    {
+        var written = Whitespace.Replace(text, " ").Trim();
+        if (
+            ParseLine(written.Replace('⁄', '/'))
+                is not { Quantity: { } quantity, AmountEnd: var end }
+            || end >= written.Length
+            || (quantity.Unit is null && written[end] != ' ')
+        )
+        {
+            return new AmountSplit(null, written);
+        }
+        var rest = written[end..].TrimStart();
+        if (rest[0] is '/' or '%' || (quantity.Unit is null && SecondAmount.IsMatch(rest)))
+        {
+            return new AmountSplit(null, written);
+        }
+        return new AmountSplit(written[..end], rest, written[end] == ' ');
+    }
+
     /// <summary>The exact amount a text says on its own ("1 1/2", "½", "2.5"), or null when it is anything else, including a zero denominator.</summary>
     public static Rational? ParseAmount(string text)
     {
@@ -83,7 +105,9 @@ public static class IngredientLineParser
             : null;
     }
 
-    private static (Quantity? Quantity, string Food, string? Note)? ParseLine(string line)
+    private static (Quantity? Quantity, int AmountEnd, string Food, string? Note)? ParseLine(
+        string line
+    )
     {
         Quantity? quantity = null;
         Unit? unit = null;
@@ -126,6 +150,7 @@ public static class IngredientLineParser
             }
         }
 
+        var amountEnd = end;
         var rest = StripLeadingOf(line[end..].Trim());
         string? leadingNote = null;
         if (quantity is { Unit: null } && ReadPack(rest) is { } pack)
@@ -155,7 +180,7 @@ public static class IngredientLineParser
         {
             return null;
         }
-        return (quantity, food, JoinNotes(leadingNote, trailingNote));
+        return (quantity, amountEnd, food, JoinNotes(leadingNote, trailingNote));
     }
 
     /// <summary>Reads a pack size after a count ("x 400g tins") as a note, never multiplied.</summary>

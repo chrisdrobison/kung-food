@@ -6,9 +6,10 @@ public sealed record RecipeView(
     string CookbookName,
     string CookbookHref,
     PhotoView? Photo,
+    DrawnCover Drawn,
     IReadOnlyList<FactView> Facts,
-    IReadOnlyList<RecipeGroupView> Ingredients,
-    IReadOnlyList<RecipeGroupView> Steps,
+    IReadOnlyList<IngredientGroupView> Ingredients,
+    IReadOnlyList<StepGroupView> Steps,
     IReadOnlyList<string> Notes,
     string? SourceHref,
     string? SourceHost

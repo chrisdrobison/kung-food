@@ -3,6 +3,7 @@ using FluentResults;
 using KungFood.Application.Cookbooks;
 using KungFood.Application.PublicCookbooks;
 using KungFood.Domain.Blobs;
+using KungFood.Domain.Cookbooks;
 using KungFood.Domain.CookbookSharing;
 using KungFood.Domain.PublicCookbooks;
 using KungFood.Domain.RecipePhotos;
@@ -95,6 +96,11 @@ public static class PublicCookbooksHandlers
             cancellationToken
         );
         var shown = listed.Select(r => r.Id).ToHashSet();
+        var cover = CookbookCovers.PickCover(
+            cookbook.CoverRecipeId,
+            [.. listed.Select(r => r.Id)],
+            listed.Where(r => KeepIfReady(r.Photo) is not null).Select(r => r.Id).ToHashSet()
+        );
         return Result.Ok(
             new PublicCookbookPage(
                 cookbook.Name,
@@ -116,7 +122,9 @@ public static class PublicCookbooksHandlers
                             [.. x.RecipeIds.Where(shown.Contains)]
                         ))
                         .Where(x => x.RecipeIds.Count > 0),
-                ]
+                ],
+                cookbook.Colour,
+                cover?.RecipeId
             )
         );
     }

@@ -1,27 +1,44 @@
 <PublicShell Head="Head">
-    <div class="wrap">
-        <nav class="head" aria-label="Cookbook">
-            <a class="back" href="@Model.CookbookHref"><span aria-hidden="true">&larr; </span>@Model.CookbookName</a>
-        </nav>
-        <h1 class="head">@Model.Title</h1>
-        @if (Model.Facts.Count > 0)
-        {
-            <dl class="facts">
-                @foreach (var fact in Model.Facts)
+    <div class="recipe-head">
+        <div class="recipe-words">
+            <div>
+                <nav aria-label="Cookbook">
+                    <a class="back" href="@Model.CookbookHref"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6" /></svg><span>@Model.CookbookName</span></a>
+                </nav>
+                <h1 class="@(Model.Title.Length > 40 ? "long" : null)">@Model.Title</h1>
+                @if (Model.Facts.Count > 0)
                 {
-                    <div><dt>@fact.Label</dt><dd>@fact.Value</dd></div>
+                    <dl class="facts">
+                        @foreach (var fact in Model.Facts)
+                        {
+                            <div><dt>@fact.Label</dt><dd>@fact.Value</dd></div>
+                        }
+                    </dl>
                 }
-            </dl>
-        }
-        @if (Model.Photo is { } photo)
-        {
-            <div class="hero">
-                <PublicPicture Photo="photo" Alt="@Model.Title" Sizes="(min-width: 68rem) 66rem, 100vw" Loading="eager" />
             </div>
-        }
+        </div>
+        <div class="hero">
+            @if (Model.Photo is { } photo)
+            {
+                <PublicPicture Photo="photo" Alt="@Model.Title" Sizes="(min-width: 64rem) 50vw, (min-width: 48rem) 70vw, 100vw" Loading="eager" />
+            }
+            else
+            {
+                <PublicCover Drawn="Model.Drawn" />
+            }
+        </div>
+    </div>
+    <div class="recipe-body">
         <div class="cols">
             @if (Model.Ingredients.Count > 0)
             {
+                var longest = Model.Ingredients.SelectMany(g => g.Lines).Max(l => l.Amount?.Length ?? 0);
+                var columns = longest switch
+                {
+                    0 => "ingredients",
+                    <= 9 => "ingredients amounts",
+                    _ => "ingredients amounts wide-amounts",
+                };
                 <section aria-labelledby="ingredients">
                     <h2 id="ingredients">Ingredients</h2>
                     @foreach (var group in Model.Ingredients)
@@ -30,10 +47,17 @@
                         {
                             <h3>@group.Name</h3>
                         }
-                        <ul class="ingredients">
-                            @foreach (var line in group.Items)
+                        <ul class="@columns" role="list">
+                            @foreach (var line in group.Lines)
                             {
-                                <li>@line</li>
+                                if (line.Amount is null)
+                                {
+                                    <li><span>@line.Rest</span></li>
+                                }
+                                else
+                                {
+                                    <li><strong>@line.Amount</strong>@(line.Spaced ? " " : "")<span>@line.Rest</span></li>
+                                }
                             }
                         </ul>
                     }
@@ -41,15 +65,15 @@
             }
             @if (Model.Steps.Count > 0)
             {
-                <section aria-labelledby="steps">
-                    <h2 id="steps">Steps</h2>
+                <section class="method" aria-labelledby="instructions">
+                    <h2 id="instructions">Instructions</h2>
                     @foreach (var group in Model.Steps)
                     {
                         @if (group.Name is not null)
                         {
                             <h3>@group.Name</h3>
                         }
-                        <ol class="steps">
+                        <ol class="steps" role="list" start="@group.Start">
                             @foreach (var step in group.Items)
                             {
                                 <li>@step</li>

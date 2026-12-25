@@ -2,6 +2,7 @@ using KungFood.Application.PublicCookbooks;
 using KungFood.Domain.PublicCookbooks;
 using KungFood.Domain.RecipePhotos;
 using KungFood.Domain.Recipes;
+using KungFood.Kitchen;
 
 namespace KungFood.Web.PublicPages;
 
@@ -20,7 +21,9 @@ internal static class PublicPageViews
             r => new RecipeCardView(
                 r.Title,
                 PublicCookbookRules.BuildRecipePath(token, r.Id),
-                BuildPhotoView(r.Photo, token, r.Id)
+                BuildPhotoView(r.Photo, token, r.Id),
+                PublicCoverChoice.ChooseCover(r.Title),
+                r.ShownMinutes is > 0 and var minutes ? PublicPageText.FormatMinutes(minutes) : null
             )
         );
         var sectioned = page.Sections.SelectMany(s => s.RecipeIds).ToHashSet();
@@ -34,8 +37,16 @@ internal static class PublicPageViews
                 [.. s.RecipeIds.Select(id => card[id])]
             ))
             .ToList();
-        var cover = page
-            .Recipes.Where(r => PublicCookbookRules.FindPreviewVariant(r.Photo) is not null)
+        var cover = page.Recipes.FirstOrDefault(r => r.Id == page.CoverRecipeId);
+        var book = new BookView(
+            page.Name,
+            page.Colour.ToString().ToLowerInvariant(),
+            cover is null ? null : BuildPhotoView(cover.Photo, token, cover.Id),
+            PublicCoverChoice.ChooseCover(cover?.Title ?? page.Name)
+        );
+        var preview = page
+            .Recipes.OrderByDescending(r => r.Id == page.CoverRecipeId)
+            .Where(r => PublicCookbookRules.FindPreviewVariant(r.Photo) is not null)
             .Select(r => BuildPreviewImage(r.Photo!, token, r.Id, origin))
             .FirstOrDefault();
         var description = string.IsNullOrWhiteSpace(page.Description) ? null : page.Description;
@@ -45,10 +56,10 @@ internal static class PublicPageViews
                 description ?? count,
                 origin + PublicCookbookRules.BuildCookbookPath(token),
                 "website",
-                cover,
+                preview,
                 null
             ),
-            new CookbookView(page.Name, description, count, cards, sections)
+            new CookbookView(book, page.Name, description, count, cards, sections)
         );
     }
 
@@ -90,14 +101,50 @@ internal static class PublicPageViews
                 page.CookbookName,
                 cookbookHref,
                 BuildPhotoView(recipe.Photo, token, recipe.Id),
-                RecipeParts.BuildFacts(recipe),
-                RecipeParts.BuildIngredientSections(recipe),
-                RecipeParts.BuildStepSections(recipe),
+                PublicCoverChoice.ChooseCover(recipe.Title),
+                BuildPublicFacts(recipe),
+                BuildIngredientGroups(recipe),
+                BuildStepGroups(recipe),
                 recipe.Notes,
                 source?.AbsoluteUri,
                 source?.Host
             )
         );
+    }
+
+    /// <summary>Lists the recipe's facts, with a total only when it states one that is not prep and cook added up.</summary>
+    private static List<FactView> BuildPublicFacts(Recipe recipe)
+    {
+        var facts = RecipeParts.BuildFacts(recipe);
+        if (
+            recipe.TotalMinutes is null
+            || recipe.TotalMinutes == recipe.PrepMinutes + recipe.CookMinutes
+        )
+            facts.RemoveAll(f => f.Label == "Total");
+        return facts;
+    }
+
+    private static List<IngredientGroupView> BuildIngredientGroups(Recipe recipe) =>
+        [
+            .. RecipeParts
+                .BuildIngredientSections(recipe)
+                .Select(g => new IngredientGroupView(
+                    g.Name,
+                    [.. g.Items.Select(IngredientLineParser.SplitAmount)]
+                )),
+        ];
+
+    private static List<StepGroupView> BuildStepGroups(Recipe recipe)
+    {
+        var groups = new List<StepGroupView>();
+        var next = 1;
+        foreach (var group in RecipeParts.BuildStepSections(recipe))
+        {
+            groups.Add(new StepGroupView(group.Name, next, group.Items));
+            next += group.Items.Count;
+        }
+
+        return groups;
     }
 
     private static PreviewImage BuildPreviewImage(
