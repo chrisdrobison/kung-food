@@ -7,7 +7,11 @@ public sealed class Tally(string section)
 
     public int Kept { get; private set; }
 
-    public void CountAdded() => Added++;
+    public void CountAdded()
+    {
+        if (++Added % 100 == 0)
+            Console.WriteLine($"{section}: {Added} added so far");
+    }
 
     public void CountKept() => Kept++;
 
