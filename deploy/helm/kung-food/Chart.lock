@@ -1,0 +1,6 @@
+dependencies:
+- name: pgvector
+  repository: https://cagriekin.github.io/charts
+  version: 2.12.0
+digest: sha256:99a93ff99dc52c0f6fd29c08fa339ddb5e532accc43431baee22bce91da25c03
+generated: "2026-12-25T07:18:53.56557-07:00"

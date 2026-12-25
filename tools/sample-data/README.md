@@ -16,7 +16,7 @@ It refuses any API that is not on this machine.
 
 ## Generate a large household
 
-To see the app with many recipes, use `Generate recipes` on the `sample-data` resource in the dashboard. A pop-up asks for the recipes (10 to 5000), the cookbooks and the percentage of recipes with a photo; tags and cook log follow the recipes ([ADR 0191](../../doc/decisions/0191-a-large-household-generated-on-request.md)). 1000 recipes with 800 photos took about 3 minutes on the owner's Mac.
+To see the app with many recipes, use `Generate recipes` on the `sample-data` resource in the dashboard. A pop-up asks for the recipes (10 to 5000), the cookbooks and the percentage of recipes with a photo; tags and cook log follow the recipes ([ADR 0192](../../doc/decisions/0192-a-large-household-generated-on-request.md)). 1000 recipes with 800 photos took about 3 minutes on the owner's Mac.
 
 ```
 aspire resource sample-data generate-recipes --apphost src/KungFood.AppHost/KungFood.AppHost.csproj -- --recipes 1000 --cookbooks 20 --photo-percent 80

@@ -17,7 +17,7 @@ On a publicly reachable server, set `Admin:FirstAdminEmail` so that only the acc
 Admin__FirstAdminEmail=ana@example.com
 ```
 
-With Compose, put it in `api.env` and run `docker compose up -d`.
+With Compose, put it in `api.env` and run `docker compose up -d`. With the Helm chart, put it under [`settings`](../helm.md#api-settings).
 
 ## Recovering admin access
 
@@ -26,6 +26,8 @@ If every admin is locked out, grant the role from the server using the migrator 
 ```bash
 docker compose run --rm migrator grant-admin ana@example.com
 ```
+
+With the Helm chart, use [this command](../helm.md#recovering-admin-access).
 
 It reports whether the account was promoted, was already an admin, or doesn't exist. It doesn't run migrations.
 

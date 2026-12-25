@@ -1,0 +1,17 @@
+apiVersion: v2
+name: kung-food
+description: Household recipes, meal planning, pantry and shopping. The API with its web app, its migrator, Postgres and a blob store.
+type: application
+version: 0.1.0
+# The image tag the chart runs when image.tag is empty: the newest on ghcr.io when the chart was last changed.
+appVersion: "2026.12.21.2"
+kubeVersion: ">=1.27.0-0"
+home: https://kungfood.dev
+sources:
+  - https://github.com/chrisdrobison/kung-food
+dependencies:
+  - name: pgvector
+    alias: postgres
+    version: 2.12.0
+    repository: https://cagriekin.github.io/charts
+    condition: postgres.enabled
