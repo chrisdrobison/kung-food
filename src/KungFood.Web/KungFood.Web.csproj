@@ -44,6 +44,17 @@
   <ItemGroup>
     <InternalsVisibleTo Include="KungFood.Web.Tests" />
   </ItemGroup>
+  <!-- The public pages' fonts, and the drawn covers they share with the web app (ADR 0189). -->
+  <ItemGroup>
+    <EmbeddedResource
+      Include="PublicPages/Fonts/*.woff2"
+      LogicalName="KungFood.Web.PublicPages.Fonts.%(Filename)%(Extension)"
+    />
+    <EmbeddedResource
+      Include="../web/src/features/recipe/cover/recipeCovers.json"
+      LogicalName="KungFood.Web.PublicPages.recipeCovers.json"
+    />
+  </ItemGroup>
   <!-- Production starts from pre-generated code, so a publish without it would make an image that fails to start. -->
   <Target Name="RequirePregeneratedWolverine" BeforeTargets="PrepareForPublish">
     <Error

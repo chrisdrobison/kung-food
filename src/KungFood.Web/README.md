@@ -69,6 +69,13 @@ aspire secret set Parameters:google-client-secret "<client secret>" --apphost sr
 
 `PublicPages/` holds Razor components (`CookbookPage`, `RecipePage`, `NotFoundPage`) that `PublicPageRenderer` renders to static HTML with `HtmlRenderer`: no script, no `blazor.js`, every value encoded by the framework. The only raw markup is the one stylesheet (`PublicPageStyles`, with the hash its content security policy allows) and the recipe's JSON-LD from the writer. `PublicPageViews` turns what the use case read into what a page shows, and `PublicPageHeaders` sets the headers every public response sends. `Controllers/PublicCookbookPagesController.cs` serves `GET` and `HEAD` `/c/{token}`, `/c/{token}/{recipeId}` and `/c/{token}/{recipeId}/photo/{variant}` anonymously and outside the OpenAPI document; every refusal, and any other address under `/c/`, is the same 404 page. `/c/` is left out of the single-page app's fallback (`WebAppHosting`), the service worker's and the Vite dev proxy. Absolute addresses come from `Hosting/PublicOrigin.cs`, the first of `Passkeys:Origins`, never the request's Host ([ADR 0097](../../doc/decisions/0097-a-public-page-for-a-cookbook.md)). The owner's side is `PublicCookbookLinksController`.
 
+The pages have the app's look ([ADR 0189](../../doc/decisions/0189-the-public-page-in-the-apps-look.md)):
+
+- The policy allows the stylesheet by its hash, so a `style` attribute is blocked: give a colour or a shape a class.
+- The stylesheet's variables are `theme.css`'s, by the same names and values; a test fails when one differs.
+- `/c/fonts/{name}` serves the files in `PublicPages/Fonts/`, embedded in the assembly, for a year, at an address that carries the file's hash.
+- A recipe with no photo has the web app's drawn cover: `PublicCoverChoice` ports `chooseCover`, and `web/src/features/recipe/cover/recipeCovers.json` is embedded. Change the rule in both, with a row in `src/fixtures/recipe-covers.json`.
+
 ## Tests
 
 ```

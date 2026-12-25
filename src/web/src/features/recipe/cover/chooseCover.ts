@@ -1,4 +1,5 @@
 import type { CoverDrawing } from './coverDrawings'
+import recipeCovers from './recipeCovers.json'
 
 /** A drawing made from a food; a plate or a pot stands for the rest and borrows one of their colours. */
 export type CoverColour = Exclude<CoverDrawing, 'plate' | 'pot'>
@@ -8,25 +9,11 @@ export interface Cover {
   colour: CoverColour
 }
 
-const words: Record<CoverColour, string> = {
-  citrus: 'lemon lime orange grapefruit citrus clementine mandarin yuzu',
-  mushroom: 'mushroom shiitake porcini portobello truffle chanterelle',
-  fish: 'fish salmon tuna cod trout halibut haddock tilapia mackerel sardine anchovy shrimp prawn crab lobster scallop clam mussel squid calamari seafood sushi',
-  bowl: 'soup stew chili chilli curry broth chowder bisque dal dhal daal minestrone gumbo gazpacho goulash tagine risotto porridge oatmeal oats congee pho',
-  loaf: 'bread loaf roll bun toast sourdough focaccia baguette bagel biscuit scone sandwich naan brioche pretzel',
-  cake: 'cake cupcake cheesecake brownie cookie muffin tart pie cobbler crumble pudding torte tiramisu',
-  poultry: 'chicken turkey duck goose hen wing drumstick',
-  meat: 'beef steak pork lamb veal ham bacon sausage meatball meatloaf brisket rib ribs burger',
-  leaf: 'salad spinach kale lettuce cabbage slaw coleslaw greens chard arugula basil pesto herb',
-  noodles: 'pasta spaghetti noodle noodles lasagna lasagne macaroni mac penne rigatoni linguine fettuccine ramen udon soba gnocchi ravioli tortellini',
-  egg: 'egg omelette omelet frittata quiche shakshuka',
-  root: 'carrot potato parsnip beet beetroot turnip radish squash pumpkin yam vegetable',
-  cup: 'coffee tea latte cocoa smoothie lemonade juice milkshake',
-}
+const words: Record<CoverColour, string> = recipeCovers.words
 
 const drawingsByWord = new Map(Object.entries(words).flatMap(([drawing, list]) => list.split(' ').map((word) => [word, drawing as CoverColour] as const)))
 
-const borrowed: readonly CoverColour[] = ['mushroom', 'fish', 'bowl', 'egg', 'cup']
+const borrowed = recipeCovers.borrowed as readonly CoverColour[]
 
 /** The word and what it may be the plain plural of. */
 const listSingulars = (word: string) => [word, word.replace(/s$/, ''), word.replace(/es$/, ''), word.replace(/ies$/, 'y')]

@@ -5,6 +5,7 @@ using KungFood.Application.PublicCookbooks;
 using KungFood.Application.RecipePhotos;
 using KungFood.Application.Recipes;
 using KungFood.Domain.Blobs;
+using KungFood.Domain.Cookbooks;
 using KungFood.Domain.CookLog;
 using KungFood.Domain.Imports;
 using KungFood.Domain.PublicCookbooks;
@@ -275,6 +276,54 @@ public class ReadingAPublicCookbook
         await Assert.That(page.JsonLd).DoesNotContain("<b>");
         await Assert.That(page.JsonLd).Contains("https://example.com/pie");
         await Assert.That(page.Recipe.Title).IsEqualTo("Pie </script><b>x</b> & more");
+    }
+
+    [Test]
+    public async Task The_page_has_the_cookbooks_colour_and_the_recipe_a_member_chose_for_its_picture()
+    {
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, link) = await App.PublishCookbookAsync(a, "Weeknights", "Pie", "Soup");
+        var soup = (await App.OpenCookbookAsync(a, cookbook)).Recipes[1];
+        await App.Send<Result<Cookbook>>(
+            new UpdateCookbook(a, cookbook.Id, "Weeknights", null, CookbookColour.Rust)
+        );
+        await App.Send<Result>(new SetCookbookCover(a, cookbook.Id, soup.Id));
+
+        var page = (await ReadPublicCookbookAsync(link.Token)).Value;
+
+        await Assert.That(page.Colour).IsEqualTo(CookbookColour.Rust);
+        await Assert.That(page.CoverRecipeId).IsEqualTo(soup.Id);
+    }
+
+    [Test]
+    public async Task A_photo_that_is_not_ready_is_passed_over_for_the_picture_unless_its_recipe_was_chosen()
+    {
+        var (a, _) = await App.CreateTwoHouseholdsAsync();
+        var (cookbook, link) = await App.PublishCookbookAsync(a, "Weeknights", "Soup", "Pie");
+        var recipes = (await App.OpenCookbookAsync(a, cookbook)).Recipes;
+        var (soup, pie) = (recipes[0], recipes[1]);
+        var broken = GeneratedPictures.CreatePng(310, 310);
+        App.Images.GetScript(broken).VariantRefusal = KungFood.Domain.Images.ImageRefusal.Damaged;
+        await App.Send<Result<RecipePhoto>>(new AddRecipePhoto(a, soup.Id, broken));
+        await App.Send<Result<RecipePhoto>>(
+            new AddRecipePhoto(a, pie.Id, GeneratedPictures.CreatePng(710, 500))
+        );
+        await Eventually.MustHoldAsync(
+            async () =>
+                (await App.Send<Result<Recipe>>(new GetRecipe(a, pie.Id))).Value.Photo
+                    is { State: RecipePhotoState.Ready }
+                && (await App.Send<Result<Recipe>>(new GetRecipe(a, soup.Id))).Value.Photo
+                    is { State: RecipePhotoState.Failed },
+            "the photos to be made"
+        );
+
+        var unchosen = (await ReadPublicCookbookAsync(link.Token)).Value;
+        await App.Send<Result>(new SetCookbookCover(a, cookbook.Id, soup.Id));
+        var chosen = (await ReadPublicCookbookAsync(link.Token)).Value;
+
+        await Assert.That(unchosen.CoverRecipeId).IsEqualTo(pie.Id);
+        await Assert.That(chosen.CoverRecipeId).IsEqualTo(soup.Id);
+        await Assert.That(chosen.Recipes.Single(r => r.Id == soup.Id).Photo).IsNull();
     }
 
     [Test]

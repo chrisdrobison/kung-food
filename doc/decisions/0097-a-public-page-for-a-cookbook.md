@@ -43,3 +43,4 @@ A public link for one recipe, an expiry date, choosing what is shown, how often 
 
 Added later: the page shows the recipes under their section's heading, see [0101](0101-sections-in-a-cookbook.md).
 Added later: the household's own print page reuses the renderer, see [0151](0151-printing-a-cookbook.md).
+Added later: the page has the app's look, the fonts from `/c/fonts/`, the cookbook's chosen picture and its preview, and times on the cards, see [0189](0189-the-public-page-in-the-apps-look.md).

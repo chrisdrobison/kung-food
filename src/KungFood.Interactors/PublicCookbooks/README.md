@@ -1,6 +1,6 @@
 # Public cookbooks
 
-A cookbook has one public link, `/c/<token>`, that anyone reads with no account. Decision: [ADR 0097](../../../doc/decisions/0097-a-public-page-for-a-cookbook.md).
+A cookbook has one public link, `/c/<token>`, that anyone reads with no account. Decision: [ADR 0097](../../../doc/decisions/0097-a-public-page-for-a-cookbook.md), and for its look [ADR 0189](../../../doc/decisions/0189-the-public-page-in-the-apps-look.md).
 
 ## Rules
 
@@ -10,6 +10,7 @@ A cookbook has one public link, `/c/<token>`, that anyone reads with no account.
 4. What is shown of a recipe is `SharedRecipe` (Domain) and nothing else, with its photo only when ready. No food warning is worked out: nothing about eaters is read.
 5. Shared work with other slices is an internal service, never a call to their handler: `CookbookRecipes`, `RecipePhotoImages`, `RecipeJsonLd` (the writer of the export, with its `kungFood` extension left out).
 6. A read never changes anything.
+7. The cookbook's picture comes from `CookbookCovers.PickCover`, the shelf's rule, over the recipes already listed: `CoverRecipeId` is a recipe of the page, which has a photo only if that one is ready.
 
 ## Where things are
 

@@ -1,0 +1,20 @@
+<div class="book book-@Book.Colour" aria-hidden="true">
+    <div class="book-face">
+        <div class="book-name"><span>@Book.Name</span></div>
+        <div class="book-picture">
+            @if (Book.Photo is { } photo)
+            {
+                <PublicPicture Photo="photo" Sizes="(min-width: 40rem) 280px, 155px" Loading="eager" />
+            }
+            else
+            {
+                <PublicCover Drawn="Book.Drawn" />
+            }
+        </div>
+        <span class="book-spine"></span>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required BookView Book { get; set; }
+}
