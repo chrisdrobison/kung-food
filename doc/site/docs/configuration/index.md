@@ -56,7 +56,7 @@ Other providers:
 | OpenAI | `Models__Provider=OpenAI`, `Models__OpenAI__ApiKey` |
 | Any chat completions service, such as OpenRouter or Ollama | `Models__Provider=OpenAICompatible`, `Models__OpenAICompatible__BaseAddress=http://localhost:11434/v1`, and `Models__OpenAICompatible__ApiKey` if the service needs one |
 
-`Models:MonthlyCapUsd` caps each household's spend per calendar month, for example `Models__MonthlyCapUsd=5`. It is only the initial default: a default saved on the admin [Settings](../self-hosting/admin/index.md#settings) page overrides it, and a household's own budget overrides both.
+`Models:MonthlyCapUsd` caps each household's spend per calendar month, for example `Models__MonthlyCapUsd=5`. It is only the initial default: a default saved on the admin [Limits](../self-hosting/admin/index.md#limits) page overrides it, and a household's own amount overrides both.
 
 ## Example: Google sign-in
 

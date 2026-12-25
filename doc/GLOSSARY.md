@@ -21,6 +21,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Sign-up invite | An instance admin's offer to make an account and a household of its own, even when sign-ups are invite only. A single-use token that works for 14 days and may be bound to one email ([ADR 0144](decisions/0144-sign-up-invites.md)). |
 | Storage check | A run of the server over every household that compares the blob store with the storage ledger: a backfill adds a row for each object that has none, a reconcile reports objects with no row and rows with no object and deletes nothing ([ADR 0137](decisions/0137-storage-ledger.md)). |
 | Storage quota | What one household may store: its own, else the server's saved default, else `Storage:HouseholdQuotaMb` (1 GB); 0 is no limit. At it, a member's new photo, file import or archive restore is refused with `storage-quota-reached` and nothing stored is removed ([ADR 0150](decisions/0150-storage-quotas.md)). |
+| Close to a limit | A household's AI spend or storage, or the server's AI spend, from 90 % of its limit and under it; at the limit it is reached. No limit and a limit of 0 are neither ([ADR 0186](decisions/0186-admin-in-blue-with-what-needs-a-look-first.md)). Type: `LimitUse`. |
 | Storage used | The exact bytes a household's stored blobs take, summed from its storage ledger and shown on `/account` as "Photos and files" ([ADR 0137](decisions/0137-storage-ledger.md)). |
 | Suspended household | A household an instance admin has stopped: its members cannot open it, and what it hands out to outsiders reads as missing, until it is resumed. Nothing in it is deleted. |
 
@@ -163,7 +164,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 |---|---|
 | MCP server | The endpoint that lets a user's own Claude or ChatGPT drive the app through intent-level tools. |
 | Budget cap | What one household may spend on model calls in a calendar month ([ADR 0023](decisions/0023-model-gateway.md)). Its own, else the server's saved default, else `Models:MonthlyCapUsd` ([ADR 0145](decisions/0145-admin-households-and-model-budgets.md)). Type: `ModelBudget`. |
-| Model ceiling | What every household together may spend on model calls in a calendar month, saved on the Settings page; none until saved. At or over it no model is asked, whatever a household's own budget ([ADR 0155](decisions/0155-server-wide-model-ceiling.md)). Type: `ModelCeiling`. |
+| Model ceiling | What every household together may spend on model calls in a calendar month, saved on the admin Limits page; none until saved. At or over it no model is asked, whatever a household's own budget ([ADR 0155](decisions/0155-server-wide-model-ceiling.md)). Type: `ModelCeiling`. |
 | Capability | A job asked of a model, such as extracting a recipe; a caller names a capability, never a model ([ADR 0023](decisions/0023-model-gateway.md)). |
 | Model gateway | The port (`IModelGateway`) for server-side AI jobs ([ADR 0023](decisions/0023-model-gateway.md)). |
 | Proposal | A change awaiting approval. AI output is saved only this way. Suggested meals are a proposal made by code ([ADR 0055](decisions/0055-suggest-meals-by-code.md)). |

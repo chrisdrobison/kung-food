@@ -39,15 +39,69 @@ internal sealed class AdminHouseholdRepository(
         }
 
         var total = await matching.CountAsync(cancellationToken);
+        var figures = SelectFigures(matching, month);
+        var ordered = sort switch
+        {
+            AdminHouseholdSort.Spend => figures
+                .OrderByDescending(h => h.Spent)
+                .ThenBy(h => h.Name)
+                .ThenBy(h => h.Id),
+            AdminHouseholdSort.Storage => figures
+                .OrderByDescending(h => h.Stored)
+                .ThenBy(h => h.Name)
+                .ThenBy(h => h.Id),
+            _ => figures
+                .OrderBy(h => h.CreatedAt == null)
+                .ThenByDescending(h => h.CreatedAt)
+                .ThenBy(h => h.Name)
+                .ThenBy(h => h.Id),
+        };
+        var rows = await ordered
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new AdminHouseholdPage(
+            await ReadHouseholdsAsync(rows, defaultBudgetUsd, defaultQuota, cancellationToken),
+            total,
+            page,
+            pageSize
+        );
+    }
+
+    /// <summary>Reads one household as <see cref="ListAsync"/> lists it, never its contents.</summary>
+    public async Task<AdminHousehold?> FindAsync(
+        Guid householdId,
+        UsageMonth month,
+        decimal defaultBudgetUsd,
+        StorageQuota defaultQuota,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await SelectFigures(
+                db.Households.IgnoreQueryFilters().AsNoTracking().Where(h => h.Id == householdId),
+                month
+            )
+            .ToListAsync(cancellationToken);
+        return (
+            await ReadHouseholdsAsync(rows, defaultBudgetUsd, defaultQuota, cancellationToken)
+        ).SingleOrDefault();
+    }
+
+    private IQueryable<HouseholdFigures> SelectFigures(
+        IQueryable<Households.Household> households,
+        UsageMonth month
+    )
+    {
         var start = month.Start;
         var end = month.End;
-        var withSpend = matching.Select(h => new
+        return households.Select(h => new HouseholdFigures
         {
-            h.Id,
-            h.Name,
-            h.CreatedAt,
-            h.ModelBudgetUsd,
-            h.StorageQuotaMb,
+            Id = h.Id,
+            Name = h.Name,
+            CreatedAt = h.CreatedAt,
+            ModelBudgetUsd = h.ModelBudgetUsd,
+            StorageQuotaMb = h.StorageQuotaMb,
             Suspended = h.SuspendedAt != null,
             Deleting = h.DeletingAt != null,
             Spent = db.ModelCalls.IgnoreQueryFilters()
@@ -59,27 +113,15 @@ internal sealed class AdminHouseholdRepository(
                 .Sum(b => (long?)b.Bytes)
                 ?? 0L,
         });
-        var ordered = sort switch
-        {
-            AdminHouseholdSort.Spend => withSpend
-                .OrderByDescending(h => h.Spent)
-                .ThenBy(h => h.Name)
-                .ThenBy(h => h.Id),
-            AdminHouseholdSort.Storage => withSpend
-                .OrderByDescending(h => h.Stored)
-                .ThenBy(h => h.Name)
-                .ThenBy(h => h.Id),
-            _ => withSpend
-                .OrderBy(h => h.CreatedAt == null)
-                .ThenByDescending(h => h.CreatedAt)
-                .ThenBy(h => h.Name)
-                .ThenBy(h => h.Id),
-        };
-        var rows = await ordered
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(cancellationToken);
+    }
 
+    private async Task<IReadOnlyList<AdminHousehold>> ReadHouseholdsAsync(
+        IReadOnlyList<HouseholdFigures> rows,
+        decimal defaultBudgetUsd,
+        StorageQuota defaultQuota,
+        CancellationToken cancellationToken
+    )
+    {
         var ids = rows.Select(r => r.Id).ToList();
         var members = await CountByHouseholdAsync(
             db.HouseholdMembers.IgnoreQueryFilters().Select(m => m.HouseholdId),
@@ -116,33 +158,31 @@ internal sealed class AdminHouseholdRepository(
                     (IReadOnlyList<string>)[.. g.Select(m => m.Email).Order(StringComparer.Ordinal)]
             );
 
-        return new AdminHouseholdPage(
-            [
-                .. rows.Select(r => new AdminHousehold(
-                    r.Id,
-                    r.Name,
-                    owners.GetValueOrDefault(r.Id, []),
-                    members.GetValueOrDefault(r.Id),
-                    eaters.GetValueOrDefault(r.Id),
-                    recipes.GetValueOrDefault(r.Id),
-                    photos.GetValueOrDefault(r.Id),
-                    r.Spent,
-                    r.ModelBudgetUsd ?? defaultBudgetUsd,
-                    r.ModelBudgetUsd is not null,
-                    r.CreatedAt,
-                    r.Suspended,
-                    r.Deleting,
-                    r.Stored,
-                    (
-                        r.StorageQuotaMb is { } own ? StorageQuota.FromSaved(own) : defaultQuota
-                    ).LimitBytes,
-                    r.StorageQuotaMb is not null
-                )),
-            ],
-            total,
-            page,
-            pageSize
-        );
+        return
+        [
+            .. rows.Select(r => new AdminHousehold(
+                r.Id,
+                r.Name,
+                owners.GetValueOrDefault(r.Id, []),
+                members.GetValueOrDefault(r.Id),
+                eaters.GetValueOrDefault(r.Id),
+                recipes.GetValueOrDefault(r.Id),
+                photos.GetValueOrDefault(r.Id),
+                r.Spent,
+                r.ModelBudgetUsd ?? defaultBudgetUsd,
+                r.ModelBudgetUsd is not null,
+                r.CreatedAt,
+                r.Suspended,
+                r.Deleting,
+                r.Stored,
+                (
+                    r.StorageQuotaMb is { } own ? StorageQuota.FromSaved(own) : defaultQuota
+                ).LimitBytes,
+                r.StorageQuotaMb is not null,
+                defaultBudgetUsd,
+                defaultQuota.LimitBytes
+            )),
+        ];
     }
 
     public Task<AdminActionResult> RequestDeletionAsync(
@@ -270,6 +310,19 @@ internal sealed class AdminHouseholdRepository(
             .FirstOrDefaultAsync(cancellationToken);
 
     private sealed record DeletionState(string Name, bool Suspended, bool Deleting);
+
+    private sealed record HouseholdFigures
+    {
+        public Guid Id { get; init; }
+        public string Name { get; init; } = "";
+        public DateTimeOffset? CreatedAt { get; init; }
+        public decimal? ModelBudgetUsd { get; init; }
+        public int? StorageQuotaMb { get; init; }
+        public bool Suspended { get; init; }
+        public bool Deleting { get; init; }
+        public decimal Spent { get; init; }
+        public long Stored { get; init; }
+    }
 
     public Task<AdminActionResult> SetSuspendedAsync(
         Guid adminId,

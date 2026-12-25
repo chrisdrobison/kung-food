@@ -52,7 +52,8 @@ public class SigningInAgainOverTheApi
                         0m,
                         Start,
                         null,
-                        null
+                        null,
+                        new KungFood.Domain.Admin.HouseholdsToCheck([], 0)
                     )
                 )
             );

@@ -1,21 +1,27 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ApiProblem } from '@/api'
 import AdminSignInAgain from '@/features/admin/AdminSignInAgain.vue'
+import { formatNamedFailure } from '@/features/admin/adminChangeText'
 import { signInAgainType } from '@/features/admin/adminRoleText'
 import { forgetLastSignIn } from '@/features/session/lastSignIn'
 import { toFailure, useSessionStore } from '@/features/session/useSessionStore'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
 import AppField from '@/ui/AppField.vue'
+import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { deleteAccount, loadAccountDeletionPreview } from './accountDeletionSource'
 import { describeAlsoDeletedHouseholds, deleteAccountLabel, formatDeletionDialogTitle, formatEmailFieldLabel, emailMatches, describeWhatIsDeleted } from './accountDeletionText'
 
 /** Without an account id it is the signed-in person's own account; with one, an admin deleting that account. */
-const props = defineProps<{ email: string; accountId?: string }>()
+const props = defineProps<{ email: string; accountId?: string; afterChange?: () => Promise<unknown> | void }>()
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ changed: [] }>()
+// Fixed as the dialog opens, so nothing it sends can move to another account.
+const { email, accountId, afterChange } = props
+const toast = useAppToast()
+let left = false
+onBeforeUnmount(() => (left = true))
 
 const session = useSessionStore()
 
@@ -26,42 +32,35 @@ const working = ref(false)
 const failure = ref<string | null>(null)
 useErrorToast(failure)
 
-const own = computed(() => !props.accountId)
-const named = computed(() => (own.value ? null : props.email))
-const endsSession = computed(() => own.value || props.accountId === session.account?.id)
-const matches = computed(() => households.value !== null && emailMatches(typed.value, props.email))
+const own = computed(() => !accountId)
+const named = computed(() => (own.value ? null : email))
+const endsSession = computed(() => own.value || accountId === session.account?.id)
+const matches = computed(() => households.value !== null && emailMatches(typed.value, email))
 const also = computed(() => describeAlsoDeletedHouseholds(own.value, households.value ?? []))
 
-watch(
-  open,
-  async (now) => {
-    if (!now) return
-    step.value = 'confirm'
-    typed.value = ''
-    households.value = null
-    failure.value = null
-    try {
-      households.value = await loadAccountDeletionPreview(props.accountId ?? null)
-    } catch (error) {
-      failure.value = toFailure(error).message
-    }
-  },
-  { immediate: true },
-)
+onMounted(async () => {
+  try {
+    households.value = await loadAccountDeletionPreview(accountId ?? null)
+  } catch (error) {
+    failure.value = toFailure(error).message
+  }
+})
 
 async function attempt() {
   try {
-    await deleteAccount(props.accountId ?? null, typed.value.trim())
+    await deleteAccount(accountId ?? null, typed.value.trim())
   } catch (error) {
     if (error instanceof ApiProblem && error.type === signInAgainType) return 'sign-in-again' as const
-    failure.value = toFailure(error).message
+    const message = toFailure(error).message
+    if (left) toast.fail(formatNamedFailure(email, message))
+    else failure.value = message
     return 'failed' as const
   }
-  open.value = false
+  if (!left) open.value = false
   if (endsSession.value) {
     forgetLastSignIn()
     await session.signOut()
-  } else emit('changed')
+  } else await afterChange?.()
   return 'done' as const
 }
 
@@ -81,7 +80,7 @@ async function confirm() {
     <p v-if="also" class="mt-2" data-also-deleted>{{ also }}</p>
     <AppField v-model="typed" class="mt-3" :label="formatEmailFieldLabel(named)" name="confirm-email" autocomplete="off" />
     <template #actions>
-      <AppButton label="Cancel" variant="secondary" @click="open = false" />
+      <AppButton label="Cancel" variant="secondary" :disabled="working" @click="open = false" />
       <AppButton :label="deleteAccountLabel" variant="danger" :disabled="!matches" :loading="working" @click="confirm" />
     </template>
   </AppDialog>

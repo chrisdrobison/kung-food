@@ -30,8 +30,9 @@ export function useAppToast() {
       ui: { description: 'whitespace-pre-line' },
     }).id
 
-  /** Takes away a waiting offer to undo. */
-  function takeUndo() {
+  /** Takes away the waiting offer to undo; given an offer's id, only if it is still that one. */
+  function takeUndo(offer?: string | number) {
+    if (offer !== undefined && offer !== waiting) return
     if (waiting !== undefined) toast.remove(waiting)
     waiting = undefined
   }
@@ -50,6 +51,7 @@ export function useAppToast() {
       },
     })
     waiting = id
+    return id
   }
 
   return {

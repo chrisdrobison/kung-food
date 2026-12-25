@@ -17,6 +17,10 @@ namespace KungFood.Contracts;
 /// <param name="StorageUsedBytes">What its photos, files and archives take, exactly, in bytes.</param>
 /// <param name="StorageQuotaBytes">The storage quota it has: its own, else the server's default; null is no limit.</param>
 /// <param name="HasOwnStorageQuota">Whether <c>storageQuotaBytes</c> is its own.</param>
+/// <param name="BudgetUse">How full the budget is with this month's spend.</param>
+/// <param name="StorageUse">How full the storage quota is.</param>
+/// <param name="DefaultBudgetUsd">The server's default monthly model budget.</param>
+/// <param name="DefaultStorageQuotaBytes">The server's default storage quota; null is no limit.</param>
 public sealed record AdminHousehold(
     Guid Id,
     string Name,
@@ -33,5 +37,9 @@ public sealed record AdminHousehold(
     bool Deleting,
     long StorageUsedBytes,
     long? StorageQuotaBytes,
-    bool HasOwnStorageQuota
+    bool HasOwnStorageQuota,
+    LimitUse BudgetUse,
+    LimitUse StorageUse,
+    decimal DefaultBudgetUsd,
+    long? DefaultStorageQuotaBytes
 );

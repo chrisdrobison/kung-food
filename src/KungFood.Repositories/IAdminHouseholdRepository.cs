@@ -22,6 +22,15 @@ public interface IAdminHouseholdRepository
         CancellationToken cancellationToken = default
     );
 
+    /// <summary>Finds one household as <see cref="ListAsync"/> lists it, suspended and being deleted ones included; null when there is none.</summary>
+    Task<AdminHousehold?> FindAsync(
+        Guid householdId,
+        UsageMonth month,
+        decimal defaultBudgetUsd,
+        StorageQuota defaultQuota,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>
     /// Marks a suspended household as being deleted when <paramref name="name"/> is its name exactly. One already being deleted answers
     /// <see cref="AdminActionResult.Unchanged"/>.

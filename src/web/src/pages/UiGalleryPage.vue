@@ -12,6 +12,7 @@ import AppFileInput from '@/ui/AppFileInput.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInfo from '@/ui/AppInfo.vue'
 import AppMenu from '@/ui/AppMenu.vue'
+import AppMeter from '@/ui/AppMeter.vue'
 import AppNavItem from '@/ui/AppNavItem.vue'
 import AppPanels from '@/ui/AppPanels.vue'
 import AppPhoto from '@/ui/AppPhoto.vue'
@@ -244,6 +245,13 @@ const choices = [
       <AppChoiceButtons v-model="choice" label="How much is left" :options="choices" />
       <AppChoiceButtons v-model="choice" rows label="How much is left, as rows" :options="choices" />
       <AppSwatchGroup v-model="swatch" label="Colour" :options="swatches" />
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-meter">
+      <h2 id="g-meter" class="text-lg font-semibold">Meter</h2>
+      <AppMeter :used="2" :limit="10" use="fine" />
+      <AppMeter :used="9.5" :limit="10" use="close" />
+      <AppMeter :used="12" :limit="10" use="reached" />
     </section>
 
     <section class="space-y-3" aria-labelledby="g-chip">

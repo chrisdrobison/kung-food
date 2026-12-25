@@ -96,6 +96,25 @@ public sealed class AdminController(
             ).Value.ToHouseholdList()
         );
 
+    /// <summary>Reads one household as the list shows it, also when it is suspended or being deleted. Never shows its content.</summary>
+    /// <param name="id">The household's id.</param>
+    /// <response code="200">The household.</response>
+    /// <response code="404">The caller is not an instance admin, or nobody is signed in (the cases are the same response), or there is no such household.</response>
+    [HttpGet("households/{id:guid}", Name = "GetAdminHousehold")]
+    [ProducesResponseType<AdminHousehold>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult<AdminHousehold>> GetHousehold(
+        Guid id,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await bus.InvokeAsync<Result<Domain.Admin.AdminHousehold>>(
+            new GetAdminHousehold(id),
+            cancellationToken
+        );
+        return result.IsSuccess ? Ok(result.Value.ToDetail()) : ToRefusal(result);
+    }
+
     /// <summary>Suspends a household: its members cannot open it, and its share links, public cookbooks, cookbook shares, calendar feed and MCP connections stop answering. Nothing is deleted. A household already suspended changes and records nothing.</summary>
     /// <param name="id">The household's id.</param>
     /// <response code="204">The household is suspended now, or already was.</response>

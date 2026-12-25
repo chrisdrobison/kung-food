@@ -60,7 +60,7 @@ The person who uses it is an **instance admin**: an account with authority over 
 
 ### Server settings
 
-1. **Server-wide defaults are admin settings**, edited on the admin's Settings page with no redeploy: the monthly model budget per household, the storage quota per household, and the server-wide model ceiling (the sign-up mode stays on the Sign-ups page). Each change is recorded in Activity.
+1. **Server-wide defaults are admin settings**, edited on the admin's Limits page with no redeploy: the monthly model budget per household, the storage quota per household, and the server-wide model ceiling (the sign-up mode stays on the Sign-ups page). Each change is recorded in Activity.
 2. **Configuration gives the starting values only.** `Models:MonthlyCapUsd` and `Storage:HouseholdQuotaMb` are used until an admin saves a value; after that the saved value wins, and the configuration reference says so.
 3. **The storage quota starts at 1 GB per household** (`Storage:HouseholdQuotaMb` defaults to 1024). An admin can clear it for no limit.
 
@@ -207,7 +207,7 @@ Each slice is one pull request with its own ADR where it makes a choice, and doc
 4. **Disabling accounts**: session re-validation, token refusal, enable again.
 5. **Sign-up mode**: open or invite only, enforced in account creation; a household invitation creates an account.
 6. **Sign-up invites**: create, list, revoke, email binding, Google round trip.
-7. **Households list, server settings and budgets**: the narrow admin read policies, the list, the Settings page with the server defaults, per-household budget override, the $0 wording on the account page.
+7. **Households list, server settings and budgets**: the narrow admin read policies, the list, the Limits page (first called Settings) with the server defaults, per-household budget override, the $0 wording on the account page.
 8. **Suspending households**.
 9. **Storage ledger**: the wrapping service, ledger writes, backfill, reconcile, the account page row.
 10. **Storage quotas**: the 1 GB default and override, refusals in every upload path, the admin columns.

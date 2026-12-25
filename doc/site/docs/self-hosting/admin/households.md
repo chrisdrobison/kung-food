@@ -1,74 +1,59 @@
 ---
 title: Households
-description: Listing households, setting per-household AI budgets and storage quotas, the server-wide AI ceiling, and suspending and deleting households.
+description: Listing households, their AI and storage limits, the server-wide AI limit, and suspending and deleting households.
 ---
 
 # Households
 
-**Households** lists every household on the server, newest first, by this month's model spend with **Highest spend**, or by storage used with **Most storage**.
+**Households** lists every household on the server, newest first, or by this month's AI spend with **Most AI**, or by storage used with **Most stored**.
 
-Each row shows:
+![The admin Households page](@site/screenshots/579-admin/households-desktop.webp)
 
-- name and owners' emails;
-- counts, such as **2 members · 3 eaters · 41 recipes · 12 photos**;
-- model spend this month against its budget, such as **$0.42 of $1.00 this month**, with an **Own budget** badge if it has its own;
-- storage used against its [storage quota](#a-households-own-storage-quota), such as **212 MB of 1 GB stored** or **212 MB stored, no limit**, with an **Own quota** badge if it has its own;
-- creation date (**unknown** for older households);
-- a **Suspended** badge if [suspended](#suspending-a-household), or **Deleting** while it is [being deleted](#deleting-a-household).
+Each row shows the name (**Suspended** or **Deleting** where that applies), the first owner's email and how many members, and what the household uses of its two limits, such as **AI $4.80 of $5** and **4.7 GB of 5 GB**. The bars turn amber when a use is close to its limit and red when it is reached. **AI off** means a $0 limit; a household with no storage limit shows what it stores, such as **860 MB, no limit**.
 
-![The admin Households page](@site/screenshots/460-storage-quotas/households-desktop.webp)
+Search matches part of a household name or any member's email, case-insensitively. Search and order are kept in the URL. Results are paginated at 50.
 
-The page shows only these fields. Household content, such as recipe titles, is never shown, and households can't be opened from here.
+Selecting a row opens the household in a panel, with its owners, people, recipes and photos, its limits, and suspending. The address keeps which household is open, so Back closes the panel. Household content, such as recipe titles, is never shown.
 
-Search matches part of a household name or any member's email, case-insensitively. Search and sort are kept in the URL. Results are paginated at 50.
+![A household's panel](@site/screenshots/579-admin/household-panel-desktop.webp)
 
-## A household's own budget
+## A household's own AI limit
 
-Each household has a monthly AI budget in US dollars. The effective budget is the household's own, else the default on the [Settings](index.md#settings) page, else `Models:MonthlyCapUsd` from [configuration](../../configuration/index.md#example-choose-a-model-provider).
+Each household has a monthly AI limit in US dollars. It is the household's own amount, else the default on the [Limits](index.md#limits) page, else `Models:MonthlyCapUsd` from [configuration](../../configuration/index.md#example-choose-a-model-provider).
 
-**Set budget** in a row's menu sets an amount from $0 to $10,000 in whole cents. **Use server default** removes the household's own budget.
+Under **AI a month** in the panel, choose **Own amount** and type $0 to $10,000 in whole cents, or choose **Default** to drop it, then **Save**. Changes apply from the household's next model call and are recorded in [Activity](index.md#activity).
 
-![The Set budget dialog](@site/screenshots/457-admin-households/set-budget-desktop.webp)
+## A household's own storage limit
 
-Changes apply from the household's next model call and are recorded in [Activity](index.md#activity).
+A household's storage limit is its own, else the default from [Limits](index.md#limits), else `Storage:HouseholdQuotaMb`. See [Storage used and limits](storage.md#limits) for what is refused at the limit.
 
-## A household's own storage quota
-
-A household's quota is its own, else the default from [Settings](index.md#settings), else `Storage:HouseholdQuotaMb`. See [Storage used and quotas](storage.md#quotas) for what is refused at the quota.
-
-**Set storage quota** in a household's menu sets its own quota in whole MB (1 to 1,048,576), or **No limit**. **Use server default** removes its own quota. Changes apply from the next upload and are recorded in [Activity](index.md#activity).
-
-![The Set storage quota dialog](@site/screenshots/460-storage-quotas/quota-dialog-desktop.webp)
+Under **Storage** in the panel, choose **Own** and type an amount in GB (1 MB to 1 TB), **No limit**, or **Default**, then **Save**. Changes apply from the next upload and are recorded in [Activity](index.md#activity).
 
 ## What $0 means
 
-A **$0** budget disables AI for the household: model calls are refused before anything is sent, and **Your account** shows **AI is not included for this household.** Import and other features that don't need a model keep working.
+A **$0** limit disables AI for the household: model calls are refused before anything is sent, and **Your account** shows **AI is not included for this household.** Import and other features that don't need a model keep working.
 
 ![The usage row of a household with a $0 budget](@site/screenshots/457-admin-households/usage-not-included-desktop.webp)
 
-## Server-wide model ceiling
+## Server-wide AI limit
 
-A household's budget limits that household. The **model ceiling** limits all of them together, so a server with many households can't spend more on built-in AI than you intend, however the budgets add up.
+A household's limit holds that household. The server-wide limit holds all of them together, so a server with many households can't spend more on built-in AI than you intend, however their limits add up.
 
-Set it on **Settings** under **Monthly ceiling**: $0 to $10,000 in whole cents, saved with the one **Save**. Leave it empty for no ceiling, which is how a server starts. $0 pauses built-in AI on the whole server. A change applies from the next model call, and Activity records it.
+Set it on **Limits** under **AI for the whole server**: $0 to $10,000 in whole cents. Leave it empty for no limit, which is how a server starts. $0 pauses built-in AI on the whole server. A change applies from the next model call, and Activity records it.
 
-![The Settings page with the model ceiling](@site/screenshots/463-model-ceiling/settings-desktop.webp)
-
-Every call checks the ceiling after the household's own budget. Once every household's calls this calendar month (UTC) add up to the ceiling, no model is asked until the 1st of the next month. A household that has also spent its own budget is told its budget is spent. The Overview's spend tile shows **of $20.00 ceiling**, then **AI paused until 1 January (UTC)** once it is reached.
-
-![The Overview spend tile at the ceiling](@site/screenshots/463-model-ceiling/overview-paused-desktop.webp)
+Every call checks it after the household's own limit. Once every household's calls this calendar month (UTC) add up to it, no model is asked until the 1st of the next month. A household that has also reached its own limit is told its budget is spent. The Overview then says **AI is paused for everyone** and when it starts again.
 
 ### What members see
 
-AI features answer that built-in AI is paused on this server for the month, and the usage row on the account page reads **AI is paused on this server until 1 January (UTC)**. Everything that doesn't need a model still works. A call that is already running when the ceiling is reached still finishes, so the total can pass the ceiling by one call.
+AI features answer that built-in AI is paused on this server for the month, and the usage row on the account page reads **AI is paused on this server until 1 January (UTC)**. Everything that doesn't need a model still works. A call that is already running when the limit is reached still finishes, so the total can pass the limit by one call.
 
 ![A member's usage row when the server is paused](@site/screenshots/463-model-ceiling/usage-paused-desktop.webp)
 
 ## Suspending a household
 
-**Suspend** in a row's menu blocks all access to the household without deleting anything. It requires confirmation. **Resume** restores access immediately.
+**Suspend** in the panel blocks all access to the household without deleting anything. It takes one press, then a message with **Undo**. A suspended household's panel has **Resume**, which restores access at once.
 
-![The Suspend dialog](@site/screenshots/458-suspend-households/suspend-dialog-desktop.webp)
+![A suspended household's panel](@site/screenshots/579-admin/household-suspended-desktop.webp)
 
 Both are recorded in [Activity](index.md#activity).
 
@@ -95,17 +80,13 @@ Non-members requesting the household by id get **No such household**, as before.
 
 ## Deleting a household
 
-Only a [suspended](#suspending-a-household) household can be deleted, so suspend it first; that also gives its members time to export from **Your account**. **Delete** appears in a suspended household's menu.
+Only a [suspended](#suspending-a-household) household can be deleted, so suspend it first; that also gives its members time to export from **Your account**. **Delete for good** appears in a suspended household's panel.
 
 The dialog states what goes: the household's recipes, photos and the space its files take. Type the household's name exactly, then choose **Delete household**. Like [granting admin](accounts.md#re-authentication), it needs a sign-in within the last 5 minutes, and prompts you to **Sign in again** otherwise. There is no undo.
 
-![The Delete dialog with the name typed](@site/screenshots/461-delete-household/delete-dialog-desktop.webp)
+![The Delete dialog with the name typed](@site/screenshots/579-admin/delete-household-dialog-desktop.webp)
 
-![Signing in again before deleting](@site/screenshots/461-delete-household/sign-in-again-desktop.webp)
-
-A background job then removes every file the household stored, followed by all of its rows in one transaction, including its invitations, share links, public cookbooks, access tokens and assistant connections, and the cookbook shares to and from other households. The row shows **Deleting**, with no menu, until the job ends, and Activity records **Deleted household** with the member count and bytes freed.
-
-![A household being deleted](@site/screenshots/461-delete-household/households-desktop.webp)
+A background job then removes every file the household stored, followed by all of its rows in one transaction, including its invitations, share links, public cookbooks, access tokens and assistant connections, and the cookbook shares to and from other households. The row shows **Deleting**, and its panel offers nothing, until the job ends. Activity records the deletion with the member count and bytes freed.
 
 A failed job is retried, first within minutes and then over hours. If it gives up, `POST /api/admin/households/{id}/deletion` with the household's name starts it again; running it again is safe. An upload that was in progress when the household was suspended can leave one file behind, which the daily storage check reports as unrecorded.
 
@@ -117,7 +98,7 @@ An owner can delete the household in use without an admin. **Your account** show
 
 ![The dialog before the owner types the name](@site/screenshots/465-owner-deletes-household/delete-dialog-desktop.webp)
 
-The same job then removes it, and Activity records **Deleted household** with the owner as the person who did it. Until it ends, the household is left out of its members' lists, so they move to another household, or get a new empty one, at once. Every other member sees a notice the next time they open the app until they dismiss it.
+The same job then removes it, and Activity records the deletion with the owner as the person who did it. Until it ends, the household is left out of its members' lists, so they move to another household, or get a new empty one, at once. Every other member sees a notice the next time they open the app until they dismiss it.
 
 ![The notice a member sees](@site/screenshots/465-owner-deletes-household/notice-desktop.webp)
 

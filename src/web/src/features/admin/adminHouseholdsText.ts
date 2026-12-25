@@ -1,91 +1,61 @@
 import type { AdminHousehold } from '@/api'
-import { formatMoney } from '@/features/models/modelUsageText'
-import { formatSize } from '@/features/storage/storageText'
+import { formatCount, formatDollars, formatUseAmount, formatUsedSize } from './adminAmountText'
+import { formatFullDay } from './adminDateText'
 import type { HouseholdSort } from './adminHouseholdsSource'
 
-export const sortLabel = 'Sort'
+export const sortLabel = 'Order'
 
 export const sortOptions: { label: string; value: HouseholdSort }[] = [
   { label: 'Newest', value: 'newest' },
-  { label: 'Highest spend', value: 'spend' },
-  { label: 'Most storage', value: 'storage' },
+  { label: 'Most AI', value: 'spend' },
+  { label: 'Most stored', value: 'storage' },
 ]
 
-export const formatHouseholdCount = (total: number | string) => (Number(total) === 1 ? '1 household' : `${total} households`)
+export const searchLabel = 'Search a name or email'
+
+export const formatHouseholdCount = (total: number | string) => formatCount(total, 'household', 'households')
 
 export const formatNoHouseholdsMatch = (search: string) => `No households match “${search}”.`
 
-export const formatOwners = (emails: string[]) => `Owners: ${emails.length === 0 ? 'none' : emails.join(', ')}`
-
-const formatCount = (n: number | string, one: string, many: string) => `${n} ${Number(n) === 1 ? one : many}`
-
-export const describeHouseholdSize = (h: Pick<AdminHousehold, 'memberCount' | 'eaterCount' | 'recipeCount' | 'recipePhotoCount'>) =>
-  [
-    formatCount(h.memberCount, 'member', 'members'),
-    formatCount(h.eaterCount, 'eater', 'eaters'),
-    formatCount(h.recipeCount, 'recipe', 'recipes'),
-    formatCount(h.recipePhotoCount, 'photo', 'photos'),
-  ].join(' · ')
-
-export const formatSpend = (h: Pick<AdminHousehold, 'spentUsd' | 'budgetUsd'>) => `${formatMoney(h.spentUsd)} of ${formatMoney(h.budgetUsd)} this month`
-
-export const ownBudgetChip = 'Own budget'
-
-export const formatUsedSize = (bytes: number | string) => (Number(bytes) <= 0 ? '0 MB' : formatSize(bytes))
-
-export const formatStorageUse = (h: Pick<AdminHousehold, 'storageUsedBytes' | 'storageQuotaBytes'>) => {
-  const used = formatUsedSize(h.storageUsedBytes)
-  return h.storageQuotaBytes === null || h.storageQuotaBytes === undefined ? `${used} stored, no limit` : `${used} of ${formatSize(h.storageQuotaBytes)} stored`
+export function formatOwnersAndMembers(household: Pick<AdminHousehold, 'ownerEmails' | 'memberCount'>) {
+  const [first, ...others] = household.ownerEmails
+  const owner = !first ? 'No owner' : others.length ? `${first} and ${others.length} more` : first
+  return `${owner}, ${formatCount(household.memberCount, 'member', 'members')}`
 }
 
-export const ownStorageQuotaChip = 'Own quota'
+export const formatAiUse = (household: Pick<AdminHousehold, 'spentUsd' | 'budgetUsd' | 'budgetUse'>) =>
+  Number(household.budgetUsd) === 0
+    ? 'AI off'
+    : `AI ${formatUseAmount(household.spentUsd, household.budgetUsd, household.budgetUse, formatDollars)} of ${formatDollars(household.budgetUsd)}`
 
-export const setStorageQuotaLabel = 'Set storage quota'
+export const formatStorageUse = (household: Pick<AdminHousehold, 'storageUsedBytes' | 'storageQuotaBytes' | 'storageUse'>) =>
+  household.storageQuotaBytes === null
+    ? `${formatUsedSize(household.storageUsedBytes)}, no limit`
+    : `${formatUseAmount(household.storageUsedBytes, household.storageQuotaBytes, household.storageUse, formatUsedSize)} of ${formatUsedSize(household.storageQuotaBytes)}`
 
-export const formatStorageQuotaTitle = (name: string) => `Storage quota for ${name}`
+export const formatPeople = (household: Pick<AdminHousehold, 'memberCount' | 'eaterCount'>) =>
+  `${formatCount(household.memberCount, 'member', 'members')}, ${formatCount(household.eaterCount, 'person', 'people')} to cook for`
 
-export const storageQuotaSentence = 'At the quota, new uploads are refused.'
+export const formatHolds = (household: Pick<AdminHousehold, 'recipeCount' | 'recipePhotoCount'>) =>
+  `${formatCount(household.recipeCount, 'recipe', 'recipes')}, ${formatCount(household.recipePhotoCount, 'photo', 'photos')}`
 
-export const formatMegabytesField = (bytes: number | string | null | undefined) => (bytes === null || bytes === undefined ? '' : String(Math.round(Number(bytes) / 1_048_576)))
+export const formatSince = (createdAt: string | null) => (createdAt ? formatFullDay(createdAt) : 'Not recorded')
 
-export const formatCreatedDate = (at: string | null | undefined) =>
-  at ? `Created ${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}` : 'Created: unknown'
+export const formatDefaultAmount = (usd: number | string) => `Default, ${formatDollars(usd)}`
 
-export const setBudgetLabel = 'Set budget'
+export const formatDefaultStorage = (bytes: number | string | null) => `Default, ${bytes === null ? 'no limit' : formatUsedSize(bytes)}`
 
-export const formatBudgetTitle = (name: string) => `Budget for ${name}`
+export const formatSuspendedToast = (name: string) => `${name} is suspended.`
 
-export const budgetFieldLabel = 'Monthly budget'
-
-export const budgetSentence = '$0 turns AI off for this household.'
-
-export const saveLabel = 'Save'
-
-export const useDefaultLabel = 'Use server default'
+export const formatResumedToast = (name: string) => `${name} is open again.`
 
 export const loadFailedText = 'Could not load the households. Check your connection and reload.'
 
-/** The amount in a field as a number, or null when it is empty or not a number. A number field may hold a number. */
-export const parseAmountField = (field: string | number | null | undefined) => {
-  const trimmed = String(field ?? '').trim()
-  return trimmed === '' || Number.isNaN(Number(trimmed)) ? null : Number(trimmed)
-}
-
-export const formatAmountField = (usd: number | string) => Number(usd).toFixed(2)
-
 export const suspendedChip = 'Suspended'
-
-export const suspendLabel = 'Suspend'
-
-export const resumeLabel = 'Resume'
-
-export const formatSuspendTitle = (name: string) => `Suspend ${name}?`
-
-export const formatSuspendBody = (name: string) => `Members can't open ${name} until you resume it. Nothing is deleted.`
 
 export const deletingChip = 'Deleting'
 
-export const deleteLabel = 'Delete'
+export const deletingText = 'It is being deleted.'
 
 export const deleteHouseholdLabel = 'Delete household'
 

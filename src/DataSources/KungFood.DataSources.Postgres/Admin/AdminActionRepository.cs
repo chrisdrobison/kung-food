@@ -28,12 +28,19 @@ internal sealed class AdminActionRepository(KungFoodDbContext db) : IAdminAction
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
+        var adminIds = rows.Select(a => a.AdminAccountId).Distinct().ToList();
+        var names = await db
+            .Accounts.AsNoTracking()
+            .Where(a => adminIds.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, a => a.DisplayName, cancellationToken);
+
         return new AdminActionPage(
             [
                 .. rows.Select(a => new AdminActionEntry(
                     a.Id,
                     a.AdminAccountId,
                     a.AdminEmail,
+                    names.GetValueOrDefault(a.AdminAccountId),
                     AdminActionNames.ParseActionKind(a.Action),
                     AdminActionNames.ParseTargetKind(a.TargetKind),
                     a.TargetId,
