@@ -94,7 +94,8 @@ const bookmarkable = computed(
     ['BadStatus', 'Unreachable', 'TimedOut'].includes(detail.value?.failure?.code ?? ''),
 )
 const scan = computed(() => detail.value?.draft?.method === 'ImageRead')
-const sourceKind = computed(() => (detail.value?.draft ? getSourceKind(detail.value.draft, pasted.value, file.value) : 'page'))
+const pictures = computed(() => Number(detail.value?.sourcePictures ?? 0))
+const sourceKind = computed(() => (detail.value?.draft ? getSourceKind(detail.value.draft, pasted.value, file.value, pictures.value) : 'page'))
 const textToRead = computed(() => !['ImageRead', 'PaprikaFile'].includes(detail.value?.draft?.method ?? ''))
 const aiReadings = ref(0)
 const fileName = computed(() => detail.value?.fileName ?? '')
@@ -124,7 +125,7 @@ const announcement = computed(() => {
       return [
         aiReadings.value > 0 ? 'AI read the recipe again.' : 'The recipe was read.',
         ...duplicates.value.map((line) => `${line.lead} ${line.items.map((item) => item.title).join(', ')}.`),
-        `Check it against ${scan.value ? 'your file' : `the ${file.value ? "file's text" : pasted.value ? 'text' : 'page'}`}, then save it.`,
+        `Check it against ${sourceWords[sourceKind.value].against}, then save it.`,
       ].join(' ')
     case 'saved':
       return 'A recipe was already saved from this import.'
@@ -145,7 +146,7 @@ const duplicates = computed(() => buildDuplicateNotice(detail.value?.duplicates)
 
 const sourceUrl = computed(() => detail.value?.snapshot?.finalUrl ?? detail.value?.url ?? '')
 const readFrom = computed(() => {
-  if (scan.value) return { text: 'Read from your file by AI.', icon: 'lucide:sparkles' } as const
+  if (scan.value) return { text: `Read from ${sourceWords[sourceKind.value].against} by AI.`, icon: 'lucide:sparkles' } as const
   if (file.value) return { text: 'Read from your file.', icon: 'lucide:file-up' } as const
   if (pasted.value) return { text: 'Read from your text.', icon: 'lucide:clipboard-paste' } as const
   return isLinkable(sourceUrl.value) ? ({ text: `Read from ${getHost(sourceUrl.value)}.`, icon: 'lucide:link' } as const) : undefined
@@ -207,6 +208,8 @@ async function retryImport() {
         <ImportSource v-model:sheet="sheetOpen" :name="sourceWords[sourceKind].name" :column="beside" @close="closeColumn">
           <ImportSourcePanel
             :draft="detail!.draft!"
+            :import-id="importId"
+            :pictures="pictures"
             :source-url="sourceUrl"
             :pasted-text="pasted ? (detail!.text ?? '') : undefined"
             :file-name="file ? fileName : undefined"

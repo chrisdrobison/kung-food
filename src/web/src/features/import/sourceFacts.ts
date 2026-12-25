@@ -21,19 +21,21 @@ export const formatAiMethodSentence = (draft: ImportDraftDetail) =>
         ? "The page has no recipe data, so AI copied the recipe from the page's text."
         : null
 
-/** What a draft was read from: a web page, pasted text, a file's text, or a scan or photo. */
-export type SourceKind = 'page' | 'text' | 'fileText' | 'scan'
+/** What a draft was read from: a web page, pasted text, a file's text, a photo or several that can be shown, or a scan that cannot. */
+export type SourceKind = 'page' | 'text' | 'fileText' | 'photo' | 'photos' | 'scan'
 
-/** The source's name, the button that shows it, and where something was not found in it. */
-export const sourceWords: Record<SourceKind, { name: string; show: string; where: string }> = {
-  page: { name: 'The page', show: 'Show the page', where: 'on the page' },
-  text: { name: 'The pasted text', show: 'Show the text', where: 'in the text' },
-  fileText: { name: "The file's text", show: 'Show the text', where: 'in the file' },
-  scan: { name: 'The file', show: 'Show the file', where: 'in the file' },
+/** The source's name, the button that shows it, where something was not found in it and what to check the draft against. */
+export const sourceWords: Record<SourceKind, { name: string; show: string; where: string; against: string }> = {
+  page: { name: 'The page', show: 'Show the page', where: 'on the page', against: 'the page' },
+  text: { name: 'The pasted text', show: 'Show the text', where: 'in the text', against: 'the text' },
+  fileText: { name: "The file's text", show: 'Show the text', where: 'in the file', against: "the file's text" },
+  photo: { name: 'Your photo', show: 'Show the photo', where: 'in the photo', against: 'your photo' },
+  photos: { name: 'Your photos', show: 'Show the photos', where: 'in the photos', against: 'your photos' },
+  scan: { name: 'The file', show: 'Show the file', where: 'in the file', against: 'your file' },
 }
 
-export function getSourceKind(draft: ImportDraftDetail, pasted: boolean, file: boolean): SourceKind {
-  if (draft.method === 'ImageRead') return 'scan'
+export function getSourceKind(draft: ImportDraftDetail, pasted: boolean, file: boolean, pictures = 0): SourceKind {
+  if (draft.method === 'ImageRead') return pictures === 0 ? 'scan' : pictures === 1 ? 'photo' : 'photos'
   return file ? 'fileText' : pasted ? 'text' : 'page'
 }
 

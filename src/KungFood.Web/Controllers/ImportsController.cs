@@ -253,12 +253,37 @@ public sealed class ImportsController(IMessageBus bus, DriveImportAvailability d
             new GetImportImage(HttpContext.GetCaller(), importId),
             cancellationToken
         );
-        if (read.IsFailed)
-            return ToRefusal(read);
+        return read.IsSuccess ? ServeUnchangingPicture(read.Value) : ToRefusal(read);
+    }
 
-        Response.Headers.CacheControl = "private, max-age=31536000, immutable";
-        Response.Headers.XContentTypeOptions = "nosniff";
-        return File(read.Value.Content, read.Value.ContentType);
+    /// <summary>Reads one of the pictures a drafted import was read from, to check the draft against.</summary>
+    /// <remarks>
+    /// A photo has one picture; a Word file of pictures has each that the model was sent, in the same order; a scanned PDF and every other import have none. The import's `sourcePictures` says how many.
+    /// The answer is the copy the model was sent: upright, sRGB, no metadata, at most 2,000 px on its longest side. The original is never served.
+    /// It is private to the browser and may be cached for a year: an import's file never changes.
+    /// </remarks>
+    /// <param name="householdId">The household's id.</param>
+    /// <param name="importId">The import's id.</param>
+    /// <param name="index">The picture's place, from 0.</param>
+    /// <response code="200">The picture.</response>
+    /// <response code="401">Nobody is signed in.</response>
+    /// <response code="404">There is no such household, no such import in it, or the import has no such picture to show.</response>
+    [HttpGet("{importId:guid}/source-pictures/{index:int}", Name = "GetImportSourcePicture")]
+    [ProducesResponseType(typeof(byte[]), StatusCodes.Status200OK, "image/jpeg")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, Problems.ContentType)]
+    public async Task<ActionResult> GetSourcePicture(
+        Guid householdId,
+        Guid importId,
+        int index,
+        CancellationToken cancellationToken
+    )
+    {
+        var read = await bus.InvokeAsync<Result<Blob>>(
+            new GetImportSourcePicture(HttpContext.GetCaller(), importId, index),
+            cancellationToken
+        );
+        return read.IsSuccess ? ServeUnchangingPicture(read.Value) : ToRefusal(read);
     }
 
     /// <summary>Lists the household's imports that are not finished: being read, waiting for a choice, drafted and waiting for review, or failed.</summary>
@@ -392,6 +417,14 @@ public sealed class ImportsController(IMessageBus bus, DriveImportAvailability d
         return discarded.IsSuccess ? NoContent() : ToRefusal(discarded);
     }
 
+    /// <summary>Answers with a picture whose address always gives the same bytes: private, cached for a year, never sniffed.</summary>
+    private FileContentResult ServeUnchangingPicture(Blob picture)
+    {
+        Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(picture.Content, picture.ContentType);
+    }
+
     private static async Task<byte[]> ReadAsync(
         IFormFile? file,
         CancellationToken cancellationToken
@@ -520,6 +553,12 @@ public sealed class ImportsController(IMessageBus bus, DriveImportAvailability d
             NoSuchImportImage => StatusCode(
                 Problems.NoSuchImportImage.Status,
                 Problems.NoSuchImportImage.CreateProblemDetails("The import holds no copied photo.")
+            ),
+            NoSuchImportSourcePicture => StatusCode(
+                Problems.NoSuchImportSourcePicture.Status,
+                Problems.NoSuchImportSourcePicture.CreateProblemDetails(
+                    "The import has no such picture to show."
+                )
             ),
             NoSuchImport => StatusCode(
                 Problems.NoSuchImport.Status,

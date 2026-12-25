@@ -41,7 +41,7 @@ public class ImportsOverTheApi
         await Assert
             .That(detail.GetRawText())
             .IsEqualTo(
-                $$"""{"id":"{{ImportId}}","url":"https://recipes.example/pie","state":"Queued","startedBy":"{{Sam}}","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"snapshot":null,"draft":null,"duplicates":[],"recipeId":null,"recipeDeletedAt":null,"kind":"Url","text":null,"fileName":null}"""
+                $$"""{"id":"{{ImportId}}","url":"https://recipes.example/pie","state":"Queued","startedBy":"{{Sam}}","startedAt":"2026-12-09T12:00:00+00:00","failure":null,"snapshot":null,"draft":null,"duplicates":[],"recipeId":null,"recipeDeletedAt":null,"kind":"Url","text":null,"fileName":null,"sourcePictures":0}"""
             );
     }
 
@@ -136,6 +136,32 @@ public class ImportsOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("image/webp");
+        await Assert
+            .That(await response.Content.ReadAsByteArrayAsync())
+            .IsEquivalentTo(bytes, CollectionOrdering.Matching);
+        var cache = response.Headers.CacheControl!;
+        await Assert.That(cache.Private).IsTrue();
+        await Assert.That(cache.MaxAge).IsEqualTo(TimeSpan.FromDays(365));
+        await Assert.That(cache.Extensions.Any(e => e.Name == "immutable")).IsTrue();
+        await Assert
+            .That(response.Headers.GetValues("X-Content-Type-Options").Single())
+            .IsEqualTo("nosniff");
+    }
+
+    [Test]
+    public async Task A_picture_an_import_was_read_from_is_streamed_as_jpeg_with_a_year_of_private_caching_and_no_sniffing()
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var bytes = new byte[] { 0xFF, 0xD8, 0xFF, 1, 2, 3 };
+        site.Bus.WhenInvokedMessageOf<GetImportSourcePicture>(q =>
+                q.Caller.HouseholdId == Household && q.ImportId == ImportId && q.Index == 1
+            )
+            .RespondWith(Result.Ok(new Blob(bytes, "image/jpeg")));
+
+        var response = await site.CreateClient(Sam).GetAsync($"{ImportPath}/source-pictures/1");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("image/jpeg");
         await Assert
             .That(await response.Content.ReadAsByteArrayAsync())
             .IsEquivalentTo(bytes, CollectionOrdering.Matching);
@@ -353,6 +379,18 @@ public class ImportsOverTheApi
     )]
     [Arguments("GetImportImage", "no-such-import-image", 404, "The import holds no copied photo.")]
     [Arguments(
+        "GetImportSourcePicture",
+        "no-such-import",
+        404,
+        "There is no import with that id in this household."
+    )]
+    [Arguments(
+        "GetImportSourcePicture",
+        "no-such-import-source-picture",
+        404,
+        "The import has no such picture to show."
+    )]
+    [Arguments(
         "ChooseImportRecipes",
         "import-choice-invalid",
         400,
@@ -457,6 +495,7 @@ public class ImportsOverTheApi
             "StartFileImport",
             "GetImport",
             "GetImportImage",
+            "GetImportSourcePicture",
             "ListImports",
             "ChooseImportRecipes",
             "DiscardImport",
@@ -479,6 +518,7 @@ public class ImportsOverTheApi
             ),
             "GetImport" => (HttpMethod.Get, ImportPath, null),
             "GetImportImage" => (HttpMethod.Get, $"{ImportPath}/image", null),
+            "GetImportSourcePicture" => (HttpMethod.Get, $"{ImportPath}/source-pictures/0", null),
             "ListImports" => (HttpMethod.Get, Root, null),
             "ChooseImportRecipes" => (
                 HttpMethod.Post,
@@ -515,6 +555,10 @@ public class ImportsOverTheApi
                 site.Bus.WhenInvokedMessageOf<GetImportImage>()
                     .RespondWith(Result.Fail<Blob>(refusal));
                 break;
+            case "GetImportSourcePicture":
+                site.Bus.WhenInvokedMessageOf<GetImportSourcePicture>()
+                    .RespondWith(Result.Fail<Blob>(refusal));
+                break;
             case "ChooseImportRecipes":
                 site.Bus.WhenInvokedMessageOf<ChooseRecipes>()
                     .RespondWith(Result.Fail<IReadOnlyList<Import>>(refusal));
@@ -538,6 +582,7 @@ public class ImportsOverTheApi
             "import-source-ambiguous" => new ImportSourceAmbiguous(),
             "no-such-import" => new NoSuchImport(),
             "no-such-import-image" => new NoSuchImportImage(),
+            "no-such-import-source-picture" => new NoSuchImportSourcePicture(),
             "import-choice-invalid" => new ImportChoiceInvalid(),
             "import-has-no-choice" => new ImportHasNoChoice(),
             "import-already-saved" => new ImportAlreadySaved(),

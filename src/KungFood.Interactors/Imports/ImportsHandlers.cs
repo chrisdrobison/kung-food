@@ -1129,11 +1129,45 @@ public static class ImportsHandlers
             : Result.Fail<Blob>(new NoSuchImportImage());
     }
 
+    public static async Task<Result<Blob>> Handle(
+        GetImportSourcePicture query,
+        IImportRepository imports,
+        HouseholdFiles blobs,
+        IDocumentPictureReader pictures,
+        IImageProcessor images,
+        CancellationToken cancellationToken
+    )
+    {
+        var householdId = query.Caller.HouseholdId;
+        if (
+            await imports.FindAsync(householdId, query.ImportId, cancellationToken)
+            is not { } import
+        )
+            return Result.Fail<Blob>(new NoSuchImport());
+
+        var sources = await ImportSourcePictures.ListAsync(
+            householdId,
+            import,
+            blobs,
+            pictures,
+            cancellationToken
+        );
+        return
+            query.Index >= 0
+            && query.Index < sources.Count
+            && await sources[query.Index]() is { } original
+            && await ImportScanReading.RenderUprightJpegAsync(original, images, cancellationToken)
+                is { } jpeg
+            ? Result.Ok(new Blob(jpeg, ImportFileTypes.JpegContentType))
+            : Result.Fail<Blob>(new NoSuchImportSourcePicture());
+    }
+
     public static async Task<Result<Import>> Handle(
         GetImport query,
         IImportRepository imports,
         HouseholdFiles blobs,
         IDocumentTextReader documents,
+        IDocumentPictureReader pictures,
         IPaprikaRecipeReader paprika,
         CancellationToken cancellationToken
     )
@@ -1144,6 +1178,18 @@ public static class ImportsHandlers
             is not { } import
         )
             return Result.Fail<Import>(new NoSuchImport());
+
+        if (import.Draft?.Method == ExtractionSource.ImageRead)
+        {
+            var sources = await ImportSourcePictures.ListAsync(
+                householdId,
+                import,
+                blobs,
+                pictures,
+                cancellationToken
+            );
+            return Result.Ok(import with { SourcePictures = sources.Count });
+        }
 
         if (
             import
@@ -1218,6 +1264,7 @@ public static class ImportsHandlers
         IImportRepository imports,
         HouseholdFiles blobs,
         IDocumentTextReader documents,
+        IDocumentPictureReader pictures,
         IPaprikaRecipeReader paprika,
         TimeProvider clock,
         CancellationToken cancellationToken
@@ -1237,6 +1284,7 @@ public static class ImportsHandlers
             imports,
             blobs,
             documents,
+            pictures,
             paprika,
             cancellationToken
         );

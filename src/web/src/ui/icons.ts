@@ -79,6 +79,8 @@ export const appIcons = [
   'lucide:volume-x',
   'lucide:wifi-off',
   'lucide:x',
+  'lucide:zoom-in',
+  'lucide:zoom-out',
 ] as const
 
 export type AppIconName = (typeof appIcons)[number]
