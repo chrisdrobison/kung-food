@@ -1,30 +1,39 @@
 <PublicShell Head="Head">
-    <header class="band">
-        <div class="wrap">
-            <h1>@Model.Name</h1>
-            @if (Model.Description is not null)
-            {
-                <p class="lede">@Model.Description</p>
-            }
-            <p class="meta">@Model.Count</p>
+    <header class="cookbook-head">
+        <div class="@(Model.Description?.Length > 80 ? "intro long-description" : "intro")">
+            <PublicBook Book="Model.Book" />
+            <div class="words">
+                <h1 class="@(Model.Name.Length > 24 ? "long" : null)">@Model.Name</h1>
+                @if (Model.Description is not null)
+                {
+                    <p class="lede">@Model.Description</p>
+                }
+                <p class="count">@Model.Count</p>
+            </div>
         </div>
     </header>
-    @if (Model.Cards.Count == 0 && Model.Sections.Count == 0)
-    {
-        <p class="empty wrap">No recipes yet.</p>
-    }
-    else
-    {
-        @if (Model.Cards.Count > 0)
+    <div class="body">
+        @if (Model.Cards.Count == 0 && Model.Sections.Count == 0)
         {
-            @RenderCardGrid(Model.Cards)
+            <p class="empty">No recipes yet.</p>
         }
-        @foreach (var section in Model.Sections)
+        else
         {
-            <h2 class="part">@section.Name</h2>
-            @RenderCardGrid(section.Cards)
+            @if (Model.Cards.Count > 0)
+            {
+                <section>
+                    @RenderCardGrid(Model.Cards)
+                </section>
+            }
+            @foreach (var section in Model.Sections)
+            {
+                <section>
+                    <h2 class="part">@section.Name</h2>
+                    @RenderCardGrid(section.Cards)
+                </section>
+            }
         }
-    }
+    </div>
 </PublicShell>
 
 @code {
@@ -34,27 +43,35 @@
 
     /// <summary>The grid of recipe cards; titles are h3 when the cookbook has sections.</summary>
     private RenderFragment RenderCardGrid(IReadOnlyList<RecipeCardView> cards) =>
-        @<ul class="grid">
+        @<ul class="grid" role="list">
             @foreach (var card in cards)
             {
-                <li class="card">
+                <li>
                     <a href="@card.Href">
-                        @if (card.Photo is { } photo)
-                        {
-                            <PublicPicture Photo="photo" Sizes="(min-width: 68rem) 15rem, (min-width: 40rem) 33vw, 100vw" />
-                        }
-                        else
-                        {
-                            <div class="none" aria-hidden="true"></div>
-                        }
-                        @if (Model.Sections.Count > 0)
-                        {
-                            <h3>@card.Title</h3>
-                        }
-                        else
-                        {
-                            <h2>@card.Title</h2>
-                        }
+                        <div class="thumb">
+                            @if (card.Photo is { } photo)
+                            {
+                                <PublicPicture Photo="photo" Sizes="(min-width: 70rem) 242px, (min-width: 57.5rem) 30vw, (min-width: 40rem) 45vw, 78px" />
+                            }
+                            else
+                            {
+                                <PublicCover Drawn="card.Drawn" />
+                            }
+                        </div>
+                        <div class="card-words">
+                            @if (Model.Sections.Count > 0)
+                            {
+                                <h3>@card.Title</h3>
+                            }
+                            else
+                            {
+                                <h2>@card.Title</h2>
+                            }
+                            @if (card.Time is not null)
+                            {
+                                <p class="time">@card.Time</p>
+                            }
+                        </div>
                     </a>
                 </li>
             }

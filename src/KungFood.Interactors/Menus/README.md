@@ -1,6 +1,6 @@
 # Menus
 
-A household's menus: a name, a day, a serving time and recipes at a scale, with a timeline counted back from serving. Decisions: [ADR 0156](../../../doc/decisions/0156-menus-with-a-timeline.md), [ADR 0189](../../../doc/decisions/0189-menus-as-cards-and-bars.md).
+A household's menus: a name, a day, a serving time and recipes at a scale, with a timeline counted back from serving. Decisions: [ADR 0156](../../../doc/decisions/0156-menus-with-a-timeline.md), [ADR 0190](../../../doc/decisions/0190-menus-as-cards-and-bars.md).
 
 ## Rules
 
