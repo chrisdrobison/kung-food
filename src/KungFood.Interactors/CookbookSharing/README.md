@@ -1,11 +1,11 @@
 # Cookbook sharing
 
-A household lets another household read, comment on, or edit, one of its cookbooks, by a link that works once. Decisions: [ADR 0094](../../../doc/decisions/0094-sharing-a-cookbook-with-a-household.md), [ADR 0095](../../../doc/decisions/0095-editing-a-shared-cookbook.md), [ADR 0096](../../../doc/decisions/0096-saving-a-copy-of-a-shared-recipe.md), [ADR 0098](../../../doc/decisions/0098-comments-on-a-shared-recipe.md).
+A household lets another household read, comment on, or edit, one of its cookbooks, by a link that works once. Decisions: [ADR 0094](../../../doc/decisions/0094-sharing-a-cookbook-with-a-household.md), [ADR 0095](../../../doc/decisions/0095-editing-a-shared-cookbook.md), [ADR 0096](../../../doc/decisions/0096-saving-a-copy-of-a-shared-recipe.md), [ADR 0098](../../../doc/decisions/0098-comments-on-a-shared-recipe.md), [ADR 0188](../../../doc/decisions/0188-a-shared-cookbook-in-the-apps-look.md).
 
 ## Rules
 
 1. A link's token is made and kept as an invitation's is (`UrlSafeToken`, only the SHA-256 stored). The token is in the answer to `CreateCookbookShare` once.
-2. Every refusal of a token is `CookbookShareNotUsable`, whatever the cause. A household that has the cookbook gets `CookbookAlreadyYours`; one that already reads it gets it again as a success. Neither spends the link.
+2. Every refusal of a token is `CookbookShareNotUsable`, whatever the cause. A household that has the cookbook gets `CookbookAlreadyYours`; one that already reads it gets it again as a success. Neither spends the link. The household that used a link gets the cookbook again by it while it still reads it, so an accept whose answer was lost can be repeated; to every other household the used link is refused.
 3. Every read of the other household's data finds the share by the caller's household and the cookbook id, then uses the existing ports with the owner's household id. The recipe must be in the cookbook's `RecipeIds` before it, or its photo, is read. No `Caller` is made for the other household.
 4. What the reader sees of a recipe is `SharedRecipe` (Domain) and nothing else; food warnings use the reader's eaters (`EaterRoster` of the caller's household). Of a cookbook's list the reader also sees its colour and its cover (recipe, title, photo), by the owner's rule (`CookbookCoverReading`).
 5. Shared work with other slices is an internal service here, never a call to their handler: `CookbookRecipes`, `RecipeReading`, `RecipePhotoImages`, `RecipeSaving`.
@@ -13,6 +13,7 @@ A household lets another household read, comment on, or edit, one of its cookboo
 7. Only a member of the household that has the cookbook sets a share's role (`SetCookbookShareRole`); a link's role is the share's once it is taken, and a household that already has the cookbook keeps its own.
 8. `SaveCopyOfSharedRecipe` is a read of the other household and a write of the caller's own. It finds the share, the cookbook and the recipe in it as every read does (`SharedCookbookAccess.FindSharedCookbookAsync`), makes the copy with `RecipeCopier.CopyRecipe`, and adds it with the caller's household id and account id; a viewer may. The copy's photo is made only from a ready photo's largest WebP variant, read with the owner's household id and stored in the caller's household before the recipe is added; `photo.Original` is never read. If adding the recipe or recording the photo throws, the stored blob is removed. `SharedRecipe.HidePrivateParts` gives no `CopiedFrom`, so a copy of a copy names only the household it was copied from.
 9. A share's role is `Viewer`, `Commenter` or `Editor`; only `Editor` passes `FindEditableCookbookAsync`. `SharedCookbookAccess.FindSharedCookbookAsync` (share, cookbook, recipe in it) is the one access check, used here and by `RecipeComments`; neither calls the other's handler.
+10. `GetSharedCookbook` marks each recipe for the reader (`SharedRecipeMarking`): new (`CookbookActivityReading`, which marks nothing seen), the comment count, food conflicts of the recipe's own lines only, as `GetSharedRecipe` gives them, and the reader household's newest copy. The number of queries does not grow with the number of recipes. New covers the newest 50 entries, as What's new does, so the two agree (ADR 0099).
 
 ## Where things are
 

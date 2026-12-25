@@ -5,6 +5,7 @@ import { clearOffline, readOffline } from '@/features/offline/offlineStore'
 import { cook } from '@/test/authFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
+import { chooseFromMenu, findMenuButton } from '@/test/menus'
 import { household, householdId, soup, soupId } from '@/test/recipeFakes'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
@@ -15,13 +16,24 @@ const bakeId = '44444444-0000-4000-8000-000000000001'
 const copyId = '66666666-0000-4000-8000-000000000001'
 const sharedPath = `/cookbooks/shared/${bakeId}/recipes/${soupId}`
 const copyPath = `${base}/shared-cookbooks/${bakeId}/recipes/${soupId}/copy`
-const words = { label: 'Save a copy', info: 'Adds this recipe to your own recipes, so you can edit it and plan meals with it. Later changes to this one do not change your copy.' }
+const bookPath = `/cookbooks/shared/${bakeId}`
+const breadId = '55555555-0000-4000-8000-000000000001'
+const saved = 'Lentil soup is in your recipes. It will not follow their later changes.'
 
 type App = Awaited<ReturnType<typeof mountRoutedApp>>
 type Answers = Record<string, (request: Request) => Response | Promise<Response>>
 
 let role: 'Viewer' | 'Commenter' | 'Editor'
+let savedAs: string | undefined
 let apps: App[]
+
+const makeListed = (id: string, title: string, copy?: string) => ({
+  id,
+  title,
+  createdAt: '2026-12-01T10:00:00Z',
+  tags: [] as string[],
+  shared: { isNew: false, commentCount: 0, foodConflicts: [], savedAs: copy },
+})
 
 const makeCopied = (over: Partial<RecipeDetail> = {}): RecipeDetail => ({
   ...soup,
@@ -42,7 +54,15 @@ const buildAnswerRoutes = (extra: Answers = {}): Answers => ({
   [`GET ${base}/recipes`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks`]: () => Response.json([]),
   [`GET ${base}/shared-cookbooks/${bakeId}`]: () =>
-    Response.json({ id: bakeId, name: 'Sunday lunches', householdName: "Casey Cook's household", role, recipes: [], sections: [] }),
+    Response.json({
+      id: bakeId,
+      name: 'Sunday lunches',
+      householdName: "Casey Cook's household",
+      role,
+      colour: 'Green',
+      recipes: [makeListed(soupId, 'Lentil soup', savedAs), makeListed(breadId, 'Soda bread')],
+      sections: [],
+    }),
   [`GET ${base}/shared-cookbooks/${bakeId}/recipes/${soupId}`]: () => Response.json({ ...soup, provenance: undefined }),
   [`GET ${base}/recipes/${copyId}`]: () => Response.json(makeCopied()),
   ...extra,
@@ -62,6 +82,7 @@ const ready = (app: App) => vi.waitFor(() => expect(app.root.querySelector('[dat
 
 beforeEach(async () => {
   role = 'Viewer'
+  savedAs = undefined
   apps = []
   localStorage.clear()
   await clearOffline()
@@ -72,27 +93,34 @@ afterEach(() => {
     app.stop()
     app.unmount()
   }
+  vi.useRealTimers()
   vi.restoreAllMocks()
   document.body.innerHTML = ''
 })
 
 describe('saving a copy of a shared recipe', () => {
-  it.each(['Viewer', 'Commenter', 'Editor'] as const)('offers Save a copy to a reader with the %s role', async (given) => {
+  it.each(['Viewer', 'Commenter', 'Editor'] as const)('offers Save to your recipes to a reader with the %s role', async (given) => {
     role = given
     const app = await open(sharedPath)
     await ready(app)
 
-    expect(readText(copyButton(app))).toBe(words.label)
-    expect(app.root.querySelector('[data-shared-recipe-edit]') !== null).toBe(given === 'Editor')
+    expect(readText(copyButton(app))).toBe('Save to your recipes')
   })
 
-  it('explains the copy behind an info button', async () => {
-    const app = await open(sharedPath)
+  it('says In your recipes when there is a copy, opens it, and keeps Save another copy behind the menu', async () => {
+    savedAs = copyId
+    const app = await open(sharedPath, { [`POST ${copyPath}`]: () => Response.json(makeCopied(), { status: 201 }) })
     await ready(app)
 
-    app.root.querySelector<HTMLButtonElement>('[aria-label="About saving a copy"]')!.click()
+    expect(copyButton(app)).toBeNull()
+    const link = app.root.querySelector<HTMLAnchorElement>('[data-shared-recipe-copied]')!
+    expect(readText(link)).toBe('In your recipes')
+    expect(link.getAttribute('href')).toBe(`/recipes/${copyId}`)
+    await chooseFromMenu(findMenuButton(app.root, 'More for this recipe')!, 'Save another copy')
 
-    await vi.waitFor(() => expect(readText(document.body.querySelector('[data-info-content]'))).toBe(words.info))
+    await vi.waitFor(() => expect(app.where().path).toBe(`/recipes/${copyId}`))
+    expect(posts(app)).toHaveLength(1)
+    await expectToast(saved)
   })
 
   it('goes to the copy, keeps it with where it came from, and makes the side bar count again', async () => {
@@ -107,6 +135,7 @@ describe('saving a copy of a shared recipe', () => {
     await vi.waitFor(() => expect(readText(app.root.querySelector('[data-recipe-copied-from]'))).toBe("Copied from Casey Cook's household"))
     expect(posts(app)).toHaveLength(1)
     expect(cookbookReads()).toBeGreaterThan(before)
+    await expectToast(saved)
     expect(((await readOffline<RecipeDetail>(`recipe:${householdId}:${copyId}`)) ?? null)?.copiedFrom?.householdName).toBe("Casey Cook's household")
   })
 
@@ -138,6 +167,137 @@ describe('saving a copy of a shared recipe', () => {
     await expectToast(sentence)
     expect(app.where().path).toBe(sharedPath)
     expect(copyButton(app).disabled).toBe(false)
+  })
+})
+
+describe('saving from a shared recipe while it takes long', () => {
+  it('says the copy was saved and stays where the person has gone', async () => {
+    let finish: (response: Response) => void = () => {}
+    const app = await open(sharedPath, { [`POST ${copyPath}`]: () => new Promise<Response>((resolve) => (finish = resolve)) })
+    await ready(app)
+    copyButton(app).click()
+    await vi.waitFor(() => expect(posts(app)).toHaveLength(1))
+    await app.router.push('/cookbooks')
+    await app.settle()
+
+    finish(Response.json(makeCopied(), { status: 201 }))
+
+    await expectToast(saved)
+    await app.settle()
+    expect(app.where().path).toBe('/cookbooks')
+  })
+
+  it('does not open the copy once the person has started for another page that has not loaded yet', async () => {
+    let finish: (response: Response) => void = () => {}
+    const app = await open(sharedPath, { [`POST ${copyPath}`]: () => new Promise<Response>((resolve) => (finish = resolve)) })
+    await ready(app)
+    app.router.beforeResolve((to) => (to.path === '/cookbooks' ? new Promise<boolean>(() => {}) : true))
+    copyButton(app).click()
+    await vi.waitFor(() => expect(posts(app)).toHaveLength(1))
+    void app.router.push('/cookbooks')
+    await app.settle()
+
+    finish(Response.json(makeCopied(), { status: 201 }))
+
+    await expectToast(saved)
+    await app.settle()
+    expect(app.where().path).toBe(sharedPath)
+  })
+
+  it('puts focus back on the menu when another copy cannot be made', async () => {
+    savedAs = copyId
+    const app = await open(sharedPath, {
+      [`POST ${copyPath}`]: () => {
+        // A browser drops the focus of a button that is switched off; jsdom does not.
+        const elsewhere = document.body.appendChild(document.createElement('button'))
+        elsewhere.focus()
+        elsewhere.remove()
+        return makeRefusalResponse(404, 'no-such-cookbook', 'There is no such cookbook.')
+      },
+    })
+    await ready(app)
+
+    await chooseFromMenu(findMenuButton(app.root, 'More for this recipe')!, 'Save another copy')
+
+    await expectToast('There is no such cookbook.')
+    await vi.waitFor(() => expect(document.activeElement).toBe(findMenuButton(app.root, 'More for this recipe')))
+  })
+
+  it('shows the menu as busy while another copy is made', async () => {
+    savedAs = copyId
+    const app = await open(sharedPath, { [`POST ${copyPath}`]: () => new Promise<Response>(() => {}) })
+    await ready(app)
+
+    await chooseFromMenu(findMenuButton(app.root, 'More for this recipe')!, 'Save another copy')
+
+    await vi.waitFor(() => expect(posts(app)).toHaveLength(1))
+    await vi.waitFor(() => expect(findMenuButton(app.root, 'More for this recipe')!.disabled).toBe(true))
+  })
+})
+
+describe('saving from the list of a shared cookbook', () => {
+  const save = (app: App) => app.root.querySelector<HTMLElement>(`[aria-label="Save Lentil soup to your recipes"]`)
+  const findTick = (app: App) => app.root.querySelector<HTMLAnchorElement>(`[aria-label="Open your copy of Lentil soup"]`)
+  const waitForList = (app: App) => vi.waitFor(() => expect(app.root.querySelectorAll('[data-shared-recipe]')).toHaveLength(2))
+
+  it('makes one copy for two presses, stays, says so and turns into a tick that opens the copy and keeps focus', async () => {
+    let finish: (response: Response) => void = () => {}
+    const app = await open(bookPath, { [`POST ${copyPath}`]: () => new Promise<Response>((resolve) => (finish = resolve)) })
+    await waitForList(app)
+
+    save(app)!.focus()
+    save(app)!.click()
+    await vi.waitFor(() => expect(posts(app)).toHaveLength(1))
+    save(app)!.click()
+    save(app)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await app.settle()
+    finish(Response.json(makeCopied(), { status: 201 }))
+
+    await vi.waitFor(() => expect(findTick(app)).not.toBeNull())
+    expect(posts(app)).toHaveLength(1)
+    expect(app.where().path).toBe(bookPath)
+    expect(findTick(app)!.getAttribute('href')).toBe(`/recipes/${copyId}`)
+    expect(save(app)).toBeNull()
+    await vi.waitFor(() => expect(document.activeElement).toBe(findTick(app)))
+    await expectToast(saved)
+    expect(app.root.querySelector(`[aria-label="Save Soda bread to your recipes"]`)).not.toBeNull()
+  })
+
+  it('shows the tick from the start when the household has a copy', async () => {
+    savedAs = copyId
+    const app = await open(bookPath)
+    await waitForList(app)
+
+    expect(findTick(app)!.getAttribute('href')).toBe(`/recipes/${copyId}`)
+    expect(save(app)).toBeNull()
+  })
+
+  it('ignores a press on a tick that has just taken the place of the +, then opens the copy', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const app = await open(bookPath, { [`POST ${copyPath}`]: () => Response.json(makeCopied(), { status: 201 }) })
+    await waitForList(app)
+    save(app)!.click()
+    await vi.waitFor(() => expect(findTick(app)).not.toBeNull())
+
+    findTick(app)!.click()
+    await app.settle()
+    expect(app.where().path).toBe(bookPath)
+
+    vi.setSystemTime(Date.now() + 601)
+    findTick(app)!.click()
+    await vi.waitFor(() => expect(app.where().path).toBe(`/recipes/${copyId}`))
+  })
+
+  it('gives + back and the reason when saving fails', async () => {
+    const sentence = 'There is no such cookbook.'
+    const app = await open(bookPath, { [`POST ${copyPath}`]: () => makeRefusalResponse(404, 'no-such-cookbook', sentence) })
+    await waitForList(app)
+
+    save(app)!.click()
+
+    await expectToast(sentence)
+    await vi.waitFor(() => expect((save(app) as HTMLButtonElement).disabled).toBe(false))
+    expect(findTick(app)).toBeNull()
   })
 })
 

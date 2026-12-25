@@ -53,3 +53,5 @@ The cover on the public page and on the page of a shared cookbook; uploading a p
 1. **A picture for a cover uploaded on its own.** It needs storage, a crop and its own quota for something the recipes already have.
 2. **The cover as a mark on the recipe's place.** Taking the recipe out and putting it back would lose it.
 3. **Remembering different recipes per cookbook.** The same question would come back in the next one.
+
+Added later: the page of a shared cookbook draws the cover, see [0188](0188-a-shared-cookbook-in-the-apps-look.md).

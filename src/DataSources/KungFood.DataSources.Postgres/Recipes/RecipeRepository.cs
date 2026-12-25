@@ -53,6 +53,39 @@ internal sealed class RecipeRepository(KungFoodDbContext db, IFoodCatalogue food
         ];
     }
 
+    public async Task<IReadOnlyDictionary<Guid, Guid>> ListNewestCopyIdsAsync(
+        Guid householdId,
+        IReadOnlyCollection<Guid> originalRecipeIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (originalRecipeIds.Count == 0)
+            return new Dictionary<Guid, Guid>();
+        var asked = originalRecipeIds.ToArray();
+        var copies = await db.RunInHouseholdAsync(
+            householdId,
+            () =>
+                db
+                    .Recipes.AsNoTracking()
+                    .Where(r =>
+                        r.HouseholdId == householdId
+                        && r.CopiedFromRecipeId != null
+                        && asked.Contains(r.CopiedFromRecipeId.Value)
+                    )
+                    .Select(r => new
+                    {
+                        Original = r.CopiedFromRecipeId!.Value,
+                        r.Id,
+                        r.CreatedAt,
+                    })
+                    .ToListAsync(cancellationToken),
+            cancellationToken
+        );
+        return copies
+            .GroupBy(c => c.Original)
+            .ToDictionary(g => g.Key, g => g.OrderBy(c => c.CreatedAt).ThenBy(c => c.Id).Last().Id);
+    }
+
     public async Task<IReadOnlyDictionary<Guid, string>> ListTitlesByIdsAsync(
         Guid householdId,
         IReadOnlyCollection<Guid> recipeIds,

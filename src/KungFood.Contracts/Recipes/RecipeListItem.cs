@@ -13,6 +13,7 @@ namespace KungFood.Contracts;
 /// <param name="Match">Where a search matched the recipe. Absent when the list is not a search result or the title matched.</param>
 /// <param name="Verdicts">The newest verdict of each eater in the household now, in the household's order. Absent when there is none, and in another household's cookbook.</param>
 /// <param name="CookbookIds">The household's cookbooks that hold the recipe. Absent when none does, and in a cookbook's list.</param>
+/// <param name="Shared">What the recipe is to the reader. Absent except in another household's cookbook.</param>
 public sealed record RecipeListItem(
     Guid Id,
     string Title,
@@ -29,5 +30,7 @@ public sealed record RecipeListItem(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         IReadOnlyList<RecipeListVerdictDetail>? Verdicts = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        IReadOnlyList<Guid>? CookbookIds = null
+        IReadOnlyList<Guid>? CookbookIds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        SharedRecipeMarksDetail? Shared = null
 );

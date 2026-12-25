@@ -2,6 +2,8 @@ import type { CookbookActivityEntry } from './cookbookActivitySource'
 
 export const newWord = 'New'
 
+export const whatsNew = "What's new"
+
 export const nothingYet = 'Nothing yet.'
 
 export const formatNewCount = (count: number) => `${count} new`

@@ -226,6 +226,10 @@ public static class CookbookSharingHandlers
         IHouseholdRepository households,
         IRecipeRepository recipes,
         IRecipePhotoRepository photos,
+        IRecipeCommentRepository comments,
+        ICookbookActivityRepository activity,
+        IFoodCatalogue foods,
+        IEaterRepository eaters,
         CancellationToken cancellationToken
     )
     {
@@ -254,6 +258,25 @@ public static class CookbookSharingHandlers
             photos,
             cancellationToken
         );
+        var covers = await CookbookCoverReading.ReadCoversAsync(
+            access.OwnerHouseholdId,
+            [cookbook],
+            recipes,
+            photos,
+            cancellationToken
+        );
+        var marks = await SharedRecipeMarking.ReadMarksAsync(
+            query.Caller,
+            access,
+            [.. listed.Select(r => r.Id)],
+            recipes,
+            comments,
+            activity,
+            foods,
+            households,
+            eaters,
+            cancellationToken
+        );
         return Result.Ok(
             new SharedCookbookContents(
                 cookbook.Id,
@@ -262,7 +285,10 @@ public static class CookbookSharingHandlers
                 owner.Name,
                 access.Role,
                 [.. listed.Select(SharedRecipe.HideListingPrivateParts)],
-                cookbook.Sections
+                cookbook.Sections,
+                cookbook.Colour,
+                covers.GetValueOrDefault(cookbook.Id),
+                marks
             )
         );
     }

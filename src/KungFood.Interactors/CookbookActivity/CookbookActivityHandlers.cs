@@ -33,33 +33,24 @@ public static class CookbookActivityHandlers
             return found.ToResult<IReadOnlyList<CookbookActivityEntryView>>();
 
         var (ownerHouseholdId, acceptedAt) = found.Value;
-        var entries = CookbookActivityRules.GroupIntoEntries(
-            await activity.ListHappeningsAsync(
-                ownerHouseholdId,
-                query.CookbookId,
-                acceptedAt,
-                cancellationToken
-            )
-        );
-        var seen = await activity.ListSeenTimesAsync(
-            caller.HouseholdId,
-            caller.AccountId,
-            [query.CookbookId],
+        var entries = await CookbookActivityReading.ReadEntriesAsync(
+            ownerHouseholdId,
+            query.CookbookId,
+            caller,
+            acceptedAt,
+            activity,
             cancellationToken
         );
-        DateTimeOffset? seenThrough = seen.TryGetValue(query.CookbookId, out var mark)
-            ? mark
-            : null;
 
         var names = new DisplayNameLookup(accounts, households, cancellationToken);
         var views = new List<CookbookActivityEntryView>();
-        foreach (var entry in entries)
+        foreach (var (entry, isNew) in entries)
             views.Add(
                 new CookbookActivityEntryView(
                     entry,
                     await names.ReadPersonNameAsync(entry.AccountId),
                     await names.ReadHouseholdNameAsync(entry.HouseholdId),
-                    CookbookActivityRules.IsNew(entry, caller.HouseholdId, seenThrough, acceptedAt)
+                    isNew
                 )
             );
 

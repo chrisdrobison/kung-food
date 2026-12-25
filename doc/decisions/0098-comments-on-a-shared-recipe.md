@@ -37,3 +37,5 @@ The activity feed, any notice or count of new comments, replies and mentions, ed
 3. **Editing a comment.** Deleting and writing again does it, and nobody has to wonder what an edited comment said before.
 
 Added later: the activity and a count of what is new, see [0099](0099-activity-of-a-shared-cookbook.md).
+
+Added later: on a shared recipe the comments are in a side panel, the button is Send, and one sentence says who sees them, see [0188](0188-a-shared-cookbook-in-the-apps-look.md).
