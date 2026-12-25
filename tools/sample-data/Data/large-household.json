@@ -1,0 +1,882 @@
+{
+  "account": {
+    "key": "large",
+    "email": "max@sample.test",
+    "displayName": "Max",
+    "password": "sample-kitchen-only",
+    "householdName": "Max's big kitchen",
+    "eaters": [
+      {
+        "name": "Kit",
+        "dietaryFlags": ["Vegetarian"],
+        "foods": []
+      },
+      {
+        "name": "Bo",
+        "dietaryFlags": [],
+        "foods": [
+          {
+            "food": "mushroom",
+            "kind": "Avoids"
+          }
+        ]
+      }
+    ],
+    "weeks": [
+      {
+        "weekOffset": 0,
+        "meals": [
+          { "day": "Monday", "kind": "Recipe", "recipe": "recipe-1" },
+          { "day": "Tuesday", "kind": "Recipe", "recipe": "recipe-2" },
+          { "day": "Thursday", "kind": "Recipe", "recipe": "recipe-3" },
+          { "day": "Saturday", "kind": "Recipe", "recipe": "recipe-4" },
+          { "day": "Sunday", "kind": "Leftovers", "leftoversOf": "Saturday" }
+        ]
+      },
+      {
+        "weekOffset": 1,
+        "meals": [
+          { "day": "Monday", "kind": "Recipe", "recipe": "recipe-5" },
+          { "day": "Wednesday", "kind": "Recipe", "recipe": "recipe-6" },
+          { "day": "Friday", "kind": "Recipe", "recipe": "recipe-7" }
+        ]
+      }
+    ],
+    "shopping": {
+      "recipes": ["recipe-1", "recipe-2"],
+      "items": ["Paper towels", "Coffee beans"],
+      "checked": []
+    }
+  },
+  "cookbookOccasions": [
+    "Weeknight",
+    "Weekend",
+    "Summer",
+    "Winter",
+    "Holiday",
+    "Family",
+    "Picnic",
+    "Birthday",
+    "Garden",
+    "Pantry"
+  ],
+  "cookbookThemes": [
+    "staples",
+    "table",
+    "classics",
+    "cooking",
+    "ideas",
+    "suppers",
+    "plates",
+    "picks",
+    "kitchen",
+    "menu"
+  ],
+  "cookNotes": [
+    "Made a double batch.",
+    "Needed ten more minutes.",
+    "Half the salt next time.",
+    "Good cold the next day.",
+    "Everyone had seconds."
+  ],
+  "families": [
+    {
+      "mains": [
+        {
+          "words": "chicken",
+          "tags": ["chicken"],
+          "lines": [
+            { "text": "1 1/2 lb chicken thighs, cut in pieces", "quantity": "1 1/2", "unit": "lb", "food": "chicken thighs", "note": "cut in pieces" }
+          ]
+        },
+        {
+          "words": "turkey",
+          "tags": ["turkey"],
+          "lines": [
+            { "text": "1 lb ground turkey", "quantity": "1", "unit": "lb", "food": "ground turkey" }
+          ]
+        },
+        {
+          "words": "beef",
+          "tags": ["beef"],
+          "lines": [
+            { "text": "1 lb ground beef", "quantity": "1", "unit": "lb", "food": "ground beef" }
+          ]
+        },
+        {
+          "words": "steak",
+          "tags": ["beef"],
+          "lines": [
+            { "text": "1 lb flank steak, sliced thin", "quantity": "1", "unit": "lb", "food": "flank steak", "note": "sliced thin" }
+          ]
+        },
+        {
+          "words": "pork",
+          "tags": ["pork"],
+          "lines": [
+            { "text": "1 lb pork tenderloin, sliced", "quantity": "1", "unit": "lb", "food": "pork tenderloin", "note": "sliced" }
+          ]
+        },
+        {
+          "words": "sausage",
+          "tags": ["pork"],
+          "lines": [
+            { "text": "12 oz Italian sausage, sliced", "quantity": "12", "unit": "oz", "food": "Italian sausage", "note": "sliced" }
+          ]
+        },
+        {
+          "words": "salmon",
+          "tags": ["fish"],
+          "lines": [
+            { "text": "1 1/4 lb salmon fillet, in large pieces", "quantity": "1 1/4", "unit": "lb", "food": "salmon fillet", "note": "in large pieces" }
+          ]
+        },
+        {
+          "words": "cod",
+          "tags": ["fish"],
+          "lines": [
+            { "text": "1 1/4 lb cod, in large pieces", "quantity": "1 1/4", "unit": "lb", "food": "cod", "note": "in large pieces" }
+          ]
+        },
+        {
+          "words": "shrimp",
+          "tags": ["seafood"],
+          "lines": [
+            { "text": "1 lb shrimp, peeled", "quantity": "1", "unit": "lb", "food": "shrimp", "note": "peeled" }
+          ]
+        },
+        {
+          "words": "tofu",
+          "tags": ["vegetarian", "vegan"],
+          "lines": [
+            { "text": "14 oz firm tofu, pressed and cubed", "quantity": "14", "unit": "oz", "food": "firm tofu", "note": "pressed and cubed" }
+          ]
+        },
+        {
+          "words": "chickpea",
+          "tags": ["vegetarian", "vegan"],
+          "lines": [
+            { "text": "2 cups chickpeas, cooked", "quantity": "2", "unit": "cup", "food": "chickpeas", "note": "cooked" }
+          ]
+        },
+        {
+          "words": "white bean",
+          "tags": ["vegetarian", "vegan"],
+          "lines": [
+            { "text": "2 cups cannellini beans, cooked", "quantity": "2", "unit": "cup", "food": "cannellini beans", "note": "cooked" }
+          ]
+        },
+        {
+          "words": "lentil",
+          "tags": ["vegetarian", "vegan"],
+          "lines": [
+            { "text": "2 cups lentils, cooked", "quantity": "2", "unit": "cup", "food": "lentils", "note": "cooked" }
+          ]
+        }
+      ],
+      "sides": [
+        {
+          "words": "spinach",
+          "tags": [],
+          "lines": [
+            { "text": "5 oz spinach", "quantity": "5", "unit": "oz", "food": "spinach" }
+          ]
+        },
+        {
+          "words": "broccoli",
+          "tags": [],
+          "lines": [
+            { "text": "3 cups broccoli, in small florets", "quantity": "3", "unit": "cup", "food": "broccoli", "note": "in small florets" }
+          ]
+        },
+        {
+          "words": "carrot",
+          "tags": [],
+          "lines": [
+            { "text": "3 carrots, sliced", "quantity": "3", "food": "carrots", "note": "sliced" }
+          ]
+        },
+        {
+          "words": "zucchini",
+          "tags": ["summer"],
+          "lines": [
+            { "text": "2 zucchini, sliced", "quantity": "2", "food": "zucchini", "note": "sliced" }
+          ]
+        },
+        {
+          "words": "red pepper",
+          "tags": ["summer"],
+          "lines": [
+            { "text": "2 red bell peppers, sliced", "quantity": "2", "food": "red bell peppers", "note": "sliced" }
+          ]
+        },
+        {
+          "words": "mushroom",
+          "tags": ["autumn"],
+          "lines": [
+            { "text": "8 oz mushrooms, sliced", "quantity": "8", "unit": "oz", "food": "mushrooms", "note": "sliced" }
+          ]
+        },
+        {
+          "words": "kale",
+          "tags": ["winter"],
+          "lines": [
+            { "text": "4 cups kale, torn", "quantity": "4", "unit": "cup", "food": "kale", "note": "torn" }
+          ]
+        },
+        {
+          "words": "cauliflower",
+          "tags": ["winter"],
+          "lines": [
+            { "text": "3 cups cauliflower, in small florets", "quantity": "3", "unit": "cup", "food": "cauliflower", "note": "in small florets" }
+          ]
+        },
+        {
+          "words": "sweet potato",
+          "tags": ["autumn"],
+          "lines": [
+            { "text": "2 sweet potatoes, cubed", "quantity": "2", "food": "sweet potatoes", "note": "cubed" }
+          ]
+        },
+        {
+          "words": "green bean",
+          "tags": ["summer"],
+          "lines": [
+            { "text": "12 oz green beans, trimmed", "quantity": "12", "unit": "oz", "food": "green beans", "note": "trimmed" }
+          ]
+        },
+        {
+          "words": "tomato",
+          "tags": ["summer"],
+          "lines": [
+            { "text": "3 tomatoes, chopped", "quantity": "3", "food": "tomatoes", "note": "chopped" }
+          ]
+        },
+        {
+          "words": "leek",
+          "tags": ["winter"],
+          "lines": [
+            { "text": "2 leeks, sliced", "quantity": "2", "food": "leeks", "note": "sliced" }
+          ]
+        }
+      ],
+      "flavors": [
+        {
+          "words": "Smoky",
+          "tags": ["smoky"],
+          "lines": [
+            { "text": "2 tsp smoked paprika", "quantity": "2", "unit": "tsp", "food": "smoked paprika" },
+            { "text": "1 tsp cumin", "quantity": "1", "unit": "tsp", "food": "cumin" }
+          ]
+        },
+        {
+          "words": "Lemon garlic",
+          "tags": [],
+          "lines": [
+            { "text": "4 cloves garlic, sliced", "quantity": "4", "food": "cloves garlic", "note": "sliced" },
+            { "text": "2 tbsp lemon juice", "quantity": "2", "unit": "tbsp", "food": "lemon juice" }
+          ]
+        },
+        {
+          "words": "Ginger soy",
+          "tags": ["asian"],
+          "lines": [
+            { "text": "1 tbsp ginger, grated", "quantity": "1", "unit": "tbsp", "food": "ginger", "note": "grated" },
+            { "text": "3 tbsp soy sauce", "quantity": "3", "unit": "tbsp", "food": "soy sauce" }
+          ]
+        },
+        {
+          "words": "Spicy",
+          "tags": ["spicy"],
+          "lines": [
+            { "text": "1 tsp chili flakes", "quantity": "1", "unit": "tsp", "food": "chili flakes" },
+            { "text": "1 tbsp tomato paste", "quantity": "1", "unit": "tbsp", "food": "tomato paste" }
+          ]
+        },
+        {
+          "words": "Herby",
+          "tags": [],
+          "lines": [
+            { "text": "1 tbsp thyme leaves", "quantity": "1", "unit": "tbsp", "food": "thyme leaves" },
+            { "text": "1 tbsp oregano", "quantity": "1", "unit": "tbsp", "food": "oregano" }
+          ]
+        },
+        {
+          "words": "Honey mustard",
+          "tags": [],
+          "lines": [
+            { "text": "2 tbsp Dijon mustard", "quantity": "2", "unit": "tbsp", "food": "Dijon mustard" },
+            { "text": "2 tbsp honey", "quantity": "2", "unit": "tbsp", "food": "honey" }
+          ]
+        },
+        {
+          "words": "Coconut",
+          "tags": ["coconut"],
+          "lines": [
+            { "text": "1 cup coconut milk", "quantity": "1", "unit": "cup", "food": "coconut milk" },
+            { "text": "1 tbsp lime juice", "quantity": "1", "unit": "tbsp", "food": "lime juice" }
+          ]
+        },
+        {
+          "words": "Miso",
+          "tags": ["japanese"],
+          "lines": [
+            { "text": "2 tbsp white miso", "quantity": "2", "unit": "tbsp", "food": "white miso" },
+            { "text": "1 tbsp mirin", "quantity": "1", "unit": "tbsp", "food": "mirin" }
+          ]
+        },
+        {
+          "words": "Harissa",
+          "tags": ["spicy", "north african"],
+          "lines": [
+            { "text": "2 tbsp harissa", "quantity": "2", "unit": "tbsp", "food": "harissa" },
+            { "text": "1 tsp coriander", "quantity": "1", "unit": "tsp", "food": "coriander" }
+          ]
+        },
+        {
+          "words": "Tomato basil",
+          "tags": ["italian"],
+          "lines": [
+            { "text": "1 cup tomato sauce", "quantity": "1", "unit": "cup", "food": "tomato sauce" },
+            { "text": "1/4 cup basil, torn", "quantity": "1/4", "unit": "cup", "food": "basil", "note": "torn" }
+          ]
+        }
+      ],
+      "forms": [
+        {
+          "title": "{flavor} {main} and {side} soup",
+          "section": "Soups and stews",
+          "yield": { "amount": "6", "unit": "servings" },
+          "prepMinutes": 15,
+          "cookMinutes": 30,
+          "tags": ["dinner", "soup", "freezes well"],
+          "photos": ["minestrone.jpg"],
+          "lines": [
+            { "text": "1 tbsp olive oil", "quantity": "1", "unit": "tbsp", "food": "olive oil" },
+            { "text": "1 onion, chopped", "quantity": "1", "food": "onion", "note": "chopped" },
+            { "text": "6 cups vegetable stock", "quantity": "6", "unit": "cup", "food": "vegetable stock" },
+            { "text": "1 tsp salt", "quantity": "1", "unit": "tsp", "food": "salt" }
+          ],
+          "steps": [
+            "Soften the [onion] in the [olive oil] with the [salt], about 8 minutes.",
+            "Stir in the [{flavor}](flavor) and cook for a minute.",
+            "Add the [{main}](main) and the [vegetable stock] and simmer for 15 minutes.",
+            "Add the [{side}](side) and cook until just tender."
+          ]
+        },
+        {
+          "title": "{flavor} {main} stew with {side}",
+          "section": "Soups and stews",
+          "yield": { "amount": "6", "unit": "servings" },
+          "prepMinutes": 20,
+          "cookMinutes": 75,
+          "tags": ["dinner", "stew", "freezes well", "weekend"],
+          "photos": ["beef-curry.jpg", "minestrone.jpg"],
+          "lines": [
+            { "text": "2 tbsp olive oil", "quantity": "2", "unit": "tbsp", "food": "olive oil" },
+            { "text": "2 onions, sliced", "quantity": "2", "food": "onions", "note": "sliced" },
+            { "text": "2 cups canned tomatoes", "quantity": "2", "unit": "cup", "food": "canned tomatoes" },
+            { "text": "2 cups vegetable stock", "quantity": "2", "unit": "cup", "food": "vegetable stock" }
+          ],
+          "steps": [
+            "Brown the [{main}](main) in the [olive oil], then lift it out.",
+            "Cook the [onions] in the same pot until golden.",
+            "Add the [{flavor}](flavor), the [canned tomatoes] and the [vegetable stock].",
+            "Return the [{main}](main) and simmer gently for 40 minutes.",
+            "Add the [{side}](side) for the last 15 minutes."
+          ]
+        },
+        {
+          "title": "{flavor} {main} curry with {side}",
+          "section": "Curries and rice",
+          "yield": { "amount": "4", "unit": "servings" },
+          "prepMinutes": 15,
+          "cookMinutes": 35,
+          "tags": ["dinner", "curry"],
+          "photos": ["butter-chicken.jpg", "beef-curry.jpg"],
+          "lines": [
+            { "text": "2 tbsp vegetable oil", "quantity": "2", "unit": "tbsp", "food": "vegetable oil" },
+            { "text": "1 onion, chopped", "quantity": "1", "food": "onion", "note": "chopped" },
+            { "text": "2 tbsp curry powder", "quantity": "2", "unit": "tbsp", "food": "curry powder" },
+            { "text": "1 cup yogurt", "quantity": "1", "unit": "cup", "food": "yogurt" },
+            { "text": "1 1/2 cups basmati rice", "quantity": "1 1/2", "unit": "cup", "food": "basmati rice" }
+          ],
+          "steps": [
+            "Cook the [basmati rice] and keep it covered.",
+            "Fry the [onion] in the [vegetable oil] until brown at the edges.",
+            "Add the [curry powder] and the [{flavor}](flavor) and stir for a minute.",
+            "Add the [{main}](main) and the [{side}](side) with a splash of water, cover and cook through.",
+            "Take the pan off the heat and stir in the [yogurt]."
+          ]
+        },
+        {
+          "title": "{flavor} {main} rice bowl with {side}",
+          "section": "Curries and rice",
+          "yield": { "amount": "4", "unit": "servings" },
+          "prepMinutes": 20,
+          "cookMinutes": 20,
+          "tags": ["dinner", "quick", "rice"],
+          "photos": ["beef-curry.jpg", "salmon-salad.jpg"],
+          "lines": [
+            { "text": "1 1/2 cups sushi rice", "quantity": "1 1/2", "unit": "cup", "food": "sushi rice" },
+            { "text": "1 tbsp sesame oil", "quantity": "1", "unit": "tbsp", "food": "sesame oil" },
+            { "text": "2 green onions, sliced", "quantity": "2", "food": "green onions", "note": "sliced" },
+            { "text": "1 tbsp sesame seeds", "quantity": "1", "unit": "tbsp", "food": "sesame seeds" }
+          ],
+          "steps": [
+            "Cook the [sushi rice].",
+            "Sear the [{main}](main) in the [sesame oil] until cooked through.",
+            "Add the [{side}](side) and the [{flavor}](flavor) and toss until glossy.",
+            "Serve over the rice with the [green onions] and [sesame seeds]."
+          ]
+        },
+        {
+          "title": "{flavor} {main} pasta with {side}",
+          "section": "Pasta and noodles",
+          "yield": { "amount": "4", "unit": "servings" },
+          "prepMinutes": 10,
+          "cookMinutes": 25,
+          "tags": ["dinner", "pasta", "family"],
+          "photos": ["baked-rigatoni.jpg"],
+          "lines": [
+            { "text": "12 oz rigatoni", "quantity": "12", "unit": "oz", "food": "rigatoni" },
+            { "text": "2 tbsp olive oil", "quantity": "2", "unit": "tbsp", "food": "olive oil" },
+            { "text": "1/2 cup parmesan, grated", "quantity": "1/2", "unit": "cup", "food": "parmesan", "note": "grated" }
+          ],
+          "steps": [
+            "Boil the [rigatoni] in salted water and save a cup of the water.",
+            "Cook the [{main}](main) in the [olive oil].",
+            "Add the [{side}](side) and the [{flavor}](flavor) and cook until tender.",
+            "Toss in the pasta with enough of its water to make a sauce, then the [parmesan]."
+          ]
+        },
+        {
+          "title": "{flavor} {main} noodles with {side}",
+          "section": "Pasta and noodles",
+          "yield": { "amount": "4", "unit": "servings" },
+          "prepMinutes": 15,
+          "cookMinutes": 15,
+          "tags": ["dinner", "noodles", "quick"],
+          "photos": ["pad-thai.jpg"],
+          "lines": [
+            { "text": "8 oz rice noodles", "quantity": "8", "unit": "oz", "food": "rice noodles" },
+            { "text": "2 tbsp vegetable oil", "quantity": "2", "unit": "tbsp", "food": "vegetable oil" },
+            { "text": "2 eggs, beaten", "quantity": "2", "food": "eggs", "note": "beaten" },
+            { "text": "1 lime, in wedges", "quantity": "1", "food": "lime", "note": "in wedges" }
+          ],
+          "steps": [
+            "Soak the [rice noodles] in hot water until they bend.",
+            "Stir-fry the [{main}](main) in the [vegetable oil] over high heat.",
+            "Add the [{side}](side), then push everything aside and scramble the [eggs].",
+            "Add the noodles and the [{flavor}](flavor) and toss for two minutes. Serve with the [lime]."
+          ]
+        },
+        {
+          "title": "{flavor} {main} and {side} lasagna",
+          "section": "Pasta and noodles",
+          "yield": { "amount": "8", "unit": "servings" },
+          "prepMinutes": 40,
+          "cookMinutes": 55,
+          "tags": ["dinner", "family", "freezes well", "weekend"],
+          "photos": ["lasagna.jpg"],
+          "lines": [
+            { "text": "9 oz lasagna noodles", "quantity": "9", "unit": "oz", "food": "lasagna noodles" },
+            { "text": "3 cups tomato sauce", "quantity": "3", "unit": "cup", "food": "tomato sauce" },
+            { "text": "8 oz mozzarella, torn", "quantity": "8", "unit": "oz", "food": "mozzarella", "note": "torn" },
+            { "text": "1/2 cup parmesan, grated", "quantity": "1/2", "unit": "cup", "food": "parmesan", "note": "grated" }
+          ],
+          "steps": [
+            "Heat the oven to 375 °F.",
+            "Cook the [{main}](main) with the [{flavor}](flavor), then stir in the [{side}](side) and the [tomato sauce].",
+            "Layer the sauce with the [lasagna noodles] and the [mozzarella].",
+            "Finish with the [parmesan] and bake for 45 minutes. Rest for 15 minutes before cutting."
+          ]
+        },
+        {
+          "title": "{flavor} {main} tacos with {side}",
+          "section": "Quick dinners",
+          "yield": { "amount": "4", "unit": "servings" },
+          "prepMinutes": 20,
+          "cookMinutes": 15,
+          "tags": ["dinner", "quick", "tacos", "family"],
+          "photos": ["chicken-tacos.jpg"],
+          "lines": [
+            { "text": "12 corn tortillas", "quantity": "12", "food": "corn tortillas" },
+            { "text": "1/2 cup cilantro, chopped", "quantity": "1/2", "unit": "cup", "food": "cilantro", "note": "chopped" },
+            { "text": "1 lime, in wedges", "quantity": "1", "food": "lime", "note": "in wedges" },
+            { "text": "1/2 cup Greek yogurt", "quantity": "1/2", "unit": "cup", "food": "Greek yogurt" }
+          ],
+          "steps": [
+            "Cook the [{main}](main) with the [{flavor}](flavor) in a hot pan.",
+            "Add the [{side}](side) and cook until its edges brown.",
+            "Warm the [corn tortillas].",
+            "Fill them and top with the [Greek yogurt], the [cilantro] and the [lime]."
+          ]
+        },
+        {
+          "title": "{flavor} {main} traybake with {side}",
+          "section": "Quick dinners",
+          "yield": { "amount": "4", "unit": "servings" },
+          "prepMinutes": 15,
+          "cookMinutes": 40,
+          "tags": ["dinner", "traybake", "family"],
+          "photos": ["roast-chicken.jpg"],
+          "lines": [
+            { "text": "1 1/2 lb potatoes, in wedges", "quantity": "1 1/2", "unit": "lb", "food": "potatoes", "note": "in wedges" },
+            { "text": "3 tbsp olive oil", "quantity": "3", "unit": "tbsp", "food": "olive oil" },
+            { "text": "1 tsp kosher salt", "quantity": "1", "unit": "tsp", "food": "kosher salt" }
+          ],
+          "steps": [
+            "Heat the oven to 425 °F.",
+            "Toss the [potatoes] with the [olive oil] and [kosher salt] and roast for 20 minutes.",
+            "Mix the [{main}](main) and the [{side}](side) with the [{flavor}](flavor).",
+            "Add them to the tray and roast until everything is cooked and brown."
+          ]
+        },
+        {
+          "title": "{flavor} {main} salad with {side}",
+          "section": "Salads and lunches",
+          "yield": { "amount": "4", "unit": "servings" },
+          "prepMinutes": 20,
+          "cookMinutes": 10,
+          "tags": ["lunch", "salad", "quick"],
+          "photos": ["salmon-salad.jpg"],
+          "lines": [
+            { "text": "5 oz arugula", "quantity": "5", "unit": "oz", "food": "arugula" },
+            { "text": "1 cucumber, sliced", "quantity": "1", "food": "cucumber", "note": "sliced" },
+            { "text": "3 tbsp olive oil", "quantity": "3", "unit": "tbsp", "food": "olive oil" },
+            { "text": "1 tbsp rice vinegar", "quantity": "1", "unit": "tbsp", "food": "rice vinegar" }
+          ],
+          "steps": [
+            "Cook the [{main}](main) and let it cool a little.",
+            "Whisk the [olive oil], the [rice vinegar] and the [{flavor}](flavor).",
+            "Toss the [arugula], the [cucumber] and the [{side}](side) with the dressing.",
+            "Lay the [{main}](main) on top."
+          ]
+        },
+        {
+          "title": "{flavor} {main} quiche with {side}",
+          "section": "Salads and lunches",
+          "yield": { "amount": "6", "unit": "servings" },
+          "prepMinutes": 25,
+          "cookMinutes": 45,
+          "tags": ["lunch", "baking"],
+          "photos": ["spinach-quiche.jpg", "zucchini-omelette.jpg"],
+          "lines": [
+            { "text": "1 pie crust", "quantity": "1", "food": "pie crust" },
+            { "text": "4 eggs", "quantity": "4", "food": "eggs" },
+            { "text": "1 cup heavy cream", "quantity": "1", "unit": "cup", "food": "heavy cream" },
+            { "text": "4 oz cheddar, grated", "quantity": "4", "unit": "oz", "food": "cheddar", "note": "grated" }
+          ],
+          "steps": [
+            "Heat the oven to 375 °F and bake the [pie crust] for 12 minutes.",
+            "Cook the [{main}](main) and the [{side}](side) with the [{flavor}](flavor) until dry.",
+            "Beat the [eggs] with the [heavy cream].",
+            "Fill the crust, scatter over the [cheddar], pour in the eggs and bake until just set."
+          ]
+        }
+      ]
+    },
+    {
+      "mains": [
+        {
+          "words": "blueberry",
+          "tags": ["berries", "summer"],
+          "lines": [
+            { "text": "1 1/2 cups blueberries", "quantity": "1 1/2", "unit": "cup", "food": "blueberries" }
+          ]
+        },
+        {
+          "words": "raspberry",
+          "tags": ["berries", "summer"],
+          "lines": [
+            { "text": "1 1/2 cups raspberries", "quantity": "1 1/2", "unit": "cup", "food": "raspberries" }
+          ]
+        },
+        {
+          "words": "strawberry",
+          "tags": ["berries", "summer"],
+          "lines": [
+            { "text": "2 cups strawberries, sliced", "quantity": "2", "unit": "cup", "food": "strawberries", "note": "sliced" }
+          ]
+        },
+        {
+          "words": "apple",
+          "tags": ["autumn"],
+          "lines": [
+            { "text": "3 apples, peeled and diced", "quantity": "3", "food": "apples", "note": "peeled and diced" }
+          ]
+        },
+        {
+          "words": "pear",
+          "tags": ["autumn"],
+          "lines": [
+            { "text": "3 pears, peeled and diced", "quantity": "3", "food": "pears", "note": "peeled and diced" }
+          ]
+        },
+        {
+          "words": "banana",
+          "tags": [],
+          "lines": [
+            { "text": "3 bananas, mashed", "quantity": "3", "food": "bananas", "note": "mashed" }
+          ]
+        },
+        {
+          "words": "peach",
+          "tags": ["summer"],
+          "lines": [
+            { "text": "3 peaches, sliced", "quantity": "3", "food": "peaches", "note": "sliced" }
+          ]
+        },
+        {
+          "words": "cherry",
+          "tags": ["summer"],
+          "lines": [
+            { "text": "2 cups cherries, pitted", "quantity": "2", "unit": "cup", "food": "cherries", "note": "pitted" }
+          ]
+        },
+        {
+          "words": "plum",
+          "tags": ["autumn"],
+          "lines": [
+            { "text": "6 plums, quartered", "quantity": "6", "food": "plums", "note": "quartered" }
+          ]
+        },
+        {
+          "words": "pumpkin",
+          "tags": ["autumn"],
+          "lines": [
+            { "text": "1 cup pumpkin puree", "quantity": "1", "unit": "cup", "food": "pumpkin puree" }
+          ]
+        },
+        {
+          "words": "rhubarb",
+          "tags": ["spring"],
+          "lines": [
+            { "text": "3 cups rhubarb, sliced", "quantity": "3", "unit": "cup", "food": "rhubarb", "note": "sliced" }
+          ]
+        }
+      ],
+      "sides": [
+        {
+          "words": "walnut",
+          "tags": ["nuts"],
+          "lines": [
+            { "text": "1/2 cup walnuts, chopped", "quantity": "1/2", "unit": "cup", "food": "walnuts", "note": "chopped" }
+          ]
+        },
+        {
+          "words": "almond",
+          "tags": ["nuts"],
+          "lines": [
+            { "text": "1/2 cup sliced almonds", "quantity": "1/2", "unit": "cup", "food": "sliced almonds" }
+          ]
+        },
+        {
+          "words": "pecan",
+          "tags": ["nuts"],
+          "lines": [
+            { "text": "1/2 cup pecans, chopped", "quantity": "1/2", "unit": "cup", "food": "pecans", "note": "chopped" }
+          ]
+        },
+        {
+          "words": "hazelnut",
+          "tags": ["nuts"],
+          "lines": [
+            { "text": "1/2 cup hazelnuts, chopped", "quantity": "1/2", "unit": "cup", "food": "hazelnuts", "note": "chopped" }
+          ]
+        },
+        {
+          "words": "chocolate",
+          "tags": ["chocolate"],
+          "lines": [
+            { "text": "4 oz dark chocolate, chopped", "quantity": "4", "unit": "oz", "food": "dark chocolate", "note": "chopped" }
+          ]
+        },
+        {
+          "words": "coconut",
+          "tags": ["coconut"],
+          "lines": [
+            { "text": "1/2 cup shredded coconut", "quantity": "1/2", "unit": "cup", "food": "shredded coconut" }
+          ]
+        },
+        {
+          "words": "oat",
+          "tags": [],
+          "lines": [
+            { "text": "1/2 cup rolled oats", "quantity": "1/2", "unit": "cup", "food": "rolled oats" }
+          ]
+        }
+      ],
+      "flavors": [
+        {
+          "words": "Cinnamon",
+          "tags": [],
+          "lines": [
+            { "text": "2 tsp cinnamon", "quantity": "2", "unit": "tsp", "food": "cinnamon" }
+          ]
+        },
+        {
+          "words": "Vanilla",
+          "tags": [],
+          "lines": [
+            { "text": "2 tsp vanilla extract", "quantity": "2", "unit": "tsp", "food": "vanilla extract" }
+          ]
+        },
+        {
+          "words": "Lemon",
+          "tags": [],
+          "lines": [
+            { "text": "1 tbsp lemon zest", "quantity": "1", "unit": "tbsp", "food": "lemon zest" },
+            { "text": "2 tbsp lemon juice", "quantity": "2", "unit": "tbsp", "food": "lemon juice" }
+          ]
+        },
+        {
+          "words": "Orange",
+          "tags": [],
+          "lines": [
+            { "text": "1 tbsp orange zest", "quantity": "1", "unit": "tbsp", "food": "orange zest" }
+          ]
+        },
+        {
+          "words": "Cardamom",
+          "tags": [],
+          "lines": [
+            { "text": "1 tsp cardamom", "quantity": "1", "unit": "tsp", "food": "cardamom" }
+          ]
+        },
+        {
+          "words": "Maple",
+          "tags": [],
+          "lines": [
+            { "text": "1/4 cup maple syrup", "quantity": "1/4", "unit": "cup", "food": "maple syrup" }
+          ]
+        },
+        {
+          "words": "Gingerbread",
+          "tags": ["christmas"],
+          "lines": [
+            { "text": "2 tsp ginger", "quantity": "2", "unit": "tsp", "food": "ginger" },
+            { "text": "1 tsp cinnamon", "quantity": "1", "unit": "tsp", "food": "cinnamon" }
+          ]
+        },
+        {
+          "words": "Honey",
+          "tags": [],
+          "lines": [
+            { "text": "1/4 cup honey", "quantity": "1/4", "unit": "cup", "food": "honey" }
+          ]
+        }
+      ],
+      "forms": [
+        {
+          "title": "{flavor} {main} and {side} cake",
+          "section": "Baking and desserts",
+          "yield": { "amount": "10", "unit": "slices" },
+          "prepMinutes": 25,
+          "cookMinutes": 45,
+          "tags": ["dessert", "baking", "vegetarian"],
+          "photos": ["blueberry-cake.jpg", "chocolate-cake.jpg"],
+          "lines": [
+            { "text": "2 cups flour", "quantity": "2", "unit": "cup", "food": "flour" },
+            { "text": "1 cup sugar", "quantity": "1", "unit": "cup", "food": "sugar" },
+            { "text": "2 tsp baking powder", "quantity": "2", "unit": "tsp", "food": "baking powder" },
+            { "text": "3 eggs", "quantity": "3", "food": "eggs" },
+            { "text": "1/2 cup butter, melted", "quantity": "1/2", "unit": "cup", "food": "butter", "note": "melted" },
+            { "text": "3/4 cup milk", "quantity": "3/4", "unit": "cup", "food": "milk" }
+          ],
+          "steps": [
+            "Heat the oven to 350 °F and line a 9 inch pan.",
+            "Whisk the [flour], the [sugar] and the [baking powder].",
+            "Beat in the [eggs], the [butter], the [milk] and the [{flavor}](flavor).",
+            "Fold in the [{main}](main) and the [{side}](side).",
+            "Bake until a skewer comes out clean."
+          ]
+        },
+        {
+          "title": "{flavor} {main} muffins with {side}",
+          "section": "Baking and desserts",
+          "yield": { "amount": "12", "unit": "muffins" },
+          "prepMinutes": 15,
+          "cookMinutes": 22,
+          "tags": ["snack", "baking", "vegetarian", "freezes well"],
+          "photos": ["blueberry-cake.jpg"],
+          "lines": [
+            { "text": "2 cups flour", "quantity": "2", "unit": "cup", "food": "flour" },
+            { "text": "3/4 cup brown sugar", "quantity": "3/4", "unit": "cup", "food": "brown sugar" },
+            { "text": "1 tbsp baking powder", "quantity": "1", "unit": "tbsp", "food": "baking powder" },
+            { "text": "2 eggs", "quantity": "2", "food": "eggs" },
+            { "text": "1 cup buttermilk", "quantity": "1", "unit": "cup", "food": "buttermilk" },
+            { "text": "1/3 cup vegetable oil", "quantity": "1/3", "unit": "cup", "food": "vegetable oil" }
+          ],
+          "steps": [
+            "Heat the oven to 400 °F.",
+            "Mix the [flour], the [brown sugar] and the [baking powder].",
+            "Stir in the [eggs], the [buttermilk], the [vegetable oil] and the [{flavor}](flavor) until barely mixed.",
+            "Fold in the [{main}](main), divide between 12 cups and top with the [{side}](side).",
+            "Bake until golden."
+          ]
+        },
+        {
+          "title": "{flavor} {main} crumble with {side}",
+          "section": "Baking and desserts",
+          "yield": { "amount": "6", "unit": "servings" },
+          "prepMinutes": 20,
+          "cookMinutes": 40,
+          "tags": ["dessert", "vegetarian", "weekend"],
+          "photos": ["blueberry-cake.jpg"],
+          "lines": [
+            { "text": "1 cup flour", "quantity": "1", "unit": "cup", "food": "flour" },
+            { "text": "1/2 cup butter, cold", "quantity": "1/2", "unit": "cup", "food": "butter", "note": "cold" },
+            { "text": "1/2 cup brown sugar", "quantity": "1/2", "unit": "cup", "food": "brown sugar" }
+          ],
+          "steps": [
+            "Heat the oven to 375 °F.",
+            "Toss the [{main}](main) with the [{flavor}](flavor) in a baking dish.",
+            "Rub the [butter] into the [flour], then stir in the [brown sugar] and the [{side}](side).",
+            "Scatter over the fruit and bake until it bubbles."
+          ]
+        },
+        {
+          "title": "{flavor} {main} pancakes with {side}",
+          "section": "Breakfasts",
+          "yield": { "amount": "4", "unit": "servings" },
+          "prepMinutes": 10,
+          "cookMinutes": 20,
+          "tags": ["breakfast", "vegetarian", "weekend"],
+          "photos": ["pancakes.jpg"],
+          "lines": [
+            { "text": "1 1/2 cups flour", "quantity": "1 1/2", "unit": "cup", "food": "flour" },
+            { "text": "2 tsp baking powder", "quantity": "2", "unit": "tsp", "food": "baking powder" },
+            { "text": "1 1/4 cups milk", "quantity": "1 1/4", "unit": "cup", "food": "milk" },
+            { "text": "2 eggs", "quantity": "2", "food": "eggs" },
+            { "text": "2 tbsp butter", "quantity": "2", "unit": "tbsp", "food": "butter" }
+          ],
+          "steps": [
+            "Whisk the [flour] and the [baking powder] with the [milk], the [eggs] and the [{flavor}](flavor).",
+            "Fry small ladles of batter in the [butter], turning once.",
+            "Serve with the [{main}](main) and the [{side}](side)."
+          ]
+        },
+        {
+          "title": "{flavor} {main} overnight oats with {side}",
+          "section": "Breakfasts",
+          "yield": { "amount": "2", "unit": "servings" },
+          "prepMinutes": 10,
+          "tags": ["breakfast", "quick", "vegetarian"],
+          "photos": ["pancakes.jpg"],
+          "lines": [
+            { "text": "1 cup rolled oats", "quantity": "1", "unit": "cup", "food": "rolled oats" },
+            { "text": "1 cup milk", "quantity": "1", "unit": "cup", "food": "milk" },
+            { "text": "1/2 cup Greek yogurt", "quantity": "1/2", "unit": "cup", "food": "Greek yogurt" }
+          ],
+          "steps": [
+            "Stir the [rolled oats], the [milk], the [Greek yogurt] and the [{flavor}](flavor) together.",
+            "Cover and chill overnight.",
+            "Top with the [{main}](main) and the [{side}](side)."
+          ]
+        }
+      ]
+    }
+  ]
+}

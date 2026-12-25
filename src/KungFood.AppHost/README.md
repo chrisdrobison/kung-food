@@ -16,7 +16,7 @@ No project reference (`DependencyRules`). It adds projects by path, for example 
 
 ## Where things go
 
-`Program.cs` declares the resources. `s3/create-buckets.sh` creates the `blobs` bucket in the S3 emulator and `gcs/create-buckets.sh` in the Cloud Storage one.
+`Program.cs` declares the resources. `GenerateRecipesCommand.cs` is the pop-up of `sample-data`. `s3/create-buckets.sh` creates the `blobs` bucket in the S3 emulator and `gcs/create-buckets.sh` in the Cloud Storage one.
 
 ## Run and test
 

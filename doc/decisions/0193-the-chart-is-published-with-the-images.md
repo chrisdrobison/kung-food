@@ -1,4 +1,4 @@
-# 0192: The Helm chart is published with the images, one chart per image tag
+# 0193: The Helm chart is published with the images, one chart per image tag
 
 Date: 2026-12-25. Status: accepted. Built by issue 595.
 
