@@ -1,11 +1,11 @@
 ---
 title: Deploying without Compose
-description: What Postgres, the blob store, the migrator and the API each need on Kubernetes, a PaaS or another orchestrator.
+description: What Postgres, the blob store, the migrator and the API each need on a PaaS or another orchestrator.
 ---
 
 # Deploying without Compose
 
-This page lists what each component needs, for Kubernetes, a PaaS or your own scripts. The [compose file](https://github.com/chrisdrobison/kung-food/blob/main/deploy/compose.yaml) is a working reference for all of it.
+This page lists what each component needs, for a PaaS, another orchestrator or your own scripts. On Kubernetes, use the [Helm chart](./helm.md). The [compose file](https://github.com/chrisdrobison/kung-food/blob/main/deploy/compose.yaml) is a working reference for all of it.
 
 Settings are environment variables; see [Configuration](../configuration/index.md) for naming.
 
