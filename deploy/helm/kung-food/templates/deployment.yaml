@@ -1,0 +1,206 @@
+{{- include "kung-food.validate" . }}
+{{- $tag := .Values.image.tag | default .Chart.AppVersion }}
+{{- $database := include "kung-food.database" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kung-food.fullname" . }}
+  labels:
+    {{- include "kung-food.labels" . | nindent 4 }}
+spec:
+  # One replica, stopped before its successor migrates the database: live updates are kept in memory.
+  replicas: 1
+  # The first start pulls the images and loads the food catalogue.
+  progressDeadlineSeconds: 1800
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "kung-food.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        {{- include "kung-food.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: api
+      annotations:
+        checksum/settings: {{ .Values.settings | toJson | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "kung-food.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        {{- if .Values.blobstore.enabled }}
+        - name: create-bucket
+          image: {{ .Values.blobstore.clientImage.repository }}:{{ .Values.blobstore.clientImage.tag }}
+          imagePullPolicy: {{ .Values.blobstore.clientImage.pullPolicy }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              for attempt in $(seq 60); do
+                aws --cli-connect-timeout 3 s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1 && exit 0
+                aws --cli-connect-timeout 3 s3api create-bucket --bucket "$BUCKET" && exit 0
+                sleep 2
+              done
+              exit 1
+          env:
+            - name: BUCKET
+              value: {{ include "kung-food.bucket" . | quote }}
+            - name: HOME
+              value: /tmp
+            - name: AWS_ENDPOINT_URL
+              value: {{ include "kung-food.blobstoreUrl" . }}
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+            - name: AWS_MAX_ATTEMPTS
+              value: "1"
+            {{- include "kung-food.blobCredentials" . | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+        {{- end }}
+        {{- if .Values.postgres.enabled }}
+        {{- with .Values.postgres.postgresql }}
+        - name: wait-for-postgres
+          image: {{ .image.repository }}:{{ .image.tag }}
+          imagePullPolicy: {{ .image.pullPolicy }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - until pg_isready --host={{ include "kung-food.postgresHost" $ }} --port={{ $.Values.postgres.service.port }} --username={{ .username }} --dbname={{ .database }}; do sleep 2; done
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+        {{- end }}
+        {{- end }}
+        - name: migrate
+          image: {{ .Values.migratorImage.repository }}:{{ $tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            {{- if .Values.postgres.enabled }}
+            {{- with .Values.postgres.postgresql }}
+            - name: ConnectionStrings__kungfood
+              value: {{ printf "%s;Username=%s" $database .username | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .existingSecret.name }}
+                  key: {{ .existingSecret.passwordKey }}
+            {{- end }}
+            {{- else }}
+            {{- with .Values.externalDatabase }}
+            - name: ConnectionStrings__kungfood
+              value: {{ printf "%s;Username=%s" $database .ownerUsername | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .ownerPasswordSecret.name }}
+                  key: {{ .ownerPasswordSecret.key }}
+            {{- end }}
+            {{- end }}
+            - name: AppRole__Password
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: app-password
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          {{- with .Values.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      containers:
+        - name: api
+          image: {{ .Values.image.repository }}:{{ $tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "kung-food.fullname" . }}
+            {{- with .Values.extraEnvFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          env:
+            - name: ConnectionStrings__kungfood
+              value: {{ printf "%s;Username=kungfood_app" $database | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: app-password
+            - name: OAuth__KeySecret
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: oauth-key-secret
+            - name: DataProtection__KeySecret
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: data-protection-key-secret
+            {{- if .Values.blobstore.enabled }}
+            - name: AWS__ServiceURL
+              value: {{ include "kung-food.blobstoreUrl" . }}
+            - name: AWS__AuthenticationRegion
+              value: us-east-1
+            {{- include "kung-food.blobCredentials" . | nindent 12 }}
+            {{- end }}
+            - name: Passkeys__ServerDomain
+              value: {{ .Values.host }}
+            - name: Passkeys__Origins__0
+              value: {{ include "kung-food.origin" . }}
+            # Trusts X-Forwarded-Proto from the ingress, so Google sign-in builds https addresses.
+            - name: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+              value: "true"
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /alive
+              port: http
+            periodSeconds: 2
+            failureThreshold: 90
+          livenessProbe:
+            httpGet:
+              path: /alive
+              port: http
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            timeoutSeconds: 5
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- with .Values.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.extraVolumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

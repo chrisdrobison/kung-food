@@ -1,6 +1,6 @@
 # 0118: A compose file for self-hosters, with versitygw, started and checked on every change
 
-Date: 2026-12-18. Status: accepted. Built by issue 420.
+Date: 2026-12-18. Status: accepted. Built by issue 420. Added later: see [ADR 0191](0191-a-helm-chart-checked-on-every-change.md) for Kubernetes.
 
 ## Context
 

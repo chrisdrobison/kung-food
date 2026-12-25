@@ -10,6 +10,7 @@ const sidebars: SidebarsConfig = {
       link: { type: 'doc', id: 'self-hosting/index' },
       items: [
         'self-hosting/compose',
+        'self-hosting/helm',
         'self-hosting/proxy',
         'self-hosting/backups-and-upgrades',
         {

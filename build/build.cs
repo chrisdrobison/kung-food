@@ -373,6 +373,40 @@ Task("Publish-Images")
             );
     });
 
+// Waits for /health, which means the database and the bucket answer, then checks the web app and the OAuth issuer.
+// The site is reached at address under the origin's host name, as through a proxy.
+async System.Threading.Tasks.Task CheckTheSiteAnswers(Uri address, string origin)
+{
+    using var http = new HttpClient { BaseAddress = address };
+    http.DefaultRequestHeaders.Host = new Uri(origin).Authority;
+    var deadline = DateTime.UtcNow.AddMinutes(2);
+    while (true)
+    {
+        try
+        {
+            if ((await http.GetAsync("/health")).IsSuccessStatusCode)
+                break;
+        }
+        catch (HttpRequestException) { }
+        if (DateTime.UtcNow > deadline)
+            throw new CakeException("The API's /health did not answer 200 within 2 minutes.");
+        await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(2));
+    }
+
+    var page = await http.GetAsync("/");
+    if (!page.IsSuccessStatusCode || page.Content.Headers.ContentType?.MediaType != "text/html")
+        throw new CakeException(
+            $"/ answered {(int)page.StatusCode} {page.Content.Headers.ContentType}, not the web app."
+        );
+
+    using var metadata = JsonDocument.Parse(
+        await http.GetStringAsync("/.well-known/oauth-authorization-server")
+    );
+    var issuer = metadata.RootElement.GetProperty("issuer").GetString()?.TrimEnd('/');
+    if (issuer != origin)
+        throw new CakeException($"The OAuth issuer is {issuer}, not {origin}.");
+}
+
 // deploy/compose.yaml run with images of this commit, so the self-hosting guide cannot drift from the code (ADR 0118).
 Task("Test-Compose")
     .Description(
@@ -416,40 +450,7 @@ Task("Test-Compose")
             // Returns once the migrator and the bucket job have succeeded and the API has started.
             Run("docker", $"{compose} up --detach");
 
-            using var http = new HttpClient { BaseAddress = new Uri(origin) };
-            var deadline = DateTime.UtcNow.AddMinutes(2);
-            while (true)
-            {
-                try
-                {
-                    // Healthy means the database and the bucket answer.
-                    if ((await http.GetAsync("/health")).IsSuccessStatusCode)
-                        break;
-                }
-                catch (HttpRequestException) { }
-                if (DateTime.UtcNow > deadline)
-                    throw new CakeException(
-                        "The API's /health did not answer 200 within 2 minutes."
-                    );
-                await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(2));
-            }
-
-            var page = await http.GetAsync("/");
-            if (
-                !page.IsSuccessStatusCode
-                || page.Content.Headers.ContentType?.MediaType != "text/html"
-            )
-                throw new CakeException(
-                    $"/ answered {(int)page.StatusCode} {page.Content.Headers.ContentType}, not the web app."
-                );
-
-            using var metadata = System.Text.Json.JsonDocument.Parse(
-                await http.GetStringAsync("/.well-known/oauth-authorization-server")
-            );
-            var issuer = metadata.RootElement.GetProperty("issuer").GetString()?.TrimEnd('/');
-            if (issuer != origin)
-                throw new CakeException($"The OAuth issuer is {issuer}, not {origin}.");
-
+            await CheckTheSiteAnswers(new Uri(origin), origin);
             Information(
                 "The compose file starts Kung Food: /health, / and the OAuth issuer are right."
             );
@@ -476,6 +477,196 @@ Task("Test-Compose")
                     WorkingDirectory = root,
                 }
             );
+        }
+    });
+
+// deploy/helm/kung-food installed on a throwaway k3s with images of this commit (ADR 0191).
+Task("Test-Chart")
+    .Description(
+        "Builds the images, installs deploy/helm/kung-food with them on a k3s container, checks the API answers, then removes it all. Needs Docker and Helm."
+    )
+    .IsDependentOn("Generate-Code")
+    .Does(async () =>
+    {
+        const string tag = "chart-check";
+        const string cluster = "kung-food-chart-check";
+        const string chart = "deploy/helm/kung-food";
+        const string site = "http://localhost:18081";
+        const string kubernetesPort = "16443";
+        var removeCluster = $"rm --force --volumes {cluster}";
+
+        var images = PublishImages(tag, "", "");
+        Run("helm", $"dependency update {chart}");
+        Run("helm", $"lint {chart}");
+
+        var folder = root.Combine("artifacts/chart-check");
+        EnsureDirectoryExists(folder);
+        // Every helm command that reaches a cluster names this file, so none reaches one of the machine's own.
+        var kubeconfig = folder.CombineWithFilePath("kubeconfig").FullPath;
+
+        void Kubectl(string arguments) => Run("docker", $"exec {cluster} kubectl {arguments}");
+        void Helm(string arguments) => Run("helm", $"{arguments} --kubeconfig {kubeconfig}");
+        void Install(string ns, string arguments) =>
+            Helm(
+                $"upgrade --install kung-food {chart} --namespace {ns} --create-namespace --wait --timeout 8m "
+                    + $"--set image.repository={images[0].Split(':')[0]} --set migratorImage.repository={images[1].Split(':')[0]} "
+                    + $"--set image.tag={tag} --set image.pullPolicy=Never --set nodeSelector=null "
+                    + $"--set ingress.enabled=true --set ingress.className=traefik --set ingress.tls.enabled=false {arguments}"
+            );
+        string Read(string tool, string arguments)
+        {
+            var code = StartProcess(
+                tool,
+                new ProcessSettings { Arguments = arguments, RedirectStandardOutput = true },
+                out var lines
+            );
+            return code == 0
+                ? string.Join('\n', lines)
+                : throw new CakeException($"{tool} {arguments} ended with exit code {code}.");
+        }
+        // The generated secrets, and the signing key the server made on its first start and keeps sealed in the database.
+        (string Secrets, string SigningKey) ReadWhatMustLast() =>
+            (
+                Read(
+                    "docker",
+                    $"exec {cluster} kubectl --namespace bundled get secret kung-food-secrets --output jsonpath={{.data}}"
+                ),
+                Read(
+                    "docker",
+                    $"exec {cluster} kubectl --namespace bundled exec kung-food-postgres-0 --container postgresql -- "
+                        + "psql -U postgres -d kungfood -tAc \"SELECT * FROM \\\"OAuthSigningKeys\\\"\""
+                )
+            );
+        async System.Threading.Tasks.Task CheckNothingWasLost((string, string SigningKey) before)
+        {
+            await CheckTheSiteAnswers(new Uri(site), site);
+            if (before.SigningKey.Length == 0 || ReadWhatMustLast() != before)
+                throw new CakeException("The generated secrets or the database are not the same.");
+        }
+
+        Information("Rendering what must be refused, and what makes no Secret.");
+        if (
+            StartProcess(
+                "helm",
+                new ProcessSettings
+                {
+                    Arguments = $"template kung-food {chart} --set postgres.enabled=false",
+                    Silent = true,
+                }
+            ) == 0
+        )
+            throw new CakeException("The chart renders with neither a Postgres nor its host.");
+        if (
+            Read("helm", $"template kung-food {chart} --set secrets.create=false")
+                .Contains("kind: Secret")
+        )
+            throw new CakeException("The chart makes a Secret with secrets.create=false.");
+
+        StartProcess("docker", new ProcessSettings { Arguments = removeCluster, Silent = true });
+        try
+        {
+            Run(
+                "docker",
+                $"run --detach --privileged --name {cluster} --publish 127.0.0.1:18081:80 --publish 127.0.0.1:{kubernetesPort}:6443 "
+                    + "rancher/k3s:v1.37.4-k3s1 server --disable=metrics-server "
+                    // A nearly full Docker disk would make the kubelet evict every pod.
+                    + "--kubelet-arg=eviction-hard=nodefs.available<0%,imagefs.available<0%"
+            );
+
+            var deadline = DateTime.UtcNow.AddMinutes(2);
+            while (
+                StartProcess(
+                    "docker",
+                    new ProcessSettings
+                    {
+                        Arguments = $"exec {cluster} kubectl get serviceaccount default",
+                        Silent = true,
+                    }
+                ) != 0
+            )
+            {
+                if (DateTime.UtcNow > deadline)
+                    throw new CakeException("k3s did not start within 2 minutes.");
+                await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(2));
+            }
+
+            Run("docker", $"cp {cluster}:/etc/rancher/k3s/k3s.yaml {kubeconfig}");
+            System.IO.File.WriteAllText(
+                kubeconfig,
+                System
+                    .IO.File.ReadAllText(kubeconfig)
+                    .Replace("127.0.0.1:6443", $"127.0.0.1:{kubernetesPort}")
+            );
+
+            var archive = folder.CombineWithFilePath("images.tar").FullPath;
+            Run("docker", $"save --output {archive} {string.Join(' ', images)}");
+            Run("docker", $"cp {archive} {cluster}:/tmp/images.tar");
+            System.IO.File.Delete(archive);
+            Run("docker", $"exec {cluster} ctr images import /tmp/images.tar");
+            Run("docker", $"exec {cluster} rm /tmp/images.tar");
+            Run("docker", $"rmi {string.Join(' ', images)}");
+
+            Information("Installing with the chart's own Postgres and blob store.");
+            var bundled = $"--set origin={site}";
+            Install("bundled", bundled);
+            await CheckTheSiteAnswers(new Uri(site), site);
+
+            var before = ReadWhatMustLast();
+
+            Information("Upgrading with a changed setting.");
+            Install("bundled", $"{bundled} --set settings.OpenFoodFacts__Enabled=false");
+            await CheckNothingWasLost(before);
+
+            Information("Uninstalling and installing again on the volumes and the Secret it left.");
+            Helm("uninstall kung-food --namespace bundled --wait");
+            Install("bundled", bundled);
+            await CheckNothingWasLost(before);
+
+            Information("Installing with a Postgres outside the release: the first one's server.");
+            Kubectl("create namespace external");
+            Run(
+                "docker",
+                $"exec {cluster} sh -c \"kubectl --namespace bundled get secret kung-food-secrets --output jsonpath={{.data.postgres-password}} | base64 -d "
+                    + "| kubectl --namespace external create secret generic database-owner --from-file=password=/dev/stdin\""
+            );
+            const string external = "http://external.localhost";
+            Install(
+                "external",
+                $"--set host=external.localhost --set origin={external} --set postgres.enabled=false "
+                    + "--set externalDatabase.host=kung-food-postgres.bundled.svc --set externalDatabase.database=external "
+                    + "--set externalDatabase.ownerPasswordSecret.name=database-owner"
+            );
+            await CheckTheSiteAnswers(new Uri(site), external);
+            if (
+                Read("docker", $"exec {cluster} kubectl --namespace external get statefulsets --output name")
+                    .Contains("postgres")
+            )
+                throw new CakeException("postgres.enabled=false still installed a Postgres.");
+
+            Information(
+                "The chart starts Kung Food with its own Postgres and with another: /health, / and the OAuth issuer are right."
+            );
+        }
+        catch
+        {
+            foreach (
+                var arguments in new[]
+                {
+                    "get pods --all-namespaces --output wide",
+                    "get events --all-namespaces --sort-by=.lastTimestamp",
+                    "logs --namespace bundled --all-containers --prefix --tail=200 --selector app.kubernetes.io/instance=kung-food",
+                    "logs --namespace external --all-containers --prefix --tail=200 --selector app.kubernetes.io/instance=kung-food",
+                }
+            )
+                StartProcess(
+                    "docker",
+                    new ProcessSettings { Arguments = $"exec {cluster} kubectl {arguments}" }
+                );
+            throw;
+        }
+        finally
+        {
+            StartProcess("docker", new ProcessSettings { Arguments = removeCluster });
         }
     });
 

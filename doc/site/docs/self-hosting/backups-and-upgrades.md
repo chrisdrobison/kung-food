@@ -7,6 +7,8 @@ description: What to back up, household exports, and upgrading to a new build.
 
 Kung Food has no built-in backup command. Back up the database, the blob store and `.env`.
 
+The commands on this page are for Docker Compose. For Kubernetes, see [Upgrades](./helm.md#upgrades) and [Backups](./helm.md#backups) of the Helm chart.
+
 :::caution[Restores are untested]
 
 The commands below use each store's standard tools but haven't been tested in a full Kung Food restore. Test a restore on a spare machine before relying on it.
