@@ -54,8 +54,14 @@ function step(direction: 1 | -1) {
 }
 
 function typeServings(text: string) {
+  if (/^\d+$/.test(text.trim()) && readServings(text)) setServings(readServings(text)!)
+  else draft.hold()
+}
+
+function commitServings(text: string) {
   const typed = readServings(text)
   if (typed) setServings(typed)
+  else draft.flush()
 }
 
 const text = ref('')
@@ -64,7 +70,7 @@ function writeScale() {
   text.value = formatScaleText(scale.value)
   scaleError.value = undefined
 }
-watch(() => [open.value, shown.value?.id], writeScale, { immediate: true })
+watch([open, () => shown.value?.id], writeScale, { immediate: true })
 // What is half typed stays; a scale that went back is written again.
 watch(scale, (now) => {
   const typed = parseScaleFraction(text.value)
@@ -76,16 +82,15 @@ function typeScale(typed: string) {
   const fraction = parseScaleFraction(typed)
   scaleError.value = fraction ? undefined : 'Enter the scale as a whole number or a fraction, such as 2 or 1/3.'
   if (fraction) draft.change(fraction)
-  else draft.discard()
+  else draft.hold()
 }
 
 function takeOff() {
-  const dish = { ...shown.value!, scale: scale.value }
-  void draft.flush()
-  emit('takeOff', dish)
+  draft.flush()
+  emit('takeOff', shown.value!)
 }
 
-watch(open, (now) => now || void draft.flush())
+watch(open, (now) => now || draft.flush())
 </script>
 
 <template>
@@ -106,8 +111,8 @@ watch(open, (now) => now || void draft.flush())
             data-dish-servings
             @fewer="step(-1)"
             @more="step(1)"
-            @commit="typeServings"
-            @typed="(typed) => /^\d+$/.test(typed.trim()) && typeServings(typed)"
+            @commit="commitServings"
+            @typed="typeServings"
           />
         </section>
       </template>

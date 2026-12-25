@@ -19,7 +19,6 @@ import AppDialog from '@/ui/AppDialog.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
-import { useErrorToast } from '@/ui/useErrorToast'
 import { useMediaQuery } from '@/ui/useMediaQuery'
 
 const route = useRoute()
@@ -29,7 +28,6 @@ const wide = useMediaQuery('(min-width: 64rem)')
 const today = getTodayDate()
 const now = useNowStamp()
 const { menu, status, problem, missing, deleting, load, edit, remove, addDish, setScale, takeOff } = useMenu(String(route.params.menuId))
-useErrorToast(() => (status.value === 'ready' ? problem.value : null))
 
 type Panel = { kind: 'add' | 'edit' } | { kind: 'dish'; id: string }
 /** The one side panel that is open. */
@@ -47,7 +45,6 @@ const changing = bindPanel('dish')
 const confirming = ref(false)
 
 function openPanel(next: Panel) {
-  problem.value = null
   panel.value = next
 }
 
@@ -67,16 +64,16 @@ const facts = computed(() => {
 const nextStep = computed(() => (menu.value ? findNextStep(menu.value.timeline, now.value) : null))
 
 const held = computed(() => new Set((menu.value?.dishes ?? []).map((each) => each.recipeId)))
-const takeOutRecipe = (recipeId: string) => takeOff(menu.value!.dishes.find((each) => each.recipeId === recipeId)!)
+const takeOutRecipe = (recipeId: string) => takeOff(menu.value!.dishes.find((each) => each.recipeId === recipeId)!.id)
 
 const menuItems = computed<MenuItem[]>(() => [
   { label: 'Edit', icon: 'lucide:pencil', disabled: !online.value, data: { 'data-menu-edit': '' } as Record<string, string>, onSelect: () => openPanel({ kind: 'edit' }) },
-  { label: 'Delete', icon: 'lucide:trash-2', danger: true, disabled: !online.value, data: { 'data-menu-delete': '' } as Record<string, string>, onSelect: () => ((problem.value = null), (confirming.value = true)) },
+  { label: 'Delete', icon: 'lucide:trash-2', danger: true, disabled: !online.value, data: { 'data-menu-delete': '' } as Record<string, string>, onSelect: () => (confirming.value = true) },
 ])
 
-function takeDishOff(taken: Parameters<typeof takeOff>[0]) {
+function takeDishOff(taken: { id: string }) {
   panel.value = null
-  void takeOff(taken)
+  void takeOff(taken.id)
 }
 
 async function deleteMenu() {

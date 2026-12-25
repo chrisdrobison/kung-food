@@ -4,6 +4,11 @@ import { createKeyedQueue } from '@/features/household/createKeyedQueue'
 import { useAppToast } from '@/ui/useAppToast'
 import * as source from './menuSource'
 
+/** One for the whole app, so a page opened again waits for what the page before it was still saving. */
+const queue = createKeyedQueue()
+/** Shows a menu's newest answer on the page that has it on screen now. */
+const onScreen = new Map<string, (next: MenuDetail) => void>()
+
 /**
  * One menu as the page shows it. Changes go one after another, and each answers with the whole menu, which replaces what is held, so an
  * older answer never lands on a newer one.
@@ -14,16 +19,24 @@ export function useMenu(menuId: string) {
   const problem = ref<string | null>(null)
   const missing = ref(false)
   const deleting = ref(false)
-  const queue = createKeyedQueue()
   const toast = useAppToast()
-  let left = false
-  onBeforeUnmount(() => (left = true))
+
+  const show = (next: MenuDetail) => void (menu.value = next)
+  onScreen.set(menuId, show)
+  onBeforeUnmount(() => {
+    if (onScreen.get(menuId) === show) onScreen.delete(menuId)
+  })
+
+  function accept(next: MenuDetail) {
+    show(next)
+    onScreen.get(menuId)?.(next)
+  }
 
   async function load() {
     status.value = 'loading'
     problem.value = null
     try {
-      menu.value = await source.loadMenu(menuId)
+      show(await queue(menuId, () => source.loadMenu(menuId)))
       status.value = 'ready'
     } catch (error) {
       const failure = source.toFailure(error)
@@ -37,42 +50,46 @@ export function useMenu(menuId: string) {
   const apply = (action: () => Promise<MenuDetail>) =>
     queue(menuId, async () => {
       try {
-        menu.value = await action()
+        accept(await action())
         return null
       } catch (error) {
-        return source.toFailure(error).message
+        const failure = source.toFailure(error)
+        // With no answer the change may have been kept, so only reading the menu again tells.
+        if (failure.kind === 'unreachable') await source.loadMenu(menuId).then(accept, () => undefined)
+        return failure.message
       }
     })
 
-  /** Applies a change and says whether it was kept; a failure is set in `problem`, or told at once when the page has been left. */
+  /** Applies a change and says whether it was kept; a failure is told in a toast. */
   async function change(action: () => Promise<MenuDetail>) {
-    problem.value = null
     const failure = await apply(action)
-    if (failure !== null) problem.value = failure
-    if (failure !== null && left) toast.fail(failure)
+    if (failure !== null) toast.fail(failure)
     return failure === null
   }
 
   /** Takes a dish off and offers to put it back where it was at its scale; a dish whose recipe is gone cannot be put back. */
-  async function takeOff(dish: MenuDishDetail) {
-    let position = 0
-    const taken = await change(() => {
-      position = menu.value!.dishes.findIndex((each) => each.id === dish.id)
-      return source.removeDish(menuId, dish.id)
+  async function takeOff(dishId: string) {
+    let position = -1
+    let dish: MenuDishDetail | undefined
+    const taken = await change(async () => {
+      position = menu.value!.dishes.findIndex((each) => each.id === dishId)
+      dish = menu.value!.dishes[position]
+      return dish ? source.removeDish(menuId, dishId) : menu.value!
     })
-    if (taken && !dish.recipeGone) toast.offerUndo(`Took ${dish.title} off.`, () => apply(() => source.addDish(menuId, dish.recipeId, dish.scale, position)))
-    return taken
+    if (!taken || !dish) return taken
+    const { title, recipeId, recipeGone, scale } = dish
+    if (!recipeGone) toast.offerUndo(`Took ${title} off.`, () => apply(() => source.addDish(menuId, recipeId, scale, position)))
+    return true
   }
 
   async function remove() {
     if (deleting.value) return false
     deleting.value = true
-    problem.value = null
     try {
       await source.deleteMenuOf(menuId)
       return true
     } catch (error) {
-      problem.value = source.toFailure(error).message
+      toast.fail(source.toFailure(error).message)
       return false
     } finally {
       deleting.value = false

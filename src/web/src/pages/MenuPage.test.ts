@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MenuDetail, MenuDishDetail } from '@/api'
 import { makeRecipeItem } from '@/test/planFakes'
-import { cake, cakeId, lamb, lambId, makeDish, makeNewYear, menuPath, openMenuPage, readBodies, type MenuApp } from '@/test/menuFakes'
+import { cake, cakeId, lamb, lambId, makeDish, makeListed, makeNewYear, menuId, menuPath, menusPath, openMenuPage, readBodies, type MenuApp } from '@/test/menuFakes'
 import { stubContainerWidth } from '@/test/containerWidth'
 import { setVisibility } from '@/test/pageVisibility'
 import { chooseFromMenu } from '@/test/menus'
@@ -35,8 +35,31 @@ const readBand = (app: MenuApp) => {
 const findRow = (app: MenuApp, id: string) => app.root.querySelector<HTMLElement>(`[data-menu-dish][data-dish-id="${id}"]`)!
 const refuse = (detail: string) => Response.json({ detail }, { status: 400, headers: { 'content-type': 'application/problem+json' } })
 const waitFor = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+/** An answer kept back until `release` is called. */
+function holdAnswer(answer: (request: Request) => Response | Promise<Response>) {
+  let release = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  return { release, answer: async (request: Request) => released.then(() => answer(request)) }
+}
 /** Longer than the half second a change waits before it is sent. */
 const afterSaving = 700
+const findField = (name: string) => document.querySelector<HTMLInputElement>(`[data-dish-panel] input[name="${name}"]`)!
+function typeText(name: string, text: string) {
+  findField(name).value = text
+  findField(name).dispatchEvent(new Event('input', { bubbles: true }))
+}
+const readMakes = (app: MenuApp) => readText(findRow(app, cakeId)?.querySelector('[data-menu-dish-makes]'))
+const waitForMakes = (app: MenuApp, words: string) => vi.waitFor(() => expect(readMakes(app)).toBe(words), 5000)
+const waitForPuts = (app: MenuApp, count: number) => vi.waitFor(() => expect(findRequests(app, 'PUT', dishPath(cakeId))).toHaveLength(count), 5000)
+async function leaveForMenus(app: MenuApp) {
+  app.root.querySelector<HTMLAnchorElement>('[data-menu-header] a[href="/menus"]')!.click()
+  await vi.waitFor(() => expect(app.where().path).toBe('/menus'))
+}
+async function comeBack(app: MenuApp) {
+  await vi.waitFor(() => expect(app.root.querySelector('[data-menu-card]')).not.toBeNull())
+  app.root.querySelector<HTMLAnchorElement>('[data-menu-card]')!.click()
+}
+const listed = { [`GET ${menusPath}`]: () => Response.json([makeListed('New Year’s Eve', '2026-12-31', { id: menuId })]) }
 const clickInBody = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!.click()
 
 /** Opens a dish's panel with its "…" button. */
@@ -148,6 +171,7 @@ function keepMenu(initial: MenuDetail) {
   return {
     kept,
     answers: {
+      [`GET ${menuPath}`]: () => Response.json(kept.menu),
       [`PUT ${dishPath(cakeId)}`]: async (request: Request) => {
         const { scale } = await request.clone().json()
         return answerWith(kept.menu.dishes.map((dish) => (dish.id === cakeId ? { ...dish, scale } : dish)))
@@ -205,62 +229,112 @@ describe("a dish's panel", () => {
     await vi.waitFor(() => expect(readServings()).toBe('8'))
   })
 
-  it('leaves what is being typed alone when a save answers, and saves nothing for a scale half typed', async () => {
+  describe('with a scale typed key by key', () => {
     const plain = { ...cake, yield: undefined, scale: makeFraction(2) }
-    const server = keepMenu(makeNewYear({ dishes: [lamb, plain] }))
-    const app = await openMenuPage(server.kept.menu, server.answers)
-    await openDishPanel(app, cake.title)
-    const field = document.querySelector<HTMLInputElement>('input[name="scale"]')!
-    const typeText = (text: string) => {
-      field.value = text
-      field.dispatchEvent(new Event('input', { bubbles: true }))
+    async function openScaleField() {
+      const server = keepMenu(makeNewYear({ dishes: [lamb, plain] }))
+      const put = holdAnswer(server.answers[`PUT ${dishPath(cakeId)}`]!)
+      const app = await openMenuPage(server.kept.menu, { ...server.answers, [`PUT ${dishPath(cakeId)}`]: put.answer })
+      await openDishPanel(app, cake.title)
+      return { app, server, release: put.release }
     }
 
-    typeText('1')
-    typeText('1/')
+    it('saves nothing for one half typed, says what it takes, and opens again on the kept one', async () => {
+      const { app } = await openScaleField()
+
+      typeText('scale', '1')
+      typeText('scale', '1/')
+      await waitFor(afterSaving)
+      expect(findField('scale').value).toBe('1/')
+      expect(findDialog()!.textContent).toContain('Enter the scale as a whole number or a fraction, such as 2 or 1/3.')
+      clickInBody('[data-dish-done]')
+      await vi.waitFor(() => expect(document.querySelector('[data-dish-panel]')).toBeNull())
+      await openDishPanel(app, cake.title)
+
+      expect(findField('scale').value).toBe('2')
+      expect(findDialog()!.textContent).not.toContain('Enter the scale')
+      expect(findRequests(app, 'PUT', dishPath(cakeId))).toHaveLength(0)
+    })
+
+    it('leaves the typing alone when an earlier save answers', async () => {
+      const { app, server, release } = await openScaleField()
+      typeText('scale', '3')
+      await waitForPuts(app, 1)
+      typeText('scale', '1/')
+
+      release()
+      await waitForMakes(app, '3×')
+      await waitFor(50)
+      expect(findField('scale').value).toBe('1/')
+      typeText('scale', '1/3')
+
+      await waitForMakes(app, '1/3×')
+      expect(server.kept.menu.dishes[1]!.scale).toEqual(makeFraction(1, 3))
+    })
+
+    it('saves one that was typed, broken off and typed again while another save was on its way', async () => {
+      const { app, release } = await openScaleField()
+      typeText('scale', '3')
+      await waitForPuts(app, 1)
+      for (const text of ['5', '5/', '5']) typeText('scale', text)
+      release()
+
+      await waitForMakes(app, '5×')
+      expect(findField('scale').value).toBe('5')
+    })
+  })
+
+  it('saves nothing for a number of servings that was cleared', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    await openDishPanel(app, cake.title)
+
+    typeText('servings', '1')
+    await waitFor(0)
+    typeText('servings', '')
     await waitFor(afterSaving)
-    expect(field.value).toBe('1/')
+    expect(findField('servings').value).toBe('')
+    findField('servings').dispatchEvent(new Event('change', { bubbles: true }))
+
+    await vi.waitFor(() => expect(findField('servings').value).toBe('8'))
     expect(findRequests(app, 'PUT', dishPath(cakeId))).toHaveLength(0)
+  })
 
-    typeText('3')
-    await vi.waitFor(() => expect(findRequests(app, 'PUT', dishPath(cakeId))).toHaveLength(1))
-    typeText('')
-    await waitFor(afterSaving)
-    expect(field.value).toBe('')
-    typeText('1/3')
+  it('makes one fewer with −', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    await openDishPanel(app, cake.title)
 
-    await vi.waitFor(async () => expect(await readBodies(app, 'PUT', dishPath(cakeId))).toEqual([{ scale: makeFraction(3) }, { scale: makeFraction(1, 3) }]))
+    clickInBody('[data-dish-panel] [data-stepper-fewer]')
+
+    await waitForMakes(app, 'Serves 7')
   })
 
   it('opens again on what is being saved', async () => {
     const server = keepMenu(makeNewYear())
-    let answer = () => {}
-    const held = new Promise<void>((resolve) => (answer = resolve))
-    const put = server.answers[`PUT ${dishPath(cakeId)}`]!
-    const app = await openMenuPage(server.kept.menu, { ...server.answers, [`PUT ${dishPath(cakeId)}`]: async (request) => held.then(() => put(request)) })
+    const put = holdAnswer(server.answers[`PUT ${dishPath(cakeId)}`]!)
+    const app = await openMenuPage(server.kept.menu, { ...server.answers, [`PUT ${dishPath(cakeId)}`]: put.answer })
     await openDishPanel(app, cake.title)
     for (let press = 0; press < 3; press++) clickInBody('[data-dish-panel] [data-stepper-more]')
     clickInBody('[data-dish-done]')
     await vi.waitFor(() => expect(document.querySelector('[data-dish-panel]')).toBeNull())
 
     await openDishPanel(app, cake.title)
-    expect(document.querySelector<HTMLInputElement>('[data-dish-panel] input[name="servings"]')!.value).toBe('11')
+    expect(findField('servings').value).toBe('11')
     clickInBody('[data-dish-panel] [data-stepper-more]')
-    answer()
+    put.release()
 
-    await vi.waitFor(() => expect(readText(findRow(app, cakeId).querySelector('[data-menu-dish-makes]'))).toBe('Serves 12'))
+    await waitForMakes(app, 'Serves 12')
   })
 
   it('sends a typed number once, though leaving the field says it again', async () => {
     const server = keepMenu(makeNewYear())
     const app = await openMenuPage(server.kept.menu, server.answers)
     await openDishPanel(app, cake.title)
-    const field = document.querySelector<HTMLInputElement>('[data-dish-panel] input[name="servings"]')!
-    field.value = '12'
-    field.dispatchEvent(new Event('input', { bubbles: true }))
-    await vi.waitFor(() => expect(readText(findRow(app, cakeId).querySelector('[data-menu-dish-makes]'))).toBe('Serves 12'))
+    typeText('servings', '12')
+    await waitForMakes(app, 'Serves 12')
 
-    field.dispatchEvent(new Event('change', { bubbles: true }))
+    findField('servings').dispatchEvent(new Event('change', { bubbles: true }))
     await waitFor(afterSaving)
 
     expect(findRequests(app, 'PUT', dishPath(cakeId))).toHaveLength(1)
@@ -278,14 +352,64 @@ describe("a dish's panel", () => {
     expect(document.querySelector<HTMLInputElement>('[data-dish-panel] input[name="servings"]')!.value).toBe('8')
   })
 
-  it('sends a change when the page is left at once, and says when it is refused', async () => {
+  it('sends a change at once when the page is left, and says when it is refused', async () => {
     const app = await openMenuPage(makeNewYear(), { [`PUT ${dishPath(cakeId)}`]: () => refuse('The scale is not allowed.') })
     await openDishPanel(app, cake.title)
     clickInBody('[data-dish-panel] [data-stepper-more]')
-    app.root.querySelector<HTMLAnchorElement>('[data-menu-header] a[href="/menus"]')!.click()
+    const pressed = performance.now()
+    await leaveForMenus(app)
 
-    await vi.waitFor(() => expect(app.where().path).toBe('/menus'))
     await expectToast('The scale is not allowed.')
+    expect(performance.now() - pressed).toBeLessThan(500)
+  })
+
+  it('shows what was being saved when the page is left and opened again', async () => {
+    const server = keepMenu(makeNewYear())
+    const put = holdAnswer(server.answers[`PUT ${dishPath(cakeId)}`]!)
+    const app = await openMenuPage(server.kept.menu, { ...server.answers, ...listed, [`PUT ${dishPath(cakeId)}`]: put.answer })
+    await openDishPanel(app, cake.title)
+    clickInBody('[data-dish-panel] [data-stepper-more]')
+    await leaveForMenus(app)
+    await comeBack(app)
+    await waitFor(100)
+    put.release()
+
+    await waitForMakes(app, 'Serves 9')
+  })
+
+  it('reads the menu again when a save got no answer', async () => {
+    const server = keepMenu(makeNewYear())
+    const put = server.answers[`PUT ${dishPath(cakeId)}`]!
+    const app = await openMenuPage(server.kept.menu, {
+      ...server.answers,
+      [`PUT ${dishPath(cakeId)}`]: async (request) => {
+        await put(request)
+        throw new TypeError('Failed to fetch')
+      },
+    })
+    await openDishPanel(app, cake.title)
+    clickInBody('[data-dish-panel] [data-stepper-more]')
+
+    await waitForMakes(app, 'Serves 9')
+    await expectToast('Could not reach Kung Food.')
+    expect(findField('servings').value).toBe('9')
+  })
+
+  it('keeps saying one dish was refused while another is saved', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, {
+      ...server.answers,
+      [`PUT ${dishPath(cakeId)}`]: () => refuse('Cake refused.'),
+      [`PUT ${dishPath(lambId)}`]: () => Response.json(server.kept.menu),
+    })
+    await openDishPanel(app, cake.title)
+    clickInBody('[data-dish-panel] [data-stepper-more]')
+    await openDishPanel(app, lamb.title)
+    clickInBody('[data-dish-panel] [data-stepper-more]')
+
+    await vi.waitFor(() => expect(findRequests(app, 'PUT', dishPath(lambId))).toHaveLength(1), 5000)
+    await waitFor(50)
+    expect(readToasts()).toEqual(['Cake refused.'])
   })
 
   it('keeps a change made just before the dish could not be taken off', async () => {
@@ -311,6 +435,57 @@ describe("a dish's panel", () => {
     await vi.waitFor(() => expect([...app.root.querySelectorAll('[data-menu-dish-title]')].map(readText)).toEqual([cake.title, lamb.title]))
     expect(await readBodies(app, 'POST', `${menuPath}/dishes`)).toEqual([{ recipeId: cake.recipeId, scale: cake.scale, position: 0 }])
   })
+
+  it('undoes on the page that shows the menu now', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, { ...server.answers, ...listed })
+    await openDishPanel(app, cake.title)
+    clickInBody('[data-dish-take-off]')
+    await vi.waitFor(() => expect(findRow(app, cakeId)).toBeNull())
+    await leaveForMenus(app)
+    await comeBack(app)
+    await vi.waitFor(() => expect(findRow(app, lambId)).not.toBeNull())
+
+    await pressUndo()
+
+    await waitForMakes(app, 'Serves 8')
+  })
+
+  it('takes a dish off once when pressed twice', async () => {
+    const server = keepMenu(makeNewYear())
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    await openDishPanel(app, cake.title)
+    const button = document.querySelector<HTMLButtonElement>('[data-dish-take-off]')!
+    button.click()
+    button.click()
+
+    await expectToast(`Took ${cake.title} off.`)
+    await waitFor(50)
+    expect(findRequests(app, 'DELETE', dishPath(cakeId))).toHaveLength(1)
+  })
+
+  it('takes a dish whose recipe is gone off with no Undo', async () => {
+    const server = keepMenu(makeNewYear({ dishes: [lamb, { ...cake, recipeGone: true, yield: undefined }] }))
+    const app = await openMenuPage(server.kept.menu, server.answers)
+    await openDishPanel(app, cake.title)
+
+    clickInBody('[data-dish-take-off]')
+
+    await vi.waitFor(() => expect(findRow(app, cakeId)).toBeNull())
+    await waitFor(50)
+    expect(readToasts()).toEqual([])
+  })
+
+  it('has nothing to press that changes the dish once the connection is gone', async () => {
+    const app = await openMenuPage(makeNewYear())
+    await openDishPanel(app, cake.title)
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    window.dispatchEvent(new Event('offline'))
+
+    await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>('[data-dish-take-off]')!.disabled).toBe(true))
+    expect(document.querySelector('[data-dish-servings]')!.hasAttribute('inert')).toBe(true)
+  })
 })
 
 describe('adding dishes', () => {
@@ -332,6 +507,27 @@ describe('adding dishes', () => {
     expect(await readBodies(app, 'POST', `${menuPath}/dishes`)).toEqual([{ recipeId: 'soup' }, { recipeId: 'rice' }])
     expect(findDialog()).not.toBeNull()
   })
+  it('takes a dish off with its tick, and Undo puts back the scale that was being saved', async () => {
+    const server = keepMenu(makeNewYear())
+    const put = holdAnswer(server.answers[`PUT ${dishPath(cakeId)}`]!)
+    const app = await openMenuPage(server.kept.menu, {
+      ...server.answers,
+      [`PUT ${dishPath(cakeId)}`]: put.answer,
+      [`GET ${recipesPath}`]: () => Response.json([makeRecipeItem(cake.recipeId, cake.title)]),
+    })
+    await openDishPanel(app, cake.title)
+    clickInBody('[data-dish-panel] [data-stepper-more]')
+    app.root.querySelector<HTMLButtonElement>('[data-menu-add]')!.click()
+    await vi.waitFor(() => expect(document.querySelector('[data-recipe-added]')).not.toBeNull())
+    clickInBody('[data-recipe-added]')
+    put.release()
+    await vi.waitFor(() => expect(findRow(app, cakeId)).toBeNull())
+
+    await pressUndo()
+
+    await vi.waitFor(async () => expect(await readBodies(app, 'POST', `${menuPath}/dishes`)).toEqual([{ recipeId: cake.recipeId, scale: makeFraction(9, 4), position: 1 }]))
+  })
+
   it('says once why a recipe could not be added', async () => {
     const app = await openMenuPage(makeNewYear(), {
       [`GET ${recipesPath}`]: () => Response.json([makeRecipeItem('soup', 'Soup')]),
