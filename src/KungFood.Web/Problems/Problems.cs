@@ -823,6 +823,13 @@ internal static class Problems
         "The import has no kept picture to show: the page gave none, it is still being copied, it could not be copied, or the recipe was saved or the import discarded. Another household's import is the same response."
     );
 
+    internal static readonly Problem NoSuchImportSourcePicture = new(
+        "urn:kungfood:problem:no-such-import-source-picture",
+        "No such picture of an import",
+        StatusCodes.Status404NotFound,
+        "The import has no such picture to show: the index is out of range, it was not read from a photo or a Word file of pictures (a scanned PDF has none), it is not waiting for review (saved, discarded or its recipe deleted), its file is gone, or the picture cannot be processed. Another household's import is `no-such-import`."
+    );
+
     internal static readonly Problem ImportHasNoDraft = new(
         "urn:kungfood:problem:import-has-no-draft",
         "The import has no draft",

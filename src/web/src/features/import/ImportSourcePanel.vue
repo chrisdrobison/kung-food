@@ -2,16 +2,17 @@
 import { computed } from 'vue'
 import type { ImportDraftDetail } from '@/api'
 import AppIcon from '@/ui/AppIcon.vue'
+import ImportSourcePictures from './ImportSourcePictures.vue'
 import { markTextSegments, markWrittenLines } from './markedSource'
 import { formatAiMethodSentence, formatUnsaidHeading, getHost, getSourceKind, isLinkable, listLeftovers, listUnsaid, } from './sourceFacts'
 
 /** What a draft was read from, with the lines still to check highlighted. Its holder gives it the heading. */
 const props = withDefaults(
-  defineProps<{ draft: ImportDraftDetail; sourceUrl: string; pastedText?: string | null; fileName?: string | null; driveFileId?: string | null; toCheck?: string[] }>(),
-  { pastedText: undefined, fileName: undefined, driveFileId: undefined, toCheck: () => [] },
+  defineProps<{ draft: ImportDraftDetail; importId: string; pictures?: number; sourceUrl: string; pastedText?: string | null; fileName?: string | null; driveFileId?: string | null; toCheck?: string[] }>(),
+  { pictures: 0, pastedText: undefined, fileName: undefined, driveFileId: undefined, toCheck: () => [] },
 )
 
-const kind = computed(() => getSourceKind(props.draft, props.pastedText !== undefined, props.fileName !== undefined))
+const kind = computed(() => getSourceKind(props.draft, props.pastedText !== undefined, props.fileName !== undefined, props.pictures))
 const page = computed(() => kind.value === 'page')
 const host = computed(() => getHost(props.sourceUrl))
 const unsaid = computed(() => listUnsaid(props.draft))
@@ -33,6 +34,7 @@ const written = computed(() => {
 
 <template>
   <div class="space-y-[1.375rem] [overflow-wrap:anywhere]">
+    <ImportSourcePictures v-if="pictures > 0" :import-id="importId" :count="pictures" />
     <div v-if="page">
       <p class="text-lg font-semibold">{{ host }}</p>
       <p v-if="isLinkable(sourceUrl)" class="my-3">

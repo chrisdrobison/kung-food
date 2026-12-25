@@ -18,6 +18,7 @@ namespace KungFood.Domain.Imports;
 /// <param name="DriveFileId">The Google Drive file it was read from, copied to the imports chosen from it.</param>
 /// <param name="FoundCount">How many recipes a document that waits for a choice was found to hold; null for one recorded before this was kept.</param>
 /// <param name="ChosenCount">How many of those recipes have an import that is neither discarded nor its recipe deleted; filled by the queue, not stored on the row.</param>
+/// <param name="SourcePictures">How many of the pictures the draft was read from can be shown; filled when one import is read, not stored on the row.</param>
 public sealed record Import(
     Guid Id,
     Uri? SourceUrl,
@@ -42,7 +43,8 @@ public sealed record Import(
     IReadOnlyList<SkippedEntry>? Skipped = null,
     string? DriveFileId = null,
     int? FoundCount = null,
-    int ChosenCount = 0
+    int ChosenCount = 0,
+    int SourcePictures = 0
 )
 {
     /// <summary>What the queue calls the import: the draft's title, else the title found in the document, else the file name, else the address, else "Pasted text".</summary>

@@ -7956,6 +7956,82 @@
         }
       }
     },
+    "/api/households/{householdId}/imports/{importId}/source-pictures/{index}": {
+      "get": {
+        "tags": [
+          "Imports"
+        ],
+        "summary": "Reads one of the pictures a drafted import was read from, to check the draft against.",
+        "description": "A photo has one picture; a Word file of pictures has each that the model was sent, in the same order; a scanned PDF and every other import have none. The import\u0027s \u0060sourcePictures\u0060 says how many.\nThe answer is the copy the model was sent: upright, sRGB, no metadata, at most 2,000 px on its longest side. The original is never served.\nIt is private to the browser and may be cached for a year: an import\u0027s file never changes.",
+        "operationId": "GetImportSourcePicture",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "importId",
+            "in": "path",
+            "description": "The import\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "description": "The picture\u0027s place, from 0.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The picture.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, no such import in it, or the import has no such picture to show.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households/{householdId}/imports/{importId}/choices": {
       "post": {
         "tags": [
@@ -19019,6 +19095,16 @@
               "string"
             ],
             "description": "The Google Drive file the import was read from. Absent unless the import came from Drive."
+          },
+          "sourcePictures": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many pictures the draft was read from can be shown, each at its source picture address: 1 for a photo, more for a Word file of pictures, 0 for everything else.",
+            "format": "int32",
+            "default": 0
           }
         },
         "description": "An import of a web page, of pasted text or of an uploaded file into a household."

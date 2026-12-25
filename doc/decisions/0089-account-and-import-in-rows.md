@@ -38,4 +38,4 @@ Epic 340, issue 346, the last of six. After [0088](0088-the-week-at-a-glance.md)
 
 Added later: see [0181](0181-one-box-to-bring-in-a-recipe.md): the import page is one box, rows with one button and a bin, and two side panels.
 
-Added later: see [0185](0185-account-people-first-and-rows-that-open-panels.md): the account page shows people first, and the rest in rows that open one side panel.
+Added later: see [0187](0187-account-people-first-and-rows-that-open-panels.md): the account page shows people first, and the rest in rows that open one side panel.

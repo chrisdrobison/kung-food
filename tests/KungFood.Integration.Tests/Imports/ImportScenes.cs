@@ -1,8 +1,11 @@
 using FluentResults;
 using KungFood.Application.Imports;
 using KungFood.Domain.Households;
+using KungFood.Domain.Images;
 using KungFood.Domain.Imports;
 using KungFood.Integration.Tests.UseCases;
+using KungFood.Repositories;
+using KungFood.Testing;
 
 namespace KungFood.Integration.Tests.Imports;
 
@@ -24,6 +27,31 @@ internal static class ImportScenes
 
     public static async Task<Import> StartImportAsync(UseCaseSystem app, Caller caller, Uri url) =>
         (await app.Send<Result<Import>>(new StartImport(caller, url.AbsoluteUri))).Value;
+
+    public static async Task<Import> ImportFileAsync(
+        UseCaseSystem app,
+        Caller caller,
+        byte[] file,
+        string fileName
+    )
+    {
+        var started = await app.Send<Result<Import>>(new StartFileImport(caller, fileName, file));
+        return await WaitUntilSettledAsync(app, caller, started.Value.Id);
+    }
+
+    /// <summary>Makes an upright JPEG; each test uses sizes no other does.</summary>
+    public static async Task<byte[]> CreateJpegAsync(UseCaseSystem app, int width, int height)
+    {
+        var png = GeneratedPictures.CreatePng(width, height);
+        return await app.UsePortAsync<IImageProcessor, byte[]>(async images =>
+        {
+            var made = await images.WriteVariantsAsync(
+                png,
+                [new ImageVariantRequest(ImageVariantFormat.Jpeg, Math.Max(width, height), 85)]
+            );
+            return made.Value![0].Content;
+        });
+    }
 
     public static async Task<Import> WaitUntilSettledAsync(
         UseCaseSystem app,

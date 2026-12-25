@@ -59,3 +59,5 @@ Issue 165. [ADR 0030](0030-importing-an-uploaded-file.md) reads PDF and Word fil
 - Amazon Bedrock, Converse API and its restrictions: https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html and https://docs.aws.amazon.com/bedrock/latest/userguide/inference-api-restrictions.html.
 - OpenAI, Chat Completions reference (`file` and `image_url` content parts): https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create.
 - OpenAI, PDF files: https://developers.openai.com/api/docs/guides/pdf-files; images and vision (resize rules): https://developers.openai.com/api/docs/guides/images-vision.
+
+Added later: see [ADR 0185](0185-show-the-photo-while-checking-an-import.md). Point 15 built no preview; the pictures a photo or Word file was read from are now shown while the import is checked.

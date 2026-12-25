@@ -1,4 +1,4 @@
-# 0185: Account is people first, then rows that open panels
+# 0187: Account is people first, then rows that open panels
 
 Date: 2026-12-24. Status: accepted.
 
