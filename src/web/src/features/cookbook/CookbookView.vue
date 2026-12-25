@@ -317,7 +317,7 @@ async function deleteCookbook() {
         @drop-section="dropSection"
       />
       <template v-else>
-        <CookbookSections :layout="layout">
+        <CookbookSections :layout="layout" :keep="shownId" :remember="`cookbook ${cookbook.id}`">
           <template #recipe="{ recipe }">
             <li
               :data-recipe-id="recipe.id"

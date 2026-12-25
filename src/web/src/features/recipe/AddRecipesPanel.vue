@@ -10,6 +10,7 @@ import { useRecipeSearch } from './useRecipeSearch'
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
+import AppLongRows from '@/ui/AppLongRows.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppSidePanel from '@/ui/AppSidePanel.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
@@ -116,24 +117,26 @@ async function toggle(recipe: RecipeListItem, event: MouseEvent) {
       <p v-else-if="loading" class="text-ink-muted">Loading recipes…</p>
       <p v-else-if="rows.length === 0 && text" class="text-ink-muted">No recipes match that search.</p>
       <ul v-else-if="rows.length > 0" class="divide-y divide-line border-y border-line" data-add-list>
-        <li v-for="recipe in rows" :key="recipe.id" class="flex min-h-17 items-center gap-3 py-2" data-add-row :data-recipe-id="recipe.id">
-          <RecipeThumbnail class="h-11.5! w-13.5!" :household-id="household.householdId" :recipe-id="recipe.id" :title="recipe.title" :photo="recipe.photo" />
-          <span class="min-w-0 flex-1 leading-tight">
-            <span class="block font-semibold [overflow-wrap:anywhere]">{{ recipe.title }}</span>
-            <span v-if="describeTime(recipe)" class="block text-sm text-ink-muted">{{ describeTime(recipe) }}</span>
-          </span>
-          <AppIconButton
-            full
-            :variant="held.has(recipe.id) ? 'primary' : 'secondary'"
-            :icon="held.has(recipe.id) ? 'lucide:check' : 'lucide:plus'"
-            class="shrink-0 rounded-full!"
-            :label="held.has(recipe.id) ? `Take out ${recipe.title}` : `Add ${recipe.title}`"
-            :loading="busy.has(recipe.id)"
-            :disabled="disabled"
-            v-bind="held.has(recipe.id) ? { 'data-recipe-added': '' } : { 'data-recipe-add': '' }"
-            @click="toggle(recipe, $event)"
-          />
-        </li>
+        <AppLongRows v-slot="{ item: recipe }" :items="rows" :label="(recipe) => recipe.title">
+          <li class="flex min-h-17 items-center gap-3 py-2" data-add-row :data-recipe-id="recipe.id">
+            <RecipeThumbnail class="h-11.5! w-13.5!" :household-id="household.householdId" :recipe-id="recipe.id" :title="recipe.title" :photo="recipe.photo" />
+            <span class="min-w-0 flex-1 leading-tight">
+              <span class="block font-semibold [overflow-wrap:anywhere]">{{ recipe.title }}</span>
+              <span v-if="describeTime(recipe)" class="block text-sm text-ink-muted">{{ describeTime(recipe) }}</span>
+            </span>
+            <AppIconButton
+              full
+              :variant="held.has(recipe.id) ? 'primary' : 'secondary'"
+              :icon="held.has(recipe.id) ? 'lucide:check' : 'lucide:plus'"
+              class="shrink-0 rounded-full!"
+              :label="held.has(recipe.id) ? `Take out ${recipe.title}` : `Add ${recipe.title}`"
+              :loading="busy.has(recipe.id)"
+              :disabled="disabled"
+              v-bind="held.has(recipe.id) ? { 'data-recipe-added': '' } : { 'data-recipe-add': '' }"
+              @click="toggle(recipe, $event)"
+            />
+          </li>
+        </AppLongRows>
       </ul>
     </div>
     <template #foot>

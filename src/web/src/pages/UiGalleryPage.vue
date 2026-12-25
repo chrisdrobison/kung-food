@@ -12,6 +12,7 @@ import AppField from '@/ui/AppField.vue'
 import AppFileInput from '@/ui/AppFileInput.vue'
 import AppIconButton from '@/ui/AppIconButton.vue'
 import AppInfo from '@/ui/AppInfo.vue'
+import AppLongRows from '@/ui/AppLongRows.vue'
 import AppMenu from '@/ui/AppMenu.vue'
 import AppMeter from '@/ui/AppMeter.vue'
 import AppNavItem from '@/ui/AppNavItem.vue'
@@ -99,6 +100,8 @@ const choices = [
   { value: 'Out', label: 'Out' },
   { value: 'Cellar', label: 'The shelf by the cellar door', disabled: true },
 ]
+
+const longRows = Array.from({ length: 1000 }, (_, at) => ({ id: String(at), name: `Row ${at + 1}` }))
 </script>
 
 <template>
@@ -327,6 +330,15 @@ const choices = [
           <span class="block aspect-4/3 overflow-hidden rounded-lg"><RecipeCover :title="title" /></span>
           <span class="text-sm">{{ title }}</span>
         </li>
+      </ul>
+    </section>
+    <section class="space-y-3" aria-labelledby="g-long">
+      <h2 id="g-long" class="text-lg font-semibold">Long list</h2>
+      <p class="text-ink-muted">Draws only the rows near the view.</p>
+      <ul class="max-h-60 max-w-md divide-y divide-line overflow-y-auto border-y border-line">
+        <AppLongRows v-slot="{ item }" :items="longRows" :label="(item) => item.name">
+          <li class="flex items-center justify-between py-2">{{ item.name }}<AppButton small variant="quiet" label="Open" /></li>
+        </AppLongRows>
       </ul>
     </section>
     <section class="space-y-3" aria-labelledby="g-nav">

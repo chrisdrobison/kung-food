@@ -29,8 +29,10 @@ import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import AppInfo from '@/ui/AppInfo.vue'
+import AppLongRows from '@/ui/AppLongRows.vue'
 import AppMenu, { type MenuItem } from '@/ui/AppMenu.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
+import { shareDrawnFirst } from '@/ui/drawnFirst'
 import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { useMediaQuery } from '@/ui/useMediaQuery'
@@ -100,6 +102,7 @@ const dinnerPlan = useDinnerPlan(computed(() => sort.value === 'dinner' || panel
 const types = computed(() =>
   groupByType(list.value?.aisles ?? [], (group) => group.items.filter((item) => !item.checked)),
 )
+const drawnFirst = computed(() => shareDrawnFirst(types.value.map((type) => type.things.length)))
 const byDinner = computed(() => groupByDinner(toBuy.value, dinnerPlan.meals.value, dinnerPlan.today.value))
 
 function describePantryShortage(item: ShoppingItemDetail) {
@@ -338,18 +341,18 @@ watch(online, (now) => {
 
         <div v-if="toBuy.length > 0" class="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] items-start gap-x-10 gap-y-6" :class="desktop ? 'mt-8' : ''">
           <template v-if="sort === 'type'">
-            <ShoppingGroup v-for="type in types" :key="type.title" :title="type.title" :left="type.things.length">
-              <ShoppingItemRow
-                v-for="item in type.things"
-                :key="item.id"
-                :item="item"
-                :system="system"
-                :recipes="listRecipes(item)"
-                :words="describePantryShortage(item)"
-                :selected="panelOpen && openId === item.id"
-                @check="(checked) => check(item, checked)"
-                @open="openPanel(item.id)"
-              />
+            <ShoppingGroup v-for="(type, at) in types" :key="type.title" :title="type.title" :left="type.things.length">
+              <AppLongRows v-slot="{ item }" :items="type.things" :label="(item) => item.text" :first="drawnFirst[at]" :keep="openId" remember="shopping">
+                <ShoppingItemRow
+                  :item="item"
+                  :system="system"
+                  :recipes="listRecipes(item)"
+                  :words="describePantryShortage(item)"
+                  :selected="panelOpen && openId === item.id"
+                  @check="(checked) => check(item, checked)"
+                  @open="openPanel(item.id)"
+                />
+              </AppLongRows>
             </ShoppingGroup>
           </template>
           <template v-else>
@@ -371,15 +374,15 @@ watch(online, (now) => {
               />
             </ShoppingGroup>
             <ShoppingGroup v-if="byDinner.rest.length > 0" title="Everything else" :left="byDinner.rest.length">
-              <ShoppingItemRow
-                v-for="item in byDinner.rest"
-                :key="item.id"
-                :item="item"
-                :system="system"
-                :selected="panelOpen && openId === item.id"
-                @check="(checked) => check(item, checked)"
-                @open="openPanel(item.id)"
-              />
+              <AppLongRows v-slot="{ item }" :items="byDinner.rest" :label="(item) => item.text" :keep="openId" remember="shopping">
+                <ShoppingItemRow
+                  :item="item"
+                  :system="system"
+                  :selected="panelOpen && openId === item.id"
+                  @check="(checked) => check(item, checked)"
+                  @open="openPanel(item.id)"
+                />
+              </AppLongRows>
             </ShoppingGroup>
           </template>
         </div>
@@ -392,16 +395,16 @@ watch(online, (now) => {
         <LowFoodChips v-if="!desktop" :foods="lowFoods" class="mt-5" @add="add" />
 
         <ShoppingCart v-if="desktop && inCart.length > 0" v-model:open="cartOpen" class="mt-9" :count="inCart.length" :docked="false" :disabled="working || !online" @put-away="startPuttingAway">
-          <ShoppingItemRow
-            v-for="item in inCart"
-            :key="item.id"
-            :item="item"
-            :system="system"
-            :recipes="listRecipes(item)"
-            :selected="panelOpen && openId === item.id"
-            @check="(checked) => check(item, checked)"
-            @open="openPanel(item.id)"
-          />
+          <AppLongRows v-slot="{ item }" :items="inCart" :label="(item) => item.text" :keep="openId" remember="shopping">
+            <ShoppingItemRow
+              :item="item"
+              :system="system"
+              :recipes="listRecipes(item)"
+              :selected="panelOpen && openId === item.id"
+              @check="(checked) => check(item, checked)"
+              @open="openPanel(item.id)"
+            />
+          </AppLongRows>
         </ShoppingCart>
       </div>
 
@@ -412,16 +415,16 @@ watch(online, (now) => {
         data-shopping-dock
       >
         <ShoppingCart v-if="inCart.length > 0" v-model:open="cartOpen" class="pb-1" :count="inCart.length" docked :disabled="working || !online" @put-away="startPuttingAway">
-          <ShoppingItemRow
-            v-for="item in inCart"
-            :key="item.id"
-            :item="item"
-            :system="system"
-            :recipes="listRecipes(item)"
-            :selected="panelOpen && openId === item.id"
-            @check="(checked) => check(item, checked)"
-            @open="openPanel(item.id)"
-          />
+          <AppLongRows v-slot="{ item }" :items="inCart" :label="(item) => item.text" :keep="openId" remember="shopping">
+            <ShoppingItemRow
+              :item="item"
+              :system="system"
+              :recipes="listRecipes(item)"
+              :selected="panelOpen && openId === item.id"
+              @check="(checked) => check(item, checked)"
+              @open="openPanel(item.id)"
+            />
+          </AppLongRows>
         </ShoppingCart>
         <ShoppingAddBox v-model="text" :class="inCart.length > 0 ? '' : 'pt-2'" :loading="working" :quiet="items.length > 0 && toBuy.length === 0" @add="add()" />
       </div>

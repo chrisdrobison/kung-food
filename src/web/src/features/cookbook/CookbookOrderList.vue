@@ -22,7 +22,11 @@ const root = ref<HTMLElement | null>(null)
 
 const findDragHandle = (id: string) => root.value?.querySelector<HTMLElement>(`[data-sort-id="${id}"] [data-sort-handle]`)
 
+/** The recipe last moved with the keyboard, which takes the focus where it lands. */
+const movedId = ref<string | null>(null)
+
 async function stepRecipe(id: string, delta: Delta) {
+  movedId.value = id
   const focused = document.activeElement as HTMLElement | null
   if (props.step(id, delta)) {
     await nextTick()
@@ -49,12 +53,13 @@ async function handleSectionKeydown(event: KeyboardEvent, id: string) {
       :list-id="LOOSE"
       :recipes="layout.loose"
       :cookbook-id="cookbookId"
+      :keep="movedId"
       @drop="emit('drop', $event)"
       @step="stepRecipe"
     />
     <template v-else>
       <p class="mb-1 font-semibold text-ink-muted" data-order-none>No section</p>
-      <CookbookOrderRows :list-id="LOOSE" :recipes="layout.loose" :cookbook-id="cookbookId" @drop="emit('drop', $event)" @step="stepRecipe" />
+      <CookbookOrderRows :list-id="LOOSE" :recipes="layout.loose" :cookbook-id="cookbookId" :keep="movedId" @drop="emit('drop', $event)" @step="stepRecipe" />
       <AppSortable kind="cookbook-section" list-id="cookbook-sections" class="mt-4 space-y-4" @move="emit('dropSection', $event)">
         <section
           v-for="(section, at) in layout.sections"
@@ -71,7 +76,7 @@ async function handleSectionKeydown(event: KeyboardEvent, id: string) {
             />
             <h2 class="min-w-0 break-words font-semibold" data-section-name>{{ section.name }}</h2>
           </div>
-          <CookbookOrderRows :list-id="section.id" :recipes="section.recipes" :cookbook-id="cookbookId" @drop="emit('drop', $event)" @step="stepRecipe" />
+          <CookbookOrderRows :list-id="section.id" :recipes="section.recipes" :cookbook-id="cookbookId" :keep="movedId" @drop="emit('drop', $event)" @step="stepRecipe" />
         </section>
       </AppSortable>
     </template>

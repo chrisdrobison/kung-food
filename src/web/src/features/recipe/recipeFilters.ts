@@ -82,6 +82,14 @@ export function countByCookbook(recipes: readonly RecipeListItem[], filters: Rec
 
 /** How many recipes each tag would show on top of what is chosen, by tag key. */
 export function countByTag(recipes: readonly RecipeListItem[], filters: RecipeFilters, fits: Fits, labels: readonly string[]): Map<string, number> {
-  const shown = filterRecipes(recipes, filters, fits)
-  return new Map(labels.map(buildTagKey).map((key) => [key, shown.filter((recipe) => hasEveryTag(recipe.tags, [key])).length]))
+  const counts = new Map(labels.map((label) => [buildTagKey(label), 0]))
+  const keys = new Map<string, string>()
+  const findKey = (label: string) => {
+    const key = keys.get(label) ?? buildTagKey(label)
+    keys.set(label, key)
+    return key
+  }
+  for (const recipe of filterRecipes(recipes, filters, fits))
+    for (const key of new Set((recipe.tags ?? []).map(findKey))) if (counts.has(key)) counts.set(key, counts.get(key)! + 1)
+  return counts
 }

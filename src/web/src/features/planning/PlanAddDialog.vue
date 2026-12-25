@@ -5,6 +5,7 @@ import { pickerSearchMaxLength, useRecipePicker } from '@/features/recipe/useRec
 import AppAlert from '@/ui/AppAlert.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
+import AppLongRows from '@/ui/AppLongRows.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import { findLeftoverSources } from './plannedMeals'
 import { formatDayInWords } from './weekDates'
@@ -55,17 +56,19 @@ async function choose(meal: NewPlannedMeal) {
       <p v-else-if="loading" class="text-ink-muted">Loading recipes…</p>
       <p v-else-if="text && rows.length === 0" class="text-ink-muted">No recipes match that search.</p>
       <ul v-else class="grid gap-2">
-        <li v-for="recipe in rows" :key="recipe.id">
-          <AppButton
-            variant="secondary"
-            class="w-full justify-start!"
-            :label="recipe.title"
-            :disabled="working"
-            :data-recipe-id="recipe.id"
-            data-plan-add-result
-            @click="choose({ day, kind: 'Recipe', recipeId: recipe.id })"
-          />
-        </li>
+        <AppLongRows v-slot="{ item: recipe }" :items="rows" :label="(recipe) => recipe.title">
+          <li>
+            <AppButton
+              variant="secondary"
+              class="w-full justify-start!"
+              :label="recipe.title"
+              :disabled="working"
+              :data-recipe-id="recipe.id"
+              data-plan-add-result
+              @click="choose({ day, kind: 'Recipe', recipeId: recipe.id })"
+            />
+          </li>
+        </AppLongRows>
       </ul>
     </div>
     <template #actions>

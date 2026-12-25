@@ -262,7 +262,7 @@ const findRecipeAddress = (id: string) => `/cookbooks/shared/${props.cookbook.id
         @drop="drop"
         @drop-section="dropSection"
       />
-      <CookbookSections v-else :layout="layout" hide-empty>
+      <CookbookSections v-else :layout="layout" hide-empty :keep="shownId" :remember="`cookbook ${cookbook.id}`">
         <template #recipe="{ recipe }">
           <li
             :data-recipe-id="recipe.id"
