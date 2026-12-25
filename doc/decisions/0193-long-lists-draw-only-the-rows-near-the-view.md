@@ -17,9 +17,27 @@ The Recipes page put every card in the page at once. With 1000 recipes, a produc
 ## Why
 
 1. Drawing was nearly all of the cost; the recipe list is one answer of the API and is quick.
-2. A real `li` with the title keeps the browser's find in page, the number of items a screen reader says, and the length of the page. A list that only holds the visible rows (such as TanStack Virtual) loses the first two and needs rows of known height, which cards are not.
+2. A real `li` with the title keeps the browser's find in page and the number of items a screen reader says, with no extra attributes.
 3. Drawing the rest in growing batches ends with the same 17,000 elements, which each later change has to go through.
 4. Loading the recipes in pages would move the search, filters and counts to the server, for no gain in speed.
+
+## Considered: Nuxt UI's `ScrollArea`
+
+Nuxt UI has virtual scrolling, built on TanStack Virtual, in `ScrollArea` and in its table, tree and pickers. Recipes was built with `ScrollArea` and compared on 1000 recipes, in production builds in Chrome.
+
+| | `ScrollArea`, tuned | `AppLongRows` |
+|---|---|---|
+| Open Recipes, phone profile slowed four times, longest block | 66 ms | 120 ms |
+| Clear a search, same profile | about 60 ms | about 95 ms |
+| Titles find in page can see | 40 of 1000 | 1000 of 1000 |
+| Back from a recipe | exact | exact |
+| Place after a reload | 26 to 116 px off | 0 to 7 px off |
+
+It was not chosen:
+
+1. Find in page sees only the drawn cards.
+2. It took about 100 lines of our own for Recipes alone: to follow the scrolling of the page (on a phone the list went blank without it), to give it a whole row of cards at a time (its own columns left the rows uneven), and to remember heights for going back.
+3. It places `div`s by position, so the cookbook order list would need its dragging reworked. That was not tried. Two ways to draw long lists would cost more than the 50 ms they save.
 
 ## Costs accepted
 
