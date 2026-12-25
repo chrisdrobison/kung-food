@@ -48,14 +48,13 @@ afterEach(() => {
 })
 
 describe('storage on the account page', () => {
-  it('says what the household has stored in one row, after model usage', async () => {
+  it('says what the household has stored in one row, before model usage', async () => {
     const app = await open()
 
-    expect(section(app).querySelector('h2')!.textContent).toBe('Storage')
-    expect(readText(section(app).querySelector('li'))).toContain('Photos and files')
+    expect(readText(section(app))).toContain('Photos and files')
     expect(usedWords(app)).toBe('212 MB of 1 GB')
     expect(section(app).getAttribute('data-state')).toBe('ready')
-    expect(section(app).previousElementSibling?.hasAttribute('data-model-usage')).toBe(true)
+    expect(section(app).nextElementSibling?.hasAttribute('data-model-usage')).toBe(true)
   })
 
   it('says only what is stored when the household has no limit', async () => {
@@ -86,7 +85,7 @@ describe('storage on the account page', () => {
     const app = await open(() => new Promise<Response>(() => undefined), false)
 
     expect(section(app).getAttribute('data-state')).toBe('loading')
-    expect(readText(section(app).querySelector('li'))).toContain('Loading…')
+    expect(readText(section(app))).toContain('Loading…')
   })
 
   it('says it needs a connection when the browser is offline and nothing has come', async () => {
@@ -95,7 +94,7 @@ describe('storage on the account page', () => {
     const app = await open(() => new Promise<Response>(() => undefined), false)
 
     expect(section(app).getAttribute('data-state')).toBe('offline')
-    expect(readText(section(app).querySelector('li'))).toContain('Storage needs a connection.')
+    expect(readText(section(app))).toContain('Needs a connection')
   })
 
   it('says it could not be loaded when the server cannot be reached', async () => {
@@ -104,7 +103,7 @@ describe('storage on the account page', () => {
     })
 
     expect(section(app).getAttribute('data-state')).toBe('failed')
-    expect(usedWords(app)).toBe('Could not load storage.')
+    expect(usedWords(app)).toBe('Could not load')
   })
 })
 

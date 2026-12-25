@@ -1,6 +1,8 @@
-import { computed, onScopeDispose, ref, shallowRef } from 'vue'
+import { computed, onScopeDispose, ref, shallowReactive, shallowRef, type UnwrapNestedRefs } from 'vue'
 import type { ArchiveRestoreDetail } from '@/api'
+import { useHouseholdStore } from '@/features/household/useHouseholdStore'
 import { type Failure, toFailure } from '@/features/recipe/recipeSource'
+import { useAppToast } from '@/ui/useAppToast'
 import { getArchiveRefusal, loadArchiveRestore, loadLatestArchiveRestore, isSettled, startArchiveRestoreOf } from './archiveRestore'
 
 export const archivePollIntervalMs = 1500
@@ -10,6 +12,14 @@ interface Options {
   load?: (restoreId: string) => Promise<ArchiveRestoreDetail>
   latest?: () => Promise<ArchiveRestoreDetail | null>
   intervalMs?: number
+  openHousehold?: () => string
+  /** Tells of an upload that failed after another household was opened. */
+  report?: (fileName: string, words: string) => void
+}
+
+function makeUploadReport() {
+  const toast = useAppToast()
+  return (fileName: string, words: string) => toast.fail(words, `${fileName} was not brought in`)
 }
 
 /** The household's latest archive restore: found again on return, started from a file, read again until it settles or the page is left. */
@@ -19,10 +29,16 @@ export function useArchiveRestore(options: Options = {}) {
     load = loadArchiveRestore,
     latest = loadLatestArchiveRestore,
     intervalMs = archivePollIntervalMs,
+    openHousehold = () => useHouseholdStore().householdId ?? '',
+    report = makeUploadReport(),
   } = options
   const restore = shallowRef<ArchiveRestoreDetail | null>(null)
   const failure = ref<Failure | null>(null)
-  const starting = ref(false)
+  const uploads = shallowReactive(new Map<string, string>())
+  /** The name of the file being sent for the household open now. */
+  const sending = computed(() => uploads.get(openHousehold()) ?? null)
+  const starting = computed(() => sending.value !== null)
+  let left = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let run = 0
 
@@ -46,6 +62,7 @@ export function useArchiveRestore(options: Options = {}) {
   }
 
   async function resume() {
+    if (starting.value) return
     stop()
     const mine = run
     try {
@@ -60,32 +77,49 @@ export function useArchiveRestore(options: Options = {}) {
   }
 
   async function begin(file: File) {
+    const householdId = openHousehold()
+    if (uploads.has(householdId)) return
+    failure.value = null
     const refusal = getArchiveRefusal(file)
     if (refusal) {
       failure.value = { kind: 'problem', message: refusal }
       return
     }
     stop()
-    const mine = run
-    starting.value = true
-    failure.value = null
+    uploads.set(householdId, file.name)
+    let started: ArchiveRestoreDetail
     try {
-      const started = await start(file)
-      if (mine !== run) return
-      restore.value = started
+      started = await start(file)
     } catch (error) {
-      if (mine !== run) return
-      failure.value = toFailure(error)
+      uploads.delete(householdId)
+      if (left) return
+      if (openHousehold() === householdId) failure.value = toFailure(error)
+      else report(file.name, toFailure(error).message)
       return
-    } finally {
-      if (mine === run) starting.value = false
     }
-    void poll(mine)
+    uploads.delete(householdId)
+    if (left || openHousehold() !== householdId) return
+    stop()
+    restore.value = started
+    void poll(run)
   }
 
   const running = computed(() => !!restore.value && !isSettled(restore.value))
 
-  onScopeDispose(stop)
+  /** Forgets one household's restore and upload, then finds the latest of the household now open. */
+  function reset() {
+    stop()
+    restore.value = null
+    failure.value = null
+    void resume()
+  }
+
+  onScopeDispose(() => {
+    left = true
+    stop()
+  })
   void resume()
-  return { restore, failure, starting, running, begin }
+  return { restore, failure, sending, starting, running, begin, resume, reset }
 }
+
+export type ArchiveRestore = UnwrapNestedRefs<ReturnType<typeof useArchiveRestore>>

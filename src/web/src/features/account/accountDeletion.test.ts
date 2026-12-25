@@ -88,13 +88,11 @@ afterEach(() => {
 })
 
 describe('deleting your own account', () => {
-  it('has a section at the bottom of the account page with one sentence and the button', async () => {
+  it('is a button at the foot of the page, with nothing said of households on the page', async () => {
     const app = await openOwnAccountPage()
-    const sections = [...app.root.querySelectorAll('main h2')].map((h) => h.textContent)
 
-    expect(sections.at(-1)).toBe('Delete your account')
-    expect(section(app).textContent).toContain('What you made stays with your households.')
     expect(section(app).querySelector('button')!.textContent).toContain('Delete account')
+    expect(app.root.textContent).not.toContain('What you made stays with your households.')
   })
 
   it('says what goes at once and lists the households deleted with it', async () => {
@@ -105,6 +103,7 @@ describe('deleting your own account', () => {
     await vi.waitFor(() => expect(readDialogText()).toContain('Also deleted'))
 
     expect(readDialogText()).toContain('Delete your account?')
+    expect(readDialogText()).toContain('What you made stays with your households.')
     expect(readDialogText()).toContain('Your sign-ins, access tokens and connections are deleted at once. This cannot be undone.')
     expect(readDialogText()).toContain('Also deleted, since you are the only member: The Smiths, Weekend cabin.')
     expect(readDialogText()).toContain('Type your email to confirm')
@@ -220,6 +219,7 @@ describe('deleting an account as an admin', () => {
     await vi.waitFor(() => expect(readDialogText()).toContain('Also deleted'))
 
     expect(readDialogText()).toContain('Delete ben@example.test?')
+    expect(readDialogText()).not.toContain('What you made stays with your households.')
     expect(readDialogText()).toContain('Their sign-ins, access tokens and connections are deleted at once. This cannot be undone.')
     expect(readDialogText()).toContain('Also deleted, since they are the only member: The Smiths.')
     expect(readDialogText()).toContain('Type ben@example.test to confirm')

@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { closePanel, findPanel, openPanel } from '@/test/accountPage'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
-import { clickElement, readText } from '@/test/queries'
+import { readText } from '@/test/queries'
 
 const base = `/api/households/${householdId}`
 
@@ -13,6 +14,7 @@ type Answer = (request: Request) => Response | Promise<Response>
 let current: typeof household
 let sent: unknown[]
 let browser: ReturnType<typeof stubPasskeyBrowser>
+let mounted: { unmount: () => void; stop: () => void } | null = null
 
 async function open(role: 'Owner' | 'Member' = 'Owner', extra: Record<string, Answer> = {}) {
   current = { ...household, name: 'Coles', role }
@@ -31,21 +33,23 @@ async function open(role: 'Owner' | 'Member' = 'Owner', extra: Record<string, An
     ...extra,
   }
   const app = await mountRoutedApp('/account', answers, true)
-  await vi.waitFor(() => expect(app.root.querySelector('[data-household-name]')).not.toBeNull())
+  mounted = app
+  await openPanel(app, 'household')
   return app
 }
 
 type Mounted = Awaited<ReturnType<typeof open>>
 
-const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-household]')!
-const input = (app: Mounted) => app.root.querySelector<HTMLInputElement>('input[data-household-name-input]')!
+const section = () => findPanel()!.querySelector<HTMLElement>('[data-household]')!
+const input = () => section().querySelector<HTMLInputElement>('input[data-household-name-input]')!
+const rowName = (app: Mounted) => readText(app.root.querySelector('[data-account-row="household"] [data-row-value]'))
 
-async function rename(app: Mounted, name: string) {
-  clickElement(section(app).querySelector('[data-household-rename]'))
-  await vi.waitFor(() => expect(input(app)).not.toBeNull())
-  app.type(input(app), name)
-  clickElement(section(app).querySelector('[data-household-save]'))
+function typeName(app: Mounted, name: string) {
+  input().focus()
+  app.type(input(), name)
 }
+
+const pressKey = (key: string) => input().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
 
 beforeEach(() => {
   localStorage.clear()
@@ -54,91 +58,120 @@ beforeEach(() => {
   sent = []
 })
 afterEach(() => {
+  mounted?.stop()
+  mounted?.unmount()
+  mounted = null
   vi.unstubAllGlobals()
   browser.restore()
 })
 
 describe('the household name, on the account page', () => {
-  it('lets an owner rename it, sending the trimmed name and showing the new one', async () => {
+  it('lets an owner rename it, sending the trimmed name once and showing the new one in the row', async () => {
     const app = await open()
-    expect(readText(section(app).querySelector('[data-household-name]'))).toBe('Coles')
+    expect(input().value).toBe('Coles')
 
-    await rename(app, '  The Coles  ')
-    await vi.waitFor(() => expect(readText(section(app).querySelector('[data-household-name]'))).toBe('The Coles'))
+    typeName(app, '  The Coles  ')
+    pressKey('Enter')
+    input().blur()
 
+    await vi.waitFor(() => expect(rowName(app)).toBe('The Coles'))
+    await app.settle()
     expect(sent).toEqual([{ name: 'The Coles' }])
-    expect(section(app).querySelector('[data-household-name-input]')).toBeNull()
-    app.stop()
   })
 
-  it('opens the rename from an icon button named for the household, with Save and Cancel only while it is open', async () => {
+  it('saves the name when the panel is closed', async () => {
     const app = await open()
-    const rename = section(app).querySelector<HTMLButtonElement>('[data-household-rename]')!
 
-    expect(rename.getAttribute('aria-label')).toBe('Rename the household')
-    expect(rename.textContent?.trim()).toBe('')
-    expect(section(app).querySelector('[data-household-save]')).toBeNull()
-    clickElement(rename)
-    await vi.waitFor(() => expect(section(app).querySelector('[data-household-save]')).not.toBeNull())
-    expect(section(app).querySelector('[data-household-cancel]')).not.toBeNull()
-    expect(readText(section(app))).not.toContain('Up to 100 characters')
-    clickElement(section(app).querySelector('[data-household-cancel]'))
-    await vi.waitFor(() => expect(section(app).querySelector('[data-household-save]')).toBeNull())
-    await vi.waitFor(() => expect(document.activeElement).toBe(section(app).querySelector('[data-household-rename]')))
-    app.stop()
+    typeName(app, 'The Coles')
+    await closePanel()
+
+    await vi.waitFor(() => expect(rowName(app)).toBe('The Coles'))
+    expect(sent).toHaveLength(1)
   })
 
-  it('shows a member who is not an owner the name and no way to change it', async () => {
-    const app = await open('Member')
+  it('shows a member who is not an owner the name as text', async () => {
+    await open('Member')
 
-    expect(readText(section(app).querySelector('[data-household-name]'))).toBe('Coles')
-    expect(section(app).querySelector('[data-household-rename]')).toBeNull()
-    expect(section(app).querySelector('[data-household-offline]')).toBeNull()
-    app.stop()
+    expect(readText(section().querySelector('[data-household-name]'))).toBe('Coles')
+    expect(section().querySelector('input[data-household-name-input]')).toBeNull()
+    expect(section().querySelector('[data-household-offline]')).toBeNull()
   })
 
   it('does not send an empty or too long name and says why beside the field', async () => {
     const app = await open()
 
-    await rename(app, '   ')
-    await vi.waitFor(() => expect(readText(section(app))).toContain('A household needs a name.'))
-    app.type(input(app), 'x'.repeat(101))
-    clickElement(section(app).querySelector('[data-household-save]'))
-    await vi.waitFor(() => expect(readText(section(app))).toContain("A household's name is at most 100 characters."))
+    typeName(app, '   ')
+    pressKey('Enter')
+    await vi.waitFor(() => expect(readText(section())).toContain('A household needs a name.'))
+    typeName(app, 'x'.repeat(101))
+    pressKey('Enter')
+    await vi.waitFor(() => expect(readText(section())).toContain("A household's name is at most 100 characters."))
 
     expect(sent).toEqual([])
-    app.stop()
   })
 
   it('shows what the server refused beside the field and keeps what was typed', async () => {
     const app = await open('Owner', { [`PUT ${base}`]: () => makeProblemResponse(400, 'household-name-missing', 'A household needs a name.') })
 
-    await rename(app, 'The Coles')
-    await vi.waitFor(() => expect(readText(section(app))).toContain('A household needs a name.'))
+    typeName(app, 'The Coles')
+    pressKey('Enter')
 
-    expect(input(app).value).toBe('The Coles')
-    app.stop()
+    await vi.waitFor(() => expect(readText(section())).toContain('A household needs a name.'))
+    expect(input().value).toBe('The Coles')
   })
 
   it('says what the server refused when the owner is no longer one, and keeps the name', async () => {
     const app = await open('Owner', { [`PUT ${base}`]: () => makeProblemResponse(403, 'owner-only', 'Only an owner of the household may rename it.') })
 
-    await rename(app, 'The Coles')
-    await expectToast('Only an owner of the household may rename it.')
+    typeName(app, 'The Coles')
+    pressKey('Enter')
 
-    app.stop()
+    await expectToast('Only an owner of the household may rename it.')
+    expect(rowName(app)).toBe('Coles')
+    await vi.waitFor(() => expect(input().value).toBe('Coles'))
   })
 
   it('cannot be renamed offline, and still shows the name', async () => {
-    const app = await open()
+    await open()
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
     window.dispatchEvent(new Event('offline'))
 
-    await vi.waitFor(() => expect(section(app).querySelector('[data-household-offline]')).not.toBeNull())
+    await vi.waitFor(() => expect(section().querySelector('[data-household-offline]')).not.toBeNull())
 
-    expect(readText(section(app).querySelector('[data-household-offline]'))).toBe('Changing the household needs a connection.')
-    expect(readText(section(app).querySelector('[data-household-name]'))).toBe('Coles')
-    expect(section(app).querySelector<HTMLButtonElement>('[data-household-rename]')!.disabled).toBe(true)
-    app.stop()
+    expect(readText(section().querySelector('[data-household-offline]'))).toBe('Changing the household needs a connection.')
+    expect(input().value).toBe('Coles')
+    expect(input().disabled).toBe(true)
+  })
+})
+
+describe('two renames of the household', () => {
+  it('sends the second only once the first is answered, also with the panel closed and opened between', async () => {
+    const held: (() => void)[] = []
+    const app = await open('Owner', {
+      [`PUT ${base}`]: async (request) => {
+        const body = await request.json()
+        sent.push(body)
+        return new Promise<Response>((answer) =>
+          held.push(() => {
+            current = { ...current, name: String(body.name) }
+            answer(Response.json(current))
+          }),
+        )
+      },
+    })
+    typeName(app, 'First')
+    await closePanel()
+    await openPanel(app, 'household')
+    typeName(app, 'Second')
+    pressKey('Enter')
+    await app.settle()
+    expect(sent).toEqual([{ name: 'First' }])
+
+    held[0]!()
+    await vi.waitFor(() => expect(held).toHaveLength(2))
+    held[1]!()
+
+    await vi.waitFor(() => expect(rowName(app)).toBe('Second'))
+    expect(input().value).toBe('Second')
   })
 })

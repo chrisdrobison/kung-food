@@ -68,7 +68,7 @@ A cookbook is a named, ordered collection of a household's recipes: a name of 1 
 
 ## Eaters
 
-Every member is an eater, and an eater with no login, such as a child, is added, renamed and removed on `/account` under "People who eat here". Removing one deletes their foods and leaves their cook log verdicts under their name. See [ADR 0057](../decisions/0057-foods-an-eater-does-not-eat.md) and [ADR 0058](../decisions/0058-eaters-in-the-web-app.md).
+Every member is an eater, and an eater with no login, such as a child, is added, renamed and removed on `/account` under "Who you cook for". Removing one deletes their foods and leaves their cook log verdicts under their name. See [ADR 0057](../decisions/0057-foods-an-eater-does-not-eat.md) and [ADR 0058](../decisions/0058-eaters-in-the-web-app.md).
 
 ## Cook log
 

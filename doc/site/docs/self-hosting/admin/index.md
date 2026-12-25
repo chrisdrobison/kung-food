@@ -31,7 +31,7 @@ It reports whether the account was promoted, was already an admin, or doesn't ex
 
 ## Admin pages
 
-Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Your account** on all screen sizes. Both open `/admin`. The admin pages are blue where the rest of the app is green. From 1024 px they have their own sidebar, with the server's address under **Admin** and **Back to Kung Food** at the foot; narrower, a top bar and a tab bar.
+Admins see an **Admin** link at the bottom of the sidebar on desktop and on **Account** on all screen sizes. Both open `/admin`. The admin pages are blue where the rest of the app is green. From 1024 px they have their own sidebar, with the server's address under **Admin** and **Back to Kung Food** at the foot; narrower, a top bar and a tab bar.
 
 ![The admin Overview page](@site/screenshots/579-admin/overview-desktop.webp)
 

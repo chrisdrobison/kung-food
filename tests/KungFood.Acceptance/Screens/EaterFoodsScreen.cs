@@ -8,15 +8,9 @@ public sealed class EaterFoodsScreen(Device device)
 {
     public async Task MarkAllergicAsync(string eater, string food)
     {
-        await MoreMenu.ChooseAsync(
-            device,
-            device.Page.Locator("[data-eaters]"),
-            $"More for {eater}",
-            $"Foods {eater} does not eat"
-        );
-        var dialog = device.Page.GetByRole(AriaRole.Dialog);
-        await dialog.GetByLabel($"Find a food {eater} does not eat").FillAsync(food);
-        var result = dialog.Locator($"[data-eater-food-result][data-food='{food}']");
+        var panel = await AccountPanels.OpenPersonAsync(device, eater);
+        await panel.GetByLabel("Add a food").FillAsync(food);
+        var result = panel.Locator($"[data-eater-food-result][data-food='{food}']");
         await Expect(result).ToBeVisibleAsync();
         await device.Page.RunAndWaitForResponseAsync(
             () => result.Locator("[data-eater-food-add-allergy]").ClickAsync(),
@@ -24,9 +18,8 @@ public sealed class EaterFoodsScreen(Device device)
                 response.Url.EndsWith("/foods", StringComparison.Ordinal)
                 && response.Request.Method == "PUT"
         );
-        await Expect(dialog.Locator($"[data-eater-food][data-food='{food}'][data-kind='Allergy']"))
+        await Expect(panel.Locator($"[data-eater-food][data-food='{food}'][data-kind='Allergy']"))
             .ToBeVisibleAsync();
-        await dialog.Locator("[data-eater-foods-close]").ClickAsync();
-        await Expect(dialog).ToHaveCountAsync(0);
+        await AccountPanels.CloseAsync(device);
     }
 }

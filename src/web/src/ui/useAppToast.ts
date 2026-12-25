@@ -2,6 +2,7 @@ import { useToast } from '@nuxt/ui/composables/useToast'
 
 const ERROR_DURATION = 8000
 const ACTION_DURATION = 8000
+const WRAP = '[overflow-wrap:anywhere]'
 const ACTION_CLASS = 'kf-hit min-h-(--kf-control-sm) px-(--kf-px) text-(length:--kf-control-sm-text)'
 
 /** The toast offering to undo the last change; one for the whole app. */
@@ -16,6 +17,7 @@ export function useAppToast() {
       title,
       actions: action ? [{ label: action.label, color: 'neutral', variant: 'outline', class: ACTION_CLASS, onClick: action.run }] : undefined,
       duration: action ? ACTION_DURATION : undefined,
+      ui: { title: WRAP },
     }).id
 
   /** Tells of something that did not work: read out at once, and shown for longer. */
@@ -27,7 +29,7 @@ export function useAppToast() {
       icon: 'lucide:triangle-alert',
       type: 'foreground',
       duration: ERROR_DURATION,
-      ui: { description: 'whitespace-pre-line' },
+      ui: { title: WRAP, description: `whitespace-pre-line ${WRAP}` },
     }).id
 
   /** Takes away the waiting offer to undo; given an offer's id, only if it is still that one. */

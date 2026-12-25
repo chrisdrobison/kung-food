@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cook, makeProblemResponse, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household, householdId } from '@/test/recipeFakes'
+import { closePanel, findAsk, findPanel, openPanel } from '@/test/accountPage'
 import { expectToast } from '@/test/toasts'
 import { stubViewport } from '@/test/viewport'
 import { readText } from '@/test/queries'
@@ -18,6 +19,7 @@ type Role = 'Owner' | 'Member'
 
 let open: (typeof first)[]
 let browser: ReturnType<typeof stubPasskeyBrowser>
+let mounted: { unmount: () => void; stop: () => void } | null = null
 
 const makeWithRole = (mine: Role) => ({
   ...household,
@@ -48,15 +50,15 @@ async function mount(mine: Role, extra: Record<string, Answer> = {}) {
     ...extra,
   }
   const app = await mountRoutedApp('/account', answers, true)
-  await vi.waitFor(() => expect(app.root.querySelector('[data-household-member]')).not.toBeNull())
+  mounted = app
+  await openPanel(app, 'household')
+  await vi.waitFor(() => expect(findPanel()!.querySelector('[data-household-member]')).not.toBeNull())
   return app
 }
 
-type Mounted = Awaited<ReturnType<typeof mount>>
-
-const invitations = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-invitations]')
-const findAllRows = (app: Mounted) => [...app.root.querySelectorAll('[data-invitation] > span')].map(readText)
-const invite = (app: Mounted) => app.root.querySelector<HTMLButtonElement>('[data-invitation-make]')!
+const invitations = () => findPanel()!.querySelector<HTMLElement>('[data-invitations]')
+const findAllRows = () => [...findPanel()!.querySelectorAll('[data-invitation] > span')].map(readText)
+const invite = () => findPanel()!.querySelector<HTMLButtonElement>('[data-invitation-make]')!
 
 beforeEach(() => {
   localStorage.clear()
@@ -65,96 +67,103 @@ beforeEach(() => {
   browser = stubPasskeyBrowser()
 })
 afterEach(() => {
+  mounted?.stop()
+  mounted?.unmount()
+  mounted = null
   vi.unstubAllGlobals()
   browser.restore()
 })
 
 describe('invitation links, on the account page', () => {
   it('lists the open invitations oldest first, each with who made it and the day it stops working', async () => {
-    const app = await mount('Owner')
-    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(3))
+    await mount('Owner')
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(3))
 
-    expect(findAllRows(app)).toEqual([
+    expect(findAllRows()).toEqual([
       'Link from Ana, works until 19 December',
       'Link from Ben, works until 21 December',
       'Link, works until 22 December',
     ])
-    app.stop()
   })
 
   it('makes a link on request and shows it once, with how long it works, and adds it to the list', async () => {
-    const app = await mount('Owner')
-    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(3))
+    await mount('Owner')
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(3))
 
-    invite(app).click()
+    invite().click()
 
-    await vi.waitFor(() => expect(app.root.querySelector('[data-invitation-link]')).not.toBeNull())
-    const field = app.root.querySelector<HTMLInputElement>('[data-invitation-link]')!
+    await vi.waitFor(() => expect(findPanel()!.querySelector('[data-invitation-link]')).not.toBeNull())
+    const field = findPanel()!.querySelector<HTMLInputElement>('[data-invitation-link]')!
     expect(field.value).toBe(`${window.location.origin}/households/join#${token}`)
     expect(field.readOnly).toBe(true)
-    expect(readText(invitations(app))).toContain('It works once, for 7 days. You will not see it again.')
-    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(4))
-    expect(findAllRows(app)[3]).toBe('Link from Ana, works until 26 December')
-    app.stop()
+    expect(readText(invitations())).toContain('It works once, for 7 days. You will not see it again.')
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(4))
+    expect(findAllRows()[3]).toBe('Link from Ana, works until 26 December')
+  })
+
+  it('keeps the link made while the panel is closed and opened again', async () => {
+    const app = await mount('Owner')
+    invite().click()
+    await vi.waitFor(() => expect(findPanel()!.querySelector('[data-invitation-link]')).not.toBeNull())
+
+    await closePanel()
+    await openPanel(app, 'household')
+
+    expect(findPanel()!.querySelector<HTMLInputElement>('[data-invitation-link]')!.value).toBe(`${window.location.origin}/households/join#${token}`)
   })
 
   it('copies the link to the clipboard', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
-    const app = await mount('Owner')
+    await mount('Owner')
 
-    invite(app).click()
-    await vi.waitFor(() => expect(app.root.querySelector('[data-invitation-link]')).not.toBeNull())
-    app.root.querySelector<HTMLButtonElement>('[data-invitation-copy]')!.click()
+    invite().click()
+    await vi.waitFor(() => expect(findPanel()!.querySelector('[data-invitation-link]')).not.toBeNull())
+    findPanel()!.querySelector<HTMLButtonElement>('[data-invitation-copy]')!.click()
 
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/households/join#${token}`))
-    app.stop()
   })
 
   it('withdraws a link at once, without asking, and takes its row away', async () => {
-    const app = await mount('Owner')
-    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(3))
-    const withdraw = app.root.querySelector<HTMLButtonElement>('[data-invitation] button')!
+    await mount('Owner')
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(3))
+    const withdraw = findPanel()!.querySelector<HTMLButtonElement>('[data-invitation] button')!
     expect(withdraw.getAttribute('aria-label')).toBe('Withdraw this link')
 
     withdraw.click()
 
-    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(2))
-    expect(findAllRows(app)[0]).toContain('Link from Ben')
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
-    app.stop()
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(2))
+    expect(findAllRows()[0]).toContain('Link from Ben')
+    expect(findAsk()).toBeNull()
   })
 
   it('shows what the server refused', async () => {
-    const app = await mount('Owner', { [`POST ${base}/invitations`]: () => makeProblemResponse(403, 'not-an-owner', 'Only an owner can invite people.') })
-    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(3))
+    await mount('Owner', { [`POST ${base}/invitations`]: () => makeProblemResponse(403, 'not-an-owner', 'Only an owner can invite people.') })
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(3))
 
-    invite(app).click()
+    invite().click()
 
     await expectToast('Only an owner can invite people.')
-    expect(app.root.querySelector('[data-invitation-link]')).toBeNull()
-    app.stop()
+    expect(findPanel()!.querySelector('[data-invitation-link]')).toBeNull()
   })
 
   it('shows a member who is not an owner no button and no list, and asks the server for none', async () => {
     const app = await mount('Member')
 
-    expect(invitations(app)).toBeNull()
-    expect(app.root.querySelector('[data-invitation-make]')).toBeNull()
+    expect(invitations()).toBeNull()
+    expect(findPanel()!.querySelector('[data-invitation-make]')).toBeNull()
     expect(app.requests.some((r) => new URL(r.url).pathname.endsWith('/invitations'))).toBe(false)
-    app.stop()
   })
 
   it('disables making and withdrawing while offline, under the household’s needs-a-connection line', async () => {
-    const app = await mount('Owner')
-    await vi.waitFor(() => expect(findAllRows(app)).toHaveLength(3))
+    await mount('Owner')
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(3))
 
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     window.dispatchEvent(new Event('offline'))
 
-    await vi.waitFor(() => expect(invite(app).disabled).toBe(true))
-    expect(app.root.querySelector<HTMLButtonElement>('[data-invitation] button')!.disabled).toBe(true)
-    expect(readText(app.root.querySelector('[data-household-offline]'))).toBe('Changing the household needs a connection.')
-    app.stop()
+    await vi.waitFor(() => expect(invite().disabled).toBe(true))
+    expect(findPanel()!.querySelector<HTMLButtonElement>('[data-invitation] button')!.disabled).toBe(true)
+    expect(readText(findPanel()!.querySelector('[data-household-offline]'))).toBe('Changing the household needs a connection.')
   })
 })

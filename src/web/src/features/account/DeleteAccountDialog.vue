@@ -12,7 +12,7 @@ import AppField from '@/ui/AppField.vue'
 import { useAppToast } from '@/ui/useAppToast'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { deleteAccount, loadAccountDeletionPreview } from './accountDeletionSource'
-import { describeAlsoDeletedHouseholds, deleteAccountLabel, formatDeletionDialogTitle, formatEmailFieldLabel, emailMatches, describeWhatIsDeleted } from './accountDeletionText'
+import { describeAlsoDeletedHouseholds, deleteAccountLabel, formatDeletionDialogTitle, formatEmailFieldLabel, emailMatches, describeWhatIsDeleted, keptText } from './accountDeletionText'
 
 /** Without an account id it is the signed-in person's own account; with one, an admin deleting that account. */
 const props = defineProps<{ email: string; accountId?: string; afterChange?: () => Promise<unknown> | void }>()
@@ -78,6 +78,7 @@ async function confirm() {
   <AppDialog v-if="step === 'confirm'" v-model:open="open" :title="formatDeletionDialogTitle(named)">
     <p>{{ describeWhatIsDeleted(own) }}</p>
     <p v-if="also" class="mt-2" data-also-deleted>{{ also }}</p>
+    <p v-if="own" class="mt-2">{{ keptText }}</p>
     <AppField v-model="typed" class="mt-3" :label="formatEmailFieldLabel(named)" name="confirm-email" autocomplete="off" />
     <template #actions>
       <AppButton label="Cancel" variant="secondary" :disabled="working" @click="open = false" />

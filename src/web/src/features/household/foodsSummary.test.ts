@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { summariseFoods } from './foodsSummary'
+import type { EaterFoodDetail } from '@/api'
+import { describeFoods } from './foodsSummary'
 
-describe('the foods a person does not eat, in one line', () => {
-  it('lists allergies first, then foods they do not eat, in lower case', () => {
-    expect(
-      summariseFoods([
-        { food: 'm', name: 'Mushroom', kind: 'Avoids' },
-        { food: 'p', name: 'Peanut', kind: 'Allergy' },
-        { food: 'c', name: 'Cashew', kind: 'Allergy' },
-      ]),
-    ).toBe('Allergy: peanut, cashew · Does not eat: mushroom')
+const keep = (kind: EaterFoodDetail['kind'], ...names: string[]): EaterFoodDetail[] => names.map((name) => ({ food: name.toLowerCase(), name, kind }))
+
+describe('the foods a person does not eat, as the page says them', () => {
+  it.each([
+    [['Sesame'], 'Allergic to sesame'],
+    [['Peanut', 'Cashew'], 'Allergic to peanut and cashew'],
+    [['Peanut', 'Cashew', 'Sesame'], 'Allergic to peanut, cashew and sesame'],
+  ])('names every allergy: %j', (names, words) => {
+    expect(describeFoods(keep('Allergy', ...names))).toEqual({ allergies: words, avoids: null })
   })
 
-  it('names only the kind there is, and nothing for no foods', () => {
-    expect(summariseFoods([{ food: 'm', name: 'Mushroom', kind: 'Avoids' }])).toBe('Does not eat: mushroom')
-    expect(summariseFoods([])).toBe('')
+  it('keeps what they do not eat apart from the allergies', () => {
+    expect(describeFoods([...keep('Avoids', 'Cilantro'), ...keep('Allergy', 'Sesame')])).toEqual({
+      allergies: 'Allergic to sesame',
+      avoids: 'Does not eat cilantro',
+    })
+  })
+
+  it('says nothing of either for someone with no foods', () => {
+    expect(describeFoods([])).toEqual({ allergies: null, avoids: null })
   })
 })

@@ -62,7 +62,7 @@ Open the site, choose **Create an account** and register with a passkey. The fir
 
 By default anyone who can reach the site can sign up, each into a separate household. To restrict this, set [`Admin:FirstAdminEmail`](./admin/index.md#who-the-first-admin-is) before the first sign-up, then switch [sign-ups](./admin/sign-ups.md) to invite only.
 
-To add someone to your household, choose **Invite someone** on **Account** and send them the link.
+To add someone to your household, choose **Invite someone** on **Account**, under **Household**, and send them the link.
 
 ## 5. Optional settings
 

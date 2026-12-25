@@ -1,6 +1,4 @@
-export const sectionTitle = 'Delete your account'
-
-export const sectionText = 'What you made stays with your households.'
+export const keptText = 'What you made stays with your households.'
 
 export const deleteAccountLabel = 'Delete account'
 

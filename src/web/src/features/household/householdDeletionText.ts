@@ -1,9 +1,5 @@
 import { formatSize } from '@/features/storage/storageText'
 
-export const sectionTitle = 'Delete this household'
-
-export const sectionText = 'It goes for every member.'
-
 export const deleteHouseholdLabel = 'Delete household'
 
 export const formatDeletionDialogTitle = (name: string) => `Delete ${name}?`

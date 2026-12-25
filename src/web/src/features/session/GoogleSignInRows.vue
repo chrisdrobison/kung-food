@@ -1,20 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useOnline } from '@/features/export/useOnline'
+import { findPanelControl } from '@/features/account/findPanelControl'
 import { toFailure } from '@/features/recipe/recipeSource'
-import AccountRow from '@/features/account/AccountRow.vue'
 import AppButton from '@/ui/AppButton.vue'
 import AppDialog from '@/ui/AppDialog.vue'
-import AppIconButton from '@/ui/AppIconButton.vue'
-import AppMenu from '@/ui/AppMenu.vue'
 import { useErrorToast } from '@/ui/useErrorToast'
 import { linkGoogleUrl } from './googleSignIn'
 import { useProvidersStore } from './useProvidersStore'
 import { useSignInMethodsStore } from './useSignInMethodsStore'
 
+const props = defineProps<{ blocked: boolean }>()
+
 const providers = useProvidersStore()
 const methods = useSignInMethodsStore()
-const online = useOnline()
 const removing = ref<string | null>(null)
 const working = ref(false)
 const problem = ref<string | null>(null)
@@ -33,13 +31,22 @@ const open = computed({
 
 onMounted(() => void providers.load())
 
+let removed = false
+
+const focusAfterRemoving = () => {
+  if (!removed) return null
+  removed = false
+  return findPanelControl('[data-google-remove]', '[data-google-link]', '[data-password-change]', '[data-password-set]')
+}
+
 async function remove() {
   const subject = removing.value
-  if (!subject || working.value || !online.value) return
+  if (!subject || working.value || props.blocked) return
   working.value = true
   problem.value = null
   try {
     await methods.unlinkGoogle(subject)
+    removed = true
   } catch (error) {
     problem.value = toFailure(error).message
   } finally {
@@ -51,27 +58,37 @@ async function remove() {
 
 <template>
   <template v-if="logins.length">
-    <AccountRow v-for="login in logins" :key="login.subject" name="Google" data-google-login>
-      Linked
-      <span v-if="onlyWayIn" class="block text-sm" data-google-only>It is your only way to sign in.</span>
-      <span v-else-if="!online" class="block text-sm" data-google-offline>Removing needs a connection.</span>
-      <template v-if="!onlyWayIn && online" #action>
-        <AppMenu
-          label="More for Google"
-          :items="[{ label: 'Remove', danger: true, disabled: working, data: { 'data-google-remove': '' }, onSelect: () => ((problem = null), (removing = login.subject)) }]"
-        >
-          <template #trigger><AppIconButton icon="lucide:ellipsis" label="More for Google" /></template>
-        </AppMenu>
-      </template>
-    </AccountRow>
+    <li v-for="login in logins" :key="login.subject" class="flex min-h-[3.375rem] flex-wrap items-center justify-between gap-2 py-2" data-google-login>
+      <span class="min-w-0">
+        <span class="block font-semibold">Google</span>
+        <span class="block text-ink-muted">Linked</span>
+        <span v-if="onlyWayIn" class="block text-sm text-ink-muted" data-google-only>It is your only way to sign in.</span>
+        <span v-else-if="blocked" class="block text-sm text-ink-muted" data-google-offline>Removing needs a connection.</span>
+      </span>
+      <AppButton
+        v-if="!onlyWayIn && !blocked"
+        variant="quiet"
+        small
+        class="ml-auto text-tone-bad-ink"
+        label="Remove"
+        aria-label="Remove Google"
+        :disabled="working"
+        data-google-remove
+        @click="((problem = null), (removing = login.subject))"
+      />
+    </li>
   </template>
-  <AccountRow v-else name="Google">
-    <template v-if="!providers.google">Not set up on this server</template>
-    <template v-if="providers.google" #action>
-      <AppButton variant="secondary" label="Link Google" external :to="linkGoogleUrl()" />
+  <li v-else class="flex min-h-[3.375rem] flex-wrap items-center justify-between gap-2 py-2">
+    <span class="min-w-0">
+      <span class="block font-semibold">Google</span>
+      <span v-if="!providers.google" class="block text-ink-muted">Not set up on this server</span>
+    </span>
+    <template v-if="providers.google">
+      <AppButton v-if="blocked" class="ml-auto" variant="secondary" small label="Link Google" disabled />
+      <AppButton v-else class="ml-auto" variant="secondary" small label="Link Google" external :to="linkGoogleUrl()" data-google-link />
     </template>
-  </AccountRow>
-  <AppDialog v-model:open="open" title="Remove Google sign-in?">
+  </li>
+  <AppDialog v-model:open="open" title="Remove Google sign-in?" :focus-after-close="focusAfterRemoving">
     <p>You will no longer be able to sign in with this Google account.</p>
     <template #actions>
       <AppButton variant="secondary" label="Cancel" :disabled="working" data-google-cancel @click="removing = null" />

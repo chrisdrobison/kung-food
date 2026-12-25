@@ -7,19 +7,22 @@ namespace KungFood.Acceptance.Screens;
 
 public sealed class InvitationsScreen(Device device)
 {
-    private ILocator Main => device.Page.GetByRole(AriaRole.Main);
-
     public async Task<string> MakeALinkAsync()
     {
-        await Main.GetByRole(AriaRole.Button, new() { Name = "Invite someone" }).ClickAsync();
-        var link = Main.GetByRole(AriaRole.Textbox, new() { Name = "Link" });
+        var panel = await AccountPanels.OpenAsync(device, "household");
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Invite someone" }).ClickAsync();
+        var link = panel.GetByRole(AriaRole.Textbox, new() { Name = "Link" });
         await Expect(link).ToHaveValueAsync(new Regex("/households/join#"));
         return await link.InputValueAsync();
     }
 
-    public async Task ShouldListALinkFromAsync(string name) =>
-        await Expect(Main.GetByText(new Regex($"^Link from {Regex.Escape(name)}, works until")))
+    public async Task ShouldListALinkFromAsync(string name)
+    {
+        var panel = await AccountPanels.OpenAsync(device, "household");
+        await Expect(panel.GetByText(new Regex($"^Link from {Regex.Escape(name)}, works until")))
             .ToHaveCountAsync(1);
+        await AccountPanels.CloseAsync(device);
+    }
 
     public async Task OpenAsync(string link)
     {

@@ -1,4 +1,4 @@
-import { effectScope, type EffectScope } from 'vue'
+import { effectScope, watch, type EffectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiProblem, type ArchiveRestoreDetail, type ArchiveRestoreState } from '@/api'
 import { archiveMaxBytes, getArchiveRefusal } from './archiveRestore'
@@ -21,7 +21,7 @@ let scope: EffectScope | undefined
 
 function runComposable(options: Parameters<typeof useArchiveRestore>[0]) {
   scope = effectScope()
-  return scope.run(() => useArchiveRestore({ intervalMs: 1000, ...options }))!
+  return scope.run(() => useArchiveRestore({ intervalMs: 1000, openHousehold: () => 'home', report: vi.fn(), ...options }))!
 }
 
 beforeEach(() => vi.useFakeTimers())
@@ -146,5 +146,17 @@ describe('bringing an archive in', () => {
     await vi.advanceTimersByTimeAsync(10_000)
 
     expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('sets the refusal anew for each bad file, so that each one is told', async () => {
+    const { failure, begin } = runComposable({ latest: async () => null })
+    await vi.advanceTimersByTimeAsync(0)
+    const told: (string | undefined)[] = []
+    scope!.run(() => watch(() => failure.value?.message, (words) => words && told.push(words), { flush: 'sync' }))
+
+    await begin(zip('one.zip', 0))
+    await begin(zip('two.zip', 0))
+
+    expect(told).toHaveLength(2)
   })
 })

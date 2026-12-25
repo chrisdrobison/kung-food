@@ -1,33 +1,38 @@
 <script setup lang="ts">
+import AppIcon from '@/ui/AppIcon.vue'
+
 defineProps<{
-  name?: string
-  /** On a phone the value goes under the name, for a value that is long. */
-  stack?: boolean
+  row: string
+  label: string
+  value?: string
+  /** The panel the row opens; without it the row only says its value. */
+  opens?: string
+  expanded?: boolean
+  valueAttrs?: Record<string, string>
 }>()
+
+const emit = defineEmits<{ open: [] }>()
 </script>
 
 <template>
-  <li
-    :class="[
-      'grid min-h-(--kf-row) items-center gap-x-3 py-1',
-      stack
-        ? 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[11rem_minmax(0,1fr)_auto]'
-        : 'grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] sm:grid-cols-[11rem_minmax(0,1fr)_auto]',
-    ]"
-  >
-    <div class="col-start-1 row-start-1 min-w-0 font-medium break-words"><slot name="name">{{ name }}</slot></div>
-    <div
-      v-if="$slots.default"
-      :class="[
-        'min-w-0 break-words text-ink-muted',
-        stack ? 'col-span-2 row-start-2 pb-1 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:pb-0' : 'col-start-2 row-start-1',
-        !stack && !$slots.action ? 'col-end-4' : '',
-      ]"
+  <li class="border-t border-line" :data-account-row="row">
+    <button
+      v-if="opens"
+      type="button"
+      class="kf-hit flex min-h-[3.375rem] w-full cursor-pointer items-center gap-3 py-2 text-left"
+      :class="expanded ? '-mx-2.5 w-[calc(100%+1.25rem)]! rounded-[10px] bg-accent-soft px-2.5' : 'hover:bg-tint'"
+      :data-account-opens="opens"
+      :aria-expanded="!!expanded"
+      @click="emit('open')"
     >
-      <slot />
-    </div>
-    <div v-if="$slots.action" :class="['row-start-1 flex items-center justify-self-end', stack ? 'col-start-2 sm:col-start-3' : 'col-start-3']">
-      <slot name="action" />
+      <span class="shrink-0 font-semibold">{{ label }}</span>
+      <span class="ml-auto min-w-0 text-right [overflow-wrap:anywhere] text-ink-muted" data-row-value v-bind="valueAttrs">{{ value }}</span>
+      <AppIcon name="lucide:chevron-right" class="size-5 shrink-0 text-ink-muted" aria-hidden="true" />
+    </button>
+    <div v-else class="flex min-h-[3.375rem] flex-wrap items-center gap-x-3 gap-y-1 py-2">
+      <span class="flex shrink-0 items-center gap-1 font-semibold">{{ label }}<slot name="info" /></span>
+      <span v-if="$slots.control" class="ml-auto shrink-0"><slot name="control" /></span>
+      <span v-else class="ml-auto min-w-0 text-right [overflow-wrap:anywhere] text-ink-muted" data-row-value v-bind="valueAttrs">{{ value }}</span>
     </div>
   </li>
 </template>

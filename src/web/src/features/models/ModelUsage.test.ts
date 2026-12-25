@@ -32,6 +32,7 @@ async function open(answer: () => Response = () => Response.json(usage)) {
 type Mounted = Awaited<ReturnType<typeof open>>
 
 const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-model-usage]')!
+const row = (app: Mounted) => readText(section(app))
 const sentence = (app: Mounted) => readText(section(app).querySelector('[data-model-usage-sentence]'))
 
 beforeEach(() => {
@@ -51,10 +52,8 @@ describe('model usage on the account page', () => {
   it('says what the household used this month against its cap, in dollars', async () => {
     const app = await open()
 
-    expect(section(app).querySelector('h2')!.textContent).toBe('Model usage')
-    expect(sentence(app)).toBe('Used $0.37 of $1.00')
-    expect(readText(section(app).querySelector('li'))).toContain('This month')
-    expect(section(app).querySelector('[data-model-usage-spent]')).toBeNull()
+    expect(row(app)).toContain('AI this month')
+    expect(sentence(app)).toBe('$0.37 of $1.00')
   })
 
   it('says so, and when it starts again, once the cap is spent', async () => {
@@ -104,7 +103,7 @@ describe('model usage on the account page', () => {
     const app = await open()
 
     expect([...section(app).querySelectorAll('button, input, select, textarea')].map((e) => e.getAttribute('aria-label'))).toEqual([
-      'About model usage',
+      'About AI this month',
     ])
   })
 
@@ -114,7 +113,7 @@ describe('model usage on the account page', () => {
     })
 
     expect(section(app).getAttribute('data-state')).toBe('failed')
-    expect(sentence(app)).toBe('Could not load model usage.')
+    expect(sentence(app)).toBe('Could not load')
   })
 })
 

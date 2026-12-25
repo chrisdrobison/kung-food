@@ -19,6 +19,7 @@ public sealed class ConnectClaudeJourney(Device device)
         bool canChangeTheCookLog = false
     )
     {
+        await OpenTokensAsync();
         await Section.Locator("[data-mcp-make-open]").ClickAsync();
         var dialog = device.Page.GetByRole(AriaRole.Dialog);
         await dialog.Locator("[data-mcp-name]").FillAsync(name);
@@ -188,7 +189,10 @@ public sealed class ConnectClaudeJourney(Device device)
 
     public async Task RevokeTokenAsync(string name)
     {
-        await MoreMenu.ChooseAsync(device, Section, $"More for {name}", "Revoke");
+        await OpenTokensAsync();
+        await Section
+            .GetByRole(AriaRole.Button, new() { Name = $"Revoke {name}", Exact = true })
+            .ClickAsync();
         var confirm = device.Page.GetByRole(AriaRole.Dialog).Locator("[data-mcp-revoke-yes]");
         await device.Page.RunAndWaitForResponseAsync(
             () => confirm.ClickAsync(),
@@ -196,6 +200,16 @@ public sealed class ConnectClaudeJourney(Device device)
                 response.Url.Contains("/access-tokens/", StringComparison.Ordinal)
                 && response.Request.Method == "DELETE"
         );
+    }
+
+    private async Task OpenTokensAsync()
+    {
+        var panel = await AccountPanels.OpenAsync(device, "apps");
+        var toggle = panel.Locator("[data-mcp-token-open]");
+        await Expect(toggle).ToBeVisibleAsync();
+        if (await toggle.GetAttributeAsync("aria-expanded") == "false")
+            await toggle.ClickAsync();
+        await Expect(panel.Locator("[data-mcp][data-state='ready']")).ToBeVisibleAsync();
     }
 
     private async Task<List<string>> ListToolNamesAsync(string? token)

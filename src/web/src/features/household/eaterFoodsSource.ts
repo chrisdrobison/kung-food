@@ -8,7 +8,6 @@ export async function findFoods(text: string, signal?: AbortSignal): Promise<Fou
   return (await searchFoods({ path: { householdId }, query: { q: text }, signal })).data
 }
 
-export async function saveEaterFoods(eaterId: string, foods: EaterFoodRequest[]): Promise<EaterDetail> {
-  const householdId = await useHouseholdStore().resolve()
+export async function saveEaterFoods(householdId: string, eaterId: string, foods: EaterFoodRequest[]): Promise<EaterDetail> {
   return (await setEaterFoods({ path: { householdId, eaterId }, body: { foods } })).data
 }

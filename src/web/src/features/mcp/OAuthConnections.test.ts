@@ -3,9 +3,9 @@ import type { OAuthConnectionDetail } from '@/api'
 import { cook, stubPasskeyBrowser } from '@/test/authFakes'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { household } from '@/test/recipeFakes'
-import { chooseFromMenu, findMenuButton } from '@/test/menus'
+import { findAsk, findPanel, openPanel } from '@/test/accountPage'
 import { stubViewport } from '@/test/viewport'
-import { clickElement, findDialog, readText } from '@/test/queries'
+import { clickElement, readText } from '@/test/queries'
 
 const claude = '7d6b0b1e-0000-4000-8000-0000000000a1'
 const chatgpt = '7d6b0b1e-0000-4000-8000-0000000000a2'
@@ -31,19 +31,19 @@ async function open(extra: Record<string, Answer> = {}) {
     },
     ...extra,
   }
-  const app = await mountRoutedApp('/account', answers, true)
+  const app = await mountRoutedApp('/account', { [`GET /api/households/${household.id}/access-tokens`]: () => Response.json([]), ...answers }, true)
   mounted = app
-  await vi.waitFor(() => expect(section(app).getAttribute('data-state')).not.toBe('loading'))
+  await openPanel(app, 'apps')
+  await vi.waitFor(() => expect(section().getAttribute('data-state')).not.toBe('loading'))
   return app
 }
 
-type Mounted = Awaited<ReturnType<typeof open>>
-
-const section = (app: Mounted) => app.root.querySelector<HTMLElement>('[data-connections]')!
-const hook = (app: Mounted, name: string) => section(app).querySelector<HTMLElement>(`[data-connections-${name}]`)
-const findAllRows = (app: Mounted) => [...section(app).querySelectorAll<HTMLElement>('[data-connection]')]
+const section = () => findPanel()!.querySelector<HTMLElement>('[data-connections]')!
+const hook = (name: string) => findPanel()!.querySelector<HTMLElement>(`[data-connections-${name}]`)
+const findAllRows = () => [...section().querySelectorAll<HTMLElement>('[data-connection]')]
 const cell = (row: Element, name: string) => readText(row.querySelector(`[data-connection-${name}]`))
-const inDialog = (name: string) => findDialog()!.querySelector<HTMLButtonElement>(`[data-connection-${name}]`)!
+const inDialog = (name: string) => findAsk()!.querySelector<HTMLButtonElement>(`[data-connection-${name}]`)!
+const readRowValue = (app: { root: HTMLElement }) => readText(app.root.querySelector('[data-account-row="apps"] [data-row-value]'))
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -83,67 +83,107 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-const end = (app: Mounted, host: string) => chooseFromMenu(findMenuButton(section(app), `More for ${host}`)!, 'End connection')
+async function end(at = 0) {
+  clickElement(findAllRows()[at]!.querySelector('[data-connection-end]'))
+  await vi.waitFor(() => expect(findAsk()).not.toBeNull())
+}
 
-describe('the Connections section on the account page', () => {
-  it('lists each connection by the client’s host, with what it may do and the household in one value, and a menu named for the host', async () => {
-    const app = await open()
+describe('the connected apps, on the account page', () => {
+  it('lists each connection by the app its address proves, with what it may do and the household, and an End named for it', async () => {
+    connections = [...connections, { ...connections[0]!, id: 'x', clientHost: 'kitchen.example.com', clientName: 'Claude' }]
+    await open()
 
-    expect(section(app).querySelector('h2')!.textContent).toBe('Connections')
-    expect(findAllRows(app).map((r) => cell(r, 'host'))).toEqual(['claude.ai', 'chatgpt.com'])
-    expect(cell(findAllRows(app)[0]!, 'permission')).toBe('Can change the shopping list and log cooks, in Home')
-    expect(cell(findAllRows(app)[1]!, 'permission')).toBe('Read only, in a household you left')
-    expect(findAllRows(app)[0]!.querySelector('[data-connection-name], [data-connection-allowed]')).toBeNull()
-    expect(findMenuButton(section(app), 'More for claude.ai')).not.toBeNull()
+    expect(findAllRows().map((r) => cell(r, 'host'))).toEqual(['Claude', 'ChatGPT', 'kitchen.example.com'])
+    expect(cell(findAllRows()[0]!, 'permission')).toBe('Can change the shopping list and log cooks, in Home')
+    expect(cell(findAllRows()[1]!, 'permission')).toBe('Read only, in a household you left')
+    expect(findAllRows()[0]!.querySelector('[data-connection-end]')!.getAttribute('aria-label')).toBe('End the connection with Claude')
   })
 
-  it('shows the connector address as text with a copy button, and keeps how to connect behind the info button', async () => {
+  it('says in three steps how to connect and gives the address with Copy', async () => {
     const copied: string[] = []
     vi.stubGlobal('navigator', { ...navigator, onLine: true, clipboard: { writeText: async (value: string) => void copied.push(value) } })
-    const app = await open()
+    await open()
 
-    expect(readText(hook(app, 'address'))).toBe(`${window.location.origin}/mcp`)
-    clickElement(hook(app, 'copy'))
+    expect(readText(findPanel())).toContain('Connect Claude or ChatGPT')
+    expect([...findPanel()!.querySelectorAll('ol li')].map(readText)).toEqual([
+      'Copy the address below.',
+      'Add it as a connector in the app’s settings.',
+      'Sign in to Kung Food when it asks.',
+    ])
+    expect((hook('address') as HTMLInputElement).value).toBe(`${window.location.origin}/mcp`)
+    clickElement(hook('copy'))
     await vi.waitFor(() => expect(copied).toEqual([`${window.location.origin}/mcp`]))
-    expect(readText(section(app))).not.toContain('add a custom connector')
-    clickElement(hook(app, 'about'))
+    clickElement(hook('about'))
     await vi.waitFor(() => expect(document.body.querySelector('[data-info-content]')).not.toBeNull())
-    expect(readText(document.body.querySelector('[data-info-content]'))).toContain('add a custom connector, paste the connector address and sign in to Kung Food')
     expect(readText(document.body.querySelector('[data-info-content]'))).toContain('until you end the connection')
   })
 
-  it('says nothing when no app is connected', async () => {
+  it('says nothing when no app is connected, and the row says None', async () => {
     connections = []
     const app = await open()
 
-    expect(findAllRows(app)).toEqual([])
-    expect(readText(section(app))).not.toContain('No app is connected')
+    expect(findAllRows()).toEqual([])
+    expect(readRowValue(app)).toBe('None')
   })
 
-  it('asks before ending a connection, names who stops working, and removes the row once it is ended', async () => {
+  it('asks before ending a connection, names what stops working, and removes it from the panel and the row', async () => {
     const app = await open()
+    expect(readRowValue(app)).toBe('Claude and ChatGPT')
 
-    await end(app, 'claude.ai')
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    expect(readText(findDialog()!.querySelector('[data-connection-end-confirm]'))).toBe('claude.ai stops working at once.')
+    await end()
+    expect(readText(findAsk()!.querySelector('[data-connection-end-confirm]'))).toBe('Claude stops working at once.')
     expect(sent).toEqual([])
     clickElement(inDialog('end-yes'))
 
-    await vi.waitFor(() => expect(findAllRows(app).map((r) => cell(r, 'host'))).toEqual(['chatgpt.com']))
+    await vi.waitFor(() => expect(findAllRows().map((r) => cell(r, 'host'))).toEqual(['ChatGPT']))
     expect(sent).toEqual(['DELETE claude'])
-    expect(readText(hook(app, 'announcement'))).toBe('The connection with claude.ai is ended. It no longer works.')
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    expect(readRowValue(app)).toBe('ChatGPT')
+    expect(readText(hook('announcement'))).toBe('The connection with Claude is ended. It no longer works.')
+    await vi.waitFor(() => expect(findAsk()).toBeNull())
   })
 
   it('ends nothing when the question is cancelled', async () => {
-    const app = await open()
+    await open()
 
-    await end(app, 'claude.ai')
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+    await end()
     clickElement(inDialog('end-cancel'))
 
-    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    await vi.waitFor(() => expect(findAsk()).toBeNull())
     expect(sent).toEqual([])
-    expect(findAllRows(app)).toHaveLength(2)
+    expect(findAllRows()).toHaveLength(2)
+  })
+
+  it('says the connections could not be read, and tries again', async () => {
+    let fail = true
+    const app = await open({ 'GET /api/oauth/connections': () => (fail ? Response.error() : Response.json(connections)) })
+    expect(section().getAttribute('data-state')).toBe('failed')
+    expect(readRowValue(app)).toBe('Could not load')
+
+    fail = false
+    clickElement(hook('retry'))
+
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(2))
+  })
+})
+
+describe('focus after a connection is ended', () => {
+  it('lands on the next End, and after the last one on Copy', async () => {
+    connections = connections.slice(0, 2)
+    await open({
+      [`DELETE /api/oauth/connections/${chatgpt}`]: () => {
+        connections = connections.filter((c) => c.id !== chatgpt)
+        return new Response(null, { status: 204 })
+      },
+    })
+
+    await end(0)
+    inDialog('end-yes').click()
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(1))
+    await vi.waitFor(() => expect(document.activeElement).toBe(findAllRows()[0]!.querySelector('[data-connection-end]')))
+
+    await end(0)
+    inDialog('end-yes').click()
+    await vi.waitFor(() => expect(findAllRows()).toHaveLength(0))
+    await vi.waitFor(() => expect(document.activeElement).toBe(hook('copy')))
   })
 })

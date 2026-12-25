@@ -1,3 +1,5 @@
+import { joinWithAnd } from '@/features/text/joinWithAnd'
+
 export const needsConnection = 'Access tokens need a connection.'
 
 /** The address of the MCP server on the server this page came from. */
@@ -79,8 +81,6 @@ export const tokenPermissions: readonly TokenPermission[] = [
     hook: 'data-mcp-permission-cook-log',
   },
 ]
-
-const joinWithAnd = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
 
 export const describePermissions = (permissions: readonly string[]) => {
   const can = tokenPermissions.filter((permission) => permission.can && permissions.includes(permission.value)).map((permission) => permission.can!)

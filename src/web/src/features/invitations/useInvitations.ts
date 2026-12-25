@@ -1,6 +1,7 @@
-import { nextTick, ref } from 'vue'
+import { nextTick, reactive, ref } from 'vue'
 import { getFailureMessage } from '@/features/cookbook/cookbookSource'
 import { toFailure } from '@/features/recipe/recipeSource'
+import { useErrorToast } from '@/ui/useErrorToast'
 import { type OpenInvitation, loadInvitations, makeInvitation, withdrawInvitation } from './invitationsSource'
 import { buildInvitationLink } from './invitationText'
 
@@ -19,13 +20,26 @@ export function useInvitations() {
     announcement.value = text
   }
 
+  let epoch = 0
+
   async function load() {
+    const mine = epoch
     loadFailure.value = null
     try {
-      invitations.value = await loadInvitations()
+      const loaded = await loadInvitations()
+      if (mine === epoch) invitations.value = loaded
     } catch (error) {
-      loadFailure.value = getFailureMessage(toFailure(error))
+      if (mine === epoch) loadFailure.value = getFailureMessage(toFailure(error))
     }
+  }
+
+  /** Forgets one household's invitations and link before another's are read. */
+  function reset() {
+    epoch++
+    invitations.value = []
+    link.value = null
+    loadFailure.value = null
+    announcement.value = ''
   }
 
   async function run(action: () => Promise<void>) {
@@ -43,7 +57,9 @@ export function useInvitations() {
 
   const make = () =>
     run(async () => {
+      const mine = epoch
       const made = await makeInvitation()
+      if (mine !== epoch) return
       link.value = buildInvitationLink(made.token, window.location.origin)
       await announce('The link is made. It is shown below.')
       await load()
@@ -67,5 +83,14 @@ export function useInvitations() {
     }
   }
 
-  return { invitations, link, working, loadFailure, problem, announcement, load, make, withdraw, copy }
+  return { invitations, link, working, loadFailure, problem, announcement, load, reset, make, withdraw, copy }
 }
+
+/** The invitations as the page holds them and hands them to the household's panel. */
+export function useInvitationBook() {
+  const invitations = useInvitations()
+  useErrorToast(invitations.problem)
+  return reactive(invitations)
+}
+
+export type InvitationBook = ReturnType<typeof useInvitationBook>

@@ -35,7 +35,7 @@ Suggesting meals for a night (`Features/SuggestingMeals.feature`, second scenari
 
 Keeping suggestions (`Features/SuggestingMeals.feature`, third scenario): a member asks for three days of next week with one leftovers night, keeps the first suggestion, asks for others, sees it stay while the other meal changes, and the plan gets the meals and one leftovers meal.
 
-People who eat here (`Features/PeopleWhoEatHere.feature`, `Screens/PeopleScreen.cs`): a member adds a child on the account page, sees them under the foods someone does not eat, finds a verdict row for them in the cook form, and removes them after the question. The cook form is closed before the next page is opened.
+People who eat here (`Features/PeopleWhoEatHere.feature`, `Screens/PeopleScreen.cs`): a member adds a child on the account page, sees them under who you cook for, finds a verdict row for them in the cook form, and removes them after the question. The cook form is closed before the next page is opened.
 
 Control sizes (`Features/ControlSizes.feature`, `Screens/ControlSizeChecks.cs`): with a mouse the recipe list's buttons and search field are 42 px high; in the `@phone` context every button, link and field on the same screen has a tap area of at least 44 by 44 px, measured by where a tap lands at the middle of each edge of that area (a field's label counts as part of it). The same feature checks that with a mouse a pantry row is at most 44 px high and a shopping row at most 60, that both are at least 44 px on a phone, and that the shopping list's controls have that tap area.
 
