@@ -15,6 +15,7 @@ public class IngredientAmountSplitTests
     [Arguments("1 (14 oz) can tomatoes", "1", "(14 oz) can tomatoes")]
     [Arguments("2 x 400g tins tomatoes", "2", "x 400g tins tomatoes")]
     [Arguments("2 red/green peppers", "2", "red/green peppers")]
+    [Arguments("4 tbsp butter/55g", "4 tbsp", "butter/55g")]
     [Arguments("1 can/tin tomatoes, 1/2 drained", "1", "can/tin tomatoes, 1/2 drained")]
     [Arguments("  2\tcups   plain flour ", "2 cups", "plain flour")]
     public async Task A_line_is_cut_after_its_amount_and_reads_as_it_was_written(
@@ -45,6 +46,7 @@ public class IngredientAmountSplitTests
     [Arguments("2 cups/500 ml milk")]
     [Arguments("2 cups / 500 ml milk")]
     [Arguments("8 fl oz/250ml milk")]
+    [Arguments("8 oz/.5 lb beef")]
     [Arguments("1 stick/½ cup butter")]
     [Arguments("2 cups")]
     [Arguments("400gflour")]

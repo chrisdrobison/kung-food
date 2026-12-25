@@ -9,7 +9,10 @@ public static class IngredientLineParser
     public const int Version = 2;
 
     private static readonly Regex Whitespace = new(@"[\s﻿]+", RegexOptions.Compiled);
-    private static readonly Regex SecondAmount = new(@"^[\p{L}. ]+/ ?\p{N}", RegexOptions.Compiled);
+    private static readonly Regex SecondAmount = new(
+        @"^[\p{L}. ]+/ ?\.?\p{N}",
+        RegexOptions.Compiled
+    );
     private static readonly Regex Substance = new(@"[\p{L}\p{N}]", RegexOptions.Compiled);
 
     private static readonly Dictionary<char, Rational> Glyphs = new()
@@ -63,7 +66,7 @@ public static class IngredientLineParser
             : new ParsedIngredientLine(text, null, null, null);
     }
 
-    /// <summary>Cuts a line after the amount it opens with, keeping its own characters; the amount is null when there is nothing to cut, or when a second amount follows a slash ("2 cups/500 ml milk").</summary>
+    /// <summary>Cuts a line after the amount it opens with, keeping its own characters; the amount is null when there is nothing to cut, or when a slash and a second amount follow before a unit is read ("2 cups/500 ml milk").</summary>
     public static AmountSplit SplitAmount(string text)
     {
         var written = Whitespace.Replace(text, " ").Trim();
