@@ -14,6 +14,6 @@ const household = computed(() => props.view.household)
 <template>
   <div v-if="household?.role === 'Owner'" data-delete-household>
     <AppButton variant="quiet" class="text-tone-bad-ink" :label="deleteHouseholdLabel" :disabled="offline" data-delete-household-open @click="open = true" />
-    <DeleteHouseholdDialog v-if="open" v-model:open="open" :household-id="household.id" @deleted="view.load()" />
+    <DeleteHouseholdDialog v-if="open" v-model:open="open" :household-id="household.id" :after-change="() => view.load()" />
   </div>
 </template>

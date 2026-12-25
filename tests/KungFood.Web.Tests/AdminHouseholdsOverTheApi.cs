@@ -46,7 +46,9 @@ public class AdminHouseholdsOverTheApi
                                 false,
                                 212_000_000,
                                 null,
-                                true
+                                true,
+                                2m,
+                                536_870_912
                             ),
                         ],
                         1,
@@ -85,7 +87,17 @@ public class AdminHouseholdsOverTheApi
                 "storageUsedBytes",
                 "storageQuotaBytes",
                 "hasOwnStorageQuota",
+                "budgetUse",
+                "storageUse",
+                "defaultBudgetUsd",
+                "defaultStorageQuotaBytes",
             ]);
+        await Assert.That(row.GetProperty("budgetUse").GetString()).IsEqualTo("fine");
+        await Assert.That(row.GetProperty("storageUse").GetString()).IsEqualTo("fine");
+        await Assert.That(row.GetProperty("defaultBudgetUsd").GetDecimal()).IsEqualTo(2m);
+        await Assert
+            .That(row.GetProperty("defaultStorageQuotaBytes").GetInt64())
+            .IsEqualTo(536_870_912);
         await Assert.That(row.GetProperty("suspended").GetBoolean()).IsTrue();
         await Assert.That(row.GetProperty("storageUsedBytes").GetInt64()).IsEqualTo(212_000_000);
         await Assert
@@ -100,6 +112,57 @@ public class AdminHouseholdsOverTheApi
                 new ListAdminHouseholds(null, AdminHouseholdSort.Storage, 1),
             ]);
         await Assert.That(byStorage.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task One_household_is_read_by_id_and_unknown_to_an_admin_or_asked_by_anyone_else_is_a_404()
+    {
+        using var site = new EdgeOnlySite();
+        site.MakeInstanceAdmin(Ana);
+        var known = Guid.NewGuid();
+        var unknown = Guid.NewGuid();
+        site.Bus.WhenInvokedMessageOf<GetAdminHousehold>(asked => asked.Id == known)
+            .RespondWith(
+                Result.Ok(
+                    new AdminHousehold(
+                        known,
+                        "Alder",
+                        [],
+                        1,
+                        1,
+                        0,
+                        0,
+                        1m,
+                        1m,
+                        false,
+                        Made,
+                        false,
+                        false,
+                        0,
+                        null,
+                        false,
+                        1m,
+                        null
+                    )
+                )
+            );
+        site.Bus.WhenInvokedMessageOf<GetAdminHousehold>(asked => asked.Id == unknown)
+            .RespondWith(Result.Fail<AdminHousehold>(new NoSuchHousehold()));
+
+        var found = await site.CreateClient(Ana).GetAsync($"/api/admin/households/{known}");
+        var missing = await site.CreateClient(Ana).GetAsync($"/api/admin/households/{unknown}");
+        var refused = await site.CreateClient(Ben).GetAsync($"/api/admin/households/{known}");
+
+        await Assert.That(found.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var body = await found.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(body.GetProperty("id").GetGuid()).IsEqualTo(known);
+        await Assert.That(body.GetProperty("budgetUse").GetString()).IsEqualTo("reached");
+        await Assert.That(missing.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        await Assert.That(await ReadProblemSlugAsync(missing)).IsEqualTo("no-such-household");
+        await Assert.That(refused.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        await Assert
+            .That(site.FindSent<GetAdminHousehold>())
+            .IsEquivalentTo([new GetAdminHousehold(known), new GetAdminHousehold(unknown)]);
     }
 
     [Test]

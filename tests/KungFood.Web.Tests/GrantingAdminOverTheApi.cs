@@ -165,6 +165,7 @@ public class GrantingAdminOverTheApi
                                 entryId,
                                 Ana,
                                 "ana@example.com",
+                                "Ana",
                                 AdminActionKind.AdminRevoked,
                                 AdminTargetKind.Account,
                                 Ben,
@@ -203,6 +204,7 @@ public class GrantingAdminOverTheApi
                 "id",
                 "adminAccountId",
                 "adminEmail",
+                "adminName",
                 "action",
                 "targetKind",
                 "targetId",
@@ -210,6 +212,7 @@ public class GrantingAdminOverTheApi
                 "details",
                 "at",
             ]);
+        await Assert.That(entry.GetProperty("adminName").GetString()).IsEqualTo("Ana");
         await Assert.That(entry.GetProperty("action").GetString()).IsEqualTo("admin-revoked");
         await Assert.That(entry.GetProperty("targetKind").GetString()).IsEqualTo("account");
         await Assert.That(entry.GetProperty("targetName").GetString()).IsEqualTo("ben@example.com");

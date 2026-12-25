@@ -52,6 +52,7 @@ export function useRecipePhoto(recipeId: string, initial: RecipePhotoDetail | nu
     } catch {
       owner.value = null
     }
+    if (!alive) return
     document.addEventListener('visibilitychange', handleVisibilityChange)
     poll()
   })

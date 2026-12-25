@@ -11,6 +11,8 @@ namespace KungFood.Domain.Admin;
 /// <param name="StorageUsedBytes">What its stored photos, files and archives take, exactly.</param>
 /// <param name="StorageQuotaBytes">The storage quota it has: its own, else the server's default; null is no limit.</param>
 /// <param name="HasOwnStorageQuota">Whether <paramref name="StorageQuotaBytes"/> is its own.</param>
+/// <param name="DefaultBudgetUsd">The server's default budget.</param>
+/// <param name="DefaultStorageQuotaBytes">The server's default storage quota; null is no limit.</param>
 public sealed record AdminHousehold(
     Guid Id,
     string Name,
@@ -27,5 +29,14 @@ public sealed record AdminHousehold(
     bool Deleting,
     long StorageUsedBytes,
     long? StorageQuotaBytes,
-    bool HasOwnStorageQuota
-);
+    bool HasOwnStorageQuota,
+    decimal DefaultBudgetUsd,
+    long? DefaultStorageQuotaBytes
+)
+{
+    /// <summary>Judges the month's spend against the budget.</summary>
+    public LimitUse BudgetUse => LimitUseRules.JudgeUse(SpentUsd, BudgetUsd);
+
+    /// <summary>Judges the stored bytes against the quota.</summary>
+    public LimitUse StorageUse => LimitUseRules.JudgeUse(StorageUsedBytes, StorageQuotaBytes);
+}

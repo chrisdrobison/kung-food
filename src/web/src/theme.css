@@ -190,6 +190,10 @@
   --kf-bad-ink: #8f1818;
   --kf-bad-line: #f5c2c2;
 
+  --kf-meter: var(--kf-link);
+  --kf-meter-track: #e6ebe6;
+  --kf-meter-close: #c98a1b;
+
   /* The grounds and inks of the covers for recipes with no photo, the same in both themes. */
   --kf-cover-citrus: #f2b632;
   --kf-cover-citrus-ink: #5c3f00;
@@ -286,10 +290,42 @@
   --kf-bad-ink: #ffaaa3;
   --kf-bad-line: #7a2724;
 
+  --kf-meter-track: #25302b;
+  --kf-meter-close: #e0a93c;
+
   --ui-error: var(--kf-bad-ink);
 }
 
-/** The dark green bars have their own focus ring, since the page's is dark on a light theme. */
+/** Admin swaps the green for blue. It sits on <html>, so what is teleported to the body is blue too. */
+.kf-admin {
+  --kf-bar: #17344e;
+  --kf-bar-ink: #d3e0ea;
+  --kf-bar-muted: #d3e0ea;
+  --kf-bar-line: #3b5a75;
+  --kf-bar-current: #f5f6f1;
+  --kf-bar-current-ink: #1f4e74;
+  --kf-primary: #1f4e74;
+  --kf-link: #1f4e74;
+  --kf-accent-soft: #e1edf6;
+  --kf-accent-soft-ink: #1f4e74;
+  --kf-good-line: #c3d9ea;
+  --kf-meter: #1f4e74;
+}
+
+.dark.kf-admin {
+  --kf-bar: #0c1b29;
+  --kf-bar-line: #263f54;
+  --kf-bar-current: #24496a;
+  --kf-bar-current-ink: #ffffff;
+  --kf-primary: #2f6f9f;
+  --kf-link: #93c5ea;
+  --kf-accent-soft: #1b354a;
+  --kf-accent-soft-ink: #93c5ea;
+  --kf-good-line: #2f5a7d;
+  --kf-meter: #5a9bc9;
+}
+
+/** The coloured bars, green or blue in admin, have their own focus ring, since the page's is dark on a light theme. */
 .kf-on-bar {
   --kf-focus: var(--kf-bar-focus);
 }

@@ -15,4 +15,4 @@ A member's access tokens for the MCP server at `/mcp`. Decisions: [ADR 0061](../
 
 ## Where things are
 
-`AccessTokensController` serves the member's own token endpoints. Tools: `KungFood.Web/Mcp/` (`RecipeTools`, `PlanTools`, `ShoppingTools`, `*Reply`), mapped by `Hosting/McpHosting.cs` with `MapMcp("/mcp")`. Web app: `features/mcp/` (`ConnectClaudeSection.vue` on `/account`, `connectClaudeSource.ts`, and `connectClaudeText.ts`, which builds the server address and the `claude mcp add` command from the page's origin; the permission choice is `ui/AppCheckboxGroup.vue`).
+`AccessTokensController` serves the member's own token endpoints. Tools: `KungFood.Web/Mcp/` (`RecipeTools`, `PlanTools`, `ShoppingTools`, `*Reply`), mapped by `Hosting/McpHosting.cs` with `MapMcp("/mcp")`. Web app: `features/mcp/` (`ConnectedAppsPanel.vue`, with `AccessTokenList.vue` and `MakeTokenForm.vue`, in the Connected apps panel on `/account`, `connectClaudeSource.ts`, and `connectClaudeText.ts`, which builds the server address and the `claude mcp add` command from the page's origin; the permission choice is `ui/AppCheckboxGroup.vue`).

@@ -52,6 +52,8 @@ public class ReadingTheAdminOverview
     {
         var ana = await RegisteredAccount.RegisterAsync(App, "Ana");
         var ben = await RegisteredAccount.RegisterAsync(App, "Ben");
+        App.Clock.Set(Noon);
+        var before = await GetOverviewAsync();
         App.Clock.Set(new DateTimeOffset(2031, 2, 27, 9, 0, 0, TimeSpan.Zero));
         await SpendAsync(ana.Caller, 5m);
         App.Clock.Set(Noon);
@@ -60,7 +62,7 @@ public class ReadingTheAdminOverview
 
         var overview = await GetOverviewAsync();
 
-        await Assert.That(overview.SpendUsd).IsEqualTo(3m);
+        await Assert.That(overview.SpendUsd - before.SpendUsd).IsEqualTo(3m);
         await Assert
             .That(overview.SpendMonthStart)
             .IsEqualTo(new DateTimeOffset(2031, 3, 1, 0, 0, 0, TimeSpan.Zero));
@@ -162,6 +164,41 @@ public class ReadingTheAdminOverview
         var after = await GetOverviewAsync();
 
         await Assert.That(after.StorageUsedBytes - before.StorageUsedBytes).IsEqualTo(3_000);
+    }
+
+    [Test]
+    public async Task Households_are_judged_by_their_own_budget_and_quota_and_one_being_deleted_is_left_out()
+    {
+        var admin = await App.RegisterAccountAsync(CreateEmail("ana"), "Ana");
+        App.Clock.Set(Noon);
+        // "!" sorts ahead of the households other tests leave, inside the ten that are answered.
+        var roomy = await RegisteredAccount.RegisterAsync(App, "!Roomy");
+        var tight = await RegisteredAccount.RegisterAsync(App, "!Tight");
+        var full = await RegisteredAccount.RegisterAsync(App, "!Full");
+        var going = await RegisteredAccount.RegisterAsync(App, "!Going");
+        await App.Send<Result>(new SetHouseholdModelBudget(admin, roomy.Caller.HouseholdId, 5m));
+        await App.Send<Result>(new SetHouseholdModelBudget(admin, tight.Caller.HouseholdId, 0.5m));
+        await App.Send<Result>(new SetHouseholdStorageQuota(admin, full.Caller.HouseholdId, 1));
+        await SpendAsync(roomy.Caller, 1.5m);
+        await SpendAsync(tight.Caller, 0.5m);
+        await SpendAsync(going.Caller, 1m);
+        await StoreAsync(full.Caller, 1_048_576);
+        await MarkDeletingAsync(going.Caller.HouseholdId);
+
+        var listed = (await GetOverviewAsync()).HouseholdsToCheck.Households.ToDictionary(h =>
+            h.Id
+        );
+
+        var spent = listed[tight.Caller.HouseholdId];
+        await Assert.That(spent.SpentUsd).IsEqualTo(0.5m);
+        await Assert.That(spent.BudgetUsd).IsEqualTo(0.5m);
+        await Assert.That(spent.BudgetUse).IsEqualTo(LimitUse.Reached);
+        var stored = listed[full.Caller.HouseholdId];
+        await Assert.That(stored.StorageUsedBytes).IsEqualTo(1_048_576);
+        await Assert.That(stored.StorageQuotaBytes).IsEqualTo(1_048_576);
+        await Assert.That(stored.StorageUse).IsEqualTo(LimitUse.Reached);
+        await Assert.That(listed.Keys).DoesNotContain(roomy.Caller.HouseholdId);
+        await Assert.That(listed.Keys).DoesNotContain(going.Caller.HouseholdId);
     }
 
     private async Task<AdminOverviewSummary> GetOverviewAsync() =>

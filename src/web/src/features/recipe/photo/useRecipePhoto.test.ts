@@ -96,6 +96,17 @@ describe('reading a photo that is being prepared', () => {
     expect(read).not.toHaveBeenCalled()
   })
 
+  it('does not listen to the page when it is left before the household is known', async () => {
+    const listen = vi.spyOn(document, 'addEventListener')
+    const { wrapper } = mountPhoto(base, { read: vi.fn() })
+
+    wrapper.unmount()
+    await flushPromises()
+
+    expect(listen.mock.calls.map(([event]) => event)).not.toContain('visibilitychange')
+    listen.mockRestore()
+  })
+
   it('stops quietly when the server cannot be reached', async () => {
     const read = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
     mountPhoto(base, { read })

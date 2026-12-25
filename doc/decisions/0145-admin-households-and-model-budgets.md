@@ -28,3 +28,5 @@ Issue 457, the seventh slice of epic 450 ([the plan](../plans/11-instance-admin.
 2. **A cache with a short expiry.** A saved budget would take a while to apply, and one indexed read is cheaper than getting invalidation wrong.
 3. **A `Budget` value object on the household in Domain.** The household record would carry a money setting no member's flow reads.
 4. **Counting through the household repositories.** Each is scoped to one household; a list across all of them is the named exception, not a loop of scoped calls.
+
+Added later: see [0186](0186-admin-in-blue-with-what-needs-a-look-first.md): a household opens in a side panel where its budget and quota are set, and suspending offers Undo in place of a question.

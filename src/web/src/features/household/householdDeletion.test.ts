@@ -186,3 +186,38 @@ describe('the notice that an owner deleted a household', () => {
     expect(app.requests.some((r) => new URL(r.url).pathname === '/api/households/deletion-notices')).toBe(true)
   })
 })
+
+describe('an owner who leaves while the household is being deleted', () => {
+  async function leaveWhileDeleting(answer: () => Response) {
+    let release = () => {}
+    const passed = new Promise<void>((resolve) => (release = resolve))
+    const app = await open('Owner', { [`POST ${base}/deletion`]: async () => (await passed, answer()) })
+    await openPage(app)
+    await typeInto('Rivera Kitchen')
+    await vi.waitFor(() => expect(press('Delete household').disabled).toBe(false))
+    press('Delete household').click()
+    await app.settle()
+    const held = press('Cancel').disabled
+    await app.router.push('/about')
+    await vi.waitFor(() => expect(findDialog()).toBeNull())
+    return { app, held, release }
+  }
+
+  it('holds Cancel while it runs, and still reads the households again', async () => {
+    const { app, held, release } = await leaveWhileDeleting(() => new Response(null, { status: 202 }))
+    expect(held).toBe(true)
+    const reads = calls(app, 'GET', '/api/households').length
+
+    release()
+
+    await vi.waitFor(() => expect(calls(app, 'GET', '/api/households').length).toBeGreaterThan(reads))
+  })
+
+  it('names the household when it is refused', async () => {
+    const { release } = await leaveWhileDeleting(() => makeProblemResponse(409, 'x', 'Not now.'))
+
+    release()
+
+    await expectToast('Rivera Kitchen: Not now.')
+  })
+})

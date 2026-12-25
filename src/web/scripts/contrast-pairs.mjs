@@ -2,11 +2,12 @@ import postcss from 'postcss'
 import { computeContrastRatio } from './contrast-lib.mjs'
 
 const lightSelectors = new Set([':root', ':host', '.light', 'html'])
+const adminDarkSelectors = new Set(['.dark.kf-admin', '.kf-admin.dark'])
 const palette = /^--color-[a-z]+-\d+$/
 
 /** Reads the custom properties each theme sees on <html>, cascaded: unlayered beats layered, later beats earlier. */
 function readThemes(cssText) {
-  const entries = { light: new Map(), dark: new Map(), cook: new Map() }
+  const entries = Object.fromEntries(themeNames.map((theme) => [theme, new Map()]))
   let order = 0
   postcss.parse(cssText).walkRules((rule) => {
     let layered = false
@@ -14,12 +15,14 @@ function readThemes(cssText) {
     const forLight = rule.selectors.some((s) => lightSelectors.has(s))
     const forDark = forLight || rule.selectors.includes('.dark')
     const forCook = rule.selectors.includes('.kf-night')
+    const forAdmin = forLight || rule.selectors.includes('.kf-admin')
+    const forAdminDark = forDark || forAdmin || rule.selectors.some((s) => adminDarkSelectors.has(s))
     rule.walkDecls((decl) => {
       if (!decl.prop.startsWith('--')) return
       const entry = { value: decl.value, layered, order: order++ }
       // Cook mode resolves from its own scope; only the palette scales come from the root.
       const cookPalette = forLight && palette.test(decl.prop)
-      for (const [theme, applies] of [['light', forLight], ['dark', forDark], ['cook', forCook || cookPalette]]) {
+      for (const [theme, applies] of [['light', forLight], ['dark', forDark], ['cook', forCook || cookPalette], ['admin', forAdmin], ['admin-dark', forAdminDark]]) {
         if (!applies) continue
         const list = entries[theme].get(decl.prop) ?? []
         list.push(entry)
@@ -45,15 +48,17 @@ function readThemes(cssText) {
       })
     return resolve
   }
-  return { light: createResolver(entries.light), dark: createResolver(entries.dark), cook: createResolver(entries.cook) }
+  return Object.fromEntries(themeNames.map((theme) => [theme, createResolver(entries[theme])]))
 }
+
+export const themeNames = ['light', 'dark', 'cook', 'admin', 'admin-dark']
 
 export const textMin = 4.5
 export const componentMin = 3
 
 // Every foreground/background pairing the wrappers and shell put on screen.
-// The bars are drawn in the light and dark themes only; cook mode has none.
-const appThemes = ['light', 'dark']
+// The bars are drawn in the app's themes and admin's; cook mode has none.
+const appThemes = ['light', 'dark', 'admin', 'admin-dark']
 const barPairs = [
   { fg: '--kf-bar-ink', bg: '--kf-bar', min: textMin, use: 'text on a bar' },
   { fg: '--kf-bar-muted', bg: '--kf-bar', min: textMin, use: 'muted text on a bar' },
@@ -140,8 +145,6 @@ export const pairs = [
     use: `${tone} chip text`,
   })),
 ]
-
-export const themeNames = ['light', 'dark', 'cook']
 
 export function evaluate(css) {
   const themes = readThemes(css)

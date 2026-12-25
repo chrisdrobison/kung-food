@@ -15,4 +15,4 @@ What a household has stored, and the checks that keep that count true. Decision:
 
 ## Where things are
 
-`StorageHandlers`, `StorageQuotas` and `HouseholdFiles`; the configured quota is the `StorageQuota` singleton that `AddKungFoodBlobs` registers from `StorageOptions` (the `Storage` section, in `KungFood.DataSources.Blobs`). `StorageChecksService` in `KungFood.Web/Hosting/` sends `SendDueStorageChecks` at start and every hour. `GET /api/households/{householdId}/storage` is `StorageController`; the web app's row is `features/storage/StorageSection.vue`.
+`StorageHandlers`, `StorageQuotas` and `HouseholdFiles`; the configured quota is the `StorageQuota` singleton that `AddKungFoodBlobs` registers from `StorageOptions` (the `Storage` section, in `KungFood.DataSources.Blobs`). `StorageChecksService` in `KungFood.Web/Hosting/` sends `SendDueStorageChecks` at start and every hour. `GET /api/households/{householdId}/storage` is `StorageController`; the web app's row, Photos and files, is in `pages/AccountPage.vue`.

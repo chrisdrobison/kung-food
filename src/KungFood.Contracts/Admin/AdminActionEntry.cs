@@ -4,6 +4,7 @@ namespace KungFood.Contracts;
 /// <param name="Id">The entry's id.</param>
 /// <param name="AdminAccountId">The admin who did it.</param>
 /// <param name="AdminEmail">The admin's email as it was then.</param>
+/// <param name="AdminName">The admin's display name now; null when that account no longer exists.</param>
 /// <param name="Action">What was done.</param>
 /// <param name="TargetKind">What kind of thing it was done to.</param>
 /// <param name="TargetId">The target's id.</param>
@@ -14,6 +15,7 @@ public sealed record AdminActionEntry(
     Guid Id,
     Guid AdminAccountId,
     string AdminEmail,
+    string? AdminName,
     AdminActionKind Action,
     AdminTargetKind TargetKind,
     Guid TargetId,
