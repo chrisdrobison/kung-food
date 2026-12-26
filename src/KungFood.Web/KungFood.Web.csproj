@@ -82,4 +82,5 @@
       />
     </ItemGroup>
   </Target>
+  <Import Project="../DataSources/KungFood.DataSources.YtDlp/YtDlpProgram.targets" />
 </Project>

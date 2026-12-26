@@ -1,6 +1,6 @@
 # 0164: A YouTube video is read with yt-dlp when the program is on the PATH
 
-Date: 2026-12-21. Status: accepted.
+Date: 2026-12-21. Status: accepted. Added later: see [ADR 0200](0200-yt-dlp-in-the-api-image.md), which replaces decision 3; the program is now in the image.
 
 ## Context
 

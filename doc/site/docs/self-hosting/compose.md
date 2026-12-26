@@ -19,7 +19,7 @@ curl -fsSL -o .env https://raw.githubusercontent.com/chrisdrobison/kung-food/mai
 
 Open `.env` and set:
 
-- `KUNG_FOOD_TAG`: the newest tag from the [package page](https://github.com/chrisdrobison/kung-food/pkgs/container/kung-food).
+- `KUNG_FOOD_TAG`: the newest tag from the [releases page](https://github.com/chrisdrobison/kung-food/releases).
 - `KUNG_FOOD_HOST`: your domain, such as `recipes.example.com`.
 - Each secret: generate with `openssl rand -hex 32`.
 - Optionally, `SMTP_…` for password reset email. See [Email for password reset](../configuration/index.md#example-email-for-password-reset).
@@ -73,9 +73,11 @@ Common additions:
 - **A model provider**, for recipe extraction from photos, pantry recognition and other AI features. See [Choose a model provider](../configuration/index.md#example-choose-a-model-provider).
 - **Google sign-in**. See [Google sign-in](../configuration/index.md#example-google-sign-in). The compose file already trusts `X-Forwarded-Proto`, which Google sign-in requires behind a proxy. Not yet tested with a real Google client.
 
-## YouTube videos (optional)
+## YouTube videos
 
-With [yt-dlp](https://github.com/yt-dlp/yt-dlp) in the API container, importing a YouTube address reads the video's description and its transcript. Without it Kung Food reads only the video's description.
+Importing a YouTube address reads the video's description and its transcript with [yt-dlp](https://github.com/yt-dlp/yt-dlp), which is in the API image.
+
+YouTube changes often, and an older yt-dlp then stops finding the transcript. Upgrade Kung Food, or use a newer yt-dlp in place of the image's:
 
 1. From yt-dlp's [releases page](https://github.com/yt-dlp/yt-dlp/releases/latest), download `yt-dlp_linux` (x64), or `yt-dlp_linux_aarch64` on ARM.
 2. Save it beside `compose.yaml` as `yt-dlp` and make it executable:
@@ -91,11 +93,9 @@ With [yt-dlp](https://github.com/yt-dlp/yt-dlp) in the API container, importing 
      - ./yt-dlp:/usr/local/bin/yt-dlp:ro
    ```
 
-Replace the file when YouTube imports stop finding the transcript.
-
 :::note
 
-Reading videos this way may be against YouTube's terms, and YouTube may block your server's address. These steps have not been tried in the container.
+Reading videos this way may be against YouTube's terms, and YouTube may block your server's address.
 
 :::
 

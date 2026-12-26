@@ -339,7 +339,7 @@ List<string> PublishImages(string tag, string registry, string prefix)
         // PublishRepositoryUrl labels the image with the repository and commit, which links a GitHub package to its repository.
         Run(
             "dotnet",
-            $"publish {image.Project} --configuration Release -t:PublishContainer -p:PregeneratedWolverine=true -p:PublishRepositoryUrl=true "
+            $"publish {image.Project} --configuration Release -t:PublishContainer -p:PregeneratedWolverine=true -p:IncludeYtDlp=true -p:PublishRepositoryUrl=true "
                 + $"{target}-p:ContainerRepository={repository} -p:ContainerImageTag={tag} -p:ContainerVersion={tag} "
                 + $"\"-p:ContainerTitle={image.Name}\" \"-p:ContainerDescription={image.Description}\""
         );
@@ -429,6 +429,54 @@ Task("Publish-Chart")
             System.IO.File.AppendAllLines(summary, ["## Chart", "", $"- `{reference}`", ""]);
     });
 
+// Lists the images and chart of a tag on a GitHub release, with the pull requests merged since the last one (ADR 0201).
+Task("Publish-Release")
+    .Description(
+        "Creates the GitHub release of --tag on the commit checked out, naming what Publish-Images and Publish-Chart pushed with the same --registry and --repository-prefix. Needs the GitHub CLI, signed in."
+    )
+    .Does(() =>
+    {
+        var tag = Argument<string>("tag");
+        var registry = Argument<string>("registry");
+        var prefix = Argument<string>("repository-prefix").ToLowerInvariant();
+
+        var exists = StartProcess(
+            "gh",
+            new ProcessSettings { Arguments = $"release view {tag}", Silent = true }
+        );
+        if (exists == 0)
+        {
+            Information($"The release {tag} is already there.");
+            return;
+        }
+
+        var notes = root.Combine("artifacts").CombineWithFilePath("release-notes.md");
+        EnsureDirectoryExists(notes.GetDirectory());
+        System.IO.File.WriteAllLines(
+            notes.FullPath,
+            [
+                "## Images",
+                "",
+                .. images.Select(image => $"- `{registry}/{prefix}/{image.Name}:{tag}`"),
+                "",
+                "## Helm chart",
+                "",
+                $"- `oci://{registry}/{prefix}/charts/kung-food --version {ChartVersion(tag)}`",
+                "",
+            ]
+        );
+        StartProcess(
+            "git",
+            new ProcessSettings { Arguments = "rev-parse HEAD", RedirectStandardOutput = true },
+            out var commit
+        );
+        // GitHub writes the list of pull requests after the notes in the file.
+        Run(
+            "gh",
+            $"release create {tag} --target {commit.Single()} --title {tag} --latest --generate-notes --notes-file {notes.FullPath}"
+        );
+    });
+
 // Waits for /health, which means the database and the bucket answer, then checks the web app and the OAuth issuer.
 // The site is reached at address under the origin's host name, as through a proxy.
 async System.Threading.Tasks.Task CheckTheSiteAnswers(Uri address, string origin)
@@ -507,6 +555,8 @@ Task("Test-Compose")
             Run("docker", $"{compose} up --detach");
 
             await CheckTheSiteAnswers(new Uri(origin), origin);
+            // The PATH decides whether YouTube videos are read with it, so it is named without its folder.
+            Run("docker", $"{compose} exec -T api yt-dlp --version");
             Information(
                 "The compose file starts Kung Food: /health, / and the OAuth issuer are right."
             );

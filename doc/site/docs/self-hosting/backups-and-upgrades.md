@@ -49,14 +49,12 @@ Any member can export their household from **Account** → **Your data**: a zip 
 
 ## Upgrades
 
-1. Find the new tag on the [package page](https://github.com/chrisdrobison/kung-food/pkgs/container/kung-food).
+1. Find the new tag, and what changed, on the [releases page](https://github.com/chrisdrobison/kung-food/releases).
 2. Back up the database and the blobs.
 3. Stop the API: `docker compose stop api`.
 4. Set `KUNG_FOOD_TAG` to the new tag in `.env`.
 5. Pull and start: `docker compose pull && docker compose up -d`.
 
 Compose runs the new migrator before starting the new API. Migrations can't be rolled back except by restoring a backup.
-
-There are no release notes yet; see the [roadmap](https://github.com/chrisdrobison/kung-food/blob/main/doc/plans/08-roadmap.md) and [merged pull requests](https://github.com/chrisdrobison/kung-food/pulls?q=is%3Apr+is%3Amerged).
 
 If `compose.yaml` has changed, download it again before step 5.
