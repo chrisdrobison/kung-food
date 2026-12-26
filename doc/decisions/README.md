@@ -201,3 +201,4 @@ A test fails when a file has no row or a row has no file.
 | [0194](0194-long-lists-draw-only-the-rows-near-the-view.md) | A long list draws only the rows near the view and keeps every row's title in place, and going back to a page returns to where it was left | web | accepted |
 | [0195](0195-mcp-set-recipe-tags.md) | MCP `set_recipe_tags`: an assistant changes only a recipe's tags | MCP | accepted |
 | [0196](0196-ingredients-named-in-a-step-are-found-when-shown.md) | The web app finds the ingredients a step names when it shows a recipe, and opens a mention's line in a popover; nothing found is stored | web | accepted |
+| [0197](0197-landing-page-is-plain-html.md) | The landing page at kungfood.io is plain HTML in `doc/landing`, on its own Firebase Hosting site | docs | accepted |
