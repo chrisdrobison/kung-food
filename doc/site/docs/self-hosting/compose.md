@@ -28,7 +28,7 @@ Open `.env` and set:
 
 Set the final domain before anyone signs up. Passkeys are bound to it; changing it invalidates every passkey.
 
-Keep `.env` private and backed up. If `OAUTH_KEY_SECRET` is lost, the API won't start until you delete its signing key, which disconnects every assistant. Changing `DATA_PROTECTION_KEY_SECRET` signs everyone out.
+Keep `.env` private and backed up. If `OAUTH_KEY_SECRET` is lost, the API won't start until you delete its signing key, which disconnects every assistant. Changing `DATA_PROTECTION_KEY_SECRET` signs everyone out, and households have to save their model keys again.
 
 :::
 

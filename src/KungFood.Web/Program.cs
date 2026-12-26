@@ -78,7 +78,8 @@ builder.AddKungFoodInteractors(options =>
 builder.AddApi();
 builder.AddAuth(passwordReset: canSendEmail);
 builder.AddMcp();
-builder.AddKungFoodDataProtection();
+var dataProtection = builder.AddKungFoodDataProtection();
+builder.AddKungFoodHouseholdModelKeys(dataProtection.ModelKeySealingKey);
 builder.AddOAuth();
 builder.AddPublicPages();
 builder.AddStorageChecks();

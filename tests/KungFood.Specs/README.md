@@ -18,4 +18,4 @@ A fixture file a rule reads is linked into the output in `KungFood.Specs.csproj`
 
 1. Do not mock internals or assert which methods were called, in what order, or how often. A refactor that keeps behaviour must break no spec.
 2. Do not test private methods.
-3. Do not start a host or a bus, or reference a data source, EF Core, Npgsql or Aspire. An architecture test fails the build if you do. The project references only `KungFood.Domain` and `KungFood.Testing` (for the document fixtures).
+3. Do not start a host or a bus, or reference a data source, EF Core, Npgsql or Aspire. An architecture test fails the build if you do. The project references only `KungFood.Domain`, `KungFood.Testing` (for the document fixtures) and `KungFood.Application`, for the spec that a message does not print a secret.

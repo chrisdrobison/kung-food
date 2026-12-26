@@ -6774,6 +6774,227 @@
         }
       }
     },
+    "/api/households/{householdId}/model-key": {
+      "get": {
+        "tags": [
+          "HouseholdModelKey"
+        ],
+        "summary": "Says what is kept of the household\u0027s model key. Only an owner may.",
+        "operationId": "GetHouseholdModelKey",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What is kept, or a null \u0060key\u0060 when there is none. It never holds the key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdModelKeyStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in account is a member but not an owner.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "HouseholdModelKey"
+        ],
+        "summary": "Saves a model key for the household in place of any it had. Only an owner may.",
+        "description": "The key is sealed before it is kept and is never given back. Nothing uses it yet.",
+        "operationId": "SaveHouseholdModelKey",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The provider and the parts it takes.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdModelKeySave"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdModelKeySave"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdModelKeySave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What is now kept.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdModelKeyStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A part of the key cannot be kept (\u0060model-key-invalid\u0060), the body is not understood, or the request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in account is a member but not an owner.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "HouseholdModelKey"
+        ],
+        "summary": "Removes the household\u0027s model key. Only an owner may.",
+        "description": "Removing when there is none is not an error.",
+        "operationId": "RemoveHouseholdModelKey",
+        "parameters": [
+          {
+            "name": "householdId",
+            "in": "path",
+            "description": "The household\u0027s id.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The household keeps no model key."
+          },
+          "400": {
+            "description": "The request header is missing.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in account is a member but not an owner.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such household, or the signed-in account is not a member of it.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/households": {
       "get": {
         "tags": [
@@ -19079,6 +19300,115 @@
         },
         "description": "A person with a login in a household."
       },
+      "HouseholdModelKeyDetail": {
+        "required": [
+          "provider",
+          "region",
+          "address",
+          "hasKey",
+          "savedAt",
+          "needsSavingAgain"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "description": "Whose key it is.",
+            "$ref": "#/components/schemas/HouseholdModelProvider"
+          },
+          "region": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The AWS region, for \u0060Bedrock\u0060."
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The service\u0027s address, for \u0060OpenAICompatible\u0060."
+          },
+          "hasKey": {
+            "type": "boolean",
+            "description": "Whether a key is kept; an \u0060OpenAICompatible\u0060 service may have none."
+          },
+          "savedAt": {
+            "type": "string",
+            "description": "When it was saved.",
+            "format": "date-time"
+          },
+          "needsSavingAgain": {
+            "type": "boolean",
+            "description": "Whether the kept key can no longer be opened, so it has to be saved again."
+          }
+        },
+        "description": "What is kept of a household\u0027s model key. The key itself is never given back."
+      },
+      "HouseholdModelKeySave": {
+        "required": [
+          "provider"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "description": "Whose key it is. Required.",
+            "$ref": "#/components/schemas/HouseholdModelProvider"
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The API key: at most 4,096 visible ASCII characters, no spaces. Required except for \u0060OpenAICompatible\u0060."
+          },
+          "region": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The AWS region, such as \u0060us-east-1\u0060. Required for \u0060Bedrock\u0060, refused otherwise."
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An absolute \u0060https\u0060 address of at most 500 characters, with no user name, password, query or fragment. Required for \u0060OpenAICompatible\u0060, refused otherwise."
+          }
+        },
+        "description": "A model key to keep. Each value is trimmed, and a blank one is the same as missing."
+      },
+      "HouseholdModelKeyStatus": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What is kept of it, or null when there is none.",
+                "$ref": "#/components/schemas/HouseholdModelKeyDetail"
+              }
+            ]
+          }
+        },
+        "description": "Whether the household keeps a model key of its own."
+      },
+      "HouseholdModelProvider": {
+        "enum": [
+          "Anthropic",
+          "OpenAI",
+          "Bedrock",
+          "OpenAICompatible"
+        ],
+        "type": "string",
+        "description": "A model provider a household can keep its own key for."
+      },
       "HouseholdRole": {
         "enum": [
           "Owner",
@@ -26315,6 +26645,9 @@
     },
     {
       "name": "HouseholdInvitations"
+    },
+    {
+      "name": "HouseholdModelKey"
     },
     {
       "name": "Households"

@@ -1,4 +1,8 @@
+using FluentResults;
+using KungFood.Application.Households;
+using KungFood.Application.Invitations;
 using KungFood.Application.Models;
+using KungFood.Domain.Households;
 using KungFood.Domain.Models;
 using KungFood.Repositories;
 using Wolverine.Attributes;
@@ -39,5 +43,80 @@ public static class ModelsHandlers
             budget.IsSpent(spend.CostUsd),
             paused
         );
+    }
+
+    public static async Task<Result<SavedHouseholdModelKey?>> Handle(
+        GetHouseholdModelKey query,
+        IHouseholdRepository households,
+        IHouseholdModelKeyRepository keys,
+        CancellationToken cancellationToken
+    )
+    {
+        var owner = await CheckIsOwnerAsync(query.Caller, households, cancellationToken);
+        if (owner.IsFailed)
+            return owner.ToResult<SavedHouseholdModelKey?>();
+        var stored = await keys.FindAsync(query.Caller.HouseholdId, cancellationToken);
+        return Result.Ok(stored?.Saved);
+    }
+
+    public static async Task<Result<SavedHouseholdModelKey>> Handle(
+        SaveHouseholdModelKey command,
+        IHouseholdRepository households,
+        IHouseholdModelKeyRepository keys,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var owner = await CheckIsOwnerAsync(command.Caller, households, cancellationToken);
+        if (owner.IsFailed)
+            return owner.ToResult<SavedHouseholdModelKey>();
+        if (
+            HouseholdModelKey.TryMake(
+                command.Provider,
+                command.Key,
+                command.Region,
+                command.Address,
+                out var made
+            ) is
+            { } problem
+        )
+            return Result.Fail<SavedHouseholdModelKey>(
+                new ModelKeyInvalid(problem.Field, problem.Reason)
+            );
+
+        return Result.Ok(
+            await keys.SaveAsync(
+                command.Caller.HouseholdId,
+                made!,
+                clock.GetUtcNow(),
+                cancellationToken
+            )
+        );
+    }
+
+    public static async Task<Result> Handle(
+        RemoveHouseholdModelKey command,
+        IHouseholdRepository households,
+        IHouseholdModelKeyRepository keys,
+        CancellationToken cancellationToken
+    )
+    {
+        var owner = await CheckIsOwnerAsync(command.Caller, households, cancellationToken);
+        if (owner.IsFailed)
+            return owner;
+        await keys.RemoveAsync(command.Caller.HouseholdId, cancellationToken);
+        return Result.Ok();
+    }
+
+    /// <summary>Refuses a household that is not there, then a caller who does not own it.</summary>
+    private static async Task<Result> CheckIsOwnerAsync(
+        Caller caller,
+        IHouseholdRepository households,
+        CancellationToken cancellationToken
+    )
+    {
+        if (await households.FindAsync(caller.HouseholdId, cancellationToken) is not { } household)
+            return Result.Fail(new NoSuchHousehold());
+        return household.IsOwnedBy(caller.AccountId) ? Result.Ok() : Result.Fail(new NotAnOwner());
     }
 }

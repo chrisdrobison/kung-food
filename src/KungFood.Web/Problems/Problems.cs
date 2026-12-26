@@ -876,7 +876,14 @@ internal static class Problems
         "urn:kungfood:problem:owner-only",
         "Only an owner may do that",
         StatusCodes.Status403Forbidden,
-        "A member who is not an owner of the household tried to rename the household, to change who is an owner, to delete it or to see what deleting it would delete, or to create, list or revoke its invitations."
+        "A member who is not an owner of the household tried to rename the household, to change who is an owner, to delete it or to see what deleting it would delete, to create, list or revoke its invitations, or to read, save or remove its model key."
+    );
+
+    internal static readonly Problem ModelKeyInvalid = new(
+        "urn:kungfood:problem:model-key-invalid",
+        "That model key cannot be saved",
+        StatusCodes.Status400BadRequest,
+        "An owner saved a model key with a part that cannot be kept. The body carries `field` (`key`, `region` or `address`) and `reason`: `missing` (the provider needs it), `not-used` (the provider does not take it), `too-long` (a key over 4,096 characters, a region over 32, an address over 500) or `malformed` (a key that is not visible ASCII with no spaces, a region that is not shaped like an AWS region name, an address that is not an absolute `https` address in visible ASCII with no user name, password, query or fragment). The value is never repeated. What was saved before stays."
     );
 
     internal static readonly Problem LastOwner = new(

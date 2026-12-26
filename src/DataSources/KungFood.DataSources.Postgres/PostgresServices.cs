@@ -102,4 +102,14 @@ public static class PostgresServices
         builder.Services.AddScoped<IStorageCheckRepository, StorageCheckRepository>();
         builder.Services.AddSingleton<IFoodCatalogue, PostgresFoodCatalogue>();
     }
+
+    /// <summary>Registers the keeping of households' model keys, sealed with the given 32-byte key. Only a host that has the secret calls it.</summary>
+    public static void AddKungFoodHouseholdModelKeys(
+        this IHostApplicationBuilder builder,
+        byte[] sealingKey
+    )
+    {
+        builder.Services.AddSingleton(new ModelKeySealer(sealingKey));
+        builder.Services.AddScoped<IHouseholdModelKeyRepository, HouseholdModelKeyRepository>();
+    }
 }

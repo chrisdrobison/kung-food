@@ -200,3 +200,4 @@ A test fails when a file has no row or a row has no file.
 | [0193](0193-the-chart-is-published-with-the-images.md) | The Helm chart is published to ghcr.io by the Release workflow, once Images, one chart per image tag, with the tag as a three-part version | platform | accepted |
 | [0194](0194-long-lists-draw-only-the-rows-near-the-view.md) | A long list draws only the rows near the view and keeps every row's title in place, and going back to a page returns to where it was left | web | accepted |
 | [0195](0195-mcp-set-recipe-tags.md) | MCP `set_recipe_tags`: an assistant changes only a recipe's tags | MCP | accepted |
+| [0198](0198-household-model-keys-sealed-in-the-data-source.md) | A household's own model key is sealed in the Postgres data source under a key derived from the data protection secret, with its household, provider, region and address authenticated, for owners only | model, platform | accepted |

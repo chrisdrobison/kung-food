@@ -19,6 +19,6 @@ The authorization server's signing key has the same need and is already kept in 
 ## Consequences
 
 1. A redeploy keeps everyone signed in.
-2. Changing `DataProtection:KeySecret` signs everyone out (their cookies were protected by keys that no longer open); it does not touch the connections an assistant has made, which depend on `OAuth:KeySecret`.
+2. Changing `DataProtection:KeySecret` signs everyone out (their cookies were protected by keys that no longer open); it does not touch the connections an assistant has made, which depend on `OAuth:KeySecret`. Added later: see [ADR 0198](0198-household-model-keys-sealed-in-the-data-source.md).
 3. Expired keys are not deleted yet. Data protection makes a key about every 90 days, so the table grows by a row a quarter; pruning is left until it matters.
 4. The Web tests have no database: their sites keep keys in memory, and `DataProtectionKeys` in `KungFood.Web.Tests` wires the real ring over a bus that answers from a list.
