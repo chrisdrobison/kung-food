@@ -1,3 +1,4 @@
+using KungFood.Application.Models;
 using KungFood.Domain.Households;
 using KungFood.Domain.Images;
 using KungFood.Domain.Imports;
@@ -96,6 +97,8 @@ internal static class ImportScanReading
             attachments,
             cancellationToken
         );
+        if (asked.HasError<HouseholdModelKeyNotUsable>())
+            return (null, ImportFailure.ModelKeyNotUsable);
         if (asked.IsFailed)
             return (
                 null,

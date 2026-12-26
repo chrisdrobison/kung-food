@@ -3,6 +3,7 @@ using KungFood.DataSources.Blobs;
 using KungFood.DataSources.Documents;
 using KungFood.DataSources.Imaging;
 using KungFood.DataSources.OpenFoodFacts;
+using KungFood.DataSources.PageFetcher;
 using KungFood.DataSources.Postgres;
 using KungFood.DataSources.RecipePages;
 using KungFood.DataSources.S3;
@@ -192,6 +193,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         builder.AddKungFoodRecipePages();
         builder.AddKungFoodDocuments();
         builder.AddKungFoodImaging();
+        builder.AddKungFoodPageFetcher();
         builder.AddKungFoodOpenFoodFacts();
         builder.AddKungFoodSignalR();
         builder.AddKungFoodSmtp();

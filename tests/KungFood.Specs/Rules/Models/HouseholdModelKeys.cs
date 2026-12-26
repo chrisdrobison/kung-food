@@ -11,6 +11,7 @@ public class HouseholdModelKeys
     private const string Key = "test-key-not-real";
     private const string Region = "us-east-1";
     private const string Address = "https://models.example.test/v1";
+    private const string Model = "some/model-1";
 
     [Test]
     [Arguments(Provider.Anthropic, Key, null, null)]
@@ -342,11 +343,69 @@ public class HouseholdModelKeys
     }
 
     [Test]
+    [Arguments(Provider.OpenAI, null)]
+    [Arguments(Provider.OpenAICompatible, Address)]
+    public async Task OpenAI_and_a_compatible_service_take_the_model_the_household_names(
+        Provider provider,
+        string? address
+    )
+    {
+        var problem = MakeWithModel(provider, Key, null, address, $" {Model}\n", out var made);
+
+        await Assert.That(problem).IsNull();
+        await Assert.That(made!.Model).IsEqualTo(Model);
+    }
+
+    [Test]
+    [Arguments(Provider.OpenAI, null, null, null, ModelKeyProblemReason.Missing)]
+    [Arguments(Provider.OpenAICompatible, null, Address, "  ", ModelKeyProblemReason.Missing)]
+    [Arguments(Provider.Anthropic, null, null, Model, ModelKeyProblemReason.NotUsed)]
+    [Arguments(Provider.Bedrock, Region, null, Model, ModelKeyProblemReason.NotUsed)]
+    [Arguments(Provider.OpenAI, null, null, "some model", ModelKeyProblemReason.Malformed)]
+    [Arguments(Provider.OpenAI, null, null, "modèle", ModelKeyProblemReason.Malformed)]
+    public async Task A_wrong_model_is_named_with_why(
+        Provider provider,
+        string? region,
+        string? address,
+        string? model,
+        ModelKeyProblemReason reason
+    )
+    {
+        var problem = MakeWithModel(provider, Key, region, address, model, out var made);
+
+        await Assert.That(problem).IsEqualTo(new ModelKeyProblem(ModelKeyField.Model, reason));
+        await Assert.That(made).IsNull();
+    }
+
+    [Test]
+    public async Task A_model_name_is_at_most_200_characters()
+    {
+        var longest = MakeWithModel(Provider.OpenAI, Key, null, null, new string('m', 200), out _);
+        var longer = MakeWithModel(Provider.OpenAI, Key, null, null, new string('m', 201), out _);
+
+        await Assert.That(longest).IsNull();
+        await Assert
+            .That(longer)
+            .IsEqualTo(new ModelKeyProblem(ModelKeyField.Model, ModelKeyProblemReason.TooLong));
+    }
+
+    [Test]
+    public async Task The_address_is_named_before_the_model()
+    {
+        var problem = MakeWithModel(Provider.OpenAICompatible, Key, null, null, null, out _);
+
+        await Assert
+            .That(problem)
+            .IsEqualTo(new ModelKeyProblem(ModelKeyField.Address, ModelKeyProblemReason.Missing));
+    }
+
+    [Test]
     public async Task Nothing_that_carries_the_key_prints_it()
     {
         Make(Provider.Anthropic, Key, null, null, out var made);
         var saved = new SavedHouseholdModelKey(
             Provider.Anthropic,
+            null,
             null,
             null,
             true,
@@ -357,11 +416,12 @@ public class HouseholdModelKeys
         [
             new ModelKeySecret(Key),
             made!,
-            new StoredHouseholdModelKey(saved, new ModelKeySecret(Key)),
+            new StoredHouseholdModelKey(saved, made),
             new SaveHouseholdModelKey(
                 new Caller(Guid.NewGuid(), Guid.NewGuid()),
                 Provider.Anthropic,
                 new ModelKeySecret(Key),
+                null,
                 null,
                 null
             ),
@@ -371,6 +431,7 @@ public class HouseholdModelKeys
             await Assert.That(carrier.ToString()).DoesNotContain(Key);
     }
 
+    /// <summary>Makes a key, naming a model where the provider needs one.</summary>
     private static ModelKeyProblem? Make(
         Provider provider,
         string? key,
@@ -378,11 +439,29 @@ public class HouseholdModelKeys
         string? address,
         out HouseholdModelKey? made
     ) =>
+        MakeWithModel(
+            provider,
+            key,
+            region,
+            address,
+            provider is Provider.OpenAI or Provider.OpenAICompatible ? Model : null,
+            out made
+        );
+
+    private static ModelKeyProblem? MakeWithModel(
+        Provider provider,
+        string? key,
+        string? region,
+        string? address,
+        string? model,
+        out HouseholdModelKey? made
+    ) =>
         HouseholdModelKey.TryMake(
             provider,
             key is null ? null : new ModelKeySecret(key),
             region,
             address,
+            model,
             out made
         );
 }

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using FluentResults;
 using KungFood.Application.Households;
@@ -17,7 +18,10 @@ namespace KungFood.Integration.Tests.Models;
 public class KeepingAHouseholdModelKey
 {
     private const string Key = "test-key-not-real";
-    private const string Address = "https://models.example.test/v1";
+
+    // A public literal, so saving it needs no name resolution.
+    private const string Address = "https://8.8.8.8/v1";
+    private const string Model = "household/model-1";
 
     [ClassDataSource<UseCaseSystem>(Shared = SharedType.PerTestSession)]
     public required UseCaseSystem App { get; init; }
@@ -126,25 +130,103 @@ public class KeepingAHouseholdModelKey
     }
 
     [Test]
-    [Arguments("\"Address\" = 'https://elsewhere.example.test/v1'")]
+    [Arguments("\"Address\" = 'https://1.1.1.1/v1'")]
+    [Arguments("\"Model\" = 'another/model'")]
+    [Arguments("\"Model\" = NULL")]
     [Arguments("\"Provider\" = 'OpenAI'")]
+    [Arguments("\"Provider\" = 'Elsewhere'")]
+    [Arguments("\"Provider\" = '3'")]
     [Arguments("\"Region\" = 'us-east-1'")]
     [Arguments("\"SealedKey\" = '\\x0102'")]
+    [Arguments("\"SealedKey\" = NULL")]
     public async Task Six_A_row_changed_in_the_database_needs_saving_again(string change)
     {
         var sam = await App.CreateHouseholdAsync();
         await SaveAsync(sam, HouseholdModelProvider.OpenAICompatible, Key, address: Address);
 
-        await using var admin = await Databases.Open(App.System, Databases.AdminResource);
-        await Databases.Run(
-            admin,
-            $"UPDATE \"HouseholdModelKeys\" SET {change} WHERE \"HouseholdId\" = @household",
-            ("household", sam.HouseholdId)
-        );
+        await ChangeRowAsync(sam, change);
+
+        await Assert.That((await App.GetModelKeyAsync(sam))!.NeedsSavingAgain).IsTrue();
+        await Assert.That((await FindStoredAsync(sam))!.Key).IsNull();
+    }
+
+    [Test]
+    public async Task Six_The_address_of_a_service_with_no_key_is_sealed_too()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        await SaveAsync(sam, HouseholdModelProvider.OpenAICompatible, null, address: Address);
+
+        await ChangeRowAsync(sam, "\"Address\" = 'https://1.1.1.1/v1'");
+
+        await Assert.That((await App.GetModelKeyAsync(sam))!.NeedsSavingAgain).IsTrue();
+    }
+
+    [Test]
+    public async Task Six_A_provider_this_version_does_not_know_is_read_as_no_provider()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        await SaveAsync(sam, HouseholdModelProvider.Anthropic, Key);
+
+        await ChangeRowAsync(sam, "\"Provider\" = 'Elsewhere'");
 
         var read = await App.GetModelKeyAsync(sam);
+        await Assert.That(read!.Provider).IsNull();
+        await Assert.That(read.HasKey).IsTrue();
+    }
+
+    [Test]
+    public async Task A_key_sealed_before_a_model_was_kept_still_opens()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        await InsertEarlierRowAsync(sam, HouseholdModelProvider.Anthropic);
+
+        var stored = await FindStoredAsync(sam);
+
+        await Assert.That(stored!.Saved.NeedsSavingAgain).IsFalse();
+        await Assert.That(stored.Key!.Secret!.Value).IsEqualTo(Key);
+    }
+
+    [Test]
+    public async Task An_OpenAI_key_saved_with_no_model_needs_saving_again()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        await InsertEarlierRowAsync(sam, HouseholdModelProvider.OpenAI);
+
+        var read = await App.GetModelKeyAsync(sam);
+
         await Assert.That(read!.NeedsSavingAgain).IsTrue();
         await Assert.That(read.HasKey).IsTrue();
+    }
+
+    [Test]
+    public async Task The_model_an_owner_names_is_kept_with_the_key()
+    {
+        var sam = await App.CreateHouseholdAsync();
+
+        var saved = await SaveAsync(sam, HouseholdModelProvider.OpenAI, Key);
+        var stored = await FindStoredAsync(sam);
+
+        await Assert.That(saved.Value.Model).IsEqualTo(Model);
+        await Assert.That(stored!.Saved.Model).IsEqualTo(Model);
+        await Assert.That(stored.Key!.Model).IsEqualTo(Model);
+    }
+
+    [Test]
+    public async Task An_address_that_is_not_public_is_refused_and_nothing_is_kept()
+    {
+        var sam = await App.CreateHouseholdAsync();
+
+        var refused = await SaveAsync(
+            sam,
+            HouseholdModelProvider.OpenAICompatible,
+            Key,
+            address: "https://10.0.0.5/v1"
+        );
+
+        var invalid = refused.Errors.OfType<ModelKeyInvalid>().Single();
+        await Assert.That(invalid.Field).IsEqualTo(ModelKeyField.Address);
+        await Assert.That(invalid.Reason).IsEqualTo(ModelKeyProblemReason.NotPublic);
+        await Assert.That(await App.GetModelKeyAsync(sam)).IsNull();
     }
 
     [Test]
@@ -238,7 +320,10 @@ public class KeepingAHouseholdModelKey
                 provider,
                 key is null ? null : new ModelKeySecret(key),
                 region,
-                address
+                address,
+                provider is HouseholdModelProvider.OpenAI or HouseholdModelProvider.OpenAICompatible
+                    ? Model
+                    : null
             )
         );
 
@@ -262,6 +347,53 @@ public class KeepingAHouseholdModelKey
         );
     }
 
+    private async Task ChangeRowAsync(Caller who, string change)
+    {
+        await using var admin = await Databases.Open(App.System, Databases.AdminResource);
+        await Databases.Run(
+            admin,
+            $"UPDATE \"HouseholdModelKeys\" SET {change} WHERE \"HouseholdId\" = @household",
+            ("household", who.HouseholdId)
+        );
+    }
+
+    private Task<StoredHouseholdModelKey?> FindStoredAsync(Caller who) =>
+        App.UsePortAsync<IHouseholdModelKeyRepository, StoredHouseholdModelKey?>(keys =>
+            keys.FindAsync(who.HouseholdId)
+        );
+
+    /// <summary>Writes a row as the first version sealed it: nonce, tag, cipher, authenticated with household, provider, region and address.</summary>
+    private async Task InsertEarlierRowAsync(Caller who, HouseholdModelProvider provider)
+    {
+        using var data = new MemoryStream();
+        using var writer = new BinaryWriter(data, Encoding.UTF8);
+        writer.Write(who.HouseholdId.ToByteArray());
+        writer.Write(true);
+        writer.Write(provider.ToString());
+        writer.Write(false);
+        writer.Write(false);
+        writer.Flush();
+        var plain = Encoding.UTF8.GetBytes(Key);
+        var sealedKey = new byte[12 + 16 + plain.Length];
+        RandomNumberGenerator.Fill(sealedKey.AsSpan(0, 12));
+        using var aes = new AesGcm(TestModelKeys.SealingKey, 16);
+        aes.Encrypt(
+            sealedKey.AsSpan(0, 12),
+            plain,
+            sealedKey.AsSpan(28),
+            sealedKey.AsSpan(12, 16),
+            data.ToArray()
+        );
+        await using var admin = await Databases.Open(App.System, Databases.AdminResource);
+        await Databases.Run(
+            admin,
+            "INSERT INTO \"HouseholdModelKeys\" (\"HouseholdId\", \"Provider\", \"SealedKey\", \"SavedAt\") VALUES (@household, @provider, @sealed, now())",
+            ("household", who.HouseholdId),
+            ("provider", provider.ToString()),
+            ("sealed", sealedKey)
+        );
+    }
+
     private async Task SaveUnderAnotherSecretAsync(Caller who)
     {
         await using var services = await ApplicationHost.Build(
@@ -272,6 +404,7 @@ public class KeepingAHouseholdModelKey
         HouseholdModelKey.TryMake(
             HouseholdModelProvider.Anthropic,
             new ModelKeySecret(Key),
+            null,
             null,
             null,
             out var made

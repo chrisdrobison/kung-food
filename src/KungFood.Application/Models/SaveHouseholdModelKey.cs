@@ -9,5 +9,6 @@ public sealed record SaveHouseholdModelKey(
     HouseholdModelProvider Provider,
     ModelKeySecret? Key,
     string? Region,
-    string? Address
+    string? Address,
+    string? Model
 ) : IHouseholdScoped;

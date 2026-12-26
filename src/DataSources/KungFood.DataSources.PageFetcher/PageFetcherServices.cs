@@ -21,6 +21,7 @@ public static class PageFetcherServices
                 : new LoopbackAccess()
         );
         builder.Services.AddSingleton<IPageFetcher, GuardedPageFetcher>();
+        builder.Services.AddSingleton<IPublicWeb, PublicWeb>();
         builder.Services.AddSingleton(
             builder
                 .Configuration.GetSection(ClientMetadataOptions.Section)

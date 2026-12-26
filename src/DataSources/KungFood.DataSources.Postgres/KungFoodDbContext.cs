@@ -1302,11 +1302,12 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
         {
             key.ToTable("HouseholdModelKeys");
             key.HasKey(k => k.HouseholdId);
-            key.Property(k => k.Provider).HasConversion<string>().HasMaxLength(30);
+            key.Property(k => k.Provider).HasMaxLength(30);
             key.Property(k => k.Region)
                 .HasMaxLength(Domain.Models.HouseholdModelKey.RegionMaxLength);
             key.Property(k => k.Address)
                 .HasMaxLength(Domain.Models.HouseholdModelKey.AddressMaxLength);
+            key.Property(k => k.Model).HasMaxLength(Domain.Models.HouseholdModelKey.ModelMaxLength);
             key.HasOne<Household>()
                 .WithOne()
                 .HasForeignKey<HouseholdModelKey>(k => k.HouseholdId)

@@ -1717,10 +1717,7 @@ export type HouseholdMember = {
  * What is kept of a household's model key. The key itself is never given back.
  */
 export type HouseholdModelKeyDetail = {
-    /**
-     * Whose key it is.
-     */
-    provider: HouseholdModelProvider;
+    provider: null | HouseholdModelProvider;
     /**
      * The AWS region, for `Bedrock`.
      */
@@ -1729,6 +1726,10 @@ export type HouseholdModelKeyDetail = {
      * The service's address, for `OpenAICompatible`.
      */
     address: null | string;
+    /**
+     * The model asked for, for `OpenAI` and `OpenAICompatible`.
+     */
+    model: null | string;
     /**
      * Whether a key is kept; an `OpenAICompatible` service may have none.
      */
@@ -1760,9 +1761,13 @@ export type HouseholdModelKeySave = {
      */
     region?: null | string;
     /**
-     * An absolute `https` address of at most 500 visible ASCII characters, with no user name, password, query or fragment. Required for `OpenAICompatible`, refused otherwise.
+     * An absolute `https` address of at most 500 visible ASCII characters, with no user name, password, query or fragment, leading to a public web server. Required for `OpenAICompatible`, refused otherwise.
      */
     address?: null | string;
+    /**
+     * The model to ask for: at most 200 visible ASCII characters, no spaces. Required for `OpenAI` and `OpenAICompatible`, refused otherwise.
+     */
+    model?: null | string;
 };
 
 /**
@@ -1772,9 +1777,6 @@ export type HouseholdModelKeyStatus = {
     key: null | HouseholdModelKeyDetail;
 };
 
-/**
- * A model provider a household can keep its own key for.
- */
 export type HouseholdModelProvider = 'Anthropic' | 'OpenAI' | 'Bedrock' | 'OpenAICompatible';
 
 /**
@@ -2084,7 +2086,7 @@ export type ImportDuplicateReason = 'SameSource' | 'SimilarContent';
 /**
  * Why a page was not fetched or read. Clients branch on this, never on the message.
  */
-export type ImportFailureCode = 'BlockedAddress' | 'NotAllowedByRobots' | 'TooLarge' | 'NotAWebPage' | 'TimedOut' | 'Unreachable' | 'BadStatus' | 'NothingReadable' | 'NoTextLayer' | 'Unreadable' | 'PasswordProtected' | 'TooLong' | 'NeedsModel' | 'TooManyPages' | 'TooManyImages' | 'TooManyRecipes';
+export type ImportFailureCode = 'BlockedAddress' | 'NotAllowedByRobots' | 'TooLarge' | 'NotAWebPage' | 'TimedOut' | 'Unreachable' | 'BadStatus' | 'NothingReadable' | 'NoTextLayer' | 'Unreadable' | 'PasswordProtected' | 'TooLong' | 'NeedsModel' | 'TooManyPages' | 'TooManyImages' | 'TooManyRecipes' | 'ModelKeyNotUsable';
 
 /**
  * Why an import failed.
@@ -2643,7 +2645,7 @@ export type MenuTimelineKind = 'Start' | 'StartCooking' | 'Serve';
  */
 export type ModelUsageDetail = {
     /**
-     * False when the server has no model provider set up; then nothing is spent and the figures only repeat the cap.
+     * False when neither the server has a model provider set up nor the household has a key of its own; then nothing is spent and the figures only repeat the cap.
      */
     modelConfigured: boolean;
     /**
@@ -8012,7 +8014,7 @@ export type SuggestCookbookSectionsErrors = {
      */
     502: ProblemDetails;
     /**
-     * No model is available (`model-unavailable`).
+     * No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).
      */
     503: ProblemDetails;
 };
@@ -8115,7 +8117,7 @@ export type SuggestCookbookTagsErrors = {
      */
     502: ProblemDetails;
     /**
-     * No model is available (`model-unavailable`).
+     * No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).
      */
     503: ProblemDetails;
 };
@@ -10359,7 +10361,7 @@ export type ReadImportWithAiErrors = {
      */
     502: ProblemDetails;
     /**
-     * No model is available (`model-unavailable`).
+     * No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).
      */
     503: ProblemDetails;
 };
@@ -11151,7 +11153,7 @@ export type SuggestRecipeSubstitutesErrors = {
      */
     502: ProblemDetails;
     /**
-     * No model is available (`model-unavailable`).
+     * No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).
      */
     503: ProblemDetails;
 };
@@ -11569,7 +11571,7 @@ export type ProposePantryFoodsFromPhotosErrors = {
      */
     502: ProblemDetails;
     /**
-     * No model is available (`model-unavailable`).
+     * No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).
      */
     503: ProblemDetails;
 };
@@ -11628,7 +11630,7 @@ export type ProposePantryFoodsFromReceiptErrors = {
      */
     502: ProblemDetails;
     /**
-     * No model is available (`model-unavailable`).
+     * No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).
      */
     503: ProblemDetails;
 };
@@ -14379,7 +14381,7 @@ export type ReadWeekWishesErrors = {
      */
     502: ProblemDetails;
     /**
-     * No model is available (`model-unavailable`).
+     * No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).
      */
     503: ProblemDetails;
 };

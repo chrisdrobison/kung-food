@@ -84,6 +84,12 @@ internal static class ModelRouting
         ),
     };
 
+    /// <summary>The route this app ships with, whatever is configured, or null when there is none.</summary>
+    public static (string Model, ModelPrice Price)? FindBuiltIn(
+        ModelCapability capability,
+        ModelProvider provider
+    ) => BuiltIn.TryGetValue((capability, provider), out var route) ? route : null;
+
     /// <summary>The route, or null with the reason there is none.</summary>
     public static (string Model, ModelPrice Price)? Find(
         ModelsOptions options,
@@ -106,7 +112,7 @@ internal static class ModelRouting
 
         if (configured is null)
         {
-            if (BuiltIn.TryGetValue((capability, provider), out var builtIn))
+            if (FindBuiltIn(capability, provider) is { } builtIn)
                 return builtIn;
             problem = $"no model is routed for {capability} on {provider}";
             return null;

@@ -20,5 +20,5 @@ Date: 2026-12-25. Status: accepted. Built by issue 601, the first slice of epic 
 
 1. Changing `DataProtection:KeySecret` makes each household save its model key again.
 2. The Migrator has no secret and does not register the keeping of model keys.
-3. With no key to seal, as an OpenAI-compatible service may have none, nothing authenticates the address.
-4. Nothing calls a provider with the key yet, and nothing checks that an address is public. Both are later slices of epic 600.
+3. With no key to seal, as an OpenAI-compatible service may have none, nothing authenticates the address. Added later: see [ADR 0199](0199-asking-with-a-households-own-key.md).
+4. Nothing calls a provider with the key yet, and nothing checks that an address is public. Both are later slices of epic 600. Added later: see [ADR 0199](0199-asking-with-a-households-own-key.md).

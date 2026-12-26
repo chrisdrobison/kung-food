@@ -10,9 +10,12 @@ internal static class HouseholdModelKeyMapping
             saved is null
                 ? null
                 : new HouseholdModelKeyDetail(
-                    Enum.Parse<Contracts.HouseholdModelProvider>(saved.Provider.ToString()),
+                    saved.Provider is { } provider
+                        ? Enum.Parse<Contracts.HouseholdModelProvider>(provider.ToString())
+                        : null,
                     saved.Region,
                     saved.Address,
+                    saved.Model,
                     saved.HasKey,
                     saved.SavedAt,
                     saved.NeedsSavingAgain

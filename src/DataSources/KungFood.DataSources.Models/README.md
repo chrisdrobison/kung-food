@@ -12,6 +12,7 @@ The one `IModelGateway` ([ADR 0023](../../../doc/decisions/0023-model-gateway.md
 2. One call, no retry. A non-conforming answer is an error that still reports its tokens.
 3. A route with no model or no price is unavailable, so a call is never free by mistake.
 4. Starting the host reads no credentials and makes no call.
+5. `AskWithHouseholdKeyAsync` asks a household's own provider ([ADR 0199](../../../doc/decisions/0199-asking-with-a-households-own-key.md)): it works with `Provider` `None`, uses the built-in route for Anthropic and Bedrock whatever `Routing` says, and the named model at a price of zero for the others. It builds the client from the keyed factory the provider library registered. A failure of the key is `ModelOutcome.KeyNotUsable`; only the exception's type is logged.
 
 ## Configuration
 
@@ -39,7 +40,7 @@ Do the same with `ReadIngredientLines` in place of `ExtractRecipe` for the secon
 
 ## How to configure each provider
 
-The web host wires only the provider `Models:Provider` names. Secrets are AppHost parameters, declared only when set (`Parameters:models-<name>-api-key`, user secrets or environment).
+The web host wires only the provider `Models:Provider` names for the server's own calls, and the household factories of every provider. Secrets are AppHost parameters, declared only when set (`Parameters:models-<name>-api-key`, user secrets or environment).
 
 1. **Bedrock** (development default): `Models:Provider=Bedrock`, `Models:Bedrock:Region` (default `us-east-1` in the AppHost). Credentials come from the AWS default chain on first use. The AppHost gives the API stand-in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for the S3 emulator and they shadow your own, so the AppHost names a profile, `default` unless `Models:Bedrock:Profile` says otherwise. The model needs access enabled in the Bedrock console.
 2. **Anthropic**: `Models:Provider=Anthropic`, key in `Parameters:models-anthropic-api-key` (`Models:Anthropic:ApiKey`).

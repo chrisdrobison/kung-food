@@ -167,7 +167,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Model ceiling | What every household together may spend on model calls in a calendar month, saved on the admin Limits page; none until saved. At or over it no model is asked, whatever a household's own budget ([ADR 0155](decisions/0155-server-wide-model-ceiling.md)). Type: `ModelCeiling`. |
 | Capability | A job asked of a model, such as extracting a recipe; a caller names a capability, never a model ([ADR 0023](decisions/0023-model-gateway.md)). |
 | Model gateway | The port (`IModelGateway`) for server-side AI jobs ([ADR 0023](decisions/0023-model-gateway.md)). |
-| Model key | A household's own API key for a model provider, saved by an owner, sealed in the database and never given back ([ADR 0198](decisions/0198-household-model-keys-sealed-in-the-data-source.md)). |
+| Model key | A household's own API key for a model provider, with the region, address or model that provider takes, saved by an owner, sealed in the database and never given back ([ADR 0198](decisions/0198-household-model-keys-sealed-in-the-data-source.md)). It answers the household's AI jobs ([ADR 0199](decisions/0199-asking-with-a-households-own-key.md)). |
 | Proposal | A change awaiting approval. AI output is saved only this way. Suggested meals are a proposal made by code ([ADR 0055](decisions/0055-suggest-meals-by-code.md)). |
 
 ## Architecture
