@@ -82,6 +82,7 @@ Every connection and token has read access. Write permissions are fixed when the
 | `update_shopping_list` | Adds, checks off and removes items. | **Change the shopping list** |
 | `commit_week_plan` | Adds meals to a week. Never moves or removes one. | **Change the meal plan** |
 | `save_recipe` | Makes a recipe from ingredient lines, or replaces one. Every save is a version you can restore. Never deletes. | **Add and change recipes** |
+| `set_recipe_tags` | Changes only a recipe's tags. Every change is a version you can restore. | **Add and change recipes** |
 | `import_recipe` | Sends a web address or recipe text to Kung Food's import. You review and save the draft in the app; nothing is saved as a recipe until you do. | **Add and change recipes** |
 | `log_cook` | Records that a recipe was cooked, with each eater's verdict. Never changes an entry. | **Log what you cook** |
 

@@ -46,11 +46,9 @@ internal static class RecipeFactsBuilder
                     )
                 );
 
-        var tags = RecipeTags.CleanAll(facts.Tags);
-        if (RecipeTags.FindFirstFault(tags) is { } fault)
-            return Result.Fail<Recipe>(
-                new RecipeTagInvalid(fault.Index is { } at ? $"tags[{at}]" : "tags", fault.Problem)
-            );
+        var tags = BuildTags(facts.Tags);
+        if (tags.IsFailed)
+            return tags.ToResult<Recipe>();
 
         return Result.Ok(
             recipe with
@@ -60,9 +58,20 @@ internal static class RecipeFactsBuilder
                 CookMinutes = facts.CookMinutes,
                 TotalMinutes = facts.TotalMinutes,
                 Notes = notes,
-                Tags = tags,
+                Tags = tags.Value,
             }
         );
+    }
+
+    /// <summary>The typed tags cleaned, in order, or the first that is not valid.</summary>
+    public static Result<IReadOnlyList<string>> BuildTags(IReadOnlyList<string?>? typed)
+    {
+        var tags = RecipeTags.CleanAll(typed);
+        return RecipeTags.FindFirstFault(tags) is { } fault
+            ? Result.Fail<IReadOnlyList<string>>(
+                new RecipeTagInvalid(fault.Index is { } at ? $"tags[{at}]" : "tags", fault.Problem)
+            )
+            : Result.Ok(tags);
     }
 
     private static Result<RecipeYield?> BuildYield(YieldInput? draft)

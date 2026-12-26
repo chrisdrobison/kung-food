@@ -207,6 +207,42 @@ public static class RecipesHandlers
         return Result.Ok(changed);
     }
 
+    public static async Task<Result<RecipeTagsSet>> Handle(
+        SetRecipeTags command,
+        IRecipeRepository recipes,
+        TimeProvider clock,
+        CancellationToken cancellationToken
+    )
+    {
+        var tags = RecipeFactsBuilder.BuildTags(command.Tags);
+        if (tags.IsFailed)
+            return tags.ToResult<RecipeTagsSet>();
+
+        IReadOnlyList<string> before = [];
+        var saved = await SaveTagsAsync(
+            recipes,
+            clock,
+            command.Caller,
+            command.RecipeId,
+            current =>
+            {
+                before = current;
+                return tags;
+            },
+            cancellationToken
+        );
+        if (saved.IsFailed)
+            return saved.ToResult<RecipeTagsSet>();
+
+        return
+            await recipes.FindAsync(command.Caller.HouseholdId, command.RecipeId, cancellationToken)
+                is { } recipe
+            ? Result.Ok(
+                new RecipeTagsSet(recipe.Id, recipe.Title, recipe.Version, recipe.Tags, before)
+            )
+            : Result.Fail<RecipeTagsSet>(new NoSuchRecipe());
+    }
+
     /// <summary>Saves the recipe with the tags <paramref name="change"/> makes of its own, as its next version by the caller, read again up to three times. False when nothing changed.</summary>
     private static async Task<Result<bool>> SaveTagsAsync(
         IRecipeRepository recipes,
