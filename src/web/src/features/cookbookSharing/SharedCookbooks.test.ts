@@ -243,6 +243,7 @@ describe('a shared recipe', () => {
     expect(readText(app.root)).toContain('Contains peanut: Sam is allergic.')
     expect(app.root.querySelectorAll('[data-ingredient]').length).toBeGreaterThan(0)
     expect(readText(app.root)).toContain('Warm the oil.')
+    expect(readText(app.root.querySelector('button[data-step-link]'))).toBe('oil')
     expect(readText(app.root.querySelector('[data-notes]'))).toBe('Keeps three days.')
     expect(readText(app.root)).toMatch(/Ingredients.*US/)
   })

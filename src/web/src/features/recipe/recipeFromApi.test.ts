@@ -168,19 +168,19 @@ describe('the amounts shown', () => {
 describe('the links of a step', () => {
   it('keeps each link with the line it points at', () => {
     const steps = recipeFromApi(linkedSoup).stepGroups[0]!.steps
-    expect(steps[0]!.links).toEqual([{ lineId: 'oil', start: 9, length: 3 }])
-    expect(steps[1]!.links.map((l) => l.lineId)).toEqual(['chilli', 'flour'])
+    expect(steps[0]!.links).toEqual([{ lineIds: ['oil'], start: 9, length: 3 }])
+    expect(steps[1]!.links.map((l) => l.lineIds)).toEqual([['chilli'], ['flour']])
   })
 
   it('reads positions the API sent as strings', () => {
     const detail = { ...soup, stepGroups: [{ id: 's', name: null, steps: [{ id: 'a', text: 'Warm the oil.', links: [{ lineId: 'oil', start: '9', length: '3' }] }] }] }
-    expect(recipeFromApi(detail as unknown as typeof soup).stepGroups[0]!.steps[0]!.links).toEqual([{ lineId: 'oil', start: 9, length: 3 }])
+    expect(recipeFromApi(detail as unknown as typeof soup).stepGroups[0]!.steps[0]!.links).toEqual([{ lineIds: ['oil'], start: 9, length: 3 }])
   })
 
-  it('reads a recipe cached before links existed as steps with none', () => {
+  it('reads a recipe cached before links existed, with only the links the app finds', () => {
     const cached = JSON.parse(JSON.stringify(soup)) as typeof soup
     for (const group of cached.stepGroups) for (const step of group.steps) delete (step as { links?: unknown }).links
-    expect(recipeFromApi(cached).stepGroups[0]!.steps.map((s) => s.links)).toEqual([[], []])
+    expect(recipeFromApi(cached).stepGroups[0]!.steps.map((s) => s.links)).toEqual([[{ lineIds: ['oil'], start: 9, length: 3, found: true }], []])
   })
 })
 
@@ -188,12 +188,12 @@ describe('cutting a step into pieces', () => {
   const makeStep = (text: string, links: Step['links']): Step => ({ id: 's', text, links })
 
   it('gives plain and linked pieces in order that add up to the text', () => {
-    const pieces = splitStepIntoPieces(makeStep('Add chilli and flour.', [{ lineId: 'c', start: 4, length: 6 }, { lineId: 'f', start: 15, length: 5 }]))
+    const pieces = splitStepIntoPieces(makeStep('Add chilli and flour.', [{ lineIds: ['c'], start: 4, length: 6 }, { lineIds: ['f'], start: 15, length: 5 }]))
     expect(pieces).toEqual([
       { text: 'Add ' },
-      { text: 'chilli', lineId: 'c' },
+      { text: 'chilli', lineIds: ['c'] },
       { text: ' and ' },
-      { text: 'flour', lineId: 'f' },
+      { text: 'flour', lineIds: ['f'] },
       { text: '.' },
     ])
     expect(pieces.map((p) => p.text).join('')).toBe('Add chilli and flour.')
@@ -205,9 +205,9 @@ describe('cutting a step into pieces', () => {
   })
 
   it('ignores a link that does not fit the text or overlaps one before it', () => {
-    const pieces = splitStepIntoPieces(makeStep('Mix well', [{ lineId: 'a', start: 0, length: 3 }, { lineId: 'b', start: 2, length: 3 }, { lineId: 'c', start: 6, length: 9 }, { lineId: 'd', start: 3, length: 0 }]))
+    const pieces = splitStepIntoPieces(makeStep('Mix well', [{ lineIds: ['a'], start: 0, length: 3 }, { lineIds: ['b'], start: 2, length: 3 }, { lineIds: ['c'], start: 6, length: 9 }, { lineIds: ['d'], start: 3, length: 0 }]))
     expect(pieces.map((p) => p.text).join('')).toBe('Mix well')
-    expect(pieces.filter((p) => p.lineId).map((p) => p.lineId)).toEqual(['a'])
+    expect(pieces.filter((p) => p.lineIds).map((p) => p.lineIds)).toEqual([['a']])
   })
 })
 

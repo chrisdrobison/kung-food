@@ -1,0 +1,65 @@
+name: Landing
+
+on:
+  pull_request:
+    paths:
+      - doc/landing/**
+      - .github/workflows/landing.yml
+  push:
+    branches: [main]
+    paths:
+      - doc/landing/**
+      - .github/workflows/landing.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The page is plain files, so there is nothing to build: the folder goes to Firebase Hosting as it is (ADR 0197).
+jobs:
+  preview:
+    name: Preview
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: landing-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    # Pull requests from forks get no secrets, so they have no preview.
+    env:
+      HAS_FIREBASE_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KUNG_FOOD_D68BB != '' }}
+    steps:
+      - if: env.HAS_FIREBASE_SECRET != 'true'
+        run: 'echo "::notice::No preview: FIREBASE_SERVICE_ACCOUNT_KUNG_FOOD_D68BB is not available to this run."'
+      - if: env.HAS_FIREBASE_SECRET == 'true'
+        uses: actions/checkout@v7
+      - if: env.HAS_FIREBASE_SECRET == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KUNG_FOOD_D68BB }}
+          projectId: kung-food-d68bb
+          channelId: pr-${{ github.event.pull_request.number }}
+          expires: 7d
+          entryPoint: doc/landing
+
+  deploy:
+    name: Deploy
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: landing-live
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KUNG_FOOD_D68BB }}
+          projectId: kung-food-d68bb
+          channelId: live
+          entryPoint: doc/landing

@@ -11,14 +11,16 @@ export const buildCookSteps = (recipe: Pick<Recipe, 'stepGroups'>): CookStep[] =
   recipe.stepGroups.flatMap((group) => group.steps.map((step) => ({ step, group: group.title })))
 
 /**
- * What a step's timer is called: the words linking its ingredient when it links exactly one, otherwise its number, with its group's
- * name when it has one.
+ * What a step's timer is called: the words of its ingredient when it names exactly one, otherwise its number, with its group's
+ * name when it has one. Links made by hand decide alone when there are any.
  */
 export function nameStepTimer(steps: readonly CookStep[], isIngredient: (lineId: string) => boolean, step: number): string {
   const entry = steps[step - 1]
-  const links = (entry?.step.links ?? []).filter((link) => isIngredient(link.lineId)).sort((a, b) => a.start - b.start)
+  const known = (entry?.step.links ?? []).filter((link) => link.lineIds.some(isIngredient)).sort((a, b) => a.start - b.start)
+  const byHand = known.filter((link) => !link.found)
+  const links = byHand.length > 0 ? byHand : known
   const [first] = links
-  if (first && links.every((link) => link.lineId === first.lineId)) {
+  if (first && new Set(links.flatMap((link) => link.lineIds.filter(isIngredient))).size === 1) {
     const words = entry!.step.text.slice(first.start, first.start + first.length)
     return words.charAt(0).toUpperCase() + words.slice(1)
   }

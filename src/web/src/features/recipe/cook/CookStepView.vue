@@ -52,7 +52,7 @@ const textSize = computed(() => (props.entry.step.text.length > 240 ? 'clamp(1.3
     <h1 tabindex="-1" class="flex items-baseline gap-2 outline-none" data-cook-heading><span class="sr-only">Step </span><span class="text-[3.375rem] leading-none text-primary lg:text-[5.25rem]">{{ step }}</span> <span class="font-sans text-base font-semibold text-ink-muted">of {{ total }}</span></h1>
     <p class="mt-3 break-words whitespace-pre-line" :style="{ fontSize: textSize, lineHeight: 1.42 }" data-cook-text>
       <template v-for="(piece, at) in pieces" :key="at">
-        <strong v-if="piece.lineId && ingredients.has(piece.lineId)" class="font-bold" data-step-link>{{ piece.text }}</strong>
+        <strong v-if="piece.lineIds?.some((id) => ingredients.has(id))" class="font-bold" data-step-link>{{ piece.text }}</strong>
         <template v-else>{{ piece.text }}</template>
       </template>
     </p>

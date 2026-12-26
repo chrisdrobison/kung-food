@@ -72,7 +72,7 @@ const scaleWords = computed(() => describeCookScale(props.recipe.yield, factor.v
 const stepNumber = computed(() => (typeof current.value === 'number' && current.value > 0 ? current.value : null))
 const entry = computed(() => (stepNumber.value ? steps[stepNumber.value - 1]! : null))
 const stepLines = computed(() => {
-  const ids = new Set(entry.value?.step.links.map((link) => link.lineId))
+  const ids = new Set(entry.value?.step.links.flatMap((link) => link.lineIds))
   return [...ids].flatMap((id) => ingredients.get(id) ?? [])
 })
 const inStep = computed(() => new Set(stepLines.value.map((ingredient) => ingredient.id)))

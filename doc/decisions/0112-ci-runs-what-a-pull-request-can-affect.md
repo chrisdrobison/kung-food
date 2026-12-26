@@ -16,7 +16,7 @@ Date: 2026-12-17. Status: accepted. Built by issue 399.
    (Added later: see [ADR 0117](0117-configuration-reference-generated-from-settings-classes.md) for a fifth, `config`.)
 2. **Every other job needs `changes`** and runs when `code` is true, or for these three when one more output is true: Build on `build`, Architecture tests on `decisions`, Web host tests on `problems`.
 3. **A change to `build/build.cs` runs only the Build job.** Every job compiles the build script, so a broken script fails whatever runs; an edit to one tier's target is not run until a pull request touches that tier, or `main`.
-4. **A push to `main` runs every job**, so what scoping skipped on a pull request is caught at the merge.
+4. **A push to `main` runs every job**, so what scoping skipped on a pull request is caught at the merge. (Added later: see [ADR 0197](0197-landing-page-is-plain-html.md) for the landing page.)
 5. **A change to `ci.yml` itself is code** and runs every job.
 
 ## Consequences
