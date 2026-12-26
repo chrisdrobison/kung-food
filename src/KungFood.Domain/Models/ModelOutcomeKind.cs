@@ -5,4 +5,5 @@ public enum ModelOutcomeKind
     Answered,
     Unavailable,
     NonConforming,
+    KeyNotUsable,
 }

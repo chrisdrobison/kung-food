@@ -13,7 +13,11 @@ public sealed class ScriptedModels : IModelGateway
     private readonly List<(Func<ModelAsk, bool> When, Func<Type, object> Outcome)> _rules = [];
     private readonly List<ModelAsk> _asked = [];
 
-    public bool IsConfigured => true;
+    /// <summary>Whether this server says it has a provider of its own.</summary>
+    public bool IsConfigured { get; set; } = true;
+
+    public void AnswerKeyNotUsable(Func<ModelAsk, bool> when, HouseholdModelKeyFault fault) =>
+        Add(when, type => Make(type, nameof(ModelOutcome<>.KeyNotUsable), fault));
 
     public void Answer<T>(Func<ModelAsk, bool> when, T value, ModelUsage usage) =>
         Add<T>(when, _ => ModelOutcome<T>.Answered(new ModelAnswer<T>(value, usage)));
@@ -44,18 +48,39 @@ public sealed class ScriptedModels : IModelGateway
         string input,
         IReadOnlyList<ModelAttachment> attachments,
         CancellationToken cancellationToken = default
-    )
+    ) =>
+        Task.FromResult(
+            Record<T>(new ModelAsk(capability, instructions, input, attachments, typeof(T)))
+        );
+
+    public Task<ModelOutcome<T>> AskWithHouseholdKeyAsync<T>(
+        HouseholdModelKey key,
+        ModelCapability capability,
+        string instructions,
+        string input,
+        IReadOnlyList<ModelAttachment> attachments,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            Record<T>(
+                new ModelAsk(capability, instructions, input, attachments, typeof(T))
+                {
+                    HouseholdKey = key,
+                }
+            )
+        );
+
+    private ModelOutcome<T> Record<T>(ModelAsk ask)
     {
-        var ask = new ModelAsk(capability, instructions, input, attachments, typeof(T));
         lock (_gate)
         {
             _asked.Add(ask);
             for (var i = _rules.Count - 1; i >= 0; i--)
                 if (_rules[i].When(ask))
-                    return Task.FromResult((ModelOutcome<T>)_rules[i].Outcome(typeof(T)));
+                    return (ModelOutcome<T>)_rules[i].Outcome(typeof(T));
         }
 
-        return Task.FromResult(ModelOutcome<T>.Unavailable("no model is configured"));
+        return ModelOutcome<T>.Unavailable("no model is configured");
     }
 
     private void Add<T>(Func<ModelAsk, bool> when, Func<Type, object> outcome)

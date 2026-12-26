@@ -27,12 +27,13 @@ public class HouseholdModelKeyOverTheApi
         HouseholdModelProvider.Bedrock,
         "us-east-1",
         null,
+        null,
         true,
         SavedAt,
         false
     );
     private const string SavedBody =
-        """{"key":{"provider":"Bedrock","region":"us-east-1","address":null,"hasKey":true,"savedAt":"2026-12-20T09:00:00+00:00","needsSavingAgain":false}}""";
+        """{"key":{"provider":"Bedrock","region":"us-east-1","address":null,"model":null,"hasKey":true,"savedAt":"2026-12-20T09:00:00+00:00","needsSavingAgain":false}}""";
 
     [Test]
     public async Task Reading_answers_what_is_kept_and_has_no_key_in_it()
@@ -73,6 +74,7 @@ public class HouseholdModelKeyOverTheApi
                 && c.Key == new ModelKeySecret(Key)
                 && c.Region == "us-east-1"
                 && c.Address == null
+                && c.Model == null
             )
             .RespondWith(Result.Ok(Saved));
 
@@ -83,6 +85,32 @@ public class HouseholdModelKeyOverTheApi
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(await response.Content.ReadAsStringAsync()).IsEqualTo(SavedBody);
+    }
+
+    [Test]
+    public async Task Saving_sends_the_model_and_answers_it()
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        site.Bus.WhenInvokedMessageOf<SaveHouseholdModelKey>(c => c.Model == "some/model")
+            .RespondWith(
+                Result.Ok(
+                    Saved with
+                    {
+                        Provider = HouseholdModelProvider.OpenAI,
+                        Model = "some/model",
+                    }
+                )
+            );
+
+        var response = await SendSaveAsync(
+            site,
+            $$"""{"provider":"OpenAI","key":"{{Key}}","model":"some/model"}"""
+        );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert
+            .That(await response.Content.ReadAsStringAsync())
+            .Contains("\"model\":\"some/model\"");
     }
 
     [Test]
@@ -107,6 +135,8 @@ public class HouseholdModelKeyOverTheApi
     [Arguments(ModelKeyField.Region, ModelKeyProblemReason.NotUsed, "region", "not-used")]
     [Arguments(ModelKeyField.Address, ModelKeyProblemReason.TooLong, "address", "too-long")]
     [Arguments(ModelKeyField.Key, ModelKeyProblemReason.Malformed, "key", "malformed")]
+    [Arguments(ModelKeyField.Model, ModelKeyProblemReason.Missing, "model", "missing")]
+    [Arguments(ModelKeyField.Address, ModelKeyProblemReason.NotPublic, "address", "not-public")]
     public async Task A_key_that_cannot_be_kept_is_its_problem_with_the_field_and_the_reason(
         ModelKeyField field,
         ModelKeyProblemReason reason,

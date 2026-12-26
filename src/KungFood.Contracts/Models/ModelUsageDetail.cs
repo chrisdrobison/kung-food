@@ -1,7 +1,7 @@
 namespace KungFood.Contracts;
 
 /// <summary>What the household has spent on model calls this calendar month (UTC), against its monthly cap.</summary>
-/// <param name="ModelConfigured">False when the server has no model provider set up; then nothing is spent and the figures only repeat the cap.</param>
+/// <param name="ModelConfigured">False when neither the server has a model provider set up nor the household has a key of its own; then nothing is spent and the figures only repeat the cap.</param>
 /// <param name="BudgetSpent">True at or over the cap, so no model is asked until `ResetsAt`; a cap of zero is always spent.</param>
 /// <param name="ServerPaused">True when the server has a model ceiling and every household together has reached it this month, so no model is asked until `ResetsAt`.</param>
 /// <param name="SpentUsd">What this month's calls cost, in US dollars, exactly as recorded.</param>

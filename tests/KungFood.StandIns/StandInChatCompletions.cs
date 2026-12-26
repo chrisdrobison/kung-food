@@ -34,22 +34,43 @@ public sealed class StandInChatCompletions : IAsyncDisposable
         string answerText,
         int status = 200,
         int promptTokens = 120,
-        int completionTokens = 30
-    ) => StartAsync(_ => answerText, status, promptTokens, completionTokens);
+        int completionTokens = 30,
+        bool https = false,
+        string? errorBody = null,
+        string? location = null,
+        string? setCookie = null
+    ) =>
+        StartAsync(
+            _ => answerText,
+            status,
+            promptTokens,
+            completionTokens,
+            https,
+            errorBody,
+            location,
+            setCookie
+        );
 
     public static async Task<StandInChatCompletions> StartAsync(
         Func<RecordedChatRequest, string> answer,
         int status = 200,
         int promptTokens = 120,
-        int completionTokens = 30
+        int completionTokens = 30,
+        bool https = false,
+        string? errorBody = null,
+        string? location = null,
+        string? setCookie = null
     )
     {
         var requests = new ConcurrentQueue<RecordedChatRequest>();
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
-        builder.WebHost.ConfigureKestrel(kestrel =>
-            kestrel.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = HttpProtocols.Http1)
-        );
+        builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, 0, listen =>
+            {
+                listen.Protocols = HttpProtocols.Http1;
+                if (https)
+                    listen.UseHttps(StandInCertificate.Create());
+            }));
         var app = builder.Build();
         app.Run(async context =>
         {
@@ -59,14 +80,21 @@ public sealed class StandInChatCompletions : IAsyncDisposable
                 context.Request.Path,
                 context.Request.Headers.Authorization.ToString(),
                 await reader.ReadToEndAsync()
-            );
+            )
+            {
+                Cookie = context.Request.Headers.Cookie.ToString(),
+            };
             requests.Enqueue(recorded);
             context.Response.StatusCode = status;
             context.Response.ContentType = "application/json";
+            if (location is not null)
+                context.Response.Headers.Location = location;
+            if (setCookie is not null)
+                context.Response.Headers.SetCookie = setCookie;
             await context.Response.WriteAsync(
                 status == 200
                     ? BuildCompletionJson(answer(recorded), promptTokens, completionTokens)
-                    : """{"error":{"message":"stand-in failure"}}"""
+                    : errorBody ?? """{"error":{"message":"stand-in failure"}}"""
             );
         });
         await app.StartAsync();

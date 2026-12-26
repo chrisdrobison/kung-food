@@ -18,6 +18,7 @@ public static class ModelsHandlers
         ModelBudgets budgets,
         IModelCeilingRepository ceilings,
         IModelGateway gateway,
+        IHouseholdModelKeyRepository keys,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -39,7 +40,8 @@ public static class ModelsHandlers
             spend.Calls,
             month.Start,
             month.End,
-            gateway.IsConfigured,
+            await keys.FindAsync(query.Caller.HouseholdId, cancellationToken) is not null
+                || gateway.IsConfigured,
             budget.IsSpent(spend.CostUsd),
             paused
         );
@@ -63,6 +65,7 @@ public static class ModelsHandlers
         SaveHouseholdModelKey command,
         IHouseholdRepository households,
         IHouseholdModelKeyRepository keys,
+        IPublicWeb web,
         TimeProvider clock,
         CancellationToken cancellationToken
     )
@@ -76,12 +79,20 @@ public static class ModelsHandlers
                 command.Key,
                 command.Region,
                 command.Address,
+                command.Model,
                 out var made
             ) is
             { } problem
         )
             return Result.Fail<SavedHouseholdModelKey>(
                 new ModelKeyInvalid(problem.Field, problem.Reason)
+            );
+        if (
+            made!.Address is { } address
+            && !await web.LeadsToPublicAsync(new Uri(address), cancellationToken)
+        )
+            return Result.Fail<SavedHouseholdModelKey>(
+                new ModelKeyInvalid(ModelKeyField.Address, ModelKeyProblemReason.NotPublic)
             );
 
         return Result.Ok(

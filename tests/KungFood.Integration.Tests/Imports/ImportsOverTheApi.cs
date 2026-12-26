@@ -266,7 +266,7 @@ public class ImportsOverTheApi
         return new MultipartFormDataContent { { file, "file", name } };
     }
 
-    private static async Task<JsonElement> WaitUntilSettledAsync(
+    internal static async Task<JsonElement> WaitUntilSettledAsync(
         Browser browser,
         Guid household,
         Guid importId

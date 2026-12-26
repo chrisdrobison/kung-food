@@ -17,6 +17,8 @@ The page fetcher behind `IPageFetcher`: it fetches the web page of an import and
 
 7. `GuardedClientMetadataSource` implements `IClientMetadataSource` for the OAuth server ([ADR 0080](../../../doc/decisions/0080-oauth-authorization-server.md)). It shares the connect guard (`PublicAddressConnector`) but follows no redirect, accepts only a 200 JSON answer of at most 5 KB, fetches only a `client_id` the Domain's `ClientIdUrl` allows, and caches a good document as its headers say up to 24 hours and never an error. With `LoopbackAccess` allowed, a test origin answers every allowed host from a local server.
 
+8. `PublicWeb` implements `IPublicWeb` for an address a household chose ([ADR 0199](../../../doc/decisions/0199-asking-with-a-households-own-key.md)). It shares `PublicAddressConnector`, so saving and connecting check the same way; its handler follows no redirect, decompresses nothing and stops an answer over 5 MiB (`SizeLimitedAnswerHandler`). With `LoopbackAccess` allowed it accepts a loopback host's certificate that does not validate.
+
 ## Settings
 
 The `PageFetcher` section, bound to `PageFetcherOptions`: `MaxBytes` (5 MiB), `Timeout` (20 s), `MaxRedirects` (5), `UserAgent` (`KungFoodImporter/1.0`). The `ClientMetadata` section (`ClientMetadataOptions`): `ExtraHosts`, `Timeout` (5 s), `MaxCache` (24 h), `DefaultCache` (5 min).

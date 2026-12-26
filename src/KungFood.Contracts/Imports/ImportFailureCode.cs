@@ -53,4 +53,7 @@ public enum ImportFailureCode
 
     /// <summary>The text holds more recipes than can be offered for a choice at once: 50 in a document, 500 in a Paprika file.</summary>
     TooManyRecipes,
+
+    /// <summary>The household's own AI key could not be used, so the file was not read.</summary>
+    ModelKeyNotUsable,
 }

@@ -204,6 +204,8 @@ internal static class ImportMapping
         {
             ImportFailure.NoTextLayer =>
                 "This PDF is a scan or a photo, and the AI model that reads those is not available right now. It may be switched off, or this month's allowance may be used up.",
+            ImportFailure.ModelKeyNotUsable =>
+                "This household's own AI key could not be used, so the file was not read. An owner can check it or save it again.",
             ImportFailure.NeedsModel =>
                 "A photo or a scan is read by an AI model, and that model is not available right now. It may be switched off, or this month's allowance may be used up.",
             ImportFailure.TooManyPages =>

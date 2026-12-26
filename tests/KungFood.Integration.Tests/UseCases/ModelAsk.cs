@@ -11,6 +11,9 @@ public sealed record ModelAsk(
     Type Answer
 )
 {
+    /// <summary>The household's own key the call was made with, or null when the server's provider was asked.</summary>
+    public HouseholdModelKey? HouseholdKey { get; init; }
+
     /// <summary>Calls whose text holds the phrase. A test uses a phrase no other test uses, such as a title it made up.</summary>
     public static Func<ModelAsk, bool> Mentioning(string phrase) =>
         ask => ask.Input.Contains(phrase, StringComparison.Ordinal);

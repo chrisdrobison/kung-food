@@ -8,10 +8,11 @@ namespace KungFood.Interactors.Models;
 
 /// <summary>
 /// Asks a model for a typed answer on a household's behalf: refuses a household at its cap before anything is sent, and records what a call
-/// used.
+/// used. A household with a key of its own is asked with that key, and never with the server's.
 /// </summary>
 public sealed class ModelCaller(
     IModelGateway gateway,
+    IHouseholdModelKeyRepository keys,
     IModelUsageRepository usage,
     ModelBudgets budgets,
     IModelCeilingRepository ceilings,
@@ -49,16 +50,30 @@ public sealed class ModelCaller(
                 return Result.Fail<ModelAnswer<T>>(new ModelCeilingReached(total, saved));
         }
 
-        var outcome =
-            attachments.Count == 0
-                ? await gateway.AskAsync<T>(capability, instructions, input, cancellationToken)
-                : await gateway.AskAsync<T>(
-                    capability,
-                    instructions,
-                    input,
-                    attachments,
-                    cancellationToken
-                );
+        var own = await keys.FindAsync(caller.HouseholdId, cancellationToken);
+        ModelOutcome<T> outcome;
+        if (own is null)
+            outcome =
+                attachments.Count == 0
+                    ? await gateway.AskAsync<T>(capability, instructions, input, cancellationToken)
+                    : await gateway.AskAsync<T>(
+                        capability,
+                        instructions,
+                        input,
+                        attachments,
+                        cancellationToken
+                    );
+        else if (own.Key is { } key)
+            outcome = await gateway.AskWithHouseholdKeyAsync<T>(
+                key,
+                capability,
+                instructions,
+                input,
+                attachments,
+                cancellationToken
+            );
+        else
+            outcome = ModelOutcome<T>.KeyNotUsable(HouseholdModelKeyFault.NeedsSavingAgain);
         if (outcome.Usage is { } used)
             await usage.AddAsync(
                 caller.HouseholdId,
@@ -80,6 +95,9 @@ public sealed class ModelCaller(
             ModelOutcomeKind.Answered => Result.Ok(outcome.Answer!),
             ModelOutcomeKind.NonConforming => Result.Fail<ModelAnswer<T>>(
                 new ModelAnswerNotUsable(outcome.Reason!)
+            ),
+            ModelOutcomeKind.KeyNotUsable => Result.Fail<ModelAnswer<T>>(
+                new HouseholdModelKeyNotUsable(outcome.Fault!.Value)
             ),
             _ => Result.Fail<ModelAnswer<T>>(new ModelUnavailable(outcome.Reason!)),
         };

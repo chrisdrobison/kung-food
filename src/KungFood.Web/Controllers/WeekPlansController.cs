@@ -367,7 +367,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <response code="404">There is no such household.</response>
     /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.</response>
     /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
-    /// <response code="503">No model is available (`model-unavailable`).</response>
+    /// <response code="503">No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).</response>
     [HttpPost($"{Week}/wishes", Name = "ReadWeekWishes")]
     [ProducesResponseType<WeekWishesDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]

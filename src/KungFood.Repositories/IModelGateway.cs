@@ -30,4 +30,17 @@ public interface IModelGateway
         IReadOnlyList<ModelAttachment> attachments,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Asks the household's own provider with its own key, and never the server's. A key the provider will not take is
+    /// <see cref="ModelOutcomeKind.KeyNotUsable"/>.
+    /// </summary>
+    Task<ModelOutcome<T>> AskWithHouseholdKeyAsync<T>(
+        HouseholdModelKey key,
+        ModelCapability capability,
+        string instructions,
+        string input,
+        IReadOnlyList<ModelAttachment> attachments,
+        CancellationToken cancellationToken = default
+    );
 }

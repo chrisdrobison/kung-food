@@ -55,6 +55,11 @@ builder.Services.AddSingleton(
     )
 );
 builder.AddKungFoodModels();
+
+// A household may bring a key for any provider, whichever the server's own is.
+builder.AddKungFoodHouseholdAnthropicModels();
+builder.AddKungFoodHouseholdBedrockModels();
+builder.AddKungFoodHouseholdOpenAIModels();
 switch (ModelsOptions.From(builder.Configuration).Provider)
 {
     case ModelProvider.Bedrock:

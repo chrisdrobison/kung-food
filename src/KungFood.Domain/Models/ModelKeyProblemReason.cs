@@ -7,4 +7,5 @@ public enum ModelKeyProblemReason
     NotUsed,
     TooLong,
     Malformed,
+    NotPublic,
 }

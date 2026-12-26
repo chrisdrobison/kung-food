@@ -11,17 +11,21 @@ public sealed partial record HouseholdModelKey
 
     public const int RegionMaxLength = 32;
 
+    public const int ModelMaxLength = 200;
+
     private HouseholdModelKey(
         HouseholdModelProvider provider,
         ModelKeySecret? secret,
         string? region,
-        string? address
+        string? address,
+        string? model
     )
     {
         Provider = provider;
         Secret = secret;
         Region = region;
         Address = address;
+        Model = model;
     }
 
     public HouseholdModelProvider Provider { get; }
@@ -32,12 +36,16 @@ public sealed partial record HouseholdModelKey
 
     public string? Address { get; }
 
-    /// <summary>Trims each part, taking a blank one as missing, and makes the key or answers the first problem: the key, then the region, then the address.</summary>
+    /// <summary>The model to ask for, for the providers with no built-in one.</summary>
+    public string? Model { get; }
+
+    /// <summary>Trims each part, taking a blank one as missing, and makes the key or answers the first problem: the key, then the region, then the address, then the model.</summary>
     public static ModelKeyProblem? TryMake(
         HouseholdModelProvider provider,
         ModelKeySecret? secret,
         string? region,
         string? address,
+        string? model,
         out HouseholdModelKey? made
     )
     {
@@ -45,8 +53,10 @@ public sealed partial record HouseholdModelKey
         var key = CleanPart(secret?.Value);
         region = CleanPart(region);
         address = CleanPart(address);
+        model = CleanPart(model);
         var compatible = provider == HouseholdModelProvider.OpenAICompatible;
         var bedrock = provider == HouseholdModelProvider.Bedrock;
+        var namesModel = compatible || provider == HouseholdModelProvider.OpenAI;
 
         var problem = FindProblem(
             ModelKeyField.Key,
@@ -71,13 +81,22 @@ public sealed partial record HouseholdModelKey
                 compatible,
                 AddressMaxLength,
                 IsHttpsAddress
+            )
+            ?? FindProblem(
+                ModelKeyField.Model,
+                model,
+                namesModel,
+                namesModel,
+                ModelMaxLength,
+                IsVisibleAscii
             );
         if (problem is null)
             made = new HouseholdModelKey(
                 provider,
                 key is null ? null : new ModelKeySecret(key),
                 region,
-                address
+                address,
+                model
             );
         return problem;
     }

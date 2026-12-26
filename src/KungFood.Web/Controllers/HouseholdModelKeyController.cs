@@ -75,7 +75,8 @@ public sealed class HouseholdModelKeyController(IMessageBus bus) : ControllerBas
                 request.Provider.ToDomain(),
                 request.Key is null ? null : new ModelKeySecret(request.Key),
                 request.Region,
-                request.Address
+                request.Address,
+                request.Model
             ),
             cancellationToken
         );
@@ -155,6 +156,16 @@ public sealed class HouseholdModelKeyController(IMessageBus bus) : ControllerBas
                 "An address is at most 500 characters.",
             (ModelKeyField.Address, ModelKeyProblemReason.Malformed) =>
                 "An address starts with https:// and is plain ASCII with no spaces, backslash, user name, password, query or fragment.",
+            (ModelKeyField.Address, ModelKeyProblemReason.NotPublic) =>
+                "That address does not lead to a public web server.",
+            (ModelKeyField.Model, ModelKeyProblemReason.Missing) =>
+                "This provider needs a model name.",
+            (ModelKeyField.Model, ModelKeyProblemReason.NotUsed) =>
+                "Only OpenAI and an OpenAI-compatible service take a model name.",
+            (ModelKeyField.Model, ModelKeyProblemReason.TooLong) =>
+                "A model name is at most 200 characters.",
+            (ModelKeyField.Model, ModelKeyProblemReason.Malformed) =>
+                "A model name is plain ASCII with no spaces.",
             _ => "That part of the model key cannot be kept.",
         };
 
@@ -163,6 +174,7 @@ public sealed class HouseholdModelKeyController(IMessageBus bus) : ControllerBas
         {
             ModelKeyField.Key => "key",
             ModelKeyField.Region => "region",
+            ModelKeyField.Model => "model",
             _ => "address",
         };
 
@@ -172,6 +184,7 @@ public sealed class HouseholdModelKeyController(IMessageBus bus) : ControllerBas
             ModelKeyProblemReason.Missing => "missing",
             ModelKeyProblemReason.NotUsed => "not-used",
             ModelKeyProblemReason.TooLong => "too-long",
+            ModelKeyProblemReason.NotPublic => "not-public",
             _ => "malformed",
         };
 }

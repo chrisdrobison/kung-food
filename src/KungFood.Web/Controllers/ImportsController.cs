@@ -362,7 +362,7 @@ public sealed class ImportsController(IMessageBus bus, DriveImportAvailability d
     /// <response code="409">The import has no draft, a recipe was already saved from it, or it has no text to read: a scan, a photo or a Paprika recipe.</response>
     /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.</response>
     /// <response code="502">The model did not answer in the form asked for, or nothing it answered is in the text (`model-answer-not-usable`).</response>
-    /// <response code="503">No model is available (`model-unavailable`).</response>
+    /// <response code="503">No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).</response>
     [HttpPost("{importId:guid}/ai-reading", Name = "ReadImportWithAi")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]

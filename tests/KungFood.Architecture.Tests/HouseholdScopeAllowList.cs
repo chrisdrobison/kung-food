@@ -254,6 +254,11 @@ public static class HouseholdScopeAllowList
             "Sends the text it is handed to a model and keeps nothing; the household's budget and usage are the use case's concern, through IModelUsageRepository."
         ),
         new(
+            typeof(IPublicWeb),
+            null,
+            "Reaches a public address it is handed and keeps nothing, so it has no household data to scope."
+        ),
+        new(
             typeof(IPageFetcher),
             null,
             "Fetches a public address and keeps nothing, so it has no household data to scope."

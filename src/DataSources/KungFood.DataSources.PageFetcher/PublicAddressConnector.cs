@@ -10,15 +10,30 @@ internal static class PublicAddressConnector
         AddressPolicy.IsPublic(address)
         || (allowLoopbackForTests && AddressPolicy.IsLoopback(address));
 
+    /// <summary>Resolves the host, and throws <see cref="BlockedAddressException"/> unless every address it has is allowed.</summary>
+    public static async Task<IPAddress[]> ResolveAllowedAsync(
+        string host,
+        bool allowLoopbackForTests,
+        CancellationToken cancellationToken
+    )
+    {
+        var addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
+        if (addresses.Length == 0 || addresses.Any(a => !IsAllowed(a, allowLoopbackForTests)))
+            throw new BlockedAddressException();
+        return addresses;
+    }
+
     public static async ValueTask<Stream> ConnectAsync(
         DnsEndPoint endPoint,
         bool allowLoopbackForTests,
         CancellationToken cancellationToken
     )
     {
-        var addresses = await Dns.GetHostAddressesAsync(endPoint.Host, cancellationToken);
-        if (addresses.Length == 0 || addresses.Any(a => !IsAllowed(a, allowLoopbackForTests)))
-            throw new BlockedAddressException();
+        var addresses = await ResolveAllowedAsync(
+            endPoint.Host,
+            allowLoopbackForTests,
+            cancellationToken
+        );
 
         Exception? last = null;
         foreach (var address in addresses)

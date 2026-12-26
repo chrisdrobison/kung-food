@@ -13,5 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="KungFood.PageFetcher.Tests" />
+    <InternalsVisibleTo Include="KungFood.Models.Tests" />
   </ItemGroup>
 </Project>

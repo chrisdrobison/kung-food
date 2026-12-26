@@ -50,4 +50,7 @@ public enum ImportFailure
 
     /// <summary>The text holds more recipes than can be offered for a choice at once (<see cref="ImportRules.MaxFoundRecipes"/>).</summary>
     TooManyRecipes,
+
+    /// <summary>The household's own model key could not be used to read a scan or a photo.</summary>
+    ModelKeyNotUsable,
 }

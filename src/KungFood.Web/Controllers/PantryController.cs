@@ -134,7 +134,7 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     /// <response code="404">There is no such household, or no such recipe in it (`no-such-recipe`).</response>
     /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.</response>
     /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
-    /// <response code="503">No model is available (`model-unavailable`).</response>
+    /// <response code="503">No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).</response>
     [HttpPost("recipes/{recipeId:guid}/suggestions", Name = "SuggestRecipeSubstitutes")]
     [ProducesResponseType<SubstituteSuggestionsDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, Problems.ContentType)]
@@ -395,7 +395,7 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     /// <response code="413">A photo is larger than 20 MB, or the body is larger than three of them (`pantry-photo-too-large`).</response>
     /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.</response>
     /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
-    /// <response code="503">No model is available (`model-unavailable`).</response>
+    /// <response code="503">No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).</response>
     [HttpPost("photos", Name = "ProposePantryFoodsFromPhotos")]
     [Consumes("multipart/form-data")]
     [PantryPhotoSizeLimit]
@@ -453,7 +453,7 @@ public sealed class PantryController(IMessageBus bus) : ControllerBase
     /// <response code="413">A photo is larger than 20 MB, or the body is larger than three of them (`pantry-photo-too-large`).</response>
     /// <response code="429">The household has spent its model budget for the month (`model-budget-spent`), or every household together has reached the server's model ceiling (`model-ceiling-reached`); the model was not asked.</response>
     /// <response code="502">The model did not answer in the form asked for (`model-answer-not-usable`).</response>
-    /// <response code="503">No model is available (`model-unavailable`).</response>
+    /// <response code="503">No model is available (`model-unavailable`), or the household's own AI key cannot be used (`household-model-key-not-usable`).</response>
     [HttpPost("receipts", Name = "ProposePantryFoodsFromReceipt")]
     [Consumes("multipart/form-data")]
     [PantryPhotoSizeLimit]

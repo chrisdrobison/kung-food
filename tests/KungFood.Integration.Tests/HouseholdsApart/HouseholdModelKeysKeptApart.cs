@@ -21,6 +21,7 @@ public class HouseholdModelKeysKeptApart
             new ModelKeySecret("test-key-not-real"),
             null,
             null,
+            null,
             out var key
         );
         await keys.SaveAsync(seeded.HouseholdA, key!, DateTimeOffset.UtcNow);
@@ -30,7 +31,7 @@ public class HouseholdModelKeysKeptApart
 
         await Assert.That(theirs).IsNull();
         await Assert
-            .That((await keys.FindAsync(seeded.HouseholdA))!.Secret!.Value)
+            .That((await keys.FindAsync(seeded.HouseholdA))!.Key!.Secret!.Value)
             .IsEqualTo("test-key-not-real");
     }
 }

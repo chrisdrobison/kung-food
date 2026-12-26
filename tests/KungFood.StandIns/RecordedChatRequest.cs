@@ -7,6 +7,8 @@ public sealed record RecordedChatRequest(
     string Body
 )
 {
+    public string Cookie { get; init; } = "";
+
     /// <summary>The name of the JSON schema the request asks the answer to follow, or an empty string.</summary>
     public string SchemaName =>
         Read(root =>

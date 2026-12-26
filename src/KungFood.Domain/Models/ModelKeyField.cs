@@ -6,4 +6,5 @@ public enum ModelKeyField
     Key,
     Region,
     Address,
+    Model,
 }

@@ -4202,7 +4202,7 @@
             }
           },
           "503": {
-            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "description": "No model is available (\u0060model-unavailable\u0060), or the household\u0027s own AI key cannot be used (\u0060household-model-key-not-usable\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -4414,7 +4414,7 @@
             }
           },
           "503": {
-            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "description": "No model is available (\u0060model-unavailable\u0060), or the household\u0027s own AI key cannot be used (\u0060household-model-key-not-usable\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -8499,7 +8499,7 @@
             }
           },
           "503": {
-            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "description": "No model is available (\u0060model-unavailable\u0060), or the household\u0027s own AI key cannot be used (\u0060household-model-key-not-usable\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -9902,7 +9902,7 @@
             }
           },
           "503": {
-            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "description": "No model is available (\u0060model-unavailable\u0060), or the household\u0027s own AI key cannot be used (\u0060household-model-key-not-usable\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -10748,7 +10748,7 @@
             }
           },
           "503": {
-            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "description": "No model is available (\u0060model-unavailable\u0060), or the household\u0027s own AI key cannot be used (\u0060household-model-key-not-usable\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -10868,7 +10868,7 @@
             }
           },
           "503": {
-            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "description": "No model is available (\u0060model-unavailable\u0060), or the household\u0027s own AI key cannot be used (\u0060household-model-key-not-usable\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -16123,7 +16123,7 @@
             }
           },
           "503": {
-            "description": "No model is available (\u0060model-unavailable\u0060).",
+            "description": "No model is available (\u0060model-unavailable\u0060), or the household\u0027s own AI key cannot be used (\u0060household-model-key-not-usable\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -19305,6 +19305,7 @@
           "provider",
           "region",
           "address",
+          "model",
           "hasKey",
           "savedAt",
           "needsSavingAgain"
@@ -19312,8 +19313,15 @@
         "type": "object",
         "properties": {
           "provider": {
-            "description": "Whose key it is.",
-            "$ref": "#/components/schemas/HouseholdModelProvider"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Whose key it is, or null when what is kept names a provider this server does not know.",
+                "$ref": "#/components/schemas/HouseholdModelProvider"
+              }
+            ]
           },
           "region": {
             "type": [
@@ -19328,6 +19336,13 @@
               "string"
             ],
             "description": "The service\u0027s address, for \u0060OpenAICompatible\u0060."
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The model asked for, for \u0060OpenAI\u0060 and \u0060OpenAICompatible\u0060."
           },
           "hasKey": {
             "type": "boolean",
@@ -19374,7 +19389,14 @@
               "null",
               "string"
             ],
-            "description": "An absolute \u0060https\u0060 address of at most 500 visible ASCII characters, with no user name, password, query or fragment. Required for \u0060OpenAICompatible\u0060, refused otherwise."
+            "description": "An absolute \u0060https\u0060 address of at most 500 visible ASCII characters, with no user name, password, query or fragment, leading to a public web server. Required for \u0060OpenAICompatible\u0060, refused otherwise."
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The model to ask for: at most 200 visible ASCII characters, no spaces. Required for \u0060OpenAI\u0060 and \u0060OpenAICompatible\u0060, refused otherwise."
           }
         },
         "description": "A model key to keep. Each value is trimmed, and a blank one is the same as missing."
@@ -19404,10 +19426,9 @@
           "Anthropic",
           "OpenAI",
           "Bedrock",
-          "OpenAICompatible"
-        ],
-        "type": "string",
-        "description": "A model provider a household can keep its own key for."
+          "OpenAICompatible",
+          null
+        ]
       },
       "HouseholdRole": {
         "enum": [
@@ -20037,7 +20058,8 @@
           "NeedsModel",
           "TooManyPages",
           "TooManyImages",
-          "TooManyRecipes"
+          "TooManyRecipes",
+          "ModelKeyNotUsable"
         ],
         "type": "string",
         "description": "Why a page was not fetched or read. Clients branch on this, never on the message."
@@ -21095,7 +21117,7 @@
         "properties": {
           "modelConfigured": {
             "type": "boolean",
-            "description": "False when the server has no model provider set up; then nothing is spent and the figures only repeat the cap."
+            "description": "False when neither the server has a model provider set up nor the household has a key of its own; then nothing is spent and the figures only repeat the cap."
           },
           "budgetSpent": {
             "type": "boolean",
