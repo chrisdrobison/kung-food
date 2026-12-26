@@ -25,7 +25,11 @@ public class HouseholdModelKeyRefusalsOverTheApi
         "can no longer be opened"
     )]
     [Arguments(HouseholdModelKeyFault.Refused, "refused", "refused the call")]
-    [Arguments(HouseholdModelKeyFault.OutOfCredit, "out-of-credit", "out of credit or at a spending limit")]
+    [Arguments(
+        HouseholdModelKeyFault.OutOfCredit,
+        "out-of-credit",
+        "out of credit or at a spending limit"
+    )]
     [Arguments(
         HouseholdModelKeyFault.NotFound,
         "not-found",
