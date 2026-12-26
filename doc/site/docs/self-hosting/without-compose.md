@@ -76,4 +76,4 @@ Run a single API instance: SignalR uses in-memory state.
 
 All other settings are optional; see the [configuration reference](../configuration/reference.md).
 
-To read the transcript of an imported YouTube video, put [yt-dlp](./compose.md#youtube-videos-optional) on the API's PATH.
+The API image includes [yt-dlp](./compose.md#youtube-videos), which reads the transcript of an imported YouTube video. If you run the API without the image, put yt-dlp on its PATH.

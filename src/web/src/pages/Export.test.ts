@@ -185,6 +185,26 @@ describe('bringing an archive in', () => {
 
   const findData = () => findPanel()!.querySelector<HTMLElement>('[data-your-data]')!
 
+  async function chooseZip(input: HTMLInputElement) {
+    await vi.waitFor(() => expect(input.disabled).toBe(false))
+    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array(20)], 'kung-food.zip')], configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+
+  it('takes no zip until the household is known', async () => {
+    let answerHouseholds: (response: Response) => void = () => {}
+    await openAccount({
+      ...account,
+      'GET /api/households': () => new Promise<Response>((resolve) => (answerHouseholds = resolve)) as unknown as Response,
+    })
+    const input = findData().querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!
+    expect(input.disabled).toBe(true)
+
+    answerHouseholds(Response.json([household]))
+
+    await vi.waitFor(() => expect(input.disabled).toBe(false))
+  })
+
   it('sits in Your data with Choose a zip, and shows the file’s name and Bring in only once a zip is chosen', async () => {
     await openAccount()
     const section = findData()
@@ -194,8 +214,7 @@ describe('bringing an archive in', () => {
     expect(section.querySelector('[data-bring-in-archive] label')!.textContent).toBe('Choose a zip')
     expect(input.accept).toContain('.zip')
     expect(section.querySelector('[data-bring-in-archive-start]')).toBeNull()
-    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array(20)], 'kung-food.zip')], configurable: true })
-    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await chooseZip(input)
     await flushPromises()
     expect(section.querySelector('[data-archive-chosen]')!.textContent).toBe('kung-food.zip')
     expect(section.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.disabled).toBe(false)
@@ -224,8 +243,7 @@ describe('bringing an archive in', () => {
     })
     const section = findData()
     const input = section.querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!
-    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array(20)], 'kung-food.zip')], configurable: true })
-    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await chooseZip(input)
     await app.settle()
 
     section.querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.click()
@@ -296,8 +314,7 @@ describe('bringing an archive in', () => {
       },
     })
     const input = findData().querySelector<HTMLInputElement>('[data-bring-in-archive] input[type=file]')!
-    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array(20)], 'kung-food.zip')], configurable: true })
-    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await chooseZip(input)
     await app.settle()
     findData().querySelector<HTMLButtonElement>('[data-bring-in-archive-start]')!.click()
     await app.settle()

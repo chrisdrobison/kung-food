@@ -1,8 +1,8 @@
 name: Release
 run-name: "Release #${{ github.run_number }}"
 
-# Publishes the container images and the Helm chart. Run by hand only: Actions, Release, Run workflow. Builds from the
-# branch chosen there.
+# Publishes the container images and the Helm chart, then a GitHub release that names them. Run by hand only: Actions,
+# Release, Run workflow. Builds from the branch chosen there.
 on:
   workflow_dispatch:
 
@@ -69,3 +69,21 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - if: github.ref == 'refs/heads/main'
         run: ./build.ps1 Publish-Chart --tag ${{ needs.version.outputs.tag }} --registry ghcr.io --repository-prefix ${{ github.repository_owner }}
+
+  release:
+    name: GitHub release ${{ needs.version.outputs.tag }}
+    needs: [version, publish]
+    # The release names a chart, which only main publishes.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: ./build.ps1 Publish-Release --tag ${{ needs.version.outputs.tag }} --registry ghcr.io --repository-prefix ${{ github.repository_owner }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

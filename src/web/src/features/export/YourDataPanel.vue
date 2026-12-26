@@ -48,7 +48,7 @@ const address = computed(() => (household.householdId ? buildHouseholdExportAddr
           :aria-describedby="blocked ? 'download-everything-note' : undefined"
         />
       </li>
-      <BringInArchive :archive="props.archive" :blocked="props.blocked" />
+      <BringInArchive :archive="props.archive" :blocked="props.blocked || !address" />
     </ul>
     <p v-if="blocked" id="download-everything-note" class="mt-2 text-sm text-ink-muted" data-your-data-offline>
       Downloading and bringing in an archive need a connection.
