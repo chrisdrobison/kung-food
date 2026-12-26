@@ -16,6 +16,12 @@ internal static class HouseholdReads
         Caller who
     ) => await app.Send<ModelUsageSummary>(new GetModelUsage(who));
 
+    /// <summary>Reads what is kept of the household's model key.</summary>
+    public static async Task<SavedHouseholdModelKey?> GetModelKeyAsync(
+        this UseCaseSystem app,
+        Caller who
+    ) => (await app.Send<Result<SavedHouseholdModelKey?>>(new GetHouseholdModelKey(who))).Value;
+
     /// <summary>Counts the household's recipes.</summary>
     public static async Task<int> CountRecipesAsync(this UseCaseSystem app, Caller who) =>
         (await app.Send<Result<IReadOnlyList<RecipeListing>>>(new ListRecipes(who))).Value.Count;

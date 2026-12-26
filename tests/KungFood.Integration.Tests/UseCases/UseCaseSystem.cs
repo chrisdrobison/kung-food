@@ -186,6 +186,7 @@ public class UseCaseSystem : IAsyncInitializer, IAsyncDisposable
         builder.Configuration["OpenFoodFacts:Enabled"] = _openFoodFactsOn ? "true" : "false";
         builder.Services.AddSingleton<TimeProvider>(Clock);
         builder.AddKungFoodPostgres();
+        builder.AddKungFoodHouseholdModelKeys(TestModelKeys.SealingKey);
         builder.AddKungFoodBlobs();
         builder.AddKungFoodS3();
         builder.AddKungFoodRecipePages();

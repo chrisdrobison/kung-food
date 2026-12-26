@@ -67,6 +67,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
 
     public DbSet<ModelCall> ModelCalls => Set<ModelCall>();
 
+    public DbSet<HouseholdModelKey> HouseholdModelKeys => Set<HouseholdModelKey>();
+
     public DbSet<StoredBlob> StoredBlobs => Set<StoredBlob>();
 
     public DbSet<StorageCheck> StorageChecks => Set<StorageCheck>();
@@ -1293,6 +1295,21 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             call.HasOne<Household>()
                 .WithMany()
                 .HasForeignKey(c => c.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<HouseholdModelKey>(key =>
+        {
+            key.ToTable("HouseholdModelKeys");
+            key.HasKey(k => k.HouseholdId);
+            key.Property(k => k.Provider).HasConversion<string>().HasMaxLength(30);
+            key.Property(k => k.Region)
+                .HasMaxLength(Domain.Models.HouseholdModelKey.RegionMaxLength);
+            key.Property(k => k.Address)
+                .HasMaxLength(Domain.Models.HouseholdModelKey.AddressMaxLength);
+            key.HasOne<Household>()
+                .WithOne()
+                .HasForeignKey<HouseholdModelKey>(k => k.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -20,7 +20,7 @@ The use cases: one Wolverine handler class per slice, and `AddKungFoodInteractor
 
 ## Slice notes
 
-A slice that has rules of its own keeps them in `<Slice>/README.md` beside its handlers: what someone changing the slice must know and no ADR says. Record such a rule there and nowhere else ([hard rule 6](../../CLAUDE.md#hard-rules)). Today: [AccessTokens](AccessTokens/README.md), [Archives](Archives/README.md), [Calendar](Calendar/README.md), [CookLog](CookLog/README.md), [CookbookSharing](CookbookSharing/README.md), [Cookbooks](Cookbooks/README.md), [Eaters](Eaters/README.md), [Export](Export/README.md), [Foods](Foods/README.md), [Imports](Imports/README.md), [Planning](Planning/README.md), [RecipePhotos](RecipePhotos/README.md), [Storage](Storage/README.md), [Recipes](Recipes/README.md), [Shopping](Shopping/README.md).
+A slice that has rules of its own keeps them in `<Slice>/README.md` beside its handlers: what someone changing the slice must know and no ADR says. Record such a rule there and nowhere else ([hard rule 6](../../CLAUDE.md#hard-rules)). Today: [AccessTokens](AccessTokens/README.md), [Archives](Archives/README.md), [Calendar](Calendar/README.md), [CookLog](CookLog/README.md), [CookbookSharing](CookbookSharing/README.md), [Cookbooks](Cookbooks/README.md), [Eaters](Eaters/README.md), [Export](Export/README.md), [Foods](Foods/README.md), [Imports](Imports/README.md), [Models](Models/README.md), [Planning](Planning/README.md), [RecipePhotos](RecipePhotos/README.md), [Storage](Storage/README.md), [Recipes](Recipes/README.md), [Shopping](Shopping/README.md).
 
 ## Tests
 

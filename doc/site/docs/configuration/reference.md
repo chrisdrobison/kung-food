@@ -57,11 +57,11 @@ The connection to the database. Aspire's Npgsql integration reads the same key.
 
 ### `DataProtection`
 
-The secret that protects the keys sessions and other protected values are made with.
+The secret that protects the keys sessions and other protected values are made with, and the households' model keys.
 
 | Key | Environment variable | Type | Default | Summary |
 |---|---|---|---|---|
-| `DataProtection:KeySecret` | `DataProtection__KeySecret` | string, secret, at least 32 characters | required | Seals the data protection keys kept in the database. Changing it signs everyone out. |
+| `DataProtection:KeySecret` | `DataProtection__KeySecret` | string, secret, at least 32 characters | required | Seals the data protection keys and the households' model keys kept in the database. Changing it signs everyone out and makes each household save its model key again. |
 
 ### `Google`
 

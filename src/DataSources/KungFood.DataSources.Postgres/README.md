@@ -24,6 +24,8 @@ One folder per slice: `Eaters/EaterRepository.cs`, `Eaters/Eater.cs`, `Eaters/Ea
 
 `DataProtection/` holds the `DataProtectionKeys` table's entity and `DataProtectionKeyStore` ([ADR 0109](../../../doc/decisions/0109-data-protection-keys-in-postgres.md)): the host's own data protection keys, no household, keyed by data protection's friendly name, with the key element as text, already sealed by the host and never opened here. `KeepAsync` is `INSERT ... ON CONFLICT ("Name") DO NOTHING`.
 
+`Models/` also holds a household's own model key ([ADR 0198](../../../doc/decisions/0198-household-model-keys-sealed-in-the-data-source.md)): `ModelKeySealer` seals and opens it here, under the key `AddKungFoodHouseholdModelKeys` is given. Only a host that has the secret calls that; the Migrator does not.
+
 ## Tests
 
 `RecipePhotos/` holds the `RecipePhotos` table's entity and `RecipePhotoRepository` ([ADR 0033](../../doc/decisions/0033-recipe-photos.md)): one row per recipe (key household and recipe, unique on household and photo id), the state and failure as strings, the variants as a `jsonb` list, and a cascade from `Recipes`. `ReplaceAsync` returns the photo it replaced so its blobs can be removed; `MarkReadyAsync` and `MarkFailedAsync` change a row only while it is still the named photo and still processing.

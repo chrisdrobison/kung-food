@@ -55,7 +55,7 @@ aspire secret set Parameters:google-client-secret "<client secret>" --apphost sr
 
 ## Setting up data protection
 
-`DataProtection:KeySecret` (at least 32 characters) is required and is a secret of its own, not `OAuth:KeySecret`; the AppHost generates and keeps it as the parameter `data-protection-key-secret`, and Production sets it as a secret. It seals the keys of ASP.NET Core data protection that `DataProtection/` keeps in the database ([ADR 0109](../../doc/decisions/0109-data-protection-keys-in-postgres.md)): changing it signs everyone out. Keys are shared by the fixed application name `kung-food`.
+`DataProtection:KeySecret` (at least 32 characters) is required and is a secret of its own, not `OAuth:KeySecret`; the AppHost generates and keeps it as the parameter `data-protection-key-secret`, and Production sets it as a secret. It seals the keys of ASP.NET Core data protection that `DataProtection/` keeps in the database ([ADR 0109](../../doc/decisions/0109-data-protection-keys-in-postgres.md)), and the households' model keys are sealed under a key derived from it ([ADR 0198](../../doc/decisions/0198-household-model-keys-sealed-in-the-data-source.md)): changing it signs everyone out and makes each household save its model key again. Keys are shared by the fixed application name `kung-food`.
 
 ## Live notices
 

@@ -42,7 +42,7 @@ var oauthKeySecret = builder.AddParameter(
     persist: true
 );
 
-// The secret the data protection keys are sealed with. Changing it signs everyone out.
+// Seals the data protection keys and households' model keys. Changing it signs everyone out and loses the saved model keys.
 var dataProtectionKeySecret = builder.AddParameter(
     "data-protection-key-secret",
     new GenerateParameterDefault { MinLength = 48, Special = false },

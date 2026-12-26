@@ -1714,6 +1714,70 @@ export type HouseholdMember = {
 };
 
 /**
+ * What is kept of a household's model key. The key itself is never given back.
+ */
+export type HouseholdModelKeyDetail = {
+    /**
+     * Whose key it is.
+     */
+    provider: HouseholdModelProvider;
+    /**
+     * The AWS region, for `Bedrock`.
+     */
+    region: null | string;
+    /**
+     * The service's address, for `OpenAICompatible`.
+     */
+    address: null | string;
+    /**
+     * Whether a key is kept; an `OpenAICompatible` service may have none.
+     */
+    hasKey: boolean;
+    /**
+     * When it was saved.
+     */
+    savedAt: string;
+    /**
+     * Whether the kept key can no longer be opened, so it has to be saved again.
+     */
+    needsSavingAgain: boolean;
+};
+
+/**
+ * A model key to keep. Each value is trimmed, and a blank one is the same as missing.
+ */
+export type HouseholdModelKeySave = {
+    /**
+     * Whose key it is. Required.
+     */
+    provider: HouseholdModelProvider;
+    /**
+     * The API key: at most 4,096 visible ASCII characters, no spaces. Required except for `OpenAICompatible`.
+     */
+    key?: null | string;
+    /**
+     * The AWS region, such as `us-east-1`. Required for `Bedrock`, refused otherwise.
+     */
+    region?: null | string;
+    /**
+     * An absolute `https` address of at most 500 visible ASCII characters, with no user name, password, query or fragment. Required for `OpenAICompatible`, refused otherwise.
+     */
+    address?: null | string;
+};
+
+/**
+ * Whether the household keeps a model key of its own.
+ */
+export type HouseholdModelKeyStatus = {
+    key: null | HouseholdModelKeyDetail;
+};
+
+/**
+ * A model provider a household can keep its own key for.
+ */
+export type HouseholdModelProvider = 'Anthropic' | 'OpenAI' | 'Bedrock' | 'OpenAICompatible';
+
+/**
  * What a member may do in a household.
  */
 export type HouseholdRole = 'Owner' | 'Member';
@@ -9337,6 +9401,131 @@ export type RevokeInvitationResponses = {
 };
 
 export type RevokeInvitationResponse = RevokeInvitationResponses[keyof RevokeInvitationResponses];
+
+export type RemoveHouseholdModelKeyData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/model-key';
+};
+
+export type RemoveHouseholdModelKeyErrors = {
+    /**
+     * The request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The signed-in account is a member but not an owner.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type RemoveHouseholdModelKeyError = RemoveHouseholdModelKeyErrors[keyof RemoveHouseholdModelKeyErrors];
+
+export type RemoveHouseholdModelKeyResponses = {
+    /**
+     * The household keeps no model key.
+     */
+    204: void;
+};
+
+export type RemoveHouseholdModelKeyResponse = RemoveHouseholdModelKeyResponses[keyof RemoveHouseholdModelKeyResponses];
+
+export type GetHouseholdModelKeyData = {
+    body?: never;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/model-key';
+};
+
+export type GetHouseholdModelKeyErrors = {
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The signed-in account is a member but not an owner.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type GetHouseholdModelKeyError = GetHouseholdModelKeyErrors[keyof GetHouseholdModelKeyErrors];
+
+export type GetHouseholdModelKeyResponses = {
+    /**
+     * What is kept, or a null `key` when there is none. It never holds the key.
+     */
+    200: HouseholdModelKeyStatus;
+};
+
+export type GetHouseholdModelKeyResponse = GetHouseholdModelKeyResponses[keyof GetHouseholdModelKeyResponses];
+
+export type SaveHouseholdModelKeyData = {
+    /**
+     * The provider and the parts it takes.
+     */
+    body: HouseholdModelKeySave;
+    path: {
+        /**
+         * The household's id.
+         */
+        householdId: string;
+    };
+    query?: never;
+    url: '/api/households/{householdId}/model-key';
+};
+
+export type SaveHouseholdModelKeyErrors = {
+    /**
+     * A part of the key cannot be kept (`model-key-invalid`), the body is not understood, or the request header is missing.
+     */
+    400: ProblemDetails;
+    /**
+     * Nobody is signed in.
+     */
+    401: ProblemDetails;
+    /**
+     * The signed-in account is a member but not an owner.
+     */
+    403: ProblemDetails;
+    /**
+     * There is no such household, or the signed-in account is not a member of it.
+     */
+    404: ProblemDetails;
+};
+
+export type SaveHouseholdModelKeyError = SaveHouseholdModelKeyErrors[keyof SaveHouseholdModelKeyErrors];
+
+export type SaveHouseholdModelKeyResponses = {
+    /**
+     * What is now kept.
+     */
+    200: HouseholdModelKeyStatus;
+};
+
+export type SaveHouseholdModelKeyResponse = SaveHouseholdModelKeyResponses[keyof SaveHouseholdModelKeyResponses];
 
 export type ListHouseholdsData = {
     body?: never;
