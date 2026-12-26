@@ -16,10 +16,16 @@ export async function openMenu(trigger: HTMLElement) {
   await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')!.contains(document.activeElement)).toBe(true))
 }
 
+/** Waits out the three timers after which `AppMenu` runs a chosen item: Reka's, to give focus back, and its own two. */
+async function waitForChosenItemToRun() {
+  for (let timer = 0; timer < 3; timer++) await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 export async function chooseFromMenu(trigger: HTMLElement, name: string) {
   await openMenu(trigger)
   findEntryNamed(name)!.click()
   await vi.waitFor(() => expect(document.body.querySelector('[role="menu"]')).toBeNull())
+  await waitForChosenItemToRun()
 }
 
 export async function closeMenu() {
