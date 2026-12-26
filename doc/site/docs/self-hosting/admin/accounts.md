@@ -49,7 +49,7 @@ An already-open page keeps receiving SignalR updates until it reconnects.
 
 An account is deleted from its panel (**Delete for good**) by an admin, or by the person on their own **Account** page, with **Delete account** at the foot. Both type the account's email, ignoring capitals, then sign in again if their sign-in is more than 5 minutes old, as for [granting admin](#re-authentication). The dialog lists the households that go with the account, because it is their only member. It happens at once and there is no undo.
 
-![A person deleting their own account](@site/screenshots/464-delete-an-account/delete-own-dialog-desktop.webp)
+![A person deleting their own account](@site/screenshots/577-account/delete-account-desktop.webp)
 
 ![An admin deleting an account](@site/screenshots/579-admin/delete-account-dialog-desktop.webp)
 

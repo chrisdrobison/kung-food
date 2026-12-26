@@ -33,7 +33,7 @@ Under **Storage** in the panel, choose **Own** and type an amount in GB (1 MB to
 
 A **$0** limit disables AI for the household: model calls are refused before anything is sent, and **Account** shows **AI is not included for this household.** Import and other features that don't need a model keep working.
 
-![The usage row of a household with a $0 budget](@site/screenshots/457-admin-households/usage-not-included-desktop.webp)
+![The usage row of a household with a $0 budget](@site/screenshots/577-account/usage-not-included-desktop.webp)
 
 ## Server-wide AI limit
 
@@ -47,7 +47,7 @@ Every call checks it after the household's own limit. Once every household's cal
 
 AI features answer that built-in AI is paused on this server for the month, and the usage row on the account page reads **AI is paused on this server until 1 January (UTC)**. Everything that doesn't need a model still works. A call that is already running when the limit is reached still finishes, so the total can pass the limit by one call.
 
-![A member's usage row when the server is paused](@site/screenshots/463-model-ceiling/usage-paused-desktop.webp)
+![A member's usage row when the server is paused](@site/screenshots/577-account/usage-paused-desktop.webp)
 
 ## Suspending a household
 
@@ -61,9 +61,9 @@ Both are recorded in [Activity](index.md#activity).
 
 Members can still sign in and use their other households. The suspended household is greyed out under **Household** on the **Account** page and can't be opened. If it's their only household, or it's suspended while open, the app is replaced by a suspension notice.
 
-![A member's chooser with a suspended household](@site/screenshots/458-suspend-households/chooser-desktop.webp)
+![A member's chooser with a suspended household](@site/screenshots/577-account/household-choice-suspended-desktop.webp)
 
-![The suspended household in place of the app](@site/screenshots/458-suspend-households/suspended-screen-desktop.webp)
+![The suspended household in place of the app](@site/screenshots/577-account/suspended-screen-desktop.webp)
 
 Access tokens and assistant connections for the household are refused until it is resumed.
 
@@ -94,11 +94,11 @@ A failed job is retried, first within minutes and then over hours. If it gives u
 
 An owner can delete the household in use without an admin. **Account** shows an owner **Delete household** at the foot; members who are not owners do not see it. The dialog states what goes, offers **Download everything** first, and asks for the household's name and a sign-in within the last 5 minutes. The household doesn't need to be suspended first.
 
-![The dialog before the owner types the name](@site/screenshots/465-owner-deletes-household/delete-dialog-desktop.webp)
+![The dialog before the owner types the name](@site/screenshots/577-account/delete-household-desktop.webp)
 
 The same job then removes it, and Activity records the deletion with the owner as the person who did it. Until it ends, the household is left out of its members' lists, so they move to another household, or get a new empty one, at once. Every other member sees a notice the next time they open the app until they dismiss it.
 
-![The notice a member sees](@site/screenshots/465-owner-deletes-household/notice-desktop.webp)
+![The notice a member sees](@site/screenshots/577-account/household-deleted-notice-desktop.webp)
 
 ### What is kept
 
