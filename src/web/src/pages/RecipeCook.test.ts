@@ -593,6 +593,15 @@ describe('offline', () => {
   })
 })
 
+describe('a step with no links in cook mode', () => {
+  it('lists the ingredient found in it and marks its words', async () => {
+    const app = await openCook('?step=1', soup)
+
+    expect(app.root.querySelector('[data-cook-text] strong')!.textContent).toBe('oil')
+    expect(readStepIngredients(app)).toEqual([['1 tbsp', 'olive oil']])
+  })
+})
+
 describe('changing the scale in cook mode', () => {
   const yielding = { ...linkedSoup, yield: { amount: { numerator: 3, denominator: 1 }, amountTo: null, unit: 'servings' } } as RecipeDetail
   const timed: RecipeDetail = {

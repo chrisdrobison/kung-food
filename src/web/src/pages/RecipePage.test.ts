@@ -7,6 +7,7 @@ import { stubContainerWidth } from '@/test/containerWidth'
 import { findEntryNamed, findMenuButton, openMenu } from '@/test/menus'
 import { mountRoutedApp } from '@/test/mountRoutedApp'
 import { chooseFactor, chooseUnits } from '@/test/recipeToolbar'
+import { readText } from '@/test/queries'
 import { doughId, household, householdId, linkedSoup, pizzaWithDough, soup, soupId } from '@/test/recipeFakes'
 import { stubViewport } from '@/test/viewport'
 
@@ -285,15 +286,49 @@ describe('a step that links ingredients', () => {
     const marks = [...app.root.querySelectorAll<HTMLElement>('[data-step-link]')]
     expect(marks.map((m) => m.textContent)).toEqual(['oil', 'chilli', 'flour'])
     expect(marks.map((m) => document.getElementById(m.getAttribute('aria-describedby')!)?.textContent)).toEqual([
-      'Ingredient: 1 tbsp oil',
-      'Ingredient: 1/2 to 1 tsp chilli',
-      'Ingredient: 1/3 cup flour',
+      'Ingredient: 1 tbsp olive oil',
+      'Ingredient: ½ to 1 tsp chilli flakes',
+      'Ingredient: ⅓ cup flour, sifted',
     ])
     expect(steps[1]!.textContent).toContain('Add chilli and flour.')
   })
 
-  it('shows a step with no links as plain text', async () => {
+  it('finds an ingredient a step names and opens its line at the scale and units shown', async () => {
     const app = await openRecipe(1360, 1120)
+    const findMark = () => app.root.querySelector<HTMLButtonElement>('button[data-step-link]')!
+    const readPopover = () => [...document.body.querySelectorAll('[data-step-ingredient-lines] li')].map(readText)
+    expect(findMark().textContent).toBe('oil')
+    expect(app.root.querySelector('[data-step-text]')!.textContent).toBe('Warm the oil.')
+    expect(document.getElementById(findMark().getAttribute('aria-describedby')!)!.textContent).toBe('Ingredient: 1 tbsp olive oil')
+
+    findMark().click()
+    await vi.waitFor(() => expect(readPopover()).toEqual(['1 tbsp olive oil']))
+    findMark().click()
+    await vi.waitFor(() => expect(readPopover()).toEqual([]))
+
+    await chooseFactor(app.root, '2×')
+    await chooseUnits(app.root, 'Metric')
+    findMark().click()
+    await vi.waitFor(() => expect(readPopover()).toEqual(['30 mL olive oil']))
+    expect(document.getElementById(findMark().getAttribute('aria-describedby')!)!.textContent).toBe('Ingredient: 30 mL olive oil')
+  })
+
+  it('names the group of each line when a step could mean two', async () => {
+    const line = soup.ingredientGroups.flatMap((group) => group.lines).find((candidate) => candidate.food === 'olive oil')!
+    const twice = {
+      ...soup,
+      ingredientGroups: [{ id: 'g1', name: 'Soup', lines: [line] }, { id: 'g2', name: 'To serve', lines: [{ ...line, id: 'other' }] }],
+    }
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(twice) })
+    app.root.querySelector<HTMLButtonElement>('button[data-step-link]')!.click()
+    await vi.waitFor(() => expect([...document.body.querySelectorAll('[data-step-ingredient-lines] li')].map(readText)).toEqual(['1 tbsp olive oil Soup', '1 tbsp olive oil To serve']))
+    const mark = app.root.querySelector('button[data-step-link]')!
+    expect(document.getElementById(mark.getAttribute('aria-describedby')!)!.textContent).toBe('Ingredient: 1 tbsp olive oil (Soup), 1 tbsp olive oil (To serve)')
+  })
+
+  it('shows a step that names no ingredient as plain text', async () => {
+    const unnamed = { ...soup, stepGroups: [{ id: 's1', name: null, steps: [{ id: 'a', text: 'Serve hot.', links: [] }] }] }
+    const app = await openRecipe(1360, 1120, { ...online, [recipePath]: () => Response.json(unnamed) })
     expect(app.root.querySelector('[data-step-link]')).toBeNull()
   })
 

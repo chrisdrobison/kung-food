@@ -118,8 +118,8 @@ describe('the editor bar', () => {
     const app = await openSoup()
     await openRow(app.root, 'Edit step 1: Warm the oil.')
 
-    expect(app.root.textContent).not.toContain('Type @ in a step to link')
+    expect(app.root.textContent).not.toContain('Type @ to link one it misses')
     app.root.querySelector<HTMLElement>('button[aria-label="About linking ingredients"]')!.click()
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Type @ in a step to link'))
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Type @ to link one it misses'))
   })
 })

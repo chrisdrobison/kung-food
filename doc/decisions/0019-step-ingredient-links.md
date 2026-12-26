@@ -23,3 +23,5 @@ Typing `@` in a step links an ingredient line of the same recipe, so the view ca
 
 1. Spans must be kept right on every text edit, in the editor and in the diff, which compares only the linked lines when the text changed.
 2. Create now takes steps as objects, `{ text, links }`, not strings.
+
+Added later: see [0196](0196-ingredients-named-in-a-step-are-found-when-shown.md). The app also finds mentions when it shows a recipe.

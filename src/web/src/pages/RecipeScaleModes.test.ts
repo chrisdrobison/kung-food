@@ -144,7 +144,8 @@ describe('scale modes in cook mode', () => {
     setScale('2')
     const app = await open(`/recipes/${soupId}/cook?step=1`, makeRecipe(), 390)
 
-    const step = app.root.querySelector('[data-step-ingredients]')!
+    // The step also says eggs, which is found and listed before the salt.
+    const step = [...app.root.querySelectorAll('[data-step-ingredient]')].find((li) => li.querySelector('[data-name]')!.textContent === 'salt')!
     expect(step.querySelector('[data-taste-adjust]')).not.toBeNull()
     expect(step.querySelector('[data-amount]')!.textContent).toContain('2 tsp')
 

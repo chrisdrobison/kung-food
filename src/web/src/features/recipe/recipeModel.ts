@@ -34,9 +34,12 @@ export interface IngredientGroup {
 }
 
 export interface StepLink {
-  lineId: string
+  /** One line for a link made by hand; a found one has more when lines tie. */
+  lineIds: string[]
   start: number
   length: number
+  /** Set for a mention the app found itself; it is not stored. */
+  found?: true
 }
 
 export interface Step {
@@ -47,8 +50,8 @@ export interface Step {
 
 export interface StepPiece {
   text: string
-  /** The ingredient line this piece stands for. */
-  lineId?: string
+  /** The ingredient lines this piece stands for. */
+  lineIds?: string[]
 }
 
 /** The step's text in order as plain pieces and linked pieces; a link that does not fit the text is ignored. */
@@ -58,7 +61,7 @@ export function splitStepIntoPieces(step: Step): StepPiece[] {
   for (const link of [...step.links].sort((a, b) => a.start - b.start)) {
     if (link.start < at || link.length < 1 || link.start + link.length > step.text.length) continue
     if (link.start > at) pieces.push({ text: step.text.slice(at, link.start) })
-    pieces.push({ text: step.text.slice(link.start, link.start + link.length), lineId: link.lineId })
+    pieces.push({ text: step.text.slice(link.start, link.start + link.length), lineIds: link.lineIds })
     at = link.start + link.length
   }
   if (at < step.text.length) pieces.push({ text: step.text.slice(at) })
