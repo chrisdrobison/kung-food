@@ -147,7 +147,7 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
         "Makes a new recipe in the household, or changes one. Leave id out to make a recipe; give id and the version get_recipe returned to change that recipe. "
             + "A change replaces the recipe WHOLE, as the app's editor does: everything you do not send (yield, times, notes, tags, any group, line or step) is removed, "
             + "and links from steps to ingredient lines made in the app are lost, so read the recipe with get_recipe first and send all of it back with your changes. "
-            + "A stale version is refused: read the recipe again. Every save is kept as a version the person can restore in the app; the tool never deletes a recipe and never touches its photo. "
+            + "To change only the tags, use set_recipe_tags instead. A stale version is refused: read the recipe again. Every save is kept as a version the person can restore in the app; the tool never deletes a recipe and never touches its photo. "
             + "Write each ingredient line as a cook would (\"2 cups flour, sifted\") and send amounts as written: the server reads the amount, unit and food with the app's own parser, "
             + "so never convert, add up or scale amounts yourself. A line the parser cannot read is saved as written and named in unsureLines; tell the person to check those lines in the app. "
             + "A new recipe records that it was saved by an assistant through this access token, and the sourceUrl if you give one (only a link, never fetched). "
@@ -235,6 +235,61 @@ internal sealed class RecipeTools(IMessageBus bus, IHttpContextAccessor http)
                 }
             )
             : SavedRecipeReply.From(saved.Value);
+    }
+
+    [McpServerTool(
+        Name = "set_recipe_tags",
+        Title = "Set a recipe's tags",
+        ReadOnly = false,
+        Destructive = false,
+        Idempotent = true,
+        OpenWorld = false,
+        OutputSchemaType = typeof(Outputs.RecipeTagsOutput),
+        UseStructuredContent = true
+    )]
+    [Authorize(Policy = McpAccessPolicy.ChangeRecipes)]
+    [Description(
+        "Changes only the tags of one recipe; its title, ingredients, steps, times, notes and photo stay as they are. "
+            + "Send the whole list of tags the recipe should have, in order: a tag it has that you leave out is removed, and an empty list removes them all. "
+            + "search_recipes gives each recipe's tags now, and the answer gives the ones it had before. Reuse the household's own tags (get_planning_context lists them) where one fits. "
+            + "Every change is kept as a version the person can restore in the app. Change only what the person has agreed to."
+    )]
+    public async Task<CallToolResult> SetRecipeTags(
+        [Description("The recipe's id, as search_recipes gives it.")] string id,
+        [Description(
+            "Every tag the recipe should have, such as \"dinner\": up to 20, each at most 40 characters without a comma. Two that differ only in case or accents are the same tag."
+        )]
+            IReadOnlyList<string> tags,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!Guid.TryParse(id, out var recipeId))
+            return McpReply.Error(
+                "id must be a recipe id such as the ones search_recipes gives. Use search_recipes to find one."
+            );
+        if (tags is null)
+            return McpReply.Error(
+                "tags is required: send every tag the recipe should have, or an empty list to remove them all."
+            );
+
+        var set = await bus.InvokeAsync<Result<RecipeTagsSet>>(
+            new SetRecipeTags(http.HttpContext!.GetCaller(), recipeId, tags),
+            cancellationToken
+        );
+        return set.IsFailed
+            ? McpReply.Error(
+                set.Errors[0] switch
+                {
+                    NoSuchRecipe =>
+                        "Nothing was changed: there is no recipe with that id in this household. Use search_recipes to find one.",
+                    RecipeVersionConflict =>
+                        "Nothing was changed: the recipe kept changing while its tags were saved. Try again.",
+                    RecipeTagInvalid invalid =>
+                        $"Nothing was changed: {invalid.Field} is not a valid tag ({invalid.Problem}). Fix it and send the tags again.",
+                    var error => DescribeError(error),
+                }
+            )
+            : RecipeTagsReply.From(set.Value);
     }
 
     private static bool TryParseUnits(string? text, out RecipeUnits units)

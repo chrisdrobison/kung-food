@@ -40,7 +40,7 @@ One useful consequence of the MCP design: write tools accept structured JSON. Wh
 
 | Area | Tools |
 |---|---|
-| Recipes | `search_recipes`, `get_recipe` (with scale and unit options), `save_recipe` (structured create or update), `import_recipe` (URL or text, returns a draft), `log_cook` |
+| Recipes | `search_recipes`, `get_recipe` (with scale and unit options), `save_recipe` (structured create or update), `set_recipe_tags`, `import_recipe` (URL or text, returns a draft), `log_cook` |
 | Planning | `get_planning_context` (eaters, verdicts, recency, pantry, calendar constraints), `propose_week_plan`, `validate_week_plan`, `commit_week_plan`, `get_week_plan` |
 | Pantry | `get_pantry`, `update_pantry` (batch), `what_can_i_make` |
 | Shopping | `get_shopping_list`, `update_shopping_list` (batch add, check, uncheck, remove) |
