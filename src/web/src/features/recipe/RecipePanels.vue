@@ -49,6 +49,8 @@ const buildSubRecipeLink = (ingredient: Ingredient) => {
 
 const ingredients = computed(() => new Map(props.recipe.groups.flatMap((group) => group.ingredients).map((ingredient): [string, Ingredient] => [ingredient.id, ingredient])))
 
+const groupTitles = computed(() => new Map(props.recipe.groups.flatMap(({ title, ingredients: lines }) => (title ? lines.map((line): [string, string] => [line.id, title]) : []))))
+
 const hasEstimate = computed(
   () => units.value === 'weight' && props.recipe.groups.some((group) => group.ingredients.some((ingredient) => describeShownIngredient(ingredient, factor.value, units.value, weightUnit.value).estimate)),
 )
@@ -173,7 +175,7 @@ defineExpose({ showStep })
       </template>
       <template #method="{ wide }">
         <LastCookNote v-if="wide" :cook-log="cookLog" />
-        <RecipeSteps :step-groups="recipe.stepGroups" :ingredients="ingredients" :timers="timers" @time="(step, time) => emit('time', step, time)" />
+        <RecipeSteps :step-groups="recipe.stepGroups" :ingredients="ingredients" :group-titles="groupTitles" :factor="factor" :units="units" :weight-unit="weightUnit" :timers="timers" @time="(step, time) => emit('time', step, time)" />
       </template>
       <template #notes>
         <p v-if="recipe.notes.length === 1" class="max-w-[34em] text-[1.0625rem] whitespace-pre-line" data-notes>{{ recipe.notes[0] }}</p>

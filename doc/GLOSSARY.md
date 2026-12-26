@@ -49,7 +49,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Ingredient group | A named section of ingredients ("Marinade", "Sauce"). A recipe with no sections has one unnamed group. |
 | Ingredient line | One ingredient in a recipe: original text, quantity, unit, food, note, optional flag. The original text is always kept. |
 | Ingredient line parser | The Kitchen engine function that reads free text into quantity, unit, food and note, with no AI. |
-| Ingredient link | A span of a step's text that points at one ingredient line of the same recipe ([ADR 0019](decisions/0019-step-ingredient-links.md)). |
+| Ingredient link | A span of a step's text that points at one ingredient line of the same recipe ([ADR 0019](decisions/0019-step-ingredient-links.md)). The app also finds mentions when it shows a recipe, and those are not stored ([ADR 0196](decisions/0196-ingredients-named-in-a-step-are-found-when-shown.md)). |
 | Recipe history | The versions of one recipe, newest first. A member can restore an earlier one; the restore is a new version ([ADR 0017](decisions/0017-recipe-versions-as-snapshots.md)). |
 | Recipe | Title, description, yield, times, photo, source, ingredient groups, step groups, tags and notes, with the original text kept beside the structure. |
 | Recipe search | The box above the recipe list ([ADR 0037](decisions/0037-recipe-search.md)). |

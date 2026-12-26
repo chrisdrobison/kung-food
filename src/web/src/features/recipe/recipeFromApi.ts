@@ -1,6 +1,7 @@
 import type { Fraction, IngredientLineDetail, IngredientWeightDetail, RecipeDetail, StepDetail, YieldDetail } from '@/api'
 import { type Quantity, type ScaleMode, createExactQuantity, findUnit, createRangeQuantity, createRational } from '@/kitchen'
 import { getHost, isLinkable } from '@/features/import/sourceFacts'
+import { findIngredientMentions } from './ingredientMentions'
 import type { Ingredient, IngredientWeight, Recipe, RecipeImport, RecipeProvenance, RecipeYield, Step } from './recipeModel'
 
 const toRatio = (value: Fraction) => createRational(BigInt(value.numerator), BigInt(value.denominator))
@@ -56,7 +57,7 @@ const stepOf = (step: StepDetail): Step => ({
   id: step.id,
   text: step.text,
   links: ((step.links as StepDetail['links'] | undefined) ?? []).map((link) => ({
-    lineId: link.lineId,
+    lineIds: [link.lineId],
     start: Number(link.start),
     length: Number(link.length),
   })),
@@ -114,6 +115,12 @@ const pickOptionalFacts = (detail: RecipeDetail) => {
   }
 }
 
+function toGroups(detail: RecipeDetail) {
+  const groups = detail.ingredientGroups.map((group) => ({ id: group.id, title: group.name, ingredients: group.lines.map(toIngredient) }))
+  const stepGroups = detail.stepGroups.map((group) => ({ id: group.id, title: group.name, steps: group.steps.map(stepOf) }))
+  return { groups, stepGroups: findIngredientMentions(groups, stepGroups) }
+}
+
 export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
   id: detail.id,
   title: detail.title,
@@ -123,12 +130,7 @@ export const recipeFromApi = (detail: RecipeDetail): Recipe => ({
     : {}),
   imported: toRecipeImport(detail),
   edits: Math.max(0, Number(detail.version) - 1),
-  groups: detail.ingredientGroups.map((group) => ({
-    id: group.id,
-    title: group.name,
-    ingredients: group.lines.map(toIngredient),
-  })),
-  stepGroups: detail.stepGroups.map((group) => ({ id: group.id, title: group.name, steps: group.steps.map(stepOf) })),
+  ...toGroups(detail),
   ...(detail.photo ? { photo: detail.photo } : {}),
   ...(detail.cookLog ? { cookLog: detail.cookLog } : {}),
   ...(detail.foodConflicts ? { foodConflicts: detail.foodConflicts } : {}),

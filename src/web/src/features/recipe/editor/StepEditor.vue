@@ -40,7 +40,7 @@ const isOpen = computed(() => open.isOpen(props.step.key))
 const blank = computed(() => props.step.text.trim() === '')
 const grip = computed(() => ({ kind: 'step', label: `Move ${props.place}. Press Alt with the up or down arrow to move it.` }))
 const pieces = computed(() =>
-  splitStepIntoPieces({ id: props.step.key, text: props.step.text, links: props.step.links.map(({ lineKey, start, length }) => ({ lineId: lineKey, start, length })) }),
+  splitStepIntoPieces({ id: props.step.key, text: props.step.text, links: props.step.links.map(({ lineKey, start, length }) => ({ lineIds: [lineKey], start, length })) }),
 )
 const linkable = computed(() => props.editor.listLinkableLines())
 const linkedKeys = computed(() => [...new Set(props.step.links.map((link) => link.lineKey))])
@@ -118,8 +118,8 @@ function onKeydown(event: KeyboardEvent) {
       </div>
 
       <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
-        <span class="flex items-center font-semibold">Cook mode shows
-          <AppInfo label="About linking ingredients"><p>Type @ in a step to link an ingredient, and cook mode shows its amount with the step.</p></AppInfo>
+        <span class="flex items-center font-semibold">Linked by you
+          <AppInfo label="About linking ingredients"><p>Kung Food finds the ingredients a step names. Type @ to link one it misses.</p></AppInfo>
         </span>
         <ul v-if="chips.length > 0" :aria-label="`Ingredients linked in step ${number}`" class="contents">
           <li v-for="chip in chips" :key="chip.key" class="inline-flex min-h-9 items-center rounded-full bg-surface pl-3 ring-1 ring-line-strong">
@@ -148,7 +148,7 @@ function onKeydown(event: KeyboardEvent) {
       >
         <span class="font-heading text-[2.25rem] leading-[0.95] font-extrabold text-cook-text lg:text-[2.75rem]">{{ number }}</span>
         <span class="max-w-[34em] text-[1.0625rem] leading-normal break-words whitespace-pre-line lg:text-[1.1875rem]">
-          <template v-for="(piece, at) in pieces" :key="at"><strong v-if="piece.lineId">{{ piece.text }}</strong><template v-else>{{ piece.text }}</template></template>
+          <template v-for="(piece, at) in pieces" :key="at"><strong v-if="piece.lineIds">{{ piece.text }}</strong><template v-else>{{ piece.text }}</template></template>
         </span>
       </button>
       <p v-if="error" class="text-sm text-error" data-row-error>{{ error }}</p>

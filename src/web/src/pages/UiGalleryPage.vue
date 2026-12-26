@@ -20,6 +20,7 @@ import AppPanels from '@/ui/AppPanels.vue'
 import AppPhoto from '@/ui/AppPhoto.vue'
 import AppSearchField from '@/ui/AppSearchField.vue'
 import AppSegmentedControl from '@/ui/AppSegmentedControl.vue'
+import AppTextPopover from '@/ui/AppTextPopover.vue'
 import AppSelect from '@/ui/AppSelect.vue'
 import AppSidePanel from '@/ui/AppSidePanel.vue'
 import RecipeCover from '@/features/recipe/cover/RecipeCover.vue'
@@ -235,6 +236,18 @@ const longRows = Array.from({ length: 1000 }, (_, at) => ({ id: String(at), name
         </AppInfo>
       </div>
       <p class="text-ink-muted">One short sentence on screen.</p>
+    </section>
+
+    <section class="space-y-3" aria-labelledby="g-text-popover">
+      <h2 id="g-text-popover" class="text-lg font-semibold">Words that open a popover</h2>
+      <p>
+        Warm the
+        <AppTextPopover data-gallery-text-popover>
+          <template #default>olive oil</template>
+          <template #content><p><strong>2 tbsp</strong> olive oil</p></template>
+        </AppTextPopover>
+        in a wide pan.
+      </p>
     </section>
 
     <section class="space-y-3" aria-labelledby="g-segmented">

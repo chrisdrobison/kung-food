@@ -51,3 +51,5 @@ Voice; an alert when the app is closed; hand-written or model-written next words
 1. **Amounts left in the text.** They are now in view beside or under it.
 2. **A panel for the scale.** It would cover the step being scaled.
 3. **"I cooked this" as a button on the last step.** It was easy to leave without it.
+
+Added later: see [0196](0196-ingredients-named-in-a-step-are-found-when-shown.md). The app also finds mentions when it shows a recipe.
