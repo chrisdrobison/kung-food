@@ -1,0 +1,472 @@
+/* Colours and type from src/web/src/theme.css. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('/fonts/bricolage-grotesque.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('/fonts/inter.woff2') format('woff2');
+}
+
+:root {
+  color-scheme: light;
+  --bar: #143629;
+  --bar-ink: #d5e3da;
+  --bar-line: #2f5545;
+  --cream: #f5f6f1;
+  --saffron: #f2b632;
+  --saffron-ink: #1b1503;
+  --cook: #10261d;
+  --ground: #ffffff;
+  --sunken: #f1f4f0;
+  --line: #dfe5df;
+  --edge: #7d8b82;
+  --ink: #131a16;
+  --muted: #56635b;
+  --green: #173f30;
+  --heading: 'Bricolage Grotesque', system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 1.125rem/1.55 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--heading);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(1.875rem, 3.4vw, 2.75rem);
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--saffron);
+  outline-offset: 3px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 4vw, 2.5rem);
+}
+
+/* Buttons */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cream {
+  background: var(--cream);
+  color: var(--green);
+}
+
+.cream:hover {
+  background: #fff;
+}
+
+.saffron {
+  background: var(--saffron);
+  color: var(--saffron-ink);
+}
+
+.saffron:hover {
+  background: #f6c654;
+}
+
+.outline {
+  border-color: #7fa08f;
+  color: var(--cream);
+}
+
+.outline:hover {
+  background: var(--bar-line);
+}
+
+.green {
+  background: var(--green);
+  color: #fff;
+}
+
+.green:hover {
+  background: #22543f;
+}
+
+.line {
+  border-color: var(--edge);
+  color: var(--ink);
+}
+
+.line:hover {
+  background: var(--sunken);
+}
+
+/* Header and hero */
+
+.top {
+  background: var(--bar);
+  color: var(--bar-ink);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.25rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: #fff;
+  font: 700 1.375rem/1 var(--heading);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand svg {
+  width: 2.375rem;
+}
+
+.bar nav {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+}
+
+.quiet {
+  padding-block: 0.625rem;
+  font-size: 1rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.quiet:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  align-items: end;
+  gap: 2rem 4rem;
+  padding-block: clamp(2.5rem, 6vw, 5rem) clamp(2.5rem, 5vw, 4rem);
+}
+
+h1 {
+  color: #fff;
+  font-size: clamp(2.5rem, 6vw, 4.75rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.pitch {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.pitch p:first-child {
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.note {
+  font-size: 1rem;
+}
+
+/* The screenshots stand half on the green and half on the page. */
+.stage {
+  margin-top: -1px;
+  background: linear-gradient(var(--bar) 55%, transparent 55%);
+}
+
+.shots {
+  position: relative;
+}
+
+.shots img {
+  border-radius: 0.875rem;
+  box-shadow: 0 0 0 1px var(--bar-line), 0 1.5rem 3rem -1rem rgb(11 41 30 / 0.45);
+}
+
+.shots .phone {
+  position: absolute;
+  right: 0.5rem;
+  bottom: -3.5rem;
+  width: 19%;
+  border-radius: 1.5rem;
+  box-shadow: 0 0 0 0.4rem var(--ink), 0 1.5rem 3rem -0.5rem rgb(11 41 30 / 0.55);
+}
+
+/* Features */
+
+.feature {
+  display: grid;
+  grid-template-columns: 5fr 8fr;
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 4.5rem);
+  padding-block: clamp(2.5rem, 5vw, 4rem);
+}
+
+.stage + .feature {
+  padding-top: clamp(5.5rem, 10vw, 9rem);
+}
+
+.flip {
+  grid-template-columns: 8fr 5fr;
+}
+
+.flip div {
+  order: 2;
+}
+
+.feature p {
+  margin-top: 1rem;
+  color: var(--muted);
+}
+
+.feature img {
+  border-radius: 0.75rem;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.cook {
+  margin-top: clamp(2rem, 4vw, 3.5rem);
+  background: var(--cook);
+  color: #fff;
+}
+
+.cook p {
+  color: var(--bar-ink);
+}
+
+.cook img {
+  box-shadow: 0 0 0 1px var(--bar-line);
+}
+
+/* The rest, as a list */
+
+.more {
+  display: grid;
+  grid-template-columns: 5fr 8fr;
+  gap: 2rem clamp(1.5rem, 5vw, 4.5rem);
+  padding-block: clamp(3.5rem, 8vw, 6.5rem);
+}
+
+.more dl > div {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 0.25rem 1.5rem;
+  padding-block: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.more dl > div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.more dt {
+  font-weight: 600;
+}
+
+.more dd {
+  color: var(--muted);
+}
+
+/* Ways to get it */
+
+.start {
+  padding-bottom: clamp(3.5rem, 8vw, 6.5rem);
+}
+
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 2rem;
+  border-radius: 1rem;
+  background: var(--sunken);
+}
+
+.ways > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(1.5rem, 4vw, 2.75rem);
+}
+
+.ways > div + div {
+  border-left: 1px solid var(--line);
+}
+
+.when {
+  color: #a83515;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.ways h3 {
+  margin-block: 0.25rem 0.75rem;
+  font-size: 1.625rem;
+}
+
+.ways h3 + p {
+  margin-bottom: 1.5rem;
+  color: var(--muted);
+}
+
+.ways .button {
+  margin-top: auto;
+}
+
+/* Footer */
+
+footer {
+  background: var(--bar);
+  color: var(--bar-ink);
+  font-size: 1rem;
+}
+
+footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding-block: 2rem;
+}
+
+footer nav {
+  display: flex;
+  gap: 1.5rem;
+}
+
+footer a:hover {
+  color: #fff;
+}
+
+/* Tablet */
+
+@media (max-width: 900px) {
+  .hero,
+  .more {
+    grid-template-columns: 1fr;
+  }
+
+  .pitch {
+    max-width: 34rem;
+  }
+
+  .feature,
+  .flip {
+    grid-template-columns: 1fr;
+  }
+
+  .flip div {
+    order: 0;
+  }
+}
+
+/* Phone */
+
+@media (max-width: 700px) {
+  .bar nav {
+    gap: 1rem;
+  }
+
+  .bar .quiet:first-child {
+    display: none;
+  }
+
+  .shots {
+    display: flex;
+    justify-content: center;
+  }
+
+  .shots .phone {
+    display: none;
+  }
+
+  .shots .wide {
+    width: 17rem;
+    border-radius: 1.75rem;
+    box-shadow: 0 0 0 0.4rem var(--ink), 0 1.5rem 3rem -0.5rem rgb(11 41 30 / 0.55);
+  }
+
+  .stage + .feature {
+    padding-top: 4rem;
+  }
+
+  .more dl > div,
+  .ways {
+    grid-template-columns: 1fr;
+  }
+
+  .ways > div + div {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+}

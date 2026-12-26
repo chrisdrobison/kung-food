@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+    paths-ignore:
+      - doc/landing/**
+      - .github/workflows/landing.yml
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -19,7 +22,8 @@ env:
 
 # Every job runs a target of the Cake build (build/build.cs) through build.ps1, the same way a local run does.
 jobs:
-  # A pull request runs only the jobs its files can affect; a push to main runs them all (ADR 0112).
+  # A pull request runs only the jobs its files can affect; a push to main runs them all (ADR 0112), unless it
+  # changes only the landing page (ADR 0197).
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -48,6 +52,7 @@ jobs:
               - '!.claude/**'
               - '!LICENSE'
               - '!.github/workflows/docs.yml'
+              - '!.github/workflows/landing.yml'
               - '!.github/workflows/release.yml'
             build:
               - 'build/**'
