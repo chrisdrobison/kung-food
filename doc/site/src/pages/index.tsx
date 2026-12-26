@@ -25,68 +25,69 @@ const features: Feature[] = [
     title: 'Import from anywhere',
     lines: ['Web pages, PDFs, Word files, photos and Paprika exports.', 'You check each draft before it is saved, and can undo it.'],
     alt: 'The review screen for an imported recipe, beside what was found on the page.',
-    crop: { zoom: 1.25, origin: 'top right' },
+    crop: { zoom: 1.23, origin: 'top right' },
     shot: {
-      light: require('@site/screenshots/346-account-import-sign-in/import-review-desktop-light.webp').default,
-      dark: require('@site/screenshots/346-account-import-sign-in/import-review-desktop-dark.webp').default,
-      phoneLight: require('@site/screenshots/346-account-import-sign-in/import-review-phone-light.webp').default,
-      phoneDark: require('@site/screenshots/346-account-import-sign-in/import-review-phone-dark.webp').default,
+      light: require('@site/screenshots/402-landing-page/app-import-review-desktop-light.webp').default,
+      dark: require('@site/screenshots/402-landing-page/app-import-review-desktop-dark.webp').default,
+      phoneLight: require('@site/screenshots/402-landing-page/app-import-review-phone-light.webp').default,
+      phoneDark: require('@site/screenshots/402-landing-page/app-import-review-phone-dark.webp').default,
     },
   },
   {
     title: 'Practical scaling',
     lines: ['Amounts round to measures you own, not 0.33 cups.', 'Or scale from what you have: say 2.3 lb of chicken and the rest follows.'],
-    alt: 'Scaling a recipe from 2.3 lb of chicken thighs, with a rounding to 1½× offered.',
-    crop: { zoom: 1.8, origin: '50% 66%', phonePosition: 'center 60%' },
+    alt: 'Scaling a recipe from 2.3 lb of chicken breast, with a rounding to 1½× offered.',
+    crop: { zoom: 1.6, origin: 'center', phonePosition: 'center' },
     shot: {
-      light: require('@site/screenshots/390-scale-from-what-you-have/desktop-1280-2-dialog-with-offer.webp').default,
-      phoneLight: require('@site/screenshots/390-scale-from-what-you-have/phone-390-2-dialog-with-offer.webp').default,
+      light: require('@site/screenshots/402-landing-page/app-scale-desktop-light.webp').default,
+      dark: require('@site/screenshots/402-landing-page/app-scale-desktop-dark.webp').default,
+      phoneLight: require('@site/screenshots/402-landing-page/app-scale-phone-light.webp').default,
+      phoneDark: require('@site/screenshots/402-landing-page/app-scale-phone-dark.webp').default,
     },
   },
   {
     title: 'Your own Claude or ChatGPT',
     lines: ['Connect it to the MCP server and choose what it may do.', 'It can read recipes, fill the shopping list and plan meals.'],
     alt: 'Claude asking to connect, with a choice of what it may do.',
-    crop: { zoom: 1.15, origin: '50% 40%' },
+    crop: { zoom: 1.08, origin: 'center' },
     shot: {
-      light: require('@site/screenshots/346-account-import-sign-in/consent-desktop-light.webp').default,
-      dark: require('@site/screenshots/346-account-import-sign-in/consent-desktop-dark.webp').default,
-      phoneLight: require('@site/screenshots/346-account-import-sign-in/consent-phone-light.webp').default,
-      phoneDark: require('@site/screenshots/346-account-import-sign-in/consent-phone-dark.webp').default,
+      light: require('@site/screenshots/402-landing-page/app-consent-desktop-light.webp').default,
+      dark: require('@site/screenshots/402-landing-page/app-consent-desktop-dark.webp').default,
+      phoneLight: require('@site/screenshots/402-landing-page/app-consent-phone-light.webp').default,
+      phoneDark: require('@site/screenshots/402-landing-page/app-consent-phone-dark.webp').default,
     },
   },
   {
     title: 'Plan the week, shop once',
     lines: ['A week plan with leftovers nights.', 'The shopping list merges lines, updates live for everyone and works offline.'],
-    alt: 'A shopping list grouped by aisle, each line naming the recipes that need it.',
-    crop: { zoom: 1.25, origin: 'top right' },
+    alt: 'A shopping list grouped by type of food, each line naming the recipe that needs it.',
+    crop: { zoom: 1.23, origin: 'top right' },
     shot: {
-      light: require('@site/screenshots/344-shopping-and-pantry-lists/shopping-desktop-light.webp').default,
-      dark: require('@site/screenshots/344-shopping-and-pantry-lists/shopping-desktop-dark.webp').default,
-      phoneLight: require('@site/screenshots/344-shopping-and-pantry-lists/shopping-phone-light.webp').default,
-      phoneDark: require('@site/screenshots/344-shopping-and-pantry-lists/shopping-phone-dark.webp').default,
+      light: require('@site/screenshots/402-landing-page/app-shopping-desktop-light.webp').default,
+      dark: require('@site/screenshots/402-landing-page/app-shopping-desktop-dark.webp').default,
+      phoneLight: require('@site/screenshots/402-landing-page/app-shopping-phone-light.webp').default,
+      phoneDark: require('@site/screenshots/402-landing-page/app-shopping-phone-dark.webp').default,
     },
   },
   {
     title: 'Cook mode',
     lines: ['One step at a time, with its ingredients beside it.', 'Timers come from the text, and the screen stays on.'],
-    alt: 'Cook mode showing the first step in large type with the olive oil it uses.',
-    crop: { zoom: 1.4, origin: '30% 0%' },
+    alt: 'Cook mode showing one step in large type, with the ingredients it uses marked and a button for its 18-minute timer.',
     shot: {
-      light: require('@site/screenshots/182-cook-mode/wide-light-step1.webp').default,
-      phoneLight: require('@site/screenshots/182-cook-mode/phone-dark-step1.webp').default,
+      light: require('@site/screenshots/402-landing-page/app-cook-desktop.webp').default,
+      phoneLight: require('@site/screenshots/402-landing-page/app-cook-phone.webp').default,
     },
   },
   {
     title: 'One household, many eaters',
     lines: ['Share recipes and note the foods each person does not eat.', 'The plan warns you before you cook it.'],
     alt: 'A week plan warning that one meal contains peanut and another mushroom.',
-    crop: { zoom: 1.25, origin: 'top right' },
+    crop: { zoom: 1.2, origin: 'top right' },
     shot: {
-      light: require('@site/screenshots/345-week-plan/plan-desktop-light.webp').default,
-      dark: require('@site/screenshots/345-week-plan/plan-desktop-dark.webp').default,
-      phoneLight: require('@site/screenshots/345-week-plan/plan-phone-light.webp').default,
-      phoneDark: require('@site/screenshots/345-week-plan/plan-phone-dark.webp').default,
+      light: require('@site/screenshots/402-landing-page/app-plan-desktop-light.webp').default,
+      dark: require('@site/screenshots/402-landing-page/app-plan-desktop-dark.webp').default,
+      phoneLight: require('@site/screenshots/402-landing-page/app-plan-phone-light.webp').default,
+      phoneDark: require('@site/screenshots/402-landing-page/app-plan-phone-dark.webp').default,
     },
   },
 ];
@@ -126,12 +127,12 @@ function Hero(): ReactNode {
       </div>
       <Screenshot
         className={styles.heroShot}
-        alt="A recipe in Kung Food: smoky lentil soup with its ingredients, method and notes side by side."
+        alt="A recipe in Kung Food: chipotle chicken tacos with a photo, and the ingredients and instructions side by side."
         sources={{
-          light: require('@site/screenshots/343-recipe-page-cookbooks-editor/recipe-desktop-light.webp').default,
-          dark: require('@site/screenshots/343-recipe-page-cookbooks-editor/recipe-desktop-dark.webp').default,
-          phoneLight: require('@site/screenshots/343-recipe-page-cookbooks-editor/recipe-phone-light.webp').default,
-          phoneDark: require('@site/screenshots/343-recipe-page-cookbooks-editor/recipe-phone-dark.webp').default,
+          light: require('@site/screenshots/402-landing-page/app-recipe-desktop-light.webp').default,
+          dark: require('@site/screenshots/402-landing-page/app-recipe-desktop-dark.webp').default,
+          phoneLight: require('@site/screenshots/402-landing-page/app-recipe-phone-light.webp').default,
+          phoneDark: require('@site/screenshots/402-landing-page/app-recipe-phone-dark.webp').default,
         }}
       />
     </header>
