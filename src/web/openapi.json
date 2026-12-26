@@ -6841,7 +6841,7 @@
           "HouseholdModelKey"
         ],
         "summary": "Saves a model key for the household in place of any it had. Only an owner may.",
-        "description": "The key is sealed before it is kept and is never given back. Nothing uses it yet.",
+        "description": "The key is sealed before it is kept and is never given back.",
         "operationId": "SaveHouseholdModelKey",
         "parameters": [
           {
@@ -19374,7 +19374,7 @@
               "null",
               "string"
             ],
-            "description": "An absolute \u0060https\u0060 address of at most 500 characters, with no user name, password, query or fragment. Required for \u0060OpenAICompatible\u0060, refused otherwise."
+            "description": "An absolute \u0060https\u0060 address of at most 500 visible ASCII characters, with no user name, password, query or fragment. Required for \u0060OpenAICompatible\u0060, refused otherwise."
           }
         },
         "description": "A model key to keep. Each value is trimmed, and a blank one is the same as missing."

@@ -140,7 +140,7 @@ public sealed class HouseholdModelKeyController(IMessageBus bus) : ControllerBas
             (ModelKeyField.Key, ModelKeyProblemReason.TooLong) =>
                 "A key is at most 4,096 characters.",
             (ModelKeyField.Key, ModelKeyProblemReason.Malformed) =>
-                "A key is letters, digits and punctuation, with no spaces.",
+                "A key is plain ASCII letters, digits and punctuation, with no spaces.",
             (ModelKeyField.Region, ModelKeyProblemReason.Missing) => "Bedrock needs a region.",
             (ModelKeyField.Region, ModelKeyProblemReason.NotUsed) => "Only Bedrock takes a region.",
             (ModelKeyField.Region, ModelKeyProblemReason.Malformed) =>
@@ -154,7 +154,7 @@ public sealed class HouseholdModelKeyController(IMessageBus bus) : ControllerBas
             (ModelKeyField.Address, ModelKeyProblemReason.TooLong) =>
                 "An address is at most 500 characters.",
             (ModelKeyField.Address, ModelKeyProblemReason.Malformed) =>
-                "An address starts with https:// and is plain ASCII with no user name, password, query or fragment.",
+                "An address starts with https:// and is plain ASCII with no spaces, backslash, user name, password, query or fragment.",
             _ => "That part of the model key cannot be kept.",
         };
 

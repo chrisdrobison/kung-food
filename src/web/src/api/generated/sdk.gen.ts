@@ -894,7 +894,7 @@ export const getHouseholdModelKey = <ThrowOnError extends boolean = true>(option
 /**
  * Saves a model key for the household in place of any it had. Only an owner may.
  *
- * The key is sealed before it is kept and is never given back. Nothing uses it yet.
+ * The key is sealed before it is kept and is never given back.
  */
 export const saveHouseholdModelKey = <ThrowOnError extends boolean = true>(options: Options<SaveHouseholdModelKeyData, ThrowOnError>): RequestResult<SaveHouseholdModelKeyResponses, SaveHouseholdModelKeyErrors, ThrowOnError> => (options.client ?? client).put<SaveHouseholdModelKeyResponses, SaveHouseholdModelKeyErrors, ThrowOnError>({
     url: '/api/households/{householdId}/model-key',

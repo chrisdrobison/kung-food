@@ -1760,7 +1760,7 @@ export type HouseholdModelKeySave = {
      */
     region?: null | string;
     /**
-     * An absolute `https` address of at most 500 characters, with no user name, password, query or fragment. Required for `OpenAICompatible`, refused otherwise.
+     * An absolute `https` address of at most 500 visible ASCII characters, with no user name, password, query or fragment. Required for `OpenAICompatible`, refused otherwise.
      */
     address?: null | string;
 };

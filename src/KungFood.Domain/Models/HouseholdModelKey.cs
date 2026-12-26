@@ -108,8 +108,7 @@ public sealed partial record HouseholdModelKey
     private static bool IsVisibleAscii(string value) =>
         !value.AsSpan().ContainsAnyExceptInRange('!', '~');
 
-    private static bool IsRegionName(string region) =>
-        MatchRegionName().IsMatch(region);
+    private static bool IsRegionName(string region) => MatchRegionName().IsMatch(region);
 
     private static bool IsHttpsAddress(string address) =>
         address.StartsWith("https://", StringComparison.OrdinalIgnoreCase)

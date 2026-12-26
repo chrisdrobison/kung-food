@@ -1,9 +1,7 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using Aspire.Hosting.ApplicationModel;
-using KungFood.Integration.Tests.Households;
 using KungFood.Integration.Tests.HouseholdsApart;
 using KungFood.Integration.Tests.Passkeys;
 using KungFood.Repositories;
@@ -22,7 +20,8 @@ public class HouseholdModelKeyInTheRunningApi
     public async Task A_key_saved_over_the_api_opens_only_with_the_one_derived_from_the_data_protection_secret()
     {
         using var sam = System.CreateBrowser();
-        var householdId = await RegisterAsync(sam);
+        await RegisterWithPasskeyAsync(sam, "Sam");
+        var householdId = await GetHouseholdIdAsync(sam);
         var url = $"/api/households/{householdId}/model-key";
 
         var saved = await sam.Put(url, new { provider = "Anthropic", key = Key });
@@ -60,23 +59,5 @@ public class HouseholdModelKeyInTheRunningApi
             32,
             info: Encoding.ASCII.GetBytes("kungfood-household-model-keys")
         );
-    }
-
-    private static async Task<Guid> RegisterAsync(Browser browser)
-    {
-        var begin = await browser.Post(
-            "/api/auth/register/begin",
-            new { email = $"sam.{Guid.NewGuid():N}@example.com", displayName = "Sam" }
-        );
-        var finish = await browser.Post(
-            "/api/auth/register/finish",
-            new SoftwareAuthenticator().Register(
-                await begin.Content.ReadAsStringAsync(),
-                browser.Origin
-            )
-        );
-        await Assert.That(finish.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        var households = await browser.Get("/api/households");
-        return (await households.Content.ReadFromJsonAsync<List<HouseholdBody>>())!.Single().Id;
     }
 }
