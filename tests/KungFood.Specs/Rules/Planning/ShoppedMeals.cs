@@ -25,14 +25,15 @@ public class ShoppedMeals
         var gone = CreateRecipeMeal(GetDayOfWeek(3), "Gone");
         var eatingOut = CreateEatingOutMeal(GetDayOfWeek(4));
         var leftovers = CreateLeftoversMeal(bread, GetDayOfWeek(5));
-        var plan = CreatePlan(bread, unnamed, gone, eatingOut, leftovers);
+        var custom = CreateCustomMeal(GetDayOfWeek(6), "Frozen pizza");
+        var plan = CreatePlan(bread, unnamed, gone, eatingOut, leftovers, custom);
 
         var marked = WeekPlanRules.MarkAddedToShopping(
             plan,
             Noon,
             WeekShopping.FindMealScales(
                 plan,
-                [bread.Id, gone.Id, eatingOut.Id, leftovers.Id],
+                [bread.Id, gone.Id, eatingOut.Id, leftovers.Id, custom.Id],
                 [bread.RecipeId!.Value, unnamed.RecipeId!.Value]
             )
         );

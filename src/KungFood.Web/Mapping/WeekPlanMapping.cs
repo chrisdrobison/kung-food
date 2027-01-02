@@ -189,6 +189,7 @@ internal static class WeekPlanMapping
             {
                 PlannedMealType.Recipe => Domain.Planning.PlannedMealKind.Recipe,
                 PlannedMealType.Leftovers => Domain.Planning.PlannedMealKind.Leftovers,
+                PlannedMealType.Custom => Domain.Planning.PlannedMealKind.Custom,
                 _ => Domain.Planning.PlannedMealKind.EatingOut,
             },
             request.RecipeId,
@@ -198,7 +199,8 @@ internal static class WeekPlanMapping
             request.Note,
             request.LeftoversOf,
             request.SourceScale?.Numerator,
-            request.SourceScale?.Denominator
+            request.SourceScale?.Denominator,
+            request.Title
         );
 
     public static UpdatePlannedMeal ToCommand(
@@ -226,6 +228,7 @@ internal static class WeekPlanMapping
             {
                 Domain.Planning.PlannedMealKind.Recipe => PlannedMealType.Recipe,
                 Domain.Planning.PlannedMealKind.Leftovers => PlannedMealType.Leftovers,
+                Domain.Planning.PlannedMealKind.Custom => PlannedMealType.Custom,
                 _ => PlannedMealType.EatingOut,
             },
             view.RecipeGone,

@@ -59,7 +59,10 @@ public static class CalendarFeedWriter
         view.Meal.Kind switch
         {
             PlannedMealKind.EatingOut => "Eating out",
-            PlannedMealKind.Leftovers => $"Leftovers: {view.Title ?? "a meal"}",
+            PlannedMealKind.Leftovers => view.Title is { } source
+                ? $"Leftovers: {source}"
+                : "Leftovers",
+            PlannedMealKind.Custom => view.Title ?? "Something else",
             _ => view.Title ?? "Recipe",
         };
 

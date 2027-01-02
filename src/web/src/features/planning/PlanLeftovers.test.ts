@@ -191,63 +191,6 @@ describe('planning leftovers from a planned meal', () => {
   })
 })
 
-describe('planning leftovers from Add a meal', () => {
-  it('lists the earlier recipe meals, then asks the same scale question', async () => {
-    current = makeWeekPlan([source([]), makeMeal('m3', wednesday, 0, { kind: 'EatingOut', recipeId: null, title: null })])
-    let sent: unknown = null
-    const app = await open({
-      [`POST ${week}/meals`]: async (request) => {
-        sent = await request.json()
-        current = makeWeekPlan([source(['l1'], { scale: makeFraction(2) }), makeLeftovers('l1', thursday, 'm1')])
-        return Response.json(current)
-      },
-    })
-    await vi.waitFor(() => expect(day(app, thursday).querySelector('[data-plan-add]')).not.toBeNull())
-
-    day(app, thursday).querySelector<HTMLButtonElement>('[data-plan-add]')!.click()
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-add-leftovers]')).not.toBeNull())
-    inDialog('[data-plan-add-leftovers]').click()
-    await vi.waitFor(() => expect(findDialog()!.querySelectorAll('[data-plan-leftovers-source]')).toHaveLength(1))
-    expect(heading()).toBe('Leftovers on Thursday 17 December')
-    expect(readText(inDialog('[data-plan-leftovers-source]'))).toBe('Lentil soup on Tuesday 15 December')
-    expect(inDialog('[data-plan-leftovers-source]').getAttribute('data-meal-id')).toBe('m1')
-    inDialog('[data-plan-leftovers-source]').click()
-
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-leftovers-form]')).not.toBeNull())
-    expect(heading()).toBe('Leftovers of Lentil soup on Thursday 17 December')
-    expect(findDialog()!.querySelector('[data-plan-leftovers-day]')).toBeNull()
-    expect((inDialog('input[name="scale"]') as HTMLInputElement).value).toBe('2')
-    inDialog('[data-plan-leftovers-confirm]').click()
-
-    await vi.waitFor(() => expect(day(app, thursday).querySelector('[data-planned-meal]')).not.toBeNull())
-    expect(sent).toEqual({ day: thursday, kind: 'Leftovers', leftoversOf: 'm1', sourceScale: makeFraction(2) })
-  })
-
-  it('does not offer leftovers for a day before every recipe meal, or when only eating out or leftovers come earlier, and says why', async () => {
-    current = makeWeekPlan([source(['l1']), makeLeftovers('l1', thursday, 'm1'), makeMeal('m3', monday, 0, { kind: 'EatingOut', recipeId: null, title: null })])
-    const app = await open()
-    await vi.waitFor(() => expect(day(app, monday).querySelector('[data-plan-add]')).not.toBeNull())
-
-    day(app, monday).querySelector<HTMLButtonElement>('[data-plan-add]')!.click()
-    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-add-eating-out]')).not.toBeNull())
-
-    expect((inDialog('[data-plan-add-leftovers]') as HTMLButtonElement).disabled).toBe(true)
-    inDialog('[data-plan-leftovers-why]').click()
-    await vi.waitFor(() => expect(readText(document.querySelector('[data-info-content]'))).toBe('Leftovers can be planned for a meal earlier in the same week.'))
-    app.unmount()
-  })
-
-  it('offers a recipe meal planned on the same day', async () => {
-    current = makeWeekPlan([source([])])
-    const app = await open()
-    await vi.waitFor(() => expect(day(app, tuesday).querySelector('[data-plan-add]')).not.toBeNull())
-
-    day(app, tuesday).querySelector<HTMLButtonElement>('[data-plan-add]')!.click()
-
-    await vi.waitFor(() => expect(findDialog()?.querySelector<HTMLButtonElement>('[data-plan-add-leftovers]')?.disabled).toBe(false))
-  })
-})
-
 describe('a leftovers meal on the plan', () => {
   it('names its meal and the day it was cooked, and has no scale', async () => {
     current = makeWeekPlan([source(['l1'], { scale: makeFraction(2) }), makeLeftovers('l1', thursday, 'm1', { note: 'Packed lunch' })])

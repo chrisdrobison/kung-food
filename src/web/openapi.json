@@ -16250,7 +16250,7 @@
           "WeekPlans"
         ],
         "summary": "Puts a meal at the end of a day.",
-        "description": "A recipe meal keeps the recipe\u0027s title as it is now, so the meal can still be named if the recipe is deleted. Eaters left out\nmeans everyone in the household now. A day holds at most 12 meals. A leftovers meal names the recipe meal of the same week it\nis of in \u0060leftoversOf\u0060 and has no recipe; \u0060sourceScale\u0060, when given, sets that meal\u0027s scale in the same change.",
+        "description": "A recipe meal keeps the recipe\u0027s title as it is now, so the meal can still be named if the recipe is deleted. Eaters left out\nmeans everyone in the household now. A day holds at most 12 meals. A leftovers meal has no recipe and may name the recipe\nmeal of the same week it is of in \u0060leftoversOf\u0060; \u0060sourceScale\u0060, when given with it, sets that meal\u0027s scale in the same change. A\ncustom meal is something else the member names in \u0060title\u0060.",
         "operationId": "AddPlannedMeal",
         "parameters": [
           {
@@ -16275,7 +16275,7 @@
           }
         ],
         "requestBody": {
-          "description": "The day, the kind, and for a recipe its id and scale; who eats; a note.",
+          "description": "The day, the kind, and for a recipe its id and scale, for a custom meal its title; who eats; a note.",
           "content": {
             "application/json": {
               "schema": {
@@ -16307,7 +16307,7 @@
             }
           },
           "400": {
-            "description": "The week is not a Monday (\u0060week-invalid\u0060), the day is not in it (\u0060planned-place-invalid\u0060), the kind, recipe, \u0060leftoversOf\u0060 and \u0060sourceScale\u0060 do not go together (\u0060planned-meal-kind-invalid\u0060), the scale or \u0060sourceScale\u0060 is not above 0 (\u0060planned-meal-scale-invalid\u0060), the note is too long (\u0060planned-meal-note-too-long\u0060), the eaters are not valid (\u0060planned-meal-eaters-invalid\u0060), or the meal the leftovers are of is eating out or leftovers (\u0060leftovers-source-invalid\u0060). Or the request header is missing.",
+            "description": "The week is not a Monday (\u0060week-invalid\u0060), the day is not in it (\u0060planned-place-invalid\u0060), the kind, recipe, \u0060leftoversOf\u0060, \u0060sourceScale\u0060 and \u0060title\u0060 do not go together (\u0060planned-meal-kind-invalid\u0060), the title of a custom meal is missing or too long (\u0060planned-meal-title-invalid\u0060), the scale or \u0060sourceScale\u0060 is not above 0 (\u0060planned-meal-scale-invalid\u0060), the note is too long (\u0060planned-meal-note-too-long\u0060), the eaters are not valid (\u0060planned-meal-eaters-invalid\u0060), or the meal the leftovers are of is not a recipe meal (\u0060leftovers-source-invalid\u0060). Or the request header is missing.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -16754,7 +16754,7 @@
             }
           },
           "409": {
-            "description": "The meal is eating out or leftovers (\u0060planned-meal-not-a-recipe-meal\u0060), its day is after \u0060today\u0060 (\u0060planned-meal-in-the-future\u0060), or it already has a cook log entry (\u0060planned-meal-already-recorded\u0060).",
+            "description": "The meal is not a recipe meal (\u0060planned-meal-not-a-recipe-meal\u0060), its day is after \u0060today\u0060 (\u0060planned-meal-in-the-future\u0060), or it already has a cook log entry (\u0060planned-meal-already-recorded\u0060).",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -22699,7 +22699,7 @@
             "format": "date"
           },
           "kind": {
-            "description": "A recipe, which needs \u0060recipeId\u0060; eating out, which must not have one; or leftovers, which need \u0060leftoversOf\u0060 and no \u0060recipeId\u0060.",
+            "description": "A recipe, which needs \u0060recipeId\u0060; eating out or leftovers, which must not have one; or custom, which needs \u0060title\u0060 and no \u0060recipeId\u0060.",
             "$ref": "#/components/schemas/PlannedMealType"
           },
           "recipeId": {
@@ -22744,7 +22744,7 @@
               "null",
               "string"
             ],
-            "description": "For leftovers, the id of a recipe meal of the same week they are of; they must come after it, on a later day or later in the same day. Not for other kinds.",
+            "description": "For leftovers, optionally the id of a recipe meal of the same week they are of; they must then come after it, on a later day or later in the same day. Not for other kinds.",
             "format": "uuid"
           },
           "sourceScale": {
@@ -22753,10 +22753,17 @@
                 "type": "null"
               },
               {
-                "description": "For leftovers, the scale to set the meal they are of to in the same change, exact, above 0, each part at most 1,000,000. Omitted leaves that meal as it is. Not for other kinds.",
+                "description": "For leftovers with \u0060leftoversOf\u0060, the scale to set the meal they are of to in the same change, exact, above 0, each part at most 1,000,000. Omitted leaves that meal as it is. Not for other kinds.",
                 "$ref": "#/components/schemas/Fraction"
               }
             ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For custom, what it is: 1 to 100 characters once trimmed and with inner white space collapsed. Not for other kinds."
           }
         },
         "description": "A meal to put at the end of a day."
@@ -24195,7 +24202,7 @@
             "format": "int32"
           },
           "kind": {
-            "description": "A recipe, eating out, or leftovers of an earlier recipe meal.",
+            "description": "A recipe, eating out, leftovers, or something else the member named.",
             "$ref": "#/components/schemas/PlannedMealType"
           },
           "recipeGone": {
@@ -24203,7 +24210,7 @@
             "description": "True for a recipe meal, or leftovers of one, whose recipe was deleted. The meal stays and only a removal is left."
           },
           "scale": {
-            "description": "The factor the recipe is cooked at, exact. 1 for eating out and for leftovers.",
+            "description": "The factor the recipe is cooked at, exact. 1 for every other kind.",
             "$ref": "#/components/schemas/Fraction"
           },
           "eaterIds": {
@@ -24223,22 +24230,22 @@
             "items": {
               "$ref": "#/components/schemas/RecipeFoodConflictDetail"
             },
-            "description": "Foods of the meal\u0027s recipe, or for leftovers of the recipe of the meal they are of, that the meal\u0027s own eaters do not eat: allergies first, then foods avoided, by food then eater name. Empty for eating out and when the recipe is gone."
+            "description": "Foods of the meal\u0027s recipe, or for leftovers of the recipe of the meal they are of, that the meal\u0027s own eaters do not eat: allergies first, then foods avoided, by food then eater name. Empty for a meal with no recipe and when the recipe is gone."
           },
           "outcome": {
-            "description": "How the meal went. None for eating out and leftovers, and for a recipe meal nobody answered.",
+            "description": "How the meal went. None for a meal that is not a recipe meal, and for a recipe meal nobody answered.",
             "$ref": "#/components/schemas/PlannedOutcomeDetail"
           },
           "shopped": {
             "type": "boolean",
-            "description": "True for a recipe meal that was last put on the shopping list at the scale it has now. False for eating out and leftovers."
+            "description": "True for a recipe meal that was last put on the shopping list at the scale it has now. False for other kinds."
           },
           "recipeId": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The recipe\u0027s id; for leftovers, the recipe of the meal they are of. Absent for eating out.",
+            "description": "The recipe\u0027s id; for leftovers, the recipe of the meal they are of. Absent for eating out, custom and leftovers that name no meal.",
             "format": "uuid"
           },
           "title": {
@@ -24246,7 +24253,7 @@
               "null",
               "string"
             ],
-            "description": "The recipe\u0027s title: its current one, or the one kept when the meal was planned once RecipeGone; for leftovers, that of the meal they are of. Absent for eating out."
+            "description": "The recipe\u0027s title: its current one, or the one kept when the meal was planned once RecipeGone; for leftovers, that of the meal they are of; for custom, the one the member typed. Absent for eating out and leftovers that name no meal."
           },
           "note": {
             "type": [
@@ -24260,7 +24267,7 @@
               "null",
               "string"
             ],
-            "description": "For leftovers, the id of the recipe meal they are of. Absent for other meals.",
+            "description": "For leftovers, the id of the recipe meal they are of. Absent when they name none, and for other meals.",
             "format": "uuid"
           },
           "sourceDay": {
@@ -24268,7 +24275,7 @@
               "null",
               "string"
             ],
-            "description": "For leftovers, the day the meal they are of is cooked, \u0060yyyy-MM-dd\u0060. Absent for other meals.",
+            "description": "For leftovers, the day the meal they are of is cooked, \u0060yyyy-MM-dd\u0060. Absent when they name none, and for other meals.",
             "format": "date"
           },
           "leftoverIds": {
@@ -24288,7 +24295,7 @@
                 "type": "null"
               },
               {
-                "description": "The recipe\u0027s photo; for leftovers, that of the recipe of the meal they are of. Absent for eating out, when the recipe is gone and when it has none.",
+                "description": "The recipe\u0027s photo; for leftovers, that of the recipe of the meal they are of. Absent for a meal with no recipe, when the recipe is gone and when it has none.",
                 "$ref": "#/components/schemas/RecipePhotoDetail"
               }
             ]
@@ -24300,7 +24307,7 @@
               "integer",
               "string"
             ],
-            "description": "The recipe\u0027s total time in minutes, or when it has none but has both prep and cook time, their sum, as the recipe list shows. Absent for leftovers, eating out, a gone recipe and a recipe with no time.",
+            "description": "The recipe\u0027s total time in minutes, or when it has none but has both prep and cook time, their sum, as the recipe list shows. Absent for every kind but recipe, a gone recipe and a recipe with no time.",
             "format": "int32"
           }
         },
@@ -24353,7 +24360,8 @@
         "enum": [
           "Recipe",
           "EatingOut",
-          "Leftovers"
+          "Leftovers",
+          "Custom"
         ],
         "type": "string",
         "description": "What a planned meal is."

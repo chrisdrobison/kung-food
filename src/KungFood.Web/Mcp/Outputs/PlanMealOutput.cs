@@ -1,7 +1,7 @@
 namespace KungFood.Web.Mcp.Outputs;
 
-/// <param name="Kind">recipe, eating-out or leftovers.</param>
-/// <param name="Title">The recipe's title; for leftovers, that of the meal they are of. Null for eating out.</param>
+/// <param name="Kind">recipe, eating-out, leftovers or custom (something else the person named).</param>
+/// <param name="Title">The recipe's title; for leftovers, that of the meal they are of; for custom, the one the person typed. Null for eating out and for leftovers that name no meal.</param>
 /// <param name="Scale">The exact scale the recipe is cooked at, a whole number or a fraction such as 3/2.</param>
 /// <param name="Eaters">Who eats it, by name.</param>
 /// <param name="Outcome">none, cooked or not-cooked.</param>

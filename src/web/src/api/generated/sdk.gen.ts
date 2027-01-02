@@ -5048,8 +5048,9 @@ export const getWeekPlan = <ThrowOnError extends boolean = true>(
  * Puts a meal at the end of a day.
  *
  * A recipe meal keeps the recipe's title as it is now, so the meal can still be named if the recipe is deleted. Eaters left out
- * means everyone in the household now. A day holds at most 12 meals. A leftovers meal names the recipe meal of the same week it
- * is of in `leftoversOf` and has no recipe; `sourceScale`, when given, sets that meal's scale in the same change.
+ * means everyone in the household now. A day holds at most 12 meals. A leftovers meal has no recipe and may name the recipe
+ * meal of the same week it is of in `leftoversOf`; `sourceScale`, when given with it, sets that meal's scale in the same change. A
+ * custom meal is something else the member names in `title`.
  */
 export const addPlannedMeal = <ThrowOnError extends boolean = true>(
   options: Options<AddPlannedMealData, ThrowOnError>,

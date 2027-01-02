@@ -549,6 +549,32 @@ public class McpOverTheApi
     }
 
     [Test]
+    public async Task The_week_plan_calls_a_custom_meal_by_its_title_and_unlinked_leftovers_just_leftovers()
+    {
+        using var site = new McpSite();
+        var token = site.IssueToken();
+        var custom = CreateMealView(Wednesday, PlannedMealKind.Custom, "Frozen pizza", null);
+        var leftovers = CreateMealView(Wednesday.AddDays(1), PlannedMealKind.Leftovers, null, null);
+        site.Answer<GetWeekPlan>(
+            Result.Ok(new WeekPlanView(new DateOnly(2026, 12, 7), [], [custom, leftovers], null))
+        );
+
+        var answer = await site.CallAsync(token, "get_week_plan", new { date = "2026-12-10" });
+
+        var days = answer.Structured.GetProperty("days").EnumerateArray().ToList();
+        var first = days[2].GetProperty("meals")[0];
+        await Assert.That(first.GetProperty("kind").GetString()).IsEqualTo("custom");
+        await Assert.That(first.GetProperty("title").GetString()).IsEqualTo("Frozen pizza");
+        var second = days[3].GetProperty("meals")[0];
+        await Assert.That(second.GetProperty("kind").GetString()).IsEqualTo("leftovers");
+        await Assert
+            .That(second.GetProperty("title").ValueKind)
+            .IsEqualTo(System.Text.Json.JsonValueKind.Null);
+        await Assert.That(answer.Text).Contains("  - Frozen pizza; for everyone");
+        await Assert.That(answer.Text).Contains("  - Leftovers; for everyone");
+    }
+
+    [Test]
     public async Task The_week_plan_without_a_date_asks_for_the_current_week()
     {
         using var site = new McpSite();

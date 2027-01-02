@@ -6,7 +6,7 @@ namespace KungFood.Specs.Rules.Planning;
 public class SkippingPlannedMeals
 {
     [Test]
-    public async Task Eating_out_and_leftovers_can_be_neither_skipped_nor_unskipped()
+    public async Task A_meal_that_is_not_a_recipe_meal_can_be_neither_skipped_nor_unskipped()
     {
         var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
 
@@ -15,6 +15,8 @@ public class SkippingPlannedMeals
             {
                 CreateEatingOutMeal(GetDayOfWeek(1)),
                 CreateLeftoversMeal(dal, GetDayOfWeek(2)),
+                CreateUnlinkedLeftoversMeal(GetDayOfWeek(2)),
+                CreateCustomMeal(GetDayOfWeek(3), "Frozen pizza"),
             }
         )
         {

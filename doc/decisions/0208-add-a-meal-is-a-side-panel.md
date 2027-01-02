@@ -1,6 +1,6 @@
 # 0208: Add a meal is a side panel of recipes
 
-Date: 2026-12-26. Area: planning, web app. Status: accepted. Built by issue 626.
+Date: 2026-12-26. Area: planning, web app. Status: accepted; its decision 8 is superseded by [0692](0692-leftovers-and-something-else.md). Built by issue 626.
 
 ## Context
 

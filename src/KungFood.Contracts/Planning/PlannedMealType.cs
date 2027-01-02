@@ -12,6 +12,9 @@ public enum PlannedMealType
     /// <summary>A meal out: no recipe.</summary>
     EatingOut,
 
-    /// <summary>The leftovers of an earlier recipe meal of the same week: no recipe and no scale of their own.</summary>
+    /// <summary>Leftovers, of an earlier recipe meal of the same week or of none named: no recipe and no scale of their own.</summary>
     Leftovers,
+
+    /// <summary>Something else the member named: no recipe.</summary>
+    Custom,
 }

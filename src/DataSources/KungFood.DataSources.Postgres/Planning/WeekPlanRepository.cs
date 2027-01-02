@@ -154,6 +154,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
             EaterIds = [.. meal.EaterIds],
             Note = meal.Note,
             LeftoversOf = meal.LeftoversOf,
+            CustomTitle = meal.CustomTitle,
             SkippedAt = meal.SkippedAt,
             ShoppedScaleNumerator = meal.ShoppedScale?.Numerator,
             ShoppedScaleDenominator = meal.ShoppedScale?.Denominator,
@@ -178,6 +179,7 @@ internal sealed class WeekPlanRepository(KungFoodDbContext db) : IWeekPlanReposi
                     ShoppedScaleDenominator: { } denominator
                 }
                 ? new Rational(numerator, denominator)
-                : null
+                : null,
+            row.CustomTitle
         );
 }

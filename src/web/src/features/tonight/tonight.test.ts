@@ -54,6 +54,12 @@ describe("tonight's meal", () => {
     expect(chooseDinner([])).toBeUndefined()
   })
 
+  it('takes a meal of one’s own after leftovers and before eating out', () => {
+    const own = makeMeal('own', today, { kind: 'Custom', recipeId: null, position: 1 })
+    expect(chooseDinner([out, own, left])?.id).toBe('left')
+    expect(chooseDinner([out, own, done])?.id).toBe('own')
+  })
+
   it('does not offer a deleted recipe to cook before one that is there', () => {
     expect(chooseDinner([makeMeal('gone', today, { recipeGone: true }), open])?.id).toBe('open')
   })

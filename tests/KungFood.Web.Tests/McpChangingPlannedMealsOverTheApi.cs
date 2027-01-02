@@ -372,6 +372,61 @@ public class McpChangingPlannedMealsOverTheApi
     }
 
     [Test]
+    public async Task It_calls_a_custom_meal_by_its_title_and_unlinked_leftovers_just_leftovers()
+    {
+        using var site = CreateSite(out var token);
+        var custom = CreateMeal(1) with
+        {
+            Kind = PlannedMealKind.Custom,
+            RecipeId = null,
+            RecipeTitle = null,
+            CustomTitle = "Frozen pizza",
+        };
+        var leftovers = CreateMeal(2) with
+        {
+            Kind = PlannedMealKind.Leftovers,
+            RecipeId = null,
+            RecipeTitle = null,
+        };
+        var week = new WeekPlanView(
+            Monday,
+            [Robin, Sam],
+            [
+                new(custom, "Frozen pizza", false, custom.EaterIds, true, []),
+                new(leftovers, null, false, leftovers.EaterIds, true, []),
+            ],
+            null
+        );
+        site.Answer<UpdateWeekPlan>(
+            Result.Ok(
+                new WeekPlanUpdate(
+                    false,
+                    [],
+                    [custom, leftovers],
+                    week,
+                    week,
+                    new Dictionary<Guid, IReadOnlyList<Guid>>()
+                )
+            )
+        );
+
+        var answer = await site.CallAsync(
+            token,
+            Tool,
+            new { date = FormatDay(0), removeMealIds = new[] { custom.Id, leftovers.Id } }
+        );
+
+        await Assert
+            .That(
+                answer
+                    .Structured.GetProperty("wouldRemove")
+                    .EnumerateArray()
+                    .Select(m => m.GetProperty("title").GetString()!)
+            )
+            .IsEquivalentTo(["Frozen pizza", "Leftovers"]);
+    }
+
+    [Test]
     public async Task Each_refused_meal_is_named_with_what_to_fix()
     {
         using var site = CreateSite(out var token);

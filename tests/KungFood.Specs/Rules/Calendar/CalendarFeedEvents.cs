@@ -160,4 +160,21 @@ public class CalendarFeedEvents
                 CollectionOrdering.Matching
             );
     }
+
+    [Test]
+    public async Task A_custom_meal_is_called_what_was_typed_and_leftovers_that_name_no_meal_are_just_leftovers()
+    {
+        var custom = CreateMeal(
+            PlannedMealKind.Custom,
+            "Frozen pizza",
+            new DateOnly(2026, 12, 15),
+            0
+        );
+        var leftovers = CreateMeal(PlannedMealKind.Leftovers, null, new DateOnly(2026, 12, 16), 0);
+
+        var lines = SplitLines(CalendarFeedWriter.Write(Stamp, [custom, leftovers], Roster));
+
+        await Assert.That(lines).Contains("SUMMARY:Frozen pizza");
+        await Assert.That(lines).Contains("SUMMARY:Leftovers");
+    }
 }

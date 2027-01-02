@@ -8,7 +8,6 @@ import PantryUseRows from '@/features/pantry/PantryUseRows.vue'
 import { usePantryUse } from '@/features/pantry/usePantryUse'
 import { useRecipeFits } from '@/features/pantry/useRecipeFits'
 import PlanAddPanel from '@/features/planning/PlanAddPanel.vue'
-import PlanLeftoversDialog from '@/features/planning/PlanLeftoversDialog.vue'
 import { compareByPlace, getMealName } from '@/features/planning/plannedMeals'
 import { formatDayInWords, getMonday } from '@/shared/weekDates'
 import { chooseToneAfter } from '@/features/recipe/verdicts/verdicts'
@@ -53,7 +52,6 @@ interface Choice {
 }
 const picking = ref<Choice | null>(null)
 const { fits } = useRecipeFits(computed(() => picking.value !== null))
-const leftovers = ref<Choice | null>(null)
 const confirming = ref<PlannedMealDetail | null>(null)
 
 /** The week of a choice, without the meal being replaced and its leftovers. */
@@ -64,13 +62,15 @@ function readWeekFor({ day, old }: Choice) {
 
 const keep = (choice: Choice, meal: NewPlannedMeal) => (choice.old ? tonight.swap(choice.old, meal) : tonight.add(meal))
 
-const leftoverDays = computed(() =>
-  Object.values(weeks.value)
+const leftoverDays = computed(() => {
+  const source = confirming.value?.id
+  if (!source) return []
+  return Object.values(weeks.value)
     .flatMap((week) => week.meals)
-    .filter((meal) => meal.leftoversOf === confirming.value?.id)
+    .filter((meal) => meal.leftoversOf === source)
     .sort(compareByPlace)
-    .map((meal) => formatDayInWords(meal.day)),
-)
+    .map((meal) => formatDayInWords(meal.day))
+})
 
 /** Opens the choice of another dinner, asking first when the meal has leftovers. */
 function startSwap() {
@@ -216,16 +216,7 @@ async function reloadAfterSheet() {
       :fits="fits"
       :online="!offline"
       :add="(meal) => keep(picking!, meal)"
-      @leftovers="((leftovers = picking), (picking = null))"
       @update:open="(now) => !now && (picking = null)"
-    />
-    <PlanLeftoversDialog
-      v-if="leftovers && readWeekFor(leftovers)"
-      :open="true"
-      :week="readWeekFor(leftovers)!"
-      :day="leftovers.day"
-      :add="(meal) => keep(leftovers!, meal)"
-      @update:open="(now) => !now && (leftovers = null)"
     />
     <CookLogDialog
       v-if="asked"

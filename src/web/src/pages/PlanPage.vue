@@ -294,7 +294,7 @@ async function skipRecorded() {
 }
 
 const moving = shallowRef<PlannedMealDetail | null>(null)
-const leftovers = ref<{ day?: string; source?: PlannedMealDetail } | null>(null)
+const leftoversSource = shallowRef<PlannedMealDetail | null>(null)
 const removing = shallowRef<PlannedMealDetail | null>(null)
 
 async function startMove(meal: PlannedMealDetail) {
@@ -306,7 +306,7 @@ async function startMove(meal: PlannedMealDetail) {
 function startLeftovers(meal: PlannedMealDetail) {
   void draft.flush()
   problem.value = null
-  leftovers.value = { source: meal }
+  leftoversSource.value = meal
 }
 
 function askToRemove(meal: PlannedMealDetail) {
@@ -724,17 +724,15 @@ const menuItems = computed<MenuItem[]>(() => {
         :online="!offline"
         :add="addChosen"
         :focus-after-close="focusAfterAdd"
-        @leftovers="((problem = null), (leftovers = { day: adding! }), (adding = null))"
         @update:open="(now) => !now && (adding = null)"
       />
       <PlanLeftoversDialog
-        v-if="leftovers && week"
+        v-if="leftoversSource && week"
         :open="true"
         :week="week"
-        :source="leftovers.source"
-        :day="leftovers.day"
+        :source="leftoversSource"
         :add="addMeal"
-        @update:open="(now) => !now && (leftovers = null)"
+        @update:open="(now) => !now && (leftoversSource = null)"
       />
     </div>
 

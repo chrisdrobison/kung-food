@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { NewPlannedMeal, PlannedMealDetail, RecipeListItem } from '@/api'
 import type { FitFacts } from '@/features/pantry/pantryFit'
 import { formatRecipeLine } from '@/features/recipe/list/recipeLine'
@@ -14,14 +14,15 @@ import AppSidePanel from '@/ui/AppSidePanel.vue'
 import AppToggleChip from '@/ui/AppToggleChip.vue'
 import { useMediaQuery } from '@/ui/useMediaQuery'
 import MealPicture from './MealPicture.vue'
-import { compareByPlace, findLeftoverSources } from './plannedMeals'
+import PlanCustomDialog from './PlanCustomDialog.vue'
+import { compareByPlace } from './plannedMeals'
 import { describeShelfFit, filterByChip, listShelfChips, sortForDinner, type ShelfChip } from './planShelf'
 import { needsConnection } from './planningSource'
 import { formatDayInWords, formatShortDay, getTodayDate } from '@/shared/weekDates'
 
 const props = defineProps<{
   day: string
-  /** Every meal of the week, for the meals leftovers can be of and the days a recipe is already on. */
+  /** Every meal of the week, for the days a recipe is already on. */
   meals: PlannedMealDetail[]
   fits: ReadonlyMap<string, FitFacts> | null
   online: boolean
@@ -34,13 +35,11 @@ const props = defineProps<{
   focusAfterClose?: () => HTMLElement | null | undefined
 }>()
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ leftovers: [] }>()
 
 const today = getTodayDate()
 const mouse = useMediaQuery('(hover: hover) and (pointer: fine)')
-const canLeftovers = computed(() => findLeftoverSources(props.meals, props.day).length > 0)
 
-const { draft, text, rows, loading, loadFailure } = useRecipePicker(open)
+const { draft, text, rows, loading, loadFailure, settled } = useRecipePicker(open)
 const chosenChip = ref<ShelfChip>('all')
 const chips = computed(() => listShelfChips(props.fits))
 /** The chosen chip while it is offered, else All. */
@@ -72,14 +71,49 @@ watch(
   (day) => (announcement.value = `Adding to ${formatDayInWords(day)}`),
 )
 
-async function choose(meal: NewPlannedMeal) {
-  if (working.value) return
+const customOpen = ref(false)
+const customInitial = ref('')
+
+/** The day whose own meal was just kept, until the dialog that asked for it has closed. */
+let keptDay: string | null = null
+
+/** Asks what the meal is, starting with the searched words unless a recipe matches them. */
+function askWhatItIs() {
+  const matched = settled.value && rows.value.length > 0
+  customInitial.value = matched ? '' : draft.value.trim()
+  keptDay = null
+  customOpen.value = true
+}
+
+/** Adds `meal` and answers whether it was kept. */
+async function addOnce(meal: NewPlannedMeal) {
+  if (working.value) return false
   working.value = true
   try {
-    if ((await props.add(meal)) && props.day === meal.day) open.value = false
+    return await props.add(meal)
   } finally {
     working.value = false
   }
+}
+
+const closeIfOn = (day: string) => props.day === day && (open.value = false)
+
+async function choose(meal: NewPlannedMeal) {
+  if (await addOnce(meal)) closeIfOn(meal.day)
+}
+
+async function addCustom(title: string) {
+  const day = props.day
+  const kept = await addOnce({ day, kind: 'Custom', title })
+  if (kept) keptDay = day
+  return kept
+}
+
+/** Closes the panel only once the dialog has gone, so focus is not lost with both at once. */
+function closeAfterCustom() {
+  const day = keptDay
+  if (day) void nextTick(() => closeIfOn(day))
+  return null
 }
 </script>
 
@@ -141,11 +175,20 @@ async function choose(meal: NewPlannedMeal) {
       </ul>
     </div>
     <template #foot>
-      <AppInfo v-if="!canLeftovers" label="About leftovers" data-plan-leftovers-why>
-        <p>Leftovers can be planned for a meal earlier in the same week.</p>
+      <AppInfo label="About these">
+        <p>These add nothing to the shopping list and have no allergy warnings.</p>
+        <p>For leftovers of a planned recipe, open that meal and choose Plan leftovers.</p>
       </AppInfo>
-      <AppButton variant="secondary" label="Leftovers" :disabled="!online || working || !canLeftovers" data-plan-add-leftovers @click="emit('leftovers')" />
+      <AppButton variant="secondary" label="Leftovers" :disabled="!online || working" data-plan-add-leftovers @click="choose({ day, kind: 'Leftovers' })" />
       <AppButton variant="secondary" label="Eating out" :disabled="!online || working" data-plan-add-eating-out @click="choose({ day, kind: 'EatingOut' })" />
+      <AppButton variant="secondary" label="Something else" :disabled="!online || working" data-plan-add-custom @click="askWhatItIs" />
     </template>
   </AppSidePanel>
+  <PlanCustomDialog
+    v-model:open="customOpen"
+    :day="day"
+    :initial="customInitial"
+    :add="addCustom"
+    :focus-after-close="closeAfterCustom"
+  />
 </template>

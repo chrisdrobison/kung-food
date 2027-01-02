@@ -70,4 +70,16 @@ public class RemovingPlannedMeals
             )
             .IsNull();
     }
+
+    [Test]
+    public async Task Removing_a_recipe_meal_keeps_leftovers_that_name_no_meal()
+    {
+        var dal = CreateRecipeMeal(GetDayOfWeek(1), "Dal");
+        var leftovers = CreateUnlinkedLeftoversMeal(GetDayOfWeek(3));
+        var plan = CreatePlan(dal, leftovers);
+
+        var removed = WeekPlanRules.Remove(plan, dal.Id)!;
+
+        await Assert.That(removed.Meals.Select(m => m.Id)).IsEquivalentTo([leftovers.Id]);
+    }
 }

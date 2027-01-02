@@ -42,5 +42,8 @@ export function useRecipePicker(open: Ref<boolean>) {
     text.value ? search.failure.value : everyRecipe.value?.status.value === 'failed' ? everyRecipe.value.failure.value : null,
   )
 
-  return { draft, text, rows, loading, loadFailure }
+  /** Whether `rows` answer what is typed now. */
+  const settled = computed(() => draft.value.trim() === text.value && !search.searching.value)
+
+  return { draft, text, rows, loading, loadFailure, settled }
 }

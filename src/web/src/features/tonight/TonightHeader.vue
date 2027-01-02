@@ -67,8 +67,8 @@ const suggestedWords = computed(() => {
 
 const picture = computed(() => {
   if (props.meal) {
-    const { recipeId, photo, kind } = props.meal
-    return kind !== 'EatingOut' && recipeId && !props.meal.recipeGone ? { recipeId, title: props.meal.title ?? '', photo } : null
+    const { recipeId, photo } = props.meal
+    return recipeId && !props.meal.recipeGone ? { recipeId, title: props.meal.title ?? '', photo } : null
   }
   const recipe = props.suggestedRecipe
   return recipe && recipe.id === props.suggested?.recipeId ? { recipeId: recipe.id, title: recipe.title, photo: recipe.photo } : null

@@ -286,8 +286,8 @@ describe('the plan page', () => {
       window.dispatchEvent(new Event('offline'))
 
       await vi.waitFor(() => expect(readText(findDialog()!.querySelector('[data-plan-add-offline]'))).toBe('The week plan needs a connection.'))
-      const changes = [...findDialog()!.querySelectorAll<HTMLButtonElement>('[data-plan-add-result], [data-plan-add-eating-out], [data-plan-add-leftovers]')]
-      expect(changes.map((button) => button.disabled)).toEqual([true, true, true, true])
+      const changes = [...findDialog()!.querySelectorAll<HTMLButtonElement>('[data-plan-add-result], [data-plan-add-eating-out], [data-plan-add-leftovers], [data-plan-add-custom]')]
+      expect(changes.map((button) => button.disabled)).toEqual([true, true, true, true, true])
     })
 
     it('keeps the order a search answers in', async () => {

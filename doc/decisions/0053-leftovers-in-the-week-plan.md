@@ -39,3 +39,5 @@ Leftovers across weeks, a scale check from yields and eaters, leftovers as lunch
 4. **Moving leftovers along with a source that moves.** It hides what the move does; refusing says why.
 
 Added later: "Add a meal" is a side panel, where Leftovers is disabled with the reason behind an info button, see [0208](0208-add-a-meal-is-a-side-panel.md).
+
+Added later: see [0692](0692-leftovers-and-something-else.md). Leftovers may name no meal, and Add a meal plans those at once.

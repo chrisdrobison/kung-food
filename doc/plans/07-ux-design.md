@@ -164,7 +164,7 @@ The pantry header is the title with the number of foods, one field "Add a food" 
 
 The heading is the week ("21 to 27 December"; the year only when the week is not wholly in this year) with arrows for the week before and after, and "This week" when another week is open. Suggest a dinner is the one filled button, then "More for the plan" (Menus, Calendar feed), with Add to shopping between them below 1280 px. On a phone Suggest is an icon, and Add to shopping and This week are in the menu. From 1024 px the days are seven equal columns; narrower, a row per day.
 
-A meal is one button (picture, name, time and scale) that opens its panel. Under it only what there is to say: who eats, a note, a box per person with foods they do not eat, and "How was it?" after its day. An empty day is a dashed "Add a dinner".
+A meal is one button (picture, name, time and scale; an icon for the picture when it has no recipe) that opens its panel. Under it only what there is to say: who eats, a note, a box per person with foods they do not eat, and "How was it?" after its day. An empty day is a dashed "Add a dinner". Add a meal is a side panel of recipes with Leftovers, Eating out and Something else at its foot; only Something else asks a question, what it is.
 
 "Pick a dinner" at the foot is a shelf of recipes not in the week, with the chips All, Have it all and 30 min or less. A card is pressed and then a day or a meal, or dragged with a mouse; on a dinner still to come it swaps, elsewhere it adds. Each has Undo.
 

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PlannedMealDetail } from '@/api'
-import { getMealName } from '@/features/planning/plannedMeals'
+import { getMealIcon, getMealName } from '@/features/planning/plannedMeals'
 import AppIcon from '@/ui/AppIcon.vue'
 import MealPicture from '@/features/planning/MealPicture.vue'
 import MealWarnings from '@/features/planning/MealWarnings.vue'
@@ -19,7 +19,7 @@ const lines = computed(() => describeMealLines(props.meal, props.more))
   <component :is="to ? RouterLink : 'div'" :to="to" class="flex min-w-0 flex-1 items-center gap-3.5 no-underline">
     <span class="block h-16 w-21 shrink-0 overflow-hidden rounded-[0.625rem]">
       <MealPicture v-if="meal.recipeId" :recipe-id="meal.recipeId" :title="name" :photo="meal.photo" />
-      <span v-else class="flex size-full items-center justify-center bg-tint text-ink-muted"><AppIcon name="lucide:store" class="size-6" aria-hidden="true" /></span>
+      <span v-else class="flex size-full items-center justify-center bg-tint text-ink-muted"><AppIcon :name="getMealIcon(meal)" class="size-6" aria-hidden="true" /></span>
     </span>
     <span class="min-w-0 flex-1">
       <span class="block text-sm text-ink-muted">{{ label }}</span>

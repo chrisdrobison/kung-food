@@ -540,7 +540,7 @@ internal static class Problems
         "urn:kungfood:problem:planned-meal-kind-invalid",
         "The kind of meal is not valid",
         StatusCodes.Status400BadRequest,
-        "A recipe meal has no `recipeId`, or an eating-out meal has one; a leftovers meal has no `leftoversOf` or has a `recipeId`; `leftoversOf` or `sourceScale` is sent for another kind. Nothing is added."
+        "A recipe meal has no `recipeId`, or an eating-out, leftovers or custom meal has one; `leftoversOf` is sent for another kind than leftovers, `sourceScale` without `leftoversOf`, or `title` for another kind than custom. Nothing is added."
     );
 
     internal static readonly Problem PlannedMealScaleInvalid = new(
@@ -555,6 +555,13 @@ internal static class Problems
         "The note is too long",
         StatusCodes.Status400BadRequest,
         "The note of a planned meal is over 200 characters once trimmed. Nothing is saved."
+    );
+
+    internal static readonly Problem PlannedMealTitleInvalid = new(
+        "urn:kungfood:problem:planned-meal-title-invalid",
+        "The title is not valid",
+        StatusCodes.Status400BadRequest,
+        "The `title` of a custom meal is missing, blank or over 100 characters once trimmed and with inner white space collapsed. Nothing is added."
     );
 
     internal static readonly Problem PlannedMealEatersInvalid = new(
@@ -582,7 +589,7 @@ internal static class Problems
         "urn:kungfood:problem:leftovers-source-invalid",
         "The meal cannot have leftovers",
         StatusCodes.Status400BadRequest,
-        "Leftovers were asked for of a meal that is eating out or leftovers themselves. Nothing is added. A source that is not in that week of the household is `no-such-planned-meal` instead."
+        "Leftovers were asked for of a meal that is not a recipe meal. Nothing is added. A source that is not in that week of the household is `no-such-planned-meal` instead."
     );
 
     internal static readonly Problem LeftoversBeforeSource = new(
@@ -603,7 +610,7 @@ internal static class Problems
         "urn:kungfood:problem:planned-meal-not-a-recipe-meal",
         "Only a recipe meal can be recorded or skipped",
         StatusCodes.Status409Conflict,
-        "A cook was recorded against a planned meal, or a planned meal was skipped or un-skipped, and the meal is eating out or leftovers. Nothing is changed."
+        "A cook was recorded against a planned meal, or a planned meal was skipped or un-skipped, and the meal is not a recipe meal. Nothing is changed."
     );
 
     internal static readonly Problem PlannedMealOtherRecipe = new(
@@ -631,7 +638,7 @@ internal static class Problems
         "urn:kungfood:problem:no-recipe-meals-to-shop",
         "No recipe meals to put on the shopping list",
         StatusCodes.Status400BadRequest,
-        "Adding a week to the shopping list named no meal, or none of the meals named is a recipe meal whose recipe still exists (eating out and deleted recipes are skipped). Nothing is changed. A meal id the week does not have is `no-such-planned-meal` instead, and nothing is added."
+        "Adding a week to the shopping list named no meal, or none of the meals named is a recipe meal whose recipe still exists (meals that are not recipe meals and deleted recipes are skipped). Nothing is changed. A meal id the week does not have is `no-such-planned-meal` instead, and nothing is added."
     );
 
     internal static readonly Problem ProposalDaysInvalid = new(

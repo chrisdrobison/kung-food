@@ -40,6 +40,7 @@ internal sealed class PlanTools(IMessageBus bus, IHttpContextAccessor http, Time
     )]
     [Description(
         "Reads the household's meal plan for one week, Monday to Sunday: for each day the meals with their titles, who eats, the scale, any note, "
+            + "each a recipe, eating out, leftovers (with no title when they name no meal) or custom (something else the person named), "
             + "how it went (cooked with each eater's verdict, or not cooked), any food a meal's eaters do not eat, whether it was put on the shopping list, and its meal id for update_week_plan and add_week_to_shopping_list. Weeks start on Monday. Read-only."
     )]
     public async Task<CallToolResult> GetWeekPlan(

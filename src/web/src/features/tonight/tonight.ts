@@ -12,12 +12,13 @@ const namesShown = 3
 /** The Mondays of the weeks the page reads: last week for the question, this one, and the one the fifth day is in. */
 export const listWeeksToRead = (today: string) => [...new Set([addDays(today, -daysAsked), today, addDays(today, daysAhead)].map(getMonday))]
 
-/** The dinner of one day's meals: a recipe with no answer, else leftovers, else eating out, else the last. */
+/** The dinner of one day's meals: a recipe with no answer, else leftovers, else something else, else eating out, else the last. */
 export function chooseDinner(meals: readonly PlannedMealDetail[]): PlannedMealDetail | undefined {
   const sorted = [...meals].sort(compareByPlace)
   return (
     sorted.find((meal) => meal.kind === 'Recipe' && !meal.recipeGone && meal.outcome.kind === 'None') ??
     sorted.find((meal) => meal.kind === 'Leftovers') ??
+    sorted.find((meal) => meal.kind === 'Custom') ??
     sorted.find((meal) => meal.kind === 'EatingOut') ??
     sorted.at(-1)
   )

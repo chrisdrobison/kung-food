@@ -303,6 +303,47 @@ public class WeekPlansOverTheApi
     }
 
     [Test]
+    public async Task A_custom_meal_is_sent_with_its_title_and_reads_as_custom_with_it()
+    {
+        using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
+        var view = CreateRecipeMealView();
+        var custom = view with
+        {
+            Meal = view.Meal with
+            {
+                Kind = PlannedMealKind.Custom,
+                RecipeId = null,
+                CustomTitle = "Frozen pizza",
+            },
+            Title = "Frozen pizza",
+            RecipeId = null,
+        };
+        site.Bus.WhenInvokedMessageOf<AddPlannedMeal>(c =>
+                c.Kind == PlannedMealKind.Custom && c.Title == "Frozen pizza" && c.RecipeId == null
+            )
+            .RespondWith(Result.Ok(CreateWeekView(custom)));
+
+        var response = await site.CreateClient(Sam)
+            .PostAsJsonAsync(
+                $"{Root}/meals",
+                new
+                {
+                    day = "2026-12-15",
+                    kind = "Custom",
+                    title = "Frozen pizza",
+                }
+            );
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var meal = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("meals")[
+            0
+        ];
+        await Assert.That(meal.GetProperty("kind").GetString()).IsEqualTo("Custom");
+        await Assert.That(meal.GetProperty("title").GetString()).IsEqualTo("Frozen pizza");
+        await Assert.That(meal.TryGetProperty("recipeId", out _)).IsFalse();
+    }
+
+    [Test]
     public async Task Changing_a_meal_sends_the_scale_eaters_and_note()
     {
         using var site = EdgeOnlySite.CreateWithMember(Sam, Household);
@@ -1117,6 +1158,7 @@ public class WeekPlansOverTheApi
             ("Add", "planned-meal-kind-invalid", 400, null),
             ("Add", "planned-meal-scale-invalid", 400, null),
             ("Change", "planned-meal-note-too-long", 400, null),
+            ("Add", "planned-meal-title-invalid", 400, null),
             ("Change", "planned-meal-eaters-invalid", 400, "empty"),
             ("Change", "planned-meal-eaters-invalid", 400, "unknown"),
             ("Change", "planned-meal-eaters-invalid", 400, "repeated"),
@@ -1438,6 +1480,7 @@ public class WeekPlansOverTheApi
             "planned-meal-kind-invalid" => new PlannedMealKindInvalid(),
             "planned-meal-scale-invalid" => new PlannedMealScaleInvalid(1000),
             "planned-meal-note-too-long" => new PlannedMealNoteTooLong(200),
+            "planned-meal-title-invalid" => new PlannedMealTitleInvalid(100),
             "planned-meal-eaters-invalid" => new PlannedMealEatersInvalid(
                 reason switch
                 {

@@ -198,4 +198,17 @@ public class PlanningLeftovers
         await Assert.That(week.GetMealOn(GetDay(1), 0).RecipeGone).IsTrue();
         await Assert.That((await App.Remove(sam, leftovers.Meal.Id)).IsSuccess).IsTrue();
     }
+
+    [Test]
+    public async Task Leftovers_that_name_no_meal_are_kept_on_a_day_before_any_recipe_meal()
+    {
+        var (sam, _) = await PlanDalOnTuesdayAsync();
+
+        var added = await App.PlanUnlinkedLeftovers(sam, GetDay(0));
+
+        var meal = (await App.Read(sam)).GetMealOn(GetDay(0), 0);
+        await Assert.That(added.IsSuccess).IsTrue();
+        await Assert.That(meal.Meal.Kind).IsEqualTo(PlannedMealKind.Leftovers);
+        await Assert.That(meal.Meal.LeftoversOf).IsNull();
+    }
 }

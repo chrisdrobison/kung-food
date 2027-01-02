@@ -5,9 +5,10 @@ Phase 2, item 2. [Epic 19](https://github.com/Kung-Food/kung-food/issues/19). Co
 ## Built
 
 - A week plan filled by hand, one per household and week (starting Monday), online only ([ADR 0051](../../decisions/0051-week-plan-by-hand.md), issue 207).
-- A meal is a recipe at a scale or eating out, with eaters and a note, moved by mouse, touch and keyboard ([ADR 0051](../../decisions/0051-week-plan-by-hand.md)).
+- A meal is a recipe at a scale, eating out, leftovers or something else the member names, with eaters and a note, moved by mouse, touch and keyboard ([ADR 0051](../../decisions/0051-week-plan-by-hand.md)).
 - A week's recipes go on the shopping list in one step ([ADR 0052](../../decisions/0052-shopping-list-from-a-week.md), issue 209).
 - Leftovers of an earlier recipe meal of the same week are planned by hand, after their source, with the source's scale offered ([ADR 0053](../../decisions/0053-leftovers-in-the-week-plan.md), issue 211).
+- Leftovers that name no meal are planned on any day in one press, and something else is planned under a typed title ([ADR 0692](../../decisions/0692-leftovers-and-something-else.md), issue 692).
 - A planned recipe meal asks "How did it go?" after its day, and the answer is a cook log entry or "not cooked" ([ADR 0054](../../decisions/0054-how-did-it-go.md), issue 213).
 - Suggested meals for the empty days of a week, picked by code from verdicts, time since cooked and last week, shown with reasons and alternates and added only on accept ([ADR 0055](../../decisions/0055-suggest-meals-by-code.md), issue 215).
 - Foods an eater does not eat (allergy or avoided, by catalogue food) are kept per eater, named on a recipe and left out of suggested meals ([ADR 0057](../../decisions/0057-foods-an-eater-does-not-eat.md), issue 219).
@@ -53,5 +54,6 @@ Phase 2, item 2. [Epic 19](https://github.com/Kung-Food/kung-food/issues/19). Co
 - A model's explanations.
 - Leftovers across weeks or checked against yields: leftovers by hand are checked for order only, and the source's scale is offered, not checked.
 - Leftovers of a meal already planned.
+- Renaming something else, adding it or leftovers that name no meal over MCP, and naming the meal of leftovers after they are added ([ADR 0692](../../decisions/0692-leftovers-and-something-else.md)).
 - Live updates.
 - Taking the pantry's amounts off a week's list: a food on hand leaves its whole line out, see [pantry fit](3-2-pantry-fit.md).

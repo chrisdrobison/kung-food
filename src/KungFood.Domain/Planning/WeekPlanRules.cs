@@ -14,6 +14,7 @@ public static class WeekPlanRules
 {
     public const int MaxMealsPerDay = 12;
     public const int NoteMaxLength = 200;
+    public const int CustomTitleMaxLength = 100;
 
     public static readonly DateOnly EarliestMonday = new(1900, 1, 1);
     public static readonly DateOnly LatestMonday = new(2999, 12, 23);
@@ -35,6 +36,9 @@ public static class WeekPlanRules
 
     /// <summary>The note trimmed; null when nothing is left.</summary>
     public static string? CleanNote(string? typed) => TextKey.Clean(typed);
+
+    /// <summary>What was typed for a custom meal, trimmed with inner white space collapsed; null when nothing is left.</summary>
+    public static string? CleanCustomTitle(string? typed) => TextKey.Clean(typed);
 
     public static int CountMealsOn(WeekPlan plan, DateOnly day) =>
         plan.Meals.Count(m => m.Day == day);
@@ -190,8 +194,8 @@ public static class WeekPlanRules
             };
 
     /// <summary>
-    /// The first thing wrong with the plan's leftovers, or null when all are right: each is of a recipe meal of the plan and
-    /// follows it, on a later day or later in the same day.
+    /// The first thing wrong with the plan's leftovers, or null when all are right: each that names a meal is of a recipe meal of
+    /// the plan and follows it, on a later day or later in the same day.
     /// </summary>
     public static LeftoversProblem? FindLeftoversProblem(WeekPlan plan) =>
         plan
@@ -202,7 +206,9 @@ public static class WeekPlanRules
     /// <summary>What is wrong with one leftovers meal of the plan, or null when nothing is.</summary>
     public static LeftoversProblem? FindLeftoversProblem(WeekPlan plan, PlannedMeal leftovers)
     {
-        if (leftovers.LeftoversOf is not { } sourceId || Find(plan, sourceId) is not { } source)
+        if (leftovers.LeftoversOf is not { } sourceId)
+            return null;
+        if (Find(plan, sourceId) is not { } source)
             return LeftoversProblem.SourceMissing;
         if (source.Kind != PlannedMealKind.Recipe)
             return LeftoversProblem.SourceNotRecipe;
@@ -228,9 +234,9 @@ public static class WeekPlanRules
                 {
                     var eating = roster.Select(e => e.Id).Where(meal.EaterIds.Contains).ToList();
                     var source =
-                        meal.Kind == PlannedMealKind.Leftovers && meal.LeftoversOf is { } of
-                            ? Find(plan, of)
-                            : meal;
+                        meal.Kind != PlannedMealKind.Leftovers ? meal
+                        : meal.LeftoversOf is { } of ? Find(plan, of)
+                        : null;
                     var recipeId = source?.Kind == PlannedMealKind.Recipe ? source.RecipeId : null;
                     var listing = recipeId is { } id ? listings.GetValueOrDefault(id) : null;
                     var gone = recipeId is not null && listing is null;
@@ -238,7 +244,10 @@ public static class WeekPlanRules
                         meal.Kind == PlannedMealKind.Recipe
                             ? answers.GetValueOrDefault(meal.Id)
                             : null;
-                    var title = recipeId is null ? null : listing?.Title ?? source!.RecipeTitle;
+                    var title =
+                        meal.Kind == PlannedMealKind.Custom ? meal.CustomTitle
+                        : recipeId is null ? null
+                        : listing?.Title ?? source!.RecipeTitle;
                     return new PlannedMealView(
                         meal,
                         title,
