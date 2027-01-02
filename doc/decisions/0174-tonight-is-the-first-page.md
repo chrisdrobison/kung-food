@@ -48,4 +48,4 @@ Added later: see [0175](0175-the-week-plan-has-a-shelf-and-a-panel.md). The plan
 
 Added later: see [0219](0219-a-member-chooses-the-start-page.md). A member chooses the start page; `/` leads to it, and Tonight is at `/tonight`.
 
-Added later: see [0685](0685-more-in-the-phones-bottom-bar.md). Recipes is first in the tab bar, and the account is under More there as well as on Tonight.
+Added later: see [0685](0685-more-in-the-phones-bottom-bar.md). Recipes is first in the tab bar and the side bar, and the account is under More there as well as on Tonight.

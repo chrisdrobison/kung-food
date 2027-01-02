@@ -24,3 +24,5 @@ Issue 685. The bottom bar was Tonight, Recipes, Plan, Pantry, Shopping. Cookbook
 
 1. **Six or seven tabs.** At 390 px each would be under 65 px wide and the labels would be cut.
 2. **A More page.** It is one more page to load and leave, for five links.
+
+Added later: the side bar starts with Recipes too, so cost 2 no longer holds.

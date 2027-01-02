@@ -10,7 +10,7 @@ import { stubViewport } from '@/test/viewport'
 import AppShell from './AppShell.vue'
 
 const tabs = ['Recipes', 'Tonight', 'Plan', 'Shopping', 'More']
-const side = ['Tonight', 'Recipes', 'Cookbooks', 'Plan', 'Menus', 'Pantry', 'Shopping']
+const side = ['Recipes', 'Tonight', 'Cookbooks', 'Plan', 'Menus', 'Pantry', 'Shopping']
 
 async function mountShell(width: number, path = '/recipes') {
   const viewport = stubViewport(width)

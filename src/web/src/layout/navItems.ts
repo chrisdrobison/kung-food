@@ -17,7 +17,7 @@ const shopping: NavItem = { label: 'Shopping', to: '/shopping', icon: 'lucide:li
 export const adminNavItem: NavItem = { label: 'Admin', to: '/admin', icon: 'lucide:shield' }
 export const accountNavItem: NavItem = { label: 'Account', to: '/account', icon: 'lucide:user-round' }
 
-export const sideNavItems: NavItem[] = [tonight, recipes, cookbooks, plan, menus, pantry, shopping]
+export const sideNavItems: NavItem[] = [recipes, tonight, cookbooks, plan, menus, pantry, shopping]
 
 export const tabNavItems: NavItem[] = [recipes, tonight, plan, shopping]
 
