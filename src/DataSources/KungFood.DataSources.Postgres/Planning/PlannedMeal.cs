@@ -33,8 +33,11 @@ public sealed class PlannedMeal
 
     public string? Note { get; set; }
 
-    /// <summary>For leftovers, the id of the recipe meal of the same week they are of. Not a foreign key: a change rewrites the whole week.</summary>
+    /// <summary>For leftovers, the id of the recipe meal of the same week they are of, when one is named. Not a foreign key: a change rewrites the whole week.</summary>
     public Guid? LeftoversOf { get; set; }
+
+    /// <summary>For a custom meal, what the member typed.</summary>
+    public string? CustomTitle { get; set; }
 
     /// <summary>When the member said the recipe meal was not cooked.</summary>
     public DateTimeOffset? SkippedAt { get; set; }

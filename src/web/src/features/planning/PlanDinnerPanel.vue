@@ -53,7 +53,7 @@ const emit = defineEmits<{
 const name = computed(() => getMealName(props.meal))
 const gone = computed(() => props.meal.recipeGone)
 const isRecipe = computed(() => props.meal.kind === 'Recipe' && !gone.value)
-const hasRecipe = computed(() => props.meal.kind !== 'EatingOut' && !gone.value)
+const hasRecipe = computed(() => !!props.meal.recipeId && !gone.value)
 const cooked = computed(() => (props.meal.outcome.kind === 'Cooked' ? props.meal.outcome : null))
 const skipped = computed(() => props.meal.outcome.kind === 'Skipped')
 const description = computed(() => {

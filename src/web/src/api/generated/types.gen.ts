@@ -3002,7 +3002,7 @@ export type NewPlannedMeal = {
    */
   day: string;
   /**
-   * A recipe, which needs `recipeId`; eating out, which must not have one; or leftovers, which need `leftoversOf` and no `recipeId`.
+   * A recipe, which needs `recipeId`; eating out or leftovers, which must not have one; or custom, which needs `title` and no `recipeId`.
    */
   kind: PlannedMealType;
   /**
@@ -3019,10 +3019,14 @@ export type NewPlannedMeal = {
    */
   note?: null | string;
   /**
-   * For leftovers, the id of a recipe meal of the same week they are of; they must come after it, on a later day or later in the same day. Not for other kinds.
+   * For leftovers, optionally the id of a recipe meal of the same week they are of; they must then come after it, on a later day or later in the same day. Not for other kinds.
    */
   leftoversOf?: null | string;
   sourceScale?: null | Fraction;
+  /**
+   * For custom, what it is: 1 to 100 characters once trimmed and with inner white space collapsed. Not for other kinds.
+   */
+  title?: null | string;
 };
 
 /**
@@ -3811,7 +3815,7 @@ export type PlannedMealDetail = {
    */
   position: number | string;
   /**
-   * A recipe, eating out, or leftovers of an earlier recipe meal.
+   * A recipe, eating out, leftovers, or something else the member named.
    */
   kind: PlannedMealType;
   /**
@@ -3819,7 +3823,7 @@ export type PlannedMealDetail = {
    */
   recipeGone: boolean;
   /**
-   * The factor the recipe is cooked at, exact. 1 for eating out and for leftovers.
+   * The factor the recipe is cooked at, exact. 1 for every other kind.
    */
   scale: Fraction;
   /**
@@ -3831,23 +3835,23 @@ export type PlannedMealDetail = {
    */
   everyone: boolean;
   /**
-   * Foods of the meal's recipe, or for leftovers of the recipe of the meal they are of, that the meal's own eaters do not eat: allergies first, then foods avoided, by food then eater name. Empty for eating out and when the recipe is gone.
+   * Foods of the meal's recipe, or for leftovers of the recipe of the meal they are of, that the meal's own eaters do not eat: allergies first, then foods avoided, by food then eater name. Empty for a meal with no recipe and when the recipe is gone.
    */
   foodConflicts: Array<RecipeFoodConflictDetail>;
   /**
-   * How the meal went. None for eating out and leftovers, and for a recipe meal nobody answered.
+   * How the meal went. None for a meal that is not a recipe meal, and for a recipe meal nobody answered.
    */
   outcome: PlannedOutcomeDetail;
   /**
-   * True for a recipe meal that was last put on the shopping list at the scale it has now. False for eating out and leftovers.
+   * True for a recipe meal that was last put on the shopping list at the scale it has now. False for other kinds.
    */
   shopped: boolean;
   /**
-   * The recipe's id; for leftovers, the recipe of the meal they are of. Absent for eating out.
+   * The recipe's id; for leftovers, the recipe of the meal they are of. Absent for eating out, custom and leftovers that name no meal.
    */
   recipeId?: null | string;
   /**
-   * The recipe's title: its current one, or the one kept when the meal was planned once RecipeGone; for leftovers, that of the meal they are of. Absent for eating out.
+   * The recipe's title: its current one, or the one kept when the meal was planned once RecipeGone; for leftovers, that of the meal they are of; for custom, the one the member typed. Absent for eating out and leftovers that name no meal.
    */
   title?: null | string;
   /**
@@ -3855,11 +3859,11 @@ export type PlannedMealDetail = {
    */
   note?: null | string;
   /**
-   * For leftovers, the id of the recipe meal they are of. Absent for other meals.
+   * For leftovers, the id of the recipe meal they are of. Absent when they name none, and for other meals.
    */
   leftoversOf?: null | string;
   /**
-   * For leftovers, the day the meal they are of is cooked, `yyyy-MM-dd`. Absent for other meals.
+   * For leftovers, the day the meal they are of is cooked, `yyyy-MM-dd`. Absent when they name none, and for other meals.
    */
   sourceDay?: null | string;
   /**
@@ -3868,7 +3872,7 @@ export type PlannedMealDetail = {
   leftoverIds?: null | Array<string>;
   photo?: null | RecipePhotoDetail;
   /**
-   * The recipe's total time in minutes, or when it has none but has both prep and cook time, their sum, as the recipe list shows. Absent for leftovers, eating out, a gone recipe and a recipe with no time.
+   * The recipe's total time in minutes, or when it has none but has both prep and cook time, their sum, as the recipe list shows. Absent for every kind but recipe, a gone recipe and a recipe with no time.
    */
   totalMinutes?: null | number | string;
 };
@@ -3904,7 +3908,7 @@ export type PlannedMealSkip = {
 /**
  * What a planned meal is.
  */
-export type PlannedMealType = "Recipe" | "EatingOut" | "Leftovers";
+export type PlannedMealType = "Recipe" | "EatingOut" | "Leftovers" | "Custom";
 
 /**
  * How a planned meal went.
@@ -15203,7 +15207,7 @@ export type GetWeekPlanResponse =
 
 export type AddPlannedMealData = {
   /**
-   * The day, the kind, and for a recipe its id and scale; who eats; a note.
+   * The day, the kind, and for a recipe its id and scale, for a custom meal its title; who eats; a note.
    */
   body: NewPlannedMeal;
   path: {
@@ -15222,7 +15226,7 @@ export type AddPlannedMealData = {
 
 export type AddPlannedMealErrors = {
   /**
-   * The week is not a Monday (`week-invalid`), the day is not in it (`planned-place-invalid`), the kind, recipe, `leftoversOf` and `sourceScale` do not go together (`planned-meal-kind-invalid`), the scale or `sourceScale` is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`), the eaters are not valid (`planned-meal-eaters-invalid`), or the meal the leftovers are of is eating out or leftovers (`leftovers-source-invalid`). Or the request header is missing.
+   * The week is not a Monday (`week-invalid`), the day is not in it (`planned-place-invalid`), the kind, recipe, `leftoversOf`, `sourceScale` and `title` do not go together (`planned-meal-kind-invalid`), the title of a custom meal is missing or too long (`planned-meal-title-invalid`), the scale or `sourceScale` is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`), the eaters are not valid (`planned-meal-eaters-invalid`), or the meal the leftovers are of is not a recipe meal (`leftovers-source-invalid`). Or the request header is missing.
    */
   400: ProblemDetails;
   /**
@@ -15443,7 +15447,7 @@ export type SkipPlannedMealErrors = {
    */
   404: ProblemDetails;
   /**
-   * The meal is eating out or leftovers (`planned-meal-not-a-recipe-meal`), its day is after `today` (`planned-meal-in-the-future`), or it already has a cook log entry (`planned-meal-already-recorded`).
+   * The meal is not a recipe meal (`planned-meal-not-a-recipe-meal`), its day is after `today` (`planned-meal-in-the-future`), or it already has a cook log entry (`planned-meal-already-recorded`).
    */
   409: ProblemDetails;
 };

@@ -309,6 +309,27 @@ public sealed class PlanScreen(Device device)
         await Expect(Dialog).ToBeHiddenAsync();
     }
 
+    public async Task AddUnlinkedLeftoversAsync(string day)
+    {
+        await FindDay(day).Locator("[data-plan-add]").ClickAsync();
+        await RunAndWaitForNewMealAsync(() =>
+            Dialog.Locator("[data-plan-add-leftovers]").ClickAsync()
+        );
+        await Expect(Dialog).ToBeHiddenAsync();
+    }
+
+    public async Task AddSomethingElseAsync(string title, string day)
+    {
+        await FindDay(day).Locator("[data-plan-add]").ClickAsync();
+        await Dialog.Locator("[data-plan-add-custom]").ClickAsync();
+        var form = device.Page.Locator("[data-plan-custom-form]");
+        await form.GetByLabel("What is it?").FillAsync(title);
+        await RunAndWaitForNewMealAsync(() =>
+            device.Page.Locator("[data-plan-custom-confirm]").ClickAsync()
+        );
+        await Expect(Dialog).ToHaveCountAsync(0);
+    }
+
     public async Task MoveWithTheKeyboardAsync(string title, string day)
     {
         await FindMeal(title).Locator("[data-meal-button]").FocusAsync();

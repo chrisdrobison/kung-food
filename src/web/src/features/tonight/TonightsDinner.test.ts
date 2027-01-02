@@ -69,7 +69,7 @@ async function addPlanned(request: Request) {
   const made = makeMeal(mealId(nextId++), body.day, {
     kind: body.kind,
     recipeId: body.recipeId,
-    title: recipe?.title,
+    title: recipe?.title ?? body.title,
     totalMinutes: null,
     scale: body.scale ?? makeFraction(1),
     note: body.note,
@@ -158,6 +158,14 @@ const pickInDialog = async (recipeId: string) => {
   await vi.waitFor(() => expect(findDialog()?.querySelector(`[data-recipe-id="${recipeId}"]`)).toBeTruthy())
   findDialog()!.querySelector<HTMLButtonElement>(`[data-recipe-id="${recipeId}"]`)!.click()
 }
+
+const swap = async (app: App, recipeId = chiliId, old = 'Lentil soup') => {
+  press(app, 'tonight-swap')
+  await vi.waitFor(() => expect(findDialog()).not.toBeNull())
+  expect(readText(findDialog())).toContain(`Swap ${old}`)
+  await pickInDialog(recipeId)
+}
+
 const pressUndo = async () => {
   await vi.waitFor(() => expect([...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Undo')).toBe(true))
   ;[...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Undo')!.click()
@@ -318,13 +326,6 @@ describe('nothing planned', () => {
 })
 
 describe('swapping', () => {
-  const swap = async (app: App, recipeId = chiliId) => {
-    press(app, 'tonight-swap')
-    await vi.waitFor(() => expect(findDialog()).not.toBeNull())
-    expect(readText(findDialog())).toContain('Swap Lentil soup')
-    await pickInDialog(recipeId)
-  }
-
   it('puts the chosen dish in the old one’s place, and Undo puts the old one back with its scale and note', async () => {
     weeks[monday] = renumber([
       makeMeal(mealId(1), today, { scale: makeFraction(2), note: 'Big pot' }),
@@ -545,5 +546,58 @@ describe('offline and over time', () => {
     vi.advanceTimersByTime(60_000)
 
     await waitForTitle(app, 'Black bean chili')
+  })
+})
+
+describe('something else tonight', () => {
+  it('is the heading under the name typed, with no picture and no recipe to see', async () => {
+    weeks[monday] = [makeMeal(mealId(1), today, { kind: 'Custom', recipeId: null, title: 'Frozen pizza', totalMinutes: null })]
+    const app = await open()
+    await waitForTitle(app, 'Frozen pizza')
+
+    const header = app.root.querySelector('[data-tonight-header]')!
+    expect(readText(header.querySelector('h1'))).toBe('Frozen pizza')
+    expect(header.querySelector('img, [data-tonight-see], [data-tonight-start]')).toBeNull()
+  })
+
+  it.each([
+    ['something else', { kind: 'Custom' as const, recipeId: null, title: 'Frozen pizza' }, 'Frozen pizza'],
+    ['leftovers that name no meal', { kind: 'Leftovers' as const, recipeId: null, title: null }, 'Leftovers'],
+  ])('says who eats %s when it is not everyone', async (_, over, heading) => {
+    weeks[monday] = [makeMeal(mealId(1), today, { ...over, totalMinutes: null, everyone: false, eaterIds: [robin.id] })]
+    const app = await open()
+    await waitForTitle(app, heading)
+
+    expect(readText(find(app, 'tonight-header'))).toContain('Only Robin is eating')
+  })
+
+  it('comes back under its name when it is swapped for a recipe and that is undone', async () => {
+    weeks[monday] = [makeMeal(mealId(1), today, { kind: 'Custom', recipeId: null, title: 'Frozen pizza', note: 'Two of them', totalMinutes: null })]
+    const app = await open()
+    await waitForTitle(app, 'Frozen pizza')
+    await swap(app, chiliId, 'Frozen pizza')
+    await waitForTitle(app, 'Black bean chili')
+
+    await pressUndo()
+
+    await waitForTitle(app, 'Frozen pizza')
+    expect(await findRequests(app, 'POST', `${weekPath(monday)}/meals`)[1]!.json()).toMatchObject({ kind: 'Custom', title: 'Frozen pizza', note: 'Two of them' })
+  })
+
+  it('takes the place of tonight’s recipe when chosen in Swap', async () => {
+    weeks[monday] = [makeMeal(mealId(1), today)]
+    const app = await open()
+    await waitForTitle(app, 'Lentil soup')
+    press(app, 'tonight-swap')
+    await vi.waitFor(() => expect(findDialog()?.querySelector('[data-plan-add-custom]')).toBeTruthy())
+    findDialog()!.querySelector<HTMLButtonElement>('[data-plan-add-custom]')!.click()
+    await vi.waitFor(() => expect(document.querySelector('[data-plan-custom-form]')).not.toBeNull())
+
+    app.type(document.querySelector<HTMLInputElement>('[data-plan-custom-form] input[name="title"]')!, 'Frozen pizza')
+    document.querySelector<HTMLButtonElement>('[data-plan-custom-confirm]')!.click()
+
+    await expectToast('Frozen pizza is planned instead of Lentil soup.')
+    await vi.waitFor(() => expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(0))
+    expect(readText(app.root.querySelector('[data-tonight-header] h1'))).toBe('Frozen pizza')
   })
 })

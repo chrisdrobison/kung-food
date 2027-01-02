@@ -19,7 +19,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231011421_AddPhoneSignIns";
+    public override string LastMigrationId => "20270102153705_AddCustomPlannedMeals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1751,6 +1751,10 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
+                b.Property<string>("CustomTitle")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
                 b.Property<DateOnly>("Day")
                     .HasColumnType("date");
 
@@ -1808,7 +1812,7 @@ partial class KungFoodDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_PlannedMeals_Day", "\"Day\" >= \"Monday\" AND \"Day\" <= \"Monday\" + 6");
 
-                        t.HasCheckConstraint("CK_PlannedMeals_Kind", "(\"Kind\" = 'Recipe' AND \"RecipeId\" IS NOT NULL AND \"LeftoversOf\" IS NULL) OR (\"Kind\" = 'EatingOut' AND \"RecipeId\" IS NULL AND \"LeftoversOf\" IS NULL) OR (\"Kind\" = 'Leftovers' AND \"RecipeId\" IS NULL AND \"LeftoversOf\" IS NOT NULL)");
+                        t.HasCheckConstraint("CK_PlannedMeals_Kind", "(\"Kind\" = 'Recipe' AND \"RecipeId\" IS NOT NULL AND \"LeftoversOf\" IS NULL AND \"CustomTitle\" IS NULL) OR (\"Kind\" = 'EatingOut' AND \"RecipeId\" IS NULL AND \"LeftoversOf\" IS NULL AND \"CustomTitle\" IS NULL) OR (\"Kind\" = 'Leftovers' AND \"RecipeId\" IS NULL AND \"CustomTitle\" IS NULL) OR (\"Kind\" = 'Custom' AND \"CustomTitle\" IS NOT NULL AND \"RecipeId\" IS NULL AND \"LeftoversOf\" IS NULL)");
 
                         t.HasCheckConstraint("CK_PlannedMeals_Position", "\"Position\" >= 0");
 

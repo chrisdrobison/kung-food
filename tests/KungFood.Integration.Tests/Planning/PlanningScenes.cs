@@ -168,6 +168,48 @@ internal static class PlanningScenes
             )
         );
 
+    public static Task<Result<WeekPlanView>> PlanCustom(
+        this UseCaseSystem app,
+        Caller who,
+        DateOnly day,
+        string? title,
+        string? note = null,
+        IReadOnlyList<Guid>? eaters = null
+    ) =>
+        app.Send<Result<WeekPlanView>>(
+            new AddPlannedMeal(
+                who,
+                Week,
+                day,
+                PlannedMealKind.Custom,
+                null,
+                null,
+                null,
+                eaters,
+                note,
+                Title: title
+            )
+        );
+
+    public static Task<Result<WeekPlanView>> PlanUnlinkedLeftovers(
+        this UseCaseSystem app,
+        Caller who,
+        DateOnly day
+    ) =>
+        app.Send<Result<WeekPlanView>>(
+            new AddPlannedMeal(
+                who,
+                Week,
+                day,
+                PlannedMealKind.Leftovers,
+                null,
+                null,
+                null,
+                null,
+                null
+            )
+        );
+
     public static Task<Result<WeekPlanView>> PlanLeftovers(
         this UseCaseSystem app,
         Caller who,

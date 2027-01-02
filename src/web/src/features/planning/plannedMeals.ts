@@ -1,15 +1,19 @@
 import type { PlannedMealDetail, WeekPlanDetail } from '@/api'
 import { listWeekDays } from '@/shared/weekDates'
+import type { AppIconName } from '@/ui/icons'
 
 export const compareByPlace = (a: PlannedMealDetail, b: PlannedMealDetail) => a.day.localeCompare(b.day) || Number(a.position) - Number(b.position)
 
-/** What a meal is called: its recipe, "Leftovers of" it, or eating out. */
-export const getMealName = (meal: PlannedMealDetail) =>
-  meal.kind === 'Leftovers' ? `Leftovers of ${meal.title ?? 'a meal'}` : (meal.title ?? 'Eating out')
+/** What a meal is called: its recipe or typed title, leftovers (of a recipe when they name one), or eating out. */
+export function getMealName(meal: PlannedMealDetail) {
+  if (meal.kind !== 'Leftovers') return meal.title ?? 'Eating out'
+  if (meal.title) return `Leftovers of ${meal.title}`
+  return meal.leftoversOf ? 'Leftovers of a meal' : 'Leftovers'
+}
 
-/** The recipe meals leftovers on `day` can be of: cooked on an earlier day of the week, or on the day itself. */
-export const findLeftoverSources = (meals: PlannedMealDetail[], day: string) =>
-  meals.filter((meal) => meal.kind === 'Recipe' && !meal.recipeGone && meal.day <= day).sort(compareByPlace)
+/** The icon that stands for a meal with no picture. */
+export const getMealIcon = (meal: PlannedMealDetail): AppIconName =>
+  meal.kind === 'EatingOut' ? 'lucide:store' : meal.kind === 'Leftovers' ? 'lucide:soup' : 'lucide:utensils'
 
 /**
  * The places in `day` that keep every leftovers meal after the meal it is of, counted among the day's other meals as the server counts.

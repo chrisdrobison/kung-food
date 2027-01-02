@@ -146,7 +146,6 @@ public class PlanningMealsByHand
         var noRecipe = await Add(PlannedMealKind.Recipe, null, null, null);
         var outWithRecipe = await Add(PlannedMealKind.EatingOut, chili.Id, null, null);
         var leftoversWithRecipe = await Add(PlannedMealKind.Leftovers, chili.Id, source, null);
-        var leftoversWithoutSource = await Add(PlannedMealKind.Leftovers, null, null, null);
         var recipeWithSource = await Add(PlannedMealKind.Recipe, chili.Id, source, null);
         var outWithRaise = await Add(PlannedMealKind.EatingOut, null, null, 2);
 
@@ -156,7 +155,6 @@ public class PlanningMealsByHand
                 noRecipe,
                 outWithRecipe,
                 leftoversWithRecipe,
-                leftoversWithoutSource,
                 recipeWithSource,
                 outWithRaise,
             }
@@ -310,5 +308,124 @@ public class PlanningMealsByHand
             .That(view.GetTitlesOn(GetDay(2)))
             .IsEquivalentTo(["Soup", "Bread"], CollectionOrdering.Matching);
         await Assert.That(view.GetPositionsOn(GetDay(2))).IsEquivalentTo([0, 1]);
+    }
+
+    [Test]
+    public async Task A_custom_meal_keeps_what_was_typed_cleaned_with_its_eaters_and_note()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var robin = await App.AddEaterAsync(sam, "Robin");
+
+        var added = await App.PlanCustom(
+            sam,
+            GetDay(2),
+            "  Frozen   pizza ",
+            note: "Two of them",
+            eaters: [robin.Id]
+        );
+
+        var meal = (await App.Read(sam)).GetMealOn(GetDay(2), 0);
+        await Assert.That(added.IsSuccess).IsTrue();
+        await Assert.That(meal.Meal.Kind).IsEqualTo(PlannedMealKind.Custom);
+        await Assert.That(meal.Title).IsEqualTo("Frozen pizza");
+        await Assert.That(meal.Meal.RecipeId).IsNull();
+        await Assert.That(meal.Meal.Scale).IsEqualTo(Rational.One);
+        await Assert.That(meal.Meal.Note).IsEqualTo("Two of them");
+        await Assert.That(meal.EaterIds).IsEquivalentTo([robin.Id]);
+    }
+
+    [Test]
+    public async Task A_custom_title_that_is_missing_blank_or_one_over_the_limit_is_refused_and_one_at_it_is_kept()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var atLimit = new string('x', WeekPlanRules.CustomTitleMaxLength);
+
+        var missing = await App.PlanCustom(sam, GetDay(1), null);
+        var blank = await App.PlanCustom(sam, GetDay(1), "   ");
+        var over = await App.PlanCustom(sam, GetDay(1), atLimit + "x");
+        var fits = await App.PlanCustom(sam, GetDay(1), "  " + atLimit + "  ");
+
+        foreach (var refused in new[] { missing, blank, over })
+            await Assert
+                .That(refused.Errors.OfType<PlannedMealTitleInvalid>().Single().Limit)
+                .IsEqualTo(WeekPlanRules.CustomTitleMaxLength);
+        await Assert.That(fits.IsSuccess).IsTrue();
+        await Assert.That((await App.Read(sam)).Meals.Single().Title).IsEqualTo(atLimit);
+    }
+
+    [Test]
+    public async Task A_custom_meal_takes_no_recipe_source_or_scale_and_no_other_kind_takes_a_title()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        var chili = await App.CreateRecipeAsync(sam, "Chili");
+        await App.Plan(sam, chili, GetDay(1));
+        var source = await App.GetOnlyMealOnAsync(sam, GetDay(1));
+
+        Task<Result<WeekPlanView>> Add(
+            PlannedMealKind kind,
+            Guid? recipe = null,
+            Guid? of = null,
+            long? raised = null,
+            string? title = null
+        ) =>
+            App.Send<Result<WeekPlanView>>(
+                new AddPlannedMeal(
+                    sam,
+                    Week,
+                    GetDay(3),
+                    kind,
+                    recipe,
+                    null,
+                    null,
+                    null,
+                    null,
+                    of,
+                    raised,
+                    raised,
+                    title
+                )
+            );
+
+        var refusals = new[]
+        {
+            await Add(PlannedMealKind.Custom, recipe: chili.Id, title: "Pizza"),
+            await Add(PlannedMealKind.Custom, of: source, title: "Pizza"),
+            await Add(PlannedMealKind.Custom, raised: 2, title: "Pizza"),
+            await Add(PlannedMealKind.Recipe, recipe: chili.Id, title: "Pizza"),
+            await Add(PlannedMealKind.EatingOut, title: "Pizza"),
+            await Add(PlannedMealKind.Leftovers, title: "Pizza"),
+            await Add(PlannedMealKind.Leftovers, raised: 2),
+        };
+
+        foreach (var refused in refusals)
+            await Assert.That(refused.HasError<PlannedMealKindInvalid>()).IsTrue();
+        await Assert.That((await App.Read(sam)).Meals.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_custom_meal_keeps_its_title_through_a_change_and_a_move()
+    {
+        var sam = await App.CreateHouseholdAsync();
+        await App.PlanCustom(sam, GetDay(1), "Dinner at Mom's");
+        var meal = await App.GetOnlyMealOnAsync(sam, GetDay(1));
+
+        await App.Change(sam, meal, null, null, [sam.AccountId], "Bring dessert");
+        await App.Place(sam, meal, GetDay(4), 0);
+
+        var read = (await App.Read(sam)).GetMealOn(GetDay(4), 0);
+        await Assert.That(read.Title).IsEqualTo("Dinner at Mom's");
+        await Assert.That(read.Meal.Note).IsEqualTo("Bring dessert");
+    }
+
+    [Test]
+    public async Task A_custom_meal_is_in_its_own_week_and_household_only()
+    {
+        var (sam, alex) = await App.CreateTwoHouseholdsAsync();
+
+        await App.PlanCustom(sam, GetDay(1), "Frozen pizza");
+
+        await Assert.That((await App.Read(alex)).Meals).IsEmpty();
+        await Assert.That((await App.Read(sam, NextWeek)).Meals).IsEmpty();
+        await Assert.That((await App.Read(sam)).Meals.Count).IsEqualTo(1);
     }
 }

@@ -59,7 +59,7 @@ internal static class WeekPlanUpdateReply
                 PlannedMealChangeEmpty =>
                     "the entry names nothing to change: give day, scale, eaterIds or note.",
                 PlannedMealNotRecipeMeal =>
-                    "only a recipe meal has a scale; this one is leftovers or eating out.",
+                    "only a recipe meal has a scale; this one is leftovers, eating out or custom.",
                 PlannedPlaceInvalid =>
                     $"the day is not in the week starting {monday:yyyy-MM-dd} (Monday to Sunday); to move a meal to another week, add it there with commit_week_plan and remove it here.",
                 PlannedMealScaleInvalid =>
@@ -169,7 +169,9 @@ internal static class WeekPlanUpdateReply
         return view.Meal.Kind switch
         {
             PlannedMealKind.EatingOut => "Eating out",
-            PlannedMealKind.Leftovers => $"Leftovers of {view.Title}",
+            PlannedMealKind.Leftovers => view.Title is null
+                ? "Leftovers"
+                : $"Leftovers of {view.Title}",
             _ => view.Title ?? "?",
         };
     }

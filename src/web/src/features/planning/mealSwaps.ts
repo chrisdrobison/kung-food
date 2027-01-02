@@ -10,7 +10,8 @@ export const copyMeal = (old: PlannedMealDetail): NewPlannedMeal => ({
   ...(old.eaterIds.length > 0 ? { eaterIds: old.eaterIds } : {}),
   ...(old.note ? { note: old.note } : {}),
   ...(old.kind === 'Recipe' ? { recipeId: old.recipeId, scale: old.scale } : {}),
-  ...(old.kind === 'Leftovers' ? { leftoversOf: old.leftoversOf } : {}),
+  ...(old.kind === 'Leftovers' && old.leftoversOf ? { leftoversOf: old.leftoversOf } : {}),
+  ...(old.kind === 'Custom' ? { title: old.title } : {}),
 })
 
 /** The meal `after` holds that `before` does not. */

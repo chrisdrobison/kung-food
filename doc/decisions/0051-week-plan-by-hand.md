@@ -46,3 +46,5 @@ The planner slices (issue 19): the plan as a proposal, the solver, explanations,
 Added later: see [0174](0174-tonight-is-the-first-page.md). The web app keeps the weeks it reads, and Tonight shows them with no connection.
 
 Added later: see [0175](0175-the-week-plan-has-a-shelf-and-a-panel.md). The plan is filled from a shelf of dinners, and a change to a meal is saved without a Save button.
+
+Added later: see [0692](0692-leftovers-and-something-else.md). A meal can also be something else the member names.

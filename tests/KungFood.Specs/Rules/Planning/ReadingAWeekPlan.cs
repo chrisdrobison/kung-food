@@ -300,4 +300,28 @@ public class ReadingAWeekPlan
 
         await Assert.That(Read(plan).AddedToShoppingAt).IsEqualTo(Noon);
     }
+
+    [Test]
+    public async Task Leftovers_that_name_no_meal_have_no_title_recipe_or_source_day_and_are_never_gone()
+    {
+        var meal = Read(CreatePlan(CreateUnlinkedLeftoversMeal(GetDayOfWeek(2)))).Meals.Single();
+
+        await Assert.That(meal.Title).IsNull();
+        await Assert.That(meal.RecipeId).IsNull();
+        await Assert.That(meal.SourceDay).IsNull();
+        await Assert.That(meal.RecipeGone).IsFalse();
+        await Assert.That(meal.FoodConflicts).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_custom_meal_is_called_what_was_typed_and_has_no_recipe()
+    {
+        var meal = Read(CreatePlan(CreateCustomMeal(GetDayOfWeek(2), "Frozen pizza")))
+            .Meals.Single();
+
+        await Assert.That(meal.Title).IsEqualTo("Frozen pizza");
+        await Assert.That(meal.RecipeId).IsNull();
+        await Assert.That(meal.RecipeGone).IsFalse();
+        await Assert.That(meal.FoodConflicts).IsEmpty();
+    }
 }

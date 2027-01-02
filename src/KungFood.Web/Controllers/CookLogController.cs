@@ -220,7 +220,7 @@ public sealed class CookLogController(IMessageBus bus) : ControllerBase
                 return StatusCode(
                     Problems.PlannedMealNotRecipeMeal.Status,
                     Problems.PlannedMealNotRecipeMeal.CreateProblemDetails(
-                        "Eating out and leftovers have no cook to record."
+                        "Only a recipe meal has a cook to record."
                     )
                 );
             case PlannedMealRecipeMismatch:

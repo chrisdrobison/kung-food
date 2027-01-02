@@ -49,6 +49,7 @@ internal static class WeekPlanReply
             {
                 PlannedMealKind.Recipe => "recipe",
                 PlannedMealKind.Leftovers => "leftovers",
+                PlannedMealKind.Custom => "custom",
                 _ => "eating-out",
             },
             view.Title,
@@ -105,7 +106,7 @@ internal static class WeekPlanReply
             meal.Kind switch
             {
                 "eating-out" => "Eating out",
-                "leftovers" => $"Leftovers: {meal.Title}",
+                "leftovers" => meal.Title is null ? "Leftovers" : $"Leftovers: {meal.Title}",
                 _ => $"{meal.Title}{(meal.RecipeId is { } id ? $" (id {id})" : "")}",
             }
         );

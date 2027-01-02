@@ -8,7 +8,7 @@ export function describeMealLines(meal: PlannedMealDetail, more = 0): string[] {
     meal.recipeGone ? 'This recipe was deleted.' : '',
     meal.kind === 'Leftovers' && meal.sourceDay ? `Cooked on ${formatWeekday(meal.sourceDay)}` : '',
     meal.kind === 'Recipe' && meal.totalMinutes != null ? formatMinutes(Number(meal.totalMinutes)) : '',
-    meal.kind === 'EatingOut' ? (meal.note ?? '') : '',
+    meal.recipeId || meal.recipeGone ? '' : (meal.note ?? ''),
     more > 0 ? `and ${more} more` : '',
   ].filter(Boolean)
 }

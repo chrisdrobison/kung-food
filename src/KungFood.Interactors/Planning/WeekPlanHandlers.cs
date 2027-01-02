@@ -89,6 +89,15 @@ public static class WeekPlanHandlers
                 new PlannedMealNoteTooLong(WeekPlanRules.NoteMaxLength)
             );
 
+        var title = WeekPlanRules.CleanCustomTitle(command.Title);
+        if (
+            command.Kind == PlannedMealKind.Custom
+            && title is null or { Length: > WeekPlanRules.CustomTitleMaxLength }
+        )
+            return Result.Fail<WeekPlanView>(
+                new PlannedMealTitleInvalid(WeekPlanRules.CustomTitleMaxLength)
+            );
+
         Domain.Recipes.Recipe? recipe = null;
         if (command.RecipeId is { } recipeId)
         {
@@ -117,7 +126,8 @@ public static class WeekPlanHandlers
             command.Kind == PlannedMealKind.Recipe ? scale : Kitchen.Rational.One,
             eating.Value,
             note,
-            command.LeftoversOf
+            command.LeftoversOf,
+            CustomTitle: title
         );
         IError? refusal = null;
         var kept = await plans.UpdateAsync(
@@ -416,11 +426,19 @@ public static class WeekPlanHandlers
         {
             PlannedMealKind.Recipe => command.RecipeId is not null
                 && command.LeftoversOf is null
-                && !sourceScaleGiven,
+                && !sourceScaleGiven
+                && command.Title is null,
             PlannedMealKind.EatingOut => command.RecipeId is null
                 && command.LeftoversOf is null
+                && !sourceScaleGiven
+                && command.Title is null,
+            PlannedMealKind.Leftovers => command.RecipeId is null
+                && (command.LeftoversOf is not null || !sourceScaleGiven)
+                && command.Title is null,
+            PlannedMealKind.Custom => command.RecipeId is null
+                && command.LeftoversOf is null
                 && !sourceScaleGiven,
-            _ => command.RecipeId is null && command.LeftoversOf is not null,
+            _ => false,
         };
 
     private static IError ToLeftoversError(LeftoversProblem problem, bool sourceMoved) =>

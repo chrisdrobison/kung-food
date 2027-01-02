@@ -9,7 +9,7 @@ import VerdictMark from '@/features/recipe/verdicts/VerdictMark.vue'
 import AppIcon from '@/ui/AppIcon.vue'
 import MealPicture from './MealPicture.vue'
 import MealWarnings from './MealWarnings.vue'
-import { getMealName, isAwaitingOutcome } from './plannedMeals'
+import { getMealIcon, getMealName, isAwaitingOutcome } from './plannedMeals'
 import type { Placing } from './usePlacing'
 import { formatDayInWords, formatWeekday } from '@/shared/weekDates'
 
@@ -28,7 +28,9 @@ const emit = defineEmits<{ open: []; record: [] }>()
 
 const factsId = useId()
 const name = computed(() => getMealName(props.meal))
-const hasPicture = computed(() => props.meal.kind !== 'EatingOut' && !props.meal.recipeGone)
+const hasPicture = computed(() => !!props.meal.recipeId && !props.meal.recipeGone)
+/** A meal with no recipe, which shows an icon for a picture and its note in place of a time. */
+const plain = computed(() => !props.meal.recipeId && !props.meal.recipeGone)
 const hasPhoto = computed(() => !!props.meal.photo && props.meal.photo.state !== 'Failed')
 const cooked = computed(() => (props.meal.outcome.kind === 'Cooked' ? props.meal.outcome : null))
 const minutes = computed(() => (props.meal.totalMinutes == null ? null : formatMinutes(Number(props.meal.totalMinutes))))
@@ -41,7 +43,7 @@ const eaterNames = computed(() =>
 )
 
 const hasMore = computed(
-  () => !props.meal.everyone || (!!props.meal.note && props.meal.kind !== 'EatingOut') || props.meal.foodConflicts.length > 0 || isAwaitingOutcome(props.meal, props.today),
+  () => !props.meal.everyone || (!!props.meal.note && !plain.value) || props.meal.foodConflicts.length > 0 || isAwaitingOutcome(props.meal, props.today),
 )
 const swaps = computed(() => props.placing.isSwappable(props.meal))
 const holds = computed(() => props.placing.held !== null)
@@ -110,11 +112,12 @@ function drop(event: Event) {
           <MealPicture :recipe-id="meal.recipeId!" :title="name" :photo="meal.photo" />
         </span>
         <span
-          v-else-if="meal.kind === 'EatingOut'"
+          v-else-if="plain"
           class="flex h-11.75 w-15.5 shrink-0 items-center justify-center rounded-lg bg-tint lg:aspect-square lg:h-auto lg:w-full"
           aria-hidden="true"
+          data-planned-icon
         >
-          <AppIcon name="lucide:store" class="size-6 text-ink-muted" />
+          <AppIcon :name="getMealIcon(meal)" class="size-6 text-ink-muted" />
         </span>
         <span class="min-w-0 flex-[1_1_5rem] lg:flex-initial">
           <span class="line-clamp-3 leading-snug font-semibold [overflow-wrap:anywhere] lg:text-sm" data-planned-title>{{ name }}</span>
@@ -134,7 +137,7 @@ function drop(event: Event) {
             </span>
             <span v-else-if="meal.outcome.kind === 'Skipped'" class="block font-medium text-ink" data-planned-skipped>Not cooked</span>
             <span v-else-if="meal.kind === 'Leftovers' && meal.sourceDay" class="block" data-planned-leftovers-of>Cooked on {{ formatWeekday(meal.sourceDay) }}</span>
-            <span v-else-if="meal.kind === 'EatingOut' && meal.note" class="line-clamp-2" data-planned-note>{{ meal.note }}</span>
+            <span v-else-if="plain && meal.note" class="line-clamp-2" data-planned-note>{{ meal.note }}</span>
             <span v-else-if="!meal.recipeGone && (minutes || scaleWords)" class="block">
               <span v-if="minutes" data-planned-time>{{ minutes }}</span>
               <template v-if="minutes && scaleWords"> · </template>
@@ -159,7 +162,7 @@ function drop(event: Event) {
       <p v-if="!meal.everyone" class="text-sm text-ink-muted [overflow-wrap:anywhere]" data-planned-eaters>
         Eating: {{ eaterNames.length > 0 ? eaterNames.join(', ') : 'nobody listed' }}
       </p>
-      <p v-if="meal.note && meal.kind !== 'EatingOut'" class="line-clamp-2 text-sm text-ink-muted [overflow-wrap:anywhere]" data-planned-note>{{ meal.note }}</p>
+      <p v-if="meal.note && !plain" class="line-clamp-2 text-sm text-ink-muted [overflow-wrap:anywhere]" data-planned-note>{{ meal.note }}</p>
       <div v-if="meal.foodConflicts.length > 0" class="lg:space-y-1">
         <MealWarnings :conflicts="meal.foodConflicts" boxed="lg" />
       </div>

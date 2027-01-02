@@ -1054,7 +1054,7 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
                 );
                 table.HasCheckConstraint(
                     "CK_PlannedMeals_Kind",
-                    "(\"Kind\" = 'Recipe' AND \"RecipeId\" IS NOT NULL AND \"LeftoversOf\" IS NULL) OR (\"Kind\" = 'EatingOut' AND \"RecipeId\" IS NULL AND \"LeftoversOf\" IS NULL) OR (\"Kind\" = 'Leftovers' AND \"RecipeId\" IS NULL AND \"LeftoversOf\" IS NOT NULL)"
+                    "(\"Kind\" = 'Recipe' AND \"RecipeId\" IS NOT NULL AND \"LeftoversOf\" IS NULL AND \"CustomTitle\" IS NULL) OR (\"Kind\" = 'EatingOut' AND \"RecipeId\" IS NULL AND \"LeftoversOf\" IS NULL AND \"CustomTitle\" IS NULL) OR (\"Kind\" = 'Leftovers' AND \"RecipeId\" IS NULL AND \"CustomTitle\" IS NULL) OR (\"Kind\" = 'Custom' AND \"CustomTitle\" IS NOT NULL AND \"RecipeId\" IS NULL AND \"LeftoversOf\" IS NULL)"
                 );
                 table.HasCheckConstraint(
                     "CK_PlannedMeals_Scale",
@@ -1067,6 +1067,8 @@ public class KungFoodDbContext(DbContextOptions<KungFoodDbContext> options) : Db
             });
             meal.HasKey(m => new { m.HouseholdId, m.Id });
             meal.Property(m => m.Kind).HasConversion<string>().HasMaxLength(20);
+            meal.Property(m => m.CustomTitle)
+                .HasMaxLength(Domain.Planning.WeekPlanRules.CustomTitleMaxLength);
             meal.Property(m => m.RecipeTitle)
                 .HasMaxLength(Domain.Recipes.RecipeRules.TitleMaxLength);
             meal.Property(m => m.Note).HasMaxLength(Domain.Planning.WeekPlanRules.NoteMaxLength);

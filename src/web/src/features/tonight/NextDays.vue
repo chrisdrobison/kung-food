@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { getMealName } from '@/features/planning/plannedMeals'
+import { getMealIcon, getMealName } from '@/features/planning/plannedMeals'
 import { formatDayInWords, formatShortDay } from '@/shared/weekDates'
 import AppIcon from '@/ui/AppIcon.vue'
 import MealPicture from '@/features/planning/MealPicture.vue'
@@ -40,7 +40,7 @@ const emit = defineEmits<{ add: [day: string] }>()
         >
           <span class="block aspect-4/3 overflow-hidden rounded-xl">
             <MealPicture v-if="meal.recipeId" :recipe-id="meal.recipeId" :title="getMealName(meal)" :photo="meal.photo" />
-            <span v-else class="flex size-full items-center justify-center bg-tint text-ink-muted"><AppIcon name="lucide:store" class="size-7" aria-hidden="true" /></span>
+            <span v-else class="flex size-full items-center justify-center bg-tint text-ink-muted"><AppIcon :name="getMealIcon(meal)" class="size-7" aria-hidden="true" /></span>
           </span>
           <span class="mt-2.5 line-clamp-3 text-[0.9375rem] leading-snug font-semibold break-words">{{ getMealName(meal) }}</span>
           <span v-for="line in describeMealLines(meal, more)" :key="line" class="block text-sm break-words text-ink-muted">{{ line }}</span>

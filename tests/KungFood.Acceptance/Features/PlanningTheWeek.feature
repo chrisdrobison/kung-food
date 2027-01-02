@@ -40,3 +40,12 @@ Feature: Planning the week
     And I go to next week on my plan
     And I hold "Lentil soup" and tap "Friday"
     Then "Friday" lists the meal "Lentil soup" for everyone
+
+  Scenario: A dinner that is not a recipe is planned under the name typed and stays after a reload
+    Given "Casey Cook" has created an account and is signed in
+    When I open my plan
+    And I go to next week on my plan
+    And I plan something else, "Frozen pizza", on "Friday"
+    Then "Friday" lists the meal "Frozen pizza" for everyone
+    When I reload the page
+    Then "Friday" lists the meal "Frozen pizza" for everyone

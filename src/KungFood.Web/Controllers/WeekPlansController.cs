@@ -47,14 +47,15 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <summary>Puts a meal at the end of a day.</summary>
     /// <remarks>
     /// A recipe meal keeps the recipe's title as it is now, so the meal can still be named if the recipe is deleted. Eaters left out
-    /// means everyone in the household now. A day holds at most 12 meals. A leftovers meal names the recipe meal of the same week it
-    /// is of in `leftoversOf` and has no recipe; `sourceScale`, when given, sets that meal's scale in the same change.
+    /// means everyone in the household now. A day holds at most 12 meals. A leftovers meal has no recipe and may name the recipe
+    /// meal of the same week it is of in `leftoversOf`; `sourceScale`, when given with it, sets that meal's scale in the same change. A
+    /// custom meal is something else the member names in `title`.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
-    /// <param name="request">The day, the kind, and for a recipe its id and scale; who eats; a note.</param>
+    /// <param name="request">The day, the kind, and for a recipe its id and scale, for a custom meal its title; who eats; a note.</param>
     /// <response code="200">The week as it is now.</response>
-    /// <response code="400">The week is not a Monday (`week-invalid`), the day is not in it (`planned-place-invalid`), the kind, recipe, `leftoversOf` and `sourceScale` do not go together (`planned-meal-kind-invalid`), the scale or `sourceScale` is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`), the eaters are not valid (`planned-meal-eaters-invalid`), or the meal the leftovers are of is eating out or leftovers (`leftovers-source-invalid`). Or the request header is missing.</response>
+    /// <response code="400">The week is not a Monday (`week-invalid`), the day is not in it (`planned-place-invalid`), the kind, recipe, `leftoversOf`, `sourceScale` and `title` do not go together (`planned-meal-kind-invalid`), the title of a custom meal is missing or too long (`planned-meal-title-invalid`), the scale or `sourceScale` is not above 0 (`planned-meal-scale-invalid`), the note is too long (`planned-meal-note-too-long`), the eaters are not valid (`planned-meal-eaters-invalid`), or the meal the leftovers are of is not a recipe meal (`leftovers-source-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, no such recipe in it, or no such meal to be the leftovers' source in that week (`no-such-planned-meal`).</response>
     /// <response code="409">The day already holds 12 meals (`plan-day-full`), or the leftovers would not come after their meal (`leftovers-before-source`).</response>
@@ -78,7 +79,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         );
 
     /// <summary>Changes a planned meal's scale, eaters and note.</summary>
-    /// <remarks>All three replace what is there; leaving one out means 1, everyone, and no note. The scale of an eating-out meal stays 1.</remarks>
+    /// <remarks>All three replace what is there; leaving one out means 1, everyone, and no note. The scale of a meal that is not a recipe meal stays 1.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
     /// <param name="mealId">The planned meal's id.</param>
@@ -187,7 +188,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <response code="400">The week is not a Monday (`week-invalid`). Or the request header is missing.</response>
     /// <response code="401">Nobody is signed in.</response>
     /// <response code="404">There is no such household, or no such meal in that week of its plan (`no-such-planned-meal`).</response>
-    /// <response code="409">The meal is eating out or leftovers (`planned-meal-not-a-recipe-meal`), its day is after `today` (`planned-meal-in-the-future`), or it already has a cook log entry (`planned-meal-already-recorded`).</response>
+    /// <response code="409">The meal is not a recipe meal (`planned-meal-not-a-recipe-meal`), its day is after `today` (`planned-meal-in-the-future`), or it already has a cook log entry (`planned-meal-already-recorded`).</response>
     [HttpPut($"{Week}/meals/{{mealId:guid}}/skipped", Name = "SkipPlannedMeal")]
     [ProducesResponseType<WeekPlanDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, Problems.ContentType)]
@@ -217,8 +218,8 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <summary>Puts the recipes of a week's meals on the shopping list.</summary>
     /// <remarks>
     /// One change to the list, so its version rises by one and the household's devices get one notice. A recipe planned more than once
-    /// goes on at the exact sum of those meals' scales and replaces any earlier share of it. Eating-out meals and meals whose recipe
-    /// was deleted are skipped. The week remembers when it was added. With `leaveOutPantry` the lines the pantry covers stay off the list (a food that is have or low in some location, and a staple it does not list as out; no substitute counts, no amount is compared) and `leftOut` names the foods on hand among them; the pantry is read only then, and a pantry with nothing on hand leaves nothing out.
+    /// goes on at the exact sum of those meals' scales and replaces any earlier share of it. Meals that are not recipe meals and meals whose
+    /// recipe was deleted are skipped. The week remembers when it was added. With `leaveOutPantry` the lines the pantry covers stay off the list (a food that is have or low in some location, and a staple it does not list as out; no substitute counts, no amount is compared) and `leftOut` names the foods on hand among them; the pantry is read only then, and a pantry with nothing on hand leaves nothing out.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
@@ -574,7 +575,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                 return StatusCode(
                     Problems.PlannedMealKindInvalid.Status,
                     Problems.PlannedMealKindInvalid.CreateProblemDetails(
-                        "A recipe meal needs a recipe, and an eating-out meal has none."
+                        "The kind of meal does not go with what was sent for it."
                     )
                 );
             case PlannedMealScaleInvalid refusal:
@@ -589,6 +590,13 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                     Problems.PlannedMealNoteTooLong.Status,
                     Problems.PlannedMealNoteTooLong.CreateProblemDetails(
                         $"A note is at most {refusal.Limit} characters."
+                    )
+                );
+            case PlannedMealTitleInvalid refusal:
+                return StatusCode(
+                    Problems.PlannedMealTitleInvalid.Status,
+                    Problems.PlannedMealTitleInvalid.CreateProblemDetails(
+                        $"A title of 1 to {refusal.Limit} characters is needed."
                     )
                 );
             case PlannedMealEatersInvalid refusal:
@@ -618,7 +626,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                 return StatusCode(
                     Problems.LeftoversSourceInvalid.Status,
                     Problems.LeftoversSourceInvalid.CreateProblemDetails(
-                        "Leftovers can only be of a recipe meal, not of eating out or of other leftovers."
+                        "Leftovers can only be of a recipe meal."
                     )
                 );
             case LeftoversBeforeSource refusal:
@@ -648,7 +656,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
                 return StatusCode(
                     Problems.PlannedMealNotRecipeMeal.Status,
                     Problems.PlannedMealNotRecipeMeal.CreateProblemDetails(
-                        "Only a recipe meal can be skipped, not eating out or leftovers."
+                        "Only a recipe meal can be skipped."
                     )
                 );
             case PlannedMealInTheFuture:

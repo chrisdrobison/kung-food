@@ -39,6 +39,13 @@ public sealed class PlanningTheWeekSteps(AppScreens screens)
     [When("I plan {string} on {string}")]
     public Task WhenIPlanOn(string title, string day) => screens.Plan.AddRecipeAsync(title, day);
 
+    [When("I plan leftovers for {string}")]
+    public Task WhenIPlanLeftoversFor(string day) => screens.Plan.AddUnlinkedLeftoversAsync(day);
+
+    [When("I plan something else, {string}, on {string}")]
+    public Task WhenIPlanSomethingElse(string title, string day) =>
+        screens.Plan.AddSomethingElseAsync(title, day);
+
     [When("I plan {string} for today")]
     public Task WhenIPlanForToday(string title) => screens.Plan.AddRecipeTodayAsync(title);
 

@@ -353,4 +353,19 @@ public class ChangingPlannedMealsTogether
         await Assert.That(only.Meal.Day).IsEqualTo(GetDayOfWeek(5));
         await Assert.That(only.Meal.Eaters.Select(e => e.Name)).IsEquivalentTo(["Robin"]);
     }
+
+    [Test]
+    public async Task Leftovers_that_name_no_meal_move_before_any_recipe_meal()
+    {
+        var dal = CreateRecipeMeal(GetDayOfWeek(2), "Dal");
+        var leftovers = CreateUnlinkedLeftoversMeal(GetDayOfWeek(4));
+        var plan = CreatePlan(dal, leftovers);
+
+        var result = Apply(plan, MoveTo(leftovers, 0), MoveTo(dal, 5));
+
+        await Assert.That(result.Refusals).IsEmpty();
+        await Assert
+            .That(WeekPlanRules.Find(result.Plan, leftovers.Id)!.Day)
+            .IsEqualTo(GetDayOfWeek(0));
+    }
 }

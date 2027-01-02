@@ -140,4 +140,18 @@ public class LeftoversInTheWeekPlan
         await Assert.That(WeekPlanRules.SetScale(plan, leftovers.Id, new Rational(2))).IsNull();
         await Assert.That(WeekPlanRules.SetScale(plan, Guid.NewGuid(), new Rational(2))).IsNull();
     }
+
+    [Test]
+    public async Task Leftovers_that_name_no_meal_have_no_problem_anywhere_in_the_week()
+    {
+        var dal = CreateRecipeMeal(GetDayOfWeek(3), "Dal");
+
+        var plan = CreatePlan(
+            dal,
+            CreateUnlinkedLeftoversMeal(GetDayOfWeek(0)),
+            CreateUnlinkedLeftoversMeal(GetDayOfWeek(6))
+        );
+
+        await Assert.That(WeekPlanRules.FindLeftoversProblem(plan)).IsNull();
+    }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlannedMealDetail } from '@/api'
-import { isAwaitingOutcome, formatWaitingWords } from './plannedMeals'
+import { findAllowedPlaces, formatWaitingWords, isAwaitingOutcome } from './plannedMeals'
 
 const makeMeal = (over: Partial<PlannedMealDetail> = {}): PlannedMealDetail => ({
   id: 'm',
@@ -32,6 +32,18 @@ describe('whether a meal asks how it went', () => {
     expect(isAwaitingOutcome(makeMeal({ recipeGone: true }), today)).toBe(false)
     expect(isAwaitingOutcome(makeMeal({ outcome: { kind: 'Skipped' } }), today)).toBe(false)
     expect(isAwaitingOutcome(makeMeal({ outcome: { kind: 'Cooked' } }), today)).toBe(false)
+  })
+})
+
+describe('where a meal may go', () => {
+  it('is anywhere for leftovers that name no meal, and for a meal with none of its own', () => {
+    const own = makeMeal({ id: 'own', kind: 'Custom' })
+    const left = makeMeal({ id: 'left', kind: 'Leftovers', day: '2026-12-16' })
+    const soup = makeMeal({ id: 'soup', day: '2026-12-17' })
+    const meals = [own, left, soup]
+
+    expect(findAllowedPlaces(left, meals, '2026-12-17')).toEqual([0, 1])
+    expect(findAllowedPlaces(soup, meals, '2026-12-16')).toEqual([0, 1])
   })
 })
 

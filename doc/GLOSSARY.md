@@ -129,10 +129,10 @@ The words this project uses, each with one meaning. Plans and code use these nam
 
 | Term | Meaning |
 |---|---|
-| Leftovers | A planned meal that eats what an earlier recipe meal of the same week cooked ([ADR 0053](decisions/0053-leftovers-in-the-week-plan.md)). |
+| Leftovers | A planned meal that eats what was cooked before. It may name the earlier recipe meal of the same week it is of ([ADR 0053](decisions/0053-leftovers-in-the-week-plan.md), [ADR 0692](decisions/0692-leftovers-and-something-else.md)). |
 | Preference (for the week) | A wish the week solver keeps by points, never against a night's rules: meals of a kind (a tag, a protein group or meatless) between a minimum and a maximum, a kind on a day, a food to use or a food to avoid. The answer says whether each is met ([ADR 0077](decisions/0077-preferences-for-the-week.md)). Type: `WeekPreference`. |
 | Wish (for the week) | What a member writes in their own words in the Suggest sheet. A model reads it into preferences and night limits, code guards the answer, and nothing applies until the member presses Suggest ([ADR 0078](decisions/0078-wishes-for-the-week.md)). Type: `WeekWishes`. |
-| Planned meal | One slot in a week plan: a recipe at a scale, eating out, or leftovers ([ADR 0051](decisions/0051-week-plan-by-hand.md)). |
+| Planned meal | One slot in a week plan: a recipe at a scale, eating out, leftovers or something else ([ADR 0051](decisions/0051-week-plan-by-hand.md), [ADR 0692](decisions/0692-leftovers-and-something-else.md)). |
 | Planned meal outcome | How a planned recipe meal went: none, cooked or skipped ([ADR 0054](decisions/0054-how-did-it-go.md)). |
 | Calendar feed | A household's planned meals as an iCalendar address a calendar app subscribes to ([ADR 0060](decisions/0060-calendar-feed.md)). |
 | Authorization server | The part of the app that gives an assistant a token after a member allows it, by OAuth ([ADR 0080](decisions/0080-oauth-authorization-server.md)). |
@@ -142,6 +142,7 @@ The words this project uses, each with one meaning. Plans and code use these nam
 | Token permission | What an access token may do besides read ([ADR 0062](decisions/0062-mcp-shopping-list-changes.md), [ADR 0063](decisions/0063-mcp-week-plan-tools.md), [ADR 0064](decisions/0064-mcp-save-recipe.md)). Type: `AccessTokenPermissions`. |
 | MCP server | The `/mcp` endpoint of the main host, for a member's own assistant ([ADR 0061](decisions/0061-mcp-server-with-access-tokens.md)). |
 | Eating out | A planned meal with no recipe and scale 1: a place in the plan with who eats and a note. |
+| Something else | A planned meal with no recipe, called what the member typed, such as "Frozen pizza" ([ADR 0692](decisions/0692-leftovers-and-something-else.md)). Kind: `Custom`. |
 | Week plan | A household's planned meals for a week, named by its Monday ([ADR 0051](decisions/0051-week-plan-by-hand.md)). |
 | Menu | The planned meal for one day: a name, a day, a serving time, how many people it is for and its dishes, with a timeline counted back from serving ([ADR 0156](decisions/0156-menus-with-a-timeline.md)). Not a screen's dropdown menu. Type: `Menu`. |
 | Dish | A recipe on a menu at a scale. It keeps the recipe's title from when it was added and reads as gone when the recipe is deleted. Type: `MenuDish`. |
