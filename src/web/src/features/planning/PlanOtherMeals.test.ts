@@ -9,8 +9,8 @@ import { expectToast } from '@/test/toasts'
 
 const meals = `${buildWeekPath(monday)}/meals`
 const noRecipe = { recipeId: null, title: null }
-const pizza = (id: string, day: string, over: Partial<PlannedMealDetail> = {}) => makeMeal(id, day, { kind: 'Custom', recipeId: null, title: 'Frozen pizza', ...over })
-const leftovers = (id: string, day: string, over: Partial<PlannedMealDetail> = {}) => makeMeal(id, day, { kind: 'Leftovers', ...noRecipe, ...over })
+const makePizza = (id: string, day: string, over: Partial<PlannedMealDetail> = {}) => makeMeal(id, day, { kind: 'Custom', recipeId: null, title: 'Frozen pizza', ...over })
+const makeLeftovers = (id: string, day: string, over: Partial<PlannedMealDetail> = {}) => makeMeal(id, day, { kind: 'Leftovers', ...noRecipe, ...over })
 
 let world: PlanWorld
 
@@ -36,10 +36,12 @@ const answerAdd = (made: PlannedMealDetail) => ({
   },
 })
 
-const dialogs = () => [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')]
+const listDialogs = () => [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')]
 const findCustomForm = () => document.body.querySelector<HTMLFormElement>('[data-plan-custom-form]')
 const findCustomDialog = () => findCustomForm()!.closest<HTMLElement>('[role="dialog"]')!
 const findTitleField = () => findCustomForm()!.querySelector<HTMLInputElement>('input[name="title"]')!
+const findCancel = () => [...findCustomDialog().querySelectorAll('button')].find((button) => readText(button) === 'Cancel')!
+const typeSearch = (app: PlanApp, words: string) => app.type(findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!, words)
 const pressPlanIt = () => findCustomDialog().querySelector<HTMLButtonElement>('[data-plan-custom-confirm]')!.click()
 
 async function openAdd(app: PlanApp, date: string) {
@@ -57,7 +59,7 @@ describe('Leftovers in Add a meal', () => {
   it('plans leftovers on the day at once, on a day before any recipe meal, with an Undo', async () => {
     world.meals = [makeMeal('m1', friday)]
     const app = await openPlan(world, {
-      ...answerAdd(leftovers('l1', monday)),
+      ...answerAdd(makeLeftovers('l1', monday)),
       [`DELETE ${meals}/l1`]: () => {
         world.meals = world.meals.filter((meal) => meal.id !== 'l1')
         return Response.json(makeWeekPlan(world.meals))
@@ -98,7 +100,7 @@ describe('Leftovers in Add a meal', () => {
 describe('Something else', () => {
   it('asks what it is with the field focused, plans it and closes, with an Undo that removes it', async () => {
     const app = await openPlan(world, {
-      ...answerAdd(pizza('c1', friday)),
+      ...answerAdd(makePizza('c1', friday)),
       [`DELETE ${meals}/c1`]: () => {
         world.meals = []
         return Response.json(makeWeekPlan(world.meals))
@@ -115,7 +117,7 @@ describe('Something else', () => {
     await vi.waitFor(() => expect(listMealTitles(app, friday)).toEqual(['Frozen pizza']))
     expect(await readSentBodies(app, 'POST', meals)).toEqual([{ day: friday, kind: 'Custom', title: 'Frozen pizza' }])
     await expectToast('Frozen pizza is planned for Friday 18.')
-    await vi.waitFor(() => expect(dialogs()).toHaveLength(0))
+    await vi.waitFor(() => expect(listDialogs()).toHaveLength(0))
     await vi.waitFor(() => expect(document.activeElement).toBe(findDay(app, friday).querySelector('[data-plan-add]')))
 
     await pressUndo()
@@ -128,7 +130,7 @@ describe('Something else', () => {
       [`GET ${base}/recipes`]: (request) => Response.json(new URL(request.url).searchParams.has('q') ? [] : world.recipes),
     })
     await openAdd(app, friday)
-    app.type(findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!, 'Frozen pizza')
+    typeSearch(app, 'Frozen pizza')
     await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-add-empty]')).not.toBeNull())
 
     findDialog()!.querySelector<HTMLButtonElement>('[data-plan-add-custom]')!.click()
@@ -143,7 +145,7 @@ describe('Something else', () => {
     })
     await openAdd(app, friday)
     await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-add-result]')).not.toBeNull())
-    app.type(findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!, 'Frozen pizza')
+    typeSearch(app, 'Frozen pizza')
 
     findDialog()!.querySelector<HTMLButtonElement>('[data-plan-add-custom]')!.click()
 
@@ -151,12 +153,76 @@ describe('Something else', () => {
     expect(findTitleField().value).toBe('Frozen pizza')
   })
 
+  it('starts with what is typed while the rows still answer an earlier search', async () => {
+    const app = await openPlan(world, {
+      [`GET ${base}/recipes`]: (request) => {
+        const asked = new URL(request.url).searchParams.get('q')
+        return asked === 'Frozen pizza' ? new Promise<Response>(() => {}) : Response.json(asked ? world.recipes.slice(0, 1) : world.recipes)
+      },
+    })
+    await openAdd(app, friday)
+    typeSearch(app, 'soup')
+    await vi.waitFor(() => expect(findDialog()!.querySelectorAll('[data-plan-add-result]')).toHaveLength(1))
+    typeSearch(app, 'Frozen pizza')
+    await vi.waitFor(() => expect(findRequests(app, 'GET', `${base}/recipes`).some((request) => new URL(request.url).searchParams.get('q') === 'Frozen pizza')).toBe(true))
+
+    findDialog()!.querySelector<HTMLButtonElement>('[data-plan-add-custom]')!.click()
+
+    await vi.waitFor(() => expect(findCustomForm()).not.toBeNull())
+    expect(findTitleField().value).toBe('Frozen pizza')
+  })
+
+  it('starts with the searched words when the chosen chip hides every recipe they match', async () => {
+    const app = await openPlan(world)
+    await openAdd(app, friday)
+    const quick = await vi.waitFor(() => {
+      const found = [...findDialog()!.querySelectorAll<HTMLButtonElement>('button')].find((button) => readText(button) === '30 min or less')
+      expect(found).toBeDefined()
+      return found!
+    })
+    quick.click()
+    typeSearch(app, 'bread')
+    await vi.waitFor(() => expect(findRequests(app, 'GET', `${base}/recipes`).some((request) => request.url.includes('q=bread'))).toBe(true))
+    await vi.waitFor(() => expect(findDialog()!.querySelector('[data-plan-add-result]')).toBeNull())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    findDialog()!.querySelector<HTMLButtonElement>('[data-plan-add-custom]')!.click()
+
+    await vi.waitFor(() => expect(findCustomForm()).not.toBeNull())
+    expect(findTitleField().value).toBe('bread')
+  })
+
+  it('goes back to Add a meal on Cancel, and starts afresh when opened again', async () => {
+    const app = await openPlan(world)
+    await openCustom(app, friday)
+    app.type(findTitleField(), 'Frozen pizza')
+
+    findCancel().click()
+
+    await vi.waitFor(() => expect(findCustomForm()).toBeNull())
+    expect(listDialogs()).toHaveLength(1)
+    findDialog()!.querySelector<HTMLButtonElement>('[data-plan-add-custom]')!.click()
+    await vi.waitFor(() => expect(findCustomForm()).not.toBeNull())
+    expect(findTitleField().value).toBe('')
+  })
+
+  it('takes a name of exactly 100 characters', async () => {
+    const title = 'x'.repeat(100)
+    const app = await openPlan(world, answerAdd(makePizza('c1', friday, { title })))
+    await openCustom(app, friday)
+
+    app.type(findTitleField(), title)
+    pressPlanIt()
+
+    await vi.waitFor(async () => expect(await readSentBodies(app, 'POST', meals)).toEqual([{ day: friday, kind: 'Custom', title }]))
+  })
+
   it('starts empty when the search matches a recipe', async () => {
     const app = await openPlan(world, {
       [`GET ${base}/recipes`]: (request) => Response.json(new URL(request.url).searchParams.has('q') ? world.recipes.slice(0, 1) : world.recipes),
     })
     await openAdd(app, friday)
-    app.type(findDialog()!.querySelector<HTMLInputElement>('input[type="search"]')!, 'soup')
+    typeSearch(app, 'soup')
     await vi.waitFor(() => expect(findDialog()!.querySelectorAll('[data-plan-add-result]')).toHaveLength(1))
 
     findDialog()!.querySelector<HTMLButtonElement>('[data-plan-add-custom]')!.click()
@@ -180,7 +246,7 @@ describe('Something else', () => {
   })
 
   it('counts spaces inside the name once, as the server keeps them', async () => {
-    const app = await openPlan(world, answerAdd(pizza('c1', friday)))
+    const app = await openPlan(world, answerAdd(makePizza('c1', friday)))
     await openCustom(app, friday)
 
     app.type(findTitleField(), `Frozen${' '.repeat(100)}pizza`)
@@ -189,23 +255,22 @@ describe('Something else', () => {
     await vi.waitFor(async () => expect(await readSentBodies(app, 'POST', meals)).toEqual([{ day: friday, kind: 'Custom', title: 'Frozen pizza' }]))
   })
 
-  it('cannot be left while it is being planned, and then closes with Add a meal', async () => {
-    let answer = (_: Response) => {}
+  it('can be cancelled while it is being planned, and Add a meal closes once the meal is kept', async () => {
+    let answer: (response: Response) => void = () => {}
     const app = await openPlan(world, { [`POST ${meals}`]: () => new Promise<Response>((resolve) => (answer = resolve)) })
     await openCustom(app, friday)
     app.type(findTitleField(), 'Frozen pizza')
     pressPlanIt()
     await vi.waitFor(() => expect(findRequests(app, 'POST', meals)).toHaveLength(1))
 
-    const cancel = [...findCustomDialog().querySelectorAll('button')].find((button) => readText(button) === 'Cancel')!
-    expect(cancel.disabled).toBe(true)
-    findTitleField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(findCustomForm()).not.toBeNull()
+    findCancel().click()
+    await vi.waitFor(() => expect(findCustomForm()).toBeNull())
+    expect(findDialog()!.querySelector<HTMLButtonElement>('[data-plan-add-leftovers]')!.disabled).toBe(true)
 
-    world.meals = [pizza('c1', friday)]
+    world.meals = [makePizza('c1', friday)]
     answer(Response.json(makeWeekPlan(world.meals)))
-    await vi.waitFor(() => expect(dialogs()).toHaveLength(0))
+    await vi.waitFor(() => expect(listMealTitles(app, friday)).toEqual(['Frozen pizza']))
+    await vi.waitFor(() => expect(listDialogs()).toHaveLength(0))
   })
 
   it('stays open with what was typed and says why when the server refuses', async () => {
@@ -222,7 +287,7 @@ describe('Something else', () => {
 
 describe('a meal of one’s own and leftovers that name no meal', () => {
   it('show an icon, their note and who eats, and neither a picture nor a recipe', async () => {
-    world.meals = [pizza('c1', tuesday, { note: 'Two of them', everyone: false, eaterIds: [robin.id] }), leftovers('l1', wednesday, { note: 'From Sunday' })]
+    world.meals = [makePizza('c1', tuesday, { note: 'Two of them', everyone: false, eaterIds: [robin.id] }), makeLeftovers('l1', wednesday, { note: 'From Sunday' })]
     const app = await openPlan(world)
 
     for (const [id, name, note] of [
@@ -244,8 +309,8 @@ describe('a meal of one’s own and leftovers that name no meal', () => {
   })
 
   it.each([
-    ['Custom', pizza, { day: thursday, kind: 'Custom', title: 'Frozen pizza', note: 'Two of them', eaterIds: [robin.id] }],
-    ['unlinked leftovers', leftovers, { day: thursday, kind: 'Leftovers', note: 'Two of them', eaterIds: [robin.id] }],
+    ['Custom', makePizza, { day: thursday, kind: 'Custom', title: 'Frozen pizza', note: 'Two of them', eaterIds: [robin.id] }],
+    ['unlinked leftovers', makeLeftovers, { day: thursday, kind: 'Leftovers', note: 'Two of them', eaterIds: [robin.id] }],
   ] as const)('come back with their words, eaters and place when a removal of %s is undone', async (_, make, sent) => {
     const before = makeMeal('m1', thursday, { position: 1 })
     const kept = make('o1', thursday, { note: 'Two of them', everyone: false, eaterIds: [robin.id] })

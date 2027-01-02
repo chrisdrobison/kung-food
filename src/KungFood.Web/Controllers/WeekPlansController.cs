@@ -79,7 +79,7 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
         );
 
     /// <summary>Changes a planned meal's scale, eaters and note.</summary>
-    /// <remarks>All three replace what is there; leaving one out means 1, everyone, and no note. The scale of an eating-out meal stays 1.</remarks>
+    /// <remarks>All three replace what is there; leaving one out means 1, everyone, and no note. The scale of a meal that is not a recipe meal stays 1.</remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>
     /// <param name="mealId">The planned meal's id.</param>
@@ -218,8 +218,8 @@ public sealed class WeekPlansController(IMessageBus bus) : ControllerBase
     /// <summary>Puts the recipes of a week's meals on the shopping list.</summary>
     /// <remarks>
     /// One change to the list, so its version rises by one and the household's devices get one notice. A recipe planned more than once
-    /// goes on at the exact sum of those meals' scales and replaces any earlier share of it. Eating-out meals and meals whose recipe
-    /// was deleted are skipped. The week remembers when it was added. With `leaveOutPantry` the lines the pantry covers stay off the list (a food that is have or low in some location, and a staple it does not list as out; no substitute counts, no amount is compared) and `leftOut` names the foods on hand among them; the pantry is read only then, and a pantry with nothing on hand leaves nothing out.
+    /// goes on at the exact sum of those meals' scales and replaces any earlier share of it. Meals that are not recipe meals and meals whose
+    /// recipe was deleted are skipped. The week remembers when it was added. With `leaveOutPantry` the lines the pantry covers stay off the list (a food that is have or low in some location, and a staple it does not list as out; no substitute counts, no amount is compared) and `leftOut` names the foods on hand among them; the pantry is read only then, and a pantry with nothing on hand leaves nothing out.
     /// </remarks>
     /// <param name="householdId">The household's id.</param>
     /// <param name="monday">The week's Monday, <c>yyyy-MM-dd</c>.</param>

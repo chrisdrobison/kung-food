@@ -16355,7 +16355,7 @@
           "WeekPlans"
         ],
         "summary": "Changes a planned meal\u0027s scale, eaters and note.",
-        "description": "All three replace what is there; leaving one out means 1, everyone, and no note. The scale of an eating-out meal stays 1.",
+        "description": "All three replace what is there; leaving one out means 1, everyone, and no note. The scale of a meal that is not a recipe meal stays 1.",
         "operationId": "ChangePlannedMeal",
         "parameters": [
           {
@@ -16772,7 +16772,7 @@
           "WeekPlans"
         ],
         "summary": "Puts the recipes of a week\u0027s meals on the shopping list.",
-        "description": "One change to the list, so its version rises by one and the household\u0027s devices get one notice. A recipe planned more than once\ngoes on at the exact sum of those meals\u0027 scales and replaces any earlier share of it. Eating-out meals and meals whose recipe\nwas deleted are skipped. The week remembers when it was added. With \u0060leaveOutPantry\u0060 the lines the pantry covers stay off the list (a food that is have or low in some location, and a staple it does not list as out; no substitute counts, no amount is compared) and \u0060leftOut\u0060 names the foods on hand among them; the pantry is read only then, and a pantry with nothing on hand leaves nothing out.",
+        "description": "One change to the list, so its version rises by one and the household\u0027s devices get one notice. A recipe planned more than once\ngoes on at the exact sum of those meals\u0027 scales and replaces any earlier share of it. Meals that are not recipe meals and meals whose\nrecipe was deleted are skipped. The week remembers when it was added. With \u0060leaveOutPantry\u0060 the lines the pantry covers stay off the list (a food that is have or low in some location, and a staple it does not list as out; no substitute counts, no amount is compared) and \u0060leftOut\u0060 names the foods on hand among them; the pantry is read only then, and a pantry with nothing on hand leaves nothing out.",
         "operationId": "AddWeekToShoppingList",
         "parameters": [
           {

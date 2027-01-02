@@ -51,12 +51,12 @@ async function submit() {
 </script>
 
 <template>
-  <AppDialog v-model:open="open" :title="`Something else on ${formatDayInWords(day)}`" :persistent="working" :focus-on-open="findField" :focus-after-close="focusAfterClose">
+  <AppDialog v-model:open="open" :title="`Something else on ${formatDayInWords(day)}`" :focus-on-open="findField" :focus-after-close="focusAfterClose">
     <form :id="formId" data-plan-custom-form novalidate @submit.prevent="submit">
       <AppField v-model="title" label="What is it?" name="title" :error="error" autocomplete="off" />
     </form>
     <template #actions>
-      <AppButton variant="secondary" label="Cancel" :disabled="working" @click="open = false" />
+      <AppButton variant="secondary" label="Cancel" @click="open = false" />
       <AppButton type="submit" :form="formId" label="Plan it" :loading="working" data-plan-custom-confirm />
     </template>
   </AppDialog>

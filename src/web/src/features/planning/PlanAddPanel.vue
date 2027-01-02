@@ -74,12 +74,12 @@ watch(
 const customOpen = ref(false)
 const customInitial = ref('')
 
-/** The day whose own meal was just kept, until the dialog that asked for it has closed. */
+/** The day whose own meal was kept while the dialog that asked for it was open, for the panel to close after it. */
 let keptDay: string | null = null
 
 /** Asks what the meal is, starting with the searched words unless a recipe matches them. */
 function askWhatItIs() {
-  const matched = settled.value && rows.value.length > 0
+  const matched = settled.value && shown.value.length > 0
   customInitial.value = matched ? '' : draft.value.trim()
   keptDay = null
   customOpen.value = true
@@ -105,7 +105,8 @@ async function choose(meal: NewPlannedMeal) {
 async function addCustom(title: string) {
   const day = props.day
   const kept = await addOnce({ day, kind: 'Custom', title })
-  if (kept) keptDay = day
+  if (kept && customOpen.value) keptDay = day
+  else if (kept) closeIfOn(day)
   return kept
 }
 
